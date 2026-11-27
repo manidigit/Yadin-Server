@@ -94,11 +94,14 @@ jobs:
           set ssl:verify-certificate true
           set ftp:passive-mode true
           mirror --reverse --verbose \
-            --exclude-glob .git \
-            --exclude-glob .github \
-            --exclude-glob .env \
-            --exclude-glob .env.* \
-            --exclude-glob tests \
+            --exclude-glob '.git*' \
+            --exclude-glob '.github*' \
+            --exclude-glob '.env*' \
+            --exclude-glob 'tests*' \
+            --exclude-glob 'docs*' \
+            --exclude-glob '*.md' \
+            --exclude-glob 'composer.*' \
+            --exclude-glob '.gitignore' \
             --exclude-glob '*.log' \
             ./ "$FTP_REMOTE_DIR"
           cd "$FTP_REMOTE_DIR"
