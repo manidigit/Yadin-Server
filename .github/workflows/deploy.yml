@@ -44,39 +44,64 @@ jobs:
         run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
-      - name: Validate deployment settings
+      - name: Validate deployment settings and create runtime environment file
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in FTP_HOST FTP_USER FTP_PASSWORD FTP_REMOTE_DIR DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing required repository secret: $name"
+              exit 1
+            fi
+          done
+
+          if [[ ! "$FTP_REMOTE_DIR" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "FTP_REMOTE_DIR contains unsupported characters."
+            exit 1
+          fi
+
+          umask 077
+          : > .env
+          for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+            value="$(printf '%s' "${!name}" | base64 -w 0)"
+            printf '%s=base64:%s\n' "$name" "$value" >> .env
+          done
+          printf 'APP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
+      - name: Deploy code and runtime configuration over explicit FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
         run: |
-          test -n "$FTP_HOST" || (echo "Missing FTP_HOST secret" && exit 1)
-          test -n "$FTP_USER" || (echo "Missing FTP_USER secret" && exit 1)
-          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD secret" && exit 1)
-          test -n "$FTP_REMOTE_DIR" || (echo "Missing FTP_REMOTE_DIR secret" && exit 1)
-      - name: Deploy over explicit FTPS
-        env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
-        run: |
-          lftp -e "
-            set cmd:fail-exit yes;
-            set net:timeout 20;
-            set net:max-retries 2;
-            set ftp:ssl-force true;
-            set ftp:ssl-protect-data true;
-            set ssl:verify-certificate true;
-            open -p 21 -u \"$FTP_USER\",\"$FTP_PASSWORD\" ftp://$FTP_HOST;
-            mirror --reverse --verbose
-              --exclude-glob .git
-              --exclude-glob .github
-              --exclude-glob .env
-              --exclude-glob .env.*
-              --exclude-glob tests
-              --exclude-glob '*.log'
-              ./ \"$FTP_REMOTE_DIR\";
-            bye
-          "
+          set -euo pipefail
+          trap 'rm -f .env' EXIT
+
+          lftp -u "$FTP_USER","$FTP_PASSWORD" "ftp://$FTP_HOST" <<LFTP
+          set cmd:fail-exit yes
+          set net:timeout 20
+          set net:max-retries 2
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set ftp:passive-mode true
+          mirror --reverse --verbose \
+            --exclude-glob .git \
+            --exclude-glob .github \
+            --exclude-glob .env \
+            --exclude-glob .env.* \
+            --exclude-glob tests \
+            --exclude-glob '*.log' \
+            ./ "$FTP_REMOTE_DIR"
+          cd "$FTP_REMOTE_DIR"
+          put .env -o .env
+          bye
+          LFTP
