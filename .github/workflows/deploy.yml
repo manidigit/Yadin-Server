@@ -1,0 +1,82 @@
+name: Validate and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yadin-server-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo, pdo_mysql, mbstring
+          coverage: none
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
+      - name: Install production dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+      - name: PHP syntax check
+        run: find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo, pdo_mysql, mbstring
+          coverage: none
+      - name: Install production dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Validate deployment settings
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+        run: |
+          test -n "$FTP_HOST" || (echo "Missing FTP_HOST secret" && exit 1)
+          test -n "$FTP_USER" || (echo "Missing FTP_USER secret" && exit 1)
+          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD secret" && exit 1)
+          test -n "$FTP_REMOTE_DIR" || (echo "Missing FTP_REMOTE_DIR secret" && exit 1)
+      - name: Deploy over explicit FTPS
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+        run: |
+          lftp -e "
+            set cmd:fail-exit yes;
+            set net:timeout 20;
+            set net:max-retries 2;
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate true;
+            open -p 21 -u \"$FTP_USER\",\"$FTP_PASSWORD\" ftp://$FTP_HOST;
+            mirror --reverse --verbose
+              --exclude-glob .git
+              --exclude-glob .github
+              --exclude-glob .env
+              --exclude-glob .env.*
+              --exclude-glob tests
+              --exclude-glob '*.log'
+              ./ \"$FTP_REMOTE_DIR\";
+            bye
+          "
