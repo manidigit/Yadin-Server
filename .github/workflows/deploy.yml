@@ -117,7 +117,7 @@ jobs:
             echo "--- Response body (first 1200 bytes) ---" >&2
             head -c 1200 /tmp/yadin-body.txt >&2 2>/dev/null || true
             echo >&2
-            printf '%s\\n' "${code:-000}"
+            printf '%s\n' "${code:-000}"
           }
           probe "https://yadin.manico.es/yadin/" >/tmp/yadin-root-status
           probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
