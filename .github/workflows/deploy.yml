@@ -101,10 +101,36 @@ jobs:
           put .env -o .env
           bye
           LFTP
-      - name: Verify live API and database connectivity
+      - name: Diagnose live routes and verify API/database connectivity
         run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 https://yadin.manico.es/api/v1/health
-          echo
-          curl --fail --silent --show-error --max-time 20 https://yadin.manico.es/api/v1/ready
-          echo
+          set -uo pipefail
+
+          probe() {
+            local url="$1"
+            local code
+            echo
+            echo "========== $url =========="
+            code="$(curl -sS -L --max-time 20 -D /tmp/yadin-headers.txt -o /tmp/yadin-body.txt -w '%{http_code}' "$url" || true)"
+            echo "HTTP_STATUS=${code:-000}"
+            echo "--- Response headers ---"
+            sed -n '1,20p' /tmp/yadin-headers.txt 2>/dev/null || true
+            echo "--- Response body (first 1200 bytes) ---"
+            head -c 1200 /tmp/yadin-body.txt 2>/dev/null || true
+            echo
+            printf '%s' "${code:-000}"
+          }
+
+          probe "https://yadin.manico.es/" >/tmp/yadin-root-status
+          probe "https://yadin.manico.es/index.php" >/tmp/yadin-index-status
+          health_status="$(probe "https://yadin.manico.es/api/v1/health" | tail -n 1)"
+          ready_status="$(probe "https://yadin.manico.es/api/v1/ready" | tail -n 1)"
+
+          if [ "$health_status" != "200" ]; then
+            echo "Health endpoint failed with HTTP $health_status"
+            exit 1
+          fi
+
+          if [ "$ready_status" != "200" ]; then
+            echo "Readiness endpoint failed with HTTP $ready_status"
+            exit 1
+          fi
