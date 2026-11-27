@@ -3,6 +3,9 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^(bootstrap|config|database|src|storage|vendor)(/|$) - [F,L,NC]
+    RewriteRule (^|/)\.env($|\.) - [F,L,NC]
+    RewriteRule ^(composer\.(json|lock)|README\.md)$ - [F,L,NC]
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
@@ -12,9 +15,3 @@ DirectoryIndex index.php
 <FilesMatch "^(\.env|composer\.(json|lock)|README\.md)$">
     Require all denied
 </FilesMatch>
-
-<IfModule mod_authz_core.c>
-    <DirectoryMatch "(^|/)(bootstrap|config|database|src|storage|vendor)(/|$)">
-        Require all denied
-    </DirectoryMatch>
-</IfModule>
