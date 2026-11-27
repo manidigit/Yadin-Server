@@ -105,3 +105,10 @@ jobs:
           put .env -o .env
           bye
           LFTP
+      - name: Verify live API and database connectivity
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://yadin.manico.es/api/v1/health
+          echo
+          curl --fail --silent --show-error --max-time 20 https://yadin.manico.es/api/v1/ready
+          echo
