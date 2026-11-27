@@ -29,3 +29,7 @@ The GitHub Actions workflow deploys with explicit FTPS. Configure repository sec
 - `FTP_REMOTE_DIR`
 
 Use the hosting provider's explicit FTPS mode on port 21. Confirm the FTP account's remote path mapping before the first deployment.
+
+## Android reference and audit
+
+Before implementing online accounts, vocabulary APIs or synchronization, read [`ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md`](./ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md) and the read-only [`android-reference/`](./android-reference/) snapshot. The canonical vocabulary seed is preserved under `android-reference/seed/`.

@@ -374,3 +374,16 @@ You have only this server repository backup. You cannot inspect the Android repo
 All required Android-side compatibility facts are stated in Sections 3, 8 and 9. Work against this contract. The owner will later apply the Android-side migration/integration separately.
 
 Do not start by generating a generic architecture report. Inspect this PHP repository, implement the backend phases, run tests, and return a deployable result. Keep production credentials and all GitHub secrets out of the backup.
+
+
+## Mandatory Android reference — read before implementation
+
+The complete Android source/reference snapshot, Room schema/entities/DAOs, repositories, algorithms, tests and product specification are mirrored under `android-reference/`. The vocabulary seed manifest and verified compressed seed are under `android-reference/seed/`.
+
+**Read these first:**
+1. `ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md` — authoritative cross-repository audit, data model, incompatibilities, security findings, migration rules and implementation order.
+2. `android-reference/README.md` — what was mirrored and how to use it.
+3. `android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt` and the adjacent `entity/`, `dao/`, and `repository/` files.
+4. `android-reference/seed/seed_manifest.json` and `android-reference/seed/vocabulary_seed.json.gz` — preserve the existing vocabulary; verify its SHA-256 before import.
+
+Do not ask the project owner to connect or provide the Android repository. Do not rebuild Android or replace its learning logic. Implement the online/user/backend extension against the existing application and its actual data. Do not run destructive production migrations or deploy schema changes without a verified backup.

@@ -1,0 +1,54 @@
+name: Sync Android vocabulary seed
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android-reference/**"
+      - ".github/workflows/sync-android-seed.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-seed-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-seed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout server repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Download canonical Android seed and manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-reference/seed
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/manidigit/Yadin/main/seed/seed_manifest.json \
+            -o android-reference/seed/seed_manifest.json
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz \
+            -o android-reference/seed/vocabulary_seed.json.gz
+          echo "c69bf0fbf372f423d3449dc92e8311738ba314893d35bddb8fced120f0903712  android-reference/seed/vocabulary_seed.json.gz" | sha256sum --check
+          gzip --test android-reference/seed/vocabulary_seed.json.gz
+          test "$(stat -c%s android-reference/seed/vocabulary_seed.json.gz)" = "3924030"
+
+      - name: Commit verified seed if changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz
+          if git diff --cached --quiet; then
+            echo "Seed is already synchronized."
+            exit 0
+          fi
+          git commit -m "Import verified Android vocabulary seed"
+          git push
