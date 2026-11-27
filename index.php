@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap/app.php';
 
-use Yadin\\Database\\Connection;
-use Yadin\\Http\\Request;
-use Yadin\\Http\\Router;
-use Yadin\\Http\\Response;
+use Yadin\Database\Connection;
+use Yadin\Http\Request;
+use Yadin\Http\Router;
+use Yadin\Http\Response;
 
 $request = Request::fromGlobals();
 $router = new Router();
@@ -30,7 +30,7 @@ $router->get('/api/v1/ready', static function (): Response {
             'checks' => ['database' => 'ok'],
             'timestamp' => gmdate(DATE_ATOM),
         ]);
-    } catch (\\Throwable $exception) {
+    } catch (\Throwable $exception) {
         error_log('Yadin readiness check failed: ' . $exception::class);
         return Response::json([
             'status' => 'not_ready',
