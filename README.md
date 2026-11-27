@@ -1,0 +1,2 @@
+# Yadin-Server
+Host Cpanle
