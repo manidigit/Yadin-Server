@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Yadin\\Support;
+namespace Yadin\Support;
 
 final class Env
 {
@@ -30,7 +30,7 @@ final class Env
             if (str_starts_with($value, 'base64:')) {
                 $decoded = base64_decode(substr($value, 7), true);
                 if ($decoded === false) {
-                    throw new \\RuntimeException("Invalid base64 environment value for {$key}.");
+                    throw new \RuntimeException("Invalid base64 environment value for {$key}.");
                 }
                 $value = $decoded;
             } elseif (strlen($value) >= 2 && (
