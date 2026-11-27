@@ -119,10 +119,10 @@ jobs:
             echo >&2
             printf '%s\\n' "${code:-000}"
           }
-          probe "https://yadin.manico.es/" >/tmp/yadin-root-status
-          probe "https://yadin.manico.es/index.php" >/tmp/yadin-index-status
-          health_status="$(probe "https://yadin.manico.es/api/v1/health" | tail -n 1)"
-          ready_status="$(probe "https://yadin.manico.es/api/v1/ready" | tail -n 1)"
+          probe "https://yadin.manico.es/yadin/" >/tmp/yadin-root-status
+          probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
+          health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
+          ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
 
           if [ "$health_status" != "200" ]; then
             echo "Health endpoint failed with HTTP $health_status"
