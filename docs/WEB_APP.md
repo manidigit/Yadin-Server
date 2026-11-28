@@ -10,8 +10,8 @@ No Node.js build pipeline or runtime is required on the cPanel server: all brows
 
 | Route / Asset | Served By | Behavior |
 |---|---|---|
-| `GET /` and `GET /index.php` (e.g. `https://yadin.manico.es/yadin/`) | `App::renderWebShell()` (`src/App.php`) | Serves `/web/index.html` with server-injected `<meta name="yadin-base">` and asset prefixes, strict `Content-Security-Policy` (`script-src 'self'`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`. |
-| `/web/*` (`css/app.css`, `js/**/*.js`, `favicon.svg`, `manifest.webmanifest`) | Apache static files (`.htaccess`) | Served directly as static assets while internal directories (`android-reference`, `bin`, `bootstrap`, `database`, `docs`, `src`, `storage`, `tests`, `vendor`, `.env`) remain HTTP 403 blocked. |
+| `GET /` and `GET /index.php` (e.g. `https://yadin.manico.es/yadin/`) | `App::renderWebShell()` (`src/App.php`) | Serves `/web/index.html` with server-injected `<meta name="yadin-base">`, asset prefixes + automatic `?v=<hash>` cache-busting, strict `Content-Security-Policy` (`script-src 'self'`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`. |
+| `/web/*` (`css/app.css`, `js/**/*.js`, `favicon.svg`, `manifest.webmanifest`) | Apache static files (`.htaccess`) | Served directly with `Cache-Control: no-cache, must-revalidate` for `.js`/`.css` (preventing stale mobile browser caches after deploy), while internal directories (`android-reference`, `bin`, `bootstrap`, `database`, `docs`, `src`, `storage`, `tests`, `vendor`, `.env`) remain HTTP 403 blocked. |
 | `/api/v1/*` | PHP API `Router` (`src/App.php`) | Strictly JSON API (unknown `/api/*` routes always return JSON 404, never HTML). |
 
 ### Directory Layout (`/web/`)

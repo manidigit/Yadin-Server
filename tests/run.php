@@ -769,14 +769,19 @@ test('Web App shell: serves strict-CSP HTML at / and /index.php, injects base pa
         assertTrue(str_contains($res->body(), 'dir="rtl"'), "GET {$webRoute} renders RTL Persian shell");
         assertTrue(!str_contains($res->body(), '__YADIN_BASE__'), "GET {$webRoute} substitutes base placeholder");
         assertTrue(!str_contains($res->body(), '__YADIN_ASSET_BASE__'), "GET {$webRoute} substitutes asset placeholder");
+        assertTrue(!str_contains($res->body(), '__YADIN_ASSET_VER__'), "GET {$webRoute} substitutes asset version placeholder");
     }
 
-    // 2. Explicit subdirectory base path (/yadin) injects clean /yadin prefix and strips unsafe characters
+    // 2. Explicit subdirectory base path (/yadin) injects clean /yadin prefix and cache-buster hash
     $sub = App::renderWebShell('/yadin');
     assertEquals(200, $sub->status(), 'Subdirectory web shell renders 200');
     assertTrue(str_contains($sub->body(), '<meta name="yadin-base" content="/yadin">'), 'Meta yadin-base injected for /yadin');
-    assertTrue(str_contains($sub->body(), 'href="/yadin/web/css/app.css"'), 'CSS asset path prefixed with /yadin');
-    assertTrue(str_contains($sub->body(), 'src="/yadin/web/js/main.js"'), 'JS entry path prefixed with /yadin');
+    assertTrue(preg_match('#href="/yadin/web/css/app\.css\?v=[0-9a-f]{12}"#', $sub->body()) === 1, 'CSS asset path prefixed with /yadin and cache-buster');
+    assertTrue(preg_match('#src="/yadin/web/js/main\.js\?v=[0-9a-f]{12}"#', $sub->body()) === 1, 'JS entry path prefixed with /yadin and cache-buster');
+
+    // Guard against MariaDB native-prepare incompatible SHOW TABLES LIKE queries
+    assertTrue(!str_contains((string) file_get_contents(YADIN_ROOT . '/src/Services/AdminSetupService.php'), 'SHOW TABLES LIKE'), 'AdminSetupService uses information_schema');
+    assertTrue(!str_contains((string) file_get_contents(YADIN_ROOT . '/database/MigrationRunner.php'), 'SHOW TABLES LIKE'), 'MigrationRunner uses information_schema');
 
     $sanitized = App::renderWebShell('/yadin"><script>alert(1)</script>');
     assertTrue(!str_contains($sanitized->body(), '<script>alert(1)'), 'Malformed SCRIPT_NAME cannot inject HTML/JS');

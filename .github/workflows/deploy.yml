@@ -144,7 +144,7 @@ jobs:
           probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
           health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
           ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
-          probe "https://yadin.manico.es/yadin/api/v1/admin/setup/status" >/tmp/yadin-setup-status
+          setup_status="$(probe "https://yadin.manico.es/yadin/api/v1/admin/setup/status" | tail -n 1)"
 
           if [ "$root_status" != "200" ]; then
             echo "Web shell endpoint failed with HTTP $root_status"
@@ -158,5 +158,10 @@ jobs:
 
           if [ "$ready_status" != "200" ]; then
             echo "Readiness endpoint failed with HTTP $ready_status"
+            exit 1
+          fi
+
+          if [ "$setup_status" != "200" ]; then
+            echo "Setup status endpoint failed with HTTP $setup_status"
             exit 1
           fi

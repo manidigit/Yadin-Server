@@ -162,7 +162,9 @@ final class MigrationRunner
             return $stmt->fetchColumn() !== false;
         }
 
-        $stmt = $this->pdo->prepare('SHOW TABLES LIKE :name');
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :name LIMIT 1'
+        );
         $stmt->execute(['name' => $table]);
         return $stmt->fetchColumn() !== false;
     }

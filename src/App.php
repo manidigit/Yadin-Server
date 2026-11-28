@@ -274,9 +274,25 @@ final class App
         $safeMetaBase = htmlspecialchars($metaBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeAssetBase = htmlspecialchars($assetBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
+        $hashCtx = hash_init('sha256');
+        foreach ([
+            '/web/css/app.css',
+            '/web/js/main.js',
+            '/web/js/core/api.js',
+            '/web/js/ui/views.js',
+            '/web/js/ui/reviewViews.js',
+            '/web/js/ui/adminView.js',
+        ] as $relAsset) {
+            $assetFile = $root . $relAsset;
+            if (is_file($assetFile) && is_readable($assetFile)) {
+                hash_update($hashCtx, $relAsset . ':' . (string) filesize($assetFile) . ':' . (string) filemtime($assetFile) . ';');
+            }
+        }
+        $assetVer = substr(hash_final($hashCtx), 0, 12);
+
         $rendered = str_replace(
-            ['__YADIN_BASE__', '__YADIN_ASSET_BASE__'],
-            [$safeMetaBase, $safeAssetBase],
+            ['__YADIN_BASE__', '__YADIN_ASSET_BASE__', '__YADIN_ASSET_VER__'],
+            [$safeMetaBase, $safeAssetBase, $assetVer],
             $html
         );
 
