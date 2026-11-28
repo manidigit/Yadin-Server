@@ -49,7 +49,9 @@ Public self-registration is intentionally disabled; accounts are created by an a
 ### 2.3 Administration (Admin Role Required)
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/admin/bootstrap` | `X-Bootstrap-Token` | One-time creation of the first administrator when zero admins exist. Requires `ADMIN_BOOTSTRAP_TOKEN` (>=32 chars). Returns `409` once any admin exists. |
+| `GET` | `/api/v1/admin/setup/status` | Public | Minimal readiness flags (`setupRequired`, `adminExists`, `migrationsReady`, `bootstrapEnabled`) used by the Web App one-time setup wizard. |
+| `POST` | `/api/v1/admin/setup` | `X-Bootstrap-Token` | One-time guarded setup for cPanel without SSH: validates `ADMIN_BOOTSTRAP_TOKEN` before touching the DB, applies pending forward-only migrations (`001`–`003`), creates the first admin, and permanently locks (`409`). |
+| `POST` | `/api/v1/admin/bootstrap` | `X-Bootstrap-Token` | One-time creation of the first administrator when zero admins exist (assumes migrations already applied). Returns `409` once any admin exists. |
 | `POST` | `/api/v1/admin/users` | Admin | Creates a new `member` or `admin` account (`201`). |
 | `GET` | `/api/v1/admin/users` | Admin | Paginated user listing (`cursor`, `limit`). |
 | `PATCH` / `PUT` | `/api/v1/admin/users/{id}` | Admin | Updates `displayName`, `status` (`active`/`disabled`), or `role`. Setting `status=disabled` immediately revokes all tokens for that user. |
@@ -129,13 +131,19 @@ If any issue occurs during migration:
 
 ---
 
-## 4. First-Admin Bootstrap & Canonical Seed Import
+## 4. First-Admin Setup Wizard & Canonical Seed Import
 
-### Step A: Create First Administrator (One-Time)
-1. Generate a random 64-char hex secret locally and add it as `ADMIN_BOOTSTRAP_TOKEN` in GitHub Secrets (or server `.env`).
-2. Call:
+### Recommended Path (Zero-CLI Web Setup Wizard)
+1. Ensure `ADMIN_BOOTSTRAP_TOKEN` (>=32-char random secret) is configured in GitHub Secrets and push to `main`. `.github/workflows/deploy.yml` automatically deploys the code, `.env`, and verified canonical seed files into `.htaccess`-protected `storage/seed/`.
+2. Open `https://yadin.manico.es/yadin/` in your browser. When no administrator exists yet, the **Initial Setup Wizard** opens automatically.
+3. Enter your `ADMIN_BOOTSTRAP_TOKEN`, verify username/email, use the built-in browser-local **Generate Strong Password & Copy** button, and click **Run Setup & Create Admin**.
+   - Calls `POST /api/v1/admin/setup`, applies pending migrations (`001`–`003`) non-destructively, creates the first admin, and permanently locks the endpoint (`409`).
+4. Click **Sign in directly**, then click the one-click **Import 13,342-Word Seed** banner on the dashboard (calls `POST /api/v1/admin/vocabulary/import-seed` against `storage/seed/` with SHA-256 verification).
+5. Remove `ADMIN_BOOTSTRAP_TOKEN` from GitHub Secrets after setup is complete.
+
+### CLI / `curl` Alternative
 ```bash
-curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/bootstrap" \
+curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
   -H "Content-Type: application/json" \
   -H "X-Bootstrap-Token: <YOUR_BOOTSTRAP_TOKEN>" \
   -d '{
@@ -145,26 +153,13 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/bootstrap" \
     "password": "<STRONG_PASSWORD_MIN_12_CHARS>"
   }'
 ```
-3. Immediately remove `ADMIN_BOOTSTRAP_TOKEN` from `.env` / GitHub Secrets. Even if left set, the endpoint permanently returns `409` once an admin exists.
-
-### Step B: Import the 13,342-Concept Canonical Seed
-1. Upload `android-reference/seed/seed_manifest.json` and `android-reference/seed/vocabulary_seed.json.gz` via FTPS to `<STORAGE_PATH>/seed/` (outside web-accessible routes, blocked by `.htaccess`).
-2. Log in as the admin via `POST /api/v1/auth/login` to obtain an admin `accessToken`.
-3. Trigger the verified idempotent import:
-```bash
-curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/vocabulary/import-seed" \
-  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{}'
-```
-4. Verify `GET /api/v1/vocabulary/manifest` returns `revisionNumber: 120`, `conceptCount: 13342`, `categoriesCount: 12`, and matching SHA-256 checksum.
 
 ---
 
 ## 5. CI/CD Deployment (GitHub Actions + Explicit FTPS)
 
 `.github/workflows/deploy.yml`:
-- Runs `composer validate`, `php -l` across all `.php` files, and `php tests/run.php` on every push.
-- Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `src/`, `vendor/`, and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
-- Probes `/api/v1/health` and `/api/v1/ready` post-deploy and fails if either does not return HTTP `200`.
-- Does **not** automatically alter the production database.
+- Runs `composer validate`, `php -l` across all `.php` files, `php tests/run.php`, `node --check`, and `node --test tests/domain-algorithms.test.mjs` on every push.
+- Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `src/`, `vendor/`, `web/`, `.htaccess`-protected `storage/seed/` (canonical seed manifest + gzipped package), and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
+- Probes `/yadin/`, `/api/v1/health`, `/api/v1/ready`, and `/api/v1/admin/setup/status` post-deploy and fails if `/yadin/`, `/health`, or `/ready` do not return HTTP `200`.
+- Does **not** automatically alter the production database on push.

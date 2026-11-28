@@ -29,13 +29,242 @@ const DIFF_BADGE = {
 };
 
 // =============================================================================
-// 1. Login View
+// 1. Login & One-Time Initial Admin Setup View
 // =============================================================================
+
+export function generateStrongPassword(length = 16) {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*?-_';
+  const all = upper + lower + digits + symbols;
+  const pick = (pool) => {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return pool[buf[0] % pool.length];
+  };
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < Math.max(12, length)) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    const j = buf[0] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+function renderSetupPanel(ctx) {
+  const { state, actions } = ctx;
+
+  if (state.setupResult) {
+    const r = state.setupResult;
+    const credsText = `آدرس: ${window.location.href}\nنام کاربری: ${r.user.username}\nایمیل: ${r.user.email || '-'}\nرمز عبور: ${r.password}`;
+    return el('div', { className: 'stack' },
+      el('div', { className: 'alert-success', role: 'status' },
+        'دیتابیس آماده و حساب مدیر با موفقیت ساخته شد! صفحه راه‌اندازی برای همیشه قفل شد.'
+      ),
+      el('div', { className: 'stat-tile', style: { gap: '8px' } },
+        el('div', { className: 'row-between' },
+          el('span', { className: 'muted' }, 'نام کاربری:'),
+          el('strong', { className: 'es-text' }, r.user.username)
+        ),
+        el('div', { className: 'row-between' },
+          el('span', { className: 'muted' }, 'ایمیل:'),
+          el('strong', { className: 'es-text' }, r.user.email || '-')
+        ),
+        el('div', { className: 'row-between' },
+          el('span', { className: 'muted' }, 'رمز عبور:'),
+          el('strong', { className: 'es-text' }, r.password)
+        )
+      ),
+      el('p', { className: 'muted', style: { fontSize: '0.82rem', margin: 0 } },
+        'لطفاً قبل از ادامه، اطلاعات ورود را کپی و در جای امن ذخیره کنید (این رمز دیگر نمایش داده نمی‌شود).'
+      ),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary btn-block',
+        onClick: () => actions.copyText(credsText, 'اطلاعات ورود کپی شد.'),
+      }, 'کپی کامل اطلاعات ورود 📋'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-block',
+        disabled: state.loginBusy,
+        onClick: () => actions.loginFromSetupResult(),
+      }, state.loginBusy ? 'در حال ورود...' : 'ورود مستقیم به پنل مدیریت ←')
+    );
+  }
+
+  const draft = state.setupDraft;
+  const errBox = state.setupError
+    ? el('div', { className: 'alert-error', role: 'alert' }, state.setupError)
+    : null;
+
+  const disabledWarning = state.setupStatus && !state.setupStatus.bootstrapEnabled
+    ? el('div', { className: 'alert-error', role: 'alert' },
+        'مقدار ADMIN_BOOTSTRAP_TOKEN در Secrets گیت‌هاب (یا .env سرور) هنوز تنظیم نشده یا کمتر از ۳۲ کاراکتر است.'
+      )
+    : null;
+
+  const pwInput = el('input', {
+    id: 'setup-pw',
+    name: 'password',
+    type: draft.showPassword ? 'text' : 'password',
+    className: 'input es-text',
+    required: true,
+    minlength: '12',
+    value: draft.password,
+    onInput: (e) => { draft.password = e.target.value; },
+  });
+
+  const form = el('form', {
+    onSubmit: async (e) => {
+      e.preventDefault();
+      await actions.runInitialSetup({
+        bootstrapToken: draft.bootstrapToken.trim(),
+        username: draft.username.trim(),
+        email: draft.email.trim(),
+        displayName: draft.displayName.trim(),
+        password: draft.password,
+      });
+    },
+  },
+    disabledWarning,
+    errBox,
+    el('div', { className: 'field' },
+      el('label', { for: 'setup-token' }, 'توکن راه‌اندازی (ADMIN_BOOTSTRAP_TOKEN)'),
+      el('input', {
+        id: 'setup-token',
+        name: 'bootstrapToken',
+        type: 'password',
+        className: 'input es-text',
+        required: true,
+        autocomplete: 'off',
+        placeholder: 'همان توکن که در Secrets گیت‌هاب گذاشته‌اید',
+        value: draft.bootstrapToken,
+        onInput: (e) => { draft.bootstrapToken = e.target.value; },
+      })
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'setup-username' }, 'نام کاربری مدیر'),
+      el('input', {
+        id: 'setup-username',
+        name: 'username',
+        type: 'text',
+        className: 'input es-text',
+        required: true,
+        value: draft.username,
+        onInput: (e) => { draft.username = e.target.value; },
+      })
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'setup-email' }, 'ایمیل مدیر'),
+      el('input', {
+        id: 'setup-email',
+        name: 'email',
+        type: 'email',
+        className: 'input es-text',
+        required: true,
+        value: draft.email,
+        onInput: (e) => { draft.email = e.target.value; },
+      })
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'setup-display' }, 'نام نمایشی'),
+      el('input', {
+        id: 'setup-display',
+        name: 'displayName',
+        type: 'text',
+        className: 'input',
+        required: true,
+        value: draft.displayName,
+        onInput: (e) => { draft.displayName = e.target.value; },
+      })
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'setup-pw' }, 'رمز عبور مدیر (حداقل ۱۲ کاراکتر — تولیدشده به‌صورت امن در مرورگر شما)'),
+      pwInput,
+      el('div', { className: 'row', style: { marginTop: '8px', flexWrap: 'wrap' } },
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => {
+            draft.password = generateStrongPassword(16);
+            draft.showPassword = true;
+            actions.rerender();
+          },
+        }, 'تولید رمز تصادفی جدید 🎲'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.copyText(draft.password, 'رمز عبور کپی شد.'),
+        }, 'کپی رمز 📋'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          onClick: () => {
+            draft.showPassword = !draft.showPassword;
+            actions.rerender();
+          },
+        }, draft.showPassword ? 'مخفی کردن' : 'نمایش رمز')
+      )
+    ),
+    el('button', {
+      type: 'submit',
+      className: 'btn btn-primary btn-block',
+      disabled: state.setupBusy,
+    }, state.setupBusy ? 'در حال آماده‌سازی دیتابیس و ساخت مدیر...' : 'راه‌اندازی دیتابیس و ساخت حساب مدیر'),
+    el('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-block',
+      style: { marginTop: '8px' },
+      onClick: () => actions.toggleSetupMode(false),
+    }, 'بازگشت به صفحه ورود')
+  );
+
+  return form;
+}
 
 export function renderLoginView(ctx) {
   const { state, actions } = ctx;
+  const setupRequired = Boolean(state.setupStatus?.setupRequired && !state.setupStatus?.adminExists);
+
+  if (state.setupMode) {
+    return el('div', { className: 'auth-page' },
+      el('div', { className: 'auth-card' },
+        el('div', { className: 'brand-header' },
+          el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, 'Y'),
+          el('div', {},
+            el('h1', { className: 'brand-title' }, 'راه‌اندازی اولیه یادین'),
+            el('p', { className: 'brand-subtitle' }, 'آماده‌سازی یک‌باره دیتابیس و ساخت اولین حساب مدیر')
+          )
+        ),
+        renderSetupPanel(ctx)
+      )
+    );
+  }
+
   const errBox = state.loginError
     ? el('div', { className: 'alert-error', role: 'alert' }, state.loginError)
+    : null;
+
+  const setupPrompt = setupRequired
+    ? el('div', {
+        className: 'stat-tile',
+        style: { marginBottom: '16px', gap: '10px', borderColor: 'var(--primary)' },
+      },
+        el('strong', {}, 'اولین اجرای سامانه یادین'),
+        el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } },
+          'هنوز حساب مدیری در دیتابیس ساخته نشده است. بدون نیاز به phpMyAdmin یا ترمینال، از اینجا سامانه را یک‌بار راه‌اندازی کنید.'
+        ),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary btn-block',
+          onClick: () => actions.toggleSetupMode(true),
+        }, 'راه‌اندازی اولیه دیتابیس و ساخت مدیر 🚀')
+      )
     : null;
 
   const form = el('form', {
@@ -96,6 +325,7 @@ export function renderLoginView(ctx) {
           el('p', { className: 'brand-subtitle' }, 'سامانه یادگیری هوشمند اسپانیایی-فارسی با همگام‌سازی ابری')
         )
       ),
+      setupPrompt,
       form,
       el('p', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '18px', textAlign: 'center' } },
         'حساب‌های کاربری توسط مدیر سامانه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
@@ -113,6 +343,25 @@ export function renderHomeView(ctx) {
   const stats = state.stats;
   const user = state.user;
   const algo = state.settings.reviewAlgorithm || 'FSRS';
+
+  const adminEmptySeedBanner = (user?.role === 'admin' && state.globalConcepts.length === 0 && !state.syncing)
+    ? el('div', { className: 'card', style: { borderColor: 'var(--primary)' } },
+        el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '12px' } },
+          el('div', {},
+            el('strong', {}, 'بانک ۱۳٬۳۴۲ واژگانی آماده واردسازی است'),
+            el('p', { className: 'muted', style: { margin: '4px 0 0', fontSize: '0.86rem' } },
+              'فایل‌های استاندارد نسخه اندروید روی سرور آماده‌اند؛ با یک کلیک و تأیید اصالت SHA-256 وارد دیتابیس می‌شوند.'
+            )
+          ),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary',
+            disabled: state.adminSeedBusy,
+            onClick: () => actions.adminImportSeed(),
+          }, state.adminSeedBusy ? 'در حال واردسازی...' : 'واردسازی بانک ۱۳٬۳۴۲ واژگانی 📥')
+        )
+      )
+    : null;
 
   const syncProgressBanner = state.syncProgress
     ? el('div', { className: 'sync-banner' },
@@ -211,7 +460,7 @@ export function renderHomeView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, syncProgressBanner, hero, kpiGrid, stageCard, syncCard);
+  return el('div', { className: 'stack' }, adminEmptySeedBanner, syncProgressBanner, hero, kpiGrid, stageCard, syncCard);
 }
 
 function statTile(val, label, color) {

@@ -92,7 +92,7 @@ During active review sessions on desktop keyboards:
 - **Zero Untrusted HTML Injection**: Every view constructs DOM nodes exclusively via `el()` (`textContent`) with zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `eval()`.
 - **Strict CSP**: Served with `script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - **Safe Subdirectory Base Injection**: `App::renderWebShell()` strips any characters outside `[A-Za-z0-9._/-]` and HTML-escapes the resolved base path before injecting `<meta name="yadin-base">` and asset URLs.
-- **Admin-Only Provisioning**: There is no public signup UI or endpoint; accounts are provisioned by administrators via the **Admin Panel** (visible only when `user.role === 'admin'`).
+- **Admin-Only Provisioning & One-Time Setup Wizard**: There is no public signup UI or endpoint. On a brand-new server with zero admins, the login screen checks `GET /api/v1/admin/setup/status` and presents a guarded **Initial Setup Wizard** (`POST /api/v1/admin/setup`) protected by `ADMIN_BOOTSTRAP_TOKEN`, with a browser-local `crypto.getRandomValues()` strong password generator & copy button. Once the first administrator is created, setup locks permanently (`409`), and all subsequent users are managed inside the **Admin Panel** (visible only when `user.role === 'admin'`). When an administrator signs in with an empty vocabulary database, a one-click banner imports the SHA-256-verified 13,342-concept seed deployed to `.htaccess`-protected `storage/seed/`.
 
 ---
 

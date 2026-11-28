@@ -20,6 +20,7 @@ use Yadin\Middleware\CorsMiddleware;
 use Yadin\Middleware\RateLimitMiddleware;
 use Yadin\Security\AuditLogger;
 use Yadin\Security\RateLimiter;
+use Yadin\Services\AdminSetupService;
 use Yadin\Services\AuthService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
@@ -38,10 +39,16 @@ final class App
      * @param callable(): PDO $pdoProvider
      * @param list<string>|null $allowedCorsOrigins
      */
-    public static function createRouter(callable $pdoProvider, ?array $allowedCorsOrigins = null): Router
-    {
+    public static function createRouter(
+        callable $pdoProvider,
+        ?array $allowedCorsOrigins = null,
+        ?string $migrationsDir = null
+    ): Router {
         $router = new Router();
         $router->use(new CorsMiddleware($allowedCorsOrigins));
+
+        $resolvedMigrationsDir = $migrationsDir
+            ?? (defined('YADIN_ROOT') ? YADIN_ROOT . '/database/migrations' : dirname(__DIR__) . '/database/migrations');
 
         // Lazy container cache per router instance
         $services = [];
@@ -52,16 +59,21 @@ final class App
             return $services['pdo'];
         };
 
-        $getContainer = static function () use (&$services, $getPdo): array {
+        $getContainer = static function () use (&$services, $getPdo, $resolvedMigrationsDir): array {
             if (isset($services['container'])) {
                 return $services['container'];
             }
             $pdo = $getPdo();
+            $runnerPath = defined('YADIN_ROOT') ? YADIN_ROOT . '/database/MigrationRunner.php' : dirname(__DIR__) . '/database/MigrationRunner.php';
+            if (is_file($runnerPath)) {
+                require_once $runnerPath;
+            }
             $auditLogger = new AuditLogger($pdo);
             $rateLimiter = new RateLimiter($pdo);
             $tokenService = new TokenService($pdo, $auditLogger);
             $authService = new AuthService($pdo, $tokenService, $auditLogger);
             $userService = new UserService($pdo, $tokenService, $auditLogger);
+            $setupService = new AdminSetupService($pdo, $authService, $rateLimiter, $resolvedMigrationsDir);
             $vocabQuery = new VocabularyQueryService($pdo);
             $vocabPublisher = new VocabularyPublisherService($pdo, $vocabQuery, $auditLogger);
             $seedImporter = new SeedImportService($pdo);
@@ -73,7 +85,7 @@ final class App
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
-                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter),
+                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService),
                 'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab),
                 'settingsController' => new SettingsController($settingsService),
@@ -175,8 +187,10 @@ final class App
         $router->delete('/api/v1/auth/devices/{deviceId}', static fn(Request $r): Response => $getContainer()['authController']->revokeDevice($r), [$authMw]);
 
         // -----------------------------------------------------------------
-        // Admin endpoints (one-time guarded bootstrap + RBAC protected CRUD)
+        // Admin endpoints (one-time guarded setup/bootstrap + RBAC CRUD)
         // -----------------------------------------------------------------
+        $router->get('/api/v1/admin/setup/status', static fn(Request $r): Response => $getContainer()['adminUsersController']->setupStatus($r));
+        $router->post('/api/v1/admin/setup', static fn(Request $r): Response => $getContainer()['adminUsersController']->setup($r));
         $router->post('/api/v1/admin/bootstrap', static fn(Request $r): Response => $getContainer()['adminUsersController']->bootstrap($r));
 
         $adminChain = [$authMw, $adminMw];

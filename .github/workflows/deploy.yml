@@ -81,8 +81,11 @@ jobs:
 
           umask 077
           rm -rf deploy
-          mkdir -p deploy
+          mkdir -p deploy/storage/seed
           cp -a index.php .htaccess bootstrap database src vendor web deploy/
+          if [ -f android-reference/seed/seed_manifest.json ] && [ -f android-reference/seed/vocabulary_seed.json.gz ]; then
+            cp -a android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz deploy/storage/seed/
+          fi
           : > .env
           for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
             value="$(printf '%s' "${!name}" | base64 -w 0)"
@@ -141,6 +144,7 @@ jobs:
           probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
           health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
           ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
+          probe "https://yadin.manico.es/yadin/api/v1/admin/setup/status" >/tmp/yadin-setup-status
 
           if [ "$root_status" != "200" ]; then
             echo "Web shell endpoint failed with HTTP $root_status"

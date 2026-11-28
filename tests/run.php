@@ -794,5 +794,145 @@ test('Web App shell: serves strict-CSP HTML at / and /index.php, injects base pa
     assertTrue(!preg_match('/RewriteRule\s+\^\([^)]*\bweb\b[^)]*\)/i', $htaccess), '.htaccess must allow /web/ static assets');
 });
 
+test('One-time Admin Setup Wizard API: status check, token guard, pending migrations, admin creation, and permanent 409 lock', function () use ($bootstrapToken): void {
+    // Fresh empty SQLite DB + SQLite-compatible migration file to simulate brand-new cPanel DB
+    $freshPdo = new PDO('sqlite::memory:');
+    $freshPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $freshPdo->exec('PRAGMA foreign_keys = ON');
+
+    $tmpMigDir = sys_get_temp_dir() . '/yadin_setup_test_' . bin2hex(random_bytes(4));
+    mkdir($tmpMigDir, 0700, true);
+    try {
+        file_put_contents($tmpMigDir . '/001_fresh_schema.sql', <<<'SQL'
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL UNIQUE,
+    email TEXT UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    status TEXT NOT NULL DEFAULT 'active',
+    last_login_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_uuid TEXT NOT NULL,
+    device_name TEXT NULL,
+    platform TEXT NULL,
+    last_synced_revision INTEGER NOT NULL DEFAULT 0,
+    last_sync_at TEXT NULL,
+    last_seen_at TEXT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS access_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_id INTEGER NOT NULL,
+    refresh_token_id INTEGER NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_id INTEGER NOT NULL,
+    family_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    rotated_from_id INTEGER NULL,
+    replaced_by_id INTEGER NULL,
+    used_at TEXT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+    rate_key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    window_started_at TEXT NOT NULL,
+    blocked_until TEXT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_user_id INTEGER NULL,
+    device_id INTEGER NULL,
+    event_type TEXT NOT NULL,
+    target_type TEXT NULL,
+    target_id TEXT NULL,
+    ip_address TEXT NULL,
+    details_json TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+SQL);
+
+        $setupRouter = App::createRouter(static fn(): PDO => $freshPdo, ['https://yadin.manico.es'], $tmpMigDir);
+
+        // 1. Status before setup -> setupRequired=true, adminExists=false, bootstrapEnabled=true
+        $st1 = dispatch($setupRouter, 'GET', '/api/v1/admin/setup/status');
+        assertEquals(200, $st1->status(), 'Setup status returns 200');
+        assertEquals(true, $st1->jsonBody()['setupRequired'] ?? null, 'Setup required on fresh DB');
+        assertEquals(false, $st1->jsonBody()['adminExists'] ?? null, 'No admin exists yet');
+        assertEquals(true, $st1->jsonBody()['bootstrapEnabled'] ?? null, 'Bootstrap enabled when token set');
+
+        // 2. Wrong token rejected BEFORE touching DB (0 tables created)
+        $bad = dispatch($setupRouter, 'POST', '/api/v1/admin/setup', [
+            'username' => 'admin',
+            'email' => 'manidigit@gmail.com',
+            'displayName' => 'مدیر یادین',
+            'password' => 'StrongSetupPass!2026',
+        ], ['X-Bootstrap-Token' => 'invalid-token']);
+        assertEquals(403, $bad->status(), 'Invalid setup token returns 403');
+        $tblCount = (int) $freshPdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'users'")->fetchColumn();
+        assertEquals(0, $tblCount, 'Invalid token must not run migrations');
+
+        // 3. Valid token applies pending migrations and creates first admin
+        $ok = dispatch($setupRouter, 'POST', '/api/v1/admin/setup', [
+            'username' => 'admin',
+            'email' => 'manidigit@gmail.com',
+            'displayName' => 'مدیر یادین',
+            'password' => 'StrongSetupPass!2026',
+        ], ['X-Bootstrap-Token' => $bootstrapToken]);
+        assertEquals(201, $ok->status(), 'Valid one-time setup returns 201');
+        assertEquals(['001_fresh_schema.sql'], $ok->jsonBody()['migrationsApplied'] ?? null, 'Pending migration applied');
+        assertEquals('admin', $ok->jsonBody()['user']['role'] ?? null, 'Admin role assigned');
+        assertEquals('manidigit@gmail.com', $ok->jsonBody()['user']['email'] ?? null, 'Admin email stored');
+
+        // 4. Status after setup -> setupRequired=false, adminExists=true, bootstrapEnabled=false
+        $st2 = dispatch($setupRouter, 'GET', '/api/v1/admin/setup/status');
+        assertEquals(false, $st2->jsonBody()['setupRequired'] ?? null, 'Setup no longer required');
+        assertEquals(true, $st2->jsonBody()['adminExists'] ?? null, 'Admin exists');
+        assertEquals(false, $st2->jsonBody()['bootstrapEnabled'] ?? null, 'Bootstrap permanently disabled');
+
+        // 5. Second setup call permanently locked (409)
+        $again = dispatch($setupRouter, 'POST', '/api/v1/admin/setup', [
+            'username' => 'admin2',
+            'email' => 'other@yadin.test',
+            'displayName' => 'Other',
+            'password' => 'StrongSetupPass!2026',
+        ], ['X-Bootstrap-Token' => $bootstrapToken]);
+        assertEquals(409, $again->status(), 'Second setup attempt permanently rejected with 409');
+
+        // 6. Created admin can immediately log in via /api/v1/auth/login
+        $login = dispatch($setupRouter, 'POST', '/api/v1/auth/login', [
+            'email' => 'manidigit@gmail.com',
+            'password' => 'StrongSetupPass!2026',
+            'deviceUuid' => Uuid::v4(),
+            'deviceName' => 'Chrome (Android)',
+            'platform' => 'web',
+        ]);
+        assertEquals(200, $login->status(), 'Newly set up admin logs in cleanly');
+    } finally {
+        @unlink($tmpMigDir . '/001_fresh_schema.sql');
+        @rmdir($tmpMigDir);
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

@@ -7,6 +7,7 @@ use Yadin\Http\ApiException;
 use Yadin\Http\Request;
 use Yadin\Http\Response;
 use Yadin\Security\RateLimiter;
+use Yadin\Services\AdminSetupService;
 use Yadin\Services\AuthService;
 use Yadin\Services\UserService;
 use Yadin\Validation\Validator;
@@ -16,14 +17,57 @@ final class AdminUsersController
     public function __construct(
         private readonly AuthService $authService,
         private readonly UserService $userService,
-        private readonly RateLimiter $rateLimiter
+        private readonly RateLimiter $rateLimiter,
+        private readonly ?AdminSetupService $setupService = null
     ) {}
+
+    public function setupStatus(Request $request): Response
+    {
+        if ($this->setupService === null) {
+            return Response::json([
+                'setupRequired' => false,
+                'adminExists' => true,
+                'migrationsReady' => true,
+                'bootstrapEnabled' => false,
+            ]);
+        }
+
+        return Response::json($this->setupService->status());
+    }
+
+    public function setup(Request $request): Response
+    {
+        if ($this->setupService === null) {
+            throw new ApiException('BOOTSTRAP_DISABLED', 'Setup service is unavailable.', 403);
+        }
+
+        $providedToken = trim((string) ($request->header('X-Bootstrap-Token') ?? ''));
+        $body = $request->json(16384);
+
+        $email = Validator::optionalEmail($body, 'email');
+        $username = isset($body['username'])
+            ? Validator::requiredUsername($body, 'username')
+            : ($email !== null ? strtolower(explode('@', $email)[0]) : throw new ApiException('VALIDATION_ERROR', 'Username or email is required.', 422));
+        $displayName = Validator::requiredString($body, 'displayName', 1, 120);
+        $password = Validator::requiredString($body, 'password', 12, 256);
+
+        $result = $this->setupService->runOneTimeSetup(
+            $providedToken,
+            $username,
+            $email,
+            $password,
+            $displayName,
+            $request->remoteIp
+        );
+
+        return Response::json($result, 201);
+    }
 
     public function bootstrap(Request $request): Response
     {
         $this->rateLimiter->hit('admin_bootstrap', $request->remoteIp, 5, 900, 900);
 
-        $providedToken = (string) ($request->header('X-Bootstrap-Token') ?? '');
+        $providedToken = trim((string) ($request->header('X-Bootstrap-Token') ?? ''));
         $body = $request->json(16384);
 
         $email = Validator::optionalEmail($body, 'email');

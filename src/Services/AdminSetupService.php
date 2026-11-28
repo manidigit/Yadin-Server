@@ -1,0 +1,189 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Services;
+
+use PDO;
+use Yadin\Database\MigrationRunner;
+use Yadin\Http\ApiException;
+use Yadin\Security\RateLimiter;
+use Yadin\Support\Env;
+
+final class AdminSetupService
+{
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly AuthService $authService,
+        private readonly RateLimiter $rateLimiter,
+        private readonly string $migrationsDir
+    ) {}
+
+    /**
+     * Returns minimal public setup readiness flags (never exposes secrets or DB internals).
+     *
+     * @return array{setupRequired: bool, adminExists: bool, migrationsReady: bool, bootstrapEnabled: bool}
+     */
+    public function status(): array
+    {
+        $expectedToken = trim((string) (Env::get('ADMIN_BOOTSTRAP_TOKEN', '') ?? ''));
+        $bootstrapConfigured = strlen($expectedToken) >= 32;
+
+        $adminExists = $this->hasAnyAdmin();
+        $migrationsReady = false;
+
+        if (is_dir($this->migrationsDir)) {
+            try {
+                $runner = new MigrationRunner($this->pdo, $this->migrationsDir);
+                $migrationsReady = $runner->status()['ready'];
+            } catch (\Throwable) {
+                $migrationsReady = false;
+            }
+        }
+
+        return [
+            'setupRequired' => !$adminExists || !$migrationsReady,
+            'adminExists' => $adminExists,
+            'migrationsReady' => $migrationsReady,
+            'bootstrapEnabled' => $bootstrapConfigured && !$adminExists,
+        ];
+    }
+
+    /**
+     * One-time guarded setup for cPanel shared hosting without SSH:
+     * 1. Verifies ADMIN_BOOTSTRAP_TOKEN before touching the database.
+     * 2. Refuses permanently (409) if any admin account already exists.
+     * 3. Applies pending forward-only migrations (001, 002, 003) non-destructively.
+     * 4. Creates the first administrator account.
+     *
+     * @return array{migrationsApplied: list<string>, user: array<string, mixed>}
+     */
+    public function runOneTimeSetup(
+        string $providedToken,
+        string $username,
+        ?string $email,
+        string $password,
+        string $displayName,
+        string $ipAddress
+    ): array {
+        $expectedToken = trim((string) (Env::get('ADMIN_BOOTSTRAP_TOKEN', '') ?? ''));
+        if (strlen($expectedToken) < 32) {
+            throw new ApiException(
+                'BOOTSTRAP_DISABLED',
+                'First-admin setup is disabled. Configure ADMIN_BOOTSTRAP_TOKEN (>=32 chars).',
+                403
+            );
+        }
+        if ($providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
+            throw new ApiException('FORBIDDEN', 'Invalid bootstrap token.', 403);
+        }
+
+        if ($this->hasAnyAdmin()) {
+            throw new ApiException(
+                'BOOTSTRAP_DISABLED',
+                'Initial setup has already been completed.',
+                409
+            );
+        }
+
+        $newlyApplied = [];
+        if (is_dir($this->migrationsDir)) {
+            $this->reconcileLegacyMigrationsBeforeRun();
+            $runner = new MigrationRunner($this->pdo, $this->migrationsDir);
+            $newlyApplied = $runner->migratePending();
+        }
+
+        // Now rate_limits and audit_logs tables are guaranteed to exist
+        $this->rateLimiter->hit('admin_setup', $ipAddress, 5, 900, 900);
+
+        $admin = $this->authService->bootstrapFirstAdmin(
+            $providedToken,
+            $username,
+            $email,
+            $password,
+            $displayName,
+            $ipAddress
+        );
+
+        return [
+            'migrationsApplied' => $newlyApplied,
+            'user' => $admin,
+        ];
+    }
+
+    private function hasAnyAdmin(): bool
+    {
+        if (!$this->tableExists('users')) {
+            return false;
+        }
+        try {
+            $count = (int) $this->pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+            return $count > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * On databases where 002 was applied manually before schema_migrations existed,
+     * records its checksum so ALTER TABLE ... ADD COLUMN is not re-executed.
+     */
+    private function reconcileLegacyMigrationsBeforeRun(): void
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver !== 'mysql') {
+            return;
+        }
+
+        $m002Path = rtrim($this->migrationsDir, '/\\') . '/002_android_compatibility_and_security.sql';
+        if (!is_file($m002Path)) {
+            return;
+        }
+
+        if (
+            $this->tableExists('users')
+            && $this->columnExistsMysql('users', 'public_id')
+            && $this->tableExists('access_tokens')
+            && $this->tableExists('rate_limits')
+            && $this->tableExists('vocabulary_obsolete_ids')
+        ) {
+            $runner = new MigrationRunner($this->pdo, $this->migrationsDir);
+            $applied = $runner->getAppliedMigrations();
+
+            foreach (['001_initial_schema.sql', '002_android_compatibility_and_security.sql'] as $file) {
+                $path = rtrim($this->migrationsDir, '/\\') . '/' . $file;
+                if (!isset($applied[$file]) && is_file($path)) {
+                    $sql = (string) file_get_contents($path);
+                    $this->pdo->prepare(
+                        'INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (:v, :c, :a)'
+                    )->execute([
+                        'v' => $file,
+                        'c' => hash('sha256', $sql),
+                        'a' => gmdate('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $stmt = $this->pdo->prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = :name LIMIT 1");
+            $stmt->execute(['name' => $table]);
+            return $stmt->fetchColumn() !== false;
+        }
+        $stmt = $this->pdo->prepare('SHOW TABLES LIKE :name');
+        $stmt->execute(['name' => $table]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    private function columnExistsMysql(string $table, string $column): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND COLUMN_NAME = :c'
+        );
+        $stmt->execute(['t' => $table, 'c' => $column]);
+        return (int) $stmt->fetchColumn() > 0;
+    }
+}

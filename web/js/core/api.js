@@ -308,6 +308,14 @@ export class YadinApiClient {
   syncPush(operations) { return this.request('POST', '/sync/push', { body: { operations } }); }
 
   // ---- Admin ----
+  adminSetupStatus() { return this.request('GET', '/admin/setup/status', { auth: false }); }
+  adminRunSetup(bootstrapToken, payload) {
+    return this.request('POST', '/admin/setup', {
+      body: payload,
+      auth: false,
+      headers: { 'X-Bootstrap-Token': String(bootstrapToken || '').trim() },
+    });
+  }
   adminListUsers(cursor = 0, limit = 100) { return this.request('GET', '/admin/users', { query: { cursor, limit } }); }
   adminCreateUser(payload) { return this.request('POST', '/admin/users', { body: payload }); }
   adminUpdateUser(id, payload) { return this.request('PATCH', `/admin/users/${encodeURIComponent(id)}`, { body: payload }); }

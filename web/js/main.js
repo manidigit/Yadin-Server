@@ -20,6 +20,7 @@ import {
   buildPersonalWordModal,
   buildWordDetailModal,
   filterConcepts,
+  generateStrongPassword,
   renderHomeView,
   renderLibraryRows,
   renderLibraryView,
@@ -44,6 +45,19 @@ const state = {
   currentDeviceId: api.getDevice()?.id || null,
   loginBusy: false,
   loginError: null,
+  setupStatus: null,
+  setupMode: false,
+  setupBusy: false,
+  setupError: null,
+  setupResult: null,
+  setupDraft: {
+    bootstrapToken: '',
+    username: 'admin',
+    email: 'manidigit@gmail.com',
+    displayName: 'مدیر یادین',
+    password: generateStrongPassword(16),
+    showPassword: true,
+  },
   syncing: false,
   syncProgress: null,
   globalRevision: 0,
@@ -217,6 +231,72 @@ const actions = {
   },
 
   closeModal,
+
+  toggleSetupMode: (enabled) => {
+    state.setupMode = Boolean(enabled);
+    state.setupError = null;
+    if (state.setupMode && !state.setupDraft.password) {
+      state.setupDraft.password = generateStrongPassword(16);
+      state.setupDraft.showPassword = true;
+    }
+    render();
+  },
+
+  copyText: async (text, successMsg = 'کپی شد.') => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(String(text || ''));
+        showToast(successMsg, 'success');
+        return;
+      }
+    } catch {}
+    showToast('لطفاً متن را به‌صورت دستی انتخاب و کپی کنید.', 'info');
+  },
+
+  runInitialSetup: async ({ bootstrapToken, username, email, displayName, password }) => {
+    state.setupBusy = true;
+    state.setupError = null;
+    render();
+    try {
+      const res = await api.adminRunSetup(bootstrapToken, {
+        username,
+        email,
+        displayName,
+        password,
+      });
+      state.setupResult = {
+        user: res.user,
+        password,
+        migrationsApplied: res.migrationsApplied || [],
+      };
+      state.setupStatus = {
+        setupRequired: false,
+        adminExists: true,
+        migrationsReady: true,
+        bootstrapEnabled: false,
+      };
+      state.setupDraft.bootstrapToken = '';
+      showToast('دیتابیس آماده و حساب مدیر ساخته شد.', 'success');
+    } catch (e) {
+      state.setupError = e instanceof ApiError ? e.message : 'راه‌اندازی اولیه ناموفق بود.';
+    } finally {
+      state.setupBusy = false;
+      render();
+    }
+  },
+
+  loginFromSetupResult: async () => {
+    if (!state.setupResult) return;
+    const { user, password } = state.setupResult;
+    const identifier = user.email || user.username;
+    await actions.login(identifier, password, true);
+    if (api.isAuthenticated()) {
+      state.setupResult = null;
+      state.setupMode = false;
+      state.setupDraft.password = '';
+      render();
+    }
+  },
 
   login: async (identifier, password, remember) => {
     state.loginBusy = true;
@@ -793,6 +873,14 @@ async function boot() {
         await hydrateFromLocalDb();
       }
     }
+  }
+  try {
+    state.setupStatus = await api.adminSetupStatus();
+    if (state.setupStatus?.setupRequired && !state.setupStatus?.adminExists && state.setupStatus?.bootstrapEnabled) {
+      state.setupMode = true;
+    }
+  } catch {
+    state.setupStatus = null;
   }
   render();
 }
