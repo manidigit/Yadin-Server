@@ -1,0 +1,1355 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Services;
+
+use PDO;
+use Yadin\Http\ApiException;
+use Yadin\Support\Uuid;
+use Yadin\Validation\Validator;
+
+/**
+ * Per-user personal learning and state synchronization engine.
+ * Preserves full Android Room v11 semantics:
+ * - NORMAL and REVERSE directions remain strictly independent.
+ * - Leitner, SM-2, and FSRS fields are stored faithfully without loss.
+ * - review_history is strictly append-only and deduplicated by (user_id, review_attempt_id).
+ * - Client local reviewedDay (YYYY-MM-DD) is preserved verbatim.
+ * - Global vocabulary writes are strictly rejected; concept references are ownership-checked.
+ */
+final class SyncService
+{
+    public const MAX_BATCH_OPERATIONS = 200;
+
+    private const FORBIDDEN_GLOBAL_TYPES = [
+        'concept',
+        'global_concept',
+        'category',
+        'global_category',
+        'content',
+        'vocabulary_revision',
+        'vocabulary_change',
+    ];
+
+    private const ALLOWED_DIRECTIONS = ['NORMAL', 'REVERSE'];
+    private const ALLOWED_STAGES = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'];
+    private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
+    private const ALLOWED_REVIEW_TYPES = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED', 'RANDOM', 'SM2', 'FSRS'];
+    private const ALLOWED_MODES = ['FLASHCARD', 'QUIZ'];
+    private const ALLOWED_QUIZ_LEVELS = ['BEGINNER', 'NORMAL', 'PROFESSIONAL'];
+    private const ALLOWED_SESSION_STATUSES = ['ACTIVE', 'COMPLETED', 'ABANDONED'];
+    private const ALLOWED_ITEM_STATES = ['PENDING', 'ANSWERED', 'SKIPPED'];
+    private const DEVICE_ONLY_SETTING_KEYS = ['seedImported', 'seedVersion', 'seedRevision'];
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly PersonalVocabularyService $personalVocabularyService
+    ) {}
+
+    /**
+     * Pulls monotonic per-user changes strictly scoped to $userId.
+     *
+     * @return array<string, mixed>
+     */
+    public function pull(int $userId, int $cursor, int $limit): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT seq, entity_type, entity_id, operation, payload_json, version, created_at
+             FROM sync_change_log
+             WHERE user_id = :uid AND seq > :cursor
+             ORDER BY seq ASC
+             LIMIT :limit'
+        );
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        $changes = [];
+        foreach ($rows as $r) {
+            $changes[] = [
+                'seq' => (int) $r['seq'],
+                'entityType' => (string) $r['entity_type'],
+                'entityId' => (string) $r['entity_id'],
+                'operation' => (string) $r['operation'],
+                'version' => (int) $r['version'],
+                'payload' => is_string($r['payload_json']) ? json_decode($r['payload_json'], true) : null,
+                'createdAt' => str_replace(' ', 'T', (string) $r['created_at']) . 'Z',
+            ];
+        }
+
+        $nextCursor = $rows !== [] ? (string) $rows[count($rows) - 1]['seq'] : (string) $cursor;
+
+        return [
+            'changes' => $changes,
+            'nextCursor' => $nextCursor,
+            'hasMore' => $hasMore,
+            'serverTime' => gmdate(DATE_ATOM),
+        ];
+    }
+
+    /**
+     * Applies an idempotent batch of per-user sync operations.
+     *
+     * @param list<mixed> $operations
+     * @return array<string, mixed>
+     */
+    public function push(int $userId, ?int $deviceId, array $operations): array
+    {
+        if ($operations === []) {
+            throw new ApiException('VALIDATION_ERROR', 'operations array must not be empty.', 422, ['field' => 'operations']);
+        }
+        if (count($operations) > self::MAX_BATCH_OPERATIONS) {
+            throw new ApiException(
+                'VALIDATION_ERROR',
+                'operations batch exceeds maximum of ' . self::MAX_BATCH_OPERATIONS . ' items.',
+                422,
+                ['field' => 'operations']
+            );
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $results = [];
+
+        foreach ($operations as $idx => $rawOp) {
+            if (!is_array($rawOp)) {
+                $results[] = [
+                    'index' => $idx,
+                    'operationId' => null,
+                    'status' => 'rejected',
+                    'code' => 'VALIDATION_ERROR',
+                    'message' => 'Operation entry must be a JSON object.',
+                ];
+                continue;
+            }
+
+            $opIdRaw = is_string($rawOp['operationId'] ?? null) ? strtolower(trim($rawOp['operationId'])) : '';
+            if (!Uuid::isValid($opIdRaw)) {
+                $results[] = [
+                    'index' => $idx,
+                    'operationId' => $opIdRaw !== '' ? $opIdRaw : null,
+                    'status' => 'rejected',
+                    'code' => 'VALIDATION_ERROR',
+                    'message' => 'operationId must be a valid UUID.',
+                ];
+                continue;
+            }
+
+            $entityType = is_string($rawOp['entityType'] ?? null) ? strtolower(trim($rawOp['entityType'])) : '';
+            $entityId = is_string($rawOp['entityId'] ?? null) ? trim($rawOp['entityId']) : '';
+            $operation = is_string($rawOp['operation'] ?? null) ? strtolower(trim($rawOp['operation'])) : 'upsert';
+            $baseVersion = array_key_exists('baseVersion', $rawOp) && $rawOp['baseVersion'] !== null
+                ? (is_int($rawOp['baseVersion']) ? $rawOp['baseVersion'] : -1)
+                : null;
+            $payload = is_array($rawOp['payload'] ?? null) ? $rawOp['payload'] : [];
+
+            // Idempotency check by (user_id, operation_id)
+            $dupStmt = $this->pdo->prepare(
+                'SELECT status, result_json FROM sync_operations WHERE user_id = :uid AND operation_id = :opid LIMIT 1'
+            );
+            $dupStmt->execute(['uid' => $userId, 'opid' => $opIdRaw]);
+            $existingOp = $dupStmt->fetch(PDO::FETCH_ASSOC);
+            if ($existingOp !== false) {
+                $cached = is_string($existingOp['result_json']) ? json_decode($existingOp['result_json'], true) : [];
+                $results[] = array_merge(
+                    is_array($cached) ? $cached : [],
+                    [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw,
+                        'status' => 'duplicate',
+                    ]
+                );
+                continue;
+            }
+
+            if (in_array($entityType, self::FORBIDDEN_GLOBAL_TYPES, true)) {
+                $res = [
+                    'index' => $idx,
+                    'operationId' => $opIdRaw,
+                    'entityType' => $entityType,
+                    'entityId' => $entityId,
+                    'status' => 'rejected',
+                    'code' => 'FORBIDDEN_ENTITY_TYPE',
+                    'message' => 'Global vocabulary cannot be modified through personal sync.',
+                ];
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                $results[] = $res;
+                continue;
+            }
+
+            if ($entityId === '' || strlen($entityId) > 64) {
+                $res = [
+                    'index' => $idx,
+                    'operationId' => $opIdRaw,
+                    'entityType' => $entityType,
+                    'entityId' => $entityId,
+                    'status' => 'rejected',
+                    'code' => 'VALIDATION_ERROR',
+                    'message' => 'entityId must be between 1 and 64 characters.',
+                ];
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, substr($entityId, 0, 64), $operation, 'rejected', $res, $now);
+                $results[] = $res;
+                continue;
+            }
+
+            if ($baseVersion !== null && $baseVersion < 0) {
+                $res = [
+                    'index' => $idx,
+                    'operationId' => $opIdRaw,
+                    'entityType' => $entityType,
+                    'entityId' => $entityId,
+                    'status' => 'rejected',
+                    'code' => 'VALIDATION_ERROR',
+                    'message' => 'baseVersion must be a non-negative integer.',
+                ];
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                $results[] = $res;
+                continue;
+            }
+
+            // Personal concept delegates to PersonalVocabularyService which manages its own transaction
+            if ($entityType === 'personal_concept') {
+                $res = $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload);
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, (string) $res['status'], $res, $now);
+                $results[] = $res;
+                continue;
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $res = match ($entityType) {
+                    'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
+                    'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
+                    'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    default => [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw,
+                        'entityType' => $entityType,
+                        'entityId' => $entityId,
+                        'status' => 'rejected',
+                        'code' => 'UNSUPPORTED_ENTITY_TYPE',
+                        'message' => "Unsupported sync entityType: {$entityType}.",
+                    ],
+                };
+
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, (string) $res['status'], $res, $now);
+                $this->pdo->commit();
+                $results[] = $res;
+            } catch (ApiException $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                $res = [
+                    'index' => $idx,
+                    'operationId' => $opIdRaw,
+                    'entityType' => $entityType,
+                    'entityId' => $entityId,
+                    'status' => 'rejected',
+                    'code' => $e->errorCode,
+                    'message' => $e->getMessage(),
+                ];
+                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                $results[] = $res;
+            } catch (\Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        if ($deviceId !== null) {
+            $this->pdo->prepare('UPDATE devices SET last_sync_at = :now, last_seen_at = :now2 WHERE id = :did AND user_id = :uid')
+                ->execute(['now' => $now, 'now2' => $now, 'did' => $deviceId, 'uid' => $userId]);
+        }
+
+        $seqStmt = $this->pdo->prepare('SELECT COALESCE(MAX(seq), 0) FROM sync_change_log WHERE user_id = :uid');
+        $seqStmt->execute(['uid' => $userId]);
+        $latestSeq = (int) ($seqStmt->fetchColumn() ?: 0);
+
+        return [
+            'results' => $results,
+            'latestCursor' => (string) $latestSeq,
+            'serverTime' => gmdate(DATE_ATOM),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyLearningState(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+        $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
+        $direction = Validator::requiredEnum($payload, 'direction', self::ALLOWED_DIRECTIONS);
+
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'learning_state', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM user_learning_states
+             WHERE user_id = :uid AND concept_id = :cid AND direction = :dir
+             LIMIT 1'
+        );
+        $stmt->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($operation === 'delete') {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'learning_state', $pubId, 0);
+            }
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatLearningState($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare(
+                'UPDATE user_learning_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
+            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $this->appendChangeLog($userId, 'learning_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
+            return $this->applied($idx, $opId, 'learning_state', (string) $existing['public_id'], $newVersion);
+        }
+
+        $stage = Validator::requiredEnum($payload, 'stage', self::ALLOWED_STAGES);
+        $nextReviewDay = Validator::optionalDayString(isset($payload['nextReviewDay']) ? (string) $payload['nextReviewDay'] : null, 'nextReviewDay');
+        $lastReviewedDay = Validator::optionalDayString(isset($payload['lastReviewedDay']) ? (string) $payload['lastReviewedDay'] : null, 'lastReviewedDay');
+
+        $sm2Reps = isset($payload['sm2Repetitions']) ? max(0, (int) $payload['sm2Repetitions']) : 0;
+        $sm2Ef = isset($payload['sm2EasinessFactor']) ? max(1.3, (float) $payload['sm2EasinessFactor']) : 2.5;
+        $sm2Interval = isset($payload['sm2IntervalDays']) ? max(0, (int) $payload['sm2IntervalDays']) : 0;
+
+        $fsrsStability = isset($payload['fsrsStability']) ? max(0.0, (float) $payload['fsrsStability']) : 0.0;
+        $fsrsDifficulty = isset($payload['fsrsDifficulty']) ? min(10.0, max(0.0, (float) $payload['fsrsDifficulty'])) : 5.0;
+        $fsrsReps = isset($payload['fsrsReps']) ? max(0, (int) $payload['fsrsReps']) : 0;
+        $fsrsLapses = isset($payload['fsrsLapses']) ? max(0, (int) $payload['fsrsLapses']) : 0;
+        $fsrsState = isset($payload['fsrsState']) ? min(3, max(0, (int) $payload['fsrsState'])) : 0;
+
+        $clientCreatedAt = isset($payload['clientCreatedAt']) ? max(0, (int) $payload['clientCreatedAt']) : 0;
+        $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
+
+        if ($existing !== false) {
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatLearningState($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $effectivePubId = (string) $existing['public_id'];
+            $this->pdo->prepare(
+                'UPDATE user_learning_states
+                 SET stage = :stage,
+                     next_review_day = :next_day,
+                     last_reviewed_day = :last_day,
+                     sm2_repetitions = :sm2_reps,
+                     sm2_easiness_factor = :sm2_ef,
+                     sm2_interval_days = :sm2_int,
+                     fsrs_stability = :fsrs_stab,
+                     fsrs_difficulty = :fsrs_diff,
+                     fsrs_reps = :fsrs_reps,
+                     fsrs_lapses = :fsrs_lapses,
+                     fsrs_state = :fsrs_state,
+                     version = :ver,
+                     client_updated_at = :cuat,
+                     deleted_at = NULL,
+                     updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'stage' => $stage,
+                'next_day' => $nextReviewDay,
+                'last_day' => $lastReviewedDay,
+                'sm2_reps' => $sm2Reps,
+                'sm2_ef' => $sm2Ef,
+                'sm2_int' => $sm2Interval,
+                'fsrs_stab' => $fsrsStability,
+                'fsrs_diff' => $fsrsDifficulty,
+                'fsrs_reps' => $fsrsReps,
+                'fsrs_lapses' => $fsrsLapses,
+                'fsrs_state' => $fsrsState,
+                'ver' => $newVersion,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'learning_state', $pubId, 0, null);
+            }
+            $newVersion = 1;
+            $effectivePubId = $pubId;
+            $this->pdo->prepare(
+                'INSERT INTO user_learning_states
+                    (public_id, user_id, concept_id, concept_public_id, direction, stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :stage, :next_day, :last_day,
+                     :sm2_reps, :sm2_ef, :sm2_int,
+                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
+                     1, :ccat, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $effectivePubId,
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'stage' => $stage,
+                'next_day' => $nextReviewDay,
+                'last_day' => $lastReviewedDay,
+                'sm2_reps' => $sm2Reps,
+                'sm2_ef' => $sm2Ef,
+                'sm2_int' => $sm2Interval,
+                'fsrs_stab' => $fsrsStability,
+                'fsrs_diff' => $fsrsDifficulty,
+                'fsrs_reps' => $fsrsReps,
+                'fsrs_lapses' => $fsrsLapses,
+                'fsrs_state' => $fsrsState,
+                'ccat' => $clientCreatedAt,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $effectivePubId,
+            'conceptId' => $conceptPubId,
+            'direction' => $direction,
+            'stage' => $stage,
+            'nextReviewDay' => $nextReviewDay,
+            'lastReviewedDay' => $lastReviewedDay,
+            'sm2Repetitions' => $sm2Reps,
+            'sm2EasinessFactor' => $sm2Ef,
+            'sm2IntervalDays' => $sm2Interval,
+            'fsrsStability' => $fsrsStability,
+            'fsrsDifficulty' => $fsrsDifficulty,
+            'fsrsReps' => $fsrsReps,
+            'fsrsLapses' => $fsrsLapses,
+            'fsrsState' => $fsrsState,
+            'version' => $newVersion,
+            'clientCreatedAt' => $clientCreatedAt,
+            'clientUpdatedAt' => $clientUpdatedAt,
+        ];
+        $this->appendChangeLog($userId, 'learning_state', $effectivePubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'learning_state', $effectivePubId, $newVersion);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyDifficultyState(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+        $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
+        $direction = Validator::requiredEnum($payload, 'direction', self::ALLOWED_DIRECTIONS);
+
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'difficulty_state', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM user_difficulty_states
+             WHERE user_id = :uid AND concept_id = :cid AND direction = :dir
+             LIMIT 1'
+        );
+        $stmt->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($operation === 'delete') {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'difficulty_state', $pubId, 0);
+            }
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatDifficultyState($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare(
+                'UPDATE user_difficulty_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
+            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $this->appendChangeLog($userId, 'difficulty_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
+            return $this->applied($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $newVersion);
+        }
+
+        $diffField = array_key_exists('currentDifficulty', $payload) ? 'currentDifficulty' : 'current';
+        $currentDifficulty = Validator::requiredEnum($payload, $diffField, self::ALLOWED_DIFFICULTIES);
+        $consecutiveCorrect = isset($payload['consecutiveCorrect']) ? max(0, (int) $payload['consecutiveCorrect']) : 0;
+        $consecutiveWrong = isset($payload['consecutiveWrong']) ? max(0, (int) $payload['consecutiveWrong']) : 0;
+        $hasReachedVeryHard = !empty($payload['hasReachedVeryHard']) ? 1 : 0;
+        $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
+
+        if ($existing !== false) {
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatDifficultyState($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $effectivePubId = (string) $existing['public_id'];
+            // Preserve has_reached_very_hard monotonically once reached
+            $effectiveReached = ($hasReachedVeryHard === 1 || ((int) $existing['has_reached_very_hard']) === 1) ? 1 : 0;
+
+            $this->pdo->prepare(
+                'UPDATE user_difficulty_states
+                 SET current_difficulty = :diff,
+                     consecutive_correct = :cc,
+                     consecutive_wrong = :cw,
+                     has_reached_very_hard = :vh,
+                     version = :ver,
+                     client_updated_at = :cuat,
+                     deleted_at = NULL,
+                     updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'diff' => $currentDifficulty,
+                'cc' => $consecutiveCorrect,
+                'cw' => $consecutiveWrong,
+                'vh' => $effectiveReached,
+                'ver' => $newVersion,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+            $hasReachedVeryHard = $effectiveReached;
+        } else {
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'difficulty_state', $pubId, 0, null);
+            }
+            $newVersion = 1;
+            $effectivePubId = $pubId;
+            $this->pdo->prepare(
+                'INSERT INTO user_difficulty_states
+                    (public_id, user_id, concept_id, concept_public_id, direction, current_difficulty,
+                     consecutive_correct, consecutive_wrong, has_reached_very_hard, version, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :diff, :cc, :cw, :vh, 1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $effectivePubId,
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'diff' => $currentDifficulty,
+                'cc' => $consecutiveCorrect,
+                'cw' => $consecutiveWrong,
+                'vh' => $hasReachedVeryHard,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $effectivePubId,
+            'conceptId' => $conceptPubId,
+            'direction' => $direction,
+            'currentDifficulty' => $currentDifficulty,
+            'consecutiveCorrect' => $consecutiveCorrect,
+            'consecutiveWrong' => $consecutiveWrong,
+            'hasReachedVeryHard' => $hasReachedVeryHard === 1,
+            'version' => $newVersion,
+            'clientUpdatedAt' => $clientUpdatedAt,
+        ];
+        $this->appendChangeLog($userId, 'difficulty_state', $effectivePubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'difficulty_state', $effectivePubId, $newVersion);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyReviewSession(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1'
+        );
+        $stmt->execute(['uid' => $userId, 'pub' => $pubId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($operation === 'delete') {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'review_session', $pubId, 0);
+            }
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, (int) $existing['version'], $this->formatReviewSession($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare(
+                'UPDATE user_review_sessions SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
+            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $this->appendChangeLog($userId, 'review_session', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], $newVersion, $now);
+            return $this->applied($idx, $opId, 'review_session', $pubId, $newVersion);
+        }
+
+        $startedAt = Validator::requiredInt($payload, 'startedAt', 0);
+        $endedAt = isset($payload['endedAt']) && $payload['endedAt'] !== null ? max(0, (int) $payload['endedAt']) : null;
+        $reviewType = Validator::requiredEnum($payload, 'reviewType', self::ALLOWED_REVIEW_TYPES);
+        $mode = Validator::requiredEnum($payload, 'mode', self::ALLOWED_MODES);
+        $direction = Validator::requiredEnum($payload, 'direction', self::ALLOWED_DIRECTIONS);
+        $quizLevel = isset($payload['quizLevel']) && $payload['quizLevel'] !== null && $payload['quizLevel'] !== ''
+            ? Validator::requiredEnum($payload, 'quizLevel', self::ALLOWED_QUIZ_LEVELS)
+            : null;
+        $status = Validator::requiredEnum($payload, 'status', self::ALLOWED_SESSION_STATUSES);
+        $currentPosition = isset($payload['currentPosition']) ? max(0, (int) $payload['currentPosition']) : 0;
+        $totalItems = isset($payload['totalItems']) ? max(0, (int) $payload['totalItems']) : 0;
+
+        if ($existing !== false) {
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, (int) $existing['version'], $this->formatReviewSession($existing));
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare(
+                'UPDATE user_review_sessions
+                 SET started_at = :sat, ended_at = :eat, review_type = :rtype, mode = :mode, direction = :dir,
+                     quiz_level = :qlevel, status = :status, current_position = :pos, total_items = :total,
+                     version = :ver, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'sat' => $startedAt,
+                'eat' => $endedAt,
+                'rtype' => $reviewType,
+                'mode' => $mode,
+                'dir' => $direction,
+                'qlevel' => $quizLevel,
+                'status' => $status,
+                'pos' => $currentPosition,
+                'total' => $totalItems,
+                'ver' => $newVersion,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, 0, null);
+            }
+            $newVersion = 1;
+            $this->pdo->prepare(
+                'INSERT INTO user_review_sessions
+                    (public_id, user_id, started_at, ended_at, review_type, mode, direction, quiz_level,
+                     status, current_position, total_items, version, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :sat, :eat, :rtype, :mode, :dir, :qlevel, :status, :pos, :total, 1, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $pubId,
+                'uid' => $userId,
+                'sat' => $startedAt,
+                'eat' => $endedAt,
+                'rtype' => $reviewType,
+                'mode' => $mode,
+                'dir' => $direction,
+                'qlevel' => $quizLevel,
+                'status' => $status,
+                'pos' => $currentPosition,
+                'total' => $totalItems,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $pubId,
+            'startedAt' => $startedAt,
+            'endedAt' => $endedAt,
+            'reviewType' => $reviewType,
+            'mode' => $mode,
+            'direction' => $direction,
+            'quizLevel' => $quizLevel,
+            'status' => $status,
+            'currentPosition' => $currentPosition,
+            'totalItems' => $totalItems,
+            'version' => $newVersion,
+        ];
+        $this->appendChangeLog($userId, 'review_session', $pubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'review_session', $pubId, $newVersion);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyReviewSessionItem(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+        $sessionPubId = Validator::requiredUuid((string) ($payload['sessionId'] ?? ''), 'payload.sessionId');
+        $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
+
+        $sessionStmt = $this->pdo->prepare('SELECT id FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
+        $sessionStmt->execute(['uid' => $userId, 'pub' => $sessionPubId]);
+        $sessionInternalId = $sessionStmt->fetchColumn();
+        if ($sessionInternalId === false) {
+            return $this->rejected($idx, $opId, 'review_session_item', $pubId, 'SESSION_NOT_FOUND', 'Referenced review session not found for this user.');
+        }
+
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'review_session_item', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        $position = Validator::requiredInt($payload, 'position', 0);
+        $direction = Validator::requiredEnum($payload, 'direction', self::ALLOWED_DIRECTIONS);
+        $state = Validator::requiredEnum($payload, 'state', self::ALLOWED_ITEM_STATES);
+
+        $stmt = $this->pdo->prepare('SELECT * FROM user_review_session_items WHERE user_id = :uid AND public_id = :pub LIMIT 1');
+        $stmt->execute(['uid' => $userId, 'pub' => $pubId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing !== false) {
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session_item', $pubId, (int) $existing['version'], [
+                    'id' => (string) $existing['public_id'],
+                    'sessionId' => (string) $existing['session_public_id'],
+                    'conceptId' => (string) $existing['concept_public_id'],
+                    'position' => (int) $existing['position'],
+                    'direction' => (string) $existing['direction'],
+                    'state' => (string) $existing['state'],
+                    'version' => (int) $existing['version'],
+                ]);
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare(
+                'UPDATE user_review_session_items
+                 SET position = :pos, direction = :dir, state = :state, version = :ver, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'pos' => $position,
+                'dir' => $direction,
+                'state' => $state,
+                'ver' => $newVersion,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'review_session_item', $pubId, 0, null);
+            }
+            $newVersion = 1;
+            $this->pdo->prepare(
+                'INSERT INTO user_review_session_items
+                    (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, version, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :sid, :spub, :pos, :cid, :cpub, :dir, :state, 1, :now, :now2)'
+            )->execute([
+                'pub' => $pubId,
+                'uid' => $userId,
+                'sid' => (int) $sessionInternalId,
+                'spub' => $sessionPubId,
+                'pos' => $position,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'state' => $state,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $pubId,
+            'sessionId' => $sessionPubId,
+            'conceptId' => $conceptPubId,
+            'position' => $position,
+            'direction' => $direction,
+            'state' => $state,
+            'version' => $newVersion,
+        ];
+        $this->appendChangeLog($userId, 'review_session_item', $pubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'review_session_item', $pubId, $newVersion);
+    }
+
+    /**
+     * Strictly append-only review history deduplicated by (user_id, review_attempt_id).
+     * Never overwrites or deletes existing history rows; preserves local reviewedDay verbatim.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyReviewHistory(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        array $payload,
+        string $now
+    ): array {
+        if ($operation === 'delete') {
+            return $this->rejected($idx, $opId, 'review_history', $entityId, 'APPEND_ONLY_ENTITY', 'Review history is strictly append-only and cannot be deleted.');
+        }
+
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+        $attemptId = isset($payload['reviewAttemptId']) && is_string($payload['reviewAttemptId']) && trim($payload['reviewAttemptId']) !== ''
+            ? Validator::requiredUuid($payload['reviewAttemptId'], 'payload.reviewAttemptId')
+            : $pubId;
+
+        // Deduplicate strictly by (user_id, review_attempt_id) or (user_id, public_id)
+        $dupStmt = $this->pdo->prepare(
+            'SELECT public_id FROM user_review_history
+             WHERE user_id = :uid AND (review_attempt_id = :aid OR public_id = :pub)
+             LIMIT 1'
+        );
+        $dupStmt->execute(['uid' => $userId, 'aid' => $attemptId, 'pub' => $pubId]);
+        if ($dupStmt->fetchColumn() !== false) {
+            return [
+                'index' => $idx,
+                'operationId' => $opId,
+                'entityType' => 'review_history',
+                'entityId' => $pubId,
+                'reviewAttemptId' => $attemptId,
+                'status' => 'duplicate',
+                'version' => 1,
+            ];
+        }
+
+        $sessionPubId = Validator::requiredUuid((string) ($payload['sessionId'] ?? ''), 'payload.sessionId');
+        $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
+
+        $sessionStmt = $this->pdo->prepare('SELECT id FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
+        $sessionStmt->execute(['uid' => $userId, 'pub' => $sessionPubId]);
+        $sessionInternalId = $sessionStmt->fetchColumn();
+        if ($sessionInternalId === false) {
+            return $this->rejected($idx, $opId, 'review_history', $pubId, 'SESSION_NOT_FOUND', 'Referenced review session not found for this user.');
+        }
+
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'review_history', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        $direction = Validator::requiredEnum($payload, 'direction', self::ALLOWED_DIRECTIONS);
+        $reviewedAt = Validator::requiredInt($payload, 'reviewedAt', 0);
+        $reviewedDay = Validator::optionalDayString((string) ($payload['reviewedDay'] ?? ''), 'reviewedDay');
+        if ($reviewedDay === null) {
+            throw new ApiException('VALIDATION_ERROR', 'reviewedDay (YYYY-MM-DD) is required.', 422);
+        }
+        $isCorrect = Validator::requiredBool($payload, 'isCorrect') ? 1 : 0;
+        $reviewType = Validator::requiredEnum($payload, 'reviewType', self::ALLOWED_REVIEW_TYPES);
+        $mode = Validator::requiredEnum($payload, 'mode', self::ALLOWED_MODES);
+        $attemptMode = isset($payload['attemptMode']) && $payload['attemptMode'] !== null && $payload['attemptMode'] !== ''
+            ? Validator::requiredEnum($payload, 'attemptMode', self::ALLOWED_MODES)
+            : null;
+        $stageBefore = Validator::requiredEnum($payload, 'stageBefore', self::ALLOWED_STAGES);
+        $quizLevel = isset($payload['quizLevel']) && $payload['quizLevel'] !== null && $payload['quizLevel'] !== ''
+            ? Validator::requiredEnum($payload, 'quizLevel', self::ALLOWED_QUIZ_LEVELS)
+            : null;
+
+        $optionsJson = null;
+        if (isset($payload['optionsJson'])) {
+            $optionsJson = is_string($payload['optionsJson'])
+                ? $payload['optionsJson']
+                : json_encode($payload['optionsJson'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } elseif (isset($payload['options']) && is_array($payload['options'])) {
+            $optionsJson = json_encode($payload['options'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        $selectedIndex = array_key_exists('selectedIndex', $payload) && $payload['selectedIndex'] !== null ? (int) $payload['selectedIndex'] : null;
+        $correctIndex = array_key_exists('correctIndex', $payload) && $payload['correctIndex'] !== null ? (int) $payload['correctIndex'] : null;
+
+        $this->pdo->prepare(
+            'INSERT INTO user_review_history
+                (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id,
+                 direction, reviewed_at, reviewed_day, is_correct, review_type, mode, attempt_mode, stage_before,
+                 quiz_level, options_json, selected_index, correct_index, created_at)
+             VALUES
+                (:pub, :uid, :sid, :spub, :aid, :cid, :cpub, :dir, :rat, :rday, :ok, :rtype, :mode, :amode, :stage,
+                 :qlevel, :ojson, :sidx, :cidx, :now)'
+        )->execute([
+            'pub' => $pubId,
+            'uid' => $userId,
+            'sid' => (int) $sessionInternalId,
+            'spub' => $sessionPubId,
+            'aid' => $attemptId,
+            'cid' => $conceptInternalId,
+            'cpub' => $conceptPubId,
+            'dir' => $direction,
+            'rat' => $reviewedAt,
+            'rday' => $reviewedDay,
+            'ok' => $isCorrect,
+            'rtype' => $reviewType,
+            'mode' => $mode,
+            'amode' => $attemptMode,
+            'stage' => $stageBefore,
+            'qlevel' => $quizLevel,
+            'ojson' => $optionsJson,
+            'sidx' => $selectedIndex,
+            'cidx' => $correctIndex,
+            'now' => $now,
+        ]);
+
+        $record = [
+            'id' => $pubId,
+            'sessionId' => $sessionPubId,
+            'reviewAttemptId' => $attemptId,
+            'conceptId' => $conceptPubId,
+            'direction' => $direction,
+            'reviewedAt' => $reviewedAt,
+            'reviewedDay' => $reviewedDay,
+            'isCorrect' => $isCorrect === 1,
+            'reviewType' => $reviewType,
+            'mode' => $mode,
+            'attemptMode' => $attemptMode,
+            'stageBefore' => $stageBefore,
+            'quizLevel' => $quizLevel,
+            'optionsJson' => $optionsJson,
+            'selectedIndex' => $selectedIndex,
+            'correctIndex' => $correctIndex,
+        ];
+        $this->appendChangeLog($userId, 'review_history', $pubId, 'append', $record, 1, $now);
+
+        return $this->applied($idx, $opId, 'review_history', $pubId, 1);
+    }
+
+    /**
+     * Achievement merge: preserves max progress and earliest unlock timestamp.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyAchievement(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        array $payload,
+        string $now
+    ): array {
+        if ($operation === 'delete') {
+            return $this->rejected($idx, $opId, 'achievement', $entityId, 'APPEND_ONLY_ENTITY', 'Achievements cannot be deleted via sync.');
+        }
+
+        $achId = trim((string) ($payload['achievementId'] ?? $entityId));
+        if ($achId === '' || strlen($achId) > 64 || preg_match('/^[a-zA-Z0-9._-]+$/', $achId) !== 1) {
+            throw new ApiException('VALIDATION_ERROR', 'Invalid achievementId.', 422);
+        }
+
+        $incomingProgress = isset($payload['progress']) ? max(0, (int) $payload['progress']) : 0;
+        $incomingUnlockedAt = isset($payload['unlockedAt']) && $payload['unlockedAt'] !== null ? max(0, (int) $payload['unlockedAt']) : null;
+
+        $stmt = $this->pdo->prepare('SELECT * FROM user_achievements WHERE user_id = :uid AND achievement_id = :aid LIMIT 1');
+        $stmt->execute(['uid' => $userId, 'aid' => $achId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing !== false) {
+            $mergedProgress = max((int) $existing['progress'], $incomingProgress);
+            $existingUnlocked = $existing['unlocked_at'] !== null ? (int) $existing['unlocked_at'] : null;
+            if ($existingUnlocked !== null && $incomingUnlockedAt !== null) {
+                $mergedUnlocked = min($existingUnlocked, $incomingUnlockedAt);
+            } else {
+                $mergedUnlocked = $existingUnlocked ?? $incomingUnlockedAt;
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+
+            $this->pdo->prepare(
+                'UPDATE user_achievements SET progress = :prog, unlocked_at = :uat, version = :ver, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'prog' => $mergedProgress,
+                'uat' => $mergedUnlocked,
+                'ver' => $newVersion,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $mergedProgress = $incomingProgress;
+            $mergedUnlocked = $incomingUnlockedAt;
+            $newVersion = 1;
+            $this->pdo->prepare(
+                'INSERT INTO user_achievements (user_id, achievement_id, unlocked_at, progress, version, updated_at)
+                 VALUES (:uid, :aid, :uat, :prog, 1, :now)'
+            )->execute([
+                'uid' => $userId,
+                'aid' => $achId,
+                'uat' => $mergedUnlocked,
+                'prog' => $mergedProgress,
+                'now' => $now,
+            ]);
+        }
+
+        $record = [
+            'achievementId' => $achId,
+            'progress' => $mergedProgress,
+            'unlockedAt' => $mergedUnlocked,
+            'version' => $newVersion,
+        ];
+        $this->appendChangeLog($userId, 'achievement', $achId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'achievement', $achId, $newVersion);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyUserSetting(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $key = trim((string) ($payload['key'] ?? $entityId));
+        if ($key === '' || strlen($key) > 120 || preg_match('/^[a-zA-Z0-9._-]+$/', $key) !== 1) {
+            throw new ApiException('VALIDATION_ERROR', "Invalid setting key: {$key}.", 422);
+        }
+        if (in_array($key, self::DEVICE_ONLY_SETTING_KEYS, true)) {
+            return $this->rejected($idx, $opId, 'user_setting', $key, 'DEVICE_ONLY_SETTING', "Setting '{$key}' is device-local and cannot be synced.");
+        }
+
+        $stmt = $this->pdo->prepare('SELECT value_json, version FROM user_settings WHERE user_id = :uid AND setting_key = :k LIMIT 1');
+        $stmt->execute(['uid' => $userId, 'k' => $key]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($operation === 'delete') {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'user_setting', $key, 0);
+            }
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'user_setting', $key, (int) $existing['version'], [
+                    'key' => $key,
+                    'value' => json_decode((string) $existing['value_json'], true),
+                    'version' => (int) $existing['version'],
+                ]);
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare('DELETE FROM user_settings WHERE user_id = :uid AND setting_key = :k')
+                ->execute(['uid' => $userId, 'k' => $key]);
+            $this->appendChangeLog($userId, 'user_setting', $key, 'delete', ['key' => $key, 'deleted' => true], $newVersion, $now);
+            return $this->applied($idx, $opId, 'user_setting', $key, $newVersion);
+        }
+
+        if (!array_key_exists('value', $payload)) {
+            throw new ApiException('VALIDATION_ERROR', 'Setting payload must include value.', 422);
+        }
+        $encoded = json_encode($payload['value'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($encoded === false || strlen($encoded) > SettingsService::MAX_VALUE_BYTES) {
+            throw new ApiException('VALIDATION_ERROR', "Setting '{$key}' exceeds maximum value size.", 422);
+        }
+
+        if ($existing !== false) {
+            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'user_setting', $key, (int) $existing['version'], [
+                    'key' => $key,
+                    'value' => json_decode((string) $existing['value_json'], true),
+                    'version' => (int) $existing['version'],
+                ]);
+            }
+            $newVersion = ((int) $existing['version']) + 1;
+            $this->pdo->prepare('UPDATE user_settings SET value_json = :val, version = :ver, updated_at = :now WHERE user_id = :uid AND setting_key = :k')
+                ->execute(['val' => $encoded, 'ver' => $newVersion, 'now' => $now, 'uid' => $userId, 'k' => $key]);
+        } else {
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'user_setting', $key, 0, null);
+            }
+            $newVersion = 1;
+            $this->pdo->prepare('INSERT INTO user_settings (user_id, setting_key, value_json, version, updated_at) VALUES (:uid, :k, :val, 1, :now)')
+                ->execute(['uid' => $userId, 'k' => $key, 'val' => $encoded, 'now' => $now]);
+        }
+
+        $this->appendChangeLog($userId, 'user_setting', $key, 'upsert', ['key' => $key, 'value' => $payload['value']], $newVersion, $now);
+        return $this->applied($idx, $opId, 'user_setting', $key, $newVersion);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyPersonalConcept(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload
+    ): array {
+        try {
+            $pubId = Validator::requiredUuid($entityId, 'entityId');
+            $stmt = $this->pdo->prepare('SELECT owner_user_id, version FROM concepts WHERE public_id = :pub LIMIT 1');
+            $stmt->execute(['pub' => $pubId]);
+            $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($existing !== false && ($existing['owner_user_id'] === null || (int) $existing['owner_user_id'] !== $userId)) {
+                return $this->rejected($idx, $opId, 'personal_concept', $pubId, 'FORBIDDEN_ENTITY', 'Concept is not owned by this user.');
+            }
+
+            if ($operation === 'delete') {
+                if ($existing === false) {
+                    return $this->applied($idx, $opId, 'personal_concept', $pubId, 0);
+                }
+                if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                    return $this->conflict($idx, $opId, 'personal_concept', $pubId, (int) $existing['version'], $this->personalVocabularyService->getOwned($userId, $pubId));
+                }
+                $this->personalVocabularyService->delete($userId, $pubId);
+                return $this->applied($idx, $opId, 'personal_concept', $pubId, ((int) $existing['version']) + 1);
+            }
+
+            if ($existing !== false) {
+                if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
+                    return $this->conflict($idx, $opId, 'personal_concept', $pubId, (int) $existing['version'], $this->personalVocabularyService->getOwned($userId, $pubId));
+                }
+                $updated = $this->personalVocabularyService->update($userId, $pubId, $payload);
+                return $this->applied($idx, $opId, 'personal_concept', $pubId, (int) $updated['version']);
+            }
+
+            if ($baseVersion !== null && $baseVersion > 0) {
+                return $this->conflict($idx, $opId, 'personal_concept', $pubId, 0, null);
+            }
+            $payload['id'] = $pubId;
+            $created = $this->personalVocabularyService->create($userId, $payload);
+            return $this->applied($idx, $opId, 'personal_concept', $pubId, (int) $created['version']);
+        } catch (ApiException $e) {
+            return $this->rejected($idx, $opId, 'personal_concept', $entityId, $e->errorCode, $e->getMessage());
+        }
+    }
+
+    /**
+     * Resolves a concept UUID only if it is global (owner_user_id IS NULL) or owned by $userId.
+     */
+    private function resolveAccessibleConceptId(int $userId, string $conceptPubId): ?int
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id FROM concepts
+             WHERE public_id = :pub AND (owner_user_id IS NULL OR owner_user_id = :uid)
+             LIMIT 1'
+        );
+        $stmt->execute(['pub' => $conceptPubId, 'uid' => $userId]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function appendChangeLog(
+        int $userId,
+        string $entityType,
+        string $entityId,
+        string $operation,
+        array $payload,
+        int $version,
+        string $now
+    ): void {
+        $this->pdo->prepare(
+            'INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
+             VALUES (:uid, :etype, :eid, :op, :payload, :ver, :now)'
+        )->execute([
+            'uid' => $userId,
+            'etype' => $entityType,
+            'eid' => $entityId,
+            'op' => $operation,
+            'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'ver' => $version,
+            'now' => $now,
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function recordOperation(
+        int $userId,
+        ?int $deviceId,
+        string $opId,
+        string $entityType,
+        string $entityId,
+        string $operation,
+        string $status,
+        array $result,
+        string $now
+    ): void {
+        $allowedStatuses = ['applied', 'duplicate', 'conflict', 'rejected'];
+        $safeStatus = in_array($status, $allowedStatuses, true) ? $status : 'rejected';
+
+        $this->pdo->prepare(
+            'INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at)
+             VALUES (:uid, :did, :opid, :etype, :eid, :op, :status, :rjson, :now)'
+        )->execute([
+            'uid' => $userId,
+            'did' => $deviceId,
+            'opid' => $opId,
+            'etype' => substr($entityType, 0, 64),
+            'eid' => substr($entityId, 0, 64),
+            'op' => substr($operation, 0, 32),
+            'status' => $safeStatus,
+            'rjson' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'now' => $now,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function applied(int $idx, string $opId, string $entityType, string $entityId, int $version): array
+    {
+        return [
+            'index' => $idx,
+            'operationId' => $opId,
+            'entityType' => $entityType,
+            'entityId' => $entityId,
+            'status' => 'applied',
+            'version' => $version,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $serverRecord
+     * @return array<string, mixed>
+     */
+    private function conflict(
+        int $idx,
+        string $opId,
+        string $entityType,
+        string $entityId,
+        int $serverVersion,
+        ?array $serverRecord
+    ): array {
+        return [
+            'index' => $idx,
+            'operationId' => $opId,
+            'entityType' => $entityType,
+            'entityId' => $entityId,
+            'status' => 'conflict',
+            'code' => 'VERSION_CONFLICT',
+            'serverVersion' => $serverVersion,
+            'serverRecord' => $serverRecord,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rejected(int $idx, string $opId, string $entityType, string $entityId, string $code, string $message): array
+    {
+        return [
+            'index' => $idx,
+            'operationId' => $opId,
+            'entityType' => $entityType,
+            'entityId' => $entityId,
+            'status' => 'rejected',
+            'code' => $code,
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function formatLearningState(array $row): array
+    {
+        return [
+            'id' => (string) $row['public_id'],
+            'conceptId' => (string) $row['concept_public_id'],
+            'direction' => (string) $row['direction'],
+            'stage' => (string) $row['stage'],
+            'nextReviewDay' => $row['next_review_day'] !== null ? (string) $row['next_review_day'] : null,
+            'lastReviewedDay' => $row['last_reviewed_day'] !== null ? (string) $row['last_reviewed_day'] : null,
+            'sm2Repetitions' => (int) $row['sm2_repetitions'],
+            'sm2EasinessFactor' => (float) $row['sm2_easiness_factor'],
+            'sm2IntervalDays' => (int) $row['sm2_interval_days'],
+            'fsrsStability' => (float) $row['fsrs_stability'],
+            'fsrsDifficulty' => (float) $row['fsrs_difficulty'],
+            'fsrsReps' => (int) $row['fsrs_reps'],
+            'fsrsLapses' => (int) $row['fsrs_lapses'],
+            'fsrsState' => (int) $row['fsrs_state'],
+            'version' => (int) $row['version'],
+            'clientCreatedAt' => (int) $row['client_created_at'],
+            'clientUpdatedAt' => (int) $row['client_updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function formatDifficultyState(array $row): array
+    {
+        return [
+            'id' => (string) $row['public_id'],
+            'conceptId' => (string) $row['concept_public_id'],
+            'direction' => (string) $row['direction'],
+            'currentDifficulty' => (string) $row['current_difficulty'],
+            'consecutiveCorrect' => (int) $row['consecutive_correct'],
+            'consecutiveWrong' => (int) $row['consecutive_wrong'],
+            'hasReachedVeryHard' => ((int) $row['has_reached_very_hard']) === 1,
+            'version' => (int) $row['version'],
+            'clientUpdatedAt' => (int) $row['client_updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function formatReviewSession(array $row): array
+    {
+        return [
+            'id' => (string) $row['public_id'],
+            'startedAt' => (int) $row['started_at'],
+            'endedAt' => $row['ended_at'] !== null ? (int) $row['ended_at'] : null,
+            'reviewType' => (string) $row['review_type'],
+            'mode' => (string) $row['mode'],
+            'direction' => (string) $row['direction'],
+            'quizLevel' => $row['quiz_level'] !== null ? (string) $row['quiz_level'] : null,
+            'status' => (string) $row['status'],
+            'currentPosition' => (int) $row['current_position'],
+            'totalItems' => (int) $row['total_items'],
+            'version' => (int) $row['version'],
+        ];
+    }
+}

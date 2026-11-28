@@ -3,15 +3,24 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(bootstrap|config|database|src|storage|vendor)(/|$) - [F,L,NC]
-    RewriteRule (^|/)\.env($|\.) - [F,L,NC]
-    RewriteRule ^(composer\.(json|lock)|README\.md)$ - [F,L,NC]
+
+    # Forward Authorization header to PHP under Apache/cPanel CGI/FastCGI
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Block web access to internal directories and sensitive files
+    RewriteRule ^(android-reference|bin|bootstrap|config|database|docs|src|storage|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule (^|/)\. - [F,L,NC]
+    RewriteRule ^(composer\.(json|lock)|README\.md|ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS\.md|GEMINI_HANDOFF\.md)$ - [F,L,NC]
+    RewriteRule \.(sql|bak|log|sh|env)$ - [F,L,NC]
+
+    # Serve real static files directly when present, otherwise route to front controller
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
-<FilesMatch "^(\.env|composer\.(json|lock)|README\.md)$">
+<FilesMatch "^(\.env.*|composer\.(json|lock)|.*\.md|.*\.sql)$">
     Require all denied
 </FilesMatch>

@@ -1,0 +1,170 @@
+# Yadin Backend — API Reference & Deployment Runbook
+
+**Base URL (Production):** `https://yadin.manico.es/yadin/api/v1`  
+**Target Runtime:** PHP 8.3, MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`), Apache/cPanel (no SSH, explicit FTPS deploy)
+
+---
+
+## 1. Error Envelope & Common Headers
+
+All JSON responses include security headers (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
+
+Error responses use a consistent structure:
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Human-readable description",
+    "details": {},
+    "correlationId": "uuid-v4"
+  }
+}
+```
+
+Write endpoints (`POST`, `PUT`, `PATCH`) require `Content-Type: application/json`. Authenticated endpoints require `Authorization: Bearer <accessToken>`.
+
+---
+
+## 2. Endpoint Reference
+
+### 2.1 System
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/health` | Public | Liveness check (database-independent, returns HTTP `200`). |
+| `GET` | `/api/v1/ready` | Public | Readiness check (`SELECT 1` + migration status: `up_to_date` or `pending`). Returns `200` when DB is reachable, `503` otherwise. |
+
+### 2.2 Authentication & Devices
+Public self-registration is intentionally disabled; accounts are created by an administrator.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/login` | Public (rate-limited) | Login with `email` or `username`, `password`, and `deviceUuid` (UUID v4). Returns `accessToken` (15m), `refreshToken` (30d), `user`, and `device`. |
+| `POST` | `/api/v1/auth/refresh` | Public (rate-limited) | Rotates `refreshToken` atomically. Reusing an already-rotated refresh token immediately revokes the entire device token family (`REFRESH_TOKEN_REUSED`). |
+| `POST` | `/api/v1/auth/logout` | Bearer | Revokes current device's active access and refresh tokens (`204`). |
+| `POST` | `/api/v1/auth/logout-all` | Bearer | Revokes all active sessions across all devices for the user (`204`). |
+| `GET` | `/api/v1/auth/me` (alias `/api/v1/me`) | Bearer | Returns authenticated user profile and current device metadata. |
+| `GET` | `/api/v1/auth/devices` | Bearer | Lists devices registered to the authenticated user. |
+| `DELETE` | `/api/v1/auth/devices/{deviceId}` | Bearer | Revokes a specific device owned by the authenticated user (`204`). |
+
+### 2.3 Administration (Admin Role Required)
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/admin/bootstrap` | `X-Bootstrap-Token` | One-time creation of the first administrator when zero admins exist. Requires `ADMIN_BOOTSTRAP_TOKEN` (>=32 chars). Returns `409` once any admin exists. |
+| `POST` | `/api/v1/admin/users` | Admin | Creates a new `member` or `admin` account (`201`). |
+| `GET` | `/api/v1/admin/users` | Admin | Paginated user listing (`cursor`, `limit`). |
+| `PATCH` / `PUT` | `/api/v1/admin/users/{id}` | Admin | Updates `displayName`, `status` (`active`/`disabled`), or `role`. Setting `status=disabled` immediately revokes all tokens for that user. |
+| `POST` | `/api/v1/admin/users/{id}/reset-password` | Admin | Resets user password and revokes all active sessions (`204`). |
+| `POST` | `/api/v1/admin/vocabulary/publish` | Admin | Atomically publishes a new global vocabulary revision (`categories`, `upserts`, `deletes` as tombstones). Rejects touching private user concepts (`409`). |
+| `POST` | `/api/v1/admin/vocabulary/import-seed` | Admin | Imports the SHA-256 verified canonical seed from trusted server storage (`<STORAGE_PATH>/seed/` or `storage/seed/` or `android-reference/seed/`). Idempotent and safe against private user data. |
+
+### 2.4 Global Vocabulary (Read-Only)
+Strictly returns published global records (`owner_user_id IS NULL AND status = 'published' AND active = 1`). Draft, archived, and private user concepts are never exposed.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/vocabulary/manifest` | Public | Current global revision metadata (`revisionNumber`, `seedVersion`, `conceptCount`, `categoriesCount`, `sha256`, `publishedAt`). |
+| `GET` | `/api/v1/vocabulary/categories` | Public | Global categories ordered by `sortOrder ASC, name ASC`. |
+| `GET` | `/api/v1/vocabulary/snapshot` | Public | Cursor-paginated global concepts with all ordered `contents` (`translationIndex`, `canonicalKey`, `note`) and `categoryIds`. First page (`cursor=0`) also includes `categories`. |
+| `GET` | `/api/v1/vocabulary/changes` | Public | Incremental delta feed (`sinceRevision`, `cursor`, `limit`) including both `upsert` payloads and `delete` tombstones. |
+
+### 2.5 Personal Vocabulary & Categories (Strictly User-Isolated)
+Every query and mutation enforces `owner_user_id = authenticatedUserId`.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/me/vocabulary` | Bearer | Cursor-paginated list of the user's private concepts (`cursor`, `limit`, `q`, `includeDeleted`). |
+| `GET` | `/api/v1/me/vocabulary/changes` | Bearer | Incremental change feed for the user's private concepts. |
+| `POST` | `/api/v1/me/vocabulary` | Bearer | Creates a private concept (`201`) with multiple translations, notes, and global/personal categories. |
+| `GET` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Retrieves a single owned private concept (`404` if missing or owned by another user). |
+| `PATCH` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Updates an owned private concept and increments `version`. |
+| `DELETE` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Soft-deletes (tombstones) an owned private concept (`204`). |
+| `GET` | `/api/v1/me/categories` | Bearer | Lists global categories plus the user's own personal categories. |
+| `POST` | `/api/v1/me/categories` | Bearer | Creates a personal category owned strictly by the user (`201`). |
+
+### 2.6 Per-User Settings
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/me/settings` | Bearer | Returns all account settings for the user. |
+| `PUT` | `/api/v1/me/settings` | Bearer | Upserts `{"settings": { "key": value }}`. Rejects device-local keys (`seedImported`, `seedVersion`, `seedRevision`) with HTTP `422`. |
+
+### 2.7 Multi-Device Learning Sync
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/sync/pull` | Bearer | Pulls monotonic per-user change log entries (`cursor`, `limit`). Strictly scoped to the authenticated user. |
+| `POST` | `/api/v1/sync/push` | Bearer | Applies up to 200 operations per batch with `(user_id, operation_id)` idempotency and optimistic concurrency (`baseVersion`). |
+
+Supported `entityType` values in `sync/push`:
+- `learning_state` — Independent per `(conceptId, direction)` (`NORMAL` vs `REVERSE`); preserves all Leitner (`stage`, `nextReviewDay`, `lastReviewedDay`), SM-2 (`sm2Repetitions`, `sm2EasinessFactor`, `sm2IntervalDays`), and FSRS (`fsrsStability`, `fsrsDifficulty`, `fsrsReps`, `fsrsLapses`, `fsrsState`) fields.
+- `difficulty_state` — Independent per `(conceptId, direction)`; monotonically preserves `hasReachedVeryHard`.
+- `review_session` — Active, completed, or abandoned sessions (`DAILY`, `WEEKLY`, `MONTHLY`, `LEARNED`, `RANDOM`, `SM2`, `FSRS`; `FLASHCARD` / `QUIZ`; `quizLevel`).
+- `review_session_item` — Verifies session ownership and concept accessibility.
+- `review_history` — **Strictly append-only.** Deduplicated by `(user_id, review_attempt_id)`. Rejects `delete`. Preserves client local `reviewedDay` (`YYYY-MM-DD`) verbatim.
+- `achievement` — Merges monotonically (`max(progress)`, earliest non-null `unlockedAt`).
+- `user_setting` — Same validation and device-local key guard as `PUT /api/v1/me/settings`.
+- `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user.
+
+Global vocabulary entity types (`concept`, `global_concept`, `category`, `global_category`, `content`, `vocabulary_revision`) are strictly rejected (`FORBIDDEN_ENTITY_TYPE`). Referencing another user's private concept is rejected (`CONCEPT_NOT_ACCESSIBLE`).
+
+---
+
+## 3. Database Migrations (cPanel / phpMyAdmin — No SSH)
+
+Migrations are **forward-only** and **non-destructive**:
+1. `database/migrations/001_initial_schema.sql` — Baseline schema (never edited).
+2. `database/migrations/002_android_compatibility_and_security.sql` — Adds `schema_migrations`, `users.public_id`/`username`, `access_tokens`, token family rotation columns, `rate_limits`, `audit_logs`, Android `categories`/`concepts`/`contents` fields, removes single-translation uniqueness on `contents`, fixes `concepts.owner_user_id` to `ON DELETE CASCADE`, fixes `vocabulary_changes.concept_id` to `ON DELETE SET NULL`, and adds `vocabulary_obsolete_ids`.
+3. `database/migrations/003_personal_learning_and_sync.sql` — Creates `user_learning_states`, `user_difficulty_states`, `user_review_sessions`, `user_review_session_items`, `user_review_history`, `user_achievements`, `sync_operations`, and `sync_change_log`.
+
+### Production Migration Procedure (Manual & Safe)
+1. **Full Backup First:** In cPanel -> **phpMyAdmin**, select the production database -> **Export** -> SQL (include structure & data) and save the `.sql.gz` backup offline before changing anything.
+2. **Check Current Tables:** Verify whether `001_initial_schema.sql` tables already exist. If the database is empty, import `001_initial_schema.sql` first.
+3. **Apply `002` then `003`:** In phpMyAdmin -> **SQL** or **Import**, run `002_android_compatibility_and_security.sql` first, verify zero errors, then run `003_personal_learning_and_sync.sql`.
+4. **Record Applied Migrations:** Insert the filenames and SHA-256 checksums of `001`, `002`, and `003` into `schema_migrations` (or run `php bin/migrate.php` if CLI is available on staging/local) so `GET /api/v1/ready` reports `"migrations": "up_to_date"`.
+5. **Verify Live Health:** Confirm `GET https://yadin.manico.es/yadin/api/v1/health` and `GET https://yadin.manico.es/yadin/api/v1/ready` return HTTP `200`.
+
+### Rollback Procedure
+If any issue occurs during migration:
+1. Do **not** run partial ad-hoc `DROP` queries on live data.
+2. Restore the pre-migration `.sql.gz` backup taken in Step 1 via phpMyAdmin (or cPanel Backup Wizard).
+3. Revert the GitHub `main` branch commit to trigger FTPS redeploy of the previous code version.
+
+---
+
+## 4. First-Admin Bootstrap & Canonical Seed Import
+
+### Step A: Create First Administrator (One-Time)
+1. Generate a random 64-char hex secret locally and add it as `ADMIN_BOOTSTRAP_TOKEN` in GitHub Secrets (or server `.env`).
+2. Call:
+```bash
+curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/bootstrap" \
+  -H "Content-Type: application/json" \
+  -H "X-Bootstrap-Token: <YOUR_BOOTSTRAP_TOKEN>" \
+  -d '{
+    "username": "admin",
+    "email": "admin@example.com",
+    "displayName": "Yadin Admin",
+    "password": "<STRONG_PASSWORD_MIN_12_CHARS>"
+  }'
+```
+3. Immediately remove `ADMIN_BOOTSTRAP_TOKEN` from `.env` / GitHub Secrets. Even if left set, the endpoint permanently returns `409` once an admin exists.
+
+### Step B: Import the 13,342-Concept Canonical Seed
+1. Upload `android-reference/seed/seed_manifest.json` and `android-reference/seed/vocabulary_seed.json.gz` via FTPS to `<STORAGE_PATH>/seed/` (outside web-accessible routes, blocked by `.htaccess`).
+2. Log in as the admin via `POST /api/v1/auth/login` to obtain an admin `accessToken`.
+3. Trigger the verified idempotent import:
+```bash
+curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/vocabulary/import-seed" \
+  -H "Authorization: Bearer <ADMIN_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+4. Verify `GET /api/v1/vocabulary/manifest` returns `revisionNumber: 120`, `conceptCount: 13342`, `categoriesCount: 12`, and matching SHA-256 checksum.
+
+---
+
+## 5. CI/CD Deployment (GitHub Actions + Explicit FTPS)
+
+`.github/workflows/deploy.yml`:
+- Runs `composer validate`, `php -l` across all `.php` files, and `php tests/run.php` on every push.
+- Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `src/`, `vendor/`, and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
+- Probes `/api/v1/health` and `/api/v1/ready` post-deploy and fails if either does not return HTTP `200`.
+- Does **not** automatically alter the production database.

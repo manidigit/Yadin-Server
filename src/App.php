@@ -1,0 +1,271 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin;
+
+use PDO;
+use Yadin\Controllers\AdminUsersController;
+use Yadin\Controllers\AuthController;
+use Yadin\Controllers\PersonalVocabularyController;
+use Yadin\Controllers\SettingsController;
+use Yadin\Controllers\SyncController;
+use Yadin\Controllers\VocabularyController;
+use Yadin\Database\MigrationRunner;
+use Yadin\Http\Request;
+use Yadin\Http\Response;
+use Yadin\Http\Router;
+use Yadin\Middleware\AdminMiddleware;
+use Yadin\Middleware\AuthMiddleware;
+use Yadin\Middleware\CorsMiddleware;
+use Yadin\Middleware\RateLimitMiddleware;
+use Yadin\Security\AuditLogger;
+use Yadin\Security\RateLimiter;
+use Yadin\Services\AuthService;
+use Yadin\Services\PersonalVocabularyService;
+use Yadin\Services\SeedImportService;
+use Yadin\Services\SettingsService;
+use Yadin\Services\SyncService;
+use Yadin\Services\TokenService;
+use Yadin\Services\UserService;
+use Yadin\Services\VocabularyPublisherService;
+use Yadin\Services\VocabularyQueryService;
+
+final class App
+{
+    /**
+     * Builds the API router with lazy database wiring so /api/v1/health stays database-independent.
+     *
+     * @param callable(): PDO $pdoProvider
+     * @param list<string>|null $allowedCorsOrigins
+     */
+    public static function createRouter(callable $pdoProvider, ?array $allowedCorsOrigins = null): Router
+    {
+        $router = new Router();
+        $router->use(new CorsMiddleware($allowedCorsOrigins));
+
+        // Lazy container cache per router instance
+        $services = [];
+        $getPdo = static function () use (&$services, $pdoProvider): PDO {
+            if (!isset($services['pdo'])) {
+                $services['pdo'] = $pdoProvider();
+            }
+            return $services['pdo'];
+        };
+
+        $getContainer = static function () use (&$services, $getPdo): array {
+            if (isset($services['container'])) {
+                return $services['container'];
+            }
+            $pdo = $getPdo();
+            $auditLogger = new AuditLogger($pdo);
+            $rateLimiter = new RateLimiter($pdo);
+            $tokenService = new TokenService($pdo, $auditLogger);
+            $authService = new AuthService($pdo, $tokenService, $auditLogger);
+            $userService = new UserService($pdo, $tokenService, $auditLogger);
+            $vocabQuery = new VocabularyQueryService($pdo);
+            $vocabPublisher = new VocabularyPublisherService($pdo, $vocabQuery, $auditLogger);
+            $seedImporter = new SeedImportService($pdo);
+            $personalVocab = new PersonalVocabularyService($pdo, $vocabQuery);
+            $settingsService = new SettingsService($pdo);
+            $syncService = new SyncService($pdo, $personalVocab);
+
+            $services['container'] = [
+                'rateLimiter' => $rateLimiter,
+                'tokenService' => $tokenService,
+                'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
+                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter),
+                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger),
+                'personalVocabController' => new PersonalVocabularyController($personalVocab),
+                'settingsController' => new SettingsController($settingsService),
+                'syncController' => new SyncController($syncService),
+            ];
+            return $services['container'];
+        };
+
+        $authMw = static function (Request $req, callable $next) use ($getContainer): Response {
+            $c = $getContainer();
+            $mw = new AuthMiddleware($c['tokenService']);
+            return $mw($req, $next);
+        };
+
+        $adminMw = new AdminMiddleware();
+
+        $rateLimitMw = static function (string $bucket, int $max, int $window, int $block = 300) use ($getContainer): callable {
+            return static function (Request $req, callable $next) use ($getContainer, $bucket, $max, $window, $block): Response {
+                $c = $getContainer();
+                $mw = new RateLimitMiddleware($c['rateLimiter'], $bucket, $max, $window, $block);
+                return $mw($req, $next);
+            };
+        };
+
+        // -----------------------------------------------------------------
+        // Web App shell (GET / and GET /index.php; /api/* stays strictly JSON)
+        // -----------------------------------------------------------------
+        $webShellHandler = static fn(): Response => self::renderWebShell();
+        $router->get('/', $webShellHandler);
+        $router->get('/index.php', $webShellHandler);
+
+        // -----------------------------------------------------------------
+        // System health & readiness (must keep HTTP 200 contract for CI)
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/health', static function (): Response {
+            return Response::json([
+                'status' => 'ok',
+                'service' => 'yadin-api',
+                'version' => '1.1.0',
+                'timestamp' => gmdate(DATE_ATOM),
+            ]);
+        });
+
+        $router->get('/api/v1/ready', static function () use ($getPdo): Response {
+            try {
+                $pdo = $getPdo();
+                $pdo->query('SELECT 1');
+
+                $migrationsState = 'unknown';
+                $migrationsDir = defined('YADIN_ROOT') ? YADIN_ROOT . '/database/migrations' : null;
+                $runnerPath = defined('YADIN_ROOT') ? YADIN_ROOT . '/database/MigrationRunner.php' : null;
+                if ($runnerPath !== null && is_file($runnerPath) && $migrationsDir !== null && is_dir($migrationsDir)) {
+                    require_once $runnerPath;
+                    try {
+                        $runner = new MigrationRunner($pdo, $migrationsDir);
+                        $st = $runner->status();
+                        $migrationsState = $st['ready'] ? 'up_to_date' : 'pending';
+                    } catch (\Throwable) {
+                        $migrationsState = 'pending';
+                    }
+                }
+
+                return Response::json([
+                    'status' => 'ready',
+                    'checks' => [
+                        'database' => 'ok',
+                        'migrations' => $migrationsState,
+                    ],
+                    'timestamp' => gmdate(DATE_ATOM),
+                ]);
+            } catch (\Throwable $exception) {
+                error_log('Yadin readiness check failed: ' . $exception::class);
+                return Response::json([
+                    'status' => 'not_ready',
+                    'checks' => ['database' => 'unavailable'],
+                    'timestamp' => gmdate(DATE_ATOM),
+                ], 503);
+            }
+        });
+
+        // -----------------------------------------------------------------
+        // Global vocabulary (read-only for clients; published global only)
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/vocabulary/manifest', static fn(Request $r): Response => $getContainer()['vocabController']->manifest($r));
+        $router->get('/api/v1/vocabulary/categories', static fn(Request $r): Response => $getContainer()['vocabController']->categories($r));
+        $router->get('/api/v1/vocabulary/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshot($r));
+        $router->get('/api/v1/vocabulary/changes', static fn(Request $r): Response => $getContainer()['vocabController']->changes($r));
+
+        // -----------------------------------------------------------------
+        // Authentication & device session management (no public signup)
+        // -----------------------------------------------------------------
+        $router->post('/api/v1/auth/login', static fn(Request $r): Response => $getContainer()['authController']->login($r));
+        $router->post('/api/v1/auth/refresh', static fn(Request $r): Response => $getContainer()['authController']->refresh($r));
+        $router->post('/api/v1/auth/logout', static fn(Request $r): Response => $getContainer()['authController']->logout($r), [$authMw]);
+        $router->post('/api/v1/auth/logout-all', static fn(Request $r): Response => $getContainer()['authController']->logoutAll($r), [$authMw]);
+        $router->get('/api/v1/auth/me', static fn(Request $r): Response => $getContainer()['authController']->me($r), [$authMw]);
+        $router->get('/api/v1/me', static fn(Request $r): Response => $getContainer()['authController']->me($r), [$authMw]);
+        $router->get('/api/v1/auth/devices', static fn(Request $r): Response => $getContainer()['authController']->devices($r), [$authMw]);
+        $router->delete('/api/v1/auth/devices/{deviceId}', static fn(Request $r): Response => $getContainer()['authController']->revokeDevice($r), [$authMw]);
+
+        // -----------------------------------------------------------------
+        // Admin endpoints (one-time guarded bootstrap + RBAC protected CRUD)
+        // -----------------------------------------------------------------
+        $router->post('/api/v1/admin/bootstrap', static fn(Request $r): Response => $getContainer()['adminUsersController']->bootstrap($r));
+
+        $adminChain = [$authMw, $adminMw];
+        $router->post('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->create($r), $adminChain);
+        $router->get('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->list($r), $adminChain);
+        $router->patch('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
+        $router->put('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
+        $router->post('/api/v1/admin/users/{id}/reset-password', static fn(Request $r): Response => $getContainer()['adminUsersController']->resetPassword($r), $adminChain);
+        $router->post('/api/v1/admin/vocabulary/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publish($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
+        $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
+
+        // -----------------------------------------------------------------
+        // Personal vocabulary & personal categories (strictly user-isolated)
+        // NOTE: /changes MUST be registered before /{publicId}
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/me/vocabulary/changes', static fn(Request $r): Response => $getContainer()['personalVocabController']->changes($r), [$authMw]);
+        $router->get('/api/v1/me/vocabulary', static fn(Request $r): Response => $getContainer()['personalVocabController']->list($r), [$authMw]);
+        $router->post('/api/v1/me/vocabulary', static fn(Request $r): Response => $getContainer()['personalVocabController']->create($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
+        $router->get('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->get($r), [$authMw]);
+        $router->patch('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->update($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
+        $router->delete('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->delete($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
+        $router->get('/api/v1/me/categories', static fn(Request $r): Response => $getContainer()['personalVocabController']->listCategories($r), [$authMw]);
+        $router->post('/api/v1/me/categories', static fn(Request $r): Response => $getContainer()['personalVocabController']->createCategory($r), [$authMw, $rateLimitMw('personal_cat_write', 60, 60, 120)]);
+
+        // -----------------------------------------------------------------
+        // Per-user account settings
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/me/settings', static fn(Request $r): Response => $getContainer()['settingsController']->get($r), [$authMw]);
+        $router->put('/api/v1/me/settings', static fn(Request $r): Response => $getContainer()['settingsController']->put($r), [$authMw, $rateLimitMw('settings_write', 60, 60, 120)]);
+
+        // -----------------------------------------------------------------
+        // Multi-device personal learning & progress sync
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/sync/pull', static fn(Request $r): Response => $getContainer()['syncController']->pull($r), [$authMw]);
+        $router->post('/api/v1/sync/push', static fn(Request $r): Response => $getContainer()['syncController']->push($r), [$authMw, $rateLimitMw('sync_push', 60, 60, 120)]);
+
+        return $router;
+    }
+
+    /**
+     * Renders the static SPA shell (/web/index.html) with the resolved deployment base path
+     * (e.g. "/" at root or "/yadin" under a subdirectory) without exposing any inline scripts.
+     */
+    public static function renderWebShell(?string $explicitBasePath = null): Response
+    {
+        $root = defined('YADIN_ROOT') ? YADIN_ROOT : dirname(__DIR__);
+        $indexPath = $root . '/web/index.html';
+        if (!is_file($indexPath) || !is_readable($indexPath)) {
+            return Response::error('WEB_SHELL_MISSING', 'Web interface files are unavailable.', 503);
+        }
+
+        $html = file_get_contents($indexPath);
+        if (!is_string($html) || $html === '') {
+            return Response::error('WEB_SHELL_MISSING', 'Web interface files are unavailable.', 503);
+        }
+
+        if ($explicitBasePath !== null) {
+            $rawBase = $explicitBasePath;
+        } else {
+            $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php');
+            $rawBase = str_replace('\\', '/', dirname($scriptName));
+        }
+
+        $rawBase = trim($rawBase);
+        if ($rawBase === '' || $rawBase === '.' || $rawBase === '/') {
+            $metaBase = '/';
+            $assetBase = '';
+        } else {
+            $clean = '/' . trim($rawBase, '/');
+            $clean = preg_replace('/[^A-Za-z0-9._\/-]/', '', $clean) ?? '';
+            $clean = rtrim($clean, '/');
+            if ($clean === '' || $clean === '/') {
+                $metaBase = '/';
+                $assetBase = '';
+            } else {
+                $metaBase = $clean;
+                $assetBase = $clean;
+            }
+        }
+
+        $safeMetaBase = htmlspecialchars($metaBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeAssetBase = htmlspecialchars($assetBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $rendered = str_replace(
+            ['__YADIN_BASE__', '__YADIN_ASSET_BASE__'],
+            [$safeMetaBase, $safeAssetBase],
+            $html
+        );
+
+        return Response::html($rendered, 200);
+    }
+}

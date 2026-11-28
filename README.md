@@ -1,35 +1,62 @@
-# Yadin Server
+# Yadin Server & Web App
 
-PHP 8.3 backend for the Yadin language-learning platform.
+Multi-user PHP 8.3 + MariaDB 10.6 backend and zero-build RTL Web App for the **Yadin** language-learning platform, designed for full compatibility with the existing offline-first Android app (`android-reference/`, Room v11, 13,342-concept canonical vocabulary seed) and cPanel shared hosting over explicit FTPS.
 
-## Current baseline
+## Architecture Overview
 
-- Versioned API prefix: `/api/v1`
-- Health endpoint: `GET /api/v1/health`
-- MariaDB 10.6 target
-- Environment-based configuration; credentials must never be committed
-- Composer PSR-4 autoloading
+- **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB caching with `userId`-scoped isolation, and exact algorithm parity with Android
+- **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
+- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `003`)
+- **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
+- **Vocabulary Separation:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members and published via versioned revisions; personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
+- **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, and optimistic version conflict detection
 
-## Initial setup
+## Directory Structure
 
-1. Install PHP 8.3 and extensions: PDO, pdo_mysql, JSON and mbstring.
-2. Run `composer install --no-dev --optimize-autoloader`.
-3. Create a server-side `.env` from `.env.example` and fill in database credentials.
-4. Ensure the domain document root points to this project directory, or configure the hosting path accordingly.
-5. Test `/api/v1/health`.
+- `index.php` — API & Web App shell front controller
+- `web/` — Zero-build Web App (`index.html`, `css/app.css`, `js/domain/`, `js/core/`, `js/ui/`, `favicon.svg`, `manifest.webmanifest`)
+- `bootstrap/app.php` — Environment loader and PSR-4 autoloading
+- `src/App.php` — Route registration, Web App shell rendering, and lazy dependency wiring
+- `src/Http/` — `Router`, `Request`, `Response`, `ApiException`
+- `src/Middleware/` — `AuthMiddleware`, `AdminMiddleware`, `RateLimitMiddleware`, `CorsMiddleware`
+- `src/Security/` — `RateLimiter`, `AuditLogger`
+- `src/Validation/` — `Validator`
+- `src/Services/` — Auth, Token, User, SeedImport, VocabularyQuery, VocabularyPublisher, PersonalVocabulary, Settings, Sync services
+- `src/Controllers/` — HTTP controllers for each API domain
+- `database/migrations/` — Forward-only SQL migrations (`001`, `002`, `003`) and `MigrationRunner.php`
+- `bin/` — CLI tools (`migrate.php`, `create-admin.php`, `import-seed.php`)
+- `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
+- `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist
+- `docs/WEB_APP.md` — Web App architecture, algorithm parity, IndexedDB isolation, keyboard shortcuts, and security controls
+- `android-reference/` — Read-only reference snapshot of the Android client and canonical seed (`android-reference/seed/`)
 
-Do not commit `.env`, database passwords, FTP passwords, API tokens, backups or logs.
+## Environment Variables
 
-## Deployment
+Copy `.env.example` to `.env` on the server (never commit `.env` or secrets):
 
-The GitHub Actions workflow deploys with explicit FTPS. Configure repository secrets:
-- `FTP_HOST`
-- `FTP_USER`
-- `FTP_PASSWORD`
-- `FTP_REMOTE_DIR`
+- `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` — MariaDB connection settings (supports `base64:` encoded values)
+- `APP_ENV`, `APP_DEBUG`, `APP_TIMEZONE` — Runtime environment (`production`, `false`, `UTC`)
+- `ADMIN_BOOTSTRAP_TOKEN` — Temporary >=32-char high-entropy secret used once for `POST /api/v1/admin/bootstrap` (remove after creating the first admin)
+- `CORS_ALLOWED_ORIGIN` — Comma-separated explicit origin allowlist (e.g. `https://yadin.manico.es`); wildcard `*` is intentionally ignored
+- `STORAGE_PATH` — Optional server-side storage directory for verified seed packages (`<STORAGE_PATH>/seed/`)
 
-Use the hosting provider's explicit FTPS mode on port 21. Confirm the FTP account's remote path mapping before the first deployment.
+## Local Verification
 
-## Android reference and audit
+```bash
+# PHP syntax check across all files
+find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
 
-Before implementing online accounts, vocabulary APIs or synchronization, read [`ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md`](./ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md) and the read-only [`android-reference/`](./android-reference/) snapshot. The canonical vocabulary seed is preserved under `android-reference/seed/`.
+# Run full automated backend & web-shell test suite (including canonical 13,342-concept seed import)
+php tests/run.php
+
+# JavaScript syntax check & Android-to-Web domain algorithm parity tests
+find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
+node --test tests/domain-algorithms.test.mjs
+```
+
+## Documentation & Operations
+
+- Read [`docs/API_AND_DEPLOYMENT.md`](./docs/API_AND_DEPLOYMENT.md) before running production database migrations, bootstrapping the first administrator, or importing the canonical vocabulary seed.
+- Read [`docs/WEB_APP.md`](./docs/WEB_APP.md) for Web App features, offline caching, algorithm parity, and browser security details.
+
+> **Important:** Production database migrations and seed imports are **never** executed automatically on push. Always back up the production MariaDB database before applying `002` and `003`.

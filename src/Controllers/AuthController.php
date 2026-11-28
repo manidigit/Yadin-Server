@@ -1,0 +1,148 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Controllers;
+
+use Yadin\Http\ApiException;
+use Yadin\Http\Request;
+use Yadin\Http\Response;
+use Yadin\Security\AuditLogger;
+use Yadin\Security\RateLimiter;
+use Yadin\Services\AuthService;
+use Yadin\Services\TokenService;
+use Yadin\Validation\Validator;
+
+final class AuthController
+{
+    public function __construct(
+        private readonly AuthService $authService,
+        private readonly TokenService $tokenService,
+        private readonly RateLimiter $rateLimiter,
+        private readonly AuditLogger $auditLogger
+    ) {}
+
+    public function login(Request $request): Response
+    {
+        $this->rateLimiter->hit('auth_login', $request->remoteIp, 15, 300, 300);
+
+        $body = $request->json(32768);
+        $identifier = $body['email'] ?? $body['username'] ?? null;
+        if (!is_string($identifier) || trim($identifier) === '') {
+            throw new ApiException('VALIDATION_ERROR', 'Email or username is required.', 422, ['field' => 'email']);
+        }
+        $password = Validator::requiredString($body, 'password', 1, 256);
+        $deviceUuid = Validator::requiredUuid(
+            Validator::requiredString($body, 'deviceUuid', 36, 36),
+            'deviceUuid'
+        );
+        $deviceName = Validator::optionalString($body, 'deviceName', 120);
+        $platform = Validator::optionalString($body, 'platform', 40);
+
+        $result = $this->authService->login(
+            $identifier,
+            $password,
+            $deviceUuid,
+            $deviceName,
+            $platform,
+            $request->remoteIp
+        );
+
+        $this->rateLimiter->clear('auth_login', $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    public function refresh(Request $request): Response
+    {
+        $this->rateLimiter->hit('auth_refresh', $request->remoteIp, 30, 300, 300);
+
+        $body = $request->json(16384);
+        $refreshToken = Validator::requiredString($body, 'refreshToken', 32, 512);
+        $result = $this->tokenService->rotateRefreshToken($refreshToken, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    public function logout(Request $request): Response
+    {
+        $auth = $request->auth ?? throw new ApiException('UNAUTHORIZED', 'Authentication required.', 401);
+        $this->tokenService->revokeCurrentSession(
+            (int) $auth['userId'],
+            (int) $auth['deviceId'],
+            (int) $auth['accessTokenId']
+        );
+        $this->auditLogger->log(
+            'logout',
+            (int) $auth['userId'],
+            (int) $auth['deviceId'],
+            'device',
+            (string) $auth['deviceUuid'],
+            $request->remoteIp
+        );
+        return Response::empty(204);
+    }
+
+    public function logoutAll(Request $request): Response
+    {
+        $auth = $request->auth ?? throw new ApiException('UNAUTHORIZED', 'Authentication required.', 401);
+        $this->tokenService->revokeAllUserSessions((int) $auth['userId']);
+        $this->auditLogger->log(
+            'logout_all',
+            (int) $auth['userId'],
+            (int) $auth['deviceId'],
+            'user',
+            (string) $auth['userPublicId'],
+            $request->remoteIp
+        );
+        return Response::empty(204);
+    }
+
+    public function me(Request $request): Response
+    {
+        $auth = $request->auth ?? throw new ApiException('UNAUTHORIZED', 'Authentication required.', 401);
+        return Response::json([
+            'user' => [
+                'id' => $auth['userPublicId'],
+                'username' => $auth['username'],
+                'email' => $auth['email'],
+                'displayName' => $auth['displayName'],
+                'role' => $auth['role'],
+            ],
+            'device' => [
+                'id' => $auth['deviceId'],
+                'uuid' => $auth['deviceUuid'],
+            ],
+        ]);
+    }
+
+    public function devices(Request $request): Response
+    {
+        $userId = $request->userId();
+        $devices = $this->authService->listUserDevices($userId);
+        return Response::json(['items' => $devices]);
+    }
+
+    public function revokeDevice(Request $request): Response
+    {
+        $userId = $request->userId();
+        $deviceIdRaw = (string) ($request->param('deviceId') ?? '');
+        if (!ctype_digit($deviceIdRaw)) {
+            throw new ApiException('VALIDATION_ERROR', 'Invalid deviceId.', 422, ['field' => 'deviceId']);
+        }
+        $deviceId = (int) $deviceIdRaw;
+
+        $revoked = $this->tokenService->revokeDeviceForUser($userId, $deviceId);
+        if (!$revoked) {
+            throw new ApiException('NOT_FOUND', 'Device not found.', 404);
+        }
+
+        $this->auditLogger->log(
+            'device_revoked',
+            $userId,
+            $request->auth['deviceId'] ?? null,
+            'device',
+            (string) $deviceId,
+            $request->remoteIp
+        );
+
+        return Response::empty(204);
+    }
+}

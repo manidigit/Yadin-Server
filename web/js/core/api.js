@@ -1,0 +1,317 @@
+/**
+ * Yadin /api/v1 HTTP client with persistent browser deviceUuid,
+ * single-flight automatic access token refresh, and typed endpoint methods.
+ */
+
+import { uuidV4 } from '../domain/clock.js';
+
+const DEVICE_UUID_KEY = 'yadin_web_device_uuid_v1';
+const SESSION_KEY = 'yadin_web_session_v1';
+
+export class ApiError extends Error {
+  constructor(status, code, message, details = {}) {
+    super(message || 'خطا در ارتباط با سرور');
+    this.status = status;
+    this.code = code || 'API_ERROR';
+    this.details = details;
+  }
+}
+
+function resolveBasePath() {
+  if (typeof document !== 'undefined') {
+    const meta = document.querySelector('meta[name="yadin-base"]');
+    const content = meta?.getAttribute('content')?.trim() || '';
+    if (content && content !== '__YADIN_BASE__') {
+      return content === '/' ? '' : content.replace(/\/+$/, '');
+    }
+  }
+  if (typeof window !== 'undefined') {
+    const p = window.location.pathname || '/';
+    if (p === '/' || p === '/index.php') return '';
+    return p.replace(/\/index\.php$/, '').replace(/\/+$/, '');
+  }
+  return '';
+}
+
+export function getOrCreateDeviceUuid() {
+  try {
+    let id = localStorage.getItem(DEVICE_UUID_KEY);
+    if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      id = uuidV4();
+      localStorage.setItem(DEVICE_UUID_KEY, id);
+    }
+    return id;
+  } catch {
+    return uuidV4();
+  }
+}
+
+export function getBrowserDeviceName() {
+  if (typeof navigator === 'undefined') return 'Yadin Web';
+  const ua = navigator.userAgent || '';
+  const browser = ua.includes('Edg') ? 'Edge'
+    : ua.includes('Chrome') ? 'Chrome'
+      : ua.includes('Firefox') ? 'Firefox'
+        : ua.includes('Safari') ? 'Safari' : 'Browser';
+  const os = ua.includes('Android') ? 'Android'
+    : ua.includes('iPhone') || ua.includes('iPad') ? 'iOS'
+      : ua.includes('Mac') ? 'macOS'
+        : ua.includes('Windows') ? 'Windows'
+          : ua.includes('Linux') ? 'Linux' : 'Web';
+  return `${browser} (${os})`;
+}
+
+export class YadinApiClient {
+  constructor() {
+    this.basePath = resolveBasePath();
+    this.session = this._loadSession();
+    this._refreshPromise = null;
+    this._onSessionExpired = null;
+  }
+
+  onSessionExpired(cb) {
+    this._onSessionExpired = cb;
+  }
+
+  isAuthenticated() {
+    return Boolean(this.session && this.session.accessToken && this.session.user);
+  }
+
+  getUser() {
+    return this.session?.user || null;
+  }
+
+  getDevice() {
+    return this.session?.device || null;
+  }
+
+  _loadSession() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.accessToken && parsed.user ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _saveSession(session, remember = true) {
+    this.session = session;
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      if (session) {
+        const serialized = JSON.stringify(session);
+        if (remember) {
+          localStorage.setItem(SESSION_KEY, serialized);
+        } else {
+          sessionStorage.setItem(SESSION_KEY, serialized);
+        }
+      }
+    } catch {
+      // Storage quota fallback: keep in memory
+    }
+  }
+
+  clearSession() {
+    this._saveSession(null);
+  }
+
+  apiUrl(path) {
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    return `${this.basePath}/api/v1${clean}`;
+  }
+
+  async request(method, path, { body = null, auth = true, query = null, headers = {}, retryOn401 = true } = {}) {
+    let url = this.apiUrl(path);
+    if (query && typeof query === 'object') {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(query)) {
+        if (v !== undefined && v !== null && v !== '') {
+          params.set(k, String(v));
+        }
+      }
+      const qs = params.toString();
+      if (qs) url += `?${qs}`;
+    }
+
+    const reqHeaders = { Accept: 'application/json', ...headers };
+    if (body !== null) {
+      reqHeaders['Content-Type'] = 'application/json';
+    }
+    if (auth && this.session?.accessToken) {
+      reqHeaders.Authorization = `Bearer ${this.session.accessToken}`;
+    }
+
+    let response;
+    try {
+      response = await fetch(url, {
+        method,
+        headers: reqHeaders,
+        body: body !== null ? JSON.stringify(body) : undefined,
+        credentials: 'omit',
+      });
+    } catch {
+      throw new ApiError(0, 'NETWORK_ERROR', 'اتصال به سرور برقرار نشد. وضعیت اینترنت خود را بررسی کنید.');
+    }
+
+    if (response.status === 401 && auth && retryOn401 && this.session?.refreshToken) {
+      const refreshed = await this._tryRefreshSingleFlight();
+      if (refreshed) {
+        return this.request(method, path, { body, auth, query, headers, retryOn401: false });
+      }
+    }
+
+    if (response.status === 204) {
+      return null;
+    }
+
+    let data = null;
+    const text = await response.text();
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
+    }
+
+    if (!response.ok) {
+      const err = data?.error || {};
+      throw new ApiError(
+        response.status,
+        err.code || `HTTP_${response.status}`,
+        err.message || `خطای سرور (${response.status})`,
+        err.details || {}
+      );
+    }
+
+    return data;
+  }
+
+  async _tryRefreshSingleFlight() {
+    if (this._refreshPromise) {
+      return this._refreshPromise;
+    }
+    const refreshToken = this.session?.refreshToken;
+    if (!refreshToken) return false;
+
+    const wasInLocal = (() => {
+      try { return Boolean(localStorage.getItem(SESSION_KEY)); } catch { return true; }
+    })();
+
+    this._refreshPromise = (async () => {
+      try {
+        const res = await this.request('POST', '/auth/refresh', {
+          body: { refreshToken },
+          auth: false,
+          retryOn401: false,
+        });
+        if (res && res.accessToken && res.refreshToken) {
+          this._saveSession({
+            ...this.session,
+            accessToken: res.accessToken,
+            refreshToken: res.refreshToken,
+            accessExpiresAt: res.accessExpiresAt || null,
+            user: res.user || this.session.user,
+            device: res.device || this.session.device,
+          }, wasInLocal);
+          return true;
+        }
+      } catch {
+        this.clearSession();
+        if (typeof this._onSessionExpired === 'function') {
+          this._onSessionExpired();
+        }
+      } finally {
+        this._refreshPromise = null;
+      }
+      return false;
+    })();
+
+    return this._refreshPromise;
+  }
+
+  // ---- System ----
+  health() { return this.request('GET', '/health', { auth: false }); }
+  ready() { return this.request('GET', '/ready', { auth: false }); }
+
+  // ---- Auth ----
+  async login(identifier, password, remember = true) {
+    const body = {
+      password,
+      deviceUuid: getOrCreateDeviceUuid(),
+      deviceName: getBrowserDeviceName(),
+      platform: 'web',
+    };
+    if (identifier.includes('@')) body.email = identifier.trim();
+    else body.username = identifier.trim();
+
+    const res = await this.request('POST', '/auth/login', { body, auth: false });
+    this._saveSession({
+      accessToken: res.accessToken,
+      refreshToken: res.refreshToken,
+      accessExpiresAt: res.accessExpiresAt || null,
+      user: res.user,
+      device: res.device,
+    }, remember);
+    return res;
+  }
+
+  async logout() {
+    try {
+      await this.request('POST', '/auth/logout', { body: {} });
+    } finally {
+      this.clearSession();
+    }
+  }
+
+  async logoutAll() {
+    try {
+      await this.request('POST', '/auth/logout-all', { body: {} });
+    } finally {
+      this.clearSession();
+    }
+  }
+
+  me() { return this.request('GET', '/auth/me'); }
+  devices() { return this.request('GET', '/auth/devices'); }
+  revokeDevice(deviceId) { return this.request('DELETE', `/auth/devices/${encodeURIComponent(deviceId)}`); }
+
+  // ---- Global Vocabulary ----
+  vocabularyManifest() { return this.request('GET', '/vocabulary/manifest', { auth: false }); }
+  vocabularyCategories() { return this.request('GET', '/vocabulary/categories', { auth: false }); }
+  vocabularySnapshot(cursor = 0, limit = 500) {
+    return this.request('GET', '/vocabulary/snapshot', { auth: false, query: { cursor, limit } });
+  }
+  vocabularyChanges(sinceRevision, cursor = 0, limit = 500) {
+    return this.request('GET', '/vocabulary/changes', { auth: false, query: { sinceRevision, cursor, limit } });
+  }
+
+  // ---- Personal Vocabulary & Categories ----
+  listPersonalVocabulary({ cursor = 0, limit = 200, q = '', includeDeleted = false } = {}) {
+    return this.request('GET', '/me/vocabulary', { query: { cursor, limit, q, includeDeleted: includeDeleted ? '1' : '0' } });
+  }
+  createPersonalConcept(payload) { return this.request('POST', '/me/vocabulary', { body: payload }); }
+  updatePersonalConcept(publicId, payload) { return this.request('PATCH', `/me/vocabulary/${encodeURIComponent(publicId)}`, { body: payload }); }
+  deletePersonalConcept(publicId) { return this.request('DELETE', `/me/vocabulary/${encodeURIComponent(publicId)}`); }
+  listMyCategories() { return this.request('GET', '/me/categories'); }
+  createMyCategory(name, sortOrder = 100) { return this.request('POST', '/me/categories', { body: { name, sortOrder } }); }
+
+  // ---- Settings ----
+  getSettings() { return this.request('GET', '/me/settings'); }
+  putSettings(settingsObj) { return this.request('PUT', '/me/settings', { body: { settings: settingsObj } }); }
+
+  // ---- Sync ----
+  syncPull(cursor = 0, limit = 500) { return this.request('GET', '/sync/pull', { query: { cursor, limit } }); }
+  syncPush(operations) { return this.request('POST', '/sync/push', { body: { operations } }); }
+
+  // ---- Admin ----
+  adminListUsers(cursor = 0, limit = 100) { return this.request('GET', '/admin/users', { query: { cursor, limit } }); }
+  adminCreateUser(payload) { return this.request('POST', '/admin/users', { body: payload }); }
+  adminUpdateUser(id, payload) { return this.request('PATCH', `/admin/users/${encodeURIComponent(id)}`, { body: payload }); }
+  adminResetPassword(id, password) { return this.request('POST', `/admin/users/${encodeURIComponent(id)}/reset-password`, { body: { password } }); }
+  adminPublishVocabulary(payload) { return this.request('POST', '/admin/vocabulary/publish', { body: payload }); }
+  adminImportSeed() { return this.request('POST', '/admin/vocabulary/import-seed', { body: {} }); }
+}

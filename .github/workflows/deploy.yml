@@ -20,7 +20,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo, pdo_mysql, mbstring
+          extensions: pdo, pdo_mysql, pdo_sqlite, mbstring, zlib
           coverage: none
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
@@ -28,6 +28,15 @@ jobs:
         run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
       - name: PHP syntax check
         run: find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Run automated backend test suite
+        run: php tests/run.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax check
+        run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run web domain algorithm parity tests
+        run: node --test tests/domain-algorithms.test.mjs
 
   deploy:
     needs: validate
@@ -38,7 +47,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo, pdo_mysql, mbstring
+          extensions: pdo, pdo_mysql, mbstring, zlib
           coverage: none
       - name: Install production dependencies
         run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
@@ -54,6 +63,8 @@ jobs:
           DB_DATABASE: ${{ secrets.DB_DATABASE }}
           DB_USERNAME: ${{ secrets.DB_USERNAME }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          CORS_ALLOWED_ORIGIN: ${{ secrets.CORS_ALLOWED_ORIGIN }}
+          ADMIN_BOOTSTRAP_TOKEN: ${{ secrets.ADMIN_BOOTSTRAP_TOKEN }}
         run: |
           set -euo pipefail
           for name in FTP_HOST FTP_USER FTP_PASSWORD FTP_REMOTE_DIR DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
@@ -71,12 +82,19 @@ jobs:
           umask 077
           rm -rf deploy
           mkdir -p deploy
-          cp -a index.php .htaccess bootstrap src vendor deploy/
+          cp -a index.php .htaccess bootstrap database src vendor web deploy/
           : > .env
           for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
             value="$(printf '%s' "${!name}" | base64 -w 0)"
             printf '%s=base64:%s\n' "$name" "$value" >> .env
           done
+          if [ -n "${CORS_ALLOWED_ORIGIN:-}" ]; then
+            printf 'CORS_ALLOWED_ORIGIN=%s\n' "$CORS_ALLOWED_ORIGIN" >> .env
+          fi
+          if [ -n "${ADMIN_BOOTSTRAP_TOKEN:-}" ]; then
+            value="$(printf '%s' "$ADMIN_BOOTSTRAP_TOKEN" | base64 -w 0)"
+            printf 'ADMIN_BOOTSTRAP_TOKEN=base64:%s\n' "$value" >> .env
+          fi
           printf 'APP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
       - name: Deploy code and runtime configuration over explicit FTPS
         env:
@@ -119,10 +137,15 @@ jobs:
             echo >&2
             printf '%s\n' "${code:-000}"
           }
-          probe "https://yadin.manico.es/yadin/" >/tmp/yadin-root-status
+          root_status="$(probe "https://yadin.manico.es/yadin/" | tail -n 1)"
           probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
           health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
           ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
+
+          if [ "$root_status" != "200" ]; then
+            echo "Web shell endpoint failed with HTTP $root_status"
+            exit 1
+          fi
 
           if [ "$health_status" != "200" ]; then
             echo "Health endpoint failed with HTTP $health_status"

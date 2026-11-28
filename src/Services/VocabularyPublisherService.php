@@ -1,0 +1,465 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Services;
+
+use PDO;
+use Yadin\Http\ApiException;
+use Yadin\Security\AuditLogger;
+use Yadin\Support\TextNormalizer;
+use Yadin\Support\Uuid;
+
+final class VocabularyPublisherService
+{
+    private const ALLOWED_ENTRY_TYPES = ['WORD', 'PHRASE', 'SENTENCE', 'IDIOM', 'COLLOCATION', 'STRUCTURE'];
+    private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
+    private const ALLOWED_CONTENT_TYPES = ['term', 'translation', 'note', 'example', 'pronunciation'];
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly VocabularyQueryService $queryService,
+        private readonly AuditLogger $auditLogger
+    ) {}
+
+    /**
+     * Atomically validates and publishes a new global vocabulary revision.
+     * Supports category upserts, concept upserts (with multiple ordered contents), and tombstone deletes.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function publishRevision(int $adminUserId, array $payload, string $ipAddress): array
+    {
+        $categoriesInput = is_array($payload['categories'] ?? null) ? $payload['categories'] : [];
+        $upsertsInput = is_array($payload['upserts'] ?? null) ? $payload['upserts'] : [];
+        $deletesInput = is_array($payload['deletes'] ?? null) ? $payload['deletes'] : [];
+        $seedVersion = isset($payload['seedVersion']) && is_string($payload['seedVersion']) ? trim($payload['seedVersion']) : null;
+        $changelogFa = isset($payload['changelogFa']) && is_string($payload['changelogFa']) ? trim($payload['changelogFa']) : null;
+        $changelogEn = isset($payload['changelogEn']) && is_string($payload['changelogEn']) ? trim($payload['changelogEn']) : null;
+
+        if ($categoriesInput === [] && $upsertsInput === [] && $deletesInput === []) {
+            throw new ApiException('VALIDATION_ERROR', 'Publish payload must include at least one category, upsert, or delete.', 422);
+        }
+        if (count($upsertsInput) > 500 || count($deletesInput) > 500 || count($categoriesInput) > 100) {
+            throw new ApiException('VALIDATION_ERROR', 'Publish batch size exceeds limit.', 422);
+        }
+
+        // Pre-validate all upserts and deletes before starting transaction
+        $validatedUpserts = [];
+        foreach ($upsertsInput as $idx => $item) {
+            if (!is_array($item)) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid upsert item at index {$idx}.", 422);
+            }
+            $validatedUpserts[] = $this->validateConceptPayload($item, $idx);
+        }
+
+        $validatedDeletes = [];
+        foreach ($deletesInput as $idx => $delId) {
+            if (!is_string($delId) || !Uuid::isValid(trim($delId))) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid delete concept UUID at index {$idx}.", 422);
+            }
+            $validatedDeletes[] = strtolower(trim($delId));
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $this->pdo->beginTransaction();
+
+        try {
+            // 1. Upsert global categories
+            $catPublicToInternal = [];
+            foreach ($this->pdo->query('SELECT id, public_id FROM categories WHERE owner_user_id IS NULL')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+                $catPublicToInternal[strtolower((string) $r['public_id'])] = (int) $r['id'];
+            }
+
+            foreach ($categoriesInput as $idx => $cat) {
+                if (!is_array($cat)) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid category item at index {$idx}.", 422);
+                }
+                $catPub = isset($cat['id']) && is_string($cat['id']) && trim($cat['id']) !== ''
+                    ? strtolower(trim($cat['id']))
+                    : Uuid::v4();
+                if (!Uuid::isValid($catPub)) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid category UUID at index {$idx}.", 422);
+                }
+                $name = trim((string) ($cat['name'] ?? ''));
+                if ($name === '' || mb_strlen($name, 'UTF-8') > 160) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid category name at index {$idx}.", 422);
+                }
+                $sortOrder = isset($cat['sortOrder']) ? (int) $cat['sortOrder'] : (int) $idx;
+                $isDefault = !empty($cat['isDefault']) ? 1 : 0;
+
+                if (isset($catPublicToInternal[$catPub])) {
+                    $this->pdo->prepare(
+                        'UPDATE categories SET name = :name, sort_order = :sort_order, is_default = :is_default, updated_at = :now
+                         WHERE id = :id AND owner_user_id IS NULL'
+                    )->execute([
+                        'name' => $name,
+                        'sort_order' => $sortOrder,
+                        'is_default' => $isDefault,
+                        'now' => $now,
+                        'id' => $catPublicToInternal[$catPub],
+                    ]);
+                } else {
+                    $this->pdo->prepare(
+                        'INSERT INTO categories (public_id, owner_user_id, slug, name, sort_order, is_default, created_at, updated_at)
+                         VALUES (:pub, NULL, :slug, :name, :sort, :def, :now, :now2)'
+                    )->execute([
+                        'pub' => $catPub,
+                        'slug' => $catPub,
+                        'name' => $name,
+                        'sort' => $sortOrder,
+                        'def' => $isDefault,
+                        'now' => $now,
+                        'now2' => $now,
+                    ]);
+                    $catPublicToInternal[$catPub] = (int) $this->pdo->lastInsertId();
+                }
+            }
+
+            // 2. Allocate next revision number
+            $maxRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
+            $nextRevision = $maxRev + 1;
+            $effectiveVersion = ($seedVersion !== null && $seedVersion !== '') ? $seedVersion : ('rev_' . $nextRevision);
+
+            $this->pdo->prepare(
+                'INSERT INTO vocabulary_revisions (revision_number, seed_version, concept_count, changelog_fa, changelog_en, published_at, created_by)
+                 VALUES (:rev, :ver, 0, :cfa, :cen, :now, :by)'
+            )->execute([
+                'rev' => $nextRevision,
+                'ver' => $effectiveVersion,
+                'cfa' => $changelogFa,
+                'cen' => $changelogEn,
+                'now' => $now,
+                'by' => $adminUserId,
+            ]);
+            $revisionId = (int) $this->pdo->lastInsertId();
+
+            $journaled = [];
+
+            // 3. Apply upserts (preserving parent concepts rows for existing global concepts)
+            foreach ($validatedUpserts as $item) {
+                $pubId = $item['id'];
+
+                $existingStmt = $this->pdo->prepare('SELECT id, owner_user_id FROM concepts WHERE public_id = :pub LIMIT 1');
+                $existingStmt->execute(['pub' => $pubId]);
+                $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($existing !== false && $existing['owner_user_id'] !== null) {
+                    throw new ApiException('CONFLICT', "Concept {$pubId} belongs to a private user and cannot be modified globally.", 409);
+                }
+
+                $primaryCatId = null;
+                if ($item['categoryId'] !== null) {
+                    if (!isset($catPublicToInternal[$item['categoryId']])) {
+                        throw new ApiException('VALIDATION_ERROR', "Unknown global categoryId: {$item['categoryId']}.", 422);
+                    }
+                    $primaryCatId = $catPublicToInternal[$item['categoryId']];
+                }
+
+                $resolvedCatIds = [];
+                foreach ($item['categoryIds'] as $catPub) {
+                    if (!isset($catPublicToInternal[$catPub])) {
+                        throw new ApiException('VALIDATION_ERROR', "Unknown global categoryId: {$catPub}.", 422);
+                    }
+                    $resolvedCatIds[$catPublicToInternal[$catPub]] = true;
+                }
+                if ($primaryCatId !== null) {
+                    $resolvedCatIds[$primaryCatId] = true;
+                }
+
+                if ($existing === false) {
+                    $this->pdo->prepare(
+                        "INSERT INTO concepts (public_id, owner_user_id, entry_type, primary_category_id, default_difficulty, status, active, version, deleted_at, created_at, updated_at)
+                         VALUES (:pub, NULL, :etype, :pcat, :diff, 'published', 1, 1, NULL, :now, :now2)"
+                    )->execute([
+                        'pub' => $pubId,
+                        'etype' => $item['entryType'],
+                        'pcat' => $primaryCatId,
+                        'diff' => $item['defaultDifficulty'],
+                        'now' => $now,
+                        'now2' => $now,
+                    ]);
+                    $conceptInternalId = (int) $this->pdo->lastInsertId();
+                } else {
+                    $conceptInternalId = (int) $existing['id'];
+                    $this->pdo->prepare(
+                        "UPDATE concepts
+                         SET entry_type = :etype,
+                             primary_category_id = :pcat,
+                             default_difficulty = :diff,
+                             status = 'published',
+                             active = 1,
+                             deleted_at = NULL,
+                             version = version + 1,
+                             updated_at = :now
+                         WHERE id = :id AND owner_user_id IS NULL"
+                    )->execute([
+                        'etype' => $item['entryType'],
+                        'pcat' => $primaryCatId,
+                        'diff' => $item['defaultDifficulty'],
+                        'now' => $now,
+                        'id' => $conceptInternalId,
+                    ]);
+                }
+
+                // Replace contents cleanly preserving multiple rows per language and translationIndex
+                $this->pdo->prepare('DELETE FROM contents WHERE concept_id = :cid')->execute(['cid' => $conceptInternalId]);
+                $insContent = $this->pdo->prepare(
+                    'INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index, created_at, updated_at)
+                     VALUES (:pub, :cid, :lang, :ctype, :text, :ckey, :note, :tidx, :now, :now2)'
+                );
+                foreach ($item['contents'] as $ct) {
+                    $insContent->execute([
+                        'pub' => $ct['id'],
+                        'cid' => $conceptInternalId,
+                        'lang' => $ct['languageCode'],
+                        'ctype' => $ct['contentType'],
+                        'text' => $ct['text'],
+                        'ckey' => $ct['canonicalKey'],
+                        'note' => $ct['note'],
+                        'tidx' => $ct['translationIndex'],
+                        'now' => $now,
+                        'now2' => $now,
+                    ]);
+                }
+
+                $this->pdo->prepare('DELETE FROM concept_categories WHERE concept_id = :cid')->execute(['cid' => $conceptInternalId]);
+                $insLink = $this->pdo->prepare('INSERT INTO concept_categories (concept_id, category_id) VALUES (:cid, :catid)');
+                foreach (array_keys($resolvedCatIds) as $catInternalId) {
+                    $insLink->execute(['cid' => $conceptInternalId, 'catid' => $catInternalId]);
+                }
+
+                // Snapshot hydrated payload into vocabulary_changes
+                $hydrated = $this->loadSingleGlobalConcept($conceptInternalId);
+                $this->writeChange($revisionId, $conceptInternalId, $pubId, 'upsert', $hydrated, $now);
+                $journaled[$pubId] = 'upsert';
+            }
+
+            // 4. Apply deletes as tombstones (archived + active=0, NEVER hard-delete so history survives)
+            foreach ($validatedDeletes as $delPubId) {
+                $existingStmt = $this->pdo->prepare('SELECT id, owner_user_id FROM concepts WHERE public_id = :pub LIMIT 1');
+                $existingStmt->execute(['pub' => $delPubId]);
+                $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($existing !== false && $existing['owner_user_id'] !== null) {
+                    throw new ApiException('CONFLICT', "Concept {$delPubId} belongs to a private user and cannot be deleted globally.", 409);
+                }
+
+                $conceptInternalId = null;
+                if ($existing !== false) {
+                    $conceptInternalId = (int) $existing['id'];
+                    $this->pdo->prepare(
+                        "UPDATE concepts SET status = 'archived', active = 0, deleted_at = :now, version = version + 1, updated_at = :now2
+                         WHERE id = :id AND owner_user_id IS NULL"
+                    )->execute([
+                        'now' => $now,
+                        'now2' => $now,
+                        'id' => $conceptInternalId,
+                    ]);
+                }
+
+                // Record in vocabulary_obsolete_ids if not already present
+                $obsCheck = $this->pdo->prepare('SELECT 1 FROM vocabulary_obsolete_ids WHERE public_id = :pub LIMIT 1');
+                $obsCheck->execute(['pub' => $delPubId]);
+                if ($obsCheck->fetchColumn() === false) {
+                    $this->pdo->prepare(
+                        'INSERT INTO vocabulary_obsolete_ids (public_id, merged_into_public_id, revision_number, created_at)
+                         VALUES (:pub, NULL, :rev, :now)'
+                    )->execute(['pub' => $delPubId, 'rev' => $nextRevision, 'now' => $now]);
+                }
+
+                $this->writeChange($revisionId, $conceptInternalId, $delPubId, 'delete', null, $now);
+                $journaled[$delPubId] = 'delete';
+            }
+
+            // 5. Update concept_count on vocabulary_revisions
+            $publishedCount = (int) $this->pdo->query(
+                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published' AND active = 1"
+            )->fetchColumn();
+            $this->pdo->prepare('UPDATE vocabulary_revisions SET concept_count = :cnt WHERE id = :id')
+                ->execute(['cnt' => $publishedCount, 'id' => $revisionId]);
+
+            $this->auditLogger->log(
+                'admin_vocabulary_published',
+                $adminUserId,
+                null,
+                'vocabulary_revision',
+                (string) $nextRevision,
+                $ipAddress,
+                [
+                    'upserts' => count($validatedUpserts),
+                    'deletes' => count($validatedDeletes),
+                    'publishedCount' => $publishedCount,
+                ]
+            );
+
+            $this->pdo->commit();
+
+            return [
+                'revisionNumber' => $nextRevision,
+                'seedVersion' => $effectiveVersion,
+                'conceptCount' => $publishedCount,
+                'upsertedCount' => count($validatedUpserts),
+                'deletedCount' => count($validatedDeletes),
+                'publishedAt' => str_replace(' ', 'T', $now) . 'Z',
+            ];
+        } catch (ApiException $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @return array<string, mixed>
+     */
+    private function validateConceptPayload(array $item, int $idx): array
+    {
+        $pubId = isset($item['id']) && is_string($item['id']) && trim($item['id']) !== ''
+            ? strtolower(trim($item['id']))
+            : Uuid::v4();
+        if (!Uuid::isValid($pubId)) {
+            throw new ApiException('VALIDATION_ERROR', "Invalid concept UUID at upsert index {$idx}.", 422);
+        }
+
+        $entryType = strtoupper(trim((string) ($item['entryType'] ?? 'WORD')));
+        if (!in_array($entryType, self::ALLOWED_ENTRY_TYPES, true)) {
+            throw new ApiException('VALIDATION_ERROR', "Invalid entryType at upsert index {$idx}.", 422);
+        }
+
+        $defaultDiff = strtoupper(trim((string) ($item['defaultDifficulty'] ?? 'EASY')));
+        if (!in_array($defaultDiff, self::ALLOWED_DIFFICULTIES, true)) {
+            throw new ApiException('VALIDATION_ERROR', "Invalid defaultDifficulty at upsert index {$idx}.", 422);
+        }
+
+        $categoryId = isset($item['categoryId']) && is_string($item['categoryId']) && trim($item['categoryId']) !== ''
+            ? strtolower(trim($item['categoryId']))
+            : null;
+        if ($categoryId !== null && !Uuid::isValid($categoryId)) {
+            throw new ApiException('VALIDATION_ERROR', "Invalid categoryId UUID at upsert index {$idx}.", 422);
+        }
+
+        $categoryIds = [];
+        if (isset($item['categoryIds']) && is_array($item['categoryIds'])) {
+            foreach ($item['categoryIds'] as $cid) {
+                if (!is_string($cid) || !Uuid::isValid(trim($cid))) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid categoryIds entry at upsert index {$idx}.", 422);
+                }
+                $categoryIds[] = strtolower(trim($cid));
+            }
+        }
+
+        if (!isset($item['contents']) || !is_array($item['contents']) || $item['contents'] === []) {
+            throw new ApiException('VALIDATION_ERROR', "Concept at upsert index {$idx} must have at least one content row.", 422);
+        }
+
+        $validatedContents = [];
+        foreach ($item['contents'] as $cIdx => $ct) {
+            if (!is_array($ct)) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid content row at upsert {$idx}.{$cIdx}.", 422);
+            }
+            $ctPub = isset($ct['id']) && is_string($ct['id']) && trim($ct['id']) !== ''
+                ? strtolower(trim($ct['id']))
+                : Uuid::v4();
+            if (!Uuid::isValid($ctPub)) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid content UUID at upsert {$idx}.{$cIdx}.", 422);
+            }
+            $lang = strtolower(trim((string) ($ct['languageCode'] ?? '')));
+            if ($lang === '' || strlen($lang) > 12) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid languageCode at upsert {$idx}.{$cIdx}.", 422);
+            }
+            $text = trim((string) ($ct['text'] ?? ''));
+            if ($text === '' || mb_strlen($text, 'UTF-8') > 4000) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid content text at upsert {$idx}.{$cIdx}.", 422);
+            }
+            $canonical = isset($ct['canonicalKey']) && is_string($ct['canonicalKey']) && trim($ct['canonicalKey']) !== ''
+                ? trim($ct['canonicalKey'])
+                : TextNormalizer::canonicalKey($text);
+            $note = isset($ct['note']) && is_string($ct['note']) && trim($ct['note']) !== '' ? trim($ct['note']) : null;
+            $translationIndex = isset($ct['translationIndex']) ? (int) $ct['translationIndex'] : (int) $cIdx;
+            $contentType = isset($ct['contentType']) && is_string($ct['contentType'])
+                ? strtolower(trim($ct['contentType']))
+                : ($lang === 'fa' ? 'translation' : 'term');
+            if (!in_array($contentType, self::ALLOWED_CONTENT_TYPES, true)) {
+                $contentType = ($lang === 'fa') ? 'translation' : 'term';
+            }
+
+            $validatedContents[] = [
+                'id' => $ctPub,
+                'languageCode' => $lang,
+                'contentType' => $contentType,
+                'text' => $text,
+                'canonicalKey' => $canonical,
+                'note' => $note,
+                'translationIndex' => $translationIndex,
+            ];
+        }
+
+        return [
+            'id' => $pubId,
+            'entryType' => $entryType,
+            'defaultDifficulty' => $defaultDiff,
+            'categoryId' => $categoryId,
+            'categoryIds' => array_values(array_unique($categoryIds)),
+            'contents' => $validatedContents,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function loadSingleGlobalConcept(int $conceptInternalId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT
+                c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                cat.public_id AS primary_category_public_id
+             FROM concepts c
+             LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
+             WHERE c.id = :id AND c.owner_user_id IS NULL
+             LIMIT 1"
+        );
+        $stmt->execute(['id' => $conceptInternalId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            return null;
+        }
+        return $this->queryService->hydrateConcepts([$row])[0] ?? null;
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload
+     */
+    private function writeChange(
+        int $revisionId,
+        ?int $conceptInternalId,
+        string $conceptPublicId,
+        string $operation,
+        ?array $payload,
+        string $now
+    ): void {
+        $this->pdo->prepare(
+            'DELETE FROM vocabulary_changes WHERE revision_id = :rid AND concept_public_id = :pub'
+        )->execute(['rid' => $revisionId, 'pub' => $conceptPublicId]);
+
+        $this->pdo->prepare(
+            'INSERT INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json, created_at)
+             VALUES (:rid, :cid, :pub, :op, :payload, :now)'
+        )->execute([
+            'rid' => $revisionId,
+            'cid' => $conceptInternalId,
+            'pub' => $conceptPublicId,
+            'op' => $operation,
+            'payload' => $payload !== null ? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+            'now' => $now,
+        ]);
+    }
+}

@@ -1,0 +1,120 @@
+# Yadin Web App (`https://yadin.manico.es/yadin/`)
+
+The **Yadin Web App** is a zero-build, RTL Persian + LTR Spanish single-page web application served directly by the PHP front controller (`index.php` -> `App::renderWebShell()`) alongside the `/api/v1` REST API on cPanel shared hosting (PHP 8.3 + MariaDB 10.6, deployed via FTPS).
+
+No Node.js build pipeline or runtime is required on the cPanel server: all browser assets live under `/web/` as standard HTML, CSS, and native ES Modules (`<script type="module">`).
+
+---
+
+## 1. Architecture & Routing
+
+| Route / Asset | Served By | Behavior |
+|---|---|---|
+| `GET /` and `GET /index.php` (e.g. `https://yadin.manico.es/yadin/`) | `App::renderWebShell()` (`src/App.php`) | Serves `/web/index.html` with server-injected `<meta name="yadin-base">` and asset prefixes, strict `Content-Security-Policy` (`script-src 'self'`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`. |
+| `/web/*` (`css/app.css`, `js/**/*.js`, `favicon.svg`, `manifest.webmanifest`) | Apache static files (`.htaccess`) | Served directly as static assets while internal directories (`android-reference`, `bin`, `bootstrap`, `database`, `docs`, `src`, `storage`, `tests`, `vendor`, `.env`) remain HTTP 403 blocked. |
+| `/api/v1/*` | PHP API `Router` (`src/App.php`) | Strictly JSON API (unknown `/api/*` routes always return JSON 404, never HTML). |
+
+### Directory Layout (`/web/`)
+
+```text
+web/
+├── index.html                  # RTL Persian shell (zero inline scripts)
+├── favicon.svg                 # Vector app icon
+├── manifest.webmanifest        # Installable PWA manifest
+├── css/
+│   └── app.css                 # Material-3-inspired light/dark RTL+LTR theme (mirrors Android Color.kt)
+└── js/
+    ├── main.js                 # App controller, routing, keyboard shortcuts, sync orchestration
+    ├── domain/
+    │   ├── clock.js            # Exact port of Android ClockAndDayMath.kt + UUID v4
+    │   └── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
+    ├── core/
+    │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation
+    │   ├── db.js               # IndexedDB cache (yadin_web_v1) with userId-scoped personal stores
+    │   ├── dom.js              # Safe DOM builder (textContent only; zero innerHTML) + Spanish TTS
+    │   ├── reviewEngine.js     # Session builder, 4-option quiz generator, answer processor, dashboard stats
+    │   └── sync.js             # Two-way global/personal/learning/settings sync & conflict reconciliation
+    └── ui/
+        ├── views.js            # Login, Home Dashboard, Library & Personal Word CRUD, Progress, Settings & Devices
+        ├── reviewViews.js      # Review Setup, Flashcard Study, Quiz Study, Session Summary
+        └── adminView.js        # Admin User CRUD, password reset, curated global publish, verified seed import
+```
+
+---
+
+## 2. Algorithm & Behavior Parity with Android
+
+All scheduling, difficulty, quiz distractor, streak, and achievement calculations in `web/js/domain/` mirror the Kotlin reference implementations under `android-reference/`:
+
+- **Leitner (`LearningTransition`)**: `DAILY -> WEEKLY (+7d) -> MONTHLY (+30d) -> LEARNED (null)`, wrong resets to `DAILY (+1d)`.
+- **SM-2 (`Sm2Algorithm`)**: Exact easiness factor formula (`MIN_EASINESS_FACTOR = 1.3`), initial intervals (`1 / 2 / 4` days), monotonic interval previews (`again <= hard < good < easy`), `mapIntervalToStage`, and `resolveEffectiveState` cross-algorithm bridging.
+- **FSRS (`FsrsAlgorithm`)**: Exact FSRS-4.5/5 parameter vector `W[0..16]`, retrievability decay `F = 19/81, C = -0.5`, configurable `desiredRetention` (`0.75..0.97`, default `0.90`), monotonic rating previews, and SM-2/Leitner bridging.
+- **Difficulty (`DifficultyCalculator`)**: Configurable consecutive threshold (`1..5`, default `3`), `HARD`-rating progression, and monotonic `hasReachedVeryHard` preservation.
+- **Quiz Distractors (`QuizDistractorScorer`)**: Persian Arabic-character normalization, grammar clarifier stripping, plural/suffix stemming, semantic collision rejection, 55% lexical / 25% category / 20% entry-type confusability scoring, and level ranking (`BEGINNER`, `NORMAL` targeting `0.52`, `PROFESSIONAL`).
+- **Direction Independence**: `NORMAL` (Spanish -> Persian) and `REVERSE` (Persian -> Spanish) maintain completely independent `learning_state` and `difficulty_state` records.
+- **Local Calendar Day (`ClockAndDayMath`)**: Records local `YYYY-MM-DD` dates (`reviewedDay`, `nextReviewDay`, `lastReviewedDay`) verbatim for accurate streaks across time zones.
+- **Achievements (`AchievementTierEvaluator`)**: Full 20-achievement catalog across 5 categories (`VOCABULARY`, `STREAK`, `RETENTION`, `HARD_WORDS`, `QUIZ`) with Bronze/Silver/Gold/Platinum tiers.
+
+---
+
+## 3. Offline Caching, Multi-Device Sync & User Isolation
+
+1. **Global Vocabulary Cache**: Shared read-only IndexedDB stores (`globalConcepts`, `globalCategories`) downloaded once via `/api/v1/vocabulary/snapshot` and incrementally updated via `/api/v1/vocabulary/changes` whenever `/api/v1/vocabulary/manifest` advances.
+2. **Strict Per-User Isolation**: Every personal IndexedDB store (`personalConcepts`, `personalCategories`, `learningStates`, `difficultyStates`, `reviewSessions`, `reviewHistory`, `achievements`, `settings`, `pendingOps`, `syncMeta`) is partitioned by `userId` (`user.id`). Switching accounts on the same browser never leaks another user's private words, progress, or settings.
+3. **Two-Way Sync & Conflict Reconciliation**:
+   - Every study answer updates local IndexedDB immediately and queues idempotent operations (`operationId` UUID v4, append-only `reviewAttemptId` UUID v4).
+   - `YadinSyncManager.syncAll()` pushes queued operations to `POST /api/v1/sync/push` and pulls updates from `GET /api/v1/sync/pull` (cursor-paginated).
+   - Stale-version `conflict` responses reconcile directly against `serverRecord` without losing append-only review history.
+4. **Device Session & Token Security**:
+   - Each browser generates a persistent `deviceUuid` and signs in as `platform: "web"`.
+   - Expired access tokens trigger a single-flight `POST /api/v1/auth/refresh` rotation lock so parallel API calls never cause false reuse revocations.
+   - Users can inspect and revoke active Android and Web devices from **Settings -> Connected Devices**.
+
+---
+
+## 4. Keyboard Shortcuts & Speech Synthesis
+
+During active review sessions on desktop keyboards:
+
+- **Flashcard mode**:
+  - `Space` / `Enter`: Reveal answer (flip card)
+  - `1`–`4` (SM-2 / FSRS): Rate `Again` (`1`), `Hard` (`2`), `Good` (`3`), `Easy` (`4`)
+  - `1` / `2` (Leitner): Mark Wrong (`1`) or Correct (`2`)
+- **Quiz mode**:
+  - `1`–`4`: Select option 1–4
+  - `Space` / `Enter`: Proceed to next question after answering
+- **Pronunciation**: Built-in Web Speech API (`speechSynthesis`, `es-ES`) button for Spanish terms and examples when supported by the browser.
+
+---
+
+## 5. Security Controls
+
+- **Zero Untrusted HTML Injection**: Every view constructs DOM nodes exclusively via `el()` (`textContent`) with zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `eval()`.
+- **Strict CSP**: Served with `script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
+- **Safe Subdirectory Base Injection**: `App::renderWebShell()` strips any characters outside `[A-Za-z0-9._/-]` and HTML-escapes the resolved base path before injecting `<meta name="yadin-base">` and asset URLs.
+- **Admin-Only Provisioning**: There is no public signup UI or endpoint; accounts are provisioned by administrators via the **Admin Panel** (visible only when `user.role === 'admin'`).
+
+---
+
+## 6. Verification & Deployment
+
+### Automated Tests
+
+```bash
+# 1. PHP syntax check + full backend & web-shell integration tests
+find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+php tests/run.php
+
+# 2. JavaScript syntax check + Android-to-Web domain algorithm parity tests
+find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
+node --test tests/domain-algorithms.test.mjs
+```
+
+### CI & cPanel FTPS Deployment
+
+`.github/workflows/deploy.yml` automatically:
+1. Runs PHP lint, `php tests/run.php`, Node.js `node --check`, and `node --test tests/domain-algorithms.test.mjs`.
+2. Bundles `index.php`, `.htaccess`, `bootstrap/`, `database/`, `src/`, `vendor/`, and `web/` and deploys over explicit FTPS (`ssl:verify-certificate true`).
+3. Probes `https://yadin.manico.es/yadin/`, `/yadin/api/v1/health`, and `/yadin/api/v1/ready` to confirm HTTP 200.
+
+> **Important:** Production database migrations (`002`, `003`) are never run automatically on push. Ensure a full MariaDB backup is taken and migrations are applied manually before enabling live multi-user traffic.

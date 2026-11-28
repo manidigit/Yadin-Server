@@ -1,0 +1,246 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Database;
+
+use PDO;
+use RuntimeException;
+
+final class MigrationRunner
+{
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly string $migrationsDir
+    ) {}
+
+    /**
+     * Returns sorted list of migration filenames (e.g. 001_initial_schema.sql).
+     *
+     * @return list<string>
+     */
+    public function discoverMigrations(): array
+    {
+        if (!is_dir($this->migrationsDir)) {
+            throw new RuntimeException('Migrations directory does not exist.');
+        }
+
+        $files = glob(rtrim($this->migrationsDir, '/\\') . '/*.sql') ?: [];
+        $names = array_map(static fn(string $path): string => basename($path), $files);
+        sort($names, SORT_STRING);
+        return $names;
+    }
+
+    /**
+     * @return array<string, array{version: string, checksum: string, applied_at: string}>
+     */
+    public function getAppliedMigrations(): array
+    {
+        $this->ensureMigrationsTable();
+        $stmt = $this->pdo->query('SELECT version, checksum, applied_at FROM schema_migrations ORDER BY version ASC');
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $applied = [];
+        foreach ($rows as $row) {
+            $applied[(string) $row['version']] = [
+                'version' => (string) $row['version'],
+                'checksum' => (string) $row['checksum'],
+                'applied_at' => (string) $row['applied_at'],
+            ];
+        }
+        return $applied;
+    }
+
+    /**
+     * Checks whether all discovered migrations are recorded in schema_migrations.
+     *
+     * @return array{ready: bool, applied: list<string>, pending: list<string>}
+     */
+    public function status(): array
+    {
+        $all = $this->discoverMigrations();
+        if (!$this->tableExists('schema_migrations')) {
+            return [
+                'ready' => false,
+                'applied' => [],
+                'pending' => $all,
+            ];
+        }
+
+        $appliedMap = $this->getAppliedMigrations();
+        $applied = [];
+        $pending = [];
+        foreach ($all as $file) {
+            if (isset($appliedMap[$file])) {
+                $applied[] = $file;
+            } else {
+                $pending[] = $file;
+            }
+        }
+
+        return [
+            'ready' => $pending === [],
+            'applied' => $applied,
+            'pending' => $pending,
+        ];
+    }
+
+    /**
+     * Applies pending forward-only migrations.
+     * Refuses to proceed if an already-applied migration's checksum changed on disk.
+     *
+     * @return list<string> Newly applied migration filenames
+     */
+    public function migratePending(): array
+    {
+        $this->ensureMigrationsTable();
+        $applied = $this->getAppliedMigrations();
+        $all = $this->discoverMigrations();
+        $newlyApplied = [];
+
+        foreach ($all as $file) {
+            $path = rtrim($this->migrationsDir, '/\\') . '/' . $file;
+            $sql = file_get_contents($path);
+            if ($sql === false) {
+                throw new RuntimeException("Unable to read migration file: {$file}");
+            }
+            $checksum = hash('sha256', $sql);
+
+            if (isset($applied[$file])) {
+                if (!hash_equals($applied[$file]['checksum'], $checksum)) {
+                    throw new RuntimeException("Checksum mismatch for already-applied migration {$file}. Refusing to proceed.");
+                }
+                continue;
+            }
+
+            foreach (self::splitSqlStatements($sql) as $statement) {
+                $this->pdo->exec($statement);
+            }
+
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (:version, :checksum, :applied_at)'
+            );
+            $stmt->execute([
+                'version' => $file,
+                'checksum' => $checksum,
+                'applied_at' => gmdate('Y-m-d H:i:s'),
+            ]);
+            $newlyApplied[] = $file;
+        }
+
+        return $newlyApplied;
+    }
+
+    private function ensureMigrationsTable(): void
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $this->pdo->exec(
+                'CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version TEXT PRIMARY KEY,
+                    checksum TEXT NOT NULL,
+                    applied_at TEXT NOT NULL
+                )'
+            );
+            return;
+        }
+
+        $this->pdo->exec(
+            'CREATE TABLE IF NOT EXISTS schema_migrations (
+                version VARCHAR(120) NOT NULL,
+                checksum CHAR(64) NOT NULL,
+                applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (version)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $stmt = $this->pdo->prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = :name LIMIT 1");
+            $stmt->execute(['name' => $table]);
+            return $stmt->fetchColumn() !== false;
+        }
+
+        $stmt = $this->pdo->prepare('SHOW TABLES LIKE :name');
+        $stmt->execute(['name' => $table]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Splits SQL script into top-level statements, respecting single/double quotes and `--` / `/*` comments.
+     *
+     * @return list<string>
+     */
+    public static function splitSqlStatements(string $sql): array
+    {
+        $statements = [];
+        $current = '';
+        $len = strlen($sql);
+        $inSingle = false;
+        $inDouble = false;
+        $inLineComment = false;
+        $inBlockComment = false;
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $sql[$i];
+            $next = ($i + 1 < $len) ? $sql[$i + 1] : '';
+
+            if ($inLineComment) {
+                if ($ch === "\n") {
+                    $inLineComment = false;
+                }
+                continue;
+            }
+
+            if ($inBlockComment) {
+                if ($ch === '*' && $next === '/') {
+                    $inBlockComment = false;
+                    $i++;
+                }
+                continue;
+            }
+
+            if (!$inSingle && !$inDouble) {
+                if ($ch === '-' && $next === '-') {
+                    $inLineComment = true;
+                    $i++;
+                    continue;
+                }
+                if ($ch === '/' && $next === '*') {
+                    $inBlockComment = true;
+                    $i++;
+                    continue;
+                }
+            }
+
+            if ($ch === "'" && !$inDouble) {
+                $escaped = ($i > 0 && $sql[$i - 1] === '\\');
+                if (!$escaped) {
+                    $inSingle = !$inSingle;
+                }
+            } elseif ($ch === '"' && !$inSingle) {
+                $escaped = ($i > 0 && $sql[$i - 1] === '\\');
+                if (!$escaped) {
+                    $inDouble = !$inDouble;
+                }
+            } elseif ($ch === ';' && !$inSingle && !$inDouble) {
+                $trimmed = trim($current);
+                if ($trimmed !== '') {
+                    $statements[] = $trimmed;
+                }
+                $current = '';
+                continue;
+            }
+
+            $current .= $ch;
+        }
+
+        $trimmed = trim($current);
+        if ($trimmed !== '') {
+            $statements[] = $trimmed;
+        }
+
+        return $statements;
+    }
+}

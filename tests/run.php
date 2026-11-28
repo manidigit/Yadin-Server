@@ -1,0 +1,798 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/bootstrap/app.php';
+require_once dirname(__DIR__) . '/database/MigrationRunner.php';
+require_once __DIR__ . '/TestDatabase.php';
+
+use Yadin\App;
+use Yadin\Database\MigrationRunner;
+use Yadin\Http\Request;
+use Yadin\Http\Response;
+use Yadin\Http\Router;
+use Yadin\Services\SeedImportService;
+use Yadin\Support\Uuid;
+use Yadin\Tests\TestDatabase;
+
+$passed = 0;
+$failed = 0;
+
+function assertTrue(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException('Assertion failed: ' . $message);
+    }
+}
+
+function assertEquals(mixed $expected, mixed $actual, string $message): void
+{
+    if ($expected !== $actual) {
+        throw new RuntimeException(sprintf(
+            'Assertion failed (%s): expected %s, got %s',
+            $message,
+            json_encode($expected, JSON_UNESCAPED_UNICODE),
+            json_encode($actual, JSON_UNESCAPED_UNICODE)
+        ));
+    }
+}
+
+function test(string $name, callable $fn): void
+{
+    global $passed, $failed;
+    try {
+        $fn();
+        $passed++;
+        echo "[PASS] {$name}\n";
+    } catch (Throwable $e) {
+        $failed++;
+        echo "[FAIL] {$name}: {$e->getMessage()}\n";
+    }
+}
+
+/**
+ * @param array<string, mixed>|null $jsonBody
+ * @param array<string, string> $headers
+ * @param array<string, mixed> $query
+ */
+function dispatch(
+    Router $router,
+    string $method,
+    string $path,
+    ?array $jsonBody = null,
+    array $headers = [],
+    array $query = [],
+    ?string $rawBody = null,
+    string $ip = '127.0.0.1'
+): Response {
+    $body = $rawBody ?? '';
+    if ($jsonBody !== null) {
+        $body = json_encode($jsonBody, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (!isset($headers['Content-Type']) && !isset($headers['content-type'])) {
+            $headers['Content-Type'] = 'application/json';
+        }
+    }
+    return $router->dispatch(new Request($method, $path, $query, $headers, $body, $ip));
+}
+
+// -----------------------------------------------------------------------------
+// 1. Migration SQL audit & MigrationRunner idempotency / checksum tamper test
+// -----------------------------------------------------------------------------
+test('Migrations: SQL structure, forward-only safety, and MigrationRunner checksum guard', function (): void {
+    $migDir = YADIN_ROOT . '/database/migrations';
+    $m001 = file_get_contents($migDir . '/001_initial_schema.sql');
+    $m002 = file_get_contents($migDir . '/002_android_compatibility_and_security.sql');
+    $m003 = file_get_contents($migDir . '/003_personal_learning_and_sync.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003), 'All 3 migration files must exist');
+
+    // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
+    assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
+    assertTrue(str_contains($m002, 'FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE SET NULL'), '002 must preserve tombstones with SET NULL');
+    assertTrue(str_contains($m002, 'DROP INDEX uq_contents_concept_language_type'), '002 must allow multiple translations per language');
+    assertTrue(str_contains($m003, 'uq_user_history_attempt (user_id, review_attempt_id)'), '003 must deduplicate review history per user+attempt');
+
+    // Verify SQL splitter parses all 3 files cleanly
+    assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m002)) >= 18, '002 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m003)) === 8, '003 statement count');
+
+    // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
+    $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
+    mkdir($tmpDir, 0700, true);
+    try {
+        file_put_contents($tmpDir . '/001_test.sql', 'CREATE TABLE t1 (id INTEGER PRIMARY KEY);');
+        file_put_contents($tmpDir . '/002_test.sql', 'CREATE TABLE t2 (id INTEGER PRIMARY KEY);');
+
+        $sqlite = new PDO('sqlite::memory:');
+        $sqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $runner = new MigrationRunner($sqlite, $tmpDir);
+
+        assertEquals(false, $runner->status()['ready'], 'Pending before migrate');
+        $applied = $runner->migratePending();
+        assertEquals(['001_test.sql', '002_test.sql'], $applied, 'Both applied');
+        assertEquals(true, $runner->status()['ready'], 'Ready after migrate');
+        assertEquals([], $runner->migratePending(), 'Second run is idempotent no-op');
+
+        // Tamper with already-applied migration and assert refusal
+        file_put_contents($tmpDir . '/001_test.sql', 'CREATE TABLE t1 (id INTEGER PRIMARY KEY, x TEXT);');
+        $threw = false;
+        try {
+            $runner->migratePending();
+        } catch (RuntimeException $e) {
+            $threw = str_contains($e->getMessage(), 'Checksum mismatch');
+        }
+        assertTrue($threw, 'Tampered migration must be rejected');
+    } finally {
+        @unlink($tmpDir . '/001_test.sql');
+        @unlink($tmpDir . '/002_test.sql');
+        @rmdir($tmpDir);
+    }
+});
+
+// -----------------------------------------------------------------------------
+// 2. System endpoints, HTTP errors, CORS strict allowlist, no public signup
+// -----------------------------------------------------------------------------
+test('HTTP core: health (no DB), ready, 404, 405, OPTIONS, malformed JSON, Content-Type, strict CORS, no public signup', function (): void {
+    // Health works even if DB provider throws
+    $brokenRouter = App::createRouter(static function (): PDO {
+        throw new RuntimeException('DB offline');
+    }, ['https://yadin.manico.es']);
+
+    $h = dispatch($brokenRouter, 'GET', '/api/v1/health');
+    assertEquals(200, $h->status(), 'Health must return 200 even if DB is offline');
+    assertEquals('ok', $h->jsonBody()['status'] ?? null, 'Health status ok');
+
+    $rFail = dispatch($brokenRouter, 'GET', '/api/v1/ready');
+    assertEquals(503, $rFail->status(), 'Ready must return 503 when DB is offline');
+
+    // Healthy DB router
+    $pdo = TestDatabase::createPdo();
+    $router = App::createRouter(static fn(): PDO => $pdo, ['https://yadin.manico.es']);
+
+    $rOk = dispatch($router, 'GET', '/api/v1/ready');
+    assertEquals(200, $rOk->status(), 'Ready returns 200 when DB is reachable');
+    assertEquals('ok', $rOk->jsonBody()['checks']['database'] ?? null, 'DB check ok');
+
+    // CORS strict allowlist
+    $corsAllowed = dispatch($router, 'OPTIONS', '/api/v1/auth/login', null, ['Origin' => 'https://yadin.manico.es']);
+    assertEquals(204, $corsAllowed->status(), 'OPTIONS preflight returns 204');
+    assertEquals('https://yadin.manico.es', $corsAllowed->header('Access-Control-Allow-Origin'), 'Allowlisted origin reflected');
+    assertEquals('Origin', $corsAllowed->header('Vary'), 'Vary: Origin set');
+
+    $corsBlocked = dispatch($router, 'GET', '/api/v1/health', null, ['Origin' => 'https://evil.example']);
+    assertEquals(null, $corsBlocked->header('Access-Control-Allow-Origin'), 'Unlisted origin must not get ACAO header');
+
+    // 404, 405, no public signup
+    assertEquals(404, dispatch($router, 'POST', '/api/v1/auth/register', ['email' => 'a@b.com'])->status(), 'Public signup must not exist');
+    assertEquals(404, dispatch($router, 'GET', '/api/v1/does-not-exist')->status(), 'Unknown route -> 404');
+    assertEquals(405, dispatch($router, 'DELETE', '/api/v1/health')->status(), 'Wrong method -> 405');
+
+    // Content-Type & malformed JSON
+    $wrongCt = dispatch($router, 'POST', '/api/v1/auth/login', null, ['Content-Type' => 'text/plain'], [], '{"email":"a@b.com"}');
+    assertEquals(415, $wrongCt->status(), 'Non-JSON Content-Type -> 415');
+    $badJson = dispatch($router, 'POST', '/api/v1/auth/login', null, ['Content-Type' => 'application/json'], [], '{broken');
+    assertEquals(400, $badJson->status(), 'Malformed JSON -> 400');
+    assertEquals('MALFORMED_JSON', $badJson->jsonBody()['error']['code'] ?? null, 'Error envelope code');
+});
+
+// -----------------------------------------------------------------------------
+// 3. Shared DB end-to-end integration tests: Auth, RBAC, Seed, Personal, Sync
+// -----------------------------------------------------------------------------
+$pdo = TestDatabase::createPdo();
+$bootstrapToken = str_repeat('a1b2c3d4', 8); // 64-char high-entropy test token
+putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+$_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
+$router = App::createRouter(static fn(): PDO => $pdo, ['https://yadin.manico.es']);
+
+$state = [];
+
+test('Admin bootstrap: one-time guarded setup rejects bad token and blocks second bootstrap', function () use ($router, $bootstrapToken, &$state): void {
+    $bad = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'admin',
+        'email' => 'admin@yadin.test',
+        'displayName' => 'Yadin Admin',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => 'wrong-token']);
+    assertEquals(403, $bad->status(), 'Wrong bootstrap token -> 403');
+
+    $ok = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'admin',
+        'email' => 'admin@yadin.test',
+        'displayName' => 'Yadin Admin',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(201, $ok->status(), 'Valid bootstrap -> 201');
+    assertEquals('admin', $ok->jsonBody()['user']['role'] ?? null, 'Bootstrapped user is admin');
+    $state['adminPublicId'] = $ok->jsonBody()['user']['id'];
+
+    $second = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'admin2',
+        'email' => 'admin2@yadin.test',
+        'displayName' => 'Second Admin',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(409, $second->status(), 'Second bootstrap must be rejected with 409');
+});
+
+test('Auth & token security: login, hashed storage, rotation, reuse revocation, logout, device IDOR', function () use ($router, $pdo, &$state): void {
+    $devAdmin = Uuid::v4();
+    $login = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'admin@yadin.test',
+        'password' => 'StrongAdminPass!2026',
+        'deviceUuid' => $devAdmin,
+        'deviceName' => 'Pixel 9 Pro',
+        'platform' => 'android',
+    ]);
+    assertEquals(200, $login->status(), 'Admin login -> 200');
+    $data = $login->jsonBody();
+    assertTrue(is_string($data['accessToken'] ?? null) && strlen($data['accessToken']) >= 40, 'Access token issued');
+    assertTrue(is_string($data['refreshToken'] ?? null) && strlen($data['refreshToken']) >= 80, 'Refresh token issued');
+    $state['adminAccess'] = $data['accessToken'];
+    $state['adminRefresh'] = $data['refreshToken'];
+
+    // Verify no plaintext password or raw tokens stored in DB
+    $pwHash = (string) $pdo->query("SELECT password_hash FROM users WHERE username = 'admin'")->fetchColumn();
+    assertTrue(!str_contains($pwHash, 'StrongAdminPass'), 'Password must be hashed');
+    assertTrue(password_verify('StrongAdminPass!2026', $pwHash), 'Password hash verifies');
+
+    $rawAccessCount = (int) $pdo->query("SELECT COUNT(*) FROM access_tokens WHERE token_hash = " . $pdo->quote($state['adminAccess']))->fetchColumn();
+    $rawRefreshCount = (int) $pdo->query("SELECT COUNT(*) FROM refresh_tokens WHERE token_hash = " . $pdo->quote($state['adminRefresh']))->fetchColumn();
+    assertEquals(0, $rawAccessCount, 'Raw access token must never be stored');
+    assertEquals(0, $rawRefreshCount, 'Raw refresh token must never be stored');
+
+    // Create two member accounts (Alice & Bob) via admin endpoint
+    $cAlice = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'alice',
+        'email' => 'alice@yadin.test',
+        'displayName' => 'Alice',
+        'password' => 'AliceSecretPass123!',
+        'role' => 'member',
+    ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(201, $cAlice->status(), 'Admin creates Alice');
+    $state['alicePublicId'] = $cAlice->jsonBody()['user']['id'];
+
+    $cBob = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'bob',
+        'email' => 'bob@yadin.test',
+        'displayName' => 'Bob',
+        'password' => 'BobSecretPass123!',
+        'role' => 'member',
+    ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(201, $cBob->status(), 'Admin creates Bob');
+    $state['bobPublicId'] = $cBob->jsonBody()['user']['id'];
+
+    // Alice logs in on Device 1 (by username!) and Device 2 (by email)
+    $aliceDev1Uuid = Uuid::v4();
+    $aliceDev2Uuid = Uuid::v4();
+    $aLogin1 = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'alice',
+        'password' => 'AliceSecretPass123!',
+        'deviceUuid' => $aliceDev1Uuid,
+        'deviceName' => 'Alice Phone',
+        'platform' => 'android',
+    ]);
+    assertEquals(200, $aLogin1->status(), 'Alice login dev1 via username');
+    $a1 = $aLogin1->jsonBody();
+
+    // Member cannot access admin routes -> 403
+    $memberAdminTry = dispatch($router, 'GET', '/api/v1/admin/users', null, ['Authorization' => 'Bearer ' . $a1['accessToken']]);
+    assertEquals(403, $memberAdminTry->status(), 'Member accessing admin route -> 403');
+
+    // Refresh rotation on Alice dev1
+    $rot = dispatch($router, 'POST', '/api/v1/auth/refresh', ['refreshToken' => $a1['refreshToken']]);
+    assertEquals(200, $rot->status(), 'First refresh rotation succeeds');
+    $a1New = $rot->jsonBody();
+    assertTrue($a1New['refreshToken'] !== $a1['refreshToken'], 'Refresh token rotated');
+
+    // Reusing old refresh token MUST fail AND revoke the entire device token family!
+    $reuse = dispatch($router, 'POST', '/api/v1/auth/refresh', ['refreshToken' => $a1['refreshToken']]);
+    assertEquals(401, $reuse->status(), 'Reused refresh token -> 401');
+    assertEquals('REFRESH_TOKEN_REUSED', $reuse->jsonBody()['error']['code'] ?? null, 'Reuse detected');
+
+    // Even the newly rotated access & refresh tokens from that compromised family must now be revoked
+    assertEquals(401, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $a1New['accessToken']])->status(), 'Compromised family access token revoked');
+    assertEquals(401, dispatch($router, 'POST', '/api/v1/auth/refresh', ['refreshToken' => $a1New['refreshToken']])->status(), 'Compromised family refresh token revoked');
+
+    // Re-login Alice on dev1 and dev2 + Bob on devB
+    $aLogin1b = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'alice@yadin.test',
+        'password' => 'AliceSecretPass123!',
+        'deviceUuid' => $aliceDev1Uuid,
+        'deviceName' => 'Alice Phone',
+        'platform' => 'android',
+    ])->jsonBody();
+    $aLogin2 = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'alice@yadin.test',
+        'password' => 'AliceSecretPass123!',
+        'deviceUuid' => $aliceDev2Uuid,
+        'deviceName' => 'Alice Web',
+        'platform' => 'web',
+    ])->jsonBody();
+    $bLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'bob@yadin.test',
+        'password' => 'BobSecretPass123!',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Bob Phone',
+        'platform' => 'android',
+    ])->jsonBody();
+
+    // Cross-account device revoke IDOR check: Bob cannot revoke Alice's device
+    $aliceDeviceId = $aLogin1b['device']['id'];
+    $idorDev = dispatch($router, 'DELETE', '/api/v1/auth/devices/' . $aliceDeviceId, null, ['Authorization' => 'Bearer ' . $bLogin['accessToken']]);
+    assertEquals(404, $idorDev->status(), 'Bob cannot revoke Alice device');
+
+    // Alice still authenticated on /api/v1/me alias
+    assertEquals(200, dispatch($router, 'GET', '/api/v1/me', null, ['Authorization' => 'Bearer ' . $aLogin1b['accessToken']])->status(), '/api/v1/me alias works');
+
+    $state['aliceAccess1'] = $aLogin1b['accessToken'];
+    $state['aliceAccess2'] = $aLogin2['accessToken'];
+    $state['bobAccess'] = $bLogin['accessToken'];
+});
+
+test('Canonical 13,342-concept seed import: SHA-256 verification, exact counts, multi-translation order, idempotency', function () use ($router, $pdo, &$state): void {
+    // Pre-create a private concept for Alice to prove seed import NEVER touches private user words
+    $prePriv = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'WORD',
+        'defaultDifficulty' => 'MEDIUM',
+        'contents' => [
+            ['languageCode' => 'es', 'text' => 'mi palabra privada', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'text' => 'واژه خصوصی اول', 'note' => 'یادداشت ۱', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'text' => 'واژه خصوصی دوم', 'note' => 'یادداشت ۲', 'translationIndex' => 1],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals(201, $prePriv->status(), 'Create private concept before seed import');
+    $state['alicePrivateId'] = $prePriv->jsonBody()['concept']['id'];
+
+    // Run real canonical seed import via admin API (reads android-reference/seed/seed_manifest.json + vocabulary_seed.json.gz)
+    $imp1 = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(201, $imp1->status(), 'First canonical seed import -> 201');
+    $r1 = $imp1->jsonBody();
+    assertEquals(false, $r1['alreadyImported'] ?? null, 'First import alreadyImported=false');
+    assertEquals(120, $r1['seedRevision'] ?? null, 'Seed revision 120');
+    assertEquals(12, $r1['categoriesImported'] ?? null, '12 global categories');
+    assertEquals(13342, $r1['conceptsImported'] ?? null, '13,342 canonical concepts');
+    assertEquals(42150, $r1['contentsImported'] ?? null, '42,150 canonical contents');
+    assertEquals(12211, $r1['conceptCategoriesImported'] ?? null, '12,211 concept-category links');
+    assertEquals(179, $r1['obsoleteIdsRecorded'] ?? null, '179 obsolete IDs');
+
+    // Verify exact DB counts
+    $faCount = (int) $pdo->query("SELECT COUNT(*) FROM contents cnt INNER JOIN concepts c ON c.id = cnt.concept_id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa'")->fetchColumn();
+    assertEquals(28808, $faCount, '28,808 global Persian translations preserved');
+
+    // Verify multi-translation concept ordering preserved (>1 fa row)
+    $multiId = (string) $pdo->query("SELECT c.public_id FROM concepts c INNER JOIN contents cnt ON cnt.concept_id = c.id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa' GROUP BY c.id HAVING COUNT(*) >= 3 LIMIT 1")->fetchColumn();
+    assertTrue(Uuid::isValid($multiId), 'Found multi-translation global concept');
+    $state['sampleGlobalConceptId'] = $multiId;
+
+    // Second import must be idempotent (alreadyImported=true, 0 duplicates, private word intact)
+    $imp2 = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(200, $imp2->status(), 'Second seed import -> 200 idempotent');
+    assertEquals(true, $imp2->jsonBody()['alreadyImported'] ?? null, 'Second import alreadyImported=true');
+
+    $aliceStillThere = dispatch($router, 'GET', '/api/v1/me/vocabulary/' . $state['alicePrivateId'], null, ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals(200, $aliceStillThere->status(), 'Alice private word survived seed import');
+    assertEquals(3, count($aliceStillThere->jsonBody()['concept']['contents'] ?? []), 'Alice multi-translation private word intact');
+});
+
+test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombstones, no private/draft leak', function () use ($router, $pdo, &$state): void {
+    // Insert a draft global concept directly to ensure it never leaks
+    $draftUuid = Uuid::v4();
+    $pdo->prepare("INSERT INTO concepts (public_id, owner_user_id, entry_type, default_difficulty, status, active) VALUES (:pub, NULL, 'WORD', 'EASY', 'draft', 1)")
+        ->execute(['pub' => $draftUuid]);
+
+    $manifest = dispatch($router, 'GET', '/api/v1/vocabulary/manifest');
+    assertEquals(200, $manifest->status(), 'Manifest returns 200');
+    assertEquals(120, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 120');
+    assertEquals(13342, $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
+
+    $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['cursor' => '0', 'limit' => '10']);
+    assertEquals(200, $snap->status(), 'Snapshot returns 200');
+    $snapBody = $snap->jsonBody();
+    assertEquals(10, count($snapBody['items'] ?? []), 'Snapshot page size 10');
+    assertEquals(12, count($snapBody['categories'] ?? []), 'Snapshot first page includes 12 categories');
+    assertTrue($snapBody['hasMore'] === true && $snapBody['nextCursor'] !== null, 'Snapshot pagination cursor present');
+
+    // Ensure Alice's private concept and draft concept are NOT in global snapshot
+    foreach ($snapBody['items'] as $item) {
+        assertTrue($item['id'] !== $state['alicePrivateId'], 'Private concept must never appear in global snapshot');
+        assertTrue($item['id'] !== $draftUuid, 'Draft concept must never appear in global snapshot');
+    }
+
+    // Admin cannot globally overwrite or delete a private user concept
+    $touchPriv = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'deletes' => [$state['alicePrivateId']],
+    ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(409, $touchPriv->status(), 'Admin publish cannot delete a user private concept');
+
+    // Admin publishes revision 121 (1 new concept + 1 tombstone delete)
+    $newGlobalUuid = Uuid::v4();
+    $pub121 = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'seedVersion' => 'v121_curated',
+        'changelogEn' => 'Added 1 term and archived 1 obsolete term',
+        'upserts' => [[
+            'id' => $newGlobalUuid,
+            'entryType' => 'PHRASE',
+            'defaultDifficulty' => 'MEDIUM',
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'buenos días', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'text' => 'صبح بخیر', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'text' => 'روز بخیر', 'note' => 'کاربرد مودبانه', 'translationIndex' => 1],
+            ],
+        ]],
+        'deletes' => [Uuid::v4()],
+    ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(201, $pub121->status(), 'Admin publish rev 121 -> 201');
+    assertEquals(121, $pub121->jsonBody()['revisionNumber'] ?? null, 'Revision incremented to 121');
+
+    // Delta changes since revision 120 return both upsert (with multi-translation) and delete tombstone
+    $changes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => '120', 'limit' => '50']);
+    assertEquals(200, $changes->status(), 'Changes endpoint returns 200');
+    $chItems = $changes->jsonBody()['changes'] ?? [];
+    assertEquals(2, count($chItems), '2 changes in revision 121');
+    $ops = array_column($chItems, 'operation');
+    assertTrue(in_array('upsert', $ops, true) && in_array('delete', $ops, true), 'Both upsert and delete tombstone present');
+});
+
+test('Personal vocabulary & settings: strict User A vs User B IDOR isolation and D99 key guard', function () use ($router, &$state): void {
+    // Bob cannot view, update, or delete Alice's private concept
+    assertEquals(404, dispatch($router, 'GET', '/api/v1/me/vocabulary/' . $state['alicePrivateId'], null, ['Authorization' => 'Bearer ' . $state['bobAccess']])->status(), 'Bob cannot GET Alice private word');
+    assertEquals(404, dispatch($router, 'PATCH', '/api/v1/me/vocabulary/' . $state['alicePrivateId'], ['defaultDifficulty' => 'HARD'], ['Authorization' => 'Bearer ' . $state['bobAccess']])->status(), 'Bob cannot PATCH Alice private word');
+    assertEquals(404, dispatch($router, 'DELETE', '/api/v1/me/vocabulary/' . $state['alicePrivateId'], null, ['Authorization' => 'Bearer ' . $state['bobAccess']])->status(), 'Bob cannot DELETE Alice private word');
+
+    // Bob's list must be empty
+    $bobList = dispatch($router, 'GET', '/api/v1/me/vocabulary', null, ['Authorization' => 'Bearer ' . $state['bobAccess']])->jsonBody();
+    assertEquals(0, count($bobList['items'] ?? []), 'Bob sees zero of Alice private concepts');
+
+    // Alice creates a personal category and updates her private concept
+    $catRes = dispatch($router, 'POST', '/api/v1/me/categories', ['name' => 'سفر اسپانیا'], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals(201, $catRes->status(), 'Alice creates personal category');
+    $aliceCatId = $catRes->jsonBody()['category']['id'];
+
+    // Bob cannot link a concept to Alice's private category
+    $bobBadCat = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'categoryId' => $aliceCatId,
+        'contents' => [['languageCode' => 'es', 'text' => 'hola']],
+    ], ['Authorization' => 'Bearer ' . $state['bobAccess']]);
+    assertEquals(422, $bobBadCat->status(), 'Bob cannot link Alice private category');
+
+    // Settings CRUD + D99 device-only key rejection
+    $d99Reject = dispatch($router, 'PUT', '/api/v1/me/settings', [
+        'settings' => ['seedRevision' => 120],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals(422, $d99Reject->status(), 'Device-only key seedRevision must be rejected');
+
+    $setOk = dispatch($router, 'PUT', '/api/v1/me/settings', [
+        'settings' => [
+            'reviewAlgorithm' => 'FSRS',
+            'dailyGoal' => 25,
+            'themeMode' => 'DARK',
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals(200, $setOk->status(), 'Alice saves account settings');
+    assertEquals('FSRS', $setOk->jsonBody()['settings']['reviewAlgorithm']['value'] ?? null, 'Setting persisted');
+
+    // Bob's settings remain empty
+    $bobSettings = dispatch($router, 'GET', '/api/v1/me/settings', null, ['Authorization' => 'Bearer ' . $state['bobAccess']])->jsonBody();
+    assertEquals([], $bobSettings['settings'] ?? null, 'Bob cannot see Alice settings');
+});
+
+test('Multi-device personal sync: NORMAL/REVERSE independence, idempotency, append-only history, conflicts, isolation', function () use ($router, $pdo, &$state): void {
+    $globalCid = $state['sampleGlobalConceptId'];
+    $lsNormalId = Uuid::v4();
+    $lsReverseId = Uuid::v4();
+    $dsNormalId = Uuid::v4();
+    $sessionId = Uuid::v4();
+    $sessionItemId = Uuid::v4();
+    $historyId = Uuid::v4();
+    $attemptId = Uuid::v4();
+    $opLsNormal = Uuid::v4();
+    $opHistory = Uuid::v4();
+
+    // Device 1 pushes NORMAL + REVERSE learning states, difficulty, session, session item, append-only history, and achievement
+    $push1 = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => $opLsNormal,
+                'entityType' => 'learning_state',
+                'entityId' => $lsNormalId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'stage' => 'WEEKLY',
+                    'nextReviewDay' => '2026-12-05',
+                    'lastReviewedDay' => '2026-11-28',
+                    'sm2Repetitions' => 3,
+                    'sm2EasinessFactor' => 2.6,
+                    'sm2IntervalDays' => 7,
+                    'fsrsStability' => 8.45,
+                    'fsrsDifficulty' => 4.2,
+                    'fsrsReps' => 3,
+                    'fsrsLapses' => 0,
+                    'fsrsState' => 2,
+                    'clientCreatedAt' => 1764310000000,
+                    'clientUpdatedAt' => 1764310500000,
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'learning_state',
+                'entityId' => $lsReverseId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $globalCid,
+                    'direction' => 'REVERSE',
+                    'stage' => 'DAILY',
+                    'nextReviewDay' => '2026-11-29',
+                    'lastReviewedDay' => '2026-11-28',
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'difficulty_state',
+                'entityId' => $dsNormalId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'currentDifficulty' => 'HARD',
+                    'consecutiveCorrect' => 1,
+                    'consecutiveWrong' => 2,
+                    'hasReachedVeryHard' => true,
+                    'clientUpdatedAt' => 1764310500000,
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'review_session',
+                'entityId' => $sessionId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'startedAt' => 1764310000000,
+                    'endedAt' => 1764310500000,
+                    'reviewType' => 'FSRS',
+                    'mode' => 'QUIZ',
+                    'direction' => 'NORMAL',
+                    'quizLevel' => 'PROFESSIONAL',
+                    'status' => 'COMPLETED',
+                    'currentPosition' => 1,
+                    'totalItems' => 1,
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'review_session_item',
+                'entityId' => $sessionItemId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'sessionId' => $sessionId,
+                    'conceptId' => $globalCid,
+                    'position' => 0,
+                    'direction' => 'NORMAL',
+                    'state' => 'ANSWERED',
+                ],
+            ],
+            [
+                'operationId' => $opHistory,
+                'entityType' => 'review_history',
+                'entityId' => $historyId,
+                'operation' => 'append',
+                'payload' => [
+                    'sessionId' => $sessionId,
+                    'reviewAttemptId' => $attemptId,
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'reviewedAt' => 1764310400000,
+                    'reviewedDay' => '2026-11-29', // Local device date (ahead of UTC) must be preserved verbatim
+                    'isCorrect' => true,
+                    'reviewType' => 'FSRS',
+                    'mode' => 'QUIZ',
+                    'attemptMode' => 'QUIZ',
+                    'stageBefore' => 'DAILY',
+                    'quizLevel' => 'PROFESSIONAL',
+                    'options' => ['الف', 'ب', 'ج', 'د'],
+                    'selectedIndex' => 2,
+                    'correctIndex' => 2,
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'achievement',
+                'entityId' => 'streak_7_days',
+                'operation' => 'upsert',
+                'payload' => [
+                    'progress' => 7,
+                    'unlockedAt' => 1764310500000,
+                ],
+            ],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+
+    assertEquals(200, $push1->status(), 'Sync push batch succeeds');
+    $res1 = $push1->jsonBody()['results'];
+    assertEquals(7, count($res1), 'All 7 operations returned');
+    foreach ($res1 as $r) {
+        assertEquals('applied', $r['status'], 'Operation applied: ' . ($r['entityType'] ?? ''));
+    }
+
+    // Verify NORMAL and REVERSE stored independently + local reviewedDay preserved
+    $dirRows = $pdo->query("SELECT direction, stage, fsrs_stability FROM user_learning_states ORDER BY direction ASC")->fetchAll(PDO::FETCH_ASSOC);
+    assertEquals(2, count($dirRows), 'Two independent direction rows');
+    assertEquals('WEEKLY', $dirRows[0]['stage'], 'NORMAL is WEEKLY');
+    assertEquals('DAILY', $dirRows[1]['stage'], 'REVERSE is DAILY');
+    $savedDay = (string) $pdo->query("SELECT reviewed_day FROM user_review_history LIMIT 1")->fetchColumn();
+    assertEquals('2026-11-29', $savedDay, 'Local reviewedDay preserved verbatim');
+
+    // Replay same operationId -> duplicate; replay same reviewAttemptId with new operationId -> duplicate; delete history -> rejected
+    $push2 = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => $opLsNormal,
+                'entityType' => 'learning_state',
+                'entityId' => $lsNormalId,
+                'operation' => 'upsert',
+                'payload' => ['conceptId' => $globalCid, 'direction' => 'NORMAL', 'stage' => 'LEARNED'],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'review_history',
+                'entityId' => Uuid::v4(),
+                'operation' => 'append',
+                'payload' => [
+                    'sessionId' => $sessionId,
+                    'reviewAttemptId' => $attemptId,
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'reviewedAt' => 1764310400000,
+                    'reviewedDay' => '2026-11-29',
+                    'isCorrect' => false,
+                    'reviewType' => 'FSRS',
+                    'mode' => 'QUIZ',
+                    'stageBefore' => 'DAILY',
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'review_history',
+                'entityId' => $historyId,
+                'operation' => 'delete',
+                'payload' => [],
+            ],
+            // Global vocabulary write attempt via sync MUST be rejected
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'global_concept',
+                'entityId' => $globalCid,
+                'operation' => 'upsert',
+                'payload' => [],
+            ],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+
+    $res2 = $push2->jsonBody()['results'];
+    assertEquals('duplicate', $res2[0]['status'], 'Same operationId deduplicated');
+    assertEquals('duplicate', $res2[1]['status'], 'Same reviewAttemptId deduplicated without overwrite');
+    assertEquals('rejected', $res2[2]['status'], 'Deleting review_history rejected');
+    assertEquals('APPEND_ONLY_ENTITY', $res2[2]['code'], 'Append-only error code');
+    assertEquals('rejected', $res2[3]['status'], 'Global concept write via sync rejected');
+    assertEquals('FORBIDDEN_ENTITY_TYPE', $res2[3]['code'], 'Forbidden global entity code');
+
+    // Multi-device conflict test: Device 2 sends stale baseVersion=0 for lsNormalId (server is at v1) -> conflict with serverRecord
+    $conflictPush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'learning_state',
+                'entityId' => $lsNormalId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'stage' => 'MONTHLY',
+                ],
+            ],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess2']]);
+    $cRes = $conflictPush->jsonBody()['results'][0];
+    assertEquals('conflict', $cRes['status'], 'Stale baseVersion returns conflict');
+    assertEquals(1, $cRes['serverVersion'], 'Server version returned in conflict');
+    assertEquals('WEEKLY', $cRes['serverRecord']['stage'] ?? null, 'Server record returned for client merge');
+
+    // Cross-account sync security: Bob cannot reference Alice's private concept in his sync push
+    $bobIdorPush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'learning_state',
+                'entityId' => Uuid::v4(),
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $state['alicePrivateId'],
+                    'direction' => 'NORMAL',
+                    'stage' => 'DAILY',
+                ],
+            ],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['bobAccess']]);
+    assertEquals('rejected', $bobIdorPush->jsonBody()['results'][0]['status'], 'Bob cannot sync against Alice private concept');
+    assertEquals('CONCEPT_NOT_ACCESSIBLE', $bobIdorPush->jsonBody()['results'][0]['code'], 'Concept ownership enforced');
+
+    // Sync pull isolation: Alice Device 2 pulls all her changes; Bob pulls 0 changes
+    $alicePull = dispatch($router, 'GET', '/api/v1/sync/pull', null, ['Authorization' => 'Bearer ' . $state['aliceAccess2']], ['cursor' => '0', 'limit' => '100'])->jsonBody();
+    assertTrue(count($alicePull['changes'] ?? []) >= 7, 'Alice device 2 receives full change feed');
+
+    $bobPull = dispatch($router, 'GET', '/api/v1/sync/pull', null, ['Authorization' => 'Bearer ' . $state['bobAccess']], ['cursor' => '0', 'limit' => '100'])->jsonBody();
+    assertEquals(0, count($bobPull['changes'] ?? []), 'Bob pull sees zero of Alice changes');
+});
+
+test('Account safety: disabling user revokes tokens immediately; deleting user cascades private concepts (never turns public)', function () use ($router, $pdo, &$state): void {
+    // Admin disables Bob -> Bob's active token and login immediately fail
+    $dis = dispatch($router, 'PATCH', '/api/v1/admin/users/' . $state['bobPublicId'], [
+        'status' => 'disabled',
+    ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
+    assertEquals(200, $dis->status(), 'Admin disables Bob');
+    assertEquals(401, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $state['bobAccess']])->status(), 'Disabled Bob token rejected');
+
+    $bobLoginFail = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'bob@yadin.test',
+        'password' => 'BobSecretPass123!',
+        'deviceUuid' => Uuid::v4(),
+    ]);
+    assertEquals(403, $bobLoginFail->status(), 'Disabled Bob cannot log in');
+
+    // Delete Alice directly in DB to verify FK ON DELETE CASCADE removes her private concept instead of making owner_user_id NULL!
+    $alicePrivateId = $state['alicePrivateId'];
+    $pdo->prepare("DELETE FROM users WHERE public_id = :pub")->execute(['pub' => $alicePublicId = $state['alicePublicId']]);
+
+    $orphanCheck = $pdo->prepare('SELECT COUNT(*) FROM concepts WHERE public_id = :pub');
+    $orphanCheck->execute(['pub' => $alicePrivateId]);
+    assertEquals(0, (int) $orphanCheck->fetchColumn(), 'Deleted user private concept must cascade delete and NEVER become global/public');
+});
+
+test('Web App shell: serves strict-CSP HTML at / and /index.php, injects base path safely, keeps /api/* JSON, verifies .htaccess', function () use ($router): void {
+    // 1. Router GET / and GET /index.php return HTTP 200 HTML with strict CSP and no inline scripts
+    foreach (['/', '/index.php'] as $webRoute) {
+        $res = dispatch($router, 'GET', $webRoute);
+        assertEquals(200, $res->status(), "GET {$webRoute} returns 200");
+        assertTrue(str_contains((string) $res->header('Content-Type'), 'text/html'), "GET {$webRoute} returns text/html");
+        assertEquals('DENY', $res->header('X-Frame-Options'), "GET {$webRoute} sets X-Frame-Options: DENY");
+        assertEquals('nosniff', $res->header('X-Content-Type-Options'), "GET {$webRoute} sets nosniff");
+        $csp = (string) $res->header('Content-Security-Policy');
+        assertTrue(str_contains($csp, "script-src 'self'"), "GET {$webRoute} enforces script-src 'self'");
+        assertTrue(!str_contains($csp, "'unsafe-eval'"), "GET {$webRoute} forbids unsafe-eval");
+        assertTrue(str_contains($res->body(), 'dir="rtl"'), "GET {$webRoute} renders RTL Persian shell");
+        assertTrue(!str_contains($res->body(), '__YADIN_BASE__'), "GET {$webRoute} substitutes base placeholder");
+        assertTrue(!str_contains($res->body(), '__YADIN_ASSET_BASE__'), "GET {$webRoute} substitutes asset placeholder");
+    }
+
+    // 2. Explicit subdirectory base path (/yadin) injects clean /yadin prefix and strips unsafe characters
+    $sub = App::renderWebShell('/yadin');
+    assertEquals(200, $sub->status(), 'Subdirectory web shell renders 200');
+    assertTrue(str_contains($sub->body(), '<meta name="yadin-base" content="/yadin">'), 'Meta yadin-base injected for /yadin');
+    assertTrue(str_contains($sub->body(), 'href="/yadin/web/css/app.css"'), 'CSS asset path prefixed with /yadin');
+    assertTrue(str_contains($sub->body(), 'src="/yadin/web/js/main.js"'), 'JS entry path prefixed with /yadin');
+
+    $sanitized = App::renderWebShell('/yadin"><script>alert(1)</script>');
+    assertTrue(!str_contains($sanitized->body(), '<script>alert(1)'), 'Malformed SCRIPT_NAME cannot inject HTML/JS');
+
+    // 3. Unknown /api/* route MUST still return JSON 404 (never HTML)
+    $api404 = dispatch($router, 'GET', '/api/v1/unknown-endpoint');
+    assertEquals(404, $api404->status(), 'Unknown API route returns 404');
+    assertTrue(str_contains((string) $api404->header('Content-Type'), 'application/json'), 'Unknown API route returns JSON');
+
+    // 4. .htaccess blocks all internal directories while allowing /web/* static files
+    $htaccess = (string) file_get_contents(YADIN_ROOT . '/.htaccess');
+    foreach (['android-reference', 'bin', 'bootstrap', 'database', 'docs', 'src', 'storage', 'tests', 'vendor'] as $blockedDir) {
+        assertTrue(str_contains($htaccess, $blockedDir), ".htaccess blocks {$blockedDir}");
+    }
+    assertTrue(!preg_match('/RewriteRule\s+\^\([^)]*\bweb\b[^)]*\)/i', $htaccess), '.htaccess must allow /web/ static assets');
+});
+
+echo "\nSummary: {$passed} passed, {$failed} failed.\n";
+exit($failed === 0 ? 0 : 1);

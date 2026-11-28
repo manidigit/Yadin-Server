@@ -1,0 +1,200 @@
+/**
+ * IndexedDB offline cache & user-scoped local persistence for Yadin Web.
+ * Global vocabulary is shared across accounts on the device;
+ * all personal records are strictly keyed and indexed by userId to guarantee isolation.
+ */
+
+const DB_NAME = 'yadin_web_v1';
+const DB_VERSION = 1;
+
+const USER_SCOPED_STORES = [
+  'personalCategories',
+  'personalConcepts',
+  'learningStates',
+  'difficultyStates',
+  'reviewSessions',
+  'reviewHistory',
+  'achievements',
+  'settings',
+  'pendingOps',
+];
+
+export class YadinLocalDb {
+  constructor() {
+    this._dbPromise = null;
+  }
+
+  open() {
+    if (this._dbPromise) return this._dbPromise;
+    this._dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains('meta')) {
+          db.createObjectStore('meta', { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains('globalCategories')) {
+          db.createObjectStore('globalCategories', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('globalConcepts')) {
+          db.createObjectStore('globalConcepts', { keyPath: 'id' });
+        }
+        for (const name of USER_SCOPED_STORES) {
+          if (!db.objectStoreNames.contains(name)) {
+            const store = db.createObjectStore(name, { keyPath: 'scopedKey' });
+            store.createIndex('byUser', 'userId', { unique: false });
+          }
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    });
+    return this._dbPromise;
+  }
+
+  async _tx(storeNames, mode, fn) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeNames, mode);
+      let result;
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+      try {
+        result = fn(tx);
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  async getMeta(key, fallback = null) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readonly');
+      const req = tx.objectStore('meta').get(key);
+      req.onsuccess = () => resolve(req.result ? req.result.value : fallback);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async setMeta(key, value) {
+    await this._tx(['meta'], 'readwrite', (tx) => {
+      tx.objectStore('meta').put({ key, value });
+    });
+  }
+
+  // ---- Global Vocabulary ----
+  async getAllGlobalCategories() {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('globalCategories', 'readonly').objectStore('globalCategories').getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.name).localeCompare(String(b.name))));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async putGlobalCategories(categories) {
+    await this._tx(['globalCategories'], 'readwrite', (tx) => {
+      const store = tx.objectStore('globalCategories');
+      for (const c of categories) store.put({ ...c, scope: 'global' });
+    });
+  }
+
+  async getAllGlobalConcepts() {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('globalConcepts', 'readonly').objectStore('globalConcepts').getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async putGlobalConceptsBatch(concepts) {
+    await this._tx(['globalConcepts'], 'readwrite', (tx) => {
+      const store = tx.objectStore('globalConcepts');
+      for (const c of concepts) store.put({ ...c, scope: 'global' });
+    });
+  }
+
+  async deleteGlobalConcept(id) {
+    await this._tx(['globalConcepts'], 'readwrite', (tx) => {
+      tx.objectStore('globalConcepts').delete(id);
+    });
+  }
+
+  async clearGlobalConcepts() {
+    await this._tx(['globalConcepts', 'globalCategories'], 'readwrite', (tx) => {
+      tx.objectStore('globalConcepts').clear();
+      tx.objectStore('globalCategories').clear();
+    });
+  }
+
+  // ---- Generic User-Scoped Helpers ----
+  async getUserRecords(storeName, userId) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const idx = db.transaction(storeName, 'readonly').objectStore(storeName).index('byUser');
+      const req = idx.getAll(IDBKeyRange.only(userId));
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async putUserRecord(storeName, userId, recordKey, data) {
+    const scopedKey = `${userId}:${recordKey}`;
+    const record = { ...data, userId, scopedKey };
+    await this._tx([storeName], 'readwrite', (tx) => {
+      tx.objectStore(storeName).put(record);
+    });
+    return record;
+  }
+
+  async putUserRecordsBatch(storeName, userId, items, keySelector) {
+    await this._tx([storeName], 'readwrite', (tx) => {
+      const store = tx.objectStore(storeName);
+      for (const item of items) {
+        const rk = keySelector(item);
+        store.put({ ...item, userId, scopedKey: `${userId}:${rk}` });
+      }
+    });
+  }
+
+  async deleteUserRecord(storeName, userId, recordKey) {
+    await this._tx([storeName], 'readwrite', (tx) => {
+      tx.objectStore(storeName).delete(`${userId}:${recordKey}`);
+    });
+  }
+
+  async clearUserStore(storeName, userId) {
+    const rows = await this.getUserRecords(storeName, userId);
+    if (rows.length === 0) return;
+    await this._tx([storeName], 'readwrite', (tx) => {
+      const store = tx.objectStore(storeName);
+      for (const r of rows) store.delete(r.scopedKey);
+    });
+  }
+
+  // ---- Pending Sync Operations ----
+  async enqueueSyncOp(userId, op) {
+    return this.putUserRecord('pendingOps', userId, op.operationId, {
+      ...op,
+      queuedAt: Date.now(),
+    });
+  }
+
+  async getPendingSyncOps(userId) {
+    const ops = await this.getUserRecords('pendingOps', userId);
+    return ops.sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+  }
+
+  async removePendingSyncOps(userId, operationIds) {
+    if (!operationIds || operationIds.length === 0) return;
+    await this._tx(['pendingOps'], 'readwrite', (tx) => {
+      const store = tx.objectStore('pendingOps');
+      for (const id of operationIds) {
+        store.delete(`${userId}:${id}`);
+      }
+    });
+  }
+}

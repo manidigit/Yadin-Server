@@ -1,0 +1,333 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  addDays,
+  daysBetween,
+  isDue,
+  calculateStreakDays,
+  uuidV4,
+} from '../web/js/domain/clock.js';
+
+import {
+  LearningTransition,
+  Sm2Quality,
+  Sm2Algorithm,
+  FsrsCardState,
+  FsrsRating,
+  FsrsAlgorithm,
+  DifficultyCalculator,
+  QuizDistractorScorer,
+  ACHIEVEMENT_CATALOG,
+  AchievementTierEvaluator,
+} from '../web/js/domain/algorithms.js';
+
+// =============================================================================
+// 1. ClockAndDayMath
+// =============================================================================
+test('ClockAndDayMath: addDays, daysBetween, isDue, and streak calculation', () => {
+  assert.equal(addDays('2026-11-28', 7), '2026-12-05');
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(addDays('2024-02-28', 1), '2024-02-29'); // leap year
+  assert.equal(daysBetween('2026-11-20', '2026-11-28'), 8);
+  assert.equal(daysBetween('2026-11-28', '2026-11-20'), -8);
+
+  assert.equal(isDue('2026-11-28', '2026-11-28'), true);
+  assert.equal(isDue('2026-11-27', '2026-11-28'), true);
+  assert.equal(isDue('2026-11-29', '2026-11-28'), false);
+  assert.equal(isDue(null, '2026-11-28'), false);
+
+  // Streak ignores future dates and counts consecutive days ending today or yesterday
+  assert.equal(
+    calculateStreakDays(['2026-12-02', '2026-11-28', '2026-11-27', '2026-11-26', '2026-11-24'], '2026-11-28'),
+    3
+  );
+  assert.equal(
+    calculateStreakDays(['2026-11-27', '2026-11-26'], '2026-11-28'),
+    2
+  );
+  assert.equal(
+    calculateStreakDays(['2026-11-25', '2026-11-24'], '2026-11-28'),
+    0
+  );
+
+  const id = uuidV4();
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+// =============================================================================
+// 2. LearningTransition (Leitner)
+// =============================================================================
+test('LearningTransition: exact stage promotion and reset rules', () => {
+  const today = '2026-11-28';
+
+  assert.deepEqual(LearningTransition.calculateNextStage('DAILY', true, today), {
+    newStage: 'WEEKLY',
+    nextReviewDay: '2026-12-05',
+  });
+  assert.deepEqual(LearningTransition.calculateNextStage('WEEKLY', true, today), {
+    newStage: 'MONTHLY',
+    nextReviewDay: '2026-12-28',
+  });
+  assert.deepEqual(LearningTransition.calculateNextStage('MONTHLY', true, today), {
+    newStage: 'LEARNED',
+    nextReviewDay: null,
+  });
+  assert.deepEqual(LearningTransition.calculateNextStage('LEARNED', true, today), {
+    newStage: 'LEARNED',
+    nextReviewDay: null,
+  });
+
+  for (const stage of ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED']) {
+    assert.deepEqual(LearningTransition.calculateNextStage(stage, false, today), {
+      newStage: 'DAILY',
+      nextReviewDay: '2026-11-29',
+    });
+  }
+});
+
+// =============================================================================
+// 3. Sm2Algorithm
+// =============================================================================
+test('Sm2Algorithm: first review, subsequent reviews, EF floor, monotonicity, and stage mapping', () => {
+  const today = '2026-11-28';
+  const fresh = { repetitions: 0, easinessFactor: 2.5, intervalDays: 0 };
+
+  const previews0 = Sm2Algorithm.previewIntervals(fresh, today);
+  assert.deepEqual(previews0, { againDays: 1, hardDays: 1, goodDays: 2, easyDays: 4 });
+
+  const rGood1 = Sm2Algorithm.calculateNextReview(fresh, Sm2Quality.GOOD, today);
+  assert.equal(rGood1.nextState.repetitions, 1);
+  assert.equal(rGood1.nextState.intervalDays, 2);
+  assert.equal(rGood1.nextState.easinessFactor, 2.5);
+  assert.equal(rGood1.mappedStage, 'DAILY');
+  assert.equal(rGood1.nextReviewDay, '2026-11-30');
+
+  const rGood2 = Sm2Algorithm.calculateNextReview(rGood1.nextState, Sm2Quality.GOOD, '2026-11-30');
+  assert.equal(rGood2.nextState.repetitions, 2);
+  assert.equal(rGood2.nextState.intervalDays, 6);
+  assert.equal(rGood2.mappedStage, 'WEEKLY');
+
+  // Monotonicity on mature card: again <= hard < good < easy
+  const p2 = Sm2Algorithm.previewIntervals(rGood2.nextState, '2026-12-06');
+  assert.equal(p2.againDays, 1);
+  assert.ok(p2.againDays <= p2.hardDays);
+  assert.ok(p2.hardDays < p2.goodDays);
+  assert.ok(p2.goodDays < p2.easyDays);
+
+  // EF floor at 1.3 after repeated lapses
+  let state = { repetitions: 3, easinessFactor: 1.35, intervalDays: 15 };
+  for (let i = 0; i < 5; i++) {
+    state = Sm2Algorithm.calculateNextReview(state, Sm2Quality.AGAIN, today).nextState;
+  }
+  assert.equal(state.easinessFactor, 1.3);
+  assert.equal(state.repetitions, 0);
+  assert.equal(state.intervalDays, 1);
+
+  // Cross-algorithm bridge (resolveEffectiveState from FSRS stability or Leitner stage)
+  const bridgedFsrs = Sm2Algorithm.resolveEffectiveState(
+    { repetitions: 0, easinessFactor: 2.5, intervalDays: 0 },
+    'WEEKLY',
+    '2026-11-20',
+    35.2
+  );
+  assert.equal(bridgedFsrs.intervalDays, 35);
+  assert.equal(bridgedFsrs.repetitions, 3);
+
+  const bridgedLeitner = Sm2Algorithm.resolveEffectiveState(
+    { repetitions: 0, easinessFactor: 2.5, intervalDays: 0 },
+    'MONTHLY',
+    '2026-11-20',
+    0
+  );
+  assert.equal(bridgedLeitner.intervalDays, 30);
+  assert.equal(bridgedLeitner.repetitions, 3);
+
+  assert.equal(Sm2Algorithm.mapIntervalToStage(60, 4), 'LEARNED');
+});
+
+// =============================================================================
+// 4. FsrsAlgorithm (FSRS-4.5 / FSRS-5)
+// =============================================================================
+test('FsrsAlgorithm: initial review, recall/forget transitions, retrievability, and monotonicity', () => {
+  const today = '2026-11-28';
+  const fresh = {
+    stability: 0,
+    difficulty: 5.0,
+    reps: 0,
+    lapses: 0,
+    state: FsrsCardState.NEW,
+  };
+
+  // First review previews must be strictly ordered again <= hard < good < easy
+  const p0 = FsrsAlgorithm.previewIntervals(fresh, null, today, 0.90);
+  assert.equal(p0.againDays, 1);
+  assert.ok(p0.againDays <= p0.hardDays);
+  assert.ok(p0.hardDays < p0.goodDays);
+  assert.ok(p0.goodDays < p0.easyDays);
+  assert.ok(p0.easyDays >= 4);
+
+  // First GOOD review sets reps=1, state=REVIEW, stability ~= 3.70
+  const firstGood = FsrsAlgorithm.calculateNextReview(fresh, FsrsRating.GOOD, null, today, 0.90);
+  assert.equal(firstGood.nextState.reps, 1);
+  assert.equal(firstGood.nextState.lapses, 0);
+  assert.equal(firstGood.nextState.state, FsrsCardState.REVIEW);
+  assert.equal(firstGood.nextState.difficulty, 5.0);
+  assert.ok(firstGood.nextState.stability >= 3.7);
+  assert.equal(firstGood.nextReviewDay, addDays(today, firstGood.intervalDays));
+
+  // Retrievability at elapsed=0 is 1.0, at elapsed=stability is ~0.90
+  assert.equal(FsrsAlgorithm.calculateRetrievability(0, 10), 1.0);
+  const rAtS = FsrsAlgorithm.calculateRetrievability(10, 10);
+  assert.ok(Math.abs(rAtS - 0.9) < 0.005, `Expected R(S,S) ~= 0.90, got ${rAtS}`);
+
+  // Subsequent recall increases stability and preserves strict ordering
+  const nextDay = addDays(today, firstGood.intervalDays);
+  const p1 = FsrsAlgorithm.previewIntervals(firstGood.nextState, today, nextDay, 0.90);
+  assert.equal(p1.againDays, 1);
+  assert.ok(p1.hardDays < p1.goodDays);
+  assert.ok(p1.goodDays < p1.easyDays);
+
+  const recallGood = FsrsAlgorithm.calculateNextReview(firstGood.nextState, FsrsRating.GOOD, today, nextDay, 0.90);
+  assert.ok(recallGood.nextState.stability > firstGood.nextState.stability);
+  assert.equal(recallGood.nextState.reps, 2);
+
+  // Subsequent forget (AGAIN) increments lapses, enters RELEARNING, reduces stability
+  const lapse = FsrsAlgorithm.calculateNextReview(recallGood.nextState, FsrsRating.AGAIN, nextDay, addDays(nextDay, 5), 0.90);
+  assert.equal(lapse.nextState.lapses, 1);
+  assert.equal(lapse.nextState.state, FsrsCardState.RELEARNING);
+  assert.equal(lapse.intervalDays, 1);
+  assert.ok(lapse.nextState.stability <= recallGood.nextState.stability);
+
+  // Higher desired retention produces shorter or equal intervals
+  const iv90 = FsrsAlgorithm.calculateIntervalDays(20, 0.90);
+  const iv95 = FsrsAlgorithm.calculateIntervalDays(20, 0.95);
+  assert.ok(iv95 < iv90);
+
+  // resolveEffectiveState bridges SM-2 history cleanly
+  const bridged = FsrsAlgorithm.resolveEffectiveState(fresh, 'WEEKLY', '2026-11-20', 14, 3);
+  assert.equal(bridged.stability, 14);
+  assert.equal(bridged.reps, 3);
+  assert.equal(bridged.state, FsrsCardState.REVIEW);
+});
+
+// =============================================================================
+// 5. DifficultyCalculator
+// =============================================================================
+test('DifficultyCalculator: promotion, demotion, hard rating, and monotonic hasReachedVeryHard', () => {
+  // 3 consecutive wrongs promote EASY -> MEDIUM -> HARD -> VERY_HARD
+  let d = { newDifficulty: 'EASY', consecutiveCorrect: 0, consecutiveWrong: 0, hasReachedVeryHard: false };
+  for (let i = 0; i < 3; i++) {
+    d = DifficultyCalculator.updateDifficulty(d.newDifficulty, d.consecutiveCorrect, d.consecutiveWrong, d.hasReachedVeryHard, false, 3);
+  }
+  assert.equal(d.newDifficulty, 'MEDIUM');
+  assert.equal(d.hasReachedVeryHard, false);
+
+  for (let i = 0; i < 6; i++) {
+    d = DifficultyCalculator.updateDifficulty(d.newDifficulty, d.consecutiveCorrect, d.consecutiveWrong, d.hasReachedVeryHard, false, 3);
+  }
+  assert.equal(d.newDifficulty, 'VERY_HARD');
+  assert.equal(d.hasReachedVeryHard, true);
+
+  // 3 consecutive corrects demote VERY_HARD -> HARD while keeping hasReachedVeryHard = true forever
+  for (let i = 0; i < 3; i++) {
+    d = DifficultyCalculator.updateDifficulty(d.newDifficulty, d.consecutiveCorrect, d.consecutiveWrong, d.hasReachedVeryHard, true, 3);
+  }
+  assert.equal(d.newDifficulty, 'HARD');
+  assert.equal(d.hasReachedVeryHard, true);
+
+  // Hard rating on HARD stays HARD; on VERY_HARD counts toward demotion
+  const hardOnHard = DifficultyCalculator.updateDifficultyForHardRating('HARD', 1, 2, true, 3);
+  assert.equal(hardOnHard.newDifficulty, 'HARD');
+  assert.equal(hardOnHard.consecutiveCorrect, 1);
+  assert.equal(hardOnHard.consecutiveWrong, 0);
+  assert.equal(hardOnHard.hasReachedVeryHard, true);
+
+  const hardOnVeryHard = DifficultyCalculator.updateDifficultyForHardRating('VERY_HARD', 2, 0, true, 3);
+  assert.equal(hardOnVeryHard.newDifficulty, 'HARD');
+  assert.equal(hardOnVeryHard.hasReachedVeryHard, true);
+});
+
+// =============================================================================
+// 6. QuizDistractorScorer
+// =============================================================================
+test('QuizDistractorScorer: Persian semantic collision, 55/25/20 confusability, and level ranking', () => {
+  // Arabic/Persian normalization + grammar clarifier stripping + plural stemming
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('دوست (برای مؤنث)', 'دوست'), true);
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('کتاب‌ها', 'كتاب'), true);
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('می‌روم', 'می روم'), true);
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('خانه', 'درخت'), false);
+
+  // 55/25/20 confusability weights
+  const highScore = QuizDistractorScorer.calculateConfusability({
+    correctAnswer: 'خانه',
+    candidateText: 'خامه',
+    correctCategory: 'cat-1',
+    candidateCategory: 'cat-1',
+    correctEntryType: 'WORD',
+    candidateEntryType: 'WORD',
+  });
+  const lowScore = QuizDistractorScorer.calculateConfusability({
+    correctAnswer: 'خانه',
+    candidateText: 'دانشگاه بزرگ شهر',
+    correctCategory: 'cat-1',
+    candidateCategory: 'cat-2',
+    correctEntryType: 'WORD',
+    candidateEntryType: 'SENTENCE',
+  });
+  assert.ok(highScore > 0.65, `Expected high confusability, got ${highScore}`);
+  assert.ok(lowScore < 0.25, `Expected low confusability, got ${lowScore}`);
+
+  // Ranking by quiz level: BEGINNER (lowest first), NORMAL (closest to 0.52), PROFESSIONAL (highest first)
+  const pool = [
+    { id: 'low', score: 0.12 },
+    { id: 'mid', score: 0.53 },
+    { id: 'high', score: 0.91 },
+  ];
+  assert.deepEqual(
+    QuizDistractorScorer.rankCandidatesByLevel('BEGINNER', pool, (c) => c.score).map((c) => c.id),
+    ['low', 'mid', 'high']
+  );
+  assert.deepEqual(
+    QuizDistractorScorer.rankCandidatesByLevel('NORMAL', pool, (c) => c.score).map((c) => c.id),
+    ['mid', 'high', 'low']
+  );
+  assert.deepEqual(
+    QuizDistractorScorer.rankCandidatesByLevel('PROFESSIONAL', pool, (c) => c.score).map((c) => c.id),
+    ['high', 'mid', 'low']
+  );
+});
+
+// =============================================================================
+// 7. AchievementTierEvaluator
+// =============================================================================
+test('AchievementTierEvaluator: 20 achievements across 5 tiered categories', () => {
+  assert.equal(ACHIEVEMENT_CATALOG.length, 20);
+
+  const groups = AchievementTierEvaluator.getTieredGroups([
+    { achievementId: 'FIRST_TEN_WORDS', progress: 300, unlockedAt: 1700000000000 },
+    { achievementId: 'VOCABULARY_BUILDER', progress: 300, unlockedAt: null },
+    { achievementId: 'QUIZ_ACE', progress: 100, unlockedAt: 1700000000000 },
+    { achievementId: 'QUIZ_SILVER', progress: 100, unlockedAt: 1700000000000 },
+    { achievementId: 'QUIZ_GOLD', progress: 100, unlockedAt: 1700000000000 },
+    { achievementId: 'QUIZ_PLATINUM', progress: 100, unlockedAt: 1700000000000 },
+  ]);
+
+  assert.equal(groups.length, 5);
+
+  const vocab = groups.find((g) => g.category.id === 'VOCABULARY');
+  assert.equal(vocab.currentTier, 'BRONZE');
+  assert.equal(vocab.nextTier, 'SILVER');
+  assert.equal(vocab.displayAchievement.id, 'VOCABULARY_BUILDER');
+  assert.equal(vocab.isMaxLevel, false);
+
+  const quiz = groups.find((g) => g.category.id === 'QUIZ');
+  assert.equal(quiz.currentTier, 'PLATINUM');
+  assert.equal(quiz.nextTier, null);
+  assert.equal(quiz.isMaxLevel, true);
+
+  const streak = groups.find((g) => g.category.id === 'STREAK');
+  assert.equal(streak.currentTier, null);
+  assert.equal(streak.nextTier, 'BRONZE');
+  assert.equal(streak.displayAchievement.id, 'STREAK_3_DAYS');
+});

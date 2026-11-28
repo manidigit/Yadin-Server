@@ -1,0 +1,376 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Tests;
+
+use PDO;
+
+/**
+ * Creates an in-memory SQLite PDO database mirroring MariaDB migrations 001 + 002 + 003
+ * with foreign keys strictly enabled (PRAGMA foreign_keys = ON) for fast, isolated tests.
+ */
+final class TestDatabase
+{
+    public static function createPdo(): PDO
+    {
+        $pdo = new PDO('sqlite::memory:', null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        $pdo->exec('PRAGMA synchronous = OFF');
+        $pdo->exec('PRAGMA journal_mode = MEMORY');
+
+        $schema = <<<'SQL'
+CREATE TABLE schema_migrations (
+    version TEXT PRIMARY KEY,
+    checksum TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+);
+
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL UNIQUE,
+    email TEXT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    status TEXT NOT NULL DEFAULT 'active',
+    last_login_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_uuid TEXT NOT NULL,
+    device_name TEXT NULL,
+    platform TEXT NULL,
+    last_synced_revision INTEGER NOT NULL DEFAULT 0,
+    last_sync_at TEXT NULL,
+    last_seen_at TEXT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, device_uuid),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE refresh_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_id INTEGER NOT NULL,
+    family_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    rotated_from_id INTEGER NULL,
+    replaced_by_id INTEGER NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
+);
+
+CREATE TABLE access_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_id INTEGER NOT NULL,
+    refresh_token_id INTEGER NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE,
+    FOREIGN KEY (refresh_token_id) REFERENCES refresh_tokens(id) ON DELETE CASCADE
+);
+
+CREATE TABLE rate_limits (
+    rate_key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    window_started_at TEXT NOT NULL,
+    blocked_until TEXT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_user_id INTEGER NULL,
+    device_id INTEGER NULL,
+    event_type TEXT NOT NULL,
+    target_type TEXT NULL,
+    target_id TEXT NULL,
+    ip_address TEXT NULL,
+    details_json TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE user_settings (
+    user_id INTEGER NOT NULL,
+    setting_key TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, setting_key),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    owner_user_id INTEGER NULL,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE concepts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    owner_user_id INTEGER NULL,
+    entry_type TEXT NOT NULL DEFAULT 'WORD',
+    primary_category_id INTEGER NULL,
+    default_difficulty TEXT NOT NULL DEFAULT 'EASY',
+    status TEXT NOT NULL DEFAULT 'draft',
+    active INTEGER NOT NULL DEFAULT 1,
+    version INTEGER NOT NULL DEFAULT 1,
+    client_created_at INTEGER NULL,
+    client_updated_at INTEGER NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TEXT NULL,
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (primary_category_id) REFERENCES categories(id) ON DELETE SET NULL
+);
+
+CREATE TABLE contents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    concept_id INTEGER NOT NULL,
+    language_code TEXT NOT NULL,
+    content_type TEXT NOT NULL DEFAULT 'translation',
+    content_text TEXT NOT NULL,
+    canonical_key TEXT NOT NULL DEFAULT '',
+    note TEXT NULL,
+    translation_index INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE concept_categories (
+    concept_id INTEGER NOT NULL,
+    category_id INTEGER NOT NULL,
+    PRIMARY KEY (concept_id, category_id),
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+);
+
+CREATE TABLE vocabulary_revisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    revision_number INTEGER NOT NULL UNIQUE,
+    seed_version TEXT NULL,
+    concept_count INTEGER NOT NULL DEFAULT 0,
+    snapshot_sha256 TEXT NULL,
+    snapshot_size_bytes INTEGER NULL,
+    changelog_fa TEXT NULL,
+    changelog_en TEXT NULL,
+    published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE vocabulary_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    revision_id INTEGER NOT NULL,
+    concept_id INTEGER NULL,
+    concept_public_id TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    payload_json TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (revision_id, concept_public_id),
+    FOREIGN KEY (revision_id) REFERENCES vocabulary_revisions(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE SET NULL
+);
+
+CREATE TABLE vocabulary_obsolete_ids (
+    public_id TEXT PRIMARY KEY,
+    merged_into_public_id TEXT NULL,
+    revision_number INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE user_learning_states (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    direction TEXT NOT NULL DEFAULT 'NORMAL',
+    stage TEXT NOT NULL DEFAULT 'DAILY',
+    next_review_day TEXT NULL,
+    last_reviewed_day TEXT NULL,
+    sm2_repetitions INTEGER NOT NULL DEFAULT 0,
+    sm2_easiness_factor REAL NOT NULL DEFAULT 2.5,
+    sm2_interval_days INTEGER NOT NULL DEFAULT 0,
+    fsrs_stability REAL NOT NULL DEFAULT 0.0,
+    fsrs_difficulty REAL NOT NULL DEFAULT 5.0,
+    fsrs_reps INTEGER NOT NULL DEFAULT 0,
+    fsrs_lapses INTEGER NOT NULL DEFAULT 0,
+    fsrs_state INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    client_created_at INTEGER NOT NULL DEFAULT 0,
+    client_updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, concept_id, direction),
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_difficulty_states (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    direction TEXT NOT NULL DEFAULT 'NORMAL',
+    current_difficulty TEXT NOT NULL DEFAULT 'EASY',
+    consecutive_correct INTEGER NOT NULL DEFAULT 0,
+    consecutive_wrong INTEGER NOT NULL DEFAULT 0,
+    has_reached_very_hard INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    client_updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, concept_id, direction),
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_review_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NULL,
+    review_type TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    quiz_level TEXT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    current_position INTEGER NOT NULL DEFAULT 0,
+    total_items INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_review_session_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    session_id INTEGER NOT NULL,
+    session_public_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'PENDING',
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES user_review_sessions(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_review_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    session_id INTEGER NOT NULL,
+    session_public_id TEXT NOT NULL,
+    review_attempt_id TEXT NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    reviewed_at INTEGER NOT NULL,
+    reviewed_day TEXT NOT NULL,
+    is_correct INTEGER NOT NULL,
+    review_type TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    attempt_mode TEXT NULL,
+    stage_before TEXT NOT NULL,
+    quiz_level TEXT NULL,
+    options_json TEXT NULL,
+    selected_index INTEGER NULL,
+    correct_index INTEGER NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, review_attempt_id),
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES user_review_sessions(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_achievements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    achievement_id TEXT NOT NULL,
+    unlocked_at INTEGER NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, achievement_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE sync_operations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    device_id INTEGER NULL,
+    operation_id TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result_json TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, operation_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL
+);
+
+CREATE TABLE sync_change_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    payload_json TEXT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+SQL;
+
+        $pdo->exec($schema);
+        return $pdo;
+    }
+}

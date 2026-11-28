@@ -1,0 +1,320 @@
+<?php
+declare(strict_types=1);
+
+namespace Yadin\Services;
+
+use PDO;
+
+final class VocabularyQueryService
+{
+    public const BUNDLED_BASELINE_REVISION = 120;
+
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * Returns current published global vocabulary manifest.
+     *
+     * @return array<string, mixed>
+     */
+    public function getManifest(): array
+    {
+        $revStmt = $this->pdo->query(
+            'SELECT revision_number, seed_version, concept_count, snapshot_sha256, snapshot_size_bytes, changelog_fa, changelog_en, published_at
+             FROM vocabulary_revisions
+             ORDER BY revision_number DESC
+             LIMIT 1'
+        );
+        $rev = $revStmt->fetch(PDO::FETCH_ASSOC);
+
+        $livePublishedCount = (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published' AND active = 1"
+        )->fetchColumn();
+        $categoriesCount = (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM categories WHERE owner_user_id IS NULL'
+        )->fetchColumn();
+
+        if ($rev === false) {
+            return [
+                'schemaVersion' => 1,
+                'revisionNumber' => 0,
+                'seedRevision' => 0,
+                'seedVersion' => null,
+                'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
+                'conceptCount' => $livePublishedCount,
+                'categoriesCount' => $categoriesCount,
+                'sha256' => null,
+                'sizeBytes' => 0,
+                'changelogFa' => null,
+                'changelogEn' => null,
+                'publishedAt' => null,
+            ];
+        }
+
+        $publishedAt = str_replace(' ', 'T', (string) $rev['published_at']) . 'Z';
+
+        return [
+            'schemaVersion' => 1,
+            'revisionNumber' => (int) $rev['revision_number'],
+            'seedRevision' => (int) $rev['revision_number'],
+            'seedVersion' => $rev['seed_version'] !== null ? (string) $rev['seed_version'] : null,
+            'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
+            'conceptCount' => $livePublishedCount > 0 ? $livePublishedCount : (int) $rev['concept_count'],
+            'categoriesCount' => $categoriesCount,
+            'sha256' => $rev['snapshot_sha256'] !== null ? (string) $rev['snapshot_sha256'] : null,
+            'sizeBytes' => (int) ($rev['snapshot_size_bytes'] ?? 0),
+            'changelogFa' => $rev['changelog_fa'] !== null ? (string) $rev['changelog_fa'] : null,
+            'changelogEn' => $rev['changelog_en'] !== null ? (string) $rev['changelog_en'] : null,
+            'publishedAt' => $publishedAt,
+        ];
+    }
+
+    /**
+     * Returns all global categories sorted by sortOrder ASC, name ASC.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getGlobalCategories(): array
+    {
+        $stmt = $this->pdo->query(
+            'SELECT public_id, slug, name, sort_order, is_default
+             FROM categories
+             WHERE owner_user_id IS NULL
+             ORDER BY sort_order ASC, name ASC'
+        );
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(static fn(array $r): array => [
+            'id' => (string) $r['public_id'],
+            'slug' => (string) $r['slug'],
+            'name' => (string) $r['name'],
+            'sortOrder' => (int) $r['sort_order'],
+            'isDefault' => ((int) $r['is_default']) === 1,
+        ], $rows);
+    }
+
+    /**
+     * Paginated initial snapshot of published global vocabulary.
+     * Strictly excludes draft, archived, and user-owned private concepts.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSnapshot(int $cursor, int $limit): array
+    {
+        $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
+
+        $stmt = $this->pdo->prepare(
+            "SELECT
+                c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                cat.public_id AS primary_category_public_id
+             FROM concepts c
+             LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
+             WHERE c.owner_user_id IS NULL
+               AND c.status = 'published'
+               AND c.active = 1
+               AND c.id > :cursor
+             ORDER BY c.id ASC
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        $items = $this->hydrateConcepts($rows);
+        $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
+
+        $response = [
+            'revisionNumber' => $latestRev,
+            'items' => $items,
+            'nextCursor' => $nextCursor,
+            'hasMore' => $hasMore,
+        ];
+
+        if ($cursor === 0) {
+            $response['categories'] = $this->getGlobalCategories();
+        }
+
+        return $response;
+    }
+
+    /**
+     * Incremental revision changes since a given revision number, with tombstones for deleted/obsolete concepts.
+     *
+     * @return array<string, mixed>
+     */
+    public function getChanges(int $sinceRevision, int $cursor, int $limit): array
+    {
+        $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
+
+        $stmt = $this->pdo->prepare(
+            'SELECT
+                vc.id AS change_id,
+                vr.revision_number,
+                vc.concept_id,
+                vc.concept_public_id,
+                vc.operation,
+                vc.payload_json,
+                vc.created_at
+             FROM vocabulary_changes vc
+             INNER JOIN vocabulary_revisions vr ON vr.id = vc.revision_id
+             LEFT JOIN concepts c ON c.id = vc.concept_id
+             WHERE vr.revision_number > :since_rev
+               AND vc.id > :cursor
+               AND (c.id IS NULL OR c.owner_user_id IS NULL)
+             ORDER BY vr.revision_number ASC, vc.id ASC
+             LIMIT :limit'
+        );
+        $stmt->bindValue(':since_rev', $sinceRevision, PDO::PARAM_INT);
+        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        // Batch hydrate concepts referenced by upsert changes if payload_json was not pre-stored
+        $conceptIdsToLoad = [];
+        foreach ($rows as $row) {
+            if ($row['operation'] === 'upsert' && $row['payload_json'] === null && $row['concept_id'] !== null) {
+                $conceptIdsToLoad[] = (int) $row['concept_id'];
+            }
+        }
+        $hydratedByPublicId = [];
+        if ($conceptIdsToLoad !== []) {
+            $placeholders = implode(',', array_fill(0, count($conceptIdsToLoad), '?'));
+            $cStmt = $this->pdo->prepare(
+                "SELECT
+                    c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                    c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                    cat.public_id AS primary_category_public_id
+                 FROM concepts c
+                 LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
+                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.status = 'published'"
+            );
+            $cStmt->execute($conceptIdsToLoad);
+            $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($this->hydrateConcepts($cRows) as $hc) {
+                $hydratedByPublicId[$hc['id']] = $hc;
+            }
+        }
+
+        $changes = [];
+        foreach ($rows as $row) {
+            $pubId = (string) $row['concept_public_id'];
+            $op = (string) $row['operation'];
+            $conceptPayload = null;
+            if ($op === 'upsert') {
+                if (is_string($row['payload_json']) && $row['payload_json'] !== '') {
+                    $decoded = json_decode($row['payload_json'], true);
+                    $conceptPayload = is_array($decoded) ? $decoded : null;
+                } else {
+                    $conceptPayload = $hydratedByPublicId[$pubId] ?? null;
+                }
+            }
+
+            $changes[] = [
+                'changeId' => (int) $row['change_id'],
+                'revisionNumber' => (int) $row['revision_number'],
+                'conceptId' => $pubId,
+                'operation' => $op,
+                'concept' => $conceptPayload,
+                'createdAt' => str_replace(' ', 'T', (string) $row['created_at']) . 'Z',
+            ];
+        }
+
+        $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['change_id'] : null;
+
+        return [
+            'sinceRevision' => $sinceRevision,
+            'latestRevision' => $latestRev,
+            'changes' => $changes,
+            'nextCursor' => $nextCursor,
+            'hasMore' => $hasMore,
+        ];
+    }
+
+    /**
+     * Hydrates a batch of concept rows with ordered contents and category UUID lists.
+     *
+     * @param list<array<string, mixed>> $conceptRows
+     * @return list<array<string, mixed>>
+     */
+    public function hydrateConcepts(array $conceptRows): array
+    {
+        if ($conceptRows === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn(array $r): int => (int) $r['id'], $conceptRows);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $contentsStmt = $this->pdo->prepare(
+            "SELECT public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index
+             FROM contents
+             WHERE concept_id IN ({$placeholders})
+             ORDER BY concept_id ASC, language_code ASC, translation_index ASC, id ASC"
+        );
+        $contentsStmt->execute($ids);
+        $contentsByConcept = [];
+        foreach ($contentsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $ct) {
+            $cid = (int) $ct['concept_id'];
+            $contentsByConcept[$cid][] = [
+                'id' => (string) $ct['public_id'],
+                'languageCode' => (string) $ct['language_code'],
+                'contentType' => (string) $ct['content_type'],
+                'text' => (string) $ct['content_text'],
+                'canonicalKey' => (string) $ct['canonical_key'],
+                'note' => $ct['note'] !== null ? (string) $ct['note'] : null,
+                'translationIndex' => (int) $ct['translation_index'],
+            ];
+        }
+
+        $catsStmt = $this->pdo->prepare(
+            "SELECT cc.concept_id, cat.public_id AS category_public_id
+             FROM concept_categories cc
+             INNER JOIN categories cat ON cat.id = cc.category_id
+             WHERE cc.concept_id IN ({$placeholders})
+             ORDER BY cat.sort_order ASC, cat.name ASC"
+        );
+        $catsStmt->execute($ids);
+        $catsByConcept = [];
+        foreach ($catsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cc) {
+            $catsByConcept[(int) $cc['concept_id']][] = (string) $cc['category_public_id'];
+        }
+
+        $result = [];
+        foreach ($conceptRows as $row) {
+            $cid = (int) $row['id'];
+            $catIds = $catsByConcept[$cid] ?? [];
+            $primaryCatPub = $row['primary_category_public_id'] !== null ? (string) $row['primary_category_public_id'] : null;
+            if ($primaryCatPub !== null && !in_array($primaryCatPub, $catIds, true)) {
+                array_unshift($catIds, $primaryCatPub);
+            }
+
+            $result[] = [
+                'id' => (string) $row['public_id'],
+                'entryType' => (string) $row['entry_type'],
+                'categoryId' => $primaryCatPub,
+                'categoryIds' => $catIds,
+                'defaultDifficulty' => (string) $row['default_difficulty'],
+                'active' => ((int) $row['active']) === 1,
+                'version' => (int) $row['version'],
+                'contents' => $contentsByConcept[$cid] ?? [],
+                'clientCreatedAt' => $row['client_created_at'] !== null ? (int) $row['client_created_at'] : null,
+                'clientUpdatedAt' => $row['client_updated_at'] !== null ? (int) $row['client_updated_at'] : null,
+                'createdAt' => str_replace(' ', 'T', (string) $row['created_at']) . 'Z',
+                'updatedAt' => str_replace(' ', 'T', (string) $row['updated_at']) . 'Z',
+            ];
+        }
+
+        return $result;
+    }
+}
