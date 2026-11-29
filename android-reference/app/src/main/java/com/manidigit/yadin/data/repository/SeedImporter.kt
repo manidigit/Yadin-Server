@@ -1059,7 +1059,7 @@ class SeedImporter(
                             recoveredDiff.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
                         }
                         if (recoveredSessions.isNotEmpty()) {
-                            recoveredSessions.chunked(500).forEach { reviewSessionDao.insertSessions(it) }
+                            recoveredSessions.chunked(500).forEach { reviewSessionDao.upsertSessionsSafe(it) }
                         }
                         val validSessionIds = reviewSessionDao.getAllSessions().map { it.id }.toSet()
                         val validSessionItems = recoveredSessionItems.filter { it.sessionId in validSessionIds }
@@ -1078,6 +1078,212 @@ class SeedImporter(
             }
         } catch (_: Exception) {
             // نادیده گرفتن خطا در بازیابی خودکار
+        }
+    }
+
+    /**
+     * اگر کاربر دارای کلمات تمرین‌شده است اما تاریخچه مرور (review_history) به دلیل خطای CASCADE خالی شده،
+     * نشست‌ها و تاریخچه مرور را از فایل‌های پشتیبان داخلی (safety_backups / backups) بدون دست زدن به وضعیت یادگیری فعلی بازیابی می‌کند.
+     */
+    suspend fun recoverMissingHistoryFromLocalBackupsIfNeeded(): Int = withContext(Dispatchers.IO) {
+        try {
+            val reviewSessionDao = database.reviewSessionDao()
+            if (reviewSessionDao.getAllHistory().isNotEmpty()) return@withContext 0
+            if (learningDao.getTotalPracticedWordsCount() == 0) return@withContext 0
+
+            val existingConceptsMap = conceptDao.getAllConcepts().associateBy { it.id }
+            if (existingConceptsMap.isEmpty()) return@withContext 0
+
+            val candidateDirs = listOfNotNull(
+                File(context.filesDir, "safety_backups"),
+                File(context.filesDir, "backups"),
+                context.getExternalFilesDir(null)
+            )
+            val jsonFiles = candidateDirs
+                .filter { it.exists() && it.isDirectory }
+                .flatMap { dir ->
+                    dir.listFiles { f -> f.isFile && f.name.endsWith(".json", ignoreCase = true) }?.toList() ?: emptyList()
+                }
+                .sortedByDescending { it.lastModified() }
+
+            if (jsonFiles.isEmpty()) return@withContext 0
+
+            val existingContentsByKey = conceptDao.getAllContents().groupBy { it.languageCode to it.canonicalKey }
+
+            for (file in jsonFiles) {
+                try {
+                    val root = JSONObject(file.readText(Charsets.UTF_8))
+                    val data = JSONObject()
+                    root.optJSONObject("data")?.let { direct ->
+                        val keys = direct.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            data.put(k, direct.get(k))
+                        }
+                    }
+                    root.optJSONObject("payloads")?.let { payloads ->
+                        val pKeys = payloads.keys()
+                        while (pKeys.hasNext()) {
+                            val pKey = pKeys.next()
+                            payloads.optJSONObject(pKey)?.let { pObj ->
+                                val keys = pObj.keys()
+                                while (keys.hasNext()) {
+                                    val k = keys.next()
+                                    data.put(k, pObj.get(k))
+                                }
+                            }
+                        }
+                    }
+                    val histJson = data.optJSONArray("reviewHistory")
+                    if (histJson == null || histJson.length() == 0) continue
+
+                    val idMap = mutableMapOf<String, String>()
+                    val bContentsByConcept = mutableMapOf<String, MutableList<Pair<String, String>>>()
+                    data.optJSONArray("contents")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            val o = arr.getJSONObject(i)
+                            val cid = o.optString("conceptId", "")
+                            val lang = o.optString("languageCode", "es")
+                            val text = o.optString("text", "")
+                            val canon = o.optString("canonicalKey", TextUtilities.toCanonicalKey(text))
+                            if (cid.isNotEmpty()) {
+                                bContentsByConcept.getOrPut(cid) { mutableListOf() }.add(lang to canon)
+                            }
+                        }
+                    }
+                    data.optJSONArray("concepts")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            val o = arr.getJSONObject(i)
+                            val bId = o.optString("id", "")
+                            if (bId.isNotEmpty()) {
+                                if (existingConceptsMap.containsKey(bId)) {
+                                    idMap[bId] = bId
+                                } else {
+                                    val pairs = bContentsByConcept[bId] ?: emptyList()
+                                    val esPair = pairs.firstOrNull { it.first == "es" } ?: pairs.firstOrNull()
+                                    val matchedId = esPair?.let { pair ->
+                                        existingContentsByKey[pair]?.firstOrNull()?.conceptId
+                                    }
+                                    if (matchedId != null) {
+                                        idMap[bId] = matchedId
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    fun resolveConceptId(rawId: String): String? {
+                        return idMap[rawId] ?: if (existingConceptsMap.containsKey(rawId)) rawId else null
+                    }
+
+                    val recoveredSessions = mutableListOf<ReviewSessionEntity>()
+                    data.optJSONArray("reviewSessions")?.let { sArr ->
+                        for (i in 0 until sArr.length()) {
+                            val o = sArr.getJSONObject(i)
+                            val sid = o.optString("id", "")
+                            if (sid.isNotEmpty()) {
+                                val rt = runCatching { ReviewType.valueOf(o.optString("reviewType", "DAILY")) }.getOrDefault(ReviewType.DAILY)
+                                val m = runCatching { ReviewMode.valueOf(o.optString("mode", "FLASHCARD")) }.getOrDefault(ReviewMode.FLASHCARD)
+                                val dir = runCatching { CardDirection.valueOf(o.optString("direction", "NORMAL")) }.getOrDefault(CardDirection.NORMAL)
+                                val st = runCatching { SessionStatus.valueOf(o.optString("status", "COMPLETED")) }.getOrDefault(SessionStatus.COMPLETED)
+                                val qlStr = o.optString("quizLevel", "")
+                                val ql = if (qlStr.isNotEmpty()) QuizLevel.fromString(qlStr) else null
+                                recoveredSessions.add(
+                                    ReviewSessionEntity(
+                                        id = sid,
+                                        startedAt = o.optLong("startedAt", System.currentTimeMillis()),
+                                        endedAt = if (o.has("endedAt") && !o.isNull("endedAt")) o.optLong("endedAt") else null,
+                                        reviewType = rt,
+                                        mode = m,
+                                        direction = dir,
+                                        quizLevel = ql,
+                                        status = st,
+                                        currentPosition = o.optInt("currentPosition", 0),
+                                        totalItems = o.optInt("totalItems", 0)
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    val recoveredSessionItems = mutableListOf<ReviewSessionItemEntity>()
+                    data.optJSONArray("reviewSessionItems")?.let { siArr ->
+                        for (i in 0 until siArr.length()) {
+                            val o = siArr.getJSONObject(i)
+                            val cid = resolveConceptId(o.optString("conceptId", "")) ?: continue
+                            val dir = runCatching { CardDirection.valueOf(o.optString("direction", "NORMAL")) }.getOrDefault(CardDirection.NORMAL)
+                            val st = runCatching { SessionItemState.valueOf(o.optString("state", "PENDING")) }.getOrDefault(SessionItemState.PENDING)
+                            recoveredSessionItems.add(
+                                ReviewSessionItemEntity(
+                                    id = o.optString("id", UUID.randomUUID().toString()),
+                                    sessionId = o.optString("sessionId", ""),
+                                    position = o.optInt("position", i),
+                                    conceptId = cid,
+                                    direction = dir,
+                                    state = st
+                                )
+                            )
+                        }
+                    }
+
+                    val recoveredHistory = mutableListOf<ReviewHistoryEntity>()
+                    for (i in 0 until histJson.length()) {
+                        val o = histJson.getJSONObject(i)
+                        val cid = resolveConceptId(o.optString("conceptId", "")) ?: continue
+                        val dir = runCatching { CardDirection.valueOf(o.optString("direction", "NORMAL")) }.getOrDefault(CardDirection.NORMAL)
+                        val rt = runCatching { ReviewType.valueOf(o.optString("reviewType", "DAILY")) }.getOrDefault(ReviewType.DAILY)
+                        val m = runCatching { ReviewMode.valueOf(o.optString("mode", "FLASHCARD")) }.getOrDefault(ReviewMode.FLASHCARD)
+                        val sb = runCatching { Stage.valueOf(o.optString("stageBefore", "DAILY")) }.getOrDefault(Stage.DAILY)
+                        val qlStr = o.optString("quizLevel", "")
+                        val ql = if (qlStr.isNotEmpty()) QuizLevel.fromString(qlStr) else null
+                        val revAt = o.optLong("reviewedAt", System.currentTimeMillis())
+                        val revDay = o.optString("reviewedDay", "").takeIf { it.length >= 10 }?.take(10)
+                            ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(revAt))
+                        recoveredHistory.add(
+                            ReviewHistoryEntity(
+                                id = o.optString("id", UUID.randomUUID().toString()),
+                                sessionId = o.optString("sessionId", UUID.randomUUID().toString()),
+                                reviewAttemptId = o.optString("reviewAttemptId", "").ifEmpty { UUID.randomUUID().toString() },
+                                conceptId = cid,
+                                direction = dir,
+                                reviewedAt = revAt,
+                                reviewedDay = revDay,
+                                isCorrect = o.optBoolean("isCorrect", true),
+                                reviewType = rt,
+                                mode = m,
+                                stageBefore = sb,
+                                quizLevel = ql,
+                                optionsJson = if (o.has("optionsJson") && !o.isNull("optionsJson")) o.optString("optionsJson") else null,
+                                selectedIndex = if (o.has("selectedIndex") && !o.isNull("selectedIndex")) o.optInt("selectedIndex") else null,
+                                correctIndex = if (o.has("correctIndex") && !o.isNull("correctIndex")) o.optInt("correctIndex") else null
+                            )
+                        )
+                    }
+
+                    if (recoveredHistory.isNotEmpty()) {
+                        var insertedCount = 0
+                        database.withTransaction {
+                            if (recoveredSessions.isNotEmpty()) {
+                                recoveredSessions.chunked(500).forEach { reviewSessionDao.upsertSessionsSafe(it) }
+                            }
+                            val validSessionIds = reviewSessionDao.getAllSessions().map { it.id }.toSet()
+                            val validSessionItems = recoveredSessionItems.filter { it.sessionId in validSessionIds }
+                            if (validSessionItems.isNotEmpty()) {
+                                validSessionItems.chunked(500).forEach { reviewSessionDao.insertSessionItems(it) }
+                            }
+                            val validHistory = recoveredHistory.filter { it.sessionId in validSessionIds }
+                            if (validHistory.isNotEmpty()) {
+                                validHistory.chunked(500).forEach { reviewSessionDao.insertHistoryItems(it) }
+                                insertedCount = validHistory.size
+                            }
+                        }
+                        if (insertedCount > 0) return@withContext insertedCount
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            0
+        } catch (_: Exception) {
+            0
         }
     }
 

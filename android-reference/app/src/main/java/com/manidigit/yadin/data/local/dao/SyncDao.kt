@@ -62,7 +62,32 @@ interface SyncDao {
     )
     suspend fun pruneUntouchedSeedRows(): Int
 
-    @Query("SELECT * FROM sync_outbox ORDER BY id ASC LIMIT :limit")
+    @Query(
+        """
+        SELECT * FROM sync_outbox
+        WHERE entityType IN ('review_session', 'review_session_item', 'review_history')
+        ORDER BY id ASC
+        """
+    )
+    suspend fun getPendingReviewEntities(): List<SyncOutboxEntity>
+
+    @Query(
+        """
+        SELECT * FROM sync_outbox
+        ORDER BY CASE entityType
+            WHEN 'personal_concept' THEN 1
+            WHEN 'user_setting' THEN 2
+            WHEN 'review_session' THEN 3
+            WHEN 'review_session_item' THEN 4
+            WHEN 'review_history' THEN 5
+            WHEN 'learning_state' THEN 6
+            WHEN 'difficulty_state' THEN 7
+            WHEN 'achievement' THEN 8
+            ELSE 99
+        END ASC, id ASC
+        LIMIT :limit
+        """
+    )
     suspend fun getPendingBatch(limit: Int = 150): List<SyncOutboxEntity>
 
     @Query("SELECT COUNT(*) FROM sync_outbox")

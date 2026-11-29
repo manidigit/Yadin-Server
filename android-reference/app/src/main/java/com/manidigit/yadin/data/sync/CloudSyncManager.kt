@@ -298,13 +298,245 @@ class CloudSyncManager(
     }
 
     /**
-     * پاک‌سازی فوری رکوردهای تمرین‌نشده بذر اولیه و حذف رکوردهای تکراری از صف Outbox.
+     * بازیابی خودکار تاریخچه مرور و نشست‌هایی که به دلیل خطای CASCADE در نسخه قبلی از جدول محلی حذف شده
+     * اما کپی کامل آن‌ها هنوز در صف `sync_outbox` موجود است، به‌همراه پاک‌سازی رکوردهای تمرین‌نشده بذر اولیه.
      */
     suspend fun cleanUpOutboxQueue() = withContext(Dispatchers.IO) {
         try {
+            recoverHistoryAndSessionsFromOutbox()
             syncDao.pruneUntouchedSeedRows()
             syncDao.deduplicateOutbox()
+            backfillMissingHistoryFromPracticedLearningStates()
         } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * استخراج و بازگردانی ایمن تمام رکوردهای `review_session`، `review_session_item` و `review_history`
+     * موجود در `sync_outbox` به جداول Room (بدون فعال کردن `ON DELETE CASCADE`) تا رگبار متوالی و آمار روزهای اخیر
+     * که در همگام‌سازی ناقص قبلی پاک شده بودند، به‌طور کامل بازیابی شوند.
+     */
+    private suspend fun recoverHistoryAndSessionsFromOutbox() {
+        val pendingReviewRows = syncDao.getPendingReviewEntities()
+        if (pendingReviewRows.isEmpty()) return
+
+        database.withTransaction {
+            // ۱. ابتدا تمام نشست‌های موجود در صف را با Upsert ایمن (بدون DELETE/CASCADE) بازگردانی کن
+            for (row in pendingReviewRows) {
+                if (row.entityType != SyncPayloadBuilder.ENTITY_REVIEW_SESSION) continue
+                val payload = try {
+                    SimpleJson.parseObject(row.payloadJson)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                val id = payload.str("id")?.takeIf { it.isNotBlank() } ?: row.entityId
+                if (id.isBlank()) continue
+                val sessionEntity = ReviewSessionEntity(
+                    id = id,
+                    startedAt = payload.longVal("startedAt", row.createdAt),
+                    endedAt = payload.longOrNull("endedAt"),
+                    reviewType = parseEnum(payload.str("reviewType"), ReviewType.DAILY),
+                    mode = parseEnum(payload.str("mode"), ReviewMode.FLASHCARD),
+                    direction = parseEnum(payload.str("direction"), CardDirection.NORMAL),
+                    quizLevel = payload.str("quizLevel")?.let { QuizLevel.fromString(it) },
+                    status = parseEnum(payload.str("status"), SessionStatus.COMPLETED),
+                    currentPosition = payload.intVal("currentPosition", 0),
+                    totalItems = payload.intVal("totalItems", 0)
+                )
+                reviewSessionDao.upsertSessionSafe(sessionEntity)
+            }
+
+            // ۲. بازگردانی تمام رکوردهای تاریخچه مرور (همراه با ساخت خودکار نشست والد در صورت عدم وجود)
+            for (row in pendingReviewRows) {
+                if (row.entityType != SyncPayloadBuilder.ENTITY_REVIEW_HISTORY) continue
+                val payload = try {
+                    SimpleJson.parseObject(row.payloadJson)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                val id = payload.str("id")?.takeIf { it.isNotBlank() } ?: row.entityId
+                val attemptId = payload.str("reviewAttemptId")?.takeIf { it.isNotBlank() } ?: id
+                if (id.isBlank()) continue
+                if (reviewSessionDao.getHistoryById(id) != null || reviewSessionDao.getHistoryByAttemptId(attemptId) != null) {
+                    continue
+                }
+                val sessionId = payload.str("sessionId")?.trim().orEmpty()
+                val conceptId = payload.str("conceptId")?.trim().orEmpty()
+                if (sessionId.isEmpty() || conceptId.isEmpty()) continue
+                if (conceptDao.getConceptById(conceptId) == null) continue
+
+                val dir = parseEnum(payload.str("direction"), CardDirection.NORMAL)
+                val revAt = payload.longVal("reviewedAt", row.createdAt)
+                val revDay = payload.str("reviewedDay")?.takeIf { it.isNotBlank() }
+                    ?: ClockAndDayMath.todayDayString()
+                val revType = parseEnum(payload.str("reviewType"), ReviewType.DAILY)
+                val revMode = parseEnum(payload.str("mode"), ReviewMode.FLASHCARD)
+                val qLevel = payload.str("quizLevel")?.let { QuizLevel.fromString(it) }
+
+                if (reviewSessionDao.getSessionById(sessionId) == null) {
+                    val autoSession = ReviewSessionEntity(
+                        id = sessionId,
+                        startedAt = revAt,
+                        endedAt = revAt,
+                        reviewType = revType,
+                        mode = revMode,
+                        direction = dir,
+                        quizLevel = qLevel,
+                        status = SessionStatus.COMPLETED,
+                        currentPosition = 1,
+                        totalItems = 1
+                    )
+                    reviewSessionDao.upsertSessionSafe(autoSession)
+                }
+
+                val historyEntity = ReviewHistoryEntity(
+                    id = id,
+                    sessionId = sessionId,
+                    reviewAttemptId = attemptId,
+                    conceptId = conceptId,
+                    direction = dir,
+                    reviewedAt = revAt,
+                    reviewedDay = revDay,
+                    isCorrect = payload.boolVal("isCorrect", true),
+                    reviewType = revType,
+                    mode = revMode,
+                    stageBefore = parseEnum(payload.str("stageBefore"), Stage.DAILY),
+                    quizLevel = qLevel,
+                    optionsJson = payload.str("optionsJson"),
+                    selectedIndex = payload.intOrNull("selectedIndex"),
+                    correctIndex = payload.intOrNull("correctIndex")
+                )
+                reviewSessionDao.insertHistoryItem(historyEntity)
+            }
+
+            // ۳. بازگردانی آیتم‌های نشست‌ها
+            for (row in pendingReviewRows) {
+                if (row.entityType != SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM) continue
+                val payload = try {
+                    SimpleJson.parseObject(row.payloadJson)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                val sessionId = payload.str("sessionId")?.trim().orEmpty()
+                val conceptId = payload.str("conceptId")?.trim().orEmpty()
+                if (sessionId.isEmpty() || conceptId.isEmpty()) continue
+                if (reviewSessionDao.getSessionById(sessionId) == null) continue
+                if (conceptDao.getConceptById(conceptId) == null) continue
+                val itemEntity = ReviewSessionItemEntity(
+                    id = payload.str("id")?.takeIf { it.isNotBlank() } ?: row.entityId,
+                    sessionId = sessionId,
+                    position = payload.intVal("position", 0),
+                    conceptId = conceptId,
+                    direction = parseEnum(payload.str("direction"), CardDirection.NORMAL),
+                    state = parseEnum(payload.str("state"), SessionItemState.ANSWERED)
+                )
+                reviewSessionDao.insertSessionItems(listOf(itemEntity))
+            }
+        }
+    }
+
+    /**
+     * لایه حفاظتی سوم: اگر برای هر واژه تمرین‌شده در `learning_states` (دارای `lastReviewedDay != null`)،
+     * رکورد متناظری در جدول `review_history` برای همان `(conceptId, direction, lastReviewedDay)` وجود نداشته باشد
+     * (مثلاً اگر بخشی از تاریخچه پیش از اسنپ‌شات دوم از صف حذف شده باشد)، رکورد تاریخچه و نشست متناظر را بازسازی
+     * و به صف همگام‌سازی اضافه می‌کند تا هیچ روز مروری از رگبار یا نمودار کاربر کم نشود.
+     */
+    private suspend fun backfillMissingHistoryFromPracticedLearningStates() {
+        val practicedStates = learningDao.getAllLearningStates().filter { !it.lastReviewedDay.isNullOrBlank() }
+        if (practicedStates.isEmpty()) return
+
+        val existingHistory = reviewSessionDao.getAllHistory()
+        val coveredKeys = existingHistory
+            .map { Triple(it.conceptId, it.direction, it.reviewedDay) }
+            .toHashSet()
+
+        val missingStates = practicedStates.filter { ls ->
+            Triple(ls.conceptId, ls.direction, ls.lastReviewedDay!!) !in coveredKeys
+        }
+        if (missingStates.isEmpty()) return
+
+        val now = System.currentTimeMillis()
+        val sessionsByDayDir = mutableMapOf<Pair<String, CardDirection>, ReviewSessionEntity>()
+        val historyToInsert = mutableListOf<ReviewHistoryEntity>()
+        val outboxToInsert = mutableListOf<SyncOutboxEntity>()
+
+        for (ls in missingStates) {
+            val day = ls.lastReviewedDay ?: continue
+            val sessionKey = day to ls.direction
+            val revAt = ls.updatedAt.takeIf { it > 0L } ?: now
+            val session = sessionsByDayDir.getOrPut(sessionKey) {
+                val deterministicSessionId = UUID.nameUUIDFromBytes(
+                    "yadin:recovered_session:$day:${ls.direction.name}".toByteArray(Charsets.UTF_8)
+                ).toString()
+                ReviewSessionEntity(
+                    id = deterministicSessionId,
+                    startedAt = revAt,
+                    endedAt = revAt,
+                    reviewType = ReviewType.DAILY,
+                    mode = ReviewMode.FLASHCARD,
+                    direction = ls.direction,
+                    quizLevel = null,
+                    status = SessionStatus.COMPLETED,
+                    currentPosition = 1,
+                    totalItems = 1
+                )
+            }
+
+            val deterministicHistoryId = UUID.nameUUIDFromBytes(
+                "yadin:recovered_history:${ls.conceptId}:${ls.direction.name}:$day".toByteArray(Charsets.UTF_8)
+            ).toString()
+            val hist = ReviewHistoryEntity(
+                id = deterministicHistoryId,
+                sessionId = session.id,
+                reviewAttemptId = deterministicHistoryId,
+                conceptId = ls.conceptId,
+                direction = ls.direction,
+                reviewedAt = revAt,
+                reviewedDay = day,
+                isCorrect = ls.stage != Stage.DAILY || ls.sm2Repetitions > 0 || ls.fsrsReps > 0,
+                reviewType = ReviewType.DAILY,
+                mode = ReviewMode.FLASHCARD,
+                stageBefore = Stage.DAILY
+            )
+            historyToInsert.add(hist)
+        }
+
+        if (historyToInsert.isNotEmpty()) {
+            val sessionsList = sessionsByDayDir.values.toList()
+            database.withTransaction {
+                reviewSessionDao.upsertSessionsSafe(sessionsList)
+                historyToInsert.chunked(500).forEach { chunk ->
+                    reviewSessionDao.insertHistoryItems(chunk)
+                }
+            }
+            for (sess in sessionsList) {
+                outboxToInsert.add(
+                    SyncOutboxEntity(
+                        operationId = UUID.randomUUID().toString(),
+                        entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION,
+                        entityId = sess.id,
+                        operation = "upsert",
+                        payloadJson = SimpleJson.stringify(SyncPayloadBuilder.reviewSessionPayload(sess)),
+                        createdAt = now
+                    )
+                )
+            }
+            for (h in historyToInsert) {
+                outboxToInsert.add(
+                    SyncOutboxEntity(
+                        operationId = UUID.randomUUID().toString(),
+                        entityType = SyncPayloadBuilder.ENTITY_REVIEW_HISTORY,
+                        entityId = h.id,
+                        operation = "append",
+                        payloadJson = SimpleJson.stringify(SyncPayloadBuilder.reviewHistoryPayload(h)),
+                        createdAt = now
+                    )
+                )
+            }
+            outboxToInsert.chunked(300).forEach { chunk ->
+                syncDao.insertOutboxItems(chunk)
+            }
+            syncDao.deduplicateOutbox()
         }
     }
 
@@ -525,6 +757,7 @@ class CloudSyncManager(
                 val stage = parseEnum(payload.str("stage"), Stage.DAILY)
                 val existing = learningDao.getLearningState(conceptId, dir)
                 val now = System.currentTimeMillis()
+                val incomingUpdatedAt = payload.longVal("clientUpdatedAt", 0L)
                 val entity = LearningStateEntity(
                     id = existing?.id ?: payload.str("id")?.takeIf { it.isNotBlank() } ?: change.entityId,
                     conceptId = conceptId,
@@ -533,7 +766,7 @@ class CloudSyncManager(
                     nextReviewDay = payload.str("nextReviewDay")?.takeIf { it.isNotBlank() },
                     lastReviewedDay = payload.str("lastReviewedDay")?.takeIf { it.isNotBlank() },
                     createdAt = existing?.createdAt ?: payload.longVal("clientCreatedAt", now).let { if (it > 0) it else now },
-                    updatedAt = payload.longVal("clientUpdatedAt", now).let { if (it > 0) it else now },
+                    updatedAt = if (incomingUpdatedAt > 0L) incomingUpdatedAt else now,
                     sm2Repetitions = payload.intVal("sm2Repetitions", 0),
                     sm2EasinessFactor = payload.doubleVal("sm2EasinessFactor", 2.5),
                     sm2IntervalDays = payload.intVal("sm2IntervalDays", 0),
@@ -543,6 +776,15 @@ class CloudSyncManager(
                     fsrsLapses = payload.intVal("fsrsLapses", 0),
                     fsrsState = payload.intVal("fsrsState", 0)
                 )
+                // محافظت از وضعیت تمرین‌شده محلی در برابر رکوردهای خام یا قدیمی‌تر لاگ سرور
+                if (existing != null && SyncPayloadBuilder.isPracticedLearningState(existing)) {
+                    if (!SyncPayloadBuilder.isPracticedLearningState(entity)) {
+                        return false
+                    }
+                    if (incomingUpdatedAt > 0L && existing.updatedAt > incomingUpdatedAt) {
+                        return false
+                    }
+                }
                 learningDao.insertLearningState(entity)
                 true
             }
@@ -584,7 +826,8 @@ class CloudSyncManager(
                     currentPosition = payload.intVal("currentPosition", 0),
                     totalItems = payload.intVal("totalItems", 0)
                 )
-                reviewSessionDao.insertSession(entity)
+                // استفاده از Upsert ایمن بدون DELETE تا هرگز ON DELETE CASCADE روی review_history فعال نشود
+                reviewSessionDao.upsertSessionSafe(entity)
                 true
             }
 
@@ -609,14 +852,34 @@ class CloudSyncManager(
             SyncPayloadBuilder.ENTITY_REVIEW_HISTORY -> {
                 val id = payload.str("id")?.takeIf { it.isNotBlank() } ?: change.entityId
                 val attemptId = payload.str("reviewAttemptId")?.takeIf { it.isNotBlank() } ?: id
-                if (reviewSessionDao.getHistoryByAttemptId(attemptId) != null) {
+                if (reviewSessionDao.getHistoryById(id) != null || reviewSessionDao.getHistoryByAttemptId(attemptId) != null) {
                     return false // Strictly deduplicated append-only
                 }
                 val sessionId = payload.str("sessionId")?.trim().orEmpty()
                 val conceptId = payload.str("conceptId")?.trim().orEmpty()
                 if (sessionId.isEmpty() || conceptId.isEmpty()) return false
-                if (reviewSessionDao.getSessionById(sessionId) == null) return false
                 if (conceptDao.getConceptById(conceptId) == null) return false
+                val dir = parseEnum(payload.str("direction"), CardDirection.NORMAL)
+                val revAt = payload.longVal("reviewedAt", System.currentTimeMillis())
+                val revType = parseEnum(payload.str("reviewType"), ReviewType.DAILY)
+                val revMode = parseEnum(payload.str("mode"), ReviewMode.FLASHCARD)
+                val qLevel = payload.str("quizLevel")?.let { QuizLevel.fromString(it) }
+                if (reviewSessionDao.getSessionById(sessionId) == null) {
+                    reviewSessionDao.upsertSessionSafe(
+                        ReviewSessionEntity(
+                            id = sessionId,
+                            startedAt = revAt,
+                            endedAt = revAt,
+                            reviewType = revType,
+                            mode = revMode,
+                            direction = dir,
+                            quizLevel = qLevel,
+                            status = SessionStatus.COMPLETED,
+                            currentPosition = 1,
+                            totalItems = 1
+                        )
+                    )
+                }
                 val reviewedDay = payload.str("reviewedDay")?.takeIf { it.isNotBlank() }
                     ?: ClockAndDayMath.todayDayString()
                 val entity = ReviewHistoryEntity(
@@ -624,14 +887,14 @@ class CloudSyncManager(
                     sessionId = sessionId,
                     reviewAttemptId = attemptId,
                     conceptId = conceptId,
-                    direction = parseEnum(payload.str("direction"), CardDirection.NORMAL),
-                    reviewedAt = payload.longVal("reviewedAt", System.currentTimeMillis()),
+                    direction = dir,
+                    reviewedAt = revAt,
                     reviewedDay = reviewedDay,
                     isCorrect = payload.boolVal("isCorrect", false),
-                    reviewType = parseEnum(payload.str("reviewType"), ReviewType.DAILY),
-                    mode = parseEnum(payload.str("mode"), ReviewMode.FLASHCARD),
+                    reviewType = revType,
+                    mode = revMode,
                     stageBefore = parseEnum(payload.str("stageBefore"), Stage.DAILY),
-                    quizLevel = payload.str("quizLevel")?.let { QuizLevel.fromString(it) },
+                    quizLevel = qLevel,
                     optionsJson = payload.str("optionsJson"),
                     selectedIndex = payload.intOrNull("selectedIndex"),
                     correctIndex = payload.intOrNull("correctIndex")

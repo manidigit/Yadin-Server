@@ -29,8 +29,36 @@ interface ReviewSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: ReviewSessionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSessionIgnore(session: ReviewSessionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSessionsIgnore(sessions: List<ReviewSessionEntity>): List<Long>
+
     @Update
     suspend fun updateSession(session: ReviewSessionEntity)
+
+    @Update
+    suspend fun updateSessions(sessions: List<ReviewSessionEntity>)
+
+    /**
+     * درج یا به‌روزرسانی ایمن نشست مرور بدون استفاده از INSERT OR REPLACE
+     * تا هرگز کلید خارجی ON DELETE CASCADE روی review_history و review_session_items فعال نشود.
+     */
+    suspend fun upsertSessionSafe(session: ReviewSessionEntity) {
+        if (insertSessionIgnore(session) == -1L) {
+            updateSession(session)
+        }
+    }
+
+    suspend fun upsertSessionsSafe(sessions: List<ReviewSessionEntity>) {
+        if (sessions.isEmpty()) return
+        val results = insertSessionsIgnore(sessions)
+        val toUpdate = sessions.filterIndexed { index, _ -> results.getOrNull(index) == -1L }
+        if (toUpdate.isNotEmpty()) {
+            updateSessions(toUpdate)
+        }
+    }
 
     @Query("SELECT * FROM review_sessions WHERE id = :id LIMIT 1")
     suspend fun getSessionById(id: String): ReviewSessionEntity?
@@ -59,6 +87,9 @@ interface ReviewSessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistoryItem(item: ReviewHistoryEntity)
+
+    @Query("SELECT * FROM review_history WHERE id = :id LIMIT 1")
+    suspend fun getHistoryById(id: String): ReviewHistoryEntity?
 
     @Query("SELECT * FROM review_history WHERE sessionId = :sessionId ORDER BY reviewedAt ASC")
     suspend fun getHistoryForSession(sessionId: String): List<ReviewHistoryEntity>

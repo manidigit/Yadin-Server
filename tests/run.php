@@ -486,7 +486,7 @@ test('Multi-device personal sync: NORMAL/REVERSE independence, idempotency, appe
     $sessionId = Uuid::v4();
     $sessionItemId = Uuid::v4();
     $historyId = Uuid::v4();
-    $attemptId = Uuid::v4();
+    $attemptId = "{$sessionId}_{$globalCid}_NORMAL_0";
     $opLsNormal = Uuid::v4();
     $opHistory = Uuid::v4();
 

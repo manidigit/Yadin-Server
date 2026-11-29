@@ -21,4 +21,23 @@ final class Uuid
         }
         return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) === 1;
     }
+
+    /**
+     * Converts any non-empty deterministic client key (such as Android's composite
+     * "${sessionId}_${conceptId}_${direction}_${index}" reviewAttemptId) into a valid
+     * 36-character lowercase UUID (v5 format) if it is not already a UUID.
+     */
+    public static function fromDeterministicString(string $value): string
+    {
+        $trimmed = trim($value);
+        if (self::isValid($trimmed)) {
+            return strtolower($trimmed);
+        }
+        $hash = sha1('yadin:deterministic:' . $trimmed, true);
+        $bytes = substr($hash, 0, 16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x50);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
 }

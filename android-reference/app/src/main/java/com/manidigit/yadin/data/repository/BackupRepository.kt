@@ -1522,8 +1522,8 @@ class BackupRepository(
                 finalLearningStatesToInsert.chunked(500).forEach { learningDao.insertLearningStates(it) }
                 finalDifficultyStatesToInsert.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
 
-                // درج تاریخچه و جلسات مرور
-                finalSessionsToInsert.chunked(500).forEach { reviewSessionDao.insertSessions(it) }
+                // درج تاریخچه و جلسات مرور (با Upsert ایمن بدون فعال کردن CASCADE)
+                finalSessionsToInsert.chunked(500).forEach { reviewSessionDao.upsertSessionsSafe(it) }
                 finalSessionItemsToInsert.chunked(500).forEach { reviewSessionDao.insertSessionItems(it) }
                 finalHistoryToInsert.chunked(500).forEach { reviewSessionDao.insertHistoryItems(it) }
 

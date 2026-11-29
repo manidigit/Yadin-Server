@@ -828,9 +828,10 @@ final class SyncService
         }
 
         $pubId = Validator::requiredUuid($entityId, 'entityId');
-        $attemptId = isset($payload['reviewAttemptId']) && is_string($payload['reviewAttemptId']) && trim($payload['reviewAttemptId']) !== ''
-            ? Validator::requiredUuid($payload['reviewAttemptId'], 'payload.reviewAttemptId')
+        $rawAttemptId = isset($payload['reviewAttemptId']) && is_string($payload['reviewAttemptId']) && trim($payload['reviewAttemptId']) !== ''
+            ? Validator::requiredString($payload, 'reviewAttemptId', 1, 191)
             : $pubId;
+        $attemptId = Uuid::fromDeterministicString($rawAttemptId);
 
         // Deduplicate strictly by (user_id, review_attempt_id) or (user_id, public_id)
         $dupStmt = $this->pdo->prepare(
@@ -845,7 +846,7 @@ final class SyncService
                 'operationId' => $opId,
                 'entityType' => 'review_history',
                 'entityId' => $pubId,
-                'reviewAttemptId' => $attemptId,
+                'reviewAttemptId' => $rawAttemptId,
                 'status' => 'duplicate',
                 'version' => 1,
             ];
@@ -853,13 +854,6 @@ final class SyncService
 
         $sessionPubId = Validator::requiredUuid((string) ($payload['sessionId'] ?? ''), 'payload.sessionId');
         $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
-
-        $sessionStmt = $this->pdo->prepare('SELECT id FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
-        $sessionStmt->execute(['uid' => $userId, 'pub' => $sessionPubId]);
-        $sessionInternalId = $sessionStmt->fetchColumn();
-        if ($sessionInternalId === false) {
-            return $this->rejected($idx, $opId, 'review_history', $pubId, 'SESSION_NOT_FOUND', 'Referenced review session not found for this user.');
-        }
 
         $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
         if ($conceptInternalId === null) {
@@ -882,6 +876,46 @@ final class SyncService
         $quizLevel = isset($payload['quizLevel']) && $payload['quizLevel'] !== null && $payload['quizLevel'] !== ''
             ? Validator::requiredEnum($payload, 'quizLevel', self::ALLOWED_QUIZ_LEVELS)
             : null;
+
+        $sessionStmt = $this->pdo->prepare('SELECT id FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
+        $sessionStmt->execute(['uid' => $userId, 'pub' => $sessionPubId]);
+        $sessionInternalId = $sessionStmt->fetchColumn();
+        if ($sessionInternalId === false) {
+            // Auto-create placeholder parent session if history arrived before session
+            $this->pdo->prepare(
+                'INSERT INTO user_review_sessions
+                    (public_id, user_id, started_at, ended_at, review_type, mode, direction, quiz_level,
+                     status, current_position, total_items, version, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :sat, :eat, :rtype, :mode, :dir, :qlevel, :status, 1, 1, 1, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $sessionPubId,
+                'uid' => $userId,
+                'sat' => $reviewedAt,
+                'eat' => $reviewedAt,
+                'rtype' => $reviewType,
+                'mode' => $mode,
+                'dir' => $direction,
+                'qlevel' => $quizLevel,
+                'status' => 'COMPLETED',
+                'now' => $now,
+                'now2' => $now,
+            ]);
+            $sessionInternalId = (int) $this->pdo->lastInsertId();
+            $this->appendChangeLog($userId, 'review_session', $sessionPubId, 'upsert', [
+                'id' => $sessionPubId,
+                'startedAt' => $reviewedAt,
+                'endedAt' => $reviewedAt,
+                'reviewType' => $reviewType,
+                'mode' => $mode,
+                'direction' => $direction,
+                'quizLevel' => $quizLevel,
+                'status' => 'COMPLETED',
+                'currentPosition' => 1,
+                'totalItems' => 1,
+                'version' => 1,
+            ], 1, $now);
+        }
 
         $optionsJson = null;
         if (isset($payload['optionsJson'])) {
@@ -929,7 +963,7 @@ final class SyncService
         $record = [
             'id' => $pubId,
             'sessionId' => $sessionPubId,
-            'reviewAttemptId' => $attemptId,
+            'reviewAttemptId' => $rawAttemptId,
             'conceptId' => $conceptPubId,
             'direction' => $direction,
             'reviewedAt' => $reviewedAt,

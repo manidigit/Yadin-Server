@@ -282,6 +282,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 reviewRepo.abandonOrphanActiveSessions()
+                cloudSyncManager.cleanUpOutboxQueue()
+                val recoveredFromBackup = seedImporter.recoverMissingHistoryFromLocalBackupsIfNeeded()
+                if (recoveredFromBackup > 0) {
+                    cloudSyncManager.cleanUpOutboxQueue()
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -291,7 +296,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statisticsVm.refreshStatistics()
             settingsVm.refreshInstalledSeedInfo()
             loadRecentWords()
-            cloudSyncManager.cleanUpOutboxQueue()
             triggerSilentCloudSync()
             viewModelScope.launch {
                 settingsVm.appLanguageDirection.collect { dir ->
