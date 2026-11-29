@@ -12,6 +12,7 @@ import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.dao.SettingsDao
+import com.manidigit.yadin.data.local.dao.SyncDao
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
@@ -23,6 +24,8 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.local.entity.SyncMetadataEntity
+import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
 
 @Database(
     entities = [
@@ -36,9 +39,11 @@ import com.manidigit.yadin.data.local.entity.SettingEntity
         ReviewSessionItemEntity::class,
         ReviewHistoryEntity::class,
         SettingEntity::class,
-        AchievementEntity::class
+        AchievementEntity::class,
+        SyncOutboxEntity::class,
+        SyncMetadataEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -49,6 +54,7 @@ abstract class YadinDatabase : RoomDatabase() {
     abstract fun reviewSessionDao(): ReviewSessionDao
     abstract fun settingsDao(): SettingsDao
     abstract fun achievementDao(): AchievementDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         @Volatile
@@ -394,6 +400,49 @@ abstract class YadinDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * مهاجرت کاملاً غیرمخرب از نسخه ۱۱ به ۱۲:
+         * صرفاً دو جدول کمکی همگام‌سازی ابری (`sync_outbox` و `sync_metadata`) را اضافه می‌کند
+         * و کوچک‌ترین تغییری در جداول واژگان، پیشرفت یادگیری، تاریخچه مرور و تنظیمات کاربر ایجاد نمی‌کند.
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_outbox` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `operationId` TEXT NOT NULL,
+                        `entityType` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `operation` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `lastError` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_outbox_operationId` ON `sync_outbox` (`operationId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sync_outbox_entityType_entityId` ON `sync_outbox` (`entityType`, `entityId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sync_outbox_createdAt` ON `sync_outbox` (`createdAt`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_metadata` (
+                        `key` TEXT NOT NULL,
+                        `value` TEXT NOT NULL,
+                        PRIMARY KEY(`key`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -416,7 +465,8 @@ abstract class YadinDatabase : RoomDatabase() {
                         MIGRATION_9_10,
                         MIGRATION_8_11,
                         MIGRATION_9_11,
-                        MIGRATION_10_11
+                        MIGRATION_10_11,
+                        MIGRATION_11_12
                     )
                     .fallbackToDestructiveMigration()
                     .fallbackToDestructiveMigrationOnDowngrade()

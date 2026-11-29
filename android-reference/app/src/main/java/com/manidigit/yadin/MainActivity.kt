@@ -643,6 +643,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             val installedSeedVersion by viewModel.installedSeedVersion.collectAsStateWithLifecycle()
             val installedSeedRevision by viewModel.installedSeedRevision.collectAsStateWithLifecycle()
             val seedUpdateState by viewModel.seedUpdateState.collectAsStateWithLifecycle()
+            val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
+            val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
+            val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
+            val lastSyncedAt by viewModel.lastSyncedAt.collectAsStateWithLifecycle()
             SettingsScreen(
                 currentThemeId = themeId,
                 isDark = isDark,
@@ -661,6 +665,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 installedSeedVersion = installedSeedVersion,
                 installedSeedRevision = installedSeedRevision,
                 seedUpdateState = seedUpdateState,
+                cloudAccount = cloudAccount,
+                cloudSyncState = cloudSyncState,
+                pendingSyncCount = pendingSyncCount,
+                lastSyncedAt = lastSyncedAt,
                 onSelectTheme = { viewModel.setTheme(it) },
                 onToggleDarkMode = { viewModel.setDarkMode(it) },
                 onSetDifficultyThreshold = { viewModel.setDifficultyThreshold(it) },
@@ -679,6 +687,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 onCheckSeedUpdate = { viewModel.checkForSeedUpdate() },
                 onApplySeedUpdate = { viewModel.applyAvailableSeedUpdate() },
                 onDismissSeedUpdate = { viewModel.dismissSeedUpdateState() },
+                onLoginToCloud = { id, pass -> viewModel.loginToCloud(id, pass) },
+                onSyncCloudNow = { viewModel.syncCloudNow() },
+                onLogoutFromCloud = { viewModel.logoutFromCloud() },
+                onDismissCloudSyncState = { viewModel.dismissCloudSyncState() },
                 onOpenBackup = { viewModel.navigateTo(Screen.Backup) },
                 onOpenHelp = { viewModel.navigateTo(Screen.Help) },
                 onOpenAbout = { viewModel.navigateTo(Screen.About) },

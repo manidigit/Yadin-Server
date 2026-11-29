@@ -1,10 +1,11 @@
 # Yadin Server & Web App
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend and zero-build RTL Web App for the **Yadin** language-learning platform, designed for full compatibility with the existing offline-first Android app (`android-reference/`, Room v11, 13,342-concept canonical vocabulary seed) and cPanel shared hosting over explicit FTPS.
+Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.0, Room v12, 13,342-concept canonical vocabulary seed) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
 ## Architecture Overview
 
 - **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB caching with `userId`-scoped isolation, and exact algorithm parity with Android
+- **Android App (`android-reference/`, v2.5.0 / Room v12):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Statistics, local Backup/Restore) with non-destructive Room migration (`MIGRATION_11_12`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
 - **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
 - **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `004`)
 - **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
@@ -28,7 +29,8 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend and zero-build RTL Web App for the **Y
 - `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
 - `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist
 - `docs/WEB_APP.md` — Web App architecture, algorithm parity, IndexedDB isolation, keyboard shortcuts, and security controls
-- `android-reference/` — Read-only reference snapshot of the Android client and canonical seed (`android-reference/seed/`)
+- `android-reference/` — Unified offline-first Android client (Kotlin/Compose, Room v12, Cloud Sync, incremental vocabulary updates, canonical seed `android-reference/seed/`)
+- `.github/workflows/android.yml` — Automated Android JVM unit tests and canonical keystore-signed APK build (`ANDROID_DEBUG_KEYSTORE_BASE64`)
 
 ## Environment Variables
 
@@ -52,6 +54,9 @@ php tests/run.php
 # JavaScript syntax check & Android-to-Web domain algorithm parity tests
 find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
 node --test tests/domain-algorithms.test.mjs
+
+# Android JVM unit tests (Room v12 sync codecs, payload builders, SRS algorithms, seed updates)
+gradle -p android-reference :app:testDebugUnitTest --no-daemon
 ```
 
 ## Documentation & Operations

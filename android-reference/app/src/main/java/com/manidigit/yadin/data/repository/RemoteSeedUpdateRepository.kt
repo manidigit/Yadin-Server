@@ -1,7 +1,15 @@
 package com.manidigit.yadin.data.repository
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.local.database.YadinDatabase
+import com.manidigit.yadin.data.local.entity.CategoryEntity
+import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.remote.CloudApiClient
+import com.manidigit.yadin.data.remote.CloudAuthStore
+import com.manidigit.yadin.data.remote.ServerVocabManifest
+import com.manidigit.yadin.data.sync.CloudSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -16,7 +24,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 /**
- * مشخصات نسخه آنلاین بانک واژگان (فایل seed_manifest.json در مخزن گیت‌هاب).
+ * مشخصات نسخه آنلاین بانک واژگان (سرور رسمی یادین یا مانیفست استاتیک).
  */
 data class RemoteSeedManifest(
     val schemaVersion: Int,
@@ -29,7 +37,8 @@ data class RemoteSeedManifest(
     val compressed: Boolean,
     val downloadUrl: String,
     val changelogFa: String,
-    val changelogEn: String
+    val changelogEn: String,
+    val isServerIncremental: Boolean = false
 )
 
 /**
@@ -133,6 +142,31 @@ object SeedManifestParser {
             downloadUrl = downloadUrl,
             changelogFa = changelogFa,
             changelogEn = changelogEn
+        )
+    }
+
+    /**
+     * تبدیل مانیفست زنده سرور یادین (`GET /api/v1/vocabulary/manifest`) به مدل واحد [RemoteSeedManifest]
+     * جهت دریافت افزایشی تغییرات واژگان بدون دانلود کل فایل حجیم.
+     */
+    fun fromServerManifest(
+        server: ServerVocabManifest,
+        apiBaseUrl: String = CloudAuthStore.DEFAULT_API_BASE_URL
+    ): RemoteSeedManifest {
+        val safeBase = apiBaseUrl.trim().trimEnd('/')
+        return RemoteSeedManifest(
+            schemaVersion = server.schemaVersion,
+            seedRevision = server.seedRevision,
+            seedVersion = server.seedVersion.ifBlank { "rev_${server.seedRevision}" },
+            conceptCount = server.conceptCount,
+            updatedAt = server.publishedAt,
+            sizeBytes = server.sizeBytes,
+            sha256 = server.sha256.orEmpty(),
+            compressed = false,
+            downloadUrl = "$safeBase/vocabulary/changes",
+            changelogFa = server.changelogFa,
+            changelogEn = server.changelogEn,
+            isServerIncremental = true
         )
     }
 
@@ -288,39 +322,50 @@ object SeedManifestParser {
 }
 
 /**
- * مخزن دریافت و اعمال به‌روزرسانی آنلاین بانک واژگان از گیت‌هاب (GitHub Raw Static Hosting).
+ * مخزن دریافت و اعمال به‌روزرسانی آنلاین بانک واژگان از سرور رسمی یادین (`api/v1/vocabulary`)
+ * با پشتیبانی کامل از دریافت افزایشی (Incremental Delta) بدون نیاز به دانلود مجدد کل بانک واژگان.
  *
  * اصول طراحی:
- * - هسته یادگیری کاملاً آفلاین باقی می‌ماند و این مخزن صرفاً به درخواست صریح کاربر فراخوانی می‌شود.
- * - پیش از اعمال هر تغییری در دیتابیس، فایل دانلودشده با SHA-256 بررسی و یک پشتیبان ایمنی (Safety Backup) ایجاد می‌شود.
- * - همگام‌سازی واژگان از طریق [SeedImporter.importSeedFromStream] بدون کوچک‌ترین آسیبی به پیشرفت مطالعه و شمارنده‌های کاربر انجام می‌شود.
+ * - هسته یادگیری کاملاً آفلاین باقی می‌ماند و این مخزن بدون نیاز به ورود به حساب کاربری هم کار می‌کند.
+ * - پیش از اعمال هر تغییری در دیتابیس، یک پشتیبان ایمنی خودکار (Safety Backup) ایجاد می‌شود.
+ * - تمام وضعیت‌های یادگیری، سختی، تاریخچه مرور و واژگان شخصی کاربر کاملاً دست‌نخورده باقی می‌مانند.
  */
 class RemoteSeedUpdateRepository(
     private val context: Context,
     private val seedImporter: SeedImporter,
     private val backupRepository: BackupRepository,
-    private val manifestUrl: String = DEFAULT_MANIFEST_URL
+    private val manifestUrl: String = DEFAULT_MANIFEST_URL,
+    private val cloudApiClient: CloudApiClient? = null,
+    private val database: YadinDatabase? = null,
+    private val cloudSyncManager: CloudSyncManager? = null
 ) {
 
     companion object {
         const val DEFAULT_MANIFEST_URL =
-            "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/seed_manifest.json"
+            "https://yadin.manico.es/yadin/api/v1/vocabulary/manifest"
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 45_000
         private const val MAX_REDIRECTS = 5
         private const val MAX_MANIFEST_BYTES = 256 * 1024
         private const val MAX_SEED_FILE_BYTES = 50L * 1024L * 1024L
+        private const val DELTA_PAGE_LIMIT = 500
+        private const val MAX_DELTA_PAGES = 100
     }
 
     /**
-     * بررسی وجود نسخه جدیدتر بانک واژگان در مخزن گیت‌هاب.
+     * بررسی وجود نسخه جدیدتر بانک واژگان در سرور رسمی یادین.
      * در صورت وجود نسخه جدیدتر، شیء [RemoteSeedManifest] و در غیر این صورت `null` برمی‌گرداند.
      */
     suspend fun checkForUpdate(localRevision: Int): Result<RemoteSeedManifest?> =
         withContext(Dispatchers.IO) {
             try {
-                val manifestText = fetchTextHttps(manifestUrl)
-                val manifest = SeedManifestParser.parse(manifestText)
+                val manifest = if (cloudApiClient != null) {
+                    val serverManifest = cloudApiClient.fetchVocabularyManifest()
+                    SeedManifestParser.fromServerManifest(serverManifest)
+                } else {
+                    val manifestText = fetchTextHttps(manifestUrl)
+                    SeedManifestParser.parse(manifestText)
+                }
                 if (SeedManifestParser.isRemoteNewer(manifest.seedRevision, localRevision)) {
                     Result.success(manifest)
                 } else {
@@ -332,14 +377,24 @@ class RemoteSeedUpdateRepository(
         }
 
     /**
-     * دانلود فایل فشرده بانک واژگان، اعتبارسنجی SHA-256، تهیه پشتیبان ایمنی خودکار
-     * و همگام‌سازی بدون تخریب با دیتابیس محلی.
+     * دریافت تغییرات جدید واژگان از سرور یادین (به‌صورت افزایشی) یا فایل فشرده،
+     * تهیه پشتیبان ایمنی خودکار و اعمال بدون تخریب در دیتابیس محلی.
      */
     suspend fun downloadAndApplyUpdate(
         manifest: RemoteSeedManifest,
         onDownloading: (Float, String) -> Unit,
-        onApplying: (Float, String) -> Unit
+        onApplying: (Float, String) -> Unit,
+        localRevision: Int? = null
     ): Result<Int> = withContext(Dispatchers.IO) {
+        if (manifest.isServerIncremental && cloudApiClient != null && database != null && cloudSyncManager != null) {
+            return@withContext applyIncrementalServerDelta(
+                manifest = manifest,
+                localRevision = localRevision,
+                onDownloading = onDownloading,
+                onApplying = onApplying
+            )
+        }
+
         if (!SeedManifestParser.isAllowedHttpsUrl(manifest.downloadUrl)) {
             return@withContext Result.failure(IllegalArgumentException("Only HTTPS URLs are allowed"))
         }
@@ -395,6 +450,111 @@ class RemoteSeedUpdateRepository(
             if (tempFile.exists()) {
                 tempFile.delete()
             }
+        }
+    }
+
+    private suspend fun applyIncrementalServerDelta(
+        manifest: RemoteSeedManifest,
+        localRevision: Int?,
+        onDownloading: (Float, String) -> Unit,
+        onApplying: (Float, String) -> Unit
+    ): Result<Int> {
+        val api = cloudApiClient ?: return Result.failure(IllegalStateException("CloudApiClient is not configured"))
+        val db = database ?: return Result.failure(IllegalStateException("Database is not configured"))
+        val syncMgr = cloudSyncManager ?: return Result.failure(IllegalStateException("CloudSyncManager is not configured"))
+
+        return try {
+            val effectiveSince = localRevision ?: seedImporter.getInstalledSeedInfo().second
+
+            onDownloading(0.10f, context.getString(R.string.seed_update_downloading))
+            val remoteCategories = api.fetchVocabularyCategories()
+
+            val allChanges = mutableListOf<com.manidigit.yadin.data.remote.ServerVocabChange>()
+            var cursor: String? = null
+            var latestRevision = manifest.seedRevision
+
+            for (page in 0 until MAX_DELTA_PAGES) {
+                val resp = api.fetchVocabularyChanges(
+                    sinceRevision = effectiveSince,
+                    cursor = cursor,
+                    limit = DELTA_PAGE_LIMIT
+                )
+                if (resp.latestRevision > latestRevision) {
+                    latestRevision = resp.latestRevision
+                }
+                allChanges.addAll(resp.changes)
+                val dlProgress = (0.20f + ((page + 1).toFloat() / 10f).coerceAtMost(0.75f)).coerceAtMost(0.95f)
+                onDownloading(dlProgress, context.getString(R.string.seed_update_downloading))
+                if (!resp.hasMore || resp.nextCursor.isNullOrBlank()) {
+                    break
+                }
+                cursor = resp.nextCursor
+            }
+            onDownloading(1.0f, context.getString(R.string.seed_update_downloading))
+
+            onApplying(0.08f, context.getString(R.string.seed_update_creating_backup))
+            try {
+                backupRepository.createSafetyBackup()
+            } catch (_: Exception) {
+                // خطای غیربحرانی در ساخت بکاپ ایمنی نباید مانع همگام‌سازی سالم شود
+            }
+
+            onApplying(0.20f, context.getString(R.string.seed_update_applying))
+            val conceptDao = db.conceptDao()
+            val settingsDao = db.settingsDao()
+
+            // ۱. همگام‌سازی دسته‌بندی‌های سراسری بدون حذف دسته‌های شخصی کاربر
+            if (remoteCategories.isNotEmpty()) {
+                db.withTransaction {
+                    val existingCats = conceptDao.getAllCategories().associateBy { it.id }
+                    for (cat in remoteCategories) {
+                        val existing = existingCats[cat.id]
+                        if (existing == null) {
+                            conceptDao.insertCategory(
+                                CategoryEntity(
+                                    id = cat.id,
+                                    name = cat.name,
+                                    sortOrder = cat.sortOrder,
+                                    isDefault = cat.isDefault
+                                )
+                            )
+                        } else if (existing.name != cat.name) {
+                            conceptDao.updateCategoryName(cat.id, cat.name)
+                        }
+                    }
+                }
+            }
+
+            // ۲. اعمال تغییرات واژگان در دسته‌های اتمیک بدون دست زدن به پیشرفت کاربر
+            if (allChanges.isNotEmpty()) {
+                val chunks = allChanges.chunked(200)
+                chunks.forEachIndexed { idx, chunk ->
+                    db.withTransaction {
+                        for (change in chunk) {
+                            if (change.operation.equals("delete", ignoreCase = true)) {
+                                conceptDao.softDeleteConcept(change.conceptId)
+                            } else if (change.concept != null) {
+                                syncMgr.upsertServerConceptInTransaction(change.concept)
+                            }
+                        }
+                    }
+                    val progress = 0.25f + (0.70f * (idx + 1).toFloat() / chunks.size.toFloat())
+                    onApplying(progress.coerceIn(0.25f, 0.95f), context.getString(R.string.seed_update_applying))
+                }
+            }
+
+            // ۳. ثبت نسخه و شماره بازبینی جدید در تنظیمات محلی دستگاه
+            db.withTransaction {
+                settingsDao.setSetting(SettingEntity(SeedImporter.SETTING_SEED_IMPORTED, "true"))
+                settingsDao.setSetting(SettingEntity(SeedImporter.SETTING_SEED_VERSION, manifest.seedVersion))
+                settingsDao.setSetting(SettingEntity(SeedImporter.SETTING_SEED_REVISION, latestRevision.toString()))
+            }
+
+            onApplying(1.0f, context.getString(R.string.seed_update_applying))
+            val totalActive = conceptDao.getActiveConceptCount()
+            Result.success(if (totalActive > 0) totalActive else manifest.conceptCount)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

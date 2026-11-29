@@ -78,7 +78,8 @@ class ReviewRepository(
     private val reviewSessionDao: ReviewSessionDao,
     private val achievementDao: AchievementDao,
     private val database: YadinDatabase? = null,
-    private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao? = database?.settingsDao()
+    private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao? = database?.settingsDao(),
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
 
     private suspend fun <T> runInTransaction(block: suspend () -> T): T {
@@ -228,6 +229,8 @@ class ReviewRepository(
 
         reviewSessionDao.insertSession(sessionEntity)
         reviewSessionDao.insertSessionItems(sessionItems)
+        syncOutboxRecorder?.recordReviewSession(sessionEntity)
+        syncOutboxRecorder?.recordReviewSessionItems(sessionItems)
 
         ReviewSession(
             id = sessionEntity.id,
@@ -963,6 +966,7 @@ class ReviewRepository(
                 fsrsState = finalFsrsState
             )
             learningDao.insertLearningState(updatedLearning)
+            syncOutboxRecorder?.recordLearningState(updatedLearning)
 
             val currentDiff = learningDao.getDifficultyState(conceptId, direction)
             val curDifficultyEnum = currentDiff?.current ?: VocabularyDifficulty.EASY
@@ -1005,6 +1009,7 @@ class ReviewRepository(
                 hasReachedVeryHard = diffResult.hasReachedVeryHard
             )
             learningDao.insertDifficultyState(updatedDiff)
+            syncOutboxRecorder?.recordDifficultyState(updatedDiff)
 
             // Record history
             val session = reviewSessionDao.getSessionById(sessionId)
@@ -1026,11 +1031,13 @@ class ReviewRepository(
                 correctIndex = correctIndex
             )
             reviewSessionDao.insertHistoryItem(historyItem)
+            syncOutboxRecorder?.recordReviewHistory(historyItem)
 
             // Update item state for this concept in the session
             val matchedItem = reviewSessionDao.getItemForSessionAndConcept(sessionId, conceptId)
             if (matchedItem != null) {
                 reviewSessionDao.updateItemState(matchedItem.id, SessionItemState.ANSWERED)
+                syncOutboxRecorder?.recordReviewSessionItem(matchedItem.copy(state = SessionItemState.ANSWERED))
             }
 
             // Fresh read of session inside transaction to avoid race condition and preserve status
@@ -1038,12 +1045,12 @@ class ReviewRepository(
             if (currentDbSession != null) {
                 val sessionItems = reviewSessionDao.getItemsForSession(sessionId)
                 val answeredCount = sessionItems.count { it.state == SessionItemState.ANSWERED }
-                reviewSessionDao.updateSession(
-                    currentDbSession.copy(
-                        currentPosition = answeredCount.coerceAtMost(currentDbSession.totalItems),
-                        status = if (currentDbSession.status == SessionStatus.COMPLETED) SessionStatus.COMPLETED else currentDbSession.status
-                    )
+                val updatedSession = currentDbSession.copy(
+                    currentPosition = answeredCount.coerceAtMost(currentDbSession.totalItems),
+                    status = if (currentDbSession.status == SessionStatus.COMPLETED) SessionStatus.COMPLETED else currentDbSession.status
                 )
+                reviewSessionDao.updateSession(updatedSession)
+                syncOutboxRecorder?.recordReviewSession(updatedSession)
             }
 
             SubmitResult(
@@ -1091,17 +1098,26 @@ class ReviewRepository(
                 val target = ach.threshold
                 val clampedProgress = currentValue.coerceAtMost(target)
                 val existing = existingMap[ach.name]
+                var changed = false
                 if (currentValue >= target) {
                     if (existing?.unlockedAt == null) {
                         achievementDao.unlock(ach.name)
+                        changed = true
                     }
                 } else {
                     if (existing == null || existing.unlockedAt != null) {
                         achievementDao.relock(ach.name)
+                        changed = true
                     }
                 }
                 if (existing == null || existing.progress != clampedProgress) {
                     achievementDao.updateProgress(ach.name, clampedProgress)
+                    changed = true
+                }
+                if (changed && syncOutboxRecorder != null) {
+                    achievementDao.getAchievement(ach.name)?.let { fresh ->
+                        syncOutboxRecorder.recordAchievement(fresh)
+                    }
                 }
             }
         }
@@ -1180,6 +1196,7 @@ class ReviewRepository(
                 totalItems = if (answeredCount > 0) answeredCount else s.totalItems
             )
             reviewSessionDao.updateSession(updated)
+            syncOutboxRecorder?.recordReviewSession(updated)
             updated
         } ?: return
 
@@ -1191,12 +1208,12 @@ class ReviewRepository(
         runInTransaction {
             val session = reviewSessionDao.getSessionById(sessionId) ?: return@runInTransaction
             if (session.status == SessionStatus.ACTIVE) {
-                reviewSessionDao.updateSession(
-                    session.copy(
-                        status = SessionStatus.ABANDONED,
-                        endedAt = session.endedAt ?: System.currentTimeMillis()
-                    )
+                val updated = session.copy(
+                    status = SessionStatus.ABANDONED,
+                    endedAt = session.endedAt ?: System.currentTimeMillis()
                 )
+                reviewSessionDao.updateSession(updated)
+                syncOutboxRecorder?.recordReviewSession(updated)
             }
         }
     }

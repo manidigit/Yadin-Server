@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.remote.CloudAccountSession
+import com.manidigit.yadin.data.remote.CloudSyncState
 import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedManifestParser
 import com.manidigit.yadin.data.repository.SeedUpdateState
@@ -84,6 +86,10 @@ fun SettingsScreen(
     installedSeedVersion: String = SeedImporter.CURRENT_SEED_VERSION,
     installedSeedRevision: Int = SeedImporter.CURRENT_BUNDLED_SEED_REVISION,
     seedUpdateState: SeedUpdateState = SeedUpdateState.Idle,
+    cloudAccount: CloudAccountSession? = null,
+    cloudSyncState: CloudSyncState = CloudSyncState.Idle,
+    pendingSyncCount: Int = 0,
+    lastSyncedAt: String? = null,
     onSelectTheme: (String) -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onSetDifficultyThreshold: (Int) -> Unit = {},
@@ -102,6 +108,10 @@ fun SettingsScreen(
     onCheckSeedUpdate: () -> Unit = {},
     onApplySeedUpdate: () -> Unit = {},
     onDismissSeedUpdate: () -> Unit = {},
+    onLoginToCloud: (identifier: String, password: String) -> Unit = { _, _ -> },
+    onSyncCloudNow: () -> Unit = {},
+    onLogoutFromCloud: () -> Unit = {},
+    onDismissCloudSyncState: () -> Unit = {},
     onOpenBackup: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -125,6 +135,18 @@ fun SettingsScreen(
         YadinScreenHeader(
             title = stringResource(R.string.settings_title),
             onBack = onBack
+        )
+
+        // Section: Cloud Account & Two-Way Sync (Offline-First)
+        CloudSyncSection(
+            cloudAccount = cloudAccount,
+            cloudSyncState = cloudSyncState,
+            pendingSyncCount = pendingSyncCount,
+            lastSyncedAt = lastSyncedAt,
+            onLogin = onLoginToCloud,
+            onSyncNow = onSyncCloudNow,
+            onLogout = onLogoutFromCloud,
+            onDismissSyncState = onDismissCloudSyncState
         )
 
         // Section: Appearance & Theme Hub
@@ -896,15 +918,26 @@ fun SettingsScreen(
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = stringResource(
+                        val summaryText = if (manifest.isServerIncremental && manifest.sizeBytes <= 0L) {
+                            stringResource(
+                                R.string.settings_seed_update_available_incremental_summary_fmt,
+                                manifest.seedVersion,
+                                manifest.seedRevision.formatDigits(),
+                                manifest.conceptCount.formatDigits(),
+                                manifest.updatedAt.ifBlank { "-" }
+                            )
+                        } else {
+                            stringResource(
                                 R.string.settings_seed_update_available_summary_fmt,
                                 manifest.seedVersion,
                                 manifest.seedRevision.formatDigits(),
                                 manifest.conceptCount.formatDigits(),
                                 SeedManifestParser.formatFileSizeMb(manifest.sizeBytes).formatDigits(),
                                 manifest.updatedAt.ifBlank { "-" }
-                            ),
+                            )
+                        }
+                        Text(
+                            text = summaryText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurface
                         )

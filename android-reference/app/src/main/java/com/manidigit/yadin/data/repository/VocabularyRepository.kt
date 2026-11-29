@@ -43,7 +43,8 @@ class VocabularyRepository(
     private val database: YadinDatabase,
     private val conceptDao: ConceptDao,
     private val learningDao: LearningDao,
-    private val reviewSessionDao: ReviewSessionDao
+    private val reviewSessionDao: ReviewSessionDao,
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
 
     fun getDueCountFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Int> {
@@ -599,6 +600,17 @@ class VocabularyRepository(
             learningDao.insertLearningStates(listOf(normalLearning, reverseLearning))
             learningDao.insertDifficultyStates(listOf(normalDiff, reverseDiff))
 
+            syncOutboxRecorder?.recordPersonalConceptUpsert(
+                concept = concept,
+                contents = contents,
+                categoryIds = allCatsToInsert,
+                defaultDifficulty = initialDifficulty.name
+            )
+            syncOutboxRecorder?.recordLearningState(normalLearning)
+            syncOutboxRecorder?.recordLearningState(reverseLearning)
+            syncOutboxRecorder?.recordDifficultyState(normalDiff)
+            syncOutboxRecorder?.recordDifficultyState(reverseDiff)
+
             Result.success(conceptId)
         }
     }
@@ -710,7 +722,19 @@ class VocabularyRepository(
                 conceptDao.deleteContents(toDelete)
             }
 
-            conceptDao.insertContents(listOf(updatedSource) + updatedTargets)
+            val finalContents = listOf(updatedSource) + updatedTargets
+            conceptDao.insertContents(finalContents)
+            val updatedConcept = existing.copy(
+                categoryId = effectivePrimaryCategory,
+                entryType = entryType ?: existing.entryType,
+                active = true,
+                updatedAt = now
+            )
+            syncOutboxRecorder?.recordPersonalConceptUpsert(
+                concept = updatedConcept,
+                contents = finalContents,
+                categoryIds = allCatsToInsert
+            )
             Result.success(Unit)
         }
     }
@@ -718,6 +742,7 @@ class VocabularyRepository(
     suspend fun deleteWord(conceptId: String) {
         database.withTransaction {
             conceptDao.softDeleteConcept(conceptId)
+            syncOutboxRecorder?.recordPersonalConceptDelete(conceptId)
         }
     }
 

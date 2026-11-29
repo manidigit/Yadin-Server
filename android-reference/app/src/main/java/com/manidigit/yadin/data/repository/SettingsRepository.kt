@@ -2,11 +2,20 @@ package com.manidigit.yadin.data.repository
 
 import com.manidigit.yadin.data.local.dao.SettingsDao
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.sync.SyncOutboxRecorder
 import com.manidigit.yadin.domain.model.CardDirection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class SettingsRepository(private val settingsDao: SettingsDao) {
+class SettingsRepository(
+    private val settingsDao: SettingsDao,
+    private val syncOutboxRecorder: SyncOutboxRecorder? = null
+) {
+
+    private suspend fun saveSetting(key: String, value: String) {
+        settingsDao.setSetting(SettingEntity(key, value))
+        syncOutboxRecorder?.recordSetting(key, value)
+    }
 
     val themeIdFlow: Flow<String> = settingsDao.getSettingFlow("themeId")
         .map { it ?: "gemini" }
@@ -66,68 +75,68 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
         .map { it?.toDoubleOrNull()?.coerceIn(0.75, 0.97) ?: 0.90 }
 
     suspend fun setThemeId(themeId: String) {
-        settingsDao.setSetting(SettingEntity("themeId", themeId.ifBlank { "gemini" }))
+        saveSetting("themeId", themeId.ifBlank { "gemini" })
     }
 
     suspend fun setDarkMode(isDark: Boolean) {
-        settingsDao.setSetting(SettingEntity("isDark", isDark.toString()))
+        saveSetting("isDark", isDark.toString())
     }
 
     suspend fun setUiLanguage(language: String) {
-        settingsDao.setSetting(SettingEntity("uiLanguage", language))
+        saveSetting("uiLanguage", language)
     }
 
     suspend fun setActivePair(pair: String) {
-        settingsDao.setSetting(SettingEntity("activePair", pair))
+        saveSetting("activePair", pair)
     }
 
     suspend fun setAppLanguageDirection(direction: CardDirection) {
-        settingsDao.setSetting(SettingEntity("appLanguageDirection", direction.name))
+        saveSetting("appLanguageDirection", direction.name)
         val pair = if (direction == CardDirection.NORMAL) "es-fa" else "fa-es"
-        settingsDao.setSetting(SettingEntity("activePair", pair))
+        saveSetting("activePair", pair)
     }
 
     suspend fun setDifficultyThreshold(threshold: Int) {
         val clamped = threshold.coerceIn(1, 5)
-        settingsDao.setSetting(SettingEntity("difficultyThreshold", clamped.toString()))
+        saveSetting("difficultyThreshold", clamped.toString())
     }
 
     suspend fun setShowCategoryInReview(show: Boolean) {
-        settingsDao.setSetting(SettingEntity("showCategoryInReview", show.toString()))
+        saveSetting("showCategoryInReview", show.toString())
     }
 
     suspend fun setTtsEnabled(enabled: Boolean) {
-        settingsDao.setSetting(SettingEntity("ttsEnabled", enabled.toString()))
+        saveSetting("ttsEnabled", enabled.toString())
     }
 
     suspend fun setTtsAutoPlay(autoPlay: Boolean) {
-        settingsDao.setSetting(SettingEntity("ttsAutoPlay", autoPlay.toString()))
+        saveSetting("ttsAutoPlay", autoPlay.toString())
     }
 
     suspend fun setTtsSpeechRate(rate: Float) {
         val clamped = rate.coerceIn(0.5f, 2.0f)
-        settingsDao.setSetting(SettingEntity("ttsSpeechRate", clamped.toString()))
+        saveSetting("ttsSpeechRate", clamped.toString())
     }
 
     suspend fun setQuizAutoAdvanceSeconds(seconds: Int) {
         val clamped = seconds.coerceIn(0, 10)
-        settingsDao.setSetting(SettingEntity("quizAutoAdvanceSeconds", clamped.toString()))
+        saveSetting("quizAutoAdvanceSeconds", clamped.toString())
     }
 
     suspend fun setDefaultQuizLevel(level: com.manidigit.yadin.domain.model.QuizLevel) {
-        settingsDao.setSetting(SettingEntity("defaultQuizLevel", level.name))
+        saveSetting("defaultQuizLevel", level.name)
     }
 
     suspend fun setDefaultReviewMode(mode: com.manidigit.yadin.domain.model.ReviewMode) {
-        settingsDao.setSetting(SettingEntity("defaultReviewMode", mode.name))
+        saveSetting("defaultReviewMode", mode.name)
     }
 
     suspend fun setReviewAlgorithm(algorithm: com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm) {
-        settingsDao.setSetting(SettingEntity("reviewAlgorithm", algorithm.name))
+        saveSetting("reviewAlgorithm", algorithm.name)
     }
 
     suspend fun setFsrsDesiredRetention(retention: Double) {
         val clamped = retention.coerceIn(0.75, 0.97)
-        settingsDao.setSetting(SettingEntity("fsrsDesiredRetention", String.format(java.util.Locale.US, "%.2f", clamped)))
+        saveSetting("fsrsDesiredRetention", String.format(java.util.Locale.US, "%.2f", clamped))
     }
 }

@@ -8,6 +8,11 @@ import com.manidigit.yadin.R
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.manidigit.yadin.data.remote.CloudAccountSession
+import com.manidigit.yadin.data.remote.CloudApiClient
+import com.manidigit.yadin.data.remote.CloudApiException
+import com.manidigit.yadin.data.remote.CloudAuthStore
+import com.manidigit.yadin.data.remote.CloudSyncState
 import com.manidigit.yadin.data.repository.BackupExportFormat
 import com.manidigit.yadin.data.repository.BackupOptions
 import com.manidigit.yadin.data.repository.BackupRepository
@@ -16,6 +21,7 @@ import com.manidigit.yadin.data.repository.RemoteSeedUpdateRepository
 import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedUpdateState
 import com.manidigit.yadin.data.repository.SettingsRepository
+import com.manidigit.yadin.data.sync.CloudSyncManager
 import com.manidigit.yadin.domain.model.CardDirection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +56,10 @@ class SettingsViewModel(
     val backupRepo: BackupRepository,
     private val externalScope: CoroutineScope? = null,
     private val seedImporter: SeedImporter? = null,
-    private val remoteSeedUpdateRepo: RemoteSeedUpdateRepository? = null
+    private val remoteSeedUpdateRepo: RemoteSeedUpdateRepository? = null,
+    private val cloudAuthStore: CloudAuthStore? = null,
+    private val cloudApiClient: CloudApiClient? = null,
+    private val cloudSyncManager: CloudSyncManager? = null
 ) : AndroidViewModel(application) {
 
     private val scope: CoroutineScope
@@ -139,6 +149,22 @@ class SettingsViewModel(
 
     private val _seedUpdateState = MutableStateFlow<SeedUpdateState>(SeedUpdateState.Idle)
     val seedUpdateState: StateFlow<SeedUpdateState> = _seedUpdateState.asStateFlow()
+
+    // --- وضعیت حساب کاربری و همگام‌سازی ابری ---
+    val cloudAccount: StateFlow<CloudAccountSession?> =
+        (cloudAuthStore?.sessionFlow ?: emptyFlow())
+            .stateIn(scope, SharingStarted.Eagerly, cloudAuthStore?.currentSession)
+
+    val pendingSyncCount: StateFlow<Int> =
+        (cloudSyncManager?.pendingOutboxCountFlow ?: emptyFlow())
+            .stateIn(scope, SharingStarted.Eagerly, 0)
+
+    val lastSyncedAt: StateFlow<String?> =
+        (cloudSyncManager?.lastSyncedAtFlow ?: emptyFlow())
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _cloudSyncState = MutableStateFlow<CloudSyncState>(CloudSyncState.Idle)
+    val cloudSyncState: StateFlow<CloudSyncState> = _cloudSyncState.asStateFlow()
 
     init {
         loadInternalBackups()
@@ -663,6 +689,7 @@ class SettingsViewModel(
             try {
                 val result = repo.downloadAndApplyUpdate(
                     manifest = manifest,
+                    localRevision = _installedSeedRevision.value,
                     onDownloading = { p, msg ->
                         _seedUpdateState.value = SeedUpdateState.Downloading(p, msg)
                     },
@@ -707,6 +734,142 @@ class SettingsViewModel(
                 error.message ?: context.getString(R.string.seed_update_err_checksum)
             else ->
                 context.getString(R.string.seed_update_err_network_fmt, error.message ?: "Unknown")
+        }
+    }
+
+    // ==========================================
+    // حساب کاربری و همگام‌سازی ابری دوطرفه
+    // ==========================================
+
+    fun loginToCloud(
+        identifier: String,
+        password: String,
+        onSyncDataChanged: (() -> Unit)? = null
+    ) {
+        val api = cloudApiClient ?: return
+        val syncManager = cloudSyncManager
+        val current = _cloudSyncState.value
+        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+
+        val context = getApplication<Application>()
+        scope.launch {
+            _cloudSyncState.value = CloudSyncState.Authenticating
+            try {
+                api.login(identifier, password)
+                if (syncManager != null) {
+                    _cloudSyncState.value = CloudSyncState.Syncing()
+                    val syncResult = syncManager.syncNow()
+                    syncResult.fold(
+                        onSuccess = { summary ->
+                            _cloudSyncState.value = CloudSyncState.Success(
+                                pushedCount = summary.pushedCount,
+                                pulledCount = summary.pulledCount,
+                                syncedAtIso = summary.syncedAtIso
+                            )
+                            onSyncDataChanged?.invoke()
+                        },
+                        onFailure = { err ->
+                            _cloudSyncState.value = CloudSyncState.Error(
+                                message = mapCloudSyncError(context, err),
+                                isAuthExpired = (err as? CloudApiException)?.httpStatus == 401
+                            )
+                        }
+                    )
+                } else {
+                    _cloudSyncState.value = CloudSyncState.Success(0, 0)
+                }
+            } catch (e: Exception) {
+                _cloudSyncState.value = CloudSyncState.Error(
+                    message = mapCloudSyncError(context, e),
+                    isAuthExpired = (e as? CloudApiException)?.httpStatus == 401
+                )
+            }
+        }
+    }
+
+    fun syncCloudNow(onSyncDataChanged: (() -> Unit)? = null) {
+        val syncManager = cloudSyncManager ?: return
+        if (cloudAuthStore?.currentSession == null) return
+        val current = _cloudSyncState.value
+        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+
+        val context = getApplication<Application>()
+        scope.launch {
+            _cloudSyncState.value = CloudSyncState.Syncing()
+            val result = syncManager.syncNow()
+            result.fold(
+                onSuccess = { summary ->
+                    _cloudSyncState.value = CloudSyncState.Success(
+                        pushedCount = summary.pushedCount,
+                        pulledCount = summary.pulledCount,
+                        syncedAtIso = summary.syncedAtIso
+                    )
+                    if (summary.pulledCount > 0) {
+                        onSyncDataChanged?.invoke()
+                    }
+                },
+                onFailure = { err ->
+                    _cloudSyncState.value = CloudSyncState.Error(
+                        message = mapCloudSyncError(context, err),
+                        isAuthExpired = (err as? CloudApiException)?.httpStatus == 401
+                    )
+                }
+            )
+        }
+    }
+
+    /**
+     * همگام‌سازی بی‌صدا در پس‌زمینه (بدون نمایش خطای آفلاین به کاربر).
+     */
+    fun syncCloudSilently(onSyncDataChanged: (() -> Unit)? = null) {
+        val syncManager = cloudSyncManager ?: return
+        if (cloudAuthStore?.currentSession == null) return
+        val current = _cloudSyncState.value
+        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+
+        scope.launch {
+            val result = syncManager.syncNow()
+            result.onSuccess { summary ->
+                if (summary.pulledCount > 0) {
+                    onSyncDataChanged?.invoke()
+                }
+            }
+        }
+    }
+
+    fun logoutFromCloud() {
+        val api = cloudApiClient ?: return
+        scope.launch {
+            api.logout()
+            _cloudSyncState.value = CloudSyncState.Idle
+        }
+    }
+
+    fun dismissCloudSyncState() {
+        val current = _cloudSyncState.value
+        if (current !is CloudSyncState.Authenticating && current !is CloudSyncState.Syncing) {
+            _cloudSyncState.value = CloudSyncState.Idle
+        }
+    }
+
+    private fun mapCloudSyncError(context: Context, error: Throwable): String {
+        return when (error) {
+            is UnknownHostException, is SocketTimeoutException ->
+                context.getString(R.string.cloud_sync_err_offline)
+            is CloudApiException -> when {
+                error.errorCode.equals("INVALID_CREDENTIALS", ignoreCase = true) ->
+                    context.getString(R.string.cloud_sync_err_invalid_credentials)
+                error.errorCode.equals("ACCOUNT_DISABLED", ignoreCase = true) ->
+                    context.getString(R.string.cloud_sync_err_account_disabled)
+                error.httpStatus == 401 ->
+                    context.getString(R.string.cloud_sync_err_session_expired)
+                error.httpStatus == 429 ->
+                    context.getString(R.string.cloud_sync_err_rate_limited)
+                else ->
+                    context.getString(R.string.cloud_sync_err_generic_fmt, error.message.ifBlank { error.errorCode })
+            }
+            else ->
+                context.getString(R.string.cloud_sync_err_generic_fmt, error.message ?: "Unknown")
         }
     }
 }

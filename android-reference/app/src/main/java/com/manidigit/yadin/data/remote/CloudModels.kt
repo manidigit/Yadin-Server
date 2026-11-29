@@ -1,0 +1,384 @@
+package com.manidigit.yadin.data.remote
+
+import com.manidigit.yadin.data.remote.SimpleJson.arr
+import com.manidigit.yadin.data.remote.SimpleJson.boolVal
+import com.manidigit.yadin.data.remote.SimpleJson.intOrNull
+import com.manidigit.yadin.data.remote.SimpleJson.intVal
+import com.manidigit.yadin.data.remote.SimpleJson.longOrNull
+import com.manidigit.yadin.data.remote.SimpleJson.longVal
+import com.manidigit.yadin.data.remote.SimpleJson.obj
+import com.manidigit.yadin.data.remote.SimpleJson.str
+
+data class CloudUser(
+    val id: String,
+    val username: String,
+    val email: String?,
+    val displayName: String,
+    val role: String,
+    val status: String
+)
+
+data class CloudAccountSession(
+    val user: CloudUser,
+    val accessToken: String,
+    val refreshToken: String,
+    val deviceUuid: String,
+    val baseUrl: String
+)
+
+sealed class CloudSyncState {
+    object Idle : CloudSyncState()
+    object Authenticating : CloudSyncState()
+    data class Syncing(val message: String = "") : CloudSyncState()
+    data class Success(
+        val pushedCount: Int = 0,
+        val pulledCount: Int = 0,
+        val syncedAtIso: String = ""
+    ) : CloudSyncState()
+    data class Error(val message: String, val isAuthExpired: Boolean = false) : CloudSyncState()
+}
+
+data class ServerVocabManifest(
+    val schemaVersion: Int,
+    val revisionNumber: Int,
+    val seedRevision: Int,
+    val seedVersion: String,
+    val bundledBaselineRevision: Int,
+    val conceptCount: Int,
+    val categoriesCount: Int,
+    val sha256: String?,
+    val sizeBytes: Long,
+    val changelogFa: String,
+    val changelogEn: String,
+    val publishedAt: String
+)
+
+data class ServerCategoryDto(
+    val id: String,
+    val slug: String,
+    val name: String,
+    val sortOrder: Int,
+    val isDefault: Boolean
+)
+
+data class ServerContentDto(
+    val id: String,
+    val languageCode: String,
+    val contentType: String,
+    val text: String,
+    val canonicalKey: String,
+    val note: String?,
+    val translationIndex: Int
+)
+
+data class ServerConceptDto(
+    val id: String,
+    val entryType: String,
+    val categoryId: String?,
+    val categoryIds: List<String>,
+    val defaultDifficulty: String,
+    val active: Boolean,
+    val version: Int,
+    val contents: List<ServerContentDto>,
+    val clientCreatedAt: Long?,
+    val clientUpdatedAt: Long?
+)
+
+data class ServerVocabChange(
+    val changeId: Long,
+    val revisionNumber: Int,
+    val conceptId: String,
+    val operation: String,
+    val concept: ServerConceptDto?
+)
+
+data class ServerVocabChangesResponse(
+    val sinceRevision: Int,
+    val latestRevision: Int,
+    val changes: List<ServerVocabChange>,
+    val nextCursor: String?,
+    val hasMore: Boolean
+)
+
+data class ServerPersonalVocabPage(
+    val items: List<ServerConceptDto>,
+    val nextCursor: String?,
+    val hasMore: Boolean
+)
+
+data class SyncPushOperationPayload(
+    val operationId: String,
+    val entityType: String,
+    val entityId: String,
+    val operation: String,
+    val baseVersion: Int?,
+    val payload: Map<String, Any?>
+)
+
+data class SyncPushResultItem(
+    val index: Int,
+    val operationId: String?,
+    val entityType: String?,
+    val entityId: String?,
+    val status: String,
+    val version: Int?,
+    val code: String?,
+    val message: String?,
+    val serverRecord: Map<String, Any?>?
+)
+
+data class SyncPushResponse(
+    val results: List<SyncPushResultItem>,
+    val latestCursor: Long,
+    val serverTime: String
+)
+
+data class SyncPullChange(
+    val seq: Long,
+    val entityType: String,
+    val entityId: String,
+    val operation: String,
+    val version: Int,
+    val payload: Map<String, Any?>?,
+    val createdAt: String
+)
+
+data class SyncPullResponse(
+    val changes: List<SyncPullChange>,
+    val nextCursor: Long,
+    val hasMore: Boolean,
+    val serverTime: String
+)
+
+data class ServerSettingEntry(
+    val key: String,
+    val value: Any?,
+    val version: Int
+)
+
+class CloudApiException(
+    val httpStatus: Int,
+    val errorCode: String,
+    override val message: String
+) : Exception(message)
+
+/**
+ * توابع خالص Kotlin برای پارس و تبدیل پاسخ‌های JSON سرور یادین (`api/v1`).
+ */
+object CloudJsonCodec {
+
+    fun parseUser(obj: Map<String, Any?>): CloudUser = CloudUser(
+        id = obj.str("id").orEmpty(),
+        username = obj.str("username").orEmpty(),
+        email = obj.str("email"),
+        displayName = obj.str("displayName").orEmpty().ifBlank { obj.str("username").orEmpty() },
+        role = obj.str("role").orEmpty().ifBlank { "user" },
+        status = obj.str("status").orEmpty().ifBlank { "active" }
+    )
+
+    fun parseManifest(jsonText: String): ServerVocabManifest {
+        val map = SimpleJson.parseObject(jsonText)
+        val revNum = map.intVal("revisionNumber", map.intVal("seedRevision", 0))
+        val seedRev = map.intVal("seedRevision", revNum)
+        val seedVer = map.str("seedVersion").orEmpty().ifBlank { "rev_$seedRev" }
+        return ServerVocabManifest(
+            schemaVersion = map.intVal("schemaVersion", 1),
+            revisionNumber = revNum,
+            seedRevision = seedRev,
+            seedVersion = seedVer,
+            bundledBaselineRevision = map.intVal("bundledBaselineRevision", 120),
+            conceptCount = map.intVal("conceptCount", 0),
+            categoriesCount = map.intVal("categoriesCount", 0),
+            sha256 = map.str("sha256")?.takeIf { it.isNotBlank() },
+            sizeBytes = map.longVal("sizeBytes", 0L),
+            changelogFa = map.str("changelogFa").orEmpty(),
+            changelogEn = map.str("changelogEn").orEmpty(),
+            publishedAt = map.str("publishedAt").orEmpty()
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseCategories(jsonText: String): List<ServerCategoryDto> {
+        val map = SimpleJson.parseObject(jsonText)
+        return map.arr("items").mapNotNull { raw ->
+            val item = raw as? Map<String, Any?> ?: return@mapNotNull null
+            val id = item.str("id")?.trim().orEmpty()
+            val name = item.str("name")?.trim().orEmpty()
+            if (id.isEmpty() || name.isEmpty()) return@mapNotNull null
+            ServerCategoryDto(
+                id = id,
+                slug = item.str("slug").orEmpty(),
+                name = name,
+                sortOrder = item.intVal("sortOrder", 0),
+                isDefault = item.boolVal("isDefault", false)
+            )
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseConcept(item: Map<String, Any?>): ServerConceptDto? {
+        val id = item.str("id")?.trim().orEmpty()
+        if (id.isEmpty()) return null
+        val contents = item.arr("contents").mapNotNull { rawCt ->
+            val ct = rawCt as? Map<String, Any?> ?: return@mapNotNull null
+            val ctId = ct.str("id")?.trim().orEmpty()
+            val lang = ct.str("languageCode")?.trim().orEmpty()
+            val text = ct.str("text").orEmpty()
+            if (ctId.isEmpty() || lang.isEmpty() || text.isBlank()) return@mapNotNull null
+            ServerContentDto(
+                id = ctId,
+                languageCode = lang,
+                contentType = ct.str("contentType").orEmpty().ifBlank { if (lang == "fa") "translation" else "term" },
+                text = text,
+                canonicalKey = ct.str("canonicalKey").orEmpty(),
+                note = ct.str("note")?.takeIf { it.isNotBlank() },
+                translationIndex = ct.intVal("translationIndex", 0)
+            )
+        }
+        val catIds = item.arr("categoryIds").mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+        return ServerConceptDto(
+            id = id,
+            entryType = item.str("entryType").orEmpty().ifBlank { "WORD" },
+            categoryId = item.str("categoryId")?.trim()?.takeIf { it.isNotEmpty() } ?: catIds.firstOrNull(),
+            categoryIds = catIds,
+            defaultDifficulty = item.str("defaultDifficulty").orEmpty().ifBlank { "EASY" },
+            active = item.boolVal("active", true),
+            version = item.intVal("version", 1),
+            contents = contents,
+            clientCreatedAt = item.longOrNull("clientCreatedAt"),
+            clientUpdatedAt = item.longOrNull("clientUpdatedAt")
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseVocabChanges(jsonText: String): ServerVocabChangesResponse {
+        val map = SimpleJson.parseObject(jsonText)
+        val changes = map.arr("changes").mapNotNull { raw ->
+            val obj = raw as? Map<String, Any?> ?: return@mapNotNull null
+            val conceptId = obj.str("conceptId")?.trim().orEmpty()
+            if (conceptId.isEmpty()) return@mapNotNull null
+            ServerVocabChange(
+                changeId = obj.longVal("changeId", 0L),
+                revisionNumber = obj.intVal("revisionNumber", 0),
+                conceptId = conceptId,
+                operation = obj.str("operation").orEmpty().ifBlank { "upsert" },
+                concept = obj.obj("concept")?.let { parseConcept(it) }
+            )
+        }
+        return ServerVocabChangesResponse(
+            sinceRevision = map.intVal("sinceRevision", 0),
+            latestRevision = map.intVal("latestRevision", 0),
+            changes = changes,
+            nextCursor = map.str("nextCursor")?.takeIf { it.isNotBlank() },
+            hasMore = map.boolVal("hasMore", false)
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parsePersonalVocabPage(jsonText: String): ServerPersonalVocabPage {
+        val map = SimpleJson.parseObject(jsonText)
+        val items = map.arr("items").mapNotNull { raw ->
+            (raw as? Map<String, Any?>)?.let { parseConcept(it) }
+        }
+        return ServerPersonalVocabPage(
+            items = items,
+            nextCursor = map.str("nextCursor")?.takeIf { it.isNotBlank() },
+            hasMore = map.boolVal("hasMore", false)
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseSyncPushResponse(jsonText: String): SyncPushResponse {
+        val map = SimpleJson.parseObject(jsonText)
+        val results = map.arr("results").mapIndexedNotNull { idx, raw ->
+            val obj = raw as? Map<String, Any?> ?: return@mapIndexedNotNull null
+            SyncPushResultItem(
+                index = obj.intVal("index", idx),
+                operationId = obj.str("operationId"),
+                entityType = obj.str("entityType"),
+                entityId = obj.str("entityId"),
+                status = obj.str("status").orEmpty().ifBlank { "rejected" },
+                version = obj.intOrNull("version") ?: obj.intOrNull("serverVersion"),
+                code = obj.str("code"),
+                message = obj.str("message"),
+                serverRecord = obj.obj("serverRecord")
+            )
+        }
+        val latestCursor = map.longVal("latestCursor", 0L)
+        return SyncPushResponse(
+            results = results,
+            latestCursor = latestCursor,
+            serverTime = map.str("serverTime").orEmpty()
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseSyncPullResponse(jsonText: String): SyncPullResponse {
+        val map = SimpleJson.parseObject(jsonText)
+        val changes = map.arr("changes").mapNotNull { raw ->
+            val obj = raw as? Map<String, Any?> ?: return@mapNotNull null
+            val entityType = obj.str("entityType").orEmpty()
+            val entityId = obj.str("entityId").orEmpty()
+            if (entityType.isEmpty() || entityId.isEmpty()) return@mapNotNull null
+            SyncPullChange(
+                seq = obj.longVal("seq", 0L),
+                entityType = entityType,
+                entityId = entityId,
+                operation = obj.str("operation").orEmpty().ifBlank { "upsert" },
+                version = obj.intVal("version", 1),
+                payload = obj.obj("payload"),
+                createdAt = obj.str("createdAt").orEmpty()
+            )
+        }
+        return SyncPullResponse(
+            changes = changes,
+            nextCursor = map.longVal("nextCursor", 0L),
+            hasMore = map.boolVal("hasMore", false),
+            serverTime = map.str("serverTime").orEmpty()
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseSettingsResponse(jsonText: String): List<ServerSettingEntry> {
+        val map = SimpleJson.parseObject(jsonText)
+        val settingsObj = map.obj("settings") ?: return emptyList()
+        return settingsObj.entries.mapNotNull { (key, rawVal) ->
+            val entry = rawVal as? Map<String, Any?>
+            if (entry != null && entry.containsKey("value")) {
+                ServerSettingEntry(
+                    key = key,
+                    value = entry["value"],
+                    version = entry.intVal("version", 1)
+                )
+            } else {
+                ServerSettingEntry(key = key, value = rawVal, version = 1)
+            }
+        }
+    }
+
+    fun serializePushRequest(operations: List<SyncPushOperationPayload>): String {
+        val opMaps = operations.map { op ->
+            linkedMapOf<String, Any?>(
+                "operationId" to op.operationId,
+                "entityType" to op.entityType,
+                "entityId" to op.entityId,
+                "operation" to op.operation,
+                "baseVersion" to op.baseVersion,
+                "payload" to op.payload
+            )
+        }
+        return SimpleJson.stringify(mapOf("operations" to opMaps))
+    }
+
+    fun extractApiError(httpStatus: Int, body: String): CloudApiException {
+        return try {
+            val map = SimpleJson.parseObject(body)
+            val errObj = map.obj("error")
+            val code = errObj?.str("code") ?: map.str("code") ?: "HTTP_$httpStatus"
+            val msg = errObj?.str("message") ?: map.str("message") ?: "Server error (HTTP $httpStatus)"
+            CloudApiException(httpStatus, code, msg)
+        } catch (_: Exception) {
+            CloudApiException(httpStatus, "HTTP_$httpStatus", "Server error (HTTP $httpStatus)")
+        }
+    }
+}

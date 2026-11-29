@@ -26,9 +26,10 @@ local.properties
 *.iml
 .shelf/
 
-# Keystore files (optional - debug keystore is tracked for CI via base64)
-# *.keystore
-# !debug.keystore
+# Keystore files (kept strictly in GitHub Secrets, never committed to git)
+*.keystore
+*.jks
+debug.keystore*
 
 # OS-specific files
 .DS_Store

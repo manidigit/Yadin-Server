@@ -169,3 +169,26 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 - Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `src/`, `vendor/`, `web/`, `.htaccess`-protected `storage/seed/` (canonical seed manifest + gzipped package), and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
 - Probes `/yadin/`, `/api/v1/health`, `/api/v1/ready`, and `/api/v1/admin/setup/status` post-deploy and fails if `/yadin/`, `/health`, or `/ready` do not return HTTP `200`.
 - Does **not** automatically alter the production database on push.
+
+---
+
+## 6. Android Client Offline-First Sync & CI Signing (`android-reference/`)
+
+The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline.
+
+### 6.1 In-Place APK Update Guarantee
+- `applicationId` (`com.manidigit.yadin`) is unchanged and `versionCode` increments monotonically (`121` → `122`).
+- Room upgrades non-destructively from **v11 → v12** via `MIGRATION_11_12`, adding only `sync_outbox` and `sync_metadata` without modifying existing tables or user data.
+- APK signing in `/.github/workflows/android.yml` uses the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
+
+### 6.2 Client Sync & Security Architecture
+- **Encrypted Token Storage (`CloudAuthStore`):** Access and refresh tokens are encrypted using an Android Keystore `AES/GCM/NoPadding` (256-bit) key before being written to private `SharedPreferences`.
+- **Single-Flight Token Refresh (`CloudApiClient`):** All requests require HTTPS; `POST /api/v1/auth/refresh` is serialized via a coroutine `Mutex` so parallel calls cannot trigger server-side refresh-token reuse revocation.
+- **Two-Way Offline-First Sync (`SyncOutboxRecorder` + `CloudSyncManager`):**
+  - Captures local changes into `sync_outbox` with referential push priority (`personal_concept` → `user_setting` → `review_session` → `review_session_item` → `review_history` → `learning_state` → `difficulty_state` → `achievement`).
+  - Snapshots pre-existing offline data on the first sign-in for an account so prior study history merges safely into the server.
+  - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull.
+  - Pulls incremental changes from `GET /api/v1/sync/pull?cursor=...` and applies them atomically inside Room transactions without re-enqueueing into the outbox.
+- **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**
+  - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits and tombstones while preserving all local learning progress.
+

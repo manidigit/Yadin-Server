@@ -1,13 +1,32 @@
-# Android Reference Snapshot
+# Yadin Android Client (Offline-First + Cloud Sync)
 
-This folder contains a read-only reference copy of the existing Android application source from `manidigit/Yadin`.
+This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**, Room **v12**) inside the `manidigit/Yadin-Server` monorepo.
 
-- Source snapshot tree: `93bdf96e325861b73619345a37e6db0df4341247`
-- Mirrored files retain their original relative paths beneath this folder.
-- Kotlin source, Room schema/entities/DAOs, repositories, algorithms, ViewModels, UI source, tests, text resources, Gradle configuration and product documentation are included.
-- This is not a second Android project to develop inside the backend repository. Use it to understand and preserve existing behavior while implementing the PHP API.
-- `app/build.gradle.kts` has the embedded signing-keystore value removed for security.
-- Binary UI assets (fonts/icons) are not mirrored because they are not required to implement the backend.
-- Canonical compressed vocabulary seed is stored at `seed/vocabulary_seed.json.gz`; its manifest is `seed/seed_manifest.json`. The seed-sync workflow obtains the exact compressed file from the public Android source and verifies its SHA-256.
+## Key Capabilities
 
-Start with `../ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS.md` and `../GEMINI_HANDOFF.md`.
+1. **100% Offline-First Core:** All study/review sessions (Leitner, SM-2, FSRS), Flashcards, Quiz, Library, Progress Statistics, Achievements, TTS, and local Backup/Restore operate directly on the on-device Room SQLite database without requiring internet connectivity.
+2. **Non-Destructive Upgrade (`Room v11 → v12`):** `MIGRATION_11_12` adds `sync_outbox` and `sync_metadata` without dropping or altering any existing user vocabulary, learning progress, review history, or settings. Combined with preserved `applicationId` (`com.manidigit.yadin`) and canonical APK signing, existing users install v2.5.0 directly over v2.4.0 without uninstalling or losing data.
+3. **Encrypted Cloud Auth (`CloudAuthStore` & `CloudApiClient`):**
+   - Connects strictly over HTTPS to `https://yadin.manico.es/yadin/api/v1`.
+   - Encrypts access & refresh tokens with an **Android Keystore AES-256-GCM** hardware-backed key before persisting to private `SharedPreferences`.
+   - Generates a persistent `deviceUuid` per installation and guards `POST /auth/refresh` behind a single-flight `Mutex` to prevent concurrent refresh-token reuse revocation.
+4. **Two-Way Personal & Learning Sync (`SyncOutboxRecorder` & `CloudSyncManager`):**
+   - Local mutations to settings, learning states (`NORMAL`/`REVERSE`, Leitner/SM-2/FSRS), difficulty states, review sessions/items, append-only `review_history` (`reviewAttemptId`), achievements, and personal vocabulary are recorded into `sync_outbox`.
+   - On first login on a device, existing offline progress is automatically snapshotted into the outbox so nothing studied offline is lost.
+   - Sync runs automatically in the background (silently ignoring offline errors) on app launch, session completion, and word save/delete, plus on demand from **Settings → حساب کاربری و همگام‌سازی ابری**.
+   - Device-local keys (`seedImported`, `seedVersion`, `seedRevision`) are excluded from cloud sync.
+5. **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**
+   - Checks `GET /api/v1/vocabulary/manifest` and applies only changed concepts/tombstones via `GET /api/v1/vocabulary/categories` and `GET /api/v1/vocabulary/changes?sinceRevision=...` (works without signing in, creates an automatic safety backup first, and preserves all learning progress).
+   - Preserves backwards-compatible static manifest/gzip parsing for legacy fallback and tests.
+
+## Building & Signing (CI/CD)
+
+- Root workflow: `/.github/workflows/android.yml`
+- Runs `./gradlew testDebugUnitTest` and builds `android-reference/app/build/outputs/apk/debug/app-debug.apk`.
+- **Canonical Keystore Security:** No keystore binary or Base64 secret is committed to Git (`*.keystore` and `debug.keystore*` are gitignored; `canonicalKeystoreBase64` in `app/build.gradle.kts` remains empty). CI decodes the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret and verifies it with `keytool` before assembling the APK, failing fast if missing or invalid so a signature-mismatched APK can never be produced.
+
+## Local Unit Testing
+
+```bash
+gradle -p android-reference :app:testDebugUnitTest --no-daemon
+```

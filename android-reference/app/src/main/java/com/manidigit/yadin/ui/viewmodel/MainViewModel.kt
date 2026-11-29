@@ -10,6 +10,10 @@ import androidx.lifecycle.viewModelScope
 import com.manidigit.yadin.data.local.dao.DayCountRaw
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.AchievementEntity
+import com.manidigit.yadin.data.remote.CloudAccountSession
+import com.manidigit.yadin.data.remote.CloudApiClient
+import com.manidigit.yadin.data.remote.CloudAuthStore
+import com.manidigit.yadin.data.remote.CloudSyncState
 import com.manidigit.yadin.data.repository.BackupExportFormat
 import com.manidigit.yadin.data.repository.BackupOptions
 import com.manidigit.yadin.data.repository.BackupRepository
@@ -21,6 +25,8 @@ import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedUpdateState
 import com.manidigit.yadin.data.repository.SettingsRepository
 import com.manidigit.yadin.data.repository.VocabularyRepository
+import com.manidigit.yadin.data.sync.CloudSyncManager
+import com.manidigit.yadin.data.sync.SyncOutboxRecorder
 import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
@@ -90,11 +96,24 @@ sealed class Screen {
  */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    // --- زیرساخت داده و مخازن ---
+    // --- زیرساخت داده، همگام‌سازی ابری و مخازن ---
     private val db = YadinDatabase.getInstance(application)
-    private val settingsRepo = SettingsRepository(db.settingsDao())
-    val vocabularyRepo = VocabularyRepository(db, db.conceptDao(), db.learningDao(), db.reviewSessionDao())
-    val reviewRepo = ReviewRepository(db.conceptDao(), db.learningDao(), db.reviewSessionDao(), db.achievementDao(), db)
+    private val syncOutboxRecorder = SyncOutboxRecorder(db.syncDao())
+    private val cloudAuthStore = CloudAuthStore(application)
+    private val cloudApiClient = CloudApiClient(cloudAuthStore)
+    private val cloudSyncManager = CloudSyncManager(db, cloudAuthStore, cloudApiClient)
+
+    private val settingsRepo = SettingsRepository(db.settingsDao(), syncOutboxRecorder)
+    val vocabularyRepo = VocabularyRepository(db, db.conceptDao(), db.learningDao(), db.reviewSessionDao(), syncOutboxRecorder)
+    val reviewRepo = ReviewRepository(
+        conceptDao = db.conceptDao(),
+        learningDao = db.learningDao(),
+        reviewSessionDao = db.reviewSessionDao(),
+        achievementDao = db.achievementDao(),
+        database = db,
+        settingsDao = db.settingsDao(),
+        syncOutboxRecorder = syncOutboxRecorder
+    )
     private val seedImporter = SeedImporter(application, db, db.conceptDao(), db.learningDao(), db.achievementDao())
     val backupRepo = BackupRepository(
         application,
@@ -106,7 +125,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         db.achievementDao()
     )
 
-    private val remoteSeedUpdateRepo = RemoteSeedUpdateRepository(application, seedImporter, backupRepo)
+    private val remoteSeedUpdateRepo = RemoteSeedUpdateRepository(
+        context = application,
+        seedImporter = seedImporter,
+        backupRepository = backupRepo,
+        cloudApiClient = cloudApiClient,
+        database = db,
+        cloudSyncManager = cloudSyncManager
+    )
 
     // --- زیر-ویومدل‌های تفکیک‌شده طبق اصول SOLID (ISS-27) ---
     val reviewVm = ReviewViewModel(reviewRepo, viewModelScope, application)
@@ -118,7 +144,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         backupRepo = backupRepo,
         externalScope = viewModelScope,
         seedImporter = seedImporter,
-        remoteSeedUpdateRepo = remoteSeedUpdateRepo
+        remoteSeedUpdateRepo = remoteSeedUpdateRepo,
+        cloudAuthStore = cloudAuthStore,
+        cloudApiClient = cloudApiClient,
+        cloudSyncManager = cloudSyncManager
     )
 
     // ==========================================
@@ -233,6 +262,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val installedSeedVersion: StateFlow<String> get() = settingsVm.installedSeedVersion
     val installedSeedRevision: StateFlow<Int> get() = settingsVm.installedSeedRevision
     val seedUpdateState: StateFlow<SeedUpdateState> get() = settingsVm.seedUpdateState
+    val cloudAccount: StateFlow<CloudAccountSession?> get() = settingsVm.cloudAccount
+    val cloudSyncState: StateFlow<CloudSyncState> get() = settingsVm.cloudSyncState
+    val pendingSyncCount: StateFlow<Int> get() = settingsVm.pendingSyncCount
+    val lastSyncedAt: StateFlow<String?> get() = settingsVm.lastSyncedAt
 
     init {
         initializeDatabase()
@@ -258,6 +291,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statisticsVm.refreshStatistics()
             settingsVm.refreshInstalledSeedInfo()
             loadRecentWords()
+            triggerSilentCloudSync()
             viewModelScope.launch {
                 settingsVm.appLanguageDirection.collect { dir ->
                     statisticsVm.syncDirection(dir)
@@ -388,6 +422,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             },
             onSessionCompleted = {
                 statisticsVm.refreshStatistics()
+                triggerSilentCloudSync()
                 // حل نقص ISS-56: انتقال استاندارد به خلاصه نشست و هماهنگ‌سازی پشته ناوبری
                 navigateTo(Screen.SessionSummary)
             }
@@ -404,6 +439,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             },
             onSessionCompleted = {
                 statisticsVm.refreshStatistics()
+                triggerSilentCloudSync()
                 navigateTo(Screen.SessionSummary)
             }
         )
@@ -412,6 +448,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun nextFlashcard() {
         reviewVm.nextFlashcard {
             statisticsVm.refreshStatistics()
+            triggerSilentCloudSync()
             navigateTo(Screen.SessionSummary)
         }
     }
@@ -423,6 +460,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exitSession() {
         reviewVm.exitSession {
             statisticsVm.refreshStatistics()
+            triggerSilentCloudSync()
             if (!navigateBack()) {
                 _currentScreen.value = Screen.Home
             }
@@ -445,6 +483,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun nextQuizQuestion() {
         reviewVm.nextQuizQuestion {
             statisticsVm.refreshStatistics()
+            triggerSilentCloudSync()
             // حل نقص ISS-56: انتقال استاندارد به خلاصه نشست و هماهنگ‌سازی پشته ناوبری
             navigateTo(Screen.SessionSummary)
         }
@@ -480,6 +519,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteWord(conceptId: String) {
         libraryVm.deleteWord(conceptId, appLanguageDirection.value) {
+            triggerSilentCloudSync()
             if (!navigateBack()) {
                 navigateTo(Screen.Library)
             }
@@ -509,7 +549,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             direction = direction,
             categoryIds = categoryIds,
             onError = onError,
-            onSuccess = onSuccess
+            onSuccess = {
+                triggerSilentCloudSync()
+                onSuccess()
+            }
         )
     }
 
@@ -583,4 +626,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissSeedUpdateState() = settingsVm.dismissSeedUpdateState()
+
+    // ==========================================
+    // متدهای حساب کاربری و همگام‌سازی ابری
+    // ==========================================
+    fun loginToCloud(identifier: String, password: String) {
+        settingsVm.loginToCloud(identifier, password) {
+            statisticsVm.refreshStatistics()
+            loadRecentWords()
+        }
+    }
+
+    fun syncCloudNow() {
+        settingsVm.syncCloudNow {
+            statisticsVm.refreshStatistics()
+            loadRecentWords()
+        }
+    }
+
+    fun triggerSilentCloudSync() {
+        settingsVm.syncCloudSilently {
+            statisticsVm.refreshStatistics()
+            loadRecentWords()
+        }
+    }
+
+    fun logoutFromCloud() = settingsVm.logoutFromCloud()
+
+    fun dismissCloudSyncState() = settingsVm.dismissCloudSyncState()
 }
