@@ -22,7 +22,7 @@ web/
 ├── favicon.svg                 # Vector app icon
 ├── manifest.webmanifest        # Installable PWA manifest
 ├── css/
-│   └── app.css                 # Material-3-inspired light/dark RTL+LTR theme (mirrors Android Color.kt)
+│   └── app.css                 # Material-3-inspired light/dark RTL+LTR theme (mirrors Android Color.kt; full contrast for primary/secondary/ghost buttons)
 └── js/
     ├── main.js                 # App controller, routing, keyboard shortcuts, sync orchestration
     ├── domain/
