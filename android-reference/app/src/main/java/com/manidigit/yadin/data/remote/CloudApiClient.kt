@@ -4,15 +4,20 @@ import android.os.Build
 import com.manidigit.yadin.data.remote.SimpleJson.obj
 import com.manidigit.yadin.data.remote.SimpleJson.str
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import javax.net.ssl.SSLException
 
 /**
  * کلاینت HTTPS امن برای ارتباط با API نسخه ۱ سرور یادین (`https://yadin.manico.es/yadin/api/v1`).
@@ -29,8 +34,9 @@ class CloudApiClient(
 
     companion object {
         private const val CONNECT_TIMEOUT_MS = 15_000
-        private const val READ_TIMEOUT_MS = 30_000
+        private const val READ_TIMEOUT_MS = 35_000
         private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024 // 8 MiB safety cap
+        private const val MAX_NETWORK_ATTEMPTS = 3
         private const val USER_AGENT = "Yadin-Android/2.5.0"
     }
 
@@ -222,7 +228,40 @@ class CloudApiClient(
 
     private data class RawHttpResponse(val status: Int, val body: String)
 
-    private fun executeRawRequest(
+    private suspend fun executeRawRequest(
+        method: String,
+        path: String,
+        jsonBody: String?,
+        bearerToken: String?
+    ): RawHttpResponse {
+        var lastError: IOException? = null
+        for (attempt in 1..MAX_NETWORK_ATTEMPTS) {
+            try {
+                return executeSingleHttpAttempt(method, path, jsonBody, bearerToken)
+            } catch (e: IOException) {
+                lastError = e
+                if (!isTransientNetworkFailure(e) || attempt == MAX_NETWORK_ATTEMPTS) {
+                    throw e
+                }
+                delay(400L * attempt)
+            }
+        }
+        throw lastError ?: IOException("Network request failed")
+    }
+
+    private fun isTransientNetworkFailure(e: IOException): Boolean {
+        if (e is SocketException || e is SocketTimeoutException || e is EOFException || e is SSLException) {
+            return true
+        }
+        val msg = e.message?.lowercase().orEmpty()
+        return msg.contains("connection abort") ||
+            msg.contains("connection reset") ||
+            msg.contains("broken pipe") ||
+            msg.contains("unexpected end of stream") ||
+            msg.contains("closed")
+    }
+
+    private fun executeSingleHttpAttempt(
         method: String,
         path: String,
         jsonBody: String?,
@@ -243,6 +282,8 @@ class CloudApiClient(
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", USER_AGENT)
             setRequestProperty("Cache-Control", "no-cache")
+            // جلوگیری از استفاده مجدد سوکت‌های نیمه‌باز Keep-Alive در هاست اشتراکی cPanel
+            setRequestProperty("Connection", "close")
             if (!bearerToken.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }

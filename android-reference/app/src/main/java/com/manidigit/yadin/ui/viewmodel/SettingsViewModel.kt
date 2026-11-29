@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -854,7 +856,7 @@ class SettingsViewModel(
 
     private fun mapCloudSyncError(context: Context, error: Throwable): String {
         return when (error) {
-            is UnknownHostException, is SocketTimeoutException ->
+            is UnknownHostException, is SocketTimeoutException, is SocketException, is IOException ->
                 context.getString(R.string.cloud_sync_err_offline)
             is CloudApiException -> when {
                 error.errorCode.equals("INVALID_CREDENTIALS", ignoreCase = true) ->

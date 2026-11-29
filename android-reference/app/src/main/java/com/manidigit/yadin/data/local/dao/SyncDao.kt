@@ -20,6 +20,9 @@ interface SyncDao {
     @Query("DELETE FROM sync_outbox WHERE entityType = :entityType AND entityId = :entityId")
     suspend fun deletePendingByEntity(entityType: String, entityId: String)
 
+    @Query("DELETE FROM sync_outbox WHERE id NOT IN (SELECT MAX(id) FROM sync_outbox GROUP BY entityType, entityId)")
+    suspend fun deduplicateOutbox()
+
     @Query("SELECT * FROM sync_outbox ORDER BY id ASC LIMIT :limit")
     suspend fun getPendingBatch(limit: Int = 150): List<SyncOutboxEntity>
 

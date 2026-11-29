@@ -183,10 +183,10 @@ The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives i
 
 ### 6.2 Client Sync & Security Architecture
 - **Encrypted Token Storage (`CloudAuthStore`):** Access and refresh tokens are encrypted using an Android Keystore `AES/GCM/NoPadding` (256-bit) key before being written to private `SharedPreferences`.
-- **Single-Flight Token Refresh (`CloudApiClient`):** All requests require HTTPS; `POST /api/v1/auth/refresh` is serialized via a coroutine `Mutex` so parallel calls cannot trigger server-side refresh-token reuse revocation.
+- **Single-Flight Token Refresh & Socket Resilience (`CloudApiClient`):** All requests require HTTPS, send `Connection: close` to prevent shared-hosting Keep-Alive socket aborts, automatically retry transient socket/IO failures up to 3 times with backoff, and serialize `POST /api/v1/auth/refresh` via a coroutine `Mutex` so parallel calls cannot trigger server-side refresh-token reuse revocation.
 - **Two-Way Offline-First Sync (`SyncOutboxRecorder` + `CloudSyncManager`):**
   - Captures local changes into `sync_outbox` with referential push priority (`personal_concept` → `user_setting` → `review_session` → `review_session_item` → `review_history` → `learning_state` → `difficulty_state` → `achievement`).
-  - Snapshots pre-existing offline data on the first sign-in for an account so prior study history merges safely into the server.
+  - Snapshots pre-existing offline data once on the first sign-in (`cloud_snapshot_seeded_<userId>`) and deduplicates pending outbox entries (`SyncDao.deduplicateOutbox()`) so interrupted initial syncs resume without duplicating rows.
   - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull.
   - Pulls incremental changes from `GET /api/v1/sync/pull?cursor=...` and applies them atomically inside Room transactions without re-enqueueing into the outbox.
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**

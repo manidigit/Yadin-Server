@@ -6,13 +6,13 @@ This folder contains the unified Android application (`com.manidigit.yadin`, **v
 
 1. **100% Offline-First Core:** All study/review sessions (Leitner, SM-2, FSRS), Flashcards, Quiz, Library, Progress Statistics, Achievements, TTS, and local Backup/Restore operate directly on the on-device Room SQLite database without requiring internet connectivity.
 2. **Non-Destructive Upgrade (`Room v11 → v12`):** `MIGRATION_11_12` adds `sync_outbox` and `sync_metadata` without dropping or altering any existing user vocabulary, learning progress, review history, or settings. Combined with preserved `applicationId` (`com.manidigit.yadin`) and canonical APK signing, existing users install v2.5.0 directly over v2.4.0 without uninstalling or losing data.
-3. **Encrypted Cloud Auth (`CloudAuthStore` & `CloudApiClient`):**
-   - Connects strictly over HTTPS to `https://yadin.manico.es/yadin/api/v1`.
+3. **Encrypted Cloud Auth & Resilient Networking (`CloudAuthStore` & `CloudApiClient`):**
+   - Connects strictly over HTTPS to `https://yadin.manico.es/yadin/api/v1` with `Connection: close` and automatic 3-attempt retry/backoff on transient socket drops (`SocketException`, `EOFException`, `SocketTimeoutException`, `SSLException`).
    - Encrypts access & refresh tokens with an **Android Keystore AES-256-GCM** hardware-backed key before persisting to private `SharedPreferences`.
    - Generates a persistent `deviceUuid` per installation and guards `POST /auth/refresh` behind a single-flight `Mutex` to prevent concurrent refresh-token reuse revocation.
 4. **Two-Way Personal & Learning Sync (`SyncOutboxRecorder` & `CloudSyncManager`):**
    - Local mutations to settings, learning states (`NORMAL`/`REVERSE`, Leitner/SM-2/FSRS), difficulty states, review sessions/items, append-only `review_history` (`reviewAttemptId`), achievements, and personal vocabulary are recorded into `sync_outbox`.
-   - On first login on a device, existing offline progress is automatically snapshotted into the outbox so nothing studied offline is lost.
+   - On first login on a device, existing offline progress is snapshotted once (`cloud_snapshot_seeded_<userId>`) and automatically deduplicated (`SyncDao.deduplicateOutbox()`) so interrupted initial syncs resume cleanly without duplicating queue items.
    - Sync runs automatically in the background (silently ignoring offline errors) on app launch, session completion, and word save/delete, plus on demand from **Settings → حساب کاربری و همگام‌سازی ابری**.
    - Device-local keys (`seedImported`, `seedVersion`, `seedRevision`) are excluded from cloud sync.
 5. **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**

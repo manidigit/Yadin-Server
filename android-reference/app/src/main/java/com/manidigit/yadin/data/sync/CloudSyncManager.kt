@@ -71,13 +71,14 @@ class CloudSyncManager(
     companion object {
         private const val PUSH_BATCH_SIZE = 150
         private const val PULL_PAGE_LIMIT = 200
-        private const val MAX_PULL_PAGES = 50
-        private const val MAX_PUSH_LOOPS = 60
+        private const val MAX_PULL_PAGES = 100
+        private const val MAX_PUSH_LOOPS = 250
         private const val MAX_RETRY_PER_ITEM = 4
 
         const val META_LAST_SYNCED_AT = "cloud_last_synced_at"
         private const val META_CURSOR_PREFIX = "cloud_sync_cursor_"
         private const val META_BOOTSTRAPPED_PREFIX = "cloud_bootstrapped_"
+        private const val META_SNAPSHOT_SEEDED_PREFIX = "cloud_snapshot_seeded_"
 
         private val PERMANENT_REJECT_CODES = setOf(
             "FORBIDDEN_ENTITY",
@@ -113,15 +114,21 @@ class CloudSyncManager(
                 val userId = session.user.id
                 val cursorKey = "$META_CURSOR_PREFIX$userId"
                 val bootstrapKey = "$META_BOOTSTRAPPED_PREFIX$userId"
+                val snapshotSeededKey = "$META_SNAPSHOT_SEEDED_PREFIX$userId"
 
                 var totalPushed = 0
                 var totalPulled = 0
                 var latestServerTime = ""
 
                 val isFirstSyncForAccount = syncDao.getMeta(bootstrapKey) != "1"
-                if (isFirstSyncForAccount) {
-                    // ۱. در اولین ورود این حساب، داده‌های آفلاین قبلی کاربر (پیشرفت، تاریخچه، تنظیمات، دستاوردها) را برای ارسال آماده کن
+                val isSnapshotAlreadySeeded = syncDao.getMeta(snapshotSeededKey) == "1"
+                if (isFirstSyncForAccount && !isSnapshotAlreadySeeded) {
+                    // ۱. فقط یک‌بار در اولین ورود این حساب، داده‌های آفلاین قبلی کاربر را به صف اضافه کن
                     seedInitialOfflineSnapshotIntoOutbox()
+                    syncDao.setMeta(SyncMetadataEntity(snapshotSeededKey, "1"))
+                } else {
+                    // پاک‌سازی هرگونه رکورد تکراری احتمالی در صف ارسال
+                    syncDao.deduplicateOutbox()
                 }
 
                 // ۲. ارسال دسته‌ای صف Outbox به سرور (با حفظ ترتیب ارجاعی)
@@ -292,6 +299,7 @@ class CloudSyncManager(
             batch.chunked(300).forEach { chunk ->
                 syncDao.insertOutboxItems(chunk)
             }
+            syncDao.deduplicateOutbox()
         }
     }
 
