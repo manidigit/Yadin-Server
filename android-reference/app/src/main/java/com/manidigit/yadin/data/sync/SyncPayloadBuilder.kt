@@ -53,6 +53,30 @@ object SyncPayloadBuilder {
         else -> 99
     }
 
+    /**
+     * آیا یک وضعیت یادگیری واقعاً توسط کاربر تمرین شده است؟
+     */
+    fun isPracticedLearningState(ls: LearningStateEntity): Boolean {
+        return ls.lastReviewedDay != null ||
+            ls.stage != com.manidigit.yadin.domain.model.Stage.DAILY ||
+            ls.sm2Repetitions > 0 ||
+            ls.fsrsReps > 0 ||
+            ls.fsrsLapses > 0
+    }
+
+    /**
+     * آیا یک وضعیت سختی واقعاً در اثر تمرین کاربر تغییر کرده است؟
+     * (کلمات بذر اولیه که از ابتدا MEDIUM/HARD/VERY_HARD هستند ولی هیچ مروری روی آن‌ها انجام نشده، نباید ارسال شوند)
+     */
+    fun isPracticedDifficultyState(
+        ds: DifficultyStateEntity,
+        practicedConceptDirections: Set<Pair<String, com.manidigit.yadin.domain.model.CardDirection>>
+    ): Boolean {
+        return ds.consecutiveCorrect > 0 ||
+            ds.consecutiveWrong > 0 ||
+            (ds.conceptId to ds.direction) in practicedConceptDirections
+    }
+
     fun learningStatePayload(entity: LearningStateEntity): Map<String, Any?> = linkedMapOf(
         "id" to entity.id,
         "conceptId" to entity.conceptId,

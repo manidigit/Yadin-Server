@@ -23,6 +23,45 @@ interface SyncDao {
     @Query("DELETE FROM sync_outbox WHERE id NOT IN (SELECT MAX(id) FROM sync_outbox GROUP BY entityType, entityId)")
     suspend fun deduplicateOutbox()
 
+    /**
+     * پاک‌سازی فوری رکوردهای تمرین‌نشده بذر اولیه (Seed) که صرفاً به دلیل سختی پیش‌فرض MEDIUM/HARD/VERY_HARD
+     * در نسخه قبلی وارد صف ارسال شده بودند اما کاربر هنوز هیچ مروری روی آن‌ها انجام نداده است.
+     */
+    @Query(
+        """
+        DELETE FROM sync_outbox
+        WHERE (
+            entityType = 'difficulty_state'
+            AND entityId IN (
+                SELECT ds.id FROM difficulty_states ds
+                LEFT JOIN learning_states ls ON ls.conceptId = ds.conceptId AND ls.direction = ds.direction
+                WHERE ds.consecutiveCorrect = 0
+                  AND ds.consecutiveWrong = 0
+                  AND (
+                      ls.id IS NULL OR (
+                          ls.lastReviewedDay IS NULL
+                          AND ls.stage = 'DAILY'
+                          AND ls.sm2Repetitions = 0
+                          AND ls.fsrsReps = 0
+                          AND ls.fsrsLapses = 0
+                      )
+                  )
+            )
+        ) OR (
+            entityType = 'learning_state'
+            AND entityId IN (
+                SELECT ls.id FROM learning_states ls
+                WHERE ls.lastReviewedDay IS NULL
+                  AND ls.stage = 'DAILY'
+                  AND ls.sm2Repetitions = 0
+                  AND ls.fsrsReps = 0
+                  AND ls.fsrsLapses = 0
+            )
+        )
+        """
+    )
+    suspend fun pruneUntouchedSeedRows(): Int
+
     @Query("SELECT * FROM sync_outbox ORDER BY id ASC LIMIT :limit")
     suspend fun getPendingBatch(limit: Int = 150): List<SyncOutboxEntity>
 

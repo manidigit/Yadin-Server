@@ -12,7 +12,8 @@ This folder contains the unified Android application (`com.manidigit.yadin`, **v
    - Generates a persistent `deviceUuid` per installation and guards `POST /auth/refresh` behind a single-flight `Mutex` to prevent concurrent refresh-token reuse revocation.
 4. **Two-Way Personal & Learning Sync (`SyncOutboxRecorder` & `CloudSyncManager`):**
    - Local mutations to settings, learning states (`NORMAL`/`REVERSE`, Leitner/SM-2/FSRS), difficulty states, review sessions/items, append-only `review_history` (`reviewAttemptId`), achievements, and personal vocabulary are recorded into `sync_outbox`.
-   - On first login on a device, existing offline progress is snapshotted once (`cloud_snapshot_seeded_<userId>`) and automatically deduplicated (`SyncDao.deduplicateOutbox()`) so interrupted initial syncs resume cleanly without duplicating queue items.
+   - On first login on a device, only genuinely practiced/modified offline progress (`SyncPayloadBuilder.isPracticedLearningState` / `isPracticedDifficultyState`) is snapshotted once (`cloud_snapshot_seeded_<userId>`), strictly excluding untouched bundled seed words (even those whose seed default difficulty is `MEDIUM`, `HARD`, or `VERY_HARD`).
+   - Before syncing and on app startup, `CloudSyncManager.cleanUpOutboxQueue()` automatically runs `SyncDao.pruneUntouchedSeedRows()` and `SyncDao.deduplicateOutbox()` to purge any untouched seed rows and collapse duplicate pending items.
    - Sync runs automatically in the background (silently ignoring offline errors) on app launch, session completion, and word save/delete, plus on demand from **Settings → حساب کاربری و همگام‌سازی ابری**.
    - Device-local keys (`seedImported`, `seedVersion`, `seedRevision`) are excluded from cloud sync.
 5. **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**

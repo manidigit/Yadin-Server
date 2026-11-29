@@ -317,4 +317,40 @@ class CloudSyncUnitTest {
         assertEquals("term", contentList[0]["contentType"])
         assertEquals("translation", contentList[1]["contentType"])
     }
+
+    @Test
+    fun syncPayloadBuilder_excludesUntouchedSeedDifficultyStates() {
+        val untouchedLearning = LearningStateEntity(
+            id = "ls_untouched",
+            conceptId = "seed_hard_word",
+            direction = CardDirection.NORMAL,
+            stage = Stage.DAILY,
+            nextReviewDay = "2026-11-29",
+            lastReviewedDay = null
+        )
+        assertFalse(SyncPayloadBuilder.isPracticedLearningState(untouchedLearning))
+
+        // کلمه‌ای که در فایل Seed از روز اول HARD یا VERY_HARD بوده اما کاربر هیچ تمرینی روی آن انجام نداده است
+        val untouchedSeedHardDiff = DifficultyStateEntity(
+            id = "ds_untouched_vh",
+            conceptId = "seed_hard_word",
+            direction = CardDirection.NORMAL,
+            current = VocabularyDifficulty.VERY_HARD,
+            consecutiveCorrect = 0,
+            consecutiveWrong = 0,
+            hasReachedVeryHard = true
+        )
+        assertFalse(
+            SyncPayloadBuilder.isPracticedDifficultyState(
+                untouchedSeedHardDiff,
+                practicedConceptDirections = emptySet()
+            )
+        )
+
+        // همان کلمه به محض اینکه کاربر حتی یک بار آن را مرور کند، باید در صف سینک قرار بگیرد
+        val practicedLearning = untouchedLearning.copy(lastReviewedDay = "2026-11-29", fsrsReps = 1)
+        assertTrue(SyncPayloadBuilder.isPracticedLearningState(practicedLearning))
+        val practicedSet = setOf(practicedLearning.conceptId to practicedLearning.direction)
+        assertTrue(SyncPayloadBuilder.isPracticedDifficultyState(untouchedSeedHardDiff, practicedSet))
+    }
 }

@@ -291,6 +291,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statisticsVm.refreshStatistics()
             settingsVm.refreshInstalledSeedInfo()
             loadRecentWords()
+            cloudSyncManager.cleanUpOutboxQueue()
             triggerSilentCloudSync()
             viewModelScope.launch {
                 settingsVm.appLanguageDirection.collect { dir ->

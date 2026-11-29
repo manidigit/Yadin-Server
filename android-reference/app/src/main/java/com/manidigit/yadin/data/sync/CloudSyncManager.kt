@@ -123,13 +123,12 @@ class CloudSyncManager(
                 val isFirstSyncForAccount = syncDao.getMeta(bootstrapKey) != "1"
                 val isSnapshotAlreadySeeded = syncDao.getMeta(snapshotSeededKey) == "1"
                 if (isFirstSyncForAccount && !isSnapshotAlreadySeeded) {
-                    // ۱. فقط یک‌بار در اولین ورود این حساب، داده‌های آفلاین قبلی کاربر را به صف اضافه کن
+                    // ۱. فقط یک‌بار در اولین ورود این حساب، داده‌های آفلاین واقعاً تمرین‌شده کاربر را به صف اضافه کن
                     seedInitialOfflineSnapshotIntoOutbox()
                     syncDao.setMeta(SyncMetadataEntity(snapshotSeededKey, "1"))
-                } else {
-                    // پاک‌سازی هرگونه رکورد تکراری احتمالی در صف ارسال
-                    syncDao.deduplicateOutbox()
                 }
+                // پاک‌سازی فوری هرگونه رکورد تمرین‌نشده بذر اولیه یا آیتم تکراری از صف ارسال
+                cleanUpOutboxQueue()
 
                 // ۲. ارسال دسته‌ای صف Outbox به سرور (با حفظ ترتیب ارجاعی)
                 val pushRes = drainOutboxToServer()
@@ -239,12 +238,9 @@ class CloudSyncManager(
 
         // ۴. وضعیت‌های یادگیری که کاربر واقعاً آن‌ها را تمرین کرده است (جلوگیری از آپلود ۲۶هزار رکورد دست‌نخورده)
         val practicedLearning = learningDao.getAllLearningStates().filter { ls ->
-            ls.lastReviewedDay != null ||
-                ls.stage != Stage.DAILY ||
-                ls.sm2Repetitions > 0 ||
-                ls.fsrsReps > 0 ||
-                ls.fsrsLapses > 0
+            SyncPayloadBuilder.isPracticedLearningState(ls)
         }
+        val practicedKeys = practicedLearning.map { it.conceptId to it.direction }.toHashSet()
         for (ls in practicedLearning) {
             batch.add(
                 SyncOutboxEntity(
@@ -258,12 +254,10 @@ class CloudSyncManager(
             )
         }
 
-        // ۵. وضعیت‌های سختی که از حالت پیش‌فرض تغییر کرده‌اند
+        // ۵. وضعیت‌های سختی که کاربر واقعاً روی آن‌ها تمرین انجام داده است
+        // (توجه: بذر اولیه دارای کلمات پیش‌فرض MEDIUM/HARD/VERY_HARD است که تا زمان تمرین شدن نباید در صف قرار گیرند)
         val modifiedDifficulties = learningDao.getAllDifficultyStates().filter { ds ->
-            ds.current != VocabularyDifficulty.EASY ||
-                ds.consecutiveCorrect > 0 ||
-                ds.consecutiveWrong > 0 ||
-                ds.hasReachedVeryHard
+            SyncPayloadBuilder.isPracticedDifficultyState(ds, practicedKeys)
         }
         for (ds in modifiedDifficulties) {
             batch.add(
@@ -299,7 +293,18 @@ class CloudSyncManager(
             batch.chunked(300).forEach { chunk ->
                 syncDao.insertOutboxItems(chunk)
             }
+            cleanUpOutboxQueue()
+        }
+    }
+
+    /**
+     * پاک‌سازی فوری رکوردهای تمرین‌نشده بذر اولیه و حذف رکوردهای تکراری از صف Outbox.
+     */
+    suspend fun cleanUpOutboxQueue() = withContext(Dispatchers.IO) {
+        try {
+            syncDao.pruneUntouchedSeedRows()
             syncDao.deduplicateOutbox()
+        } catch (_: Exception) {
         }
     }
 
