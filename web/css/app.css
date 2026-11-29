@@ -960,3 +960,45 @@ table.data-table th {
   font-weight: 700;
   font-size: 0.8rem;
 }
+
+.alert-warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.btn-draft-pill {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid var(--warning);
+}
+.btn-draft-pill:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.translation-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.translation-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline);
+  background: var(--surface-var);
+}
+
+@media (max-width: 680px) {
+  .translation-editor-row {
+    grid-template-columns: 1fr;
+  }
+}

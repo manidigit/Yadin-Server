@@ -82,18 +82,21 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     $m001 = file_get_contents($migDir . '/001_initial_schema.sql');
     $m002 = file_get_contents($migDir . '/002_android_compatibility_and_security.sql');
     $m003 = file_get_contents($migDir . '/003_personal_learning_and_sync.sql');
-    assertTrue(is_string($m001) && is_string($m002) && is_string($m003), 'All 3 migration files must exist');
+    $m004 = file_get_contents($migDir . '/004_admin_vocabulary_drafts.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004), 'All 4 migration files must exist');
 
     // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
     assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
     assertTrue(str_contains($m002, 'FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE SET NULL'), '002 must preserve tombstones with SET NULL');
     assertTrue(str_contains($m002, 'DROP INDEX uq_contents_concept_language_type'), '002 must allow multiple translations per language');
     assertTrue(str_contains($m003, 'uq_user_history_attempt (user_id, review_attempt_id)'), '003 must deduplicate review history per user+attempt');
+    assertTrue(str_contains($m004, 'CREATE TABLE IF NOT EXISTS admin_vocabulary_drafts'), '004 must create admin_vocabulary_drafts');
 
-    // Verify SQL splitter parses all 3 files cleanly
+    // Verify SQL splitter parses all 4 files cleanly
     assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m002)) >= 18, '002 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m003)) === 8, '003 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m004)) === 1, '004 statement count');
 
     // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
     $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
@@ -937,6 +940,188 @@ SQL);
         @unlink($tmpMigDir . '/001_fresh_schema.sql');
         @rmdir($tmpMigDir);
     }
+});
+
+test('Admin vocabulary draft queue: RBAC, server-side staging without revision bump, private isolation, and single-revision batch release', function () use ($router, &$state): void {
+    $adminHeaders = ['Authorization' => 'Bearer ' . $state['adminAccess']];
+
+    // Provision a fresh active member for RBAC and private-concept isolation checks
+    $cMember = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'draft_member',
+        'email' => 'draft_member@yadin.test',
+        'displayName' => 'Draft Member',
+        'password' => 'DraftMemberPass!2026',
+        'role' => 'member',
+    ], $adminHeaders);
+    assertEquals(201, $cMember->status(), 'Admin creates draft_member');
+
+    $mLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'draft_member',
+        'password' => 'DraftMemberPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Member Web',
+        'platform' => 'web',
+    ]);
+    assertEquals(200, $mLogin->status(), 'draft_member login -> 200');
+    $aliceHeaders = ['Authorization' => 'Bearer ' . $mLogin->jsonBody()['accessToken']];
+
+    // 1. Member cannot list, stage, delete, or publish admin drafts
+    assertEquals(403, dispatch($router, 'GET', '/api/v1/admin/vocabulary/drafts', null, $aliceHeaders)->status(), 'Member GET drafts -> 403');
+    assertEquals(403, dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', ['operation' => 'upsert', 'concept' => []], $aliceHeaders)->status(), 'Member PUT draft -> 403');
+    assertEquals(403, dispatch($router, 'POST', '/api/v1/admin/vocabulary/drafts/publish', [], $aliceHeaders)->status(), 'Member POST publish drafts -> 403');
+
+    // 2. Capture current manifest revision before staging
+    $manifestBefore = dispatch($router, 'GET', '/api/v1/vocabulary/manifest')->jsonBody();
+    $revBefore = (int) ($manifestBefore['revisionNumber'] ?? 0);
+
+    // Grab two existing global concepts from snapshot (one to edit, one to archive)
+    $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['limit' => 10])->jsonBody();
+    $items = $snap['items'] ?? [];
+    assertTrue(count($items) >= 2, 'Snapshot must have at least 2 global concepts for draft staging test');
+    $editTarget = $items[0];
+    $deleteTarget = $items[1];
+
+    // 3. Stage edit on existing global concept (twice to verify deduplication by concept_public_id)
+    $stageEdit1 = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'upsert',
+        'concept' => [
+            'id' => $editTarget['id'],
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'HARD',
+            'contents' => [
+                ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'palabra_editada_1', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'واژه ویرایش‌شده اول', 'note' => 'یادداشت اول', 'translationIndex' => 0],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(200, $stageEdit1->status(), 'Stage edit #1 -> 200');
+    assertEquals(1, $stageEdit1->jsonBody()['totalCount'] ?? null, 'Draft count is 1');
+
+    $stageEdit2 = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'upsert',
+        'concept' => [
+            'id' => $editTarget['id'],
+            'entryType' => 'PHRASE',
+            'defaultDifficulty' => 'MEDIUM',
+            'contents' => [
+                ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'palabra_editada_final', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'واژه ویرایش‌شده نهایی', 'note' => 'یادداشت نهایی', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'معنی دوم', 'note' => null, 'translationIndex' => 1],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(200, $stageEdit2->status(), 'Stage edit #2 overwrites same draft -> 200');
+    assertEquals(1, $stageEdit2->jsonBody()['totalCount'] ?? null, 'Draft count still 1 after re-editing same concept');
+
+    // 4. Stage a brand new global word AND a tombstone delete
+    $newGlobalId = Uuid::v4();
+    $stageNew = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'upsert',
+        'concept' => [
+            'id' => $newGlobalId,
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'EASY',
+            'contents' => [
+                ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'estrenar', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'برای اولین بار استفاده کردن', 'translationIndex' => 0],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(200, $stageNew->status(), 'Stage new global word -> 200');
+
+    $stageDel = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'delete',
+        'conceptId' => $deleteTarget['id'],
+    ], $adminHeaders);
+    assertEquals(200, $stageDel->status(), 'Stage archive delete -> 200');
+    assertEquals(3, $stageDel->jsonBody()['totalCount'] ?? null, 'Draft count is now 3 (edit + new + delete)');
+
+    // 5. Private concept protection: staging a private user concept MUST fail with 409
+    $privateCreated = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'WORD',
+        'defaultDifficulty' => 'EASY',
+        'contents' => [
+            ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'privado_test', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'شخصی تست', 'translationIndex' => 0],
+        ],
+    ], $aliceHeaders);
+    assertEquals(201, $privateCreated->status(), 'Alice creates private concept');
+    $privateId = $privateCreated->jsonBody()['concept']['id'];
+
+    $privateStageTry = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'upsert',
+        'concept' => [
+            'id' => $privateId,
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'EASY',
+            'contents' => [
+                ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'hijack', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'تست', 'translationIndex' => 0],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(409, $privateStageTry->status(), 'Staging private user concept must return 409 CONFLICT');
+
+    // 6. Verify manifest revision HAS NOT BUMPED YET while changes are staged!
+    $manifestWhileStaged = dispatch($router, 'GET', '/api/v1/vocabulary/manifest')->jsonBody();
+    assertEquals($revBefore, (int) ($manifestWhileStaged['revisionNumber'] ?? -1), 'Staging drafts must NOT bump global revisionNumber');
+
+    // 7. List drafts returns accurate metadata
+    $listRes = dispatch($router, 'GET', '/api/v1/admin/vocabulary/drafts', null, $adminHeaders);
+    assertEquals(200, $listRes->status(), 'GET drafts -> 200');
+    $listBody = $listRes->jsonBody();
+    assertEquals(3, $listBody['totalCount'] ?? null, '3 staged drafts listed');
+    assertEquals(2, $listBody['upsertCount'] ?? null, '2 upserts');
+    assertEquals(1, $listBody['deleteCount'] ?? null, '1 delete');
+
+    // 8. Stage and remove an extra temporary draft to verify DELETE /drafts/{publicId}
+    $tempId = Uuid::v4();
+    dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts', [
+        'operation' => 'upsert',
+        'concept' => [
+            'id' => $tempId,
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'EASY',
+            'contents' => [
+                ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'temporal', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'موقتی', 'translationIndex' => 0],
+            ],
+        ],
+    ], $adminHeaders);
+    $rmRes = dispatch($router, 'DELETE', '/api/v1/admin/vocabulary/drafts/' . $tempId, null, $adminHeaders);
+    assertEquals(200, $rmRes->status(), 'Remove single draft -> 200');
+    assertEquals(true, $rmRes->jsonBody()['removed'] ?? null, 'Draft removed');
+    assertEquals(3, $rmRes->jsonBody()['totalCount'] ?? null, 'Back to 3 drafts');
+
+    // 9. Manual Publish releases all 3 changes atomically in ONE single revision (revBefore + 1)!
+    $pubRes = dispatch($router, 'POST', '/api/v1/admin/vocabulary/drafts/publish', [
+        'changelogFa' => 'اصلاح و افزودن دسته‌ای واژگان عمومی',
+    ], $adminHeaders);
+    assertEquals(201, $pubRes->status(), 'Publish staged drafts -> 201');
+    $pubBody = $pubRes->jsonBody();
+    assertEquals($revBefore + 1, $pubBody['revisionNumber'] ?? null, 'Revision incremented by exactly +1 for whole batch');
+    assertEquals(2, $pubBody['upsertedCount'] ?? null, '2 upserts published');
+    assertEquals(1, $pubBody['deletedCount'] ?? null, '1 delete published');
+    assertEquals(0, $pubBody['remainingDrafts'] ?? null, 'Draft queue cleared after publish');
+
+    // 10. Clients querying incremental /vocabulary/changes?sinceRevision=$revBefore see all 3 changes cleanly!
+    $deltaRes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => $revBefore]);
+    assertEquals(200, $deltaRes->status(), 'Incremental changes -> 200');
+    $changes = $deltaRes->jsonBody()['changes'] ?? [];
+    assertEquals(3, count($changes), 'Delta feed contains all 3 published changes from single revision');
+
+    $byId = [];
+    foreach ($changes as $ch) {
+        $byId[$ch['conceptId']] = $ch;
+    }
+    assertEquals('upsert', $byId[$editTarget['id']]['operation'] ?? null, 'Edited concept delivered as upsert');
+    assertEquals('PHRASE', $byId[$editTarget['id']]['concept']['entryType'] ?? null, 'Edited concept entryType updated');
+    assertEquals('upsert', $byId[$newGlobalId]['operation'] ?? null, 'New concept delivered as upsert');
+    assertEquals('delete', $byId[$deleteTarget['id']]['operation'] ?? null, 'Archived concept delivered as tombstone delete');
+
+    // 11. Publishing when queue is empty returns 422 (also verifies empty-body POST works cleanly)
+    $emptyPub = dispatch($router, 'POST', '/api/v1/admin/vocabulary/drafts/publish', null, $adminHeaders);
+    assertEquals(422, $emptyPub->status(), 'Publishing empty draft queue returns 422');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

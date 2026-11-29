@@ -1,6 +1,7 @@
 /**
  * Administrator panel view (rendered strictly when user.role === 'admin').
- * Supports user provisioning, status toggling, password resets, curated global publish, and verified seed import.
+ * Supports server-side staged vocabulary release queue (batch edit/add/archive -> single revision),
+ * user provisioning, status toggling, password resets, and verified seed import.
  */
 
 import { el, formatFaNumber } from '../core/dom.js';
@@ -8,7 +9,137 @@ import { el, formatFaNumber } from '../core/dom.js';
 export function renderAdminView(ctx) {
   const { state, actions } = ctx;
   const users = state.adminUsers || [];
+  const drafts = state.adminDrafts || [];
+  const currentRev = Number(state.adminDraftMeta?.currentRevision ?? state.globalRevision ?? 0);
+  const nextRev = currentRev + 1;
+  const upsertCount = drafts.filter((d) => d.operation !== 'delete').length;
+  const deleteCount = drafts.filter((d) => d.operation === 'delete').length;
 
+  // ---------------------------------------------------------------------------
+  // 1. Staged Global Vocabulary Release Queue (Server-Side Drafts)
+  // ---------------------------------------------------------------------------
+  const releaseForm = drafts.length > 0
+    ? el('form', {
+        className: 'stack',
+        style: { borderTop: '1px solid var(--outline)', paddingTop: '14px' },
+        onSubmit: async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const changelogFa = String(fd.get('changelogFa') || '').trim();
+          await actions.adminPublishAllDrafts(changelogFa);
+        },
+      },
+        el('div', { className: 'field', style: { marginBottom: 0 } },
+          el('label', { for: 'rel-changelog' }, 'توضیح این نسخه (Changelog فارسی — اختیاری)'),
+          el('input', {
+            id: 'rel-changelog',
+            name: 'changelogFa',
+            className: 'input',
+            placeholder: `مثلاً: اصلاح ترجمه و افزودن ${formatFaNumber(drafts.length)} واژه عمومی`,
+          })
+        ),
+        el('div', { className: 'row-between' },
+          el('button', {
+            type: 'submit',
+            className: 'btn btn-primary',
+            disabled: state.adminPublishBusy,
+          }, state.adminPublishBusy
+            ? 'در حال انتشار نسخه جدید...'
+            : `انتشار نسخه جدید برای همه کاربران (نسخه ${formatFaNumber(nextRev)} — ${formatFaNumber(drafts.length)} تغییر)`),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-danger btn-sm',
+            disabled: state.adminPublishBusy,
+            onClick: () => actions.adminClearDrafts(),
+          }, 'پاک‌سازی کل صف پیش‌نویس')
+        )
+      )
+    : null;
+
+  const stagingCard = el('div', { className: 'card stack', id: 'admin-staging-card' },
+    el('div', { className: 'row-between' },
+      el('div', {},
+        el('h3', { className: 'card-title', style: { margin: 0 } },
+          `صف انتشار نسخه جدید بانک عمومی (${formatFaNumber(drafts.length)} تغییر آماده)`
+        ),
+        el('div', { className: 'muted', style: { fontSize: '0.84rem', marginTop: '4px' } },
+          `نسخه فعلی منتشرشده: نسخه ${formatFaNumber(currentRev)} • ویرایش/افزودن: ${formatFaNumber(upsertCount)} • بایگانی: ${formatFaNumber(deleteCount)}`
+        )
+      ),
+      el('div', { className: 'row' },
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary btn-sm',
+          onClick: () => actions.openGlobalWordModal(null),
+        }, '+ افزودن واژه جدید به صف'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          disabled: state.adminDraftsBusy,
+          onClick: () => actions.loadAdminDrafts(true),
+        }, state.adminDraftsBusy ? 'در حال دریافت...' : 'بروزرسانی صف')
+      )
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.88rem' } },
+      'تغییراتی که از کتابخانه (ویرایش یا بایگانی واژگان عمومی) یا از اینجا (افزودن واژه جدید) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
+    ),
+    drafts.length === 0
+      ? el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
+          'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در بانک عمومی» را بزنید، یا از دکمه بالا واژه جدید اضافه کنید.'
+        )
+      : el('div', { className: 'table-wrap' },
+          el('table', { className: 'data-table' },
+            el('thead', {},
+              el('tr', {},
+                el('th', {}, 'نوع تغییر'),
+                el('th', {}, 'اسپانیایی'),
+                el('th', {}, 'ترجمه‌های فارسی'),
+                el('th', {}, 'ثبت‌کننده'),
+                el('th', {}, 'عملیات')
+              )
+            ),
+            el('tbody', {},
+              ...drafts.map((d) => {
+                const isDel = d.operation === 'delete';
+                const badgeClass = isDel
+                  ? 'badge-danger'
+                  : d.isExistingGlobal ? 'badge-warning' : 'badge-primary';
+                const badgeText = isDel
+                  ? 'بایگانی'
+                  : d.isExistingGlobal ? 'ویرایش' : 'واژه جدید';
+
+                return el('tr', {},
+                  el('td', {}, el('span', { className: `badge ${badgeClass}` }, badgeText)),
+                  el('td', { className: 'es-text', style: { fontWeight: 700 } }, d.summaryEs || '—'),
+                  el('td', {}, d.summaryFa || '—'),
+                  el('td', { className: 'muted', style: { fontSize: '0.82rem' } }, d.updatedByDisplayName || 'مدیر'),
+                  el('td', {},
+                    el('div', { className: 'row' },
+                      !isDel && d.payload
+                        ? el('button', {
+                            type: 'button',
+                            className: 'btn btn-secondary btn-sm',
+                            onClick: () => actions.openGlobalWordModal(d.payload),
+                          }, 'ویرایش')
+                        : null,
+                      el('button', {
+                        type: 'button',
+                        className: 'btn btn-danger btn-sm',
+                        onClick: () => actions.adminRemoveDraft(d.conceptId, false),
+                      }, 'حذف از صف')
+                    )
+                  )
+                );
+              })
+            )
+          )
+        ),
+    releaseForm
+  );
+
+  // ---------------------------------------------------------------------------
+  // 2. Users Management
+  // ---------------------------------------------------------------------------
   const createUserForm = el('form', {
     className: 'card stack',
     onSubmit: async (e) => {
@@ -99,75 +230,9 @@ export function renderAdminView(ctx) {
         )
   );
 
-  const publishForm = el('form', {
-    className: 'card stack',
-    onSubmit: async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const es = String(fd.get('es') || '').trim();
-      const faLines = String(fd.get('fa') || '').split('\n').map((s) => s.trim()).filter(Boolean);
-      const entryType = String(fd.get('entryType') || 'WORD');
-      const diff = String(fd.get('difficulty') || 'MEDIUM');
-      const catId = String(fd.get('categoryId') || '') || null;
-      if (!es || faLines.length === 0) return;
-
-      const contents = [
-        { languageCode: 'es', text: es, translationIndex: 0 },
-        ...faLines.map((line, i) => ({ languageCode: 'fa', text: line, translationIndex: i })),
-      ];
-      await actions.adminPublishConcept({
-        upserts: [{
-          entryType,
-          defaultDifficulty: diff,
-          categoryId: catId,
-          categoryIds: catId ? [catId] : [],
-          contents,
-        }],
-        changelogFa: `افزودن واژه عمومی: ${es}`,
-      });
-      e.target.reset();
-    },
-  },
-    el('h3', { className: 'card-title' }, 'انتشار واژه جدید در بانک عمومی (Global Revision)'),
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', { for: 'pub-es' }, 'عبارت اسپانیایی *'),
-        el('input', { id: 'pub-es', name: 'es', className: 'input es-text', required: true, placeholder: 'مثلاً ¡Enhorabuena!' })
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'pub-cat' }, 'دسته‌بندی عمومی'),
-        el('select', { id: 'pub-cat', name: 'categoryId', className: 'select' },
-          el('option', { value: '' }, 'بدون دسته‌بندی'),
-          ...state.categories.filter((c) => c.scope !== 'personal').map((c) =>
-            el('option', { value: c.id }, c.name)
-          )
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'pub-type' }, 'نوع مدخل'),
-        el('select', { id: 'pub-type', name: 'entryType', className: 'select' },
-          el('option', { value: 'WORD' }, 'واژه (WORD)'),
-          el('option', { value: 'PHRASE' }, 'عبارت (PHRASE)'),
-          el('option', { value: 'SENTENCE' }, 'جمله (SENTENCE)')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'pub-diff' }, 'دشواری پیش‌فرض'),
-        el('select', { id: 'pub-diff', name: 'difficulty', className: 'select' },
-          el('option', { value: 'EASY' }, 'آسان'),
-          el('option', { value: 'MEDIUM', selected: true }, 'متوسط'),
-          el('option', { value: 'HARD' }, 'سخت'),
-          el('option', { value: 'VERY_HARD' }, 'بسیار سخت')
-        )
-      )
-    ),
-    el('div', { className: 'field' },
-      el('label', { for: 'pub-fa' }, 'ترجمه‌های فارسی (هر ترجمه در یک خط) *'),
-      el('textarea', { id: 'pub-fa', name: 'fa', className: 'textarea', required: true, placeholder: 'تبریک می‌گویم\nآفرین' })
-    ),
-    el('button', { type: 'submit', className: 'btn btn-primary' }, 'انتشار نسخه جدید واژگان عمومی')
-  );
-
+  // ---------------------------------------------------------------------------
+  // 3. Canonical Seed Import
+  // ---------------------------------------------------------------------------
   const seedCard = el('div', { className: 'card stack' },
     el('h3', { className: 'card-title' }, 'ورود بسته رسمی ۱۳٬۳۴۲ واژگانی (Canonical Seed)'),
     el('p', { className: 'muted', style: { margin: 0 } },
@@ -183,5 +248,5 @@ export function renderAdminView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, usersCard, createUserForm, publishForm, seedCard);
+  return el('div', { className: 'stack' }, stagingCard, usersCard, createUserForm, seedCard);
 }

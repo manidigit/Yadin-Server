@@ -28,7 +28,7 @@ final class VocabularyPublisherService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function publishRevision(int $adminUserId, array $payload, string $ipAddress): array
+    public function publishRevision(int $adminUserId, array $payload, string $ipAddress, int $maxBatchSize = 500): array
     {
         $categoriesInput = is_array($payload['categories'] ?? null) ? $payload['categories'] : [];
         $upsertsInput = is_array($payload['upserts'] ?? null) ? $payload['upserts'] : [];
@@ -40,7 +40,8 @@ final class VocabularyPublisherService
         if ($categoriesInput === [] && $upsertsInput === [] && $deletesInput === []) {
             throw new ApiException('VALIDATION_ERROR', 'Publish payload must include at least one category, upsert, or delete.', 422);
         }
-        if (count($upsertsInput) > 500 || count($deletesInput) > 500 || count($categoriesInput) > 100) {
+        $limit = max(1, min(2000, $maxBatchSize));
+        if (count($upsertsInput) > $limit || count($deletesInput) > $limit || count($categoriesInput) > 100) {
             throw new ApiException('VALIDATION_ERROR', 'Publish batch size exceeds limit.', 422);
         }
 
@@ -314,6 +315,18 @@ final class VocabularyPublisherService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Public validation helper shared by AdminVocabularyDraftService so staged edits
+     * obey the exact same schema rules as immediate publication.
+     *
+     * @param array<string, mixed> $item
+     * @return array<string, mixed>
+     */
+    public function validateConceptInput(array $item, int $idx = 0): array
+    {
+        return $this->validateConceptPayload($item, $idx);
     }
 
     /**

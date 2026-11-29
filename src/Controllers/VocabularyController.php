@@ -7,6 +7,7 @@ use Yadin\Http\ApiException;
 use Yadin\Http\Request;
 use Yadin\Http\Response;
 use Yadin\Security\AuditLogger;
+use Yadin\Services\AdminVocabularyDraftService;
 use Yadin\Services\SeedImportService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
@@ -19,7 +20,8 @@ final class VocabularyController
         private readonly VocabularyQueryService $queryService,
         private readonly VocabularyPublisherService $publisherService,
         private readonly SeedImportService $seedImportService,
-        private readonly AuditLogger $auditLogger
+        private readonly AuditLogger $auditLogger,
+        private readonly ?AdminVocabularyDraftService $draftService = null
     ) {}
 
     public function manifest(Request $request): Response
@@ -65,6 +67,65 @@ final class VocabularyController
         $body = $request->json(4194304); // 4 MiB max for curated publish batch
         $result = $this->publisherService->publishRevision($adminUserId, $body, $request->remoteIp);
         return Response::json($result, 201);
+    }
+
+    public function listDrafts(Request $request): Response
+    {
+        return Response::json($this->requireDraftService()->listDrafts());
+    }
+
+    public function stageDraft(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $body = $request->json(262144); // 256 KiB max per single concept draft
+        $operation = strtolower(trim((string) ($body['operation'] ?? 'upsert')));
+        if (!in_array($operation, ['upsert', 'delete'], true)) {
+            throw new ApiException('VALIDATION_ERROR', 'operation must be "upsert" or "delete".', 422, ['field' => 'operation']);
+        }
+
+        if ($operation === 'delete') {
+            $conceptId = Validator::requiredUuid((string) ($body['conceptId'] ?? ''), 'conceptId');
+            $result = $this->requireDraftService()->stageDelete($adminUserId, $conceptId, $request->remoteIp);
+            return Response::json($result, 200);
+        }
+
+        $concept = $body['concept'] ?? null;
+        if (!is_array($concept)) {
+            throw new ApiException('VALIDATION_ERROR', 'concept object is required for upsert drafts.', 422, ['field' => 'concept']);
+        }
+        $result = $this->requireDraftService()->stageUpsert($adminUserId, $concept, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    public function removeDraft(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $publicId = Validator::requiredUuid((string) ($request->param('publicId') ?? ''), 'publicId');
+        $result = $this->requireDraftService()->removeDraft($adminUserId, $publicId, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    public function clearDrafts(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $result = $this->requireDraftService()->clearDrafts($adminUserId, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    public function publishDrafts(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $body = trim($request->body) !== '' ? $request->json(65536) : [];
+        $result = $this->requireDraftService()->publishAllDrafts($adminUserId, $body, $request->remoteIp);
+        return Response::json($result, 201);
+    }
+
+    private function requireDraftService(): AdminVocabularyDraftService
+    {
+        if ($this->draftService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Vocabulary draft service is not configured.', 500);
+        }
+        return $this->draftService;
     }
 
     /**

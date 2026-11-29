@@ -6,9 +6,9 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend and zero-build RTL Web App for the **Y
 
 - **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB caching with `userId`-scoped isolation, and exact algorithm parity with Android
 - **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
-- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `003`)
+- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `004`)
 - **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
-- **Vocabulary Separation:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members and published via versioned revisions; personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
+- **Vocabulary Separation & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members; admins can stage global edits, additions, and archives on the server (`admin_vocabulary_drafts`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
 - **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, and optimistic version conflict detection
 
 ## Directory Structure
@@ -21,9 +21,9 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend and zero-build RTL Web App for the **Y
 - `src/Middleware/` — `AuthMiddleware`, `AdminMiddleware`, `RateLimitMiddleware`, `CorsMiddleware`
 - `src/Security/` — `RateLimiter`, `AuditLogger`
 - `src/Validation/` — `Validator`
-- `src/Services/` — Auth, Token, User, SeedImport, VocabularyQuery, VocabularyPublisher, PersonalVocabulary, Settings, Sync services
+- `src/Services/` — Auth, Token, User, SeedImport, VocabularyQuery, VocabularyPublisher, AdminVocabularyDraft, PersonalVocabulary, Settings, Sync services
 - `src/Controllers/` — HTTP controllers for each API domain
-- `database/migrations/` — Forward-only SQL migrations (`001`, `002`, `003`) and `MigrationRunner.php`
+- `database/migrations/` — Forward-only SQL migrations (`001`–`004`) and `MigrationRunner.php`
 - `bin/` — CLI tools (`migrate.php`, `create-admin.php`, `import-seed.php`)
 - `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
 - `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist

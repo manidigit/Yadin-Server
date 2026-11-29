@@ -368,6 +368,19 @@ CREATE TABLE sync_change_log (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE admin_vocabulary_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    concept_public_id TEXT NOT NULL UNIQUE,
+    operation TEXT NOT NULL DEFAULT 'upsert',
+    payload_json TEXT NULL,
+    summary_es TEXT NOT NULL DEFAULT '',
+    summary_fa TEXT NOT NULL DEFAULT '',
+    updated_by INTEGER NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);
 SQL;
 
         $pdo->exec($schema);

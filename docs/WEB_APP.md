@@ -35,9 +35,9 @@ web/
     │   ├── reviewEngine.js     # Session builder, 4-option quiz generator, answer processor, dashboard stats
     │   └── sync.js             # Two-way global/personal/learning/settings sync & conflict reconciliation
     └── ui/
-        ├── views.js            # Login, Home Dashboard, Library & Personal Word CRUD, Progress, Settings & Devices
+        ├── views.js            # Login, Home Dashboard, Library (Personal CRUD + Admin Global Edit/Archive staging modal), Progress, Settings & Devices
         ├── reviewViews.js      # Review Setup, Flashcard Study, Quiz Study, Session Summary
-        └── adminView.js        # Admin User CRUD, password reset, curated global publish, verified seed import
+        └── adminView.js        # Admin Staged Global Release Queue, User CRUD, password reset, verified seed import
 ```
 
 ---
@@ -93,6 +93,7 @@ During active review sessions on desktop keyboards:
 - **Strict CSP**: Served with `script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - **Safe Subdirectory Base Injection**: `App::renderWebShell()` strips any characters outside `[A-Za-z0-9._/-]` and HTML-escapes the resolved base path before injecting `<meta name="yadin-base">` and asset URLs.
 - **Admin-Only Provisioning & One-Time Setup Wizard**: There is no public signup UI or endpoint. On a brand-new server with zero admins, the login screen checks `GET /api/v1/admin/setup/status` and presents a guarded **Initial Setup Wizard** (`POST /api/v1/admin/setup`) protected by `ADMIN_BOOTSTRAP_TOKEN`, with a browser-local `crypto.getRandomValues()` strong password generator & copy button. Once the first administrator is created, setup locks permanently (`409`), and all subsequent users are managed inside the **Admin Panel** (visible only when `user.role === 'admin'`). When an administrator signs in with an empty vocabulary database, a one-click banner imports the SHA-256-verified 13,342-concept seed deployed to `.htaccess`-protected `storage/seed/`.
+- **Admin Staged Global Vocabulary Editing & Manual Batch Release**: Administrators can click any global concept in **Library** to stage an edit (preserving `public_id`, alternate Spanish forms, multiple ordered Persian translations, per-translation notes, category, entry type, and difficulty) or stage an archive tombstone, and can stage new global words from either **Library** or **Admin Panel**. All pending changes are stored server-side in `admin_vocabulary_drafts` (shared across admin devices) without incrementing `revisionNumber`. A live topbar pill shows the pending change count; clicking **Publish New Version** in **Admin Panel** atomically releases the entire batch as ONE single `revisionNumber + 1` so Web and Android clients incrementally pull only the changed records via `/api/v1/vocabulary/changes`.
 
 ---
 

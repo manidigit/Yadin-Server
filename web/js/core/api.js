@@ -321,5 +321,14 @@ export class YadinApiClient {
   adminUpdateUser(id, payload) { return this.request('PATCH', `/admin/users/${encodeURIComponent(id)}`, { body: payload }); }
   adminResetPassword(id, password) { return this.request('POST', `/admin/users/${encodeURIComponent(id)}/reset-password`, { body: { password } }); }
   adminPublishVocabulary(payload) { return this.request('POST', '/admin/vocabulary/publish', { body: payload }); }
+  adminListVocabularyDrafts() { return this.request('GET', '/admin/vocabulary/drafts'); }
+  adminStageVocabularyDraft(payload) { return this.request('PUT', '/admin/vocabulary/drafts', { body: payload }); }
+  adminRemoveVocabularyDraft(conceptId) {
+    return this.request('DELETE', `/admin/vocabulary/drafts/${encodeURIComponent(conceptId)}`);
+  }
+  adminClearVocabularyDrafts() { return this.request('DELETE', '/admin/vocabulary/drafts'); }
+  adminPublishVocabularyDrafts(payload = {}) {
+    return this.request('POST', '/admin/vocabulary/drafts/publish', { body: payload });
+  }
   adminImportSeed() { return this.request('POST', '/admin/vocabulary/import-seed', { body: {} }); }
 }

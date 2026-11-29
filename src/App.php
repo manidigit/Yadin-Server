@@ -21,6 +21,7 @@ use Yadin\Middleware\RateLimitMiddleware;
 use Yadin\Security\AuditLogger;
 use Yadin\Security\RateLimiter;
 use Yadin\Services\AdminSetupService;
+use Yadin\Services\AdminVocabularyDraftService;
 use Yadin\Services\AuthService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
@@ -76,6 +77,7 @@ final class App
             $setupService = new AdminSetupService($pdo, $authService, $rateLimiter, $resolvedMigrationsDir);
             $vocabQuery = new VocabularyQueryService($pdo);
             $vocabPublisher = new VocabularyPublisherService($pdo, $vocabQuery, $auditLogger);
+            $vocabDrafts = new AdminVocabularyDraftService($pdo, $vocabPublisher, $auditLogger, $resolvedMigrationsDir);
             $seedImporter = new SeedImportService($pdo);
             $personalVocab = new PersonalVocabularyService($pdo, $vocabQuery);
             $settingsService = new SettingsService($pdo);
@@ -86,7 +88,7 @@ final class App
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
                 'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService),
-                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger),
+                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab),
                 'settingsController' => new SettingsController($settingsService),
                 'syncController' => new SyncController($syncService),
@@ -200,6 +202,11 @@ final class App
         $router->put('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->post('/api/v1/admin/users/{id}/reset-password', static fn(Request $r): Response => $getContainer()['adminUsersController']->resetPassword($r), $adminChain);
         $router->post('/api/v1/admin/vocabulary/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publish($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
+        $router->get('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->listDrafts($r), $adminChain);
+        $router->put('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->stageDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
+        $router->post('/api/v1/admin/vocabulary/drafts/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publishDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
+        $router->delete('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->clearDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 60, 60, 120)]));
+        $router->delete('/api/v1/admin/vocabulary/drafts/{publicId}', static fn(Request $r): Response => $getContainer()['vocabController']->removeDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
         $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
 
         // -----------------------------------------------------------------

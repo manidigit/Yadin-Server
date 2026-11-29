@@ -57,6 +57,11 @@ Public self-registration is intentionally disabled; accounts are created by an a
 | `PATCH` / `PUT` | `/api/v1/admin/users/{id}` | Admin | Updates `displayName`, `status` (`active`/`disabled`), or `role`. Setting `status=disabled` immediately revokes all tokens for that user. |
 | `POST` | `/api/v1/admin/users/{id}/reset-password` | Admin | Resets user password and revokes all active sessions (`204`). |
 | `POST` | `/api/v1/admin/vocabulary/publish` | Admin | Atomically publishes a new global vocabulary revision (`categories`, `upserts`, `deletes` as tombstones). Rejects touching private user concepts (`409`). |
+| `GET` | `/api/v1/admin/vocabulary/drafts` | Admin | Lists all server-side staged global vocabulary edits, additions, and archive tombstones along with current `revisionNumber` and counts. |
+| `PUT` | `/api/v1/admin/vocabulary/drafts` | Admin | Stages a single global `upsert` (`concept` object) or `delete` (`conceptId`) into `admin_vocabulary_drafts` without incrementing `revisionNumber`. Deduplicates repeated edits to the same concept and rejects private concepts (`409`). |
+| `DELETE` | `/api/v1/admin/vocabulary/drafts/{publicId}` | Admin | Discards a single staged draft without modifying published vocabulary. |
+| `DELETE` | `/api/v1/admin/vocabulary/drafts` | Admin | Clears the entire pending admin draft queue. |
+| `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (`revisionNumber + 1`), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
 | `POST` | `/api/v1/admin/vocabulary/import-seed` | Admin | Imports the SHA-256 verified canonical seed from trusted server storage (`<STORAGE_PATH>/seed/` or `storage/seed/` or `android-reference/seed/`). Idempotent and safe against private user data. |
 
 ### 2.4 Global Vocabulary (Read-Only)
@@ -115,6 +120,7 @@ Migrations are **forward-only** and **non-destructive**:
 1. `database/migrations/001_initial_schema.sql` — Baseline schema (never edited).
 2. `database/migrations/002_android_compatibility_and_security.sql` — Adds `schema_migrations`, `users.public_id`/`username`, `access_tokens`, token family rotation columns, `rate_limits`, `audit_logs`, Android `categories`/`concepts`/`contents` fields, removes single-translation uniqueness on `contents`, fixes `concepts.owner_user_id` to `ON DELETE CASCADE`, fixes `vocabulary_changes.concept_id` to `ON DELETE SET NULL`, and adds `vocabulary_obsolete_ids`.
 3. `database/migrations/003_personal_learning_and_sync.sql` — Creates `user_learning_states`, `user_difficulty_states`, `user_review_sessions`, `user_review_session_items`, `user_review_history`, `user_achievements`, `sync_operations`, and `sync_change_log`.
+4. `database/migrations/004_admin_vocabulary_drafts.sql` — Additive table `admin_vocabulary_drafts` for server-side staged global vocabulary edits, additions, and archives prior to manual batch publication (also auto-created safely on first admin draft access via `MigrationRunner` on zero-SSH cPanel deployments).
 
 ### Production Migration Procedure (Manual & Safe)
 1. **Full Backup First:** In cPanel -> **phpMyAdmin**, select the production database -> **Export** -> SQL (include structure & data) and save the `.sql.gz` backup offline before changing anything.
