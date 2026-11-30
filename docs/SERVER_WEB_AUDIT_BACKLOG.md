@@ -7,7 +7,7 @@
 
 ---
 
-## بخش اول: جدول خلاصه یافته‌های فنی سرور، کلاینت وب و اندروید (`AUD-01` تا `AUD-29`)
+## بخش اول: جدول خلاصه یافته‌های فنی سرور، کلاینت وب و اندروید (`AUD-01` تا `AUD-31`)
 
 | شناسه | اولویت | عنوان موضوع | فایل(های) درگیر | وضعیت راستی‌آزمایی |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@
 | **AUD-23** | **P0 (بحرانی)** | بازتولید کل Snapshot تاریخچه و پیشرفت در هر بار زدن دکمه «همگام‌سازی اکنون» (`forceFullProgressEnqueue = true`) و تولید بی‌پایان عملیات تکراری با UUID جدید | `SettingsViewModel.kt`, `CloudSyncManager.kt`, `src/Services/SyncService.php` | تأییدشده (`SettingsViewModel.kt:801`, `CloudSyncManager.kt:136`) |
 | **AUD-24** | **P0 (بحرانی)** | محدودیت سقف `37,500` عملیات در هر اجرای Sync (`150 × 250`) و ایجاد چرخه معیوب با صف‌های بزرگ‌تر از ۳۷٬۵۰۰ | `CloudSyncManager.kt` | تأییدشده (خطوط ۷۳ تا ۷۴ و ۵۵۲ تا ۶۶۹) |
 | **AUD-25** | **P0 (بحرانی)** | اعلام موفقیت کاذب (`CloudSyncState.Success`) هنگام قطع ارتباط در میانه ارسال یا باقی ماندن عملیات در `sync_outbox` (عدم تفکیک Partial Sync) | `CloudSyncManager.kt`, `SettingsViewModel.kt` | تأییدشده (`CloudSyncManager.kt:568-571, 165-174`) |
+| **AUD-31** | **P0 (بحرانی)** | عدم تطابق `x.id` محلی وب با `result.entityId` سرور (`effectivePubId` ثبت‌شده توسط دستگاه دیگر) در `_updateLocalVersionAfterApply` و بروز حلقه `VERSION_CONFLICT` بین اندروید و وب | `web/js/core/sync.js`, `src/Services/SyncService.php` | تأییدشده (`sync.js:193-214`, `SyncService.php:367, 524`) |
 | **AUD-05** | **P1 (بالا)** | کنترل همزمانی نسخه (`baseVersion`) و جلوگیری از Lost Update در سطح SQL | `src/Services/SyncService.php`, `src/Services/PersonalVocabularyService.php` | تأییدشده |
 | **AUD-06** | **P1 (بالا)** | مقاوم نبودن `RateLimiter` در برابر درخواست‌های کاملاً همزمان (Race Condition) | `src/Security/RateLimiter.php` | تأییدشده (خطوط ۱۳ تا ۷۲) |
 | **AUD-07** | **P1 (بالا)** | اعتبارسنجی صرفاً ظاهری (Regex) تاریخ‌ها بدون بررسی تقویمی (`checkdate`) | `src/Validation/Validator.php` | تأییدشده (خطوط ۱۶۸ تا ۱۷۸) |
@@ -30,13 +31,14 @@
 | **AUD-13** | **P1 (بالا)** | نادیده گرفته شدن موجودیت `review_session_item` در `_applyPulledChange` و نبود Object Store متناظر در IndexedDB وب با وجود جلو رفتن Cursor | `web/js/core/sync.js`, `web/js/core/db.js` | تأییدشده (`db.js:10-20`, `sync.js:219-350`) |
 | **AUD-14** | **P1 (بالا)** | بازنویسی تغییر محلی در هنگام بروز `conflict` بدون ذخیره نسخه محلی در تاریخچه تعارضات | `web/js/core/sync.js` | تأییدشده (خطوط ۱۷۰ تا ۱۸۱) |
 | **AUD-18** | **P1 (بالا)** | محاسبه اشتباه دستاورد «کوییز بی‌نقص» (`perfectQuizCount`) در نسخه وب (شمارش تمام کوییزهای تمام‌شده بدون بررسی نمره ۱۰۰٪ و دوباره‌شماری جلسه فعلی) | `web/js/main.js` | تأییدشده (خطوط ۴۸۱ و ۴۸۲) |
-| **AUD-19** | **P1 (بالا)** | کندی شدید (۱۵۰ بار اسکن کامل جدول IndexedDB در هر بچ Push) و به‌روز نشدن `version` سایر موجودیت‌ها در `_updateLocalVersionAfterApply` | `web/js/core/sync.js` | تأییدشده (خطوط ۱۹۳ تا ۲۱۴) |
+| **AUD-19** | **P1 (بالا)** | کندی شدید (۱۵۰ بار اسکن کامل جدول IndexedDB در هر بچ Push) و به‌روز نشدن `version` سایر موجودیت‌ها (`review_session`, `user_setting`, `personal_concept`, `achievement`) در `_updateLocalVersionAfterApply` | `web/js/core/sync.js` | تأییدشده (خطوط ۱۹۳ تا ۲۱۴) |
 | **AUD-20** | **P1 (بالا)** | دریافت مجدد (Echo Pull) تمام تغییراتی که خود دستگاه همین الان Push کرده در `SyncService::pull()` | `src/Services/SyncService.php`, `CloudSyncManager.kt`, `web/js/core/sync.js` | تأییدشده (`SyncService.php:53-110`) |
 | **AUD-21** | **P1 (بالا)** | افتادن دسته‌بندی واژگان شخصی در اندروید هنگام دریافت از سرور به دلیل همگام نشدن دسته‌بندی‌های شخصی وب به اندروید در `upsertServerConceptInTransaction` | `CloudSyncManager.kt` | تأییدشده (خطوط ۹۷۶ تا ۹۸۰) |
 | **AUD-26** | **P1 (بالا)** | حذف عملیات ناموفق در اندروید (JSON نامعتبر، کد خطای دائمی یا اتمام سقف Retry) بدون انتقال به جدول قرنطینه (`Dead Letter Queue`) | `CloudSyncManager.kt`, `SyncDao.kt` | تأییدشده (`CloudSyncManager.kt:560, 609, 629`) |
 | **AUD-27** | **P1 (بالا)** | تراکنشی نبودن حذف و درج در `SyncOutboxRecorder.enqueueCoalesced()` و بلعیده شدن خطا در `try/catch` | `SyncOutboxRecorder.kt`, `SyncDao.kt` | تأییدشده (`SyncOutboxRecorder.kt:130-160`) |
 | **AUD-28** | **P1 (بالا)** | جلو رفتن `cursor` در Pull اندروید با وجود اعمال نشدن برخی تغییرات (`applySingleChangeInTransaction == false`) به دلیل نبود موقت رکورد والد | `CloudSyncManager.kt` | تأییدشده (خطوط ۷۰۸ تا ۷۴۶ و ۷۶۷ تا ۹۶۵) |
 | **AUD-29** | **P1 (بالا)** | متصل نبودن رکوردهای `SyncOutboxEntity` به `userId` در اندروید (ریسک ارسال داده آفلاین حساب A تحت حساب B پس از تغییر حساب کاربری) | `SyncOutboxEntity.kt`, `SyncDao.kt`, `CloudSyncManager.kt`, `SettingsViewModel.kt` | تأییدشده (`SyncOutboxEntity.kt:19-29`, `SettingsViewModel.kt:838`) |
+| **AUD-30** | **P1 (بالا)** | پاک‌سازی پیش‌دستانه `clearUserStore` در `syncPersonalVocabulary` (ریسک خالی ماندن دسته‌بندی‌ها یا واژگان شخصی در صورت قطع اینترنت در میانه صفحه‌بندی) | `web/js/core/sync.js` | تأییدشده (خطوط ۹۴ تا ۱۱۹) |
 | **AUD-09** | **P2 (متوسط)** | پوشش ناقص ماژول‌های جاوااسکریپت در محاسبه هش کش‌باستینگ (`__YADIN_ASSET_VER__`) | `src/App.php` | تأییدشده (خطوط ۲۸۴ تا ۲۹۸) |
 | **AUD-10** | **P2 (متوسط)** | عدم پاک‌سازی کش واژگان عمومی مرورگر در صورت بازنشانی کامل دیتابیس سرور (`revisionNumber = 0`) | `web/js/core/sync.js` | تأییدشده (خطوط ۲۳ تا ۲۵) |
 | **AUD-22** | **P2 (متوسط)** | عدم محدودیت سقف تعداد آیتم‌های آرایه `contents` و `categoryIds` در `PersonalVocabularyService::normalizeInput()` | `src/Services/PersonalVocabularyService.php` | تأییدشده (خطوط ۵۰۶ تا ۵۶۴) |
@@ -82,18 +84,18 @@
 
 | ردیف | موجودیت (`entityType`) | کلید یکتا در سرور | ارسال از اندروید (`push`) | دریافت در اندروید (`pull`) | ارسال از وب (`push`) | دریافت در وب (`pull`) | نکته / نیازمند تکمیل |
 |---|---|---|---|---|---|---|---|
-| ۱ | واژگان شخصی (`personal_concept`) | `concepts.public_id` (UUID) | ✅ فعال | ✅ فعال | ⚠️ مستقیم بدون صف آفلاین | ✅ فعال | نیاز به یکپارچه‌سازی تراکنش با `sync_operations` (**AUD-04**)، پشتیبانی از دسته‌بندی سفارشی (**AUD-15**) و صف آفلاین وب (**AUD-17**) |
-| ۲ | دسته‌بندی شخصی | `categories.public_id` (UUID) | ❌ در اندروید همگام نمی‌شود | ❌ در اندروید دریافت نمی‌شود | ✅ فعال (`/me/categories`) | ✅ فعال (`syncPersonalVocabulary`) | **باگ AUD-15 و AUD-21:** باید همگام‌سازی دسته‌بندی‌های شخصی در اندروید و سرور اضافه شود |
-| ۳ | وضعیت یادگیری (`learning_state`) | `(user_id, concept_public_id, direction)` | ✅ فعال (مستقل در دو جهت) | ⚠️ جلو رفتن Cursor در صورت نبود مفهوم والد (**AUD-28**) | ⚠️ باگ `baseVersion` در مرور چندباره آفلاین | ✅ فعال (محافظت از رکورد تمرین‌شده) | **باگ AUD-16 و AUD-28:** ادغام عملیات‌های معلق در وب و محافظت از Cursor |
-| ۴ | سطح سختی (`difficulty_state`) | `(user_id, concept_public_id, direction)` | ✅ فعال (`hasReachedVeryHard` یکنواخت) | ✅ فعال | ✅ فعال | ✅ فعال | هماهنگی کامل فیلد `currentDifficulty` |
+| ۱ | واژگان شخصی (`personal_concept`) | `concepts.public_id` (UUID) | ✅ فعال | ✅ فعال | ⚠️ مستقیم بدون صف آفلاین | ⚠️ پاک‌سازی پیش‌دستانه استور (**AUD-30**) | نیاز به یکپارچه‌سازی تراکنش (**AUD-04**)، دسته‌بندی سفارشی (**AUD-15**)، صف آفلاین وب (**AUD-17**) و حذف `clearUserStore` پیش‌دستانه (**AUD-30**) |
+| ۲ | دسته‌بندی شخصی | `categories.public_id` (UUID) | ❌ در اندروید همگام نمی‌شود | ❌ در اندروید دریافت نمی‌شود | ✅ فعال (`/me/categories`) | ⚠️ پاک‌سازی پیش‌دستانه استور (**AUD-30**) | **باگ AUD-15، AUD-21 و AUD-30:** همگام‌سازی دسته‌بندی‌های شخصی در اندروید و سرور و Upsert امن در وب |
+| ۳ | وضعیت یادگیری (`learning_state`) | `(user_id, concept_public_id, direction)` | ✅ فعال (مستقل در دو جهت) | ⚠️ جلو رفتن Cursor در صورت نبود مفهوم والد (**AUD-28**) | ⚠️ باگ `baseVersion` (**AUD-16**) و عدم تطابق `x.id` با `effectivePubId` (**AUD-31**) | ✅ فعال (محافظت از رکورد تمرین‌شده) | **باگ AUD-16، AUD-28 و AUD-31:** ادغام عملیات‌های معلق، تطبیق کلید `conceptId:direction` پس از Push و محافظت از Cursor |
+| ۴ | سطح سختی (`difficulty_state`) | `(user_id, concept_public_id, direction)` | ✅ فعال (`hasReachedVeryHard` یکنواخت) | ✅ فعال | ⚠️ عدم تطابق `x.id` با `effectivePubId` (**AUD-31**) | ✅ فعال | **باگ AUD-31:** به‌روزرسانی `id` و `version` در وب بر اساس کلید ترکیبی `conceptId:direction` |
 | ۵ | تاریخچه مرور (`review_history`) | `(user_id, review_attempt_id)` (Append-Only) | ⚠️ بازتولید در هر Sync دستی (**AUD-23**) | ✅ فعال | ✅ فعال | ✅ فعال | حذف بازتولید تکراری در Sync دستی (**AUD-23**) و حفظ دقیق `reviewedDay` |
-| ۶ | جلسات مطالعه (`review_session`) | `(user_id, public_id)` | ⚠️ ارسال مجدد باعث افزایش بی‌مورد `version` در سرور می‌شود | ✅ فعال (`upsertSessionSafe` بدون Cascade Delete) | ✅ فعال | ✅ فعال | جلوگیری از افزایش نسخه و درج لاگ جدید در سرور در صورت عدم تغییر محتوا |
+| ۶ | جلسات مطالعه (`review_session`) | `(user_id, public_id)` | ⚠️ ارسال مجدد باعث افزایش بی‌مورد `version` در سرور می‌شود | ✅ فعال (`upsertSessionSafe` بدون Cascade Delete) | ⚠️ نسخه محلی پس از Push آپدیت نمی‌شود (**AUD-19**) | ✅ فعال | به‌روزرسانی نسخه محلی در وب پس از Push (**AUD-19**) و جلوگیری از افزایش بی‌مورد نسخه در سرور |
 | ۷ | آیتم‌های جلسه (`review_session_item`) | `(user_id, public_id)` | ⚠️ ارسال مجدد باعث افزایش بی‌مورد `version` در سرور می‌شود | ⚠️ جلو رفتن Cursor در صورت نبود جلسه والد (**AUD-28**) | ✅ در `reviewEngine.js` تولید می‌شود | ❌ در `_applyPulledChange` وب نادیده گرفته می‌شود | **باگ AUD-13 و AUD-28:** افزودن استور `reviewSessionItems` در وب و رعایت ترتیب والد/فرزند |
-| ۸ | دستاوردها (`achievement`) و تنظیمات (`user_setting`) | `(user_id, achievement_id)` / `(user_id, setting_key)` | ✅ فعال (ادغام یکنواخت `max(progress)`) | ✅ فعال (فیلتر کلیدهای محلی بذر) | ⚠️ تنظیمات در وب فاقد صف آفلاین است | ✅ فعال (نگاشت دوطرفه کلیدهای اندروید و وب) | **باگ AUD-17 و AUD-18:** اصلاح صف آفلاین تنظیمات و محاسبه دستاورد کوییز بی‌نقص |
+| ۸ | دستاوردها (`achievement`) و تنظیمات (`user_setting`) | `(user_id, achievement_id)` / `(user_id, setting_key)` | ✅ فعال (ادغام یکنواخت `max(progress)`) | ✅ فعال (فیلتر کلیدهای محلی بذر) | ⚠️ تنظیمات فاقد صف آفلاین (**AUD-17**) و عدم آپدیت نسخه پس از Push (**AUD-19**) | ✅ فعال (نگاشت دوطرفه کلیدهای اندروید و وب) | **باگ AUD-17، AUD-18 و AUD-19:** اصلاح صف آفلاین تنظیمات، آپدیت نسخه پس از Push و محاسبه دستاورد کوییز بی‌نقص |
 
 ---
 
-## بخش سوم: شرح فنی، ریسک و راه‌حل دقیق هر یک از ۲۹ مورد ممیزی (`AUD-01` تا `AUD-29`)
+## بخش سوم: شرح فنی، ریسک و راه‌حل دقیق هر یک از ۳۱ مورد ممیزی (`AUD-01` تا `AUD-31`)
 
 ### ۱. [AUD-01] مشکل پردازش JSON خالی `{}` در `Request::json()` (اولویت: P0)
 * **فایل و محل دقیق:** `src/Http/Request.php` — متد `json()`، خطوط ۱۹۲ تا ۲۰۰.
@@ -168,7 +170,7 @@
 * **علت ریشه‌ای:**
   عملیات‌های `rejected` بدون نگهداری نسخه پشتیبان در صف قرنطینه از `pendingOps` حذف می‌شوند.
 * **راه‌حل اجرایی:**
-  انتقال عملیات‌های ردشده به کلید قرنطینه `sync_quarantined_ops:<userId>` با امکان مشاهده و تلاش مجدد.
+  انتقال عملیات‌های ردشده به کلید قرنطینه `sync_quarantined_ops:<userId>` با امکان مشاهده دلیل رد شدن، تلاش مجدد یا پاک‌سازی دستی در رابط کاربری وب.
 
 ---
 
@@ -262,12 +264,13 @@
 
 ---
 
-### ۱۹. [AUD-19] بهینه‌سازی `_updateLocalVersionAfterApply` در وب و حذف ۱۵۰ اسکن کامل جدول در هر بچ (اولویت: P1)
+### ۱۹. [AUD-19] بهینه‌سازی `_updateLocalVersionAfterApply` در وب، حذف ۱۵۰ اسکن کامل جدول در هر بچ و به‌روزرسانی نسخه تمام موجودیت‌ها (اولویت: P1)
 * **فایل و محل دقیق:** `web/js/core/sync.js` — خطوط ۱۹۳ تا ۲۱۴.
 * **علت ریشه‌ای:**
-  فراخوانی `getUserRecords` به ازای هر آیتم در حلقه ۱۵۰ تایی و عدم به‌روزرسانی `version` برای سایر موجودیت‌ها (`review_session`, `user_setting`, `personal_concept`, `achievement`).
+  1. فراخوانی `getUserRecords` به ازای هر آیتم در حلقه ۱۵۰ تایی (۱۵۰ اسکن کامل جدول IndexedDB در هر بسته ارسالی).
+  2. متد `_updateLocalVersionAfterApply` فقط ۲ موجودیت `learning_state` و `difficulty_state` را بررسی می‌کند و پس از `applied` شدن عملیات‌های `review_session`، `review_session_item`، `achievement`، `user_setting` و `personal_concept`، نسخه (`version`) محلی آن‌ها را به `result.version` ارتقا نمی‌دهد؛ در نتیجه در ویرایش/ارسال بعدی همان رکورد، کلاینت دوباره `baseVersion` قدیمی را می‌فرستد و با `VERSION_CONFLICT` مواجه می‌شود.
 * **راه‌حل اجرایی:**
-  خواندن و به‌روزرسانی مستقیم با کلید اصلی (`db.get` / `db.put`) برای تمامی موجودیت‌ها.
+  نگهداری مرجع عملیات ارسال‌شده (`op`) در حلقه نتایج `pushPendingOperations` و به‌روزرسانی مستقیم نسخه محلی (`version = r.version`) در زمان $O(1)$ با `db.get` / `db.putUserRecord` برای تمامی موجودیت‌های نسخه‌دار (`learning_state`, `difficulty_state`, `review_session`, `review_session_item`, `achievement`, `user_setting`, `personal_concept`).
 
 ---
 
@@ -369,7 +372,25 @@
 
 ---
 
-## بخش چهارم: یکسان‌سازی Design System و تجربه موبایل نسخه وب با مرجع اندروید (`MOB-01` تا `MOB-10`)
+### ۳۰. [AUD-30] جلوگیری از پاک‌سازی پیش‌دستانه استورهای محلی در `syncPersonalVocabulary` وب (اولویت: P1)
+* **فایل و محل دقیق:** `web/js/core/sync.js` — متد `syncPersonalVocabulary()`، خطوط ۹۴ تا ۱۱۹.
+* **علت ریشه‌ای:**
+  در خط ۹۷ بلافاصله `await this.db.clearUserStore('personalCategories', userId)` اجرا می‌شود و در خط ۱۱۴ نیز کل `personalConcepts` با `clearUserStore` پاک شده و از نو نوشته می‌شود. اگر در میانه همگام‌سازی یا صفحه‌بندی واژگان شخصی خطایی رخ دهد، یا کاربر رکورد محلی ارسال‌نشده‌ای در استور داشته باشد، پاک‌سازی کامل باعث پرش یا خالی شدن موقت داده‌های شخصی کاربر می‌شود.
+* **راه‌حل اجرایی:**
+  دریافت کامل تمام صفحات در حافظه، حفظ رکوردهایی که هنوز در `pendingOps` عملیات ارسال‌نشده دارند، انجام Upsert دسته‌ای (`putUserRecordsBatch`) و حذف صرفاً رکوردهایی که از سرور حذف شده‌اند (Diff-based reconciliation) بدون پاک‌سازی کورکورانه کل استور.
+
+---
+
+### ۳۱. [AUD-31] عدم تطابق `x.id` محلی کلاینت وب با `result.entityId` سرور (`effectivePubId`) در `_updateLocalVersionAfterApply` (اولویت: P0)
+* **فایل و محل دقیق:** `web/js/core/sync.js` (خطوط ۱۹۳ تا ۲۱۴) و `src/Services/SyncService.php` (خطوط ۳۶۱ تا ۳۶۷ و ۵۱۹ تا ۵۲۴).
+* **علت ریشه‌ای:**
+  در سرور (`SyncService.php`)، رکوردهای `learning_state` و `difficulty_state` بر اساس کلید یکتای طبیعی `(user_id, concept_id, direction)` جستجو می‌شوند (نه بر اساس `public_id` ارسالی کلاینت). اگر رکوردی قبلاً توسط دستگاه اندروید با `public_id = UUID_ANDROID` در سرور ساخته شده باشد و سپس در وب رکوردی با `id = UUID_WEB` برای همان `(conceptId, direction)` ارسال شود، سرور رکورد موجود را آپدیت کرده و در پاسخ `result.entityId = UUID_ANDROID` (`$effectivePubId`) را برمی‌گرداند. سپس در کلاینت وب (`sync.js:197`)، متد `_updateLocalVersionAfterApply` به دنبال `x.id === result.entityId` (`UUID_WEB === UUID_ANDROID`) می‌گردد، رکورد را پیدا نمی‌کند و نه `id` محلی را با سرور همسان می‌سازد و نه `version` محلی را آپدیت می‌کند! در نتیجه در مرور بعدی همان کارت در وب، دوباره `baseVersion` قدیمی ارسال شده و حلقه `VERSION_CONFLICT` رخ می‌دهد.
+* **راه‌حل اجرایی:**
+  در `pushPendingOperations`، آبجکت عملیات ارسالی (`op`) نیز به `_updateLocalVersionAfterApply(userId, r, op)` پاس داده شود تا برای `learning_state` و `difficulty_state` رکورد محلی مستقیماً با کلید اصلی IndexedDB یعنی `${userId}:${op.payload.conceptId}:${op.payload.direction}` خوانده شود و هم `record.id = r.entityId` (همسان‌سازی UUID با سرور) و هم `record.version = r.version` روی آن ذخیره گردد.
+
+---
+
+## بخش چهارم: یکسان‌سازی Design System و تجربه موبایل نسخه وب با مرجع اندروید (`MOB-01` تا `MOB-14`)
 
 ### ۴.۱ اصل معماری و مرزبندی دامنه تغییرات
 * **مرجع بصری و رفتاری:** سیستم طراحی اپلیکیشن اندروید یادین (`YadinTheme.kt`, `ThemeTokens.kt`, `GeminiTheme.kt`, `Color.kt`, `Type.kt`, `YadinIcons.kt`).
@@ -386,7 +407,7 @@
 | **پالت‌های رنگی (`gemini`, `ocean`, `emerald`, `sunset`, `royal`)** | تغییر کامل تمامی توکن‌های سطح، پس‌زمینه، حاشیه، متن و گرادیان بر اساس `YadinThemeSpec` | تغییر صرفاً ۳ متغیر `--primary`, `--primary-hover`, `--primary-soft` در حالت تاریک و هاردکد ماندن `.card-hero` و `.brand-badge` | تعریف کامل متغیرهای `--bg`, `--surface`, `--surface-var`, `--outline`, `--hero-gradient` برای هر ۵ پالت در هر دو حالت روشن و تاریک و حذف رنگ‌های هاردکدشده از `.card-hero` و `.brand-badge` |
 | **تایپوگرافی (`Type.kt` — `AppTypography`)** | خانواده فونت محلی `Vazirmatn` با مقیاس استاندارد Material 3 (`headlineLarge`, `titleLarge`, `titleMedium`, `bodyLarge`, `labelMedium`) | اندازه‌های پراکنده `rem` بدون مقیاس تایپوگرافی استاندارد | تعریف متغیرهای مقیاس تایپوگرافی منطبق با `Type.kt` اندروید و تضمین بارگذاری یکنواخت اوزان `Vazirmatn` (400, 500, 700, 800) |
 
-### ۴.۳ فهرست کامل آیتم‌های اجرایی بازطراحی موبایل وب (`MOB-01` تا `MOB-10`)
+### ۴.۳ فهرست کامل آیتم‌های اجرایی بازطراحی موبایل وب (`MOB-01` تا `MOB-14`)
 
 | شناسه | بخش رابط کاربری | وضعیت فعلی در موبایل وب | طراحی هدف (Mobile-First هم‌تراز با Design System اندروید) | فایل‌های هدف |
 |---|---|---|---|---|
@@ -400,6 +421,10 @@
 | **MOB-08** | **آیکون‌های برداری SVG و نشانگر Material 3 در Bottom Nav** | استفاده از ایموجی‌های متنی (`🏠`, `⚡`, `📚`, `📊`, `⚙️`) و پس‌زمینه مربعی ساده. | ایجاد ماژول آیکون‌های برداری SVG منطبق با `YadinIcons.kt` اندروید، افزودن کپسول انتخاب Material 3 (Pill Indicator) حول آیکون تب فعال، و محدود کردن نوار پایین موبایل به ۵ تب اصلی (انتقال دکمه مدیریت ادمین در موبایل به Topbar). | `web/js/main.js`, `web/css/app.css` |
 | **MOB-09** | **تکمیل متغیرهای ۵ پالت تم و حذف گرادیان‌های هاردکدشده** | پالت‌های `ocean`, `emerald`, `sunset`, `royal` فقط `--primary` را تغییر می‌دهند و `.card-hero` رنگ ثابت دارد. | تعریف کامل `--bg`, `--surface`, `--surface-var`, `--outline`, `--hero-gradient` و `--accent-glow` برای هر ۵ پالت در هر دو حالت روشن و تاریک و اتصال `.card-hero`، `.boot-logo` و `.brand-badge` به `var(--hero-gradient)`. | `web/css/app.css` |
 | **MOB-10** | **هم‌ترازی مقیاس تایپوگرافی Vazirmatn با `Type.kt` اندروید** | اندازه‌های فونت پراکنده بدون توکن‌های استاندارد تایپوگرافی. | تعریف توکن‌های تایپوگرافی متناظر با `AppTypography` اندروید (`headline`, `title-lg`, `title-md`, `body-lg`, `body-md`, `label-md`) با ارتفاع خط و وزن‌های استاندارد `Vazirmatn`. | `web/css/app.css` |
+| **MOB-11** | **واحدهای مدرن Viewport (`100dvh`/`100svh`) و پایداری در برابر نوار آدرس و کیبورد موبایل** | استفاده از `min-height: 100vh` در `.boot-screen`, `.auth-page`, `.layout` و نبود قفل ارتفاع در حالت مطالعه. | جایگزینی `100vh` با `100dvh` (با fallback به `100vh`) در صفحات اصلی و استفاده از `100dvh` در حالت مطالعه تمام‌صفحه تا با جمع/باز شدن نوار آدرس مرورگر در iOS Safari و Chrome موبایل یا باز شدن کیبورد، دکمه‌های امتیازدهی بریده یا جابه‌جا نشوند. | `web/css/app.css` |
+| **MOB-12** | **محاسبه دقیق `env(safe-area-inset-bottom)` در محتوا، Bottom Nav و Toast** | در `.main-area` (`padding-bottom: calc(var(--bottom-nav-h) + 12px)`) و `.toast-root` (`bottom: calc(var(--bottom-nav-h) + 14px)`) مقدار `safe-area-inset-bottom` لحاظ نشده است. | افزودن `+ env(safe-area-inset-bottom, 0px)` به ارتفاع کلی `.bottom-nav`، `padding-bottom` در `.main-area` و موقعیت `bottom` در `.toast-root` تا روی آیفون‌ها و گوشی‌های اندرویدی دارای Home Indicator هیچ دکمه یا پیامی زیر نوار پایین پنهان نشود. | `web/css/app.css` |
+| **MOB-13** | **مدیریت دسترس‌پذیری و Tab Order بین Sidebar دسکتاپ و Bottom Nav موبایل** | هر دو المان `sidebar` و `bottomNav` همزمان در DOM حضور دارند و صرفاً با CSS مخفی می‌شوند. | هماهنگ‌سازی وضعیت فوکوس و `aria-hidden` بر اساس Breakpoint فعال و جلوگیری از تداخل نمایش یا فوکوس کیبورد بین Sidebar و Bottom Nav در تبلت‌های باریک. | `web/js/main.js`, `web/css/app.css` |
+| **MOB-14** | **کنترل رفتار اسکرول لمسی (`overscroll-behavior` و `touch-action`) در موبایل** | نبود `overscroll-behavior: contain` در مودال‌ها و لیست‌های اسکرول‌پذیر موبایل. | اعمال `overscroll-behavior-y: contain`، `-webkit-overflow-scrolling: touch` و `touch-action: pan-y` در `.modal-card`، پنل فیلترهای کشویی و لیست‌های کتابخانه جهت جلوگیری از فعال شدن ناخواسته Pull-to-Refresh مرورگر هنگام اسکرول داخلی. | `web/css/app.css` |
 
 ---
 
@@ -411,10 +436,10 @@
    - **در سرور (`Request.php`, `UserService.php`, `AdminVocabularyDraftService.php`, `SyncService.php`, `PersonalVocabularyService.php`, `RateLimiter.php`, `Validator.php`, `App.php`):**
      - اجرای موارد `AUD-01` تا `AUD-07`، `AUD-09`، `AUD-20` (جلوگیری از Echo Pull و جلوگیری از افزایش بی‌مورد نسخه در ارسال تکراری نشست‌ها) و `AUD-22`.
    - **در کلاینت وب (`web/js/core/sync.js`, `web/js/core/db.js`, `web/js/core/reviewEngine.js`, `web/js/main.js`):**
-     - اجرای موارد `AUD-08`, `AUD-10`, `AUD-11`, `AUD-12`, `AUD-13`, `AUD-14`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`.
+     - اجرای موارد `AUD-08`, `AUD-10`, `AUD-11`, `AUD-12`, `AUD-13`, `AUD-14`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`, `AUD-30`, `AUD-31`.
 2. **فاز ۲ — تست یکپارچه انتقال دوطرفه اطلاعات (اندروید $\leftrightarrow$ سرور $\leftrightarrow$ وب):**
    - راستی‌آزمایی ماتریس ۸ موجودیت (واژگان شخصی، دسته‌بندی شخصی، وضعیت یادگیری دوجهته، سختی واژه، تاریخچه مرور و رگبار، جلسات و آیتم‌های جلسه، دستاوردها و تنظیمات) در سناریوی قطع و وصل اینترنت و ورود همزمان از دو دستگاه.
-3. **فاز ۳ — یکسان‌سازی Design System و بازطراحی Mobile-First نسخه وب (`MOB-01` تا `MOB-10`) با حفظ کامل نمای دسکتاپ:**
-   - استخراج توکن‌های `YadinThemeSpec` به متغیرهای CSS (`MOB-07`, `MOB-09`, `MOB-10`)، بازطراحی نوار ناوبری پایین موبایل با آیکون‌های برداری SVG و نشانگر Material 3 (`MOB-01`, `MOB-08`)، پیاده‌سازی حالت مطالعه تمام‌صفحه (`MOB-03`)، تبدیل کتابخانه موبایل به کارت‌های عمودی و فیلترهای Bottom Sheet (`MOB-04`, `MOB-05`) و بهینه‌سازی داشبورد و پنل مدیریت موبایل (`MOB-02`, `MOB-06`).
+3. **فاز ۳ — یکسان‌سازی Design System و بازطراحی Mobile-First نسخه وب (`MOB-01` تا `MOB-14`) با حفظ کامل نمای دسکتاپ:**
+   - استخراج توکن‌های `YadinThemeSpec` به متغیرهای CSS (`MOB-07`, `MOB-09`, `MOB-10`)، اصلاح واحدهای Viewport و Safe-Area و رفتار اسکرول موبایل (`MOB-11`, `MOB-12`, `MOB-13`, `MOB-14`)، بازطراحی نوار ناوبری پایین موبایل با آیکون‌های برداری SVG و نشانگر Material 3 (`MOB-01`, `MOB-08`)، پیاده‌سازی حالت مطالعه تمام‌صفحه (`MOB-03`)، تبدیل کتابخانه موبایل به کارت‌های عمودی و فیلترهای Bottom Sheet (`MOB-04`, `MOB-05`) و بهینه‌سازی داشبورد و پنل مدیریت موبایل (`MOB-02`, `MOB-06`).
 4. **فاز ۴ — کنترل کیفیت نهایی و انتشار:**
    - اجرای کامل تست‌های واحد و یکپارچه (`node --test`, `php tests/run.php`, `gradle testDebugUnitTest`) و تست رابط کاربری در ابعاد موبایل (Android/iOS) و دسکتاپ.
