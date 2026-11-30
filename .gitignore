@@ -5,6 +5,23 @@
 /storage/logs/*
 /storage/cache/*
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
 .phpunit.cache/
+
+# AI Studio chat attachments, screenshots, and temporary artifacts
+.aistudio/
+/public/
+public/assets/aistudio/
+Screenshot_*.jpg
+Screenshot_*.jpeg
+Screenshot_*.png
+
+# Android reference temporary build & Gradle caches
+android-reference/.gradle/
+android-reference/build/
+android-reference/app/build/
+android-reference/.build-outputs/
+android-reference/local.properties
+

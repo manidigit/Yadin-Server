@@ -22,23 +22,34 @@ web/
 ├── favicon.svg                 # Vector app icon
 ├── manifest.webmanifest        # Installable PWA manifest
 ├── css/
-│   └── app.css                 # Material-3-inspired light/dark RTL+LTR theme (mirrors Android Color.kt; full contrast for primary/secondary/ghost buttons)
+│   └── app.css                 # Android GeminiTheme-aligned light/dark RTL+LTR design system (5 palettes, gradient-bordered cards, pastel tiles, mobile-first + intact desktop layout)
 └── js/
-    ├── main.js                 # App controller, routing, keyboard shortcuts, sync orchestration
+    ├── main.js                 # App controller, routing, instant-apply settings patcher, keyboard shortcuts, sync orchestration
     ├── domain/
     │   ├── clock.js            # Exact port of Android ClockAndDayMath.kt + UUID v4
     │   └── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
     ├── core/
     │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation
-    │   ├── db.js               # IndexedDB cache (yadin_web_v1) with userId-scoped personal stores
-    │   ├── dom.js              # Safe DOM builder (textContent only; zero innerHTML) + Spanish TTS
+    │   ├── db.js               # IndexedDB cache (yadin_web_v2) with userId-scoped personal stores & quarantine
+    │   ├── dom.js              # Safe DOM builder (textContent + createElementNS; zero innerHTML), clean Persian digits, SVG icon registry, Spanish TTS
     │   ├── reviewEngine.js     # Session builder, 4-option quiz generator, answer processor, dashboard stats
     │   └── sync.js             # Two-way global/personal/learning/settings sync & conflict reconciliation
     └── ui/
-        ├── views.js            # Login, Home Dashboard, Library (Personal CRUD + Admin Global Edit/Archive staging modal), Progress, Settings & Devices
-        ├── reviewViews.js      # Review Setup, Flashcard Study, Quiz Study, Session Summary
+        ├── views.js            # Login, GeminiTheme Home Dashboard, Library (independent word cards + FAB + Audit/Admin modals), Progress (SVG donut, dual-bar chart, tiered achievements), Instant-Apply Settings & Devices
+        ├── reviewViews.js      # GeminiTheme Review Setup (live counts, multi-select difficulty, pill CTA), Flashcard Study, Quiz Study, Session Summary
         └── adminView.js        # Admin Staged Global Release Queue, User CRUD, password reset, verified seed import
 ```
+
+### Android `GeminiTheme` Mobile Web UI Parity
+
+On mobile viewports (`<= 860px`), all five primary screens (`خانه`, `مرور`, `کتابخانه`, `پیشرفت`, `تنظیمات`) match the Android `GeminiTheme` visual system while keeping the desktop (`> 860px`) sidebar + topbar layout untouched:
+
+- **Shared Design Tokens & Surfaces**: Gradient-bordered, soft-tinted `.gemini-card` containers (`24px` radius) across all 5 color palettes (`gemini`, `ocean`, `emerald`, `sunset`, `royal`) in both Light and Dark mode, clean Persian numerals (`useGrouping: false`, matching Android `۱۳۳۴۱` / `۱۰۲۹۳`), Material-style SVG icon registry built exclusively via `createElementNS` (zero UI emojis, zero `innerHTML`), and a soft Gemini-tinted 5-tab bottom navigation bar with a GraduationCap icon for `مرور` and a pill active indicator.
+- **Home (`خانه`)**: Android brand header (`.gemini-logo-square` sparkles + «یادین» + tappable direction switcher + golden streak pill) followed by three 4-column pastel summary cards (`خلاصه وضعیت کلمات`, `مراحل یادگیری لایتنر` with ready/total counts, `طیف دشواری کلمات`) and quick-start review CTA.
+- **Review Setup (`مرور`)**: Native `.screen-head` header, three modular `.gemini-card` panels (`حالت تمرین` Flashcard/Quiz pair + quiz difficulty row; `منبع کلمات و تکرار فاصله‌دار` with live 3-col FSRS/SM-2 or 4-col Leitner selectable tiles + side-by-side white Category/EntryType dropdown cards; `فیلتر سطح دشواری کلمات` 4-col multi-select pastel tiles with live eligible counts + 5-col session size pills `۱۰/۲۰/۳۰/۵۰/۱۰۰`), and a full-width rounded CTA `شروع مرور (X از Y واژه)`.
+- **Library (`کتابخانه`)**: Header with purple «پالایش و ادغام» pill, full-width pill search bar, 2×2 white rounded filter cards (`وضعیت`, `مرحله مرور`, `سطح سختی`, `دسته‌بندی موضوعی`), independent `.gemini-card.word-card` items (Spanish/Iranian flags, bold blue Persian translation, pastel stage & difficulty badges, borderless SVG speaker button), and a mobile floating `+` FAB.
+- **Progress (`پیشرفت`)**: Golden streak strip, 3-col summary card, 360° SVG donut gauge (`شاخص پایداری و ماندگاری حافظه`) with 4-item legend, dual-segment capsule bar chart (`فعالیت مرور`) with Persian weekday labels and `هفتگی / ۲ هفته / ماهانه` toggles, 3-col upcoming forecast, color-coded Leitner & difficulty progress bars, peak study hour & topic mastery, 4-period accuracy, and tiered Bronze/Silver/Gold/Platinum achievement cards.
+- **Settings (`تنظیمات`)**: Nine modular `.gemini-card` sections whose toggles, theme/palette pills, algorithm/retention/threshold selectors, direction switcher, TTS controls, and review preferences persist immediately to IndexedDB and enqueue background cloud sync (`actions.updateSettingPatch`) with zero manual "Save" button friction.
 
 ---
 

@@ -4,7 +4,7 @@
  * keyboard shortcuts during study, and view rendering.
  */
 
-import { clear, el, formatFaNumber } from './core/dom.js';
+import { clear, el, formatFaNumber, svgIcon } from './core/dom.js';
 import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
@@ -1191,6 +1191,62 @@ const actions = {
     }
   },
 
+  updateSettingPatch: async (patch, options = {}) => {
+    if (!state.user?.id || !patch || typeof patch !== 'object') return;
+    const userId = state.user.id;
+    const normalizedPatch = { ...patch };
+    // Keep Android <-> Web alias keys synchronized automatically
+    if (normalizedPatch.defaultDirection !== undefined) {
+      normalizedPatch.appLanguageDirection = normalizedPatch.defaultDirection;
+    }
+    if (normalizedPatch.defaultMode !== undefined) {
+      normalizedPatch.defaultReviewMode = normalizedPatch.defaultMode;
+    }
+    if (normalizedPatch.desiredRetention !== undefined) {
+      normalizedPatch.fsrsDesiredRetention = normalizedPatch.desiredRetention;
+    }
+    if (normalizedPatch.themeMode !== undefined) {
+      normalizedPatch.isDark = normalizedPatch.themeMode === 'DARK';
+    }
+    try {
+      const existingRows = await db.getUserRecords('settings', userId);
+      const existingMap = new Map(existingRows.map((r) => [r.key, r]));
+      const ts = Date.now();
+      const entries = [];
+      for (const [key, value] of Object.entries(normalizedPatch)) {
+        const prev = existingMap.get(key);
+        const baseVer = prev?.version ?? null;
+        const rec = {
+          key,
+          value,
+          version: Number(prev?.version || 1),
+          clientUpdatedAt: ts,
+        };
+        entries.push(rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'user_setting',
+          entityId: key,
+          operation: 'upsert',
+          baseVersion: baseVer,
+          payload: rec,
+        });
+      }
+      await db.putUserRecordsBatch('settings', userId, entries, (x) => x.key);
+      await hydrateFromLocalDb();
+      if (!options.silent) {
+        showToast('تنظیمات اعمال شد.', 'success');
+      }
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در ذخیره تنظیمات', 'error');
+    }
+  },
+
   loadDevices: async () => {
     try {
       const res = await api.devices();
@@ -1474,19 +1530,31 @@ const NAV_ITEMS = [
 ];
 
 const NAV_SVG_PATHS = {
-  home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
-  'review-setup': '<path d="M7 2v11h3v9l7-12h-4l4-8z"/>',
-  library: '<path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z"/>',
-  progress: '<path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/>',
-  settings: '<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>',
-  admin: '<path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>',
+  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  'review-setup': 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z',
+  library: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z',
+  progress: 'M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z',
+  settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  admin: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
 };
 
 function createNavIcon(iconId) {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const wrapper = document.createElement('span');
   wrapper.className = 'nav-svg-wrap';
   wrapper.setAttribute('aria-hidden', 'true');
-  wrapper.innerHTML = `<svg class="nav-svg-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" focusable="false" aria-hidden="true">${NAV_SVG_PATHS[iconId] || NAV_SVG_PATHS.home}</svg>`;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'nav-svg-icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', NAV_SVG_PATHS[iconId] || NAV_SVG_PATHS.home);
+  svg.appendChild(path);
+  wrapper.appendChild(svg);
   return wrapper;
 }
 
@@ -1536,10 +1604,10 @@ function render() {
     'aria-hidden': isMobileViewport ? 'true' : 'false',
   },
     el('div', { className: 'sidebar-brand' },
-      el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, 'Y'),
+      el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, svgIcon('sparkles', 22)),
       el('div', {},
         el('strong', { style: { display: 'block', fontSize: '1.05rem' } }, 'یادین'),
-        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'نسخه وب چندکاربره')
+        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'اسپانیایی ← فارسی')
       )
     ),
     ...desktopNavList.map((item) =>
@@ -1578,21 +1646,21 @@ function render() {
             type: 'button',
             className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm mobile-only`,
             onClick: () => actions.navigate('admin'),
-          }, 'پنل مدیریت')
+          }, svgIcon('shield', 16), 'پنل مدیریت')
         : null,
       state.user?.role === 'admin' && state.adminDrafts.length > 0
         ? el('button', {
             type: 'button',
             className: 'btn btn-draft-pill btn-sm',
             onClick: () => actions.navigate('admin'),
-          }, `📝 ${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
+          }, svgIcon('cloud', 16), `${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
         : null,
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
         disabled: state.syncing,
         onClick: () => actions.syncNow(),
-      }, state.syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی 🔄')
+      }, svgIcon('sync', 16), state.syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی')
     )
   );
 

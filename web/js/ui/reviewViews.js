@@ -1,38 +1,31 @@
 /**
- * Review flow views: Review Setup, Flashcard Study, Quiz Study, and Session Summary.
+ * Review flow views: Review Setup (Android GeminiTheme Parity), Flashcard Study, Quiz Study, and Session Summary.
  */
 
-import { el, formatDaysFa, formatFaNumber, speakSpanish } from '../core/dom.js';
+import { el, formatDaysFa, formatFaNumber, speakSpanish, svgIcon } from '../core/dom.js';
+import { isDue, todayDayString } from '../domain/clock.js';
 import {
   buildQuizQuestion,
+  extractConceptTexts,
   getCardIntervalPreviews,
   getPromptAndAnswer,
 } from '../core/reviewEngine.js';
 
-const REVIEW_TYPES = [
-  { id: 'FSRS', label: 'هوشمند FSRS' },
-  { id: 'SM2', label: 'کلاسیک SM-2' },
-  { id: 'DAILY', label: 'جعبه روزانه' },
-  { id: 'WEEKLY', label: 'جعبه هفتگی' },
-  { id: 'MONTHLY', label: 'جعبه ماهانه' },
-  { id: 'LEARNED', label: 'تثبیت‌شده' },
-  { id: 'RANDOM', label: 'تصادفی' },
-];
-
-const PRACTICE_FILTERS = [
-  { id: 'ALL', label: 'همه واژگان', desc: 'ترکیب هوشمند سررسید + جدید' },
-  { id: 'PRACTICED', label: 'تمرین‌شده‌ها', desc: 'واژگانی که قبلاً مرور کرده‌اید' },
-  { id: 'UNPRACTICED', label: 'تمرین‌نشده‌ها', desc: 'واژگان جدید و دست‌نخورده' },
-];
-
 const ENTRY_TYPE_OPTIONS = [
-  { id: 'ALL', label: 'همه انواع مدخل' },
-  { id: 'WORD', label: 'واژه (WORD)' },
-  { id: 'PHRASE', label: 'عبارت (PHRASE)' },
-  { id: 'IDIOM', label: 'اصطلاح (IDIOM)' },
-  { id: 'SENTENCE', label: 'جمله (SENTENCE)' },
-  { id: 'COLLOCATION', label: 'هم‌آیی (COLLOCATION)' },
-  { id: 'STRUCTURE', label: 'ساختار (STRUCTURE)' },
+  { id: 'ALL', label: 'همه موارد' },
+  { id: 'WORD', label: 'فقط کلمات' },
+  { id: 'PHRASE', label: 'عبارات' },
+  { id: 'IDIOM', label: 'اصطلاحات' },
+  { id: 'SENTENCE', label: 'جملات' },
+  { id: 'COLLOCATION', label: 'هم‌آیی‌ها' },
+  { id: 'STRUCTURE', label: 'ساختارها' },
+];
+
+const DIFF_META = [
+  { id: 'EASY', label: 'آسان', tone: 'tone-green', icon: 'checkCircle' },
+  { id: 'MEDIUM', label: 'متوسط', tone: 'tone-amber', icon: 'sliders' },
+  { id: 'HARD', label: 'سخت', tone: 'tone-orange', icon: 'flame' },
+  { id: 'VERY_HARD', label: 'خیلی سخت', tone: 'tone-red', icon: 'bolt' },
 ];
 
 const DIFFICULTY_LABELS = {
@@ -40,8 +33,125 @@ const DIFFICULTY_LABELS = {
   EASY: 'آسان',
   MEDIUM: 'متوسط',
   HARD: 'سخت',
-  VERY_HARD: 'بسیار سخت',
+  VERY_HARD: 'خیلی سخت',
 };
+
+const ALL_DIFFS = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
+
+function getActiveDiffSet(difficultyFilter) {
+  if (!difficultyFilter || difficultyFilter === 'ALL') {
+    return new Set(ALL_DIFFS);
+  }
+  if (Array.isArray(difficultyFilter)) {
+    return difficultyFilter.length > 0 ? new Set(difficultyFilter) : new Set(ALL_DIFFS);
+  }
+  if (difficultyFilter instanceof Set) {
+    return difficultyFilter.size > 0 ? new Set(difficultyFilter) : new Set(ALL_DIFFS);
+  }
+  return new Set([difficultyFilter]);
+}
+
+function toggleDifficultyFilter(setup, diffId) {
+  const cur = getActiveDiffSet(setup.difficultyFilter);
+  if (cur.has(diffId)) {
+    if (cur.size <= 1) return; // keep at least one difficulty selected
+    cur.delete(diffId);
+  } else {
+    cur.add(diffId);
+  }
+  setup.difficultyFilter = cur.size === ALL_DIFFS.length ? 'ALL' : Array.from(cur);
+}
+
+/**
+ * Single-pass live eligibility counter for Review Setup (mirrors Android ReviewSetupScreen counts).
+ */
+function computeReviewSetupCounts(state) {
+  const setup = state.reviewSetup;
+  const dir = setup.direction || 'NORMAL';
+  const today = todayDayString();
+  const activeDiffs = getActiveDiffSet(setup.difficultyFilter);
+  const reviewType = setup.reviewType || 'FSRS';
+  const practiceFilter = setup.practiceFilter || 'ALL';
+  const isAdaptive = reviewType === 'FSRS' || reviewType === 'SM2';
+  const isLeitner = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(reviewType);
+
+  const byDiff = { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
+  const practice = {
+    ALL: { ready: 0, total: 0 },
+    PRACTICED: { ready: 0, total: 0 },
+    UNPRACTICED: { ready: 0, total: 0 },
+  };
+  const stages = {
+    DAILY: { ready: 0, total: 0 },
+    WEEKLY: { ready: 0, total: 0 },
+    MONTHLY: { ready: 0, total: 0 },
+    LEARNED: { ready: 0, total: 0 },
+  };
+  let eligibleTotal = 0;
+
+  for (const c of state.allConcepts || []) {
+    if (c.active === false) continue;
+    if (setup.scope === 'GLOBAL' && c.scope !== 'global') continue;
+    if (setup.scope === 'PERSONAL' && c.scope !== 'personal') continue;
+    if (setup.categoryId && setup.categoryId !== 'ALL') {
+      const cids = Array.isArray(c.categoryIds) ? c.categoryIds : [];
+      if (c.categoryId !== setup.categoryId && !cids.includes(setup.categoryId)) continue;
+    }
+    if (setup.entryTypeFilter && setup.entryTypeFilter !== 'ALL') {
+      if ((c.entryType || 'WORD') !== setup.entryTypeFilter) continue;
+    }
+    const { primaryEs, primaryFa } = extractConceptTexts(c);
+    if (!primaryEs || !primaryFa) continue;
+
+    const ls = state.learningMap.get(`${c.id}:${dir}`);
+    const stage = ls?.stage || 'DAILY';
+    const isPracticed = Boolean(
+      ls && (
+        ls.lastReviewedDay ||
+        stage !== 'DAILY' ||
+        (ls.sm2Repetitions || 0) > 0 ||
+        (ls.fsrsReps || 0) > 0
+      )
+    );
+    const cardIsDue = isPracticed ? isDue(ls.nextReviewDay, today) : true;
+
+    // Practice buckets (for FSRS / SM2)
+    practice.ALL.total++;
+    if (cardIsDue) practice.ALL.ready++;
+    if (isPracticed) {
+      practice.PRACTICED.total++;
+      if (cardIsDue) practice.PRACTICED.ready++;
+    } else {
+      practice.UNPRACTICED.total++;
+      practice.UNPRACTICED.ready++;
+    }
+
+    // Leitner buckets
+    if (stages[stage]) {
+      stages[stage].total++;
+      if (cardIsDue) stages[stage].ready++;
+    }
+
+    // Check if card matches current source/stage filter for difficulty & total eligible count
+    let matchesSource = true;
+    if (isAdaptive) {
+      if (practiceFilter === 'PRACTICED' && !isPracticed) matchesSource = false;
+      if (practiceFilter === 'UNPRACTICED' && isPracticed) matchesSource = false;
+      if (matchesSource && !cardIsDue) matchesSource = false;
+    } else if (isLeitner) {
+      if (stage !== reviewType) matchesSource = false;
+    }
+
+    if (matchesSource) {
+      const ds = state.difficultyMap.get(`${c.id}:${dir}`);
+      const effDiff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
+      if (byDiff[effDiff] !== undefined) byDiff[effDiff]++;
+      if (activeDiffs.has(effDiff)) eligibleTotal++;
+    }
+  }
+
+  return { byDiff, practice, stages, eligibleTotal };
+}
 
 function resolveCategoryName(categories, concept) {
   if (!concept) return null;
@@ -51,248 +161,270 @@ function resolveCategoryName(categories, concept) {
   return found ? found.name : null;
 }
 
+function sectionHeader(title, iconName, toneClass, rightExtra = null) {
+  return el('div', { className: 'section-head' },
+    el('div', { className: 'section-head-main' },
+      el('span', { className: `section-icon-circle ${toneClass}` }, svgIcon(iconName, 20)),
+      el('h3', { className: 'section-title' }, title)
+    ),
+    rightExtra
+  );
+}
+
 export function renderReviewSetupView(ctx) {
   const { state, actions } = ctx;
   const setup = state.reviewSetup;
-  const algo = state.settings.reviewAlgorithm || 'FSRS';
   const dir = setup.direction || 'NORMAL';
-  const pCounts = state.stats?.practiceCounts?.[dir] || { ALL: 0, PRACTICED: 0, UNPRACTICED: 0, PRACTICED_DUE: 0 };
-  const stCounts = state.stats?.stageCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
-  const stDueCounts = state.stats?.stageDueCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
+  const activeDiffs = getActiveDiffSet(setup.difficultyFilter);
+  const counts = computeReviewSetupCounts(state);
+
   const isAdaptiveAlgo = setup.reviewType === 'FSRS' || setup.reviewType === 'SM2';
   const isLeitnerStage = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(setup.reviewType);
+  const effectiveSessionCount = Math.min(Number(setup.limit || 20), counts.eligibleTotal);
 
-  const practiceFilterSection = isAdaptiveAlgo
-    ? el('div', { className: 'field' },
-        el('label', {}, 'فیلتر وضعیت تمرین (مخصوص مرور هوشمند FSRS / SM-2)'),
-        el('div', { className: 'grid-3' },
-          ...PRACTICE_FILTERS.map((pf) => {
-            const active = (setup.practiceFilter || 'ALL') === pf.id;
-            const countVal = pf.id === 'ALL'
-              ? pCounts.ALL
-              : pf.id === 'PRACTICED'
-                ? pCounts.PRACTICED
-                : pCounts.UNPRACTICED;
-            const subBadge = pf.id === 'PRACTICED' && pCounts.PRACTICED_DUE > 0
-              ? `${formatFaNumber(pCounts.PRACTICED_DUE)} سررسید امروز`
-              : `${formatFaNumber(countVal)} واژه`;
-            return el('div', {
-              className: 'stat-tile',
-              style: {
-                cursor: 'pointer',
-                borderColor: active ? 'var(--primary)' : 'var(--outline)',
-                background: active ? 'var(--primary-soft)' : 'var(--surface-alt)',
-              },
-              onClick: () => {
-                setup.practiceFilter = pf.id;
-                actions.rerender();
-              },
-            },
-              el('div', { className: 'row-between' },
-                el('strong', { style: { color: active ? 'var(--primary)' : 'var(--text)' } }, pf.label),
-                el('span', { className: `badge ${active ? 'badge-primary' : ''}` }, subBadge)
-              ),
-              el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, pf.desc)
-            );
-          })
-        )
+  // Native-style top header (visible on mobile, concise subtitle on desktop)
+  const screenHeader = el('div', { className: 'screen-head' },
+    el('div', { className: 'screen-head-right' },
+      el('button', {
+        type: 'button',
+        className: 'circle-icon-btn mobile-only',
+        'aria-label': 'بازگشت به خانه',
+        onClick: () => actions.navigate('home'),
+      }, svgIcon('arrowRight', 22)),
+      el('div', {},
+        el('h2', { className: 'screen-head-title' }, 'تنظیمات مرور و تمرین')
       )
-    : null;
+    ),
+    el('button', {
+      type: 'button',
+      className: 'chip',
+      style: { minHeight: '36px', padding: '4px 12px', fontSize: '0.78rem' },
+      title: 'تغییر جهت مطالعه',
+      onClick: () => {
+        setup.direction = dir === 'NORMAL' ? 'REVERSE' : 'NORMAL';
+        actions.rerender();
+      },
+    }, dir === 'NORMAL' ? '🇪🇸 اسپانیایی ← 🇮🇷 فارسی' : '🇮🇷 فارسی ← 🇪🇸 اسپانیایی')
+  );
 
-  const leitnerBoxesSection = isLeitnerStage
-    ? el('div', { className: 'field' },
-        el('label', {}, 'وضعیت جعبه‌های لایتنر در جهت انتخابی'),
-        el('div', { className: 'grid-4 grid-2-mobile' },
+  // Card 1: Practice Mode (حالت تمرین)
+  const modeCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
+    sectionHeader('حالت تمرین', 'cards', 'tone-purple'),
+    el('div', { className: 'mode-pair' },
+      el('button', {
+        type: 'button',
+        className: `mode-btn ${setup.mode === 'FLASHCARD' ? 'active' : ''}`,
+        onClick: () => { setup.mode = 'FLASHCARD'; actions.rerender(); },
+      }, svgIcon('cards', 18), 'فلش‌کارت تعاملی'),
+      el('button', {
+        type: 'button',
+        className: `mode-btn ${setup.mode === 'QUIZ' ? 'active' : ''}`,
+        onClick: () => { setup.mode = 'QUIZ'; actions.rerender(); },
+      }, svgIcon('quiz', 18), 'آزمون ۴ گزینه‌ای')
+    ),
+    setup.mode === 'QUIZ'
+      ? el('div', { className: 'seg-row-3' },
           ...[
-            { id: 'DAILY', label: 'جعبه روزانه' },
-            { id: 'WEEKLY', label: 'جعبه هفتگی' },
-            { id: 'MONTHLY', label: 'جعبه ماهانه' },
-            { id: 'LEARNED', label: 'تثبیت‌شده' },
-          ].map((box) => {
-            const active = setup.reviewType === box.id;
-            const totalInBox = stCounts[box.id] || 0;
-            const dueInBox = stDueCounts[box.id] || 0;
-            return el('div', {
-              className: 'stat-tile',
-              style: {
-                cursor: 'pointer',
-                borderColor: active ? 'var(--primary)' : 'var(--outline)',
-                background: active ? 'var(--primary-soft)' : 'var(--surface-alt)',
-              },
-              onClick: () => {
-                setup.reviewType = box.id;
-                actions.rerender();
-              },
-            },
-              el('div', { className: 'row-between' },
-                el('strong', {}, box.label),
-                el('span', { className: 'badge badge-primary' }, `${formatFaNumber(dueInBox)} سررسید`)
-              ),
-              el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `کل جعبه: ${formatFaNumber(totalInBox)} واژه`)
-            );
-          })
+            { id: 'BEGINNER', label: 'مبتدی' },
+            { id: 'NORMAL', label: 'نرمال' },
+            { id: 'PROFESSIONAL', label: 'حرفه‌ای' },
+          ].map((lvl) =>
+            el('button', {
+              type: 'button',
+              className: `seg-btn ${setup.quizLevel === lvl.id ? 'active-purple' : ''}`,
+              style: { minHeight: '40px', fontSize: '0.82rem' },
+              onClick: () => { setup.quizLevel = lvl.id; actions.rerender(); },
+            }, lvl.label)
+          )
         )
-      )
-    : null;
+      : null
+  );
 
-  const card = el('div', { className: 'card stack' },
-    el('div', { className: 'row-between' },
-      el('h2', { className: 'card-title', style: { margin: 0 } }, 'تنظیم جلسه مرور'),
-      el('span', { className: 'badge badge-primary' }, `الگوریتم فعال: ${algo}`)
-    ),
+  // Card 2: Word Source & Spaced Repetition (منبع کلمات و تکرار فاصله‌دار)
+  const algoToggleBtn = el('button', {
+    type: 'button',
+    className: 'chip',
+    style: { minHeight: '32px', padding: '4px 10px', fontSize: '0.74rem' },
+    onClick: () => {
+      if (isAdaptiveAlgo) {
+        setup.reviewType = 'DAILY';
+      } else {
+        setup.reviewType = state.settings.reviewAlgorithm === 'SM2' ? 'SM2' : 'FSRS';
+      }
+      actions.rerender();
+    },
+  }, isAdaptiveAlgo ? 'حالت جعبه‌های لایتنر' : `حالت ${state.settings.reviewAlgorithm === 'SM2' ? 'SM-2' : 'FSRS'}`);
 
-    el('div', { className: 'field' },
-      el('label', {}, 'نوع مرور'),
-      el('div', { className: 'chips' },
-        ...REVIEW_TYPES.map((rt) =>
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.reviewType === rt.id ? 'active' : ''}`,
-            onClick: () => { setup.reviewType = rt.id; actions.rerender(); },
-          }, rt.label)
-        )
-      )
-    ),
-
-    practiceFilterSection,
-    leitnerBoxesSection,
-
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', {}, 'حالت تمرین'),
-        el('div', { className: 'chips' },
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.mode === 'FLASHCARD' ? 'active' : ''}`,
-            onClick: () => { setup.mode = 'FLASHCARD'; actions.rerender(); },
-          }, 'فلش‌کارت'),
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.mode === 'QUIZ' ? 'active' : ''}`,
-            onClick: () => { setup.mode = 'QUIZ'; actions.rerender(); },
-          }, 'کوییز ۴ گزینه‌ای')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', {}, 'جهت کارت'),
-        el('div', { className: 'chips' },
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.direction === 'NORMAL' ? 'active' : ''}`,
-            onClick: () => { setup.direction = 'NORMAL'; actions.rerender(); },
-          }, 'اسپانیایی ← فارسی'),
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.direction === 'REVERSE' ? 'active' : ''}`,
-            onClick: () => { setup.direction = 'REVERSE'; actions.rerender(); },
-          }, 'فارسی ← اسپانیایی')
-        )
-      )
-    ),
-
-    setup.mode === 'QUIZ' ? el('div', { className: 'field' },
-      el('label', {}, 'سطح هوشمند گزینه‌های انحرافی کوییز'),
-      el('div', { className: 'chips' },
+  const sourceTiles = isAdaptiveAlgo
+    ? el('div', { className: 'pastel-grid-3' },
         ...[
-          { id: 'BEGINNER', label: 'مبتدی (گزینه‌های متمایز)' },
-          { id: 'NORMAL', label: 'متعادل (پیشنهادی)' },
-          { id: 'PROFESSIONAL', label: 'حرفه‌ای (گزینه‌های نزدیک)' },
-        ].map((lvl) =>
-          el('button', {
+          { id: 'ALL', label: 'کل کلمات', icon: 'book', activeCls: 'active-blue', fgVar: 'var(--tile-blue-fg)' },
+          { id: 'PRACTICED', label: 'تمرین‌شده‌ها', icon: 'clipboardCheck', activeCls: 'active-purple', fgVar: 'var(--tile-purple-fg)' },
+          { id: 'UNPRACTICED', label: 'تمرین‌نشده‌ها', icon: 'hourglass', activeCls: 'active-amber', fgVar: 'var(--tile-amber-fg)' },
+        ].map((pf) => {
+          const active = (setup.practiceFilter || 'ALL') === pf.id;
+          const bucket = counts.practice[pf.id];
+          return el('button', {
             type: 'button',
-            className: `chip ${setup.quizLevel === lvl.id ? 'active' : ''}`,
-            onClick: () => { setup.quizLevel = lvl.id; actions.rerender(); },
-          }, lvl.label)
-        )
+            className: `source-tile ${active ? pf.activeCls : ''}`,
+            onClick: () => { setup.practiceFilter = pf.id; actions.rerender(); },
+          },
+            el('div', { className: 'source-tile-head', style: { color: active ? pf.fgVar : 'var(--text-muted)' } },
+              svgIcon(pf.icon, 16),
+              el('span', {}, pf.label)
+            ),
+            el('div', { className: 'pastel-tile-ready', style: { color: pf.fgVar } },
+              `${formatFaNumber(bucket.ready)} آماده`
+            ),
+            el('div', { className: 'pastel-tile-sub' }, `از ${formatFaNumber(bucket.total)} واژه`)
+          );
+        })
       )
-    ) : null,
+    : el('div', { className: 'pastel-grid-4' },
+        ...[
+          { id: 'DAILY', label: 'روزانه', icon: 'calendar', activeCls: 'active-blue', fgVar: 'var(--tile-blue-fg)' },
+          { id: 'WEEKLY', label: 'هفتگی', icon: 'calendarGrid', activeCls: 'active-purple', fgVar: 'var(--tile-purple-fg)' },
+          { id: 'MONTHLY', label: 'ماهانه', icon: 'calendarGrid', activeCls: 'active-amber', fgVar: 'var(--tile-amber-fg)' },
+          { id: 'LEARNED', label: 'یادگرفته', icon: 'verified', activeCls: 'active-green', fgVar: 'var(--tile-green-fg)' },
+        ].map((box) => {
+          const active = setup.reviewType === box.id;
+          const bucket = counts.stages[box.id];
+          return el('button', {
+            type: 'button',
+            className: `source-tile ${active ? box.activeCls : ''}`,
+            onClick: () => { setup.reviewType = box.id; actions.rerender(); },
+          },
+            svgIcon(box.icon, 16),
+            el('div', { className: 'pastel-tile-title' }, box.label),
+            el('div', { className: 'pastel-tile-ready', style: { color: box.fgVar } },
+              `${formatFaNumber(bucket.ready)} آماده`
+            ),
+            el('div', { className: 'pastel-tile-sub' }, `از ${formatFaNumber(bucket.total)}`)
+          );
+        })
+      );
 
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', { for: 'rs-scope' }, 'منبع واژگان'),
-        el('select', {
-          id: 'rs-scope',
-          className: 'select',
-          value: setup.scope,
-          onChange: (e) => { setup.scope = e.target.value; },
-        },
-          el('option', { value: 'ALL', selected: setup.scope === 'ALL' }, 'همه واژگان (عمومی + شخصی)'),
-          el('option', { value: 'GLOBAL', selected: setup.scope === 'GLOBAL' }, 'فقط بانک عمومی'),
-          el('option', { value: 'PERSONAL', selected: setup.scope === 'PERSONAL' }, 'فقط واژگان شخصی من')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'rs-cat' }, 'دسته‌بندی'),
+  const dropdownPair = el('div', { className: 'filter-grid-2' },
+    el('div', { className: 'filter-select-card' },
+      el('span', { className: 'filter-select-icon' }, svgIcon('category', 20)),
+      el('div', { className: 'filter-select-body' },
+        el('label', { className: 'filter-select-label', for: 'rs-cat' }, 'دسته‌بندی موضوعی'),
         el('select', {
           id: 'rs-cat',
-          className: 'select',
+          className: 'filter-select-native',
           value: setup.categoryId,
-          onChange: (e) => { setup.categoryId = e.target.value; },
+          onChange: (e) => { setup.categoryId = e.target.value; actions.rerender(); },
         },
-          el('option', { value: 'ALL', selected: setup.categoryId === 'ALL' }, 'همه دسته‌بندی‌ها'),
+          el('option', { value: 'ALL', selected: setup.categoryId === 'ALL' }, 'همه دسته‌ها (عمومی)'),
           ...state.categories.map((cat) =>
             el('option', { value: cat.id, selected: setup.categoryId === cat.id },
               cat.scope === 'personal' ? `${cat.name} (شخصی)` : cat.name
             )
           )
         )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'rs-etype' }, 'نوع مدخل (واژه / عبارت / اصطلاح)'),
+      )
+    ),
+    el('div', { className: 'filter-select-card' },
+      el('span', { className: 'filter-select-icon' }, svgIcon('book', 20)),
+      el('div', { className: 'filter-select-body' },
+        el('label', { className: 'filter-select-label', for: 'rs-etype' }, 'کلمه، اصطلاح و جمله'),
         el('select', {
           id: 'rs-etype',
-          className: 'select',
+          className: 'filter-select-native',
           value: setup.entryTypeFilter || 'ALL',
-          onChange: (e) => { setup.entryTypeFilter = e.target.value; },
+          onChange: (e) => { setup.entryTypeFilter = e.target.value; actions.rerender(); },
         },
           ...ENTRY_TYPE_OPTIONS.map((opt) =>
             el('option', { value: opt.id, selected: (setup.entryTypeFilter || 'ALL') === opt.id }, opt.label)
           )
         )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'rs-diff' }, 'سطح دشواری'),
-        el('select', {
-          id: 'rs-diff',
-          className: 'select',
-          value: setup.difficultyFilter,
-          onChange: (e) => { setup.difficultyFilter = e.target.value; },
-        },
-          ...Object.entries(DIFFICULTY_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: setup.difficultyFilter === k }, lbl)
-          )
-        )
       )
-    ),
-
-    el('div', { className: 'field' },
-      el('label', {}, `تعداد واژگان جلسه: ${formatFaNumber(setup.limit)}`),
-      el('div', { className: 'chips' },
-        ...[10, 20, 30, 50, 100].map((n) =>
-          el('button', {
-            type: 'button',
-            className: `chip ${setup.limit === n ? 'active' : ''}`,
-            onClick: () => { setup.limit = n; actions.rerender(); },
-          }, `${formatFaNumber(n)} واژه`)
-        )
-      )
-    ),
-
-    el('div', { className: 'row' },
-      el('button', {
-        type: 'button',
-        className: 'btn btn-primary',
-        onClick: () => actions.startSession(),
-      }, 'شروع جلسه مرور'),
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary',
-        onClick: () => actions.navigate('home'),
-      }, 'بازگشت به خانه')
     )
   );
 
-  return card;
+  const scopePills = state.personalConcepts.length > 0
+    ? el('div', { className: 'seg-row-3' },
+        ...[
+          { id: 'ALL', label: 'همه منابع' },
+          { id: 'GLOBAL', label: 'بانک عمومی' },
+          { id: 'PERSONAL', label: 'واژگان شخصی' },
+        ].map((sc) =>
+          el('button', {
+            type: 'button',
+            className: `seg-btn ${setup.scope === sc.id ? 'active' : ''}`,
+            style: { minHeight: '38px', fontSize: '0.8rem' },
+            onClick: () => { setup.scope = sc.id; actions.rerender(); },
+          }, sc.label)
+        )
+      )
+    : null;
+
+  const sourceCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
+    sectionHeader('منبع کلمات و تکرار فاصله‌دار', 'book', 'tone-blue', algoToggleBtn),
+    sourceTiles,
+    dropdownPair,
+    scopePills
+  );
+
+  // Card 3: Difficulty Filter (4-col pastel) + Session Limit (5-col row)
+  const diffAndLimitCard = el('div', { className: 'gemini-card stack', style: { gap: '16px' } },
+    el('div', {},
+      sectionHeader('فیلتر سطح دشواری کلمات', 'sliders', 'tone-amber'),
+      el('div', { className: 'pastel-grid-4' },
+        ...DIFF_META.map((d) => {
+          const isSelected = activeDiffs.has(d.id);
+          return el('button', {
+            type: 'button',
+            className: `diff-tile ${d.tone} ${isSelected ? '' : 'inactive'}`,
+            'aria-pressed': isSelected ? 'true' : 'false',
+            onClick: () => {
+              toggleDifficultyFilter(setup, d.id);
+              actions.rerender();
+            },
+          },
+            el('div', { className: 'diff-tile-top' },
+              svgIcon(d.icon, 16),
+              el('span', {}, formatFaNumber(counts.byDiff[d.id] || 0))
+            ),
+            el('div', { className: 'diff-tile-label' }, d.label)
+          );
+        })
+      )
+    ),
+    el('div', {},
+      sectionHeader('سقف تعداد کلمات جلسه', 'listNumber', 'tone-blue'),
+      el('div', { className: 'seg-row-5' },
+        ...[10, 20, 30, 50, 100].map((n) =>
+          el('button', {
+            type: 'button',
+            className: `seg-btn ${Number(setup.limit) === n ? 'active' : ''}`,
+            onClick: () => { setup.limit = n; actions.rerender(); },
+          }, formatFaNumber(n))
+        )
+      )
+    )
+  );
+
+  // Full-width Rounded Pill Start CTA
+  const startCta = el('button', {
+    type: 'button',
+    className: 'review-start-cta',
+    disabled: counts.eligibleTotal === 0,
+    onClick: () => actions.startSession(),
+  },
+    svgIcon('play', 22),
+    counts.eligibleTotal > 0
+      ? `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`
+      : 'واژه‌ای با این فیلتر موجود نیست'
+  );
+
+  return el('div', { className: 'stack', style: { gap: '14px' } },
+    screenHeader,
+    modeCard,
+    sourceCard,
+    diffAndLimitCard,
+    startCta
+  );
 }
 
 export function renderStudySessionView(ctx) {
@@ -320,7 +452,7 @@ export function renderStudySessionView(ctx) {
           className: 'btn btn-ghost btn-sm',
           title: 'مشاهده جزئیات واژه',
           onClick: () => actions.openWordDetailModal(concept),
-        }, 'ℹ️ جزئیات')
+        }, svgIcon('info', 16), 'جزئیات')
       ),
       el('div', { className: 'row' },
         el('span', { className: 'badge' }, session.direction === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'),
@@ -364,7 +496,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   }
 
   const cardNode = el('div', {
-    className: 'flashcard',
+    className: 'flashcard gemini-card',
     role: 'button',
     tabindex: '0',
     onClick: () => {
@@ -378,15 +510,16 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
       el('div', { className: 'row' },
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         el('span', { className: 'badge badge-warning' }, DIFFICULTY_LABELS[ds?.currentDifficulty || concept.defaultDifficulty || 'EASY']),
-        categoryName ? el('span', { className: 'badge badge-primary' }, `📁 ${categoryName}`) : null,
+        categoryName ? el('span', { className: 'badge badge-primary' }, svgIcon('folder', 14), categoryName) : null,
         concept.scope === 'personal' ? el('span', { className: 'badge badge-primary' }, 'شخصی') : null
       ),
       spanishText && state.settings.ttsEnabled !== false ? el('button', {
         type: 'button',
-        className: 'btn btn-secondary btn-sm',
+        className: 'speak-icon-btn',
         title: 'تلفظ اسپانیایی',
+        'aria-label': 'تلفظ اسپانیایی',
         onClick: (e) => { e.stopPropagation(); speakSpanish(spanishText, state.settings); },
-      }, 'تلفظ 🔊') : null
+      }, svgIcon('volume', 22)) : null
     ),
 
     el('div', {
@@ -414,7 +547,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   if (!revealed) {
     controls = el('button', {
       type: 'button',
-      className: 'btn btn-primary btn-block',
+      className: 'review-start-cta',
       onClick: () => { state.studyCardRevealed = true; actions.rerender(); },
     }, 'نمایش پاسخ');
   } else if (algo === 'YADIN' || algo === 'LEITNER') {
@@ -483,17 +616,18 @@ function renderQuizBody(ctx, header, session, item, concept) {
     }
   }
 
-  const promptCard = el('div', { className: 'card', style: { textAlign: 'center', padding: '26px 20px' } },
+  const promptCard = el('div', { className: 'gemini-card', style: { textAlign: 'center', padding: '24px 20px' } },
     el('div', { className: 'row-between' },
       el('div', { className: 'row' },
         el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'NORMAL'}`),
-        categoryName ? el('span', { className: 'badge' }, `📁 ${categoryName}`) : null
+        categoryName ? el('span', { className: 'badge' }, svgIcon('folder', 14), categoryName) : null
       ),
       q.spanishText && state.settings.ttsEnabled !== false ? el('button', {
         type: 'button',
-        className: 'btn btn-secondary btn-sm',
+        className: 'speak-icon-btn',
+        'aria-label': 'تلفظ اسپانیایی',
         onClick: () => speakSpanish(q.spanishText, state.settings),
-      }, 'تلفظ 🔊') : null
+      }, svgIcon('volume', 22)) : null
     ),
     el('div', {
       className: `flashcard-prompt ${q.promptDir === 'ltr' ? 'es-text' : 'fa-text'}`,
@@ -521,7 +655,7 @@ function renderQuizBody(ctx, header, session, item, concept) {
 
   const autoAdvSec = Number(state.settings.quizAutoAdvanceSeconds ?? 1);
   const nextBar = answered
-    ? el('div', { className: 'card row-between' },
+    ? el('div', { className: 'gemini-card row-between' },
         el('div', {},
           el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
             q.selectedIndex === q.correctIndex ? 'پاسخ صحیح!' : `پاسخ درست: ${q.answer}`
@@ -547,13 +681,13 @@ export function renderSessionSummaryView(ctx) {
   const { state, actions } = ctx;
   const summary = state.lastSessionSummary;
   if (!summary) {
-    return el('div', { className: 'card empty-state' }, 'جلسه‌ای برای نمایش وجود ندارد.');
+    return el('div', { className: 'gemini-card empty-state' }, 'جلسه‌ای برای نمایش وجود ندارد.');
   }
 
   const acc = summary.total > 0 ? Math.round((summary.correct / summary.total) * 100) : 0;
 
   return el('div', { className: 'study-wrap' },
-    el('div', { className: 'card card-hero', style: { textAlign: 'center', padding: '32px 22px' } },
+    el('div', { className: 'card card-hero', style: { textAlign: 'center', padding: '32px 22px', borderRadius: '24px' } },
       el('h2', { style: { margin: '0 0 8px' } }, 'جلسه مرور با موفقیت به پایان رسید'),
       el('div', { style: { fontSize: '2.6rem', fontWeight: 900, margin: '8px 0' } }, `${formatFaNumber(acc)}٪`),
       el('p', { className: 'muted', style: { margin: 0 } },
@@ -562,12 +696,12 @@ export function renderSessionSummaryView(ctx) {
     ),
 
     summary.newlyUnlocked && summary.newlyUnlocked.length > 0
-      ? el('div', { className: 'card stack' },
-          el('h3', { className: 'card-title' }, 'دستاوردهای جدید بازشده'),
+      ? el('div', { className: 'gemini-card stack' },
+          sectionHeader('دستاوردهای جدید بازشده', 'trophy', 'tone-amber'),
           ...summary.newlyUnlocked.map((ach) =>
             el('div', { className: 'row-between' },
               el('strong', {}, ach.titleFa),
-              el('span', { className: 'badge badge-warning' }, ach.tier)
+              el('span', { className: 'status-pill tone-amber' }, ach.tier)
             )
           )
         )
@@ -576,14 +710,16 @@ export function renderSessionSummaryView(ctx) {
     el('div', { className: 'row' },
       el('button', {
         type: 'button',
-        className: 'btn btn-primary',
+        className: 'review-start-cta',
+        style: { flex: 1 },
         onClick: () => actions.startSession(),
-      }, 'شروع جلسه جدید'),
+      }, svgIcon('play', 20), 'شروع جلسه جدید'),
       el('button', {
         type: 'button',
         className: 'btn btn-secondary',
+        style: { minHeight: '54px', borderRadius: '999px', padding: '0 22px' },
         onClick: () => actions.navigate('home'),
-      }, 'بازگشت به داشبورد')
+      }, 'بازگشت به خانه')
     )
   );
 }
