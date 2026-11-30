@@ -48,18 +48,27 @@ final class SyncService
 
     /**
      * Pulls monotonic per-user changes strictly scoped to $userId.
+     * Deduplicates intermediate updates by selecting only MAX(seq) per (entity_type, entity_id) after $cursor.
      *
      * @return array<string, mixed>
      */
     public function pull(int $userId, int $cursor, int $limit): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT seq, entity_type, entity_id, operation, payload_json, version, created_at
-             FROM sync_change_log
-             WHERE user_id = :uid AND seq > :cursor
-             ORDER BY seq ASC
+            'SELECT l.seq, l.entity_type, l.entity_id, l.operation, l.payload_json, l.version, l.created_at
+             FROM sync_change_log l
+             INNER JOIN (
+                 SELECT MAX(seq) AS max_seq
+                 FROM sync_change_log
+                 WHERE user_id = :uid_inner AND seq > :cursor_inner
+                 GROUP BY entity_type, entity_id
+             ) latest ON l.seq = latest.max_seq
+             WHERE l.user_id = :uid AND l.seq > :cursor
+             ORDER BY l.seq ASC
              LIMIT :limit'
         );
+        $stmt->bindValue(':uid_inner', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':cursor_inner', $cursor, PDO::PARAM_INT);
         $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
         $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
         $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);

@@ -8,16 +8,20 @@ import { clear, el, formatFaNumber } from './core/dom.js';
 import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
+import { uuidV4 } from './domain/clock.js';
 import {
   buildReviewSession,
   computeDashboardStats,
   DEFAULT_SETTINGS,
   evaluateAndQueueAchievements,
+  extractConceptTexts,
   mergeSettings,
   recordReviewAnswer,
 } from './core/reviewEngine.js';
 import {
+  buildBatchImportModal,
   buildGlobalWordModal,
+  buildLibraryAuditModal,
   buildPersonalWordModal,
   buildWordDetailModal,
   filterConcepts,
@@ -39,6 +43,14 @@ import { renderAdminView } from './ui/adminView.js';
 const api = new YadinApiClient();
 const db = new YadinLocalDb();
 const syncManager = new YadinSyncManager(api, db);
+let quizAutoAdvanceTimer = null;
+
+function clearQuizTimer() {
+  if (quizAutoAdvanceTimer) {
+    clearTimeout(quizAutoAdvanceTimer);
+    quizAutoAdvanceTimer = null;
+  }
+}
 
 const state = {
   route: 'home',
@@ -73,15 +85,25 @@ const state = {
   historyRows: [],
   achievements: [],
   settings: { ...DEFAULT_SETTINGS },
-  stats: computeDashboardStats({ concepts: [], learningMap: new Map(), difficultyMap: new Map(), historyRows: [], settings: DEFAULT_SETTINGS }),
+  stats: computeDashboardStats({
+    concepts: [],
+    categories: [],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    historyRows: [],
+    settings: DEFAULT_SETTINGS,
+  }),
+  progressChartDays: 7,
 
   reviewSetup: {
     reviewType: 'FSRS',
+    practiceFilter: 'ALL',
     mode: 'FLASHCARD',
     direction: 'NORMAL',
     quizLevel: 'NORMAL',
     scope: 'ALL',
     categoryId: 'ALL',
+    entryTypeFilter: 'ALL',
     difficultyFilter: 'ALL',
     limit: 20,
   },
@@ -89,11 +111,15 @@ const state = {
   studyCardRevealed: false,
   currentQuizQuestion: null,
   lastSessionSummary: null,
+  lastAutoPlayedKey: null,
 
   libraryFilter: {
     query: '',
     scope: 'ALL',
     categoryId: 'ALL',
+    stage: 'ALL',
+    entryType: 'ALL',
+    direction: 'NORMAL',
     difficulty: 'ALL',
     page: 1,
   },
@@ -120,7 +146,7 @@ function showToast(message, type = 'info') {
   }, 3600);
 }
 
-function applyTheme(mode) {
+function applyTheme(mode, themeId = 'gemini') {
   const m = String(mode || 'SYSTEM').toUpperCase();
   let resolved = 'light';
   if (m === 'DARK') resolved = 'dark';
@@ -128,6 +154,7 @@ function applyTheme(mode) {
     resolved = 'dark';
   }
   document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.palette = String(themeId || 'gemini').toLowerCase();
 }
 
 function openModal(contentNode) {
@@ -195,7 +222,7 @@ async function hydrateFromLocalDb() {
   state.historyRows = historyRows;
   state.achievements = achievementRows;
   state.settings = mergeSettings(settingRows);
-  applyTheme(state.settings.themeMode);
+  applyTheme(state.settings.themeMode, state.settings.themeId);
 
   state.reviewSetup.direction = state.settings.defaultDirection || 'NORMAL';
   state.reviewSetup.mode = state.settings.defaultMode || 'FLASHCARD';
@@ -206,6 +233,7 @@ async function hydrateFromLocalDb() {
 
   state.stats = computeDashboardStats({
     concepts: state.allConcepts,
+    categories: state.categories,
     learningMap: state.learningMap,
     difficultyMap: state.difficultyMap,
     historyRows: state.historyRows,
@@ -405,6 +433,7 @@ const actions = {
   },
 
   abandonSession: async () => {
+    clearQuizTimer();
     state.activeSession = null;
     state.studyCardRevealed = false;
     state.currentQuizQuestion = null;
@@ -415,6 +444,7 @@ const actions = {
   },
 
   submitStudyAnswer: async (rating, quizMeta = null) => {
+    clearQuizTimer();
     const session = state.activeSession;
     if (!session || !state.user?.id) return;
     const item = session.items[session.currentPosition];
@@ -481,9 +511,21 @@ const actions = {
     if (!q || q.selectedIndex !== null) return;
     q.selectedIndex = optionIndex;
     render();
+
+    clearQuizTimer();
+    const autoSec = Number(state.settings.quizAutoAdvanceSeconds ?? 1);
+    if (autoSec > 0) {
+      quizAutoAdvanceTimer = setTimeout(() => {
+        quizAutoAdvanceTimer = null;
+        if (state.route === 'study' && state.currentQuizQuestion && state.currentQuizQuestion.selectedIndex !== null) {
+          actions.advanceQuizNext();
+        }
+      }, autoSec * 1000);
+    }
   },
 
   advanceQuizNext: async () => {
+    clearQuizTimer();
     const q = state.currentQuizQuestion;
     if (!q || q.selectedIndex === null) return;
     const isCorrect = q.selectedIndex === q.correctIndex;
@@ -502,9 +544,352 @@ const actions = {
     openModal(buildPersonalWordModal({ state, actions }, editingConcept));
   },
 
+  openBatchImportModal: () => {
+    openModal(buildBatchImportModal({ state, actions }));
+  },
+
+  openLibraryAuditModal: () => {
+    openModal(buildLibraryAuditModal({ state, actions }));
+  },
+
   openGlobalWordModal: (conceptOrDraft) => {
     if (state.user?.role !== 'admin') return;
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
+  },
+
+  batchImportPersonalWords: async ({ rawText, entryType, difficulty, categoryId }) => {
+    const lines = String(rawText || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const parsedItems = [];
+    for (const line of lines) {
+      let sepIdx = -1;
+      let sepLen = 1;
+      for (const sep of [' - ', ' – ', ' — ', '\t', ' = ', ' : ', '-', '=', ':']) {
+        const idx = line.indexOf(sep);
+        if (idx > 0) {
+          sepIdx = idx;
+          sepLen = sep.length;
+          break;
+        }
+      }
+      if (sepIdx <= 0) continue;
+      const esText = line.slice(0, sepIdx).trim();
+      const faPart = line.slice(sepIdx + sepLen).trim();
+      const faTranslations = faPart
+        .split(/[،,;\/|]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!esText || faTranslations.length === 0) continue;
+      parsedItems.push({ esText, faTranslations });
+    }
+
+    if (parsedItems.length === 0) {
+      showToast('هیچ خط معتبری با فرمت «اسپانیایی - ترجمه فارسی» یافت نشد.', 'error');
+      return;
+    }
+
+    let imported = 0;
+    for (const item of parsedItems) {
+      const contents = [
+        { languageCode: 'es', contentType: 'term', text: item.esText, translationIndex: 0 },
+        ...item.faTranslations.map((t, idx) => ({
+          languageCode: 'fa',
+          contentType: 'translation',
+          text: t,
+          translationIndex: idx,
+        })),
+      ];
+      try {
+        const res = await api.createPersonalConcept({
+          entryType,
+          defaultDifficulty: difficulty,
+          categoryId,
+          categoryIds: categoryId ? [categoryId] : [],
+          contents,
+        });
+        if (res?.concept && state.user?.id) {
+          await db.putUserRecord('personalConcepts', state.user.id, res.concept.id, {
+            ...res.concept,
+            scope: 'personal',
+          });
+          imported++;
+        }
+      } catch {}
+    }
+
+    await hydrateFromLocalDb();
+    closeModal();
+    showToast(`${formatFaNumber(imported)} واژه با موفقیت وارد کتابخانه شخصی شد.`, 'success');
+    render();
+  },
+
+  exportFullJsonBackup: async () => {
+    if (!state.user?.id) return;
+    const userId = state.user.id;
+    const [
+      personalCats,
+      personalConcepts,
+      learningRows,
+      difficultyRows,
+      sessionRows,
+      historyRows,
+      achievementRows,
+      settingRows,
+    ] = await Promise.all([
+      db.getUserRecords('personalCategories', userId),
+      db.getUserRecords('personalConcepts', userId),
+      db.getUserRecords('learningStates', userId),
+      db.getUserRecords('difficultyStates', userId),
+      db.getUserRecords('reviewSessions', userId),
+      db.getUserRecords('reviewHistory', userId),
+      db.getUserRecords('achievements', userId),
+      db.getUserRecords('settings', userId),
+    ]);
+
+    const backupObj = {
+      backupVersion: 2,
+      exportedAt: new Date().toISOString(),
+      source: 'yadin-web',
+      user: {
+        username: state.user.username,
+        displayName: state.user.displayName,
+      },
+      personalCategories: personalCats,
+      personalConcepts,
+      learningStates: learningRows,
+      difficultyStates: difficultyRows,
+      reviewSessions: sessionRows,
+      reviewHistory: historyRows,
+      achievements: achievementRows,
+      settings: settingRows,
+    };
+
+    const jsonStr = JSON.stringify(backupObj, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `yadin-backup-${state.user.username || 'user'}-${dateTag}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('فایل پشتیبان JSON با موفقیت دانلود شد.', 'success');
+  },
+
+  importFullJsonBackup: async (file) => {
+    if (!file || !state.user?.id) return;
+    const userId = state.user.id;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data || typeof data !== 'object') {
+        throw new Error('ساختار فایل پشتیبان معتبر نیست.');
+      }
+
+      let restoredLearning = 0;
+      let restoredHistory = 0;
+
+      // Support both Web backup format and Android FullBackupData format
+      const learningList = Array.isArray(data.learningStates) ? data.learningStates : [];
+      for (const ls of learningList) {
+        if (!ls || !ls.conceptId || !ls.direction) continue;
+        const isPrac = Boolean(
+          ls.lastReviewedDay ||
+          (ls.stage && ls.stage !== 'DAILY') ||
+          (ls.sm2Repetitions || 0) > 0 ||
+          (ls.fsrsReps || 0) > 0
+        );
+        if (!isPrac) continue;
+        const rec = {
+          id: ls.id || uuidV4(),
+          conceptId: ls.conceptId,
+          direction: ls.direction,
+          stage: ls.stage || 'DAILY',
+          nextReviewDay: ls.nextReviewDay || null,
+          lastReviewedDay: ls.lastReviewedDay || null,
+          sm2Repetitions: Number(ls.sm2Repetitions || 0),
+          sm2EasinessFactor: Number(ls.sm2EasinessFactor || 2.5),
+          sm2IntervalDays: Number(ls.sm2IntervalDays || 0),
+          fsrsStability: Number(ls.fsrsStability || 0),
+          fsrsDifficulty: Number(ls.fsrsDifficulty || 5.0),
+          fsrsReps: Number(ls.fsrsReps || 0),
+          fsrsLapses: Number(ls.fsrsLapses || 0),
+          fsrsState: Number(ls.fsrsState || 0),
+          version: Number(ls.version || 1),
+          clientCreatedAt: Number(ls.createdAt || ls.clientCreatedAt || Date.now()),
+          clientUpdatedAt: Number(ls.updatedAt || ls.clientUpdatedAt || Date.now()),
+        };
+        await db.putUserRecord('learningStates', userId, `${rec.conceptId}:${rec.direction}`, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'learning_state',
+          entityId: rec.id,
+          operation: 'upsert',
+          payload: rec,
+        });
+        restoredLearning++;
+      }
+
+      const diffList = Array.isArray(data.difficultyStates) ? data.difficultyStates : [];
+      const practicedKeys = new Set(learningList.filter((l) => l && l.lastReviewedDay).map((l) => `${l.conceptId}:${l.direction}`));
+      for (const ds of diffList) {
+        if (!ds || !ds.conceptId || !ds.direction) continue;
+        const key = `${ds.conceptId}:${ds.direction}`;
+        const hasActivity = (ds.consecutiveCorrect || 0) > 0 || (ds.consecutiveWrong || 0) > 0 || practicedKeys.has(key);
+        if (!hasActivity) continue;
+        const rec = {
+          id: ds.id || uuidV4(),
+          conceptId: ds.conceptId,
+          direction: ds.direction,
+          currentDifficulty: ds.currentDifficulty || ds.current || 'EASY',
+          consecutiveCorrect: Number(ds.consecutiveCorrect || 0),
+          consecutiveWrong: Number(ds.consecutiveWrong || 0),
+          hasReachedVeryHard: Boolean(ds.hasReachedVeryHard),
+          version: Number(ds.version || 1),
+          clientUpdatedAt: Number(ds.clientUpdatedAt || Date.now()),
+        };
+        await db.putUserRecord('difficultyStates', userId, key, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'difficulty_state',
+          entityId: rec.id,
+          operation: 'upsert',
+          payload: rec,
+        });
+      }
+
+      const sessionList = Array.isArray(data.reviewSessions) ? data.reviewSessions : [];
+      for (const sess of sessionList) {
+        if (!sess || !sess.id) continue;
+        await db.putUserRecord('reviewSessions', userId, sess.id, sess);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'review_session',
+          entityId: sess.id,
+          operation: 'upsert',
+          payload: sess,
+        });
+      }
+
+      const historyList = Array.isArray(data.reviewHistory) ? data.reviewHistory : [];
+      for (const h of historyList) {
+        if (!h || !h.conceptId || !h.sessionId) continue;
+        const hid = h.id || uuidV4();
+        const attemptId = h.reviewAttemptId || hid;
+        const rec = {
+          ...h,
+          id: hid,
+          reviewAttemptId: attemptId,
+        };
+        await db.putUserRecord('reviewHistory', userId, attemptId, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'review_history',
+          entityId: hid,
+          operation: 'append',
+          payload: rec,
+        });
+        restoredHistory++;
+      }
+
+      const achList = Array.isArray(data.achievements) ? data.achievements : [];
+      for (const a of achList) {
+        const aid = a?.achievementId || a?.id;
+        if (!aid || ((a.progress || 0) <= 0 && !a.unlockedAt)) continue;
+        const rec = {
+          achievementId: aid,
+          progress: Number(a.progress || 0),
+          unlockedAt: a.unlockedAt || null,
+          version: 1,
+        };
+        await db.putUserRecord('achievements', userId, aid, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'achievement',
+          entityId: aid,
+          operation: 'upsert',
+          payload: rec,
+        });
+      }
+
+      await hydrateFromLocalDb();
+      render();
+      showToast(
+        `پشتیبان بازیابی شد (${formatFaNumber(restoredLearning)} وضعیت یادگیری و ${formatFaNumber(restoredHistory)} رکورد تاریخچه). در حال همگام‌سازی...`,
+        'success'
+      );
+      actions.syncNow();
+    } catch (e) {
+      showToast(e?.message || 'خطا در خواندن فایل پشتیبان JSON', 'error');
+    }
+  },
+
+  exportVocabularyCsv: () => {
+    const catMap = new Map(state.categories.map((c) => [c.id, c.name]));
+    const rows = [
+      [
+        'Spanish',
+        'Persian',
+        'Note',
+        'EntryType',
+        'Category',
+        'Scope',
+        'Difficulty_Normal',
+        'Stage_Normal',
+        'NextReview_Normal',
+        'LastReviewed_Normal',
+        'Stage_Reverse',
+      ],
+    ];
+
+    for (const c of state.allConcepts) {
+      if (c.active === false) continue;
+      const { primaryEs, combinedFa, faRows } = extractConceptTexts(c);
+      const note = faRows.find((r) => r.note)?.note || '';
+      const catName = catMap.get(c.categoryId) || '';
+      const lsN = state.learningMap.get(`${c.id}:NORMAL`);
+      const lsR = state.learningMap.get(`${c.id}:REVERSE`);
+      const dsN = state.difficultyMap.get(`${c.id}:NORMAL`);
+      rows.push([
+        primaryEs,
+        combinedFa,
+        note,
+        c.entryType || 'WORD',
+        catName,
+        c.scope || 'global',
+        dsN?.currentDifficulty || c.defaultDifficulty || 'EASY',
+        lsN?.stage || 'DAILY',
+        lsN?.nextReviewDay || '',
+        lsN?.lastReviewedDay || '',
+        lsR?.stage || 'DAILY',
+      ]);
+    }
+
+    const escapeCsv = (val) => {
+      const s = String(val ?? '').replace(/\r?\n/g, ' ');
+      if (s.includes(',') || s.includes('"') || s.includes(';')) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(escapeCsv).join(',')).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `yadin-vocabulary-${dateTag}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('فایل اکسل (CSV) واژگان با موفقیت آماده و دانلود شد.', 'success');
   },
 
   savePersonalWord: async (publicId, payload) => {

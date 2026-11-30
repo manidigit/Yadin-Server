@@ -471,12 +471,23 @@ function statTile(val, label, color) {
 }
 
 // =============================================================================
-// 3. Library View (Search, Filter, Pagination, Personal Word CRUD)
+// 3. Library View (Search, 2x2 Filters, Batch Import, Smart Audit, Personal/Global CRUD)
 // =============================================================================
+
+const LIB_ENTRY_TYPES = [
+  { id: 'ALL', label: 'همه انواع مدخل' },
+  { id: 'WORD', label: 'واژه (WORD)' },
+  { id: 'PHRASE', label: 'عبارت (PHRASE)' },
+  { id: 'IDIOM', label: 'اصطلاح (IDIOM)' },
+  { id: 'SENTENCE', label: 'جمله (SENTENCE)' },
+  { id: 'COLLOCATION', label: 'هم‌آیی (COLLOCATION)' },
+  { id: 'STRUCTURE', label: 'ساختار (STRUCTURE)' },
+];
 
 export function renderLibraryView(ctx) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
+  const dir = f.direction || 'NORMAL';
 
   const filtered = filterConcepts(state);
   const pageSize = 40;
@@ -490,7 +501,7 @@ export function renderLibraryView(ctx) {
       el('h2', { className: 'card-title', style: { margin: 0 } },
         `کتابخانه واژگان (${formatFaNumber(filtered.length)} از ${formatFaNumber(state.allConcepts.length)})`
       ),
-      el('div', { className: 'row' },
+      el('div', { className: 'row', style: { flexWrap: 'wrap' } },
         state.user?.role === 'admin'
           ? el('button', {
               type: 'button',
@@ -498,6 +509,16 @@ export function renderLibraryView(ctx) {
               onClick: () => actions.openGlobalWordModal(null),
             }, '+ واژه عمومی (صف انتشار)')
           : null,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.openBatchImportModal(),
+        }, '📋 ورود گروهی واژگان'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.openLibraryAuditModal(),
+        }, '🔍 ممیزی هوشمند'),
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
@@ -527,9 +548,11 @@ export function renderLibraryView(ctx) {
         value: f.scope,
         onChange: (e) => { f.scope = e.target.value; f.page = 1; actions.rerender(); },
       },
-        el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'همه (عمومی + شخصی)'),
-        el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'بانک عمومی'),
-        el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'واژگان شخصی من')
+        el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'همه منابع (عمومی + شخصی)'),
+        el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط بانک عمومی'),
+        el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط واژگان شخصی من'),
+        el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط واژگان تمرین‌شده'),
+        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده')
       ),
       el('select', {
         className: 'select',
@@ -540,6 +563,36 @@ export function renderLibraryView(ctx) {
         ...state.categories.map((c) =>
           el('option', { value: c.id, selected: f.categoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
         )
+      )
+    ),
+    el('div', { className: 'grid-3' },
+      el('select', {
+        className: 'select',
+        value: f.stage || 'ALL',
+        onChange: (e) => { f.stage = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'ALL', selected: (f.stage || 'ALL') === 'ALL' }, 'همه مراحل یادگیری (لایتنر)'),
+        el('option', { value: 'DAILY', selected: f.stage === 'DAILY' }, 'جعبه روزانه'),
+        el('option', { value: 'WEEKLY', selected: f.stage === 'WEEKLY' }, 'جعبه هفتگی'),
+        el('option', { value: 'MONTHLY', selected: f.stage === 'MONTHLY' }, 'جعبه ماهانه'),
+        el('option', { value: 'LEARNED', selected: f.stage === 'LEARNED' }, 'تثبیت‌شده (آموخته‌شده)')
+      ),
+      el('select', {
+        className: 'select',
+        value: f.entryType || 'ALL',
+        onChange: (e) => { f.entryType = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        ...LIB_ENTRY_TYPES.map((et) =>
+          el('option', { value: et.id, selected: (f.entryType || 'ALL') === et.id }, et.label)
+        )
+      ),
+      el('select', {
+        className: 'select',
+        value: dir,
+        onChange: (e) => { f.direction = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'NORMAL', selected: dir === 'NORMAL' }, 'نمایش وضعیت: اسپانیایی ← فارسی'),
+        el('option', { value: 'REVERSE', selected: dir === 'REVERSE' }, 'نمایش وضعیت: فارسی ← اسپانیایی')
       )
     ),
     el('div', { className: 'chips' },
@@ -563,6 +616,7 @@ export function renderLibraryView(ctx) {
 export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
+  const dir = f.direction || 'NORMAL';
 
   if (slice.length === 0) {
     return el('div', { className: 'empty-state' },
@@ -575,8 +629,8 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   return el('div', {},
     ...slice.map((concept) => {
       const { primaryEs, combinedFa } = extractConceptTexts(concept);
-      const ls = state.learningMap.get(`${concept.id}:NORMAL`);
-      const ds = state.difficultyMap.get(`${concept.id}:NORMAL`);
+      const ls = state.learningMap.get(`${concept.id}:${dir}`);
+      const ds = state.difficultyMap.get(`${concept.id}:${dir}`);
       const diff = ds?.currentDifficulty || concept.defaultDifficulty || 'EASY';
       const stage = ls?.stage || 'DAILY';
 
@@ -591,6 +645,9 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
         el('div', { style: { minWidth: 0, flex: 1 } },
           el('div', { className: 'row' },
             el('span', { className: 'word-es' }, primaryEs),
+            concept.entryType && concept.entryType !== 'WORD'
+              ? el('span', { className: 'badge' }, concept.entryType)
+              : null,
             concept.scope === 'personal' ? el('span', { className: 'badge badge-primary' }, 'شخصی') : null,
             draft?.operation === 'upsert'
               ? el('span', { className: 'badge badge-warning' }, 'در صف ویرایش')
@@ -602,6 +659,17 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
           el('div', { className: 'word-fa' }, combinedFa || '—')
         ),
         el('div', { className: 'row' },
+          primaryEs && state.settings.ttsEnabled !== false
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm',
+                title: 'تلفظ',
+                onClick: (e) => {
+                  e.stopPropagation();
+                  speakSpanish(primaryEs, state.settings);
+                },
+              }, '🔊')
+            : null,
           el('span', { className: `badge ${DIFF_BADGE[diff] || ''}` }, DIFF_LABELS[diff] || diff),
           el('span', { className: 'badge' }, STAGE_LABELS[stage] || stage)
         )
@@ -632,17 +700,32 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
 export function filterConcepts(state) {
   const f = state.libraryFilter;
   const q = (f.query || '').trim().toLowerCase();
+  const dir = f.direction || 'NORMAL';
 
   return state.allConcepts.filter((c) => {
     if (c.active === false) return false;
     if (f.scope === 'GLOBAL' && c.scope !== 'global') return false;
     if (f.scope === 'PERSONAL' && c.scope !== 'personal') return false;
+    if (f.scope === 'PRACTICED' || f.scope === 'UNPRACTICED') {
+      const ls = state.learningMap.get(`${c.id}:${dir}`);
+      const isPrac = Boolean(ls && (ls.lastReviewedDay || (ls.stage && ls.stage !== 'DAILY') || (ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0));
+      if (f.scope === 'PRACTICED' && !isPrac) return false;
+      if (f.scope === 'UNPRACTICED' && isPrac) return false;
+    }
     if (f.categoryId !== 'ALL') {
       const ids = Array.isArray(c.categoryIds) ? c.categoryIds : [];
       if (c.categoryId !== f.categoryId && !ids.includes(f.categoryId)) return false;
     }
+    if (f.stage && f.stage !== 'ALL') {
+      const ls = state.learningMap.get(`${c.id}:${dir}`);
+      const st = ls?.stage || 'DAILY';
+      if (st !== f.stage) return false;
+    }
+    if (f.entryType && f.entryType !== 'ALL') {
+      if ((c.entryType || 'WORD') !== f.entryType) return false;
+    }
     if (f.difficulty !== 'ALL') {
-      const ds = state.difficultyMap.get(`${c.id}:NORMAL`);
+      const ds = state.difficultyMap.get(`${c.id}:${dir}`);
       const eff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
       if (eff !== f.difficulty) return false;
     }
@@ -660,43 +743,221 @@ export function filterConcepts(state) {
 }
 
 // =============================================================================
-// 4. Progress & Achievements View
+// 4. Progress & Achievements View (Full Android ProgressScreen Parity)
 // =============================================================================
 
 export function renderProgressView(ctx) {
-  const { state } = ctx;
+  const { state, actions } = ctx;
   const stats = state.stats;
-  const maxDayTotal = Math.max(1, ...stats.last7Days.map((d) => d.total));
+  const chartDays = Number(state.progressChartDays || 7);
+  const chartSlice = (stats.last30Days || stats.last7Days || []).slice(-chartDays);
+  const maxDayTotal = Math.max(1, ...chartSlice.map((d) => d.total));
   const groups = getTieredAchievementGroups(state.achievements);
+  const accBrk = stats.accuracyBreakdown || {
+    today: { total: stats.todayReviews, correct: stats.todayCorrect, accuracy: stats.todayAccuracy },
+    week: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
+    month: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
+    allTime: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
+  };
+  const ret = stats.retentionMetrics || {
+    overallRetention: stats.accuracy,
+    matureRetention: stats.accuracy,
+    youngRetention: stats.accuracy,
+    matureReviews: 0,
+    youngReviews: 0,
+  };
+
+  // 1. Streak Hero Banner + Top KPIs
+  const streakBanner = el('div', { className: 'card card-hero row-between', style: { flexWrap: 'wrap', gap: '14px' } },
+    el('div', {},
+      el('div', { style: { fontSize: '0.9rem', opacity: 0.9 } }, 'رگبار متوالی مطالعه (Streak)'),
+      el('div', { style: { fontSize: '2.1rem', fontWeight: 900, margin: '4px 0' } },
+        `🔥 ${formatFaNumber(stats.streakDays)} روز متوالی`
+      ),
+      el('div', { style: { fontSize: '0.84rem', opacity: 0.88 } },
+        `کل روزهای فعال مطالعه: ${formatFaNumber(stats.activeDaysCount || stats.streakDays)} روز • مرور امروز: ${formatFaNumber(stats.todayReviews)} واژه`
+      )
+    ),
+    el('div', { className: 'row' },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-hero',
+        onClick: () => actions.quickStartReview(state.settings.defaultDirection || 'NORMAL'),
+      }, 'ثبت مرور امروز ⚡')
+    )
+  );
 
   const summaryGrid = el('div', { className: 'grid-4 grid-2-mobile' },
     statTile(formatFaNumber(stats.totalReviews), 'کل مرورهای ثبت‌شده', 'var(--primary)'),
-    statTile(`${formatFaNumber(stats.accuracy)}٪`, 'میانگین دقت پاسخ‌ها', 'var(--success)'),
-    statTile(formatFaNumber(stats.streakDays), 'تداوم روزانه (روز)', 'var(--warning)'),
-    statTile(formatFaNumber(stats.practicedCount), 'واژگان تمرین‌شده', 'var(--purple)')
+    statTile(`${formatFaNumber(stats.accuracy)}٪`, 'میانگین دقت کل', 'var(--success)'),
+    statTile(formatFaNumber(stats.practicedCount), 'واژگان تمرین‌شده', 'var(--purple)'),
+    statTile(formatFaNumber(stats.learnedNormalCount), 'واژگان تثبیت‌شده', 'var(--sky)')
   );
 
-  const chartCard = el('div', { className: 'card' },
-    el('h3', { className: 'card-title' }, 'فعالیت ۷ روز اخیر'),
-    el('div', { className: 'chart-7d' },
-      ...stats.last7Days.map((d) => {
+  // 2. Accuracy Breakdown Card (Today / Week / Month / All-time)
+  const accuracyCard = el('div', { className: 'card stack' },
+    el('h3', { className: 'card-title', style: { margin: 0 } }, 'تفکیک دقت و عملکرد در بازه‌های زمانی'),
+    el('div', { className: 'grid-4 grid-2-mobile' },
+      ...[
+        { title: 'امروز', data: accBrk.today, color: 'var(--primary)' },
+        { title: '۷ روز اخیر', data: accBrk.week, color: 'var(--sky)' },
+        { title: '۳۰ روز اخیر', data: accBrk.month, color: 'var(--purple)' },
+        { title: 'مجموع کل', data: accBrk.allTime, color: 'var(--success)' },
+      ].map((b) =>
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'stat-label' }, b.title),
+          el('div', { className: 'stat-value', style: { color: b.color } }, `${formatFaNumber(b.data.accuracy)}٪`),
+          el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
+            `${formatFaNumber(b.data.correct)} صحیح از ${formatFaNumber(b.data.total)} مرور`
+          )
+        )
+      )
+    )
+  );
+
+  // 3. Interactive Daily Review Chart (7 / 14 / 30 Days)
+  const chartCard = el('div', { className: 'card stack' },
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, `نمودار فعالیت مرور (${formatFaNumber(chartDays)} روز اخیر)`),
+      el('div', { className: 'chips' },
+        ...[7, 14, 30].map((dCount) =>
+          el('button', {
+            type: 'button',
+            className: `chip ${chartDays === dCount ? 'active' : ''}`,
+            onClick: () => {
+              state.progressChartDays = dCount;
+              actions.rerender();
+            },
+          }, `${formatFaNumber(dCount)} روز`)
+        )
+      )
+    ),
+    el('div', {
+      className: 'chart-7d',
+      style: { gridTemplateColumns: `repeat(${chartSlice.length}, 1fr)`, overflowX: 'auto' },
+    },
+      ...chartSlice.map((d) => {
         const hPct = Math.round((d.total / maxDayTotal) * 100);
-        return el('div', { className: 'chart-col' },
-          el('span', { className: 'muted', style: { fontSize: '0.75rem', fontWeight: 700 } }, formatFaNumber(d.total)),
+        const dayAcc = d.total > 0 ? Math.round((d.correct / d.total) * 100) : 0;
+        return el('div', {
+          className: 'chart-col',
+          title: `${d.day}: ${d.total} مرور (${d.correct} صحیح - ${dayAcc}%)`,
+        },
+          el('span', { className: 'muted', style: { fontSize: '0.7rem', fontWeight: 700 } }, formatFaNumber(d.total)),
           el('div', { className: 'chart-bar-wrap' },
-            el('div', { className: 'chart-bar', style: { height: `${Math.max(4, hPct)}%` } })
+            el('div', {
+              className: 'chart-bar',
+              style: {
+                height: `${Math.max(4, hPct)}%`,
+                opacity: d.total === 0 ? 0.25 : 1,
+              },
+            })
           ),
-          el('span', { className: 'chart-day es-text' }, d.day.slice(5))
+          el('span', { className: 'chart-day es-text', style: { fontSize: chartDays > 14 ? '0.62rem' : '0.74rem' } }, d.day.slice(5))
         );
       })
     )
   );
 
+  // 4. Deep Retention Metrics + Upcoming 7-Day Forecast
+  const forecastList = stats.upcomingForecast || [];
+  const maxForecast = Math.max(1, ...forecastList.map((f) => f.dueCount));
+
+  const retentionAndForecastGrid = el('div', { className: 'grid-2' },
+    el('div', { className: 'card stack' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'شاخص ماندگاری حافظه (Retention)'),
+      el('p', { className: 'muted', style: { margin: 0, fontSize: '0.83rem' } },
+        'مقایسه نرخ یادآوری موفق در واژگان تازه در برابر واژگان بالغ (ماهانه و تثبیت‌شده)'
+      ),
+      el('div', { className: 'grid-3' },
+        statTile(`${formatFaNumber(ret.overallRetention)}٪`, 'ماندگاری کل', 'var(--primary)'),
+        statTile(`${formatFaNumber(ret.youngRetention)}٪`, 'کارت‌های جوان', 'var(--sky)'),
+        statTile(`${formatFaNumber(ret.matureRetention)}٪`, 'کارت‌های بالغ', 'var(--success)')
+      ),
+      el('div', { className: 'row-between muted', style: { fontSize: '0.8rem' } },
+        el('span', {}, `مرور کارت‌های جوان: ${formatFaNumber(ret.youngReviews)}`),
+        el('span', {}, `مرور کارت‌های بالغ: ${formatFaNumber(ret.matureReviews)}`)
+      )
+    ),
+    el('div', { className: 'card stack' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'پیش‌بینی سررسید ۷ روز آینده'),
+      el('p', { className: 'muted', style: { margin: 0, fontSize: '0.83rem' } },
+        'تعداد کارت‌های تمرین‌شده‌ای که در روزهای آینده موعد مرورشان فرا می‌رسد'
+      ),
+      el('div', { className: 'chart-7d', style: { height: '128px' } },
+        ...forecastList.map((f) => {
+          const hPct = Math.round((f.dueCount / maxForecast) * 100);
+          return el('div', { className: 'chart-col' },
+            el('span', { className: 'muted', style: { fontSize: '0.75rem', fontWeight: 700 } }, formatFaNumber(f.dueCount)),
+            el('div', { className: 'chart-bar-wrap' },
+              el('div', {
+                className: 'chart-bar',
+                style: {
+                  height: `${Math.max(4, hPct)}%`,
+                  opacity: f.dueCount === 0 ? 0.25 : 1,
+                },
+              })
+            ),
+            el('span', { className: 'chart-day es-text' }, f.day.slice(5))
+          );
+        })
+      )
+    )
+  );
+
+  // 5. Study Habits (Golden Hours) + Category Mastery
+  const hourBuckets = stats.studyHourBuckets || [];
+  const topCategories = (stats.categoryMastery || []).slice(0, 6);
+
+  const habitsAndCategoriesGrid = el('div', { className: 'grid-2' },
+    el('div', { className: 'card stack' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'عادت‌های مطالعه و ساعات طلایی'),
+      ...hourBuckets.map((b) =>
+        el('div', { className: 'stat-tile', style: { gap: '6px' } },
+          el('div', { className: 'row-between' },
+            el('div', { className: 'row' },
+              el('strong', {}, b.label),
+              b.isPeak ? el('span', { className: 'badge badge-warning' }, 'ساعت طلایی 🌟') : null
+            ),
+            el('span', { className: 'muted', style: { fontSize: '0.82rem' } },
+              `${formatFaNumber(b.count)} مرور • دقت ${formatFaNumber(b.accuracy)}٪`
+            )
+          ),
+          el('div', { className: 'progress-track' },
+            el('div', { className: 'progress-fill', style: { width: `${b.accuracy}%` } })
+          )
+        )
+      )
+    ),
+    el('div', { className: 'card stack' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'پیشرفت و تسلط بر دسته‌بندی‌ها'),
+      topCategories.length === 0
+        ? el('p', { className: 'muted' }, 'هنوز دسته‌بندی تمرین‌شده‌ای ثبت نشده است.')
+        : el('div', { className: 'stack', style: { gap: '10px' } },
+            ...topCategories.map((cat) =>
+              el('div', { className: 'stack', style: { gap: '4px' } },
+                el('div', { className: 'row-between', style: { fontSize: '0.84rem' } },
+                  el('strong', {}, cat.name),
+                  el('span', { className: 'muted' },
+                    `${formatFaNumber(cat.practiced)} تمرین‌شده از ${formatFaNumber(cat.total)} (${formatFaNumber(cat.progressPct)}٪)`
+                  )
+                ),
+                el('div', { className: 'progress-track' },
+                  el('div', { className: 'progress-fill', style: { width: `${cat.progressPct}%` } })
+                )
+              )
+            )
+          )
+    )
+  );
+
+  // 6. Stage Breakdown in Normal & Reverse Directions
   const dirCompare = el('div', { className: 'grid-2' },
     renderStageBreakdownCard('جهت عادی (اسپانیایی ← فارسی)', stats.stageCounts.NORMAL),
     renderStageBreakdownCard('جهت معکوس (فارسی ← اسپانیایی)', stats.stageCounts.REVERSE)
   );
 
+  // 7. Tiered Achievements
   const achCard = el('div', { className: 'card stack' },
     el('h3', { className: 'card-title', style: { margin: 0 } }, 'نشان‌ها و دستاوردها'),
     el('div', { className: 'grid-2' },
@@ -727,7 +988,18 @@ export function renderProgressView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, summaryGrid, chartCard, dirCompare, achCard);
+  return el(
+    'div',
+    { className: 'stack' },
+    streakBanner,
+    summaryGrid,
+    accuracyCard,
+    chartCard,
+    retentionAndForecastGrid,
+    habitsAndCategoriesGrid,
+    dirCompare,
+    achCard
+  );
 }
 
 function renderStageBreakdownCard(title, counts) {
@@ -751,8 +1023,16 @@ function renderStageBreakdownCard(title, counts) {
 }
 
 // =============================================================================
-// 5. Settings & Devices View
+// 5. Settings, Backup/Restore & Devices View (Full Android SettingsScreen Parity)
 // =============================================================================
+
+const THEME_PALETTES = [
+  { id: 'gemini', label: 'پوسته Gemini (هوش مصنوعی — پیش‌فرض)' },
+  { id: 'ocean', label: 'پوسته Ocean (اقیانوس آبی)' },
+  { id: 'emerald', label: 'پوسته Emerald (زمرد سبز)' },
+  { id: 'sunset', label: 'پوسته Sunset (غروب گرم)' },
+  { id: 'royal', label: 'پوسته Royal (بنفش سلطنتی)' },
+];
 
 export function renderSettingsView(ctx) {
   const { state, actions } = ctx;
@@ -763,22 +1043,73 @@ export function renderSettingsView(ctx) {
     onSubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const reviewAlgorithm = String(fd.get('reviewAlgorithm') || 'FSRS');
+      const desiredRetention = Number(fd.get('desiredRetention') || 0.90);
+      const dailyGoal = Math.max(5, Math.min(200, Number(fd.get('dailyGoal') || 20)));
+      const defaultDirection = String(fd.get('defaultDirection') || 'NORMAL');
+      const defaultMode = String(fd.get('defaultMode') || 'FLASHCARD');
+      const defaultQuizLevel = String(fd.get('defaultQuizLevel') || 'NORMAL');
+      const difficultyThreshold = Math.max(1, Math.min(5, Number(fd.get('difficultyThreshold') || 3)));
+      const themeId = String(fd.get('themeId') || 'gemini');
+      const themeMode = String(fd.get('themeMode') || 'SYSTEM');
+      const isDark = themeMode === 'DARK';
+      const showCategoryInReview = Boolean(fd.get('showCategoryInReview'));
+      const ttsEnabled = Boolean(fd.get('ttsEnabled'));
+      const ttsAutoPlay = Boolean(fd.get('ttsAutoPlay'));
+      const ttsSpeechRate = Number(fd.get('ttsSpeechRate') || 1.0);
+      const quizAutoAdvanceSeconds = Number(fd.get('quizAutoAdvanceSeconds') ?? 1);
+
       await actions.saveSettings({
-        reviewAlgorithm: String(fd.get('reviewAlgorithm') || 'FSRS'),
-        desiredRetention: Number(fd.get('desiredRetention') || 0.90),
-        dailyGoal: Math.max(5, Math.min(200, Number(fd.get('dailyGoal') || 20))),
-        defaultDirection: String(fd.get('defaultDirection') || 'NORMAL'),
-        defaultMode: String(fd.get('defaultMode') || 'FLASHCARD'),
-        defaultQuizLevel: String(fd.get('defaultQuizLevel') || 'NORMAL'),
-        difficultyThreshold: Math.max(1, Math.min(5, Number(fd.get('difficultyThreshold') || 3))),
-        themeMode: String(fd.get('themeMode') || 'SYSTEM'),
+        reviewAlgorithm,
+        desiredRetention,
+        fsrsDesiredRetention: desiredRetention,
+        dailyGoal,
+        defaultDirection,
+        appLanguageDirection: defaultDirection,
+        defaultMode,
+        defaultReviewMode: defaultMode,
+        defaultQuizLevel,
+        difficultyThreshold,
+        themeId,
+        themeMode,
+        isDark,
+        showCategoryInReview,
+        ttsEnabled,
+        ttsAutoPlay,
+        ttsSpeechRate,
+        quizAutoAdvanceSeconds,
       });
     },
   },
-    el('h3', { className: 'card-title' }, 'تنظیمات یادگیری و ظاهر (همگام با حساب کاربری)'),
+    el('div', { className: 'row-between' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'تنظیمات جامع برنامه (همگام با نسخه اندروید)'),
+      el('span', { className: 'badge badge-primary' }, 'همگام‌سازی ابری دوطرفه')
+    ),
+
+    // Section A: Appearance & Theme Palette
     el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
-        el('label', { for: 'st-algo' }, 'الگوریتم تکرار با فاصله'),
+        el('label', { for: 'st-palette' }, 'پالت رنگی اختصاصی (پوسته برنامه)'),
+        el('select', { id: 'st-palette', name: 'themeId', className: 'select' },
+          ...THEME_PALETTES.map((p) =>
+            el('option', { value: p.id, selected: (s.themeId || 'gemini') === p.id }, p.label)
+          )
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'st-theme' }, 'حالت روشنایی / تاریکی'),
+        el('select', { id: 'st-theme', name: 'themeMode', className: 'select' },
+          el('option', { value: 'SYSTEM', selected: s.themeMode === 'SYSTEM' }, 'هماهنگ با سیستم'),
+          el('option', { value: 'LIGHT', selected: s.themeMode === 'LIGHT' }, 'روشن (Light)'),
+          el('option', { value: 'DARK', selected: s.themeMode === 'DARK' }, 'تاریک (Dark)')
+        )
+      )
+    ),
+
+    // Section B: Scheduling Algorithm & FSRS Retention
+    el('div', { className: 'grid-3' },
+      el('div', { className: 'field' },
+        el('label', { for: 'st-algo' }, 'الگوریتم زمان‌بندی مرور'),
         el('select', { id: 'st-algo', name: 'reviewAlgorithm', className: 'select' },
           el('option', { value: 'FSRS', selected: s.reviewAlgorithm === 'FSRS' }, 'FSRS (هوشمند و مدرن — پیشنهادی)'),
           el('option', { value: 'SM2', selected: s.reviewAlgorithm === 'SM2' }, 'SM-2 (SuperMemo کلاسیک)'),
@@ -787,19 +1118,60 @@ export function renderSettingsView(ctx) {
       ),
       el('div', { className: 'field' },
         el('label', { for: 'st-ret' }, `نرخ ماندگاری هدف FSRS (${Math.round((s.desiredRetention || 0.9) * 100)}٪)`),
-        el('input', {
-          id: 'st-ret',
-          name: 'desiredRetention',
-          type: 'number',
-          step: '0.01',
-          min: '0.75',
-          max: '0.97',
-          className: 'input es-text',
-          value: String(s.desiredRetention ?? 0.90),
-        })
+        el('select', { id: 'st-ret', name: 'desiredRetention', className: 'select' },
+          el('option', { value: '0.85', selected: Math.round((s.desiredRetention || 0.9) * 100) === 85 }, '۸۵٪ (فاصله‌های بلندتر / مرور کمتر)'),
+          el('option', { value: '0.9', selected: Math.round((s.desiredRetention || 0.9) * 100) === 90 }, '۹۰٪ (متعادل و پیشنهادی)'),
+          el('option', { value: '0.95', selected: Math.round((s.desiredRetention || 0.9) * 100) === 95 }, '۹۵٪ (فشرده / ماندگاری حداکثری)')
+        )
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'st-goal' }, 'هدف مرور روزانه'),
+        el('label', { for: 'st-th' }, 'آستانه پاسخ‌های متوالی تغییر سختی (۱ تا ۵)'),
+        el('select', { id: 'st-th', name: 'difficultyThreshold', className: 'select' },
+          ...[1, 2, 3, 4, 5].map((n) =>
+            el('option', { value: String(n), selected: Number(s.difficultyThreshold ?? 3) === n },
+              `${formatFaNumber(n)} پاسخ متوالی${n === 3 ? ' (پیشنهادی)' : ''}`
+            )
+          )
+        )
+      )
+    ),
+
+    // Section C: Direction, Mode, Quiz Level, Auto-Advance & Daily Goal
+    el('div', { className: 'grid-3' },
+      el('div', { className: 'field' },
+        el('label', { for: 'st-dir' }, 'جهت پیش‌فرض کارت‌ها'),
+        el('select', { id: 'st-dir', name: 'defaultDirection', className: 'select' },
+          el('option', { value: 'NORMAL', selected: s.defaultDirection === 'NORMAL' }, 'اسپانیایی ← فارسی (عادی)'),
+          el('option', { value: 'REVERSE', selected: s.defaultDirection === 'REVERSE' }, 'فارسی ← اسپانیایی (معکوس)')
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'st-mode' }, 'حالت پیش‌فرض جلسه مرور'),
+        el('select', { id: 'st-mode', name: 'defaultMode', className: 'select' },
+          el('option', { value: 'FLASHCARD', selected: s.defaultMode === 'FLASHCARD' }, 'فلش‌کارت'),
+          el('option', { value: 'QUIZ', selected: s.defaultMode === 'QUIZ' }, 'کوییز ۴ گزینه‌ای')
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'st-ql' }, 'سطح پیش‌فرض کوییز'),
+        el('select', { id: 'st-ql', name: 'defaultQuizLevel', className: 'select' },
+          el('option', { value: 'BEGINNER', selected: s.defaultQuizLevel === 'BEGINNER' }, 'مبتدی (گزینه‌های متمایز)'),
+          el('option', { value: 'NORMAL', selected: s.defaultQuizLevel === 'NORMAL' }, 'متعادل (پیشنهادی)'),
+          el('option', { value: 'PROFESSIONAL', selected: s.defaultQuizLevel === 'PROFESSIONAL' }, 'حرفه‌ای (گزینه‌های نزدیک)')
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'st-autoadv' }, 'رفتن خودکار به سؤال بعدی کوییز'),
+        el('select', { id: 'st-autoadv', name: 'quizAutoAdvanceSeconds', className: 'select' },
+          el('option', { value: '0', selected: Number(s.quizAutoAdvanceSeconds ?? 1) === 0 }, 'خاموش (دستی)'),
+          el('option', { value: '1', selected: Number(s.quizAutoAdvanceSeconds ?? 1) === 1 }, 'پس از ۱ ثانیه'),
+          el('option', { value: '2', selected: Number(s.quizAutoAdvanceSeconds ?? 1) === 2 }, 'پس از ۲ ثانیه'),
+          el('option', { value: '3', selected: Number(s.quizAutoAdvanceSeconds ?? 1) === 3 }, 'پس از ۳ ثانیه'),
+          el('option', { value: '5', selected: Number(s.quizAutoAdvanceSeconds ?? 1) === 5 }, 'پس از ۵ ثانیه')
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'st-goal' }, 'هدف مرور روزانه (تعداد کارت)'),
         el('input', {
           id: 'st-goal',
           name: 'dailyGoal',
@@ -811,49 +1183,82 @@ export function renderSettingsView(ctx) {
         })
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'st-th' }, 'آستانه تغییر سطح دشواری (۱ تا ۵)'),
-        el('input', {
-          id: 'st-th',
-          name: 'difficultyThreshold',
-          type: 'number',
-          min: '1',
-          max: '5',
-          className: 'input es-text',
-          value: String(s.difficultyThreshold ?? 3),
-        })
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'st-dir' }, 'جهت پیش‌فرض کارت'),
-        el('select', { id: 'st-dir', name: 'defaultDirection', className: 'select' },
-          el('option', { value: 'NORMAL', selected: s.defaultDirection === 'NORMAL' }, 'اسپانیایی ← فارسی'),
-          el('option', { value: 'REVERSE', selected: s.defaultDirection === 'REVERSE' }, 'فارسی ← اسپانیایی')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'st-mode' }, 'حالت پیش‌فرض مرور'),
-        el('select', { id: 'st-mode', name: 'defaultMode', className: 'select' },
-          el('option', { value: 'FLASHCARD', selected: s.defaultMode === 'FLASHCARD' }, 'فلش‌کارت'),
-          el('option', { value: 'QUIZ', selected: s.defaultMode === 'QUIZ' }, 'کوییز ۴ گزینه‌ای')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'st-ql' }, 'سطح پیش‌فرض کوییز'),
-        el('select', { id: 'st-ql', name: 'defaultQuizLevel', className: 'select' },
-          el('option', { value: 'BEGINNER', selected: s.defaultQuizLevel === 'BEGINNER' }, 'مبتدی'),
-          el('option', { value: 'NORMAL', selected: s.defaultQuizLevel === 'NORMAL' }, 'متعادل'),
-          el('option', { value: 'PROFESSIONAL', selected: s.defaultQuizLevel === 'PROFESSIONAL' }, 'حرفه‌ای')
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'st-theme' }, 'پوسته نمایشی'),
-        el('select', { id: 'st-theme', name: 'themeMode', className: 'select' },
-          el('option', { value: 'SYSTEM', selected: s.themeMode === 'SYSTEM' }, 'هماهنگ با سیستم'),
-          el('option', { value: 'LIGHT', selected: s.themeMode === 'LIGHT' }, 'روشن'),
-          el('option', { value: 'DARK', selected: s.themeMode === 'DARK' }, 'تاریک')
+        el('label', { for: 'st-tts-rate' }, 'سرعت تلفظ صوتی اسپانیایی (TTS)'),
+        el('select', { id: 'st-tts-rate', name: 'ttsSpeechRate', className: 'select' },
+          el('option', { value: '0.75', selected: Number(s.ttsSpeechRate ?? 1.0) === 0.75 }, '۰.۷۵x (آهسته و آموزشی)'),
+          el('option', { value: '0.9', selected: Number(s.ttsSpeechRate ?? 1.0) === 0.9 }, '۰.۹x (کمی آهسته)'),
+          el('option', { value: '1', selected: Number(s.ttsSpeechRate ?? 1.0) === 1.0 }, '۱.۰x (طبیعی)'),
+          el('option', { value: '1.25', selected: Number(s.ttsSpeechRate ?? 1.0) === 1.25 }, '۱.۲۵x (سریع)')
         )
       )
     ),
-    el('button', { type: 'submit', className: 'btn btn-primary' }, 'ذخیره تنظیمات در حساب کاربری')
+
+    // Section D: Checkboxes (showCategoryInReview, ttsEnabled, ttsAutoPlay)
+    el('div', { className: 'grid-3' },
+      el('label', { className: 'checkbox-row stat-tile' },
+        el('input', { type: 'checkbox', name: 'showCategoryInReview', checked: Boolean(s.showCategoryInReview) }),
+        'نمایش دسته‌بندی واژه هنگام مرور'
+      ),
+      el('label', { className: 'checkbox-row stat-tile' },
+        el('input', { type: 'checkbox', name: 'ttsEnabled', checked: s.ttsEnabled !== false }),
+        'فعال بودن تلفظ صوتی اسپانیایی (TTS)'
+      ),
+      el('label', { className: 'checkbox-row stat-tile' },
+        el('input', { type: 'checkbox', name: 'ttsAutoPlay', checked: Boolean(s.ttsAutoPlay) }),
+        'پخش خودکار تلفظ هنگام نمایش کارت'
+      )
+    ),
+
+    el('div', { className: 'row' },
+      el('button', { type: 'submit', className: 'btn btn-primary' }, 'ذخیره و همگام‌سازی تنظیمات 💾'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        onClick: () => speakSpanish('Hola, bienvenido a Yadin', s),
+      }, 'تست تلفظ اسپانیایی 🔊')
+    )
+  );
+
+  // Backup, Restore & Excel/CSV Export Card (Full Android BackupRepository Parity)
+  const fileInput = el('input', {
+    type: 'file',
+    accept: '.json,application/json',
+    style: { display: 'none' },
+    onChange: (e) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        actions.importFullJsonBackup(file);
+        e.target.value = '';
+      }
+    },
+  });
+
+  const backupCard = el('div', { className: 'card stack' },
+    el('div', { className: 'row-between' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'پشتیبان‌گیری، بازیابی و خروجی اکسل (CSV / JSON)'),
+      el('span', { className: 'badge badge-success' }, 'سازگار با نسخه اندروید')
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.85rem' } },
+      'می‌توانید از تمام واژگان شخصی، وضعیت جعبه‌ها، تاریخچه مرورها، رگبار و تنظیمات خود فایل پشتیبان JSON تهیه کنید، فایل پشتیبان اندروید را در وب بازیابی نمایید، یا جدول کامل واژگان را با فرمت Excel (CSV) دریافت کنید.'
+    ),
+    fileInput,
+    el('div', { className: 'row', style: { flexWrap: 'wrap' } },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        onClick: () => actions.exportFullJsonBackup(),
+      }, 'دانلود فایل پشتیبان کامل (JSON) 📥'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        onClick: () => fileInput.click(),
+      }, 'بازیابی از فایل پشتیبان (JSON) 📤'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        onClick: () => actions.exportVocabularyCsv(),
+      }, 'خروجی اکسل / CSV از واژگان 📊')
+    )
   );
 
   const devicesCard = el('div', { className: 'card stack' },
@@ -895,7 +1300,7 @@ export function renderSettingsView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, settingsForm, devicesCard, accountCard);
+  return el('div', { className: 'stack' }, settingsForm, backupCard, devicesCard, accountCard);
 }
 
 // =============================================================================
@@ -1065,10 +1470,10 @@ export function buildPersonalWordModal(ctx, editingConcept) {
     ),
     el('div', { className: 'grid-3' },
       el('div', { className: 'field' },
-        el('label', { for: 'pw-type' }, 'نوع'),
+        el('label', { for: 'pw-type' }, 'نوع مدخل'),
         el('select', { id: 'pw-type', name: 'entryType', className: 'select' },
-          ...['WORD', 'PHRASE', 'SENTENCE'].map((t) =>
-            el('option', { value: t, selected: (editingConcept?.entryType || 'WORD') === t }, t)
+          ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: (editingConcept?.entryType || 'WORD') === k }, lbl)
           )
         )
       ),
@@ -1104,6 +1509,149 @@ const ENTRY_TYPE_LABELS = {
   COLLOCATION: 'هم‌آیی (COLLOCATION)',
   STRUCTURE: 'ساختار (STRUCTURE)',
 };
+
+/**
+ * Batch Import Modal (Android VocabularyParser parity):
+ * Parses multi-line text where each line is `spanish - persian1، persian2` (or separated by `=`, `:`, or Tab).
+ */
+export function buildBatchImportModal(ctx) {
+  const { state, actions } = ctx;
+
+  return el('form', {
+    className: 'modal-card stack',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const rawText = String(fd.get('rawLines') || '').trim();
+      const entryType = String(fd.get('entryType') || 'WORD');
+      const difficulty = String(fd.get('difficulty') || 'MEDIUM');
+      const categoryId = String(fd.get('categoryId') || '') || null;
+      if (!rawText) return;
+
+      await actions.batchImportPersonalWords({
+        rawText,
+        entryType,
+        difficulty,
+        categoryId,
+      });
+    },
+  },
+    el('div', { className: 'row-between' },
+      el('h3', { style: { margin: 0 } }, 'ورود گروهی واژگان شخصی 📋'),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } },
+      'در هر خط یک واژه را به فرمت «اسپانیایی - ترجمه فارسی» (یا با جداکننده = و : و Tab) وارد کنید. برای چند ترجمه فارسی از ویرگول «،» استفاده کنید.'
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'bi-lines' }, 'فهرست واژگان (هر خط یک واژه) *'),
+      el('textarea', {
+        id: 'bi-lines',
+        name: 'rawLines',
+        className: 'textarea',
+        style: { minHeight: '150px' },
+        required: true,
+        placeholder: 'aprovechar - بهره بردن، غنیمت شمردن\nlograr - دست یافتن، موفق شدن\ndesarrollo - توسعه، پیشرفت',
+      })
+    ),
+    el('div', { className: 'grid-3' },
+      el('div', { className: 'field' },
+        el('label', { for: 'bi-type' }, 'نوع مدخل'),
+        el('select', { id: 'bi-type', name: 'entryType', className: 'select' },
+          ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: k === 'WORD' }, lbl)
+          )
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'bi-diff' }, 'دشواری پیش‌فرض'),
+        el('select', { id: 'bi-diff', name: 'difficulty', className: 'select' },
+          ...Object.entries(DIFF_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: k === 'MEDIUM' }, lbl)
+          )
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'bi-cat' }, 'دسته‌بندی'),
+        el('select', { id: 'bi-cat', name: 'categoryId', className: 'select' },
+          el('option', { value: '' }, 'بدون دسته‌بندی'),
+          ...state.categories.map((c) =>
+            el('option', { value: c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
+          )
+        )
+      )
+    ),
+    el('div', { className: 'row' },
+      el('button', { type: 'submit', className: 'btn btn-primary' }, 'شروع واردسازی گروهی 📥'),
+      el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => actions.closeModal() }, 'انصراف')
+    )
+  );
+}
+
+/**
+ * Smart Library Audit Modal (Android LibraryAuditEngine parity):
+ * Scans concepts for duplicate Spanish terms, missing Persian translations, or uncategorized personal entries.
+ */
+export function buildLibraryAuditModal(ctx) {
+  const { state, actions } = ctx;
+  const esMap = new Map();
+  const missingFa = [];
+  const uncategorizedPersonal = [];
+
+  for (const c of state.allConcepts) {
+    if (c.active === false) continue;
+    const { primaryEs, primaryFa } = extractConceptTexts(c);
+    const normEs = primaryEs.trim().toLowerCase();
+    if (normEs) {
+      const list = esMap.get(normEs) || [];
+      list.push(c);
+      esMap.set(normEs, list);
+    }
+    if (!primaryFa) {
+      missingFa.push(c);
+    }
+    if (c.scope === 'personal' && !c.categoryId && (!Array.isArray(c.categoryIds) || c.categoryIds.length === 0)) {
+      uncategorizedPersonal.push(c);
+    }
+  }
+
+  const duplicates = Array.from(esMap.entries())
+    .filter(([, list]) => list.length > 1)
+    .slice(0, 30);
+
+  return el('div', { className: 'modal-card stack' },
+    el('div', { className: 'row-between' },
+      el('h3', { style: { margin: 0 } }, 'گزارش ممیزی هوشمند کتابخانه 🔍'),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
+    ),
+    el('div', { className: 'grid-3' },
+      statTile(formatFaNumber(duplicates.length), 'مدخل‌های اسپانیایی هم‌نام', duplicates.length > 0 ? 'var(--warning)' : 'var(--success)'),
+      statTile(formatFaNumber(missingFa.length), 'بدون ترجمه فارسی', missingFa.length > 0 ? 'var(--danger)' : 'var(--success)'),
+      statTile(formatFaNumber(uncategorizedPersonal.length), 'واژه شخصی بدون دسته', 'var(--primary)')
+    ),
+    duplicates.length > 0
+      ? el('div', { className: 'stack', style: { maxHeight: '260px', overflowY: 'auto' } },
+          el('strong', {}, 'نمونه واژگان هم‌نام شناسایی‌شده:'),
+          ...duplicates.map(([esKey, list]) =>
+            el('div', {
+              className: 'stat-tile row-between',
+              style: { cursor: 'pointer' },
+              onClick: () => {
+                actions.closeModal();
+                state.libraryFilter.query = esKey;
+                state.libraryFilter.page = 1;
+                actions.rerender();
+              },
+            },
+              el('span', { className: 'es-text', style: { fontWeight: 700 } }, esKey),
+              el('span', { className: 'badge badge-warning' }, `${formatFaNumber(list.length)} رکورد (مشاهده در کتابخانه)`)
+            )
+          )
+        )
+      : el('div', { className: 'alert-success' }, 'هیچ واژه تکراری یا ناقصی در کتابخانه یافت نشد!'),
+    el('button', { type: 'button', className: 'btn btn-primary', onClick: () => actions.closeModal() }, 'متوجه شدم')
+  );
+}
 
 /**
  * Admin-only modal for staging an edit to an existing global vocabulary concept

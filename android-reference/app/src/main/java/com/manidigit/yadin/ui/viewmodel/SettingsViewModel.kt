@@ -798,7 +798,7 @@ class SettingsViewModel(
         val context = getApplication<Application>()
         scope.launch {
             _cloudSyncState.value = CloudSyncState.Syncing()
-            val result = syncManager.syncNow()
+            val result = syncManager.syncNow(forceFullProgressEnqueue = true)
             result.fold(
                 onSuccess = { summary ->
                     _cloudSyncState.value = CloudSyncState.Success(
@@ -806,9 +806,7 @@ class SettingsViewModel(
                         pulledCount = summary.pulledCount,
                         syncedAtIso = summary.syncedAtIso
                     )
-                    if (summary.pulledCount > 0) {
-                        onSyncDataChanged?.invoke()
-                    }
+                    onSyncDataChanged?.invoke()
                 },
                 onFailure = { err ->
                     _cloudSyncState.value = CloudSyncState.Error(
@@ -831,10 +829,8 @@ class SettingsViewModel(
 
         scope.launch {
             val result = syncManager.syncNow()
-            result.onSuccess { summary ->
-                if (summary.pulledCount > 0) {
-                    onSyncDataChanged?.invoke()
-                }
+            result.onSuccess {
+                onSyncDataChanged?.invoke()
             }
         }
     }

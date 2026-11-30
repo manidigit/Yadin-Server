@@ -19,6 +19,22 @@ const REVIEW_TYPES = [
   { id: 'RANDOM', label: 'تصادفی' },
 ];
 
+const PRACTICE_FILTERS = [
+  { id: 'ALL', label: 'همه واژگان', desc: 'ترکیب هوشمند سررسید + جدید' },
+  { id: 'PRACTICED', label: 'تمرین‌شده‌ها', desc: 'واژگانی که قبلاً مرور کرده‌اید' },
+  { id: 'UNPRACTICED', label: 'تمرین‌نشده‌ها', desc: 'واژگان جدید و دست‌نخورده' },
+];
+
+const ENTRY_TYPE_OPTIONS = [
+  { id: 'ALL', label: 'همه انواع مدخل' },
+  { id: 'WORD', label: 'واژه (WORD)' },
+  { id: 'PHRASE', label: 'عبارت (PHRASE)' },
+  { id: 'IDIOM', label: 'اصطلاح (IDIOM)' },
+  { id: 'SENTENCE', label: 'جمله (SENTENCE)' },
+  { id: 'COLLOCATION', label: 'هم‌آیی (COLLOCATION)' },
+  { id: 'STRUCTURE', label: 'ساختار (STRUCTURE)' },
+];
+
 const DIFFICULTY_LABELS = {
   ALL: 'همه سطوح',
   EASY: 'آسان',
@@ -27,10 +43,97 @@ const DIFFICULTY_LABELS = {
   VERY_HARD: 'بسیار سخت',
 };
 
+function resolveCategoryName(categories, concept) {
+  if (!concept) return null;
+  const targetId = concept.categoryId || (Array.isArray(concept.categoryIds) ? concept.categoryIds[0] : null);
+  if (!targetId) return null;
+  const found = (categories || []).find((c) => c.id === targetId);
+  return found ? found.name : null;
+}
+
 export function renderReviewSetupView(ctx) {
   const { state, actions } = ctx;
   const setup = state.reviewSetup;
   const algo = state.settings.reviewAlgorithm || 'FSRS';
+  const dir = setup.direction || 'NORMAL';
+  const pCounts = state.stats?.practiceCounts?.[dir] || { ALL: 0, PRACTICED: 0, UNPRACTICED: 0, PRACTICED_DUE: 0 };
+  const stCounts = state.stats?.stageCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
+  const stDueCounts = state.stats?.stageDueCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
+  const isAdaptiveAlgo = setup.reviewType === 'FSRS' || setup.reviewType === 'SM2';
+  const isLeitnerStage = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(setup.reviewType);
+
+  const practiceFilterSection = isAdaptiveAlgo
+    ? el('div', { className: 'field' },
+        el('label', {}, 'فیلتر وضعیت تمرین (مخصوص مرور هوشمند FSRS / SM-2)'),
+        el('div', { className: 'grid-3' },
+          ...PRACTICE_FILTERS.map((pf) => {
+            const active = (setup.practiceFilter || 'ALL') === pf.id;
+            const countVal = pf.id === 'ALL'
+              ? pCounts.ALL
+              : pf.id === 'PRACTICED'
+                ? pCounts.PRACTICED
+                : pCounts.UNPRACTICED;
+            const subBadge = pf.id === 'PRACTICED' && pCounts.PRACTICED_DUE > 0
+              ? `${formatFaNumber(pCounts.PRACTICED_DUE)} سررسید امروز`
+              : `${formatFaNumber(countVal)} واژه`;
+            return el('div', {
+              className: 'stat-tile',
+              style: {
+                cursor: 'pointer',
+                borderColor: active ? 'var(--primary)' : 'var(--outline)',
+                background: active ? 'var(--primary-soft)' : 'var(--surface-alt)',
+              },
+              onClick: () => {
+                setup.practiceFilter = pf.id;
+                actions.rerender();
+              },
+            },
+              el('div', { className: 'row-between' },
+                el('strong', { style: { color: active ? 'var(--primary)' : 'var(--text)' } }, pf.label),
+                el('span', { className: `badge ${active ? 'badge-primary' : ''}` }, subBadge)
+              ),
+              el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, pf.desc)
+            );
+          })
+        )
+      )
+    : null;
+
+  const leitnerBoxesSection = isLeitnerStage
+    ? el('div', { className: 'field' },
+        el('label', {}, 'وضعیت جعبه‌های لایتنر در جهت انتخابی'),
+        el('div', { className: 'grid-4 grid-2-mobile' },
+          ...[
+            { id: 'DAILY', label: 'جعبه روزانه' },
+            { id: 'WEEKLY', label: 'جعبه هفتگی' },
+            { id: 'MONTHLY', label: 'جعبه ماهانه' },
+            { id: 'LEARNED', label: 'تثبیت‌شده' },
+          ].map((box) => {
+            const active = setup.reviewType === box.id;
+            const totalInBox = stCounts[box.id] || 0;
+            const dueInBox = stDueCounts[box.id] || 0;
+            return el('div', {
+              className: 'stat-tile',
+              style: {
+                cursor: 'pointer',
+                borderColor: active ? 'var(--primary)' : 'var(--outline)',
+                background: active ? 'var(--primary-soft)' : 'var(--surface-alt)',
+              },
+              onClick: () => {
+                setup.reviewType = box.id;
+                actions.rerender();
+              },
+            },
+              el('div', { className: 'row-between' },
+                el('strong', {}, box.label),
+                el('span', { className: 'badge badge-primary' }, `${formatFaNumber(dueInBox)} سررسید`)
+              ),
+              el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `کل جعبه: ${formatFaNumber(totalInBox)} واژه`)
+            );
+          })
+        )
+      )
+    : null;
 
   const card = el('div', { className: 'card stack' },
     el('div', { className: 'row-between' },
@@ -50,6 +153,9 @@ export function renderReviewSetupView(ctx) {
         )
       )
     ),
+
+    practiceFilterSection,
+    leitnerBoxesSection,
 
     el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
@@ -101,7 +207,7 @@ export function renderReviewSetupView(ctx) {
       )
     ) : null,
 
-    el('div', { className: 'grid-3' },
+    el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
         el('label', { for: 'rs-scope' }, 'منبع واژگان'),
         el('select', {
@@ -132,6 +238,19 @@ export function renderReviewSetupView(ctx) {
         )
       ),
       el('div', { className: 'field' },
+        el('label', { for: 'rs-etype' }, 'نوع مدخل (واژه / عبارت / اصطلاح)'),
+        el('select', {
+          id: 'rs-etype',
+          className: 'select',
+          value: setup.entryTypeFilter || 'ALL',
+          onChange: (e) => { setup.entryTypeFilter = e.target.value; },
+        },
+          ...ENTRY_TYPE_OPTIONS.map((opt) =>
+            el('option', { value: opt.id, selected: (setup.entryTypeFilter || 'ALL') === opt.id }, opt.label)
+          )
+        )
+      ),
+      el('div', { className: 'field' },
         el('label', { for: 'rs-diff' }, 'سطح دشواری'),
         el('select', {
           id: 'rs-diff',
@@ -149,7 +268,7 @@ export function renderReviewSetupView(ctx) {
     el('div', { className: 'field' },
       el('label', {}, `تعداد واژگان جلسه: ${formatFaNumber(setup.limit)}`),
       el('div', { className: 'chips' },
-        ...[10, 20, 30, 50].map((n) =>
+        ...[10, 20, 30, 50, 100].map((n) =>
           el('button', {
             type: 'button',
             className: `chip ${setup.limit === n ? 'active' : ''}`,
@@ -192,8 +311,16 @@ export function renderStudySessionView(ctx) {
 
   const header = el('div', { className: 'stack', style: { gap: '8px' } },
     el('div', { className: 'row-between' },
-      el('span', { className: 'badge badge-primary' },
-        `کارت ${formatFaNumber(idx + 1)} از ${formatFaNumber(session.totalItems)}`
+      el('div', { className: 'row' },
+        el('span', { className: 'badge badge-primary' },
+          `کارت ${formatFaNumber(idx + 1)} از ${formatFaNumber(session.totalItems)}`
+        ),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          title: 'مشاهده جزئیات واژه',
+          onClick: () => actions.openWordDetailModal(concept),
+        }, 'ℹ️ جزئیات')
       ),
       el('div', { className: 'row' },
         el('span', { className: 'badge' }, session.direction === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'),
@@ -223,6 +350,18 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   const ds = state.difficultyMap.get(`${concept.id}:${session.direction}`) || null;
   const algo = (state.settings.reviewAlgorithm || 'FSRS').toUpperCase();
   const previews = getCardIntervalPreviews(ls, algo, Number(state.settings.desiredRetention || 0.90));
+  const categoryName = state.settings.showCategoryInReview
+    ? resolveCategoryName(state.categories, concept)
+    : null;
+
+  // Auto-play TTS when enabled in settings
+  if (state.settings.ttsEnabled !== false && state.settings.ttsAutoPlay && spanishText) {
+    const autoKey = `${item.id}:${session.direction === 'NORMAL' ? 'prompt' : (revealed ? 'answer' : 'wait')}`;
+    if (autoKey !== `${item.id}:wait` && state.lastAutoPlayedKey !== autoKey) {
+      state.lastAutoPlayedKey = autoKey;
+      setTimeout(() => speakSpanish(spanishText, state.settings), 80);
+    }
+  }
 
   const cardNode = el('div', {
     className: 'flashcard',
@@ -239,13 +378,14 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
       el('div', { className: 'row' },
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         el('span', { className: 'badge badge-warning' }, DIFFICULTY_LABELS[ds?.currentDifficulty || concept.defaultDifficulty || 'EASY']),
+        categoryName ? el('span', { className: 'badge badge-primary' }, `📁 ${categoryName}`) : null,
         concept.scope === 'personal' ? el('span', { className: 'badge badge-primary' }, 'شخصی') : null
       ),
-      spanishText ? el('button', {
+      spanishText && state.settings.ttsEnabled !== false ? el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
         title: 'تلفظ اسپانیایی',
-        onClick: (e) => { e.stopPropagation(); speakSpanish(spanishText); },
+        onClick: (e) => { e.stopPropagation(); speakSpanish(spanishText, state.settings); },
       }, 'تلفظ 🔊') : null
     ),
 
@@ -330,14 +470,29 @@ function renderQuizBody(ctx, header, session, item, concept) {
   }
   const q = state.currentQuizQuestion;
   const answered = q.selectedIndex !== null;
+  const categoryName = state.settings.showCategoryInReview
+    ? resolveCategoryName(state.categories, concept)
+    : null;
+
+  // Auto-play TTS in quiz when prompt is Spanish (NORMAL) or when answered in REVERSE
+  if (state.settings.ttsEnabled !== false && state.settings.ttsAutoPlay && q.spanishText) {
+    const autoKey = `quiz:${item.id}:${session.direction === 'NORMAL' ? 'prompt' : (answered ? 'answer' : 'wait')}`;
+    if (autoKey !== `quiz:${item.id}:wait` && state.lastAutoPlayedKey !== autoKey) {
+      state.lastAutoPlayedKey = autoKey;
+      setTimeout(() => speakSpanish(q.spanishText, state.settings), 80);
+    }
+  }
 
   const promptCard = el('div', { className: 'card', style: { textAlign: 'center', padding: '26px 20px' } },
     el('div', { className: 'row-between' },
-      el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'NORMAL'}`),
-      q.spanishText ? el('button', {
+      el('div', { className: 'row' },
+        el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'NORMAL'}`),
+        categoryName ? el('span', { className: 'badge' }, `📁 ${categoryName}`) : null
+      ),
+      q.spanishText && state.settings.ttsEnabled !== false ? el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
-        onClick: () => speakSpanish(q.spanishText),
+        onClick: () => speakSpanish(q.spanishText, state.settings),
       }, 'تلفظ 🔊') : null
     ),
     el('div', {
@@ -364,10 +519,18 @@ function renderQuizBody(ctx, header, session, item, concept) {
     })
   );
 
+  const autoAdvSec = Number(state.settings.quizAutoAdvanceSeconds ?? 1);
   const nextBar = answered
     ? el('div', { className: 'card row-between' },
-        el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
-          q.selectedIndex === q.correctIndex ? 'پاسخ صحیح!' : `پاسخ درست: ${q.answer}`
+        el('div', {},
+          el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
+            q.selectedIndex === q.correctIndex ? 'پاسخ صحیح!' : `پاسخ درست: ${q.answer}`
+          ),
+          autoAdvSec > 0
+            ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
+                `انتقال خودکار پس از ${formatFaNumber(autoAdvSec)} ثانیه...`
+              )
+            : null
         ),
         el('button', {
           type: 'button',

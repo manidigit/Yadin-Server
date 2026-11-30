@@ -56,6 +56,59 @@ html[data-theme="dark"] {
   --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
+/* Android Theme Palettes (ocean, emerald, sunset, royal) */
+html[data-palette="ocean"]:not([data-theme="dark"]) {
+  --primary: #0284C7;
+  --primary-hover: #0369A1;
+  --primary-soft: rgba(2, 132, 199, 0.13);
+  --bg: #F0F9FF;
+  --surface-var: #E0F2FE;
+}
+html[data-palette="ocean"][data-theme="dark"] {
+  --primary: #38BDF8;
+  --primary-hover: #7DD3FC;
+  --primary-soft: rgba(56, 189, 248, 0.15);
+}
+
+html[data-palette="emerald"]:not([data-theme="dark"]) {
+  --primary: #059669;
+  --primary-hover: #047857;
+  --primary-soft: rgba(5, 150, 105, 0.13);
+  --bg: #F0FDF4;
+  --surface-var: #DCFCE7;
+}
+html[data-palette="emerald"][data-theme="dark"] {
+  --primary: #34D399;
+  --primary-hover: #6EE7B7;
+  --primary-soft: rgba(52, 211, 153, 0.15);
+}
+
+html[data-palette="sunset"]:not([data-theme="dark"]) {
+  --primary: #EA580C;
+  --primary-hover: #C2410C;
+  --primary-soft: rgba(234, 88, 12, 0.13);
+  --bg: #FFF7ED;
+  --surface-var: #FFEDD5;
+}
+html[data-palette="sunset"][data-theme="dark"] {
+  --primary: #FB923C;
+  --primary-hover: #FDBA74;
+  --primary-soft: rgba(251, 146, 60, 0.15);
+}
+
+html[data-palette="royal"]:not([data-theme="dark"]) {
+  --primary: #7C3AED;
+  --primary-hover: #6D28D9;
+  --primary-soft: rgba(124, 58, 237, 0.13);
+  --bg: #FAF5FF;
+  --surface-var: #F3E8FF;
+}
+html[data-palette="royal"][data-theme="dark"] {
+  --primary: #A78BFA;
+  --primary-hover: #C4B5FD;
+  --primary-soft: rgba(167, 139, 250, 0.15);
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }

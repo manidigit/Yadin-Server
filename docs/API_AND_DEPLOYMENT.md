@@ -97,7 +97,7 @@ Every query and mutation enforces `owner_user_id = authenticatedUserId`.
 ### 2.7 Multi-Device Learning Sync
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/sync/pull` | Bearer | Pulls monotonic per-user change log entries (`cursor`, `limit`). Strictly scoped to the authenticated user. |
+| `GET` | `/api/v1/sync/pull` | Bearer | Pulls deduplicated monotonic per-user change log entries (`cursor`, `limit`), selecting only the latest `MAX(seq)` change per `(entity_type, entity_id)` after `cursor`. Strictly scoped to the authenticated user. |
 | `POST` | `/api/v1/sync/push` | Bearer | Applies up to 200 operations per batch with `(user_id, operation_id)` idempotency and optimistic concurrency (`baseVersion`). |
 
 Supported `entityType` values in `sync/push`:
@@ -105,7 +105,7 @@ Supported `entityType` values in `sync/push`:
 - `difficulty_state` — Independent per `(conceptId, direction)`; monotonically preserves `hasReachedVeryHard`.
 - `review_session` — Active, completed, or abandoned sessions (`DAILY`, `WEEKLY`, `MONTHLY`, `LEARNED`, `RANDOM`, `SM2`, `FSRS`; `FLASHCARD` / `QUIZ`; `quizLevel`).
 - `review_session_item` — Verifies session ownership and concept accessibility.
-- `review_history` — **Strictly append-only.** Deduplicated by `(user_id, review_attempt_id)`. Rejects `delete`. Preserves client local `reviewedDay` (`YYYY-MM-DD`) verbatim.
+- `review_history` — **Strictly append-only.** Deduplicated by `(user_id, review_attempt_id)`. Accepts both standard UUIDs and composite Android `reviewAttemptId` strings (`${sessionId}_${conceptId}_${direction}_${index}`, hashed deterministically via UUID v5 `Uuid::fromDeterministicString`), auto-creating a placeholder parent `user_review_sessions` row if history arrives before its session. Rejects `delete`. Preserves client local `reviewedDay` (`YYYY-MM-DD`) verbatim.
 - `achievement` — Merges monotonically (`max(progress)`, earliest non-null `unlockedAt`).
 - `user_setting` — Same validation and device-local key guard as `PUT /api/v1/me/settings`.
 - `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user.
@@ -172,9 +172,9 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 
 ---
 
-## 6. Android Client Offline-First Sync & CI Signing (`android-reference/`)
+## 6. Android & Web Client Offline-First Sync & Feature Parity (`android-reference/` & `web/`)
 
-The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline.
+The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`) shares the same domain logic, settings schema, backup format, and two-way sync protocol.
 
 ### 6.1 In-Place APK Update Guarantee
 - `applicationId` (`com.manidigit.yadin`) is unchanged and `versionCode` increments monotonically (`121` → `122`).
@@ -186,10 +186,12 @@ The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives i
 - **Single-Flight Token Refresh & Socket Resilience (`CloudApiClient`):** All requests require HTTPS, send `Connection: close` to prevent shared-hosting Keep-Alive socket aborts, automatically retry transient socket/IO failures up to 3 times with backoff, and serialize `POST /api/v1/auth/refresh` via a coroutine `Mutex` so parallel calls cannot trigger server-side refresh-token reuse revocation.
 - **Two-Way Offline-First Sync (`SyncOutboxRecorder` + `CloudSyncManager`):**
   - Captures local changes into `sync_outbox` with SQL-level referential push priority (`personal_concept` → `user_setting` → `review_session` → `review_session_item` → `review_history` → `learning_state` → `difficulty_state` → `achievement`).
-  - Snapshots only genuinely practiced/modified pre-existing offline records once on the first sign-in (`cloud_snapshot_seeded_<userId>`) via `SyncPayloadBuilder.isPracticedLearningState` and `isPracticedDifficultyState` (excluding untouched bundled seed rows whose default difficulty is `MEDIUM`/`HARD`/`VERY_HARD`), and runs `CloudSyncManager.cleanUpOutboxQueue()` (`recoverHistoryAndSessionsFromOutbox()`, `SyncDao.pruneUntouchedSeedRows()`, `SyncDao.deduplicateOutbox()`, and `backfillMissingHistoryFromPracticedLearningStates()`) on startup and before pushing.
+  - Runs `CloudSyncManager.cleanUpOutboxQueue()` (`recoverHistoryAndSessionsFromOutbox()`, `SyncDao.pruneUntouchedSeedRows()`, `SyncDao.deduplicateOutbox()`, and `backfillMissingHistoryFromPracticedLearningStates()`) on startup and before seeding/pushing.
+  - Snapshots all genuinely practiced/modified offline records (`cloud_snapshot_v2_seeded_<userId>`) via `SyncPayloadBuilder.isPracticedLearningState` and `isPracticedDifficultyState` (strictly excluding untouched bundled seed rows), and re-enqueues all local progress (`forceFullProgressEnqueue = true`) whenever the user explicitly taps **"همگام‌سازی الان"** ("Sync Now") so recovered review history, streaks, learning states, achievements, and settings are guaranteed to push to the server and Web app even if `pendingSyncCount` was `0`.
+  - Paces multi-page push and pull loops (`50ms` inter-batch pause) with transient `IOException` retry/recovery so shared-hosting connection resets mid-pagination preserve progress instead of failing the sync.
   - Accepts both standard UUID and Android composite (`${sessionId}_${conceptId}_${direction}_${index}`) `reviewAttemptId` strings on `/api/v1/sync/push` via deterministic UUID v5 hashing (`Uuid::fromDeterministicString`), and uses non-cascading `ReviewSessionDao.upsertSessionSafe()` on `/api/v1/sync/pull` so updating a session never triggers SQLite `ON DELETE CASCADE` on `review_history`.
-  - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull.
-  - Pulls incremental changes from `GET /api/v1/sync/pull?cursor=...` and applies them atomically inside Room transactions without re-enqueueing into the outbox.
+  - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull while bidirectionally mapping all shared Android/Web settings (`themeId`, `isDark`, `reviewAlgorithm`, `fsrsDesiredRetention`, `difficultyThreshold`, `appLanguageDirection`, `defaultReviewMode`, `defaultQuizLevel`, `quizAutoAdvanceSeconds`, `showCategoryInReview`, `ttsEnabled`, `ttsAutoPlay`, `ttsSpeechRate`, `dailyGoal`).
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**
   - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits and tombstones while preserving all local learning progress.
+
 

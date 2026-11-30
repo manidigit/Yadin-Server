@@ -230,9 +230,13 @@ export class YadinSyncManager {
         totalApplied++;
       }
       if (res?.nextCursor !== undefined && res?.nextCursor !== null) {
-        cursor = Number(res.nextCursor);
+        const nextCur = Number(res.nextCursor);
+        if (nextCur > cursor) {
+          cursor = nextCur;
+          await this.db.setMeta(cursorKey, cursor);
+        }
       }
-      hasMore = Boolean(res?.hasMore);
+      hasMore = Boolean(res?.hasMore && changes.length > 0);
     }
 
     await this.db.setMeta(cursorKey, cursor);
@@ -250,7 +254,20 @@ export class YadinSyncManager {
             await this.db.deleteUserRecord('learningStates', userId, `${p.conceptId}:${p.direction}`);
           }
         } else if (p.conceptId && p.direction) {
-          await this.db.putUserRecord('learningStates', userId, `${p.conceptId}:${p.direction}`, {
+          const key = `${p.conceptId}:${p.direction}`;
+          const incomingPracticed = Boolean(
+            p.lastReviewedDay ||
+            (p.stage && p.stage !== 'DAILY') ||
+            (p.sm2Repetitions || 0) > 0 ||
+            (p.fsrsReps || 0) > 0
+          );
+          if (!incomingPracticed) {
+            const existing = await this.db.getUserRecord('learningStates', userId, key);
+            if (existing && (existing.lastReviewedDay || (existing.stage && existing.stage !== 'DAILY'))) {
+              break;
+            }
+          }
+          await this.db.putUserRecord('learningStates', userId, key, {
             ...p,
             version: ch.version || p.version || 1,
           });
@@ -265,6 +282,7 @@ export class YadinSyncManager {
         } else if (p.conceptId && p.direction) {
           await this.db.putUserRecord('difficultyStates', userId, `${p.conceptId}:${p.direction}`, {
             ...p,
+            currentDifficulty: p.currentDifficulty || p.current || 'EASY',
             version: ch.version || p.version || 1,
           });
         }
@@ -284,9 +302,13 @@ export class YadinSyncManager {
         break;
 
       case 'review_history':
-        if (p.reviewAttemptId || p.id) {
-          const key = p.reviewAttemptId || p.id;
-          await this.db.putUserRecord('reviewHistory', userId, key, p);
+        if (p.reviewAttemptId || p.id || ch.entityId) {
+          const key = p.reviewAttemptId || p.id || ch.entityId;
+          await this.db.putUserRecord('reviewHistory', userId, key, {
+            ...p,
+            id: p.id || ch.entityId || key,
+            reviewAttemptId: key,
+          });
         }
         break;
 

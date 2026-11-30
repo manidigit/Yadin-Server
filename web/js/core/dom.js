@@ -66,13 +66,22 @@ export function formatDaysFa(days) {
   return `${formatFaNumber(years)} سال`;
 }
 
-export function speakSpanish(text) {
+export function speakSpanish(text, rateOrSettings = 0.92) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
   try {
+    if (rateOrSettings && typeof rateOrSettings === 'object') {
+      if (rateOrSettings.ttsEnabled === false) return;
+    }
+    const rawRate =
+      typeof rateOrSettings === 'number'
+        ? rateOrSettings
+        : Number(rateOrSettings?.ttsSpeechRate ?? 1.0);
+    const rate = Number.isFinite(rawRate) && rawRate >= 0.5 && rawRate <= 2.0 ? rawRate : 0.95;
+
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(String(text));
     utter.lang = 'es-ES';
-    utter.rate = 0.92;
+    utter.rate = rate;
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
     const esVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('es'));
     if (esVoice) utter.voice = esVoice;

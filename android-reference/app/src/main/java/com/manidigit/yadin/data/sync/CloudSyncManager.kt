@@ -40,10 +40,12 @@ import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.UUID
 
 data class CloudSyncSummary(
@@ -78,7 +80,7 @@ class CloudSyncManager(
         const val META_LAST_SYNCED_AT = "cloud_last_synced_at"
         private const val META_CURSOR_PREFIX = "cloud_sync_cursor_"
         private const val META_BOOTSTRAPPED_PREFIX = "cloud_bootstrapped_"
-        private const val META_SNAPSHOT_SEEDED_PREFIX = "cloud_snapshot_seeded_"
+        private const val META_SNAPSHOT_SEEDED_PREFIX = "cloud_snapshot_v2_seeded_"
 
         private val PERMANENT_REJECT_CODES = setOf(
             "FORBIDDEN_ENTITY",
@@ -104,8 +106,12 @@ class CloudSyncManager(
 
     /**
      * همگام‌سازی کامل دوطرفه برای حساب کاربری فعال (تک‌مسیره با Mutex).
+     *
+     * @param forceFullProgressEnqueue در صورتی که کاربر صراحتاً دکمه «همگام‌سازی الان» را بزند،
+     * تمام تاریخچه مرور، نشست‌ها، وضعیت‌های تمرین‌شده، دستاوردها و تنظیمات محلی مجدداً بررسی و در صف قرار می‌گیرند
+     * تا هیچ آمار یا رگباری از قلم نیفتد.
      */
-    suspend fun syncNow(): Result<CloudSyncSummary> = withContext(Dispatchers.IO) {
+    suspend fun syncNow(forceFullProgressEnqueue: Boolean = false): Result<CloudSyncSummary> = withContext(Dispatchers.IO) {
         val session = authStore.currentSession
             ?: return@withContext Result.success(CloudSyncSummary(0, 0, ""))
 
@@ -120,15 +126,16 @@ class CloudSyncManager(
                 var totalPulled = 0
                 var latestServerTime = ""
 
+                // ۱. ابتدا بازیابی تاریخچه مرور از صف/وضعیت‌های تمرین‌شده و پاک‌سازی رکوردهای تمرین‌نشده بذر اولیه
+                cleanUpOutboxQueue()
+
                 val isFirstSyncForAccount = syncDao.getMeta(bootstrapKey) != "1"
                 val isSnapshotAlreadySeeded = syncDao.getMeta(snapshotSeededKey) == "1"
-                if (isFirstSyncForAccount && !isSnapshotAlreadySeeded) {
-                    // ۱. فقط یک‌بار در اولین ورود این حساب، داده‌های آفلاین واقعاً تمرین‌شده کاربر را به صف اضافه کن
+                if (!isSnapshotAlreadySeeded || forceFullProgressEnqueue) {
+                    // اطمینان از قرارگیری تمام تاریخچه مرورها، نشست‌ها، وضعیت‌های تمرین‌شده و تنظیمات در صف ارسال
                     seedInitialOfflineSnapshotIntoOutbox()
                     syncDao.setMeta(SyncMetadataEntity(snapshotSeededKey, "1"))
                 }
-                // پاک‌سازی فوری هرگونه رکورد تمرین‌نشده بذر اولیه یا آیتم تکراری از صف ارسال
-                cleanUpOutboxQueue()
 
                 // ۲. ارسال دسته‌ای صف Outbox به سرور (با حفظ ترتیب ارجاعی)
                 val pushRes = drainOutboxToServer()
@@ -146,7 +153,7 @@ class CloudSyncManager(
                 }
 
                 // ۴. دریافت تغییرات افزایشی از /sync/pull
-                val pullRes = pullIncrementalChangesFromServer(cursorKey, cursor)
+                val pullRes = pullIncrementalChangesFromServer(cursorKey, cursor, alreadyMadeProgress = totalPushed > 0)
                 totalPulled += pullRes.pulledCount
                 if (pullRes.serverTime.isNotBlank()) {
                     latestServerTime = pullRes.serverTime
@@ -588,7 +595,20 @@ class CloudSyncManager(
             }
             if (payloadList.isEmpty()) continue
 
-            val response = apiClient.pushSyncBatch(payloadList)
+            if (loop > 0) {
+                delay(50)
+            }
+
+            val response = try {
+                apiClient.pushSyncBatch(payloadList)
+            } catch (e: IOException) {
+                if (pushed > 0) {
+                    // اگر چندین دسته با موفقیت ارسال شده‌اند و هاست اتصال را بست، پیشرفت فعلی را حفظ کن
+                    break
+                }
+                delay(250)
+                apiClient.pushSyncBatch(payloadList)
+            }
             if (response.serverTime.isNotBlank()) {
                 lastServerTime = response.serverTime
             }
@@ -685,13 +705,29 @@ class CloudSyncManager(
 
     private data class PullOutcome(val pulledCount: Int, val serverTime: String)
 
-    private suspend fun pullIncrementalChangesFromServer(cursorKey: String, initialCursor: Long): PullOutcome {
+    private suspend fun pullIncrementalChangesFromServer(
+        cursorKey: String,
+        initialCursor: Long,
+        alreadyMadeProgress: Boolean = false
+    ): PullOutcome {
         var cursor = initialCursor
         var totalApplied = 0
         var lastServerTime = ""
 
         for (page in 0 until MAX_PULL_PAGES) {
-            val resp = apiClient.pullSyncChanges(cursor = cursor, limit = PULL_PAGE_LIMIT)
+            if (page > 0) {
+                delay(50)
+            }
+            val resp = try {
+                apiClient.pullSyncChanges(cursor = cursor, limit = PULL_PAGE_LIMIT)
+            } catch (e: IOException) {
+                if (page > 0 || alreadyMadeProgress) {
+                    // اگر صفحات قبلی یا ارسال داده‌ها انجام شده و سرور اتصال را قطع کرد، کرسر ذخیره‌شده حفظ می‌شود
+                    break
+                }
+                delay(250)
+                apiClient.pullSyncChanges(cursor = cursor, limit = PULL_PAGE_LIMIT)
+            }
             if (resp.serverTime.isNotBlank()) {
                 lastServerTime = resp.serverTime
             }
