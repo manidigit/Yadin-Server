@@ -101,13 +101,16 @@ final class PersonalVocabularyService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function create(int $userId, array $payload): array
+    public function create(int $userId, array $payload, bool $allowAutoCreateCategory = false): array
     {
         $validated = $this->validatePayload($payload, false);
         $pubId = $validated['id'];
         $now = gmdate('Y-m-d H:i:s');
 
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $dup = $this->pdo->prepare('SELECT id FROM concepts WHERE public_id = :pub LIMIT 1');
             $dup->execute(['pub' => $pubId]);
@@ -118,7 +121,9 @@ final class PersonalVocabularyService
             [$primaryCatId, $catInternalIds] = $this->resolveAllowedCategories(
                 $userId,
                 $validated['categoryId'],
-                $validated['categoryIds']
+                $validated['categoryIds'],
+                $allowAutoCreateCategory,
+                $validated['categoryName'] ?? null
             );
 
             $this->pdo->prepare(
@@ -143,15 +148,17 @@ final class PersonalVocabularyService
             $hydrated = $this->getOwnedInsideTransaction($userId, $pubId);
             $this->appendChangeLog($userId, 'personal_concept', $pubId, 'upsert', $hydrated, 1, $now);
 
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
             return $hydrated;
         } catch (ApiException $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
@@ -164,7 +171,7 @@ final class PersonalVocabularyService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function update(int $userId, string $publicId, array $payload): array
+    public function update(int $userId, string $publicId, array $payload, bool $allowAutoCreateCategory = false): array
     {
         $pubId = strtolower(trim($publicId));
         $existing = $this->findOwnedConceptRow($userId, $pubId);
@@ -176,14 +183,18 @@ final class PersonalVocabularyService
         $now = gmdate('Y-m-d H:i:s');
         $conceptInternalId = (int) $existing['id'];
 
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $newEntryType = $validated['entryType'] ?? (string) $existing['entry_type'];
             $newDiff = $validated['defaultDifficulty'] ?? (string) $existing['default_difficulty'];
             $newActive = $validated['active'] ?? (((int) $existing['active']) === 1);
             $newDeletedAt = $newActive ? null : $now;
             $newStatus = $newActive ? 'published' : 'archived';
-            $newVersion = ((int) $existing['version']) + 1;
+            $expectedVersion = (int) $existing['version'];
+            $newVersion = $expectedVersion + 1;
 
             $primaryCatId = $existing['primary_category_id'] !== null ? (int) $existing['primary_category_id'] : null;
             $updateCats = $validated['hasCategoryChange'];
@@ -193,11 +204,13 @@ final class PersonalVocabularyService
                 [$primaryCatId, $catInternalIds] = $this->resolveAllowedCategories(
                     $userId,
                     $validated['categoryId'],
-                    $validated['categoryIds']
+                    $validated['categoryIds'],
+                    $allowAutoCreateCategory,
+                    $validated['categoryName'] ?? null
                 );
             }
 
-            $this->pdo->prepare(
+            $updStmt = $this->pdo->prepare(
                 'UPDATE concepts
                  SET entry_type = :etype,
                      primary_category_id = :pcat,
@@ -208,8 +221,9 @@ final class PersonalVocabularyService
                      version = :version,
                      client_updated_at = COALESCE(:cuat, client_updated_at),
                      updated_at = :now
-                 WHERE id = :id AND owner_user_id = :uid'
-            )->execute([
+                 WHERE id = :id AND owner_user_id = :uid AND version = :expected_ver'
+            );
+            $updStmt->execute([
                 'etype' => $newEntryType,
                 'pcat' => $primaryCatId,
                 'diff' => $newDiff,
@@ -221,7 +235,11 @@ final class PersonalVocabularyService
                 'now' => $now,
                 'id' => $conceptInternalId,
                 'uid' => $userId,
+                'expected_ver' => $expectedVersion,
             ]);
+            if ($updStmt->rowCount() === 0) {
+                throw new ApiException('VERSION_CONFLICT', 'Concept was concurrently modified.', 409);
+            }
 
             if ($validated['contents'] !== null) {
                 $this->replaceContents($conceptInternalId, $validated['contents'], $now);
@@ -234,15 +252,17 @@ final class PersonalVocabularyService
             $hydrated = $this->getOwnedInsideTransaction($userId, $pubId);
             $this->appendChangeLog($userId, 'personal_concept', $pubId, $newActive ? 'upsert' : 'delete', $hydrated, $newVersion, $now);
 
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
             return $hydrated;
         } catch (ApiException $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
@@ -261,26 +281,37 @@ final class PersonalVocabularyService
         }
 
         $now = gmdate('Y-m-d H:i:s');
-        $newVersion = ((int) $existing['version']) + 1;
+        $expectedVersion = (int) $existing['version'];
+        $newVersion = $expectedVersion + 1;
 
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
-            $this->pdo->prepare(
+            $delStmt = $this->pdo->prepare(
                 "UPDATE concepts
                  SET status = 'archived', active = 0, deleted_at = :now, version = :version, updated_at = :now2
-                 WHERE id = :id AND owner_user_id = :uid"
-            )->execute([
+                 WHERE id = :id AND owner_user_id = :uid AND version = :expected_ver"
+            );
+            $delStmt->execute([
                 'now' => $now,
                 'version' => $newVersion,
                 'now2' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
+                'expected_ver' => $expectedVersion,
             ]);
+            if ($delStmt->rowCount() === 0) {
+                throw new ApiException('VERSION_CONFLICT', 'Concept was concurrently modified.', 409);
+            }
 
             $this->appendChangeLog($userId, 'personal_concept', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], $newVersion, $now);
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
@@ -483,6 +514,9 @@ final class PersonalVocabularyService
 
         $categoryIds = [];
         if (isset($payload['categoryIds']) && is_array($payload['categoryIds'])) {
+            if (count($payload['categoryIds']) > 20) {
+                throw new ApiException('VALIDATION_ERROR', 'Too many categories on a single concept (max 20).', 422);
+            }
             foreach ($payload['categoryIds'] as $cid) {
                 if (!is_string($cid) || !Uuid::isValid(trim($cid))) {
                     throw new ApiException('VALIDATION_ERROR', 'All categoryIds must be valid UUIDs.', 422);
@@ -491,13 +525,18 @@ final class PersonalVocabularyService
             }
         }
 
+        $categoryName = null;
+        if (isset($payload['categoryName']) && is_string($payload['categoryName']) && trim($payload['categoryName']) !== '') {
+            $categoryName = mb_substr(trim($payload['categoryName']), 0, 160, 'UTF-8');
+        }
+
         $contents = null;
         if (array_key_exists('contents', $payload)) {
             if (!is_array($payload['contents']) || $payload['contents'] === []) {
                 throw new ApiException('VALIDATION_ERROR', 'contents must be a non-empty array.', 422);
             }
-            if (count($payload['contents']) > 50) {
-                throw new ApiException('VALIDATION_ERROR', 'Too many content rows on a single concept.', 422);
+            if (count($payload['contents']) > 30) {
+                throw new ApiException('VALIDATION_ERROR', 'Too many content rows on a single concept (max 30).', 422);
             }
             $contents = [];
             foreach ($payload['contents'] as $idx => $ct) {
@@ -553,6 +592,7 @@ final class PersonalVocabularyService
             'hasCategoryChange' => $hasCategoryChange,
             'categoryId' => $categoryId,
             'categoryIds' => array_values(array_unique($categoryIds)),
+            'categoryName' => $categoryName,
             'contents' => $contents,
             'active' => $active,
             'clientCreatedAt' => isset($payload['clientCreatedAt']) && is_int($payload['clientCreatedAt']) ? $payload['clientCreatedAt'] : null,
@@ -562,12 +602,18 @@ final class PersonalVocabularyService
 
     /**
      * Resolves category UUIDs verifying each belongs either to global taxonomy or the authenticated user (prevents cross-user category linking).
+     * When $allowAutoCreate is true (e.g. during sync push from Android/Web offline), if a category UUID is not yet in `categories` (and not owned by another user), it is auto-created as a personal category for $userId so personal concepts are never rejected/lost.
      *
      * @param list<string> $categoryPubIds
      * @return array{0: ?int, 1: list<int>}
      */
-    private function resolveAllowedCategories(int $userId, ?string $primaryPubId, array $categoryPubIds): array
-    {
+    private function resolveAllowedCategories(
+        int $userId,
+        ?string $primaryPubId,
+        array $categoryPubIds,
+        bool $allowAutoCreate = false,
+        ?string $fallbackCategoryName = null
+    ): array {
         $allPubs = $categoryPubIds;
         if ($primaryPubId !== null && !in_array($primaryPubId, $allPubs, true)) {
             $allPubs[] = $primaryPubId;
@@ -578,25 +624,49 @@ final class PersonalVocabularyService
 
         $placeholders = implode(',', array_fill(0, count($allPubs), '?'));
         $stmt = $this->pdo->prepare(
-            "SELECT id, public_id FROM categories
-             WHERE public_id IN ({$placeholders})
-               AND (owner_user_id IS NULL OR owner_user_id = ?)"
+            "SELECT id, public_id, owner_user_id FROM categories
+             WHERE public_id IN ({$placeholders})"
         );
-        $params = array_merge($allPubs, [$userId]);
-        $stmt->execute($params);
+        $stmt->execute($allPubs);
 
         $map = [];
+        $foreignOwned = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
-            $map[strtolower((string) $r['public_id'])] = (int) $r['id'];
-        }
-
-        foreach ($allPubs as $pub) {
-            if (!isset($map[$pub])) {
-                throw new ApiException('VALIDATION_ERROR', "Category {$pub} not found or not accessible.", 422);
+            $pub = strtolower((string) $r['public_id']);
+            if ($r['owner_user_id'] === null || (int) $r['owner_user_id'] === $userId) {
+                $map[$pub] = (int) $r['id'];
+            } else {
+                $foreignOwned[$pub] = true;
             }
         }
 
-        $primaryInternal = $primaryPubId !== null ? $map[$primaryPubId] : null;
+        $now = gmdate('Y-m-d H:i:s');
+        foreach ($allPubs as $pub) {
+            if (isset($map[$pub])) {
+                continue;
+            }
+            if ($allowAutoCreate && !isset($foreignOwned[$pub])) {
+                $autoName = ($fallbackCategoryName !== null && trim($fallbackCategoryName) !== '')
+                    ? trim($fallbackCategoryName)
+                    : 'دسته‌بندی شخصی';
+                $this->pdo->prepare(
+                    'INSERT INTO categories (public_id, owner_user_id, slug, name, sort_order, is_default, created_at, updated_at)
+                     VALUES (:pub, :uid, :slug, :name, 100, 0, :now, :now2)'
+                )->execute([
+                    'pub' => $pub,
+                    'uid' => $userId,
+                    'slug' => 'u' . $userId . '_' . $pub,
+                    'name' => $autoName,
+                    'now' => $now,
+                    'now2' => $now,
+                ]);
+                $map[$pub] = (int) $this->pdo->lastInsertId();
+                continue;
+            }
+            throw new ApiException('VALIDATION_ERROR', "Category {$pub} not found or not accessible.", 422);
+        }
+
+        $primaryInternal = ($primaryPubId !== null && isset($map[$primaryPubId])) ? $map[$primaryPubId] : null;
         return [$primaryInternal, array_values($map)];
     }
 

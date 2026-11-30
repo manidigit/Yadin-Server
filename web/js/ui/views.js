@@ -484,6 +484,117 @@ const LIB_ENTRY_TYPES = [
   { id: 'STRUCTURE', label: 'ساختار (STRUCTURE)' },
 ];
 
+export function buildLibraryFilterModal(ctx) {
+  const { state, actions } = ctx;
+  const f = state.libraryFilter;
+  const dir = f.direction || 'NORMAL';
+
+  return el('div', { className: 'modal-card stack' },
+    el('div', { className: 'row-between' },
+      el('h3', { style: { margin: 0 } }, 'فیلترهای پیشرفته کتابخانه'),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'منبع واژگان'),
+      el('select', {
+        className: 'select',
+        value: f.scope,
+        onChange: (e) => { f.scope = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'همه منابع (عمومی + شخصی)'),
+        el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط بانک عمومی'),
+        el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط واژگان شخصی من'),
+        el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط واژگان تمرین‌شده'),
+        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده')
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'دسته‌بندی'),
+      el('select', {
+        className: 'select',
+        value: f.categoryId,
+        onChange: (e) => { f.categoryId = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'ALL', selected: f.categoryId === 'ALL' }, 'همه دسته‌بندی‌ها'),
+        ...state.categories.map((c) =>
+          el('option', { value: c.id, selected: f.categoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
+        )
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'مرحله یادگیری (لایتنر)'),
+      el('select', {
+        className: 'select',
+        value: f.stage || 'ALL',
+        onChange: (e) => { f.stage = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'ALL', selected: (f.stage || 'ALL') === 'ALL' }, 'همه مراحل یادگیری (لایتنر)'),
+        el('option', { value: 'DAILY', selected: f.stage === 'DAILY' }, 'جعبه روزانه'),
+        el('option', { value: 'WEEKLY', selected: f.stage === 'WEEKLY' }, 'جعبه هفتگی'),
+        el('option', { value: 'MONTHLY', selected: f.stage === 'MONTHLY' }, 'جعبه ماهانه'),
+        el('option', { value: 'LEARNED', selected: f.stage === 'LEARNED' }, 'تثبیت‌شده (آموخته‌شده)')
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'نوع مدخل'),
+      el('select', {
+        className: 'select',
+        value: f.entryType || 'ALL',
+        onChange: (e) => { f.entryType = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        ...LIB_ENTRY_TYPES.map((et) =>
+          el('option', { value: et.id, selected: (f.entryType || 'ALL') === et.id }, et.label)
+        )
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'جهت نمایش وضعیت'),
+      el('select', {
+        className: 'select',
+        value: dir,
+        onChange: (e) => { f.direction = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'NORMAL', selected: dir === 'NORMAL' }, 'نمایش وضعیت: اسپانیایی ← فارسی'),
+        el('option', { value: 'REVERSE', selected: dir === 'REVERSE' }, 'نمایش وضعیت: فارسی ← اسپانیایی')
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'سطح دشواری'),
+      el('div', { className: 'chips' },
+        ...['ALL', 'EASY', 'MEDIUM', 'HARD', 'VERY_HARD'].map((d) =>
+          el('button', {
+            type: 'button',
+            className: `chip ${f.difficulty === d ? 'active' : ''}`,
+            onClick: () => { f.difficulty = d; f.page = 1; actions.rerender(); actions.openLibraryFilterModal(); },
+          }, d === 'ALL' ? 'همه دشواری‌ها' : DIFF_LABELS[d])
+        )
+      )
+    ),
+    el('div', { className: 'row-between', style: { marginTop: '8px' } },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          f.scope = 'ALL';
+          f.categoryId = 'ALL';
+          f.stage = 'ALL';
+          f.entryType = 'ALL';
+          f.direction = 'NORMAL';
+          f.difficulty = 'ALL';
+          f.page = 1;
+          actions.closeModal();
+          actions.rerender();
+        },
+      }, 'پاک کردن فیلترها'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        onClick: () => actions.closeModal(),
+      }, 'اعمال و مشاهده نتایج')
+    )
+  );
+}
+
 export function renderLibraryView(ctx) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
@@ -495,6 +606,15 @@ export function renderLibraryView(ctx) {
   if (f.page > totalPages) f.page = 1;
   const start = (f.page - 1) * pageSize;
   const slice = filtered.slice(start, start + pageSize);
+
+  const activeFiltersCount = [
+    f.scope !== 'ALL',
+    f.categoryId !== 'ALL',
+    (f.stage || 'ALL') !== 'ALL',
+    (f.entryType || 'ALL') !== 'ALL',
+    (f.direction || 'NORMAL') !== 'NORMAL',
+    f.difficulty !== 'ALL',
+  ].filter(Boolean).length;
 
   const controls = el('div', { className: 'card stack' },
     el('div', { className: 'row-between' },
@@ -531,10 +651,11 @@ export function renderLibraryView(ctx) {
         }, '+ افزودن واژه شخصی')
       )
     ),
-    el('div', { className: 'grid-3' },
+    el('div', { className: 'row', style: { width: '100%' } },
       el('input', {
         type: 'search',
         className: 'input',
+        style: { flex: 1 },
         value: f.query,
         placeholder: 'جستجوی اسپانیایی، فارسی یا یادداشت...',
         onInput: (e) => {
@@ -543,6 +664,13 @@ export function renderLibraryView(ctx) {
           actions.rerenderLibraryListOnly();
         },
       }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary mobile-only',
+        onClick: () => actions.openLibraryFilterModal(),
+      }, activeFiltersCount > 0 ? `فیلترها (${formatFaNumber(activeFiltersCount)}) ⚙️` : 'فیلترها ⚙️')
+    ),
+    el('div', { className: 'grid-2 desktop-only-filters' },
       el('select', {
         className: 'select',
         value: f.scope,
@@ -565,7 +693,7 @@ export function renderLibraryView(ctx) {
         )
       )
     ),
-    el('div', { className: 'grid-3' },
+    el('div', { className: 'grid-3 desktop-only-filters' },
       el('select', {
         className: 'select',
         value: f.stage || 'ALL',
@@ -595,7 +723,7 @@ export function renderLibraryView(ctx) {
         el('option', { value: 'REVERSE', selected: dir === 'REVERSE' }, 'نمایش وضعیت: فارسی ← اسپانیایی')
       )
     ),
-    el('div', { className: 'chips' },
+    el('div', { className: 'chips desktop-only-filters' },
       ...['ALL', 'EASY', 'MEDIUM', 'HARD', 'VERY_HARD'].map((d) =>
         el('button', {
           type: 'button',

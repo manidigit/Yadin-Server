@@ -331,3 +331,116 @@ test('AchievementTierEvaluator: 20 achievements across 5 tiered categories', () 
   assert.equal(streak.nextTier, 'BRONZE');
   assert.equal(streak.displayAchievement.id, 'STREAK_3_DAYS');
 });
+
+// =============================================================================
+// 8. YadinSyncManager Hardening (AUD-08, AUD-13, AUD-14, AUD-19, AUD-20, AUD-30, AUD-31)
+// =============================================================================
+test('YadinSyncManager: O(1) version/id update for all 7 entities, prePushCursor echo-pull skip, quarantine, and non-destructive personal diff', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+
+  const stores = new Map();
+  const meta = new Map();
+  let pendingOps = [];
+
+  const getStoreMap = (storeName, userId) => {
+    const k = `${storeName}:${userId}`;
+    if (!stores.has(k)) stores.set(k, new Map());
+    return stores.get(k);
+  };
+
+  const mockDb = {
+    getMeta: async (k, fallback = null) => (meta.has(k) ? meta.get(k) : fallback),
+    setMeta: async (k, v) => { meta.set(k, v); },
+    getUserRecord: async (storeName, userId, recordKey) => getStoreMap(storeName, userId).get(recordKey) || null,
+    putUserRecord: async (storeName, userId, recordKey, data) => { getStoreMap(storeName, userId).set(recordKey, data); },
+    putUserRecordsBatch: async (storeName, userId, records, keyFn) => {
+      const m = getStoreMap(storeName, userId);
+      for (const r of records) m.set(keyFn(r), r);
+    },
+    deleteUserRecord: async (storeName, userId, recordKey) => { getStoreMap(storeName, userId).delete(recordKey); },
+    getUserRecords: async (storeName, userId) => Array.from(getStoreMap(storeName, userId).values()),
+    getPendingSyncOps: async (userId) => pendingOps.filter((o) => o.userId === userId),
+    removePendingSyncOps: async (_userId, ids) => {
+      const idSet = new Set(ids);
+      pendingOps = pendingOps.filter((o) => !idSet.has(o.operationId));
+    },
+  };
+
+  const userId = 'user-1';
+  await mockDb.putUserRecord('learningStates', userId, 'c1:NORMAL', { id: 'client-ls-1', conceptId: 'c1', direction: 'NORMAL', version: 1 });
+  await mockDb.putUserRecord('difficultyStates', userId, 'c1:NORMAL', { id: 'client-ds-1', conceptId: 'c1', direction: 'NORMAL', version: 1 });
+  await mockDb.putUserRecord('reviewSessions', userId, 'sess-1', { id: 'sess-1', status: 'COMPLETED', version: 1 });
+  await mockDb.putUserRecord('reviewSessionItems', userId, 'sess-1:0', { id: 'sess-1:0', sessionId: 'sess-1', position: 0, version: 1 });
+  await mockDb.putUserRecord('achievements', userId, 'FIRST_TEN_WORDS', { achievementId: 'FIRST_TEN_WORDS', progress: 10, version: 1 });
+  await mockDb.putUserRecord('settings', userId, 'themeId', { key: 'themeId', value: 'ocean', version: 1 });
+  await mockDb.putUserRecord('personalConcepts', userId, 'pc-1', { id: 'pc-1', entryType: 'WORD', version: 1 });
+  await mockDb.putUserRecord('personalConcepts', userId, 'pc-stale', { id: 'pc-stale', entryType: 'WORD', version: 1 });
+
+  await mockDb.setMeta(`sync_cursor:${userId}`, 10);
+
+  pendingOps = [
+    { operationId: 'op-ls', userId, entityType: 'learning_state', entityId: 'client-ls-1', operation: 'upsert', baseVersion: 1, payload: { conceptId: 'c1', direction: 'NORMAL' } },
+    { operationId: 'op-ds', userId, entityType: 'difficulty_state', entityId: 'client-ds-1', operation: 'upsert', baseVersion: 1, payload: { conceptId: 'c1', direction: 'NORMAL' } },
+    { operationId: 'op-rs', userId, entityType: 'review_session', entityId: 'sess-1', operation: 'upsert', baseVersion: 1, payload: { id: 'sess-1' } },
+    { operationId: 'op-rsi', userId, entityType: 'review_session_item', entityId: 'sess-1:0', operation: 'upsert', baseVersion: 1, payload: { sessionId: 'sess-1', position: 0 } },
+    { operationId: 'op-ach', userId, entityType: 'achievement', entityId: 'FIRST_TEN_WORDS', operation: 'upsert', baseVersion: 1, payload: { achievementId: 'FIRST_TEN_WORDS' } },
+    { operationId: 'op-set', userId, entityType: 'user_setting', entityId: 'themeId', operation: 'upsert', baseVersion: 1, payload: { key: 'themeId' } },
+    { operationId: 'op-pc', userId, entityType: 'personal_concept', entityId: 'pc-1', operation: 'upsert', baseVersion: 1, payload: { id: 'pc-1' } },
+    { operationId: 'op-bad', userId, entityType: 'learning_state', entityId: 'bad-1', operation: 'upsert', baseVersion: 1, payload: {} },
+  ];
+
+  const mockApi = {
+    syncPush: async () => ({
+      prePushCursor: 10,
+      latestCursor: 17,
+      results: [
+        { operationId: 'op-ls', status: 'applied', entityType: 'learning_state', entityId: 'server-ls-canonical', version: 4 },
+        { operationId: 'op-ds', status: 'duplicate', entityType: 'difficulty_state', entityId: 'server-ds-canonical', version: 3 },
+        { operationId: 'op-rs', status: 'applied', entityType: 'review_session', entityId: 'sess-1', version: 2 },
+        { operationId: 'op-rsi', status: 'applied', entityType: 'review_session_item', entityId: 'server-rsi-1', version: 2 },
+        { operationId: 'op-ach', status: 'applied', entityType: 'achievement', entityId: 'FIRST_TEN_WORDS', version: 5 },
+        { operationId: 'op-set', status: 'applied', entityType: 'user_setting', entityId: 'themeId', version: 6 },
+        { operationId: 'op-pc', status: 'applied', entityType: 'personal_concept', entityId: 'pc-1', version: 2 },
+        { operationId: 'op-bad', status: 'rejected', entityType: 'learning_state', entityId: 'bad-1', code: 'VALIDATION_ERROR', message: 'Missing conceptId' },
+      ],
+    }),
+    listMyCategories: async () => ({ items: [{ id: 'pcat-1', name: 'سفر', scope: 'personal' }] }),
+    listPersonalVocabulary: async () => ({ items: [{ id: 'pc-1', entryType: 'WORD', version: 2 }] }),
+  };
+
+  const syncMgr = new YadinSyncManager(mockApi, mockDb);
+  await syncMgr.pushPendingOperations(userId);
+
+  // Verify O(1) version & canonical id update across all 7 mutable entities (AUD-19, AUD-31)
+  const ls = await mockDb.getUserRecord('learningStates', userId, 'c1:NORMAL');
+  assert.equal(ls.version, 4);
+  assert.equal(ls.id, 'server-ls-canonical');
+
+  const ds = await mockDb.getUserRecord('difficultyStates', userId, 'c1:NORMAL');
+  assert.equal(ds.version, 3);
+  assert.equal(ds.id, 'server-ds-canonical');
+
+  assert.equal((await mockDb.getUserRecord('reviewSessions', userId, 'sess-1')).version, 2);
+  const rsi = await mockDb.getUserRecord('reviewSessionItems', userId, 'sess-1:0');
+  assert.equal(rsi.version, 2);
+  assert.equal(rsi.id, 'server-rsi-1');
+  assert.equal((await mockDb.getUserRecord('achievements', userId, 'FIRST_TEN_WORDS')).version, 5);
+  assert.equal((await mockDb.getUserRecord('settings', userId, 'themeId')).version, 6);
+  assert.equal((await mockDb.getUserRecord('personalConcepts', userId, 'pc-1')).version, 2);
+
+  // Verify Echo-Pull cursor advancement (AUD-20)
+  assert.equal(await mockDb.getMeta(`sync_cursor:${userId}`), 17);
+
+  // Verify Quarantine of rejected op (AUD-08)
+  const quarantined = await mockDb.getMeta(`sync_quarantined_ops:${userId}`, []);
+  assert.equal(quarantined.length, 1);
+  assert.equal(quarantined[0].operationId, 'op-bad');
+  assert.equal(quarantined[0].code, 'VALIDATION_ERROR');
+
+  // Verify non-destructive diff upsert in syncPersonalVocabulary removes stale items after fetch succeeds (AUD-30)
+  await syncMgr.syncPersonalVocabulary(userId);
+  const remainingPersonal = await mockDb.getUserRecords('personalConcepts', userId);
+  assert.equal(remainingPersonal.length, 1);
+  assert.equal(remainingPersonal[0].id, 'pc-1');
+});
+

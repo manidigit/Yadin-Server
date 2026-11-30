@@ -98,17 +98,17 @@ Every query and mutation enforces `owner_user_id = authenticatedUserId`.
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `GET` | `/api/v1/sync/pull` | Bearer | Pulls deduplicated monotonic per-user change log entries (`cursor`, `limit`), selecting only the latest `MAX(seq)` change per `(entity_type, entity_id)` after `cursor`. Strictly scoped to the authenticated user. |
-| `POST` | `/api/v1/sync/push` | Bearer | Applies up to 200 operations per batch with `(user_id, operation_id)` idempotency and optimistic concurrency (`baseVersion`). |
+| `POST` | `/api/v1/sync/push` | Bearer | Applies up to 200 operations per batch with `(user_id, operation_id)` idempotency, SQL-level optimistic concurrency (`AND version = :expected_ver`), no-op version stability, and returns both `prePushCursor` and `latestCursor` so clients can safely advance their pull cursor without Echo-Pulling their own batch when no foreign changes intervened. |
 
 Supported `entityType` values in `sync/push`:
-- `learning_state` — Independent per `(conceptId, direction)` (`NORMAL` vs `REVERSE`); preserves all Leitner (`stage`, `nextReviewDay`, `lastReviewedDay`), SM-2 (`sm2Repetitions`, `sm2EasinessFactor`, `sm2IntervalDays`), and FSRS (`fsrsStability`, `fsrsDifficulty`, `fsrsReps`, `fsrsLapses`, `fsrsState`) fields.
-- `difficulty_state` — Independent per `(conceptId, direction)`; monotonically preserves `hasReachedVeryHard`.
-- `review_session` — Active, completed, or abandoned sessions (`DAILY`, `WEEKLY`, `MONTHLY`, `LEARNED`, `RANDOM`, `SM2`, `FSRS`; `FLASHCARD` / `QUIZ`; `quizLevel`).
-- `review_session_item` — Verifies session ownership and concept accessibility.
+- `learning_state` — Independent per `(conceptId, direction)` (`NORMAL` vs `REVERSE`); preserves all Leitner (`stage`, `nextReviewDay`, `lastReviewedDay`), SM-2 (`sm2Repetitions`, `sm2EasinessFactor`, `sm2IntervalDays`), and FSRS (`fsrsStability`, `fsrsDifficulty`, `fsrsReps`, `fsrsLapses`, `fsrsState`) fields. Returns the canonical server `entityId` (`public_id`) and new `version`.
+- `difficulty_state` — Independent per `(conceptId, direction)`; monotonically preserves `hasReachedVeryHard`. Returns the canonical server `entityId` and new `version`.
+- `review_session` — Active, completed, or abandoned sessions (`DAILY`, `WEEKLY`, `MONTHLY`, `LEARNED`, `RANDOM`, `SM2`, `FSRS`; `FLASHCARD` / `QUIZ`; `quizLevel`). Identical re-pushes do not increment `version` or emit duplicate change log entries.
+- `review_session_item` — Verifies session ownership (auto-creating a placeholder parent session on Android pull if items arrive before their parent session) and concept accessibility.
 - `review_history` — **Strictly append-only.** Deduplicated by `(user_id, review_attempt_id)`. Accepts both standard UUIDs and composite Android `reviewAttemptId` strings (`${sessionId}_${conceptId}_${direction}_${index}`, hashed deterministically via UUID v5 `Uuid::fromDeterministicString`), auto-creating a placeholder parent `user_review_sessions` row if history arrives before its session. Rejects `delete`. Preserves client local `reviewedDay` (`YYYY-MM-DD`) verbatim.
-- `achievement` — Merges monotonically (`max(progress)`, earliest non-null `unlockedAt`).
-- `user_setting` — Same validation and device-local key guard as `PUT /api/v1/me/settings`.
-- `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user.
+- `achievement` — Merges monotonically (`max(progress)`, earliest non-null `unlockedAt`) and avoids version bumps on no-op re-pushes.
+- `user_setting` — Same validation and device-local key guard as `PUT /api/v1/me/settings`, with no-op detection when value is unchanged.
+- `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user inside the same atomic database transaction as `recordOperation()`, and automatically creates missing personal categories referenced by `categoryId`/`categoryIds` using `categoryName`/`categoryNames` supplied by Android or Web clients.
 
 Global vocabulary entity types (`concept`, `global_concept`, `category`, `global_category`, `content`, `vocabulary_revision`) are strictly rejected (`FORBIDDEN_ENTITY_TYPE`). Referencing another user's private concept is rejected (`CONCEPT_NOT_ACCESSIBLE`).
 

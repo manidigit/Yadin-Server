@@ -142,6 +142,23 @@ final class UserService
         $newRole = $role ?? (string) $target['role'];
         $now = gmdate('Y-m-d H:i:s');
 
+        $wasActiveAdmin = ((string) $target['role'] === 'admin') && ((string) $target['status'] === 'active');
+        $willRemainActiveAdmin = ($newRole === 'admin') && ($newStatus === 'active');
+        if ($wasActiveAdmin && !$willRemainActiveAdmin) {
+            $otherAdminsStmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active' AND id != :id"
+            );
+            $otherAdminsStmt->execute(['id' => $targetId]);
+            $otherActiveAdmins = (int) $otherAdminsStmt->fetchColumn();
+            if ($otherActiveAdmins < 1) {
+                throw new ApiException(
+                    'LAST_ADMIN_PROTECTED',
+                    'Cannot demote or disable the last active administrator account.',
+                    409
+                );
+            }
+        }
+
         $this->pdo->prepare(
             'UPDATE users SET display_name = :display_name, status = :status, role = :role, updated_at = :updated_at WHERE id = :id'
         )->execute([

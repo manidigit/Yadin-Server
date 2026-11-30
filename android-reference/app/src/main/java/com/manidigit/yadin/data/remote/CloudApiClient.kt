@@ -141,6 +141,12 @@ class CloudApiClient(
             CloudJsonCodec.parsePersonalVocabPage(body)
         }
 
+    suspend fun fetchPersonalCategories(): List<ServerCategoryDto> =
+        withContext(Dispatchers.IO) {
+            val body = executeAuthenticated("GET", "/me/categories", null)
+            CloudJsonCodec.parseCategories(body)
+        }
+
     // --- Public global vocabulary endpoints (work without login!) ---
 
     suspend fun fetchVocabularyManifest(): ServerVocabManifest = withContext(Dispatchers.IO) {

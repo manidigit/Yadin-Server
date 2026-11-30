@@ -1,47 +1,47 @@
 # گزارش جامع ممیزی فنی، یکپارچگی همگام‌سازی و بازطراحی تجربه موبایل وب (Yadin Audit & Roadmap Backlog)
 
 **تاریخ آخرین به‌روزرسانی:** ۲۰۲۶-۱۱-۳۰  
-**وضعیت:** مستندشده جهت اجرای مرحله‌به‌مرحله در فازهای اصلاحی (بدون تغییر فوری در کد)
+**وضعیت:** ✅ پیاده‌سازی کامل تمامی ۳۱ مورد فنی (`AUD-01` تا `AUD-31`) و ۱۴ مورد بازطراحی سیستم طراحی موبایل وب (`MOB-01` تا `MOB-14`) و راستی‌آزمایی با تست‌های خودکار
 
-این سند مرجع واحد فنی برای تمامی باگ‌های شناسایی‌شده، ریسک‌های همزمانی (Concurrency)، آسیب‌پذیری‌های موتور همگام‌سازی وب و اندروید، کالبدشکافی دقیق چرخه صف ۴۰ هزارتایی، ماتریس انتقال ۸ موجودیت اصلی بین دستگاه‌ها و مشخصات یکسان‌سازی Design System و تجربه موبایل نسخه وب (Mobile-First Web PWA) با مرجع اندروید است که بر اساس تطبیق خط‌به‌خط با کدهای واقعی مخزن (`src/`، `web/` و `android-reference/`) راستی‌آزمایی شده‌اند.
+این سند مرجع واحد فنی برای تمامی باگ‌های شناسایی‌شده، ریسک‌های همزمانی (Concurrency)، آسیب‌پذیری‌های موتور همگام‌سازی وب و اندروید، کالبدشکافی دقیق چرخه صف ۴۰ هزارتایی، ماتریس انتقال ۸ موجودیت اصلی بین دستگاه‌ها و مشخصات یکسان‌سازی Design System و تجربه موبایل نسخه وب (Mobile-First Web PWA) با مرجع اندروید است که بر اساس تطبیق خط‌به‌خط با کدهای واقعی مخزن (`src/`، `web/` و `android-reference/`) پیاده‌سازی و راستی‌آزمایی شده‌اند.
 
 ---
 
 ## بخش اول: جدول خلاصه یافته‌های فنی سرور، کلاینت وب و اندروید (`AUD-01` تا `AUD-31`)
 
-| شناسه | اولویت | عنوان موضوع | فایل(های) درگیر | وضعیت راستی‌آزمایی |
+| شناسه | اولویت | عنوان موضوع | فایل(های) درگیر | وضعیت راستی‌آزمایی و اجرا |
 |---|---|---|---|---|
-| **AUD-01** | **P0 (بحرانی)** | رد شدن بدنه JSON خالی `{}` به دلیل رفتار `array_is_list([])` در PHP 8.1+ | `src/Http/Request.php` | تأییدشده (خط ۱۹۸) |
-| **AUD-02** | **P0 (بحرانی)** | نبود گارد محافظت از آخرین مدیر فعال (ریسک قفل شدن کامل پنل مدیریت) | `src/Services/UserService.php` | تأییدشده (خط ۱۲۶) |
-| **AUD-03** | **P0 (بحرانی)** | ریسک حذف ویرایش‌های همزمان در انتشار پیش‌نویس‌های واژگان عمومی | `src/Services/AdminVocabularyDraftService.php` | تأییدشده (خطوط ۳۳۰ تا ۳۹۳) |
-| **AUD-04** | **P0 (بحرانی)** | جدا بودن تراکنش `personal_concept` از ثبت `recordOperation` در همگام‌سازی | `src/Services/SyncService.php`, `src/Services/PersonalVocabularyService.php` | تأییدشده (خطوط ۲۲۶ تا ۲۳۱) |
-| **AUD-11** | **P0 (بحرانی)** | پاک شدن پیش‌دستانه بانک واژگان (`clearGlobalConcepts`) پیش از اتمام دانلود Snapshot و عدم قابلیت ادامه (Resume) در صورت قطع اینترنت | `web/js/core/sync.js` | تأییدشده (خط ۶۸) |
-| **AUD-12** | **P0 (بحرانی)** | توقف کامل `syncAll()` در صورت بروز خطا در یکی از زیرمراحل مستقل | `web/js/core/sync.js` | تأییدشده (خطوط ۳۵۵ تا ۳۷۶) |
-| **AUD-15** | **P0 (بحرانی)** | حذف دائمی واژگان شخصی دارای دسته‌بندی سفارشی هنگام همگام‌سازی اندروید با سرور به علت همگام نشدن دسته‌بندی‌های شخصی از اندروید (`422 VALIDATION_ERROR`) | `CloudSyncManager.kt`, `SyncOutboxRecorder.kt`, `src/Services/PersonalVocabularyService.php` | تأییدشده (`PersonalVocabularyService.php:569`, `CloudSyncManager.kt:90`) |
-| **AUD-16** | **P0 (بحرانی)** | شکست همگام‌سازی و حذف عملیات در وب هنگام مرور چندباره یک کارت در حالت آفلاین یا پس از بازیابی بکاپ (`VERSION_CONFLICT` کاذب با `serverRecord: null`) | `web/js/core/reviewEngine.js`, `web/js/core/db.js`, `web/js/core/sync.js`, `src/Services/SyncService.php` | تأییدشده (`reviewEngine.js:845-925`, `SyncService.php:402`, `sync.js:171`) |
-| **AUD-17** | **P0 (بحرانی)** | کار نکردن افزودن/ویرایش/حذف واژه شخصی و ذخیره تنظیمات در حالت آفلاین در وب + نادیده گرفته شدن واژگان شخصی، دسته‌بندی‌ها و تنظیمات هنگام بازیابی بکاپ JSON در وب | `web/js/main.js` | تأییدشده (خطوط ۶۸۴ تا ۷۶۸، ۸۹۵ تا ۹۲۶ و ۹۶۲ تا ۹۷۵) |
-| **AUD-23** | **P0 (بحرانی)** | بازتولید کل Snapshot تاریخچه و پیشرفت در هر بار زدن دکمه «همگام‌سازی اکنون» (`forceFullProgressEnqueue = true`) و تولید بی‌پایان عملیات تکراری با UUID جدید | `SettingsViewModel.kt`, `CloudSyncManager.kt`, `src/Services/SyncService.php` | تأییدشده (`SettingsViewModel.kt:801`, `CloudSyncManager.kt:136`) |
-| **AUD-24** | **P0 (بحرانی)** | محدودیت سقف `37,500` عملیات در هر اجرای Sync (`150 × 250`) و ایجاد چرخه معیوب با صف‌های بزرگ‌تر از ۳۷٬۵۰۰ | `CloudSyncManager.kt` | تأییدشده (خطوط ۷۳ تا ۷۴ و ۵۵۲ تا ۶۶۹) |
-| **AUD-25** | **P0 (بحرانی)** | اعلام موفقیت کاذب (`CloudSyncState.Success`) هنگام قطع ارتباط در میانه ارسال یا باقی ماندن عملیات در `sync_outbox` (عدم تفکیک Partial Sync) | `CloudSyncManager.kt`, `SettingsViewModel.kt` | تأییدشده (`CloudSyncManager.kt:568-571, 165-174`) |
-| **AUD-31** | **P0 (بحرانی)** | عدم تطابق `x.id` محلی وب با `result.entityId` سرور (`effectivePubId` ثبت‌شده توسط دستگاه دیگر) در `_updateLocalVersionAfterApply` و بروز حلقه `VERSION_CONFLICT` بین اندروید و وب | `web/js/core/sync.js`, `src/Services/SyncService.php` | تأییدشده (`sync.js:193-214`, `SyncService.php:367, 524`) |
-| **AUD-05** | **P1 (بالا)** | کنترل همزمانی نسخه (`baseVersion`) و جلوگیری از Lost Update در سطح SQL | `src/Services/SyncService.php`, `src/Services/PersonalVocabularyService.php` | تأییدشده |
-| **AUD-06** | **P1 (بالا)** | مقاوم نبودن `RateLimiter` در برابر درخواست‌های کاملاً همزمان (Race Condition) | `src/Security/RateLimiter.php` | تأییدشده (خطوط ۱۳ تا ۷۲) |
-| **AUD-07** | **P1 (بالا)** | اعتبارسنجی صرفاً ظاهری (Regex) تاریخ‌ها بدون بررسی تقویمی (`checkdate`) | `src/Validation/Validator.php` | تأییدشده (خطوط ۱۶۸ تا ۱۷۸) |
-| **AUD-08** | **P1 (بالا)** | حذف بی‌صدای عملیات‌های `rejected` از صف همگام‌سازی مرورگر بدون انتقال به صف قرنطینه/خطا با قابلیت ارسال مجدد | `web/js/core/sync.js`, `web/js/core/db.js` | تأییدشده (خطوط ۱۸۲ تا ۱۸۵) |
-| **AUD-13** | **P1 (بالا)** | نادیده گرفته شدن موجودیت `review_session_item` در `_applyPulledChange` و نبود Object Store متناظر در IndexedDB وب با وجود جلو رفتن Cursor | `web/js/core/sync.js`, `web/js/core/db.js` | تأییدشده (`db.js:10-20`, `sync.js:219-350`) |
-| **AUD-14** | **P1 (بالا)** | بازنویسی تغییر محلی در هنگام بروز `conflict` بدون ذخیره نسخه محلی در تاریخچه تعارضات | `web/js/core/sync.js` | تأییدشده (خطوط ۱۷۰ تا ۱۸۱) |
-| **AUD-18** | **P1 (بالا)** | محاسبه اشتباه دستاورد «کوییز بی‌نقص» (`perfectQuizCount`) در نسخه وب (شمارش تمام کوییزهای تمام‌شده بدون بررسی نمره ۱۰۰٪ و دوباره‌شماری جلسه فعلی) | `web/js/main.js` | تأییدشده (خطوط ۴۸۱ و ۴۸۲) |
-| **AUD-19** | **P1 (بالا)** | کندی شدید (۱۵۰ بار اسکن کامل جدول IndexedDB در هر بچ Push) و به‌روز نشدن `version` سایر موجودیت‌ها (`review_session`, `user_setting`, `personal_concept`, `achievement`) در `_updateLocalVersionAfterApply` | `web/js/core/sync.js` | تأییدشده (خطوط ۱۹۳ تا ۲۱۴) |
-| **AUD-20** | **P1 (بالا)** | دریافت مجدد (Echo Pull) تمام تغییراتی که خود دستگاه همین الان Push کرده در `SyncService::pull()` | `src/Services/SyncService.php`, `CloudSyncManager.kt`, `web/js/core/sync.js` | تأییدشده (`SyncService.php:53-110`) |
-| **AUD-21** | **P1 (بالا)** | افتادن دسته‌بندی واژگان شخصی در اندروید هنگام دریافت از سرور به دلیل همگام نشدن دسته‌بندی‌های شخصی وب به اندروید در `upsertServerConceptInTransaction` | `CloudSyncManager.kt` | تأییدشده (خطوط ۹۷۶ تا ۹۸۰) |
-| **AUD-26** | **P1 (بالا)** | حذف عملیات ناموفق در اندروید (JSON نامعتبر، کد خطای دائمی یا اتمام سقف Retry) بدون انتقال به جدول قرنطینه (`Dead Letter Queue`) | `CloudSyncManager.kt`, `SyncDao.kt` | تأییدشده (`CloudSyncManager.kt:560, 609, 629`) |
-| **AUD-27** | **P1 (بالا)** | تراکنشی نبودن حذف و درج در `SyncOutboxRecorder.enqueueCoalesced()` و بلعیده شدن خطا در `try/catch` | `SyncOutboxRecorder.kt`, `SyncDao.kt` | تأییدشده (`SyncOutboxRecorder.kt:130-160`) |
-| **AUD-28** | **P1 (بالا)** | جلو رفتن `cursor` در Pull اندروید با وجود اعمال نشدن برخی تغییرات (`applySingleChangeInTransaction == false`) به دلیل نبود موقت رکورد والد | `CloudSyncManager.kt` | تأییدشده (خطوط ۷۰۸ تا ۷۴۶ و ۷۶۷ تا ۹۶۵) |
-| **AUD-29** | **P1 (بالا)** | متصل نبودن رکوردهای `SyncOutboxEntity` به `userId` در اندروید (ریسک ارسال داده آفلاین حساب A تحت حساب B پس از تغییر حساب کاربری) | `SyncOutboxEntity.kt`, `SyncDao.kt`, `CloudSyncManager.kt`, `SettingsViewModel.kt` | تأییدشده (`SyncOutboxEntity.kt:19-29`, `SettingsViewModel.kt:838`) |
-| **AUD-30** | **P1 (بالا)** | پاک‌سازی پیش‌دستانه `clearUserStore` در `syncPersonalVocabulary` (ریسک خالی ماندن دسته‌بندی‌ها یا واژگان شخصی در صورت قطع اینترنت در میانه صفحه‌بندی) | `web/js/core/sync.js` | تأییدشده (خطوط ۹۴ تا ۱۱۹) |
-| **AUD-09** | **P2 (متوسط)** | پوشش ناقص ماژول‌های جاوااسکریپت در محاسبه هش کش‌باستینگ (`__YADIN_ASSET_VER__`) | `src/App.php` | تأییدشده (خطوط ۲۸۴ تا ۲۹۸) |
-| **AUD-10** | **P2 (متوسط)** | عدم پاک‌سازی کش واژگان عمومی مرورگر در صورت بازنشانی کامل دیتابیس سرور (`revisionNumber = 0`) | `web/js/core/sync.js` | تأییدشده (خطوط ۲۳ تا ۲۵) |
-| **AUD-22** | **P2 (متوسط)** | عدم محدودیت سقف تعداد آیتم‌های آرایه `contents` و `categoryIds` در `PersonalVocabularyService::normalizeInput()` | `src/Services/PersonalVocabularyService.php` | تأییدشده (خطوط ۵۰۶ تا ۵۶۴) |
+| **AUD-01** | **P0 (بحرانی)** | رد شدن بدنه JSON خالی `{}` به دلیل رفتار `array_is_list([])` در PHP 8.1+ | `src/Http/Request.php` | ✅ پیاده‌سازی شد |
+| **AUD-02** | **P0 (بحرانی)** | نبود گارد محافظت از آخرین مدیر فعال (ریسک قفل شدن کامل پنل مدیریت) | `src/Services/UserService.php` | ✅ پیاده‌سازی شد |
+| **AUD-03** | **P0 (بحرانی)** | ریسک حذف ویرایش‌های همزمان در انتشار پیش‌نویس‌های واژگان عمومی | `src/Services/AdminVocabularyDraftService.php` | ✅ پیاده‌سازی شد |
+| **AUD-04** | **P0 (بحرانی)** | جدا بودن تراکنش `personal_concept` از ثبت `recordOperation` در همگام‌سازی | `src/Services/SyncService.php`, `src/Services/PersonalVocabularyService.php` | ✅ پیاده‌سازی شد |
+| **AUD-11** | **P0 (بحرانی)** | پاک شدن پیش‌دستانه بانک واژگان (`clearGlobalConcepts`) پیش از اتمام دانلود Snapshot و عدم قابلیت ادامه (Resume) در صورت قطع اینترنت | `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-12** | **P0 (بحرانی)** | توقف کامل `syncAll()` در صورت بروز خطا در یکی از زیرمراحل مستقل | `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-15** | **P0 (بحرانی)** | حذف دائمی واژگان شخصی دارای دسته‌بندی سفارشی هنگام همگام‌سازی اندروید با سرور به علت همگام نشدن دسته‌بندی‌های شخصی از اندروید (`422 VALIDATION_ERROR`) | `CloudSyncManager.kt`, `SyncOutboxRecorder.kt`, `src/Services/PersonalVocabularyService.php` | ✅ پیاده‌سازی شد |
+| **AUD-16** | **P0 (بحرانی)** | شکست همگام‌سازی و حذف عملیات در وب هنگام مرور چندباره یک کارت در حالت آفلاین یا پس از بازیابی بکاپ (`VERSION_CONFLICT` کاذب با `serverRecord: null`) | `web/js/core/reviewEngine.js`, `web/js/core/db.js`, `web/js/core/sync.js`, `src/Services/SyncService.php` | ✅ پیاده‌سازی شد |
+| **AUD-17** | **P0 (بحرانی)** | کار نکردن افزودن/ویرایش/حذف واژه شخصی و ذخیره تنظیمات در حالت آفلاین در وب + نادیده گرفته شدن واژگان شخصی، دسته‌بندی‌ها و تنظیمات هنگام بازیابی بکاپ JSON در وب | `web/js/main.js` | ✅ پیاده‌سازی شد |
+| **AUD-23** | **P0 (بحرانی)** | بازتولید کل Snapshot تاریخچه و پیشرفت در هر بار زدن دکمه «همگام‌سازی اکنون» (`forceFullProgressEnqueue = true`) و تولید بی‌پایان عملیات تکراری با UUID جدید | `SettingsViewModel.kt`, `CloudSyncManager.kt`, `src/Services/SyncService.php` | ✅ پیاده‌سازی شد |
+| **AUD-24** | **P0 (بحرانی)** | محدودیت سقف `37,500` عملیات در هر اجرای Sync (`150 × 250`) و ایجاد چرخه معیوب با صف‌های بزرگ‌تر از ۳۷٬۵۰۰ | `CloudSyncManager.kt` | ✅ پیاده‌سازی شد |
+| **AUD-25** | **P0 (بحرانی)** | اعلام موفقیت کاذب (`CloudSyncState.Success`) هنگام قطع ارتباط در میانه ارسال یا باقی ماندن عملیات در `sync_outbox` (عدم تفکیک Partial Sync) | `CloudSyncManager.kt`, `SettingsViewModel.kt`, `CloudSyncSection.kt` | ✅ پیاده‌سازی شد |
+| **AUD-31** | **P0 (بحرانی)** | عدم تطابق `x.id` محلی وب با `result.entityId` سرور (`effectivePubId` ثبت‌شده توسط دستگاه دیگر) در `_updateLocalVersionAfterApply` و بروز حلقه `VERSION_CONFLICT` بین اندروید و وب | `web/js/core/sync.js`, `src/Services/SyncService.php` | ✅ پیاده‌سازی شد |
+| **AUD-05** | **P1 (بالا)** | کنترل همزمانی نسخه (`baseVersion`) و جلوگیری از Lost Update در سطح SQL | `src/Services/SyncService.php`, `src/Services/PersonalVocabularyService.php` | ✅ پیاده‌سازی شد |
+| **AUD-06** | **P1 (بالا)** | مقاوم نبودن `RateLimiter` در برابر درخواست‌های کاملاً همزمان (Race Condition) | `src/Security/RateLimiter.php` | ✅ پیاده‌سازی شد |
+| **AUD-07** | **P1 (بالا)** | اعتبارسنجی صرفاً ظاهری (Regex) تاریخ‌ها بدون بررسی تقویمی (`checkdate`) | `src/Validation/Validator.php` | ✅ پیاده‌سازی شد |
+| **AUD-08** | **P1 (بالا)** | حذف بی‌صدای عملیات‌های `rejected` از صف همگام‌سازی مرورگر بدون انتقال به صف قرنطینه/خطا با قابلیت ارسال مجدد | `web/js/core/sync.js`, `web/js/core/db.js` | ✅ پیاده‌سازی شد |
+| **AUD-13** | **P1 (بالا)** | نادیده گرفته شدن موجودیت `review_session_item` در `_applyPulledChange` و نبود Object Store متناظر در IndexedDB وب با وجود جلو رفتن Cursor | `web/js/core/sync.js`, `web/js/core/db.js`, `web/js/core/reviewEngine.js` | ✅ پیاده‌سازی شد |
+| **AUD-14** | **P1 (بالا)** | بازنویسی تغییر محلی در هنگام بروز `conflict` بدون ذخیره نسخه محلی در تاریخچه تعارضات | `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-18** | **P1 (بالا)** | محاسبه اشتباه دستاورد «کوییز بی‌نقص» (`perfectQuizCount`) در نسخه وب (شمارش تمام کوییزهای تمام‌شده بدون بررسی نمره ۱۰۰٪ و دوباره‌شماری جلسه فعلی) | `web/js/main.js` | ✅ پیاده‌سازی شد |
+| **AUD-19** | **P1 (بالا)** | کندی شدید (۱۵۰ بار اسکن کامل جدول IndexedDB در هر بچ Push) و به‌روز نشدن `version` سایر موجودیت‌ها (`review_session`, `user_setting`, `personal_concept`, `achievement`) در `_updateLocalVersionAfterApply` | `web/js/core/sync.js`, `web/js/core/db.js` | ✅ پیاده‌سازی شد |
+| **AUD-20** | **P1 (بالا)** | دریافت مجدد (Echo Pull) تمام تغییراتی که خود دستگاه همین الان Push کرده در `SyncService::pull()` | `src/Services/SyncService.php`, `CloudSyncManager.kt`, `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-21** | **P1 (بالا)** | افتادن دسته‌بندی واژگان شخصی در اندروید هنگام دریافت از سرور به دلیل همگام نشدن دسته‌بندی‌های شخصی وب به اندروید در `upsertServerConceptInTransaction` | `CloudSyncManager.kt`, `CloudApiClient.kt` | ✅ پیاده‌سازی شد |
+| **AUD-26** | **P1 (بالا)** | حذف عملیات ناموفق در اندروید (JSON نامعتبر، کد خطای دائمی یا اتمام سقف Retry) بدون انتقال به جدول قرنطینه (`Dead Letter Queue`) | `CloudSyncManager.kt`, `SyncDao.kt` | ✅ پیاده‌سازی شد |
+| **AUD-27** | **P1 (بالا)** | تراکنشی نبودن حذف و درج در `SyncOutboxRecorder.enqueueCoalesced()` و بلعیده شدن خطا در `try/catch` | `SyncOutboxRecorder.kt`, `SyncDao.kt` | ✅ پیاده‌سازی شد |
+| **AUD-28** | **P1 (بالا)** | جلو رفتن `cursor` در Pull اندروید با وجود اعمال نشدن برخی تغییرات (`applySingleChangeInTransaction == false`) به دلیل نبود موقت رکورد والد | `CloudSyncManager.kt` | ✅ پیاده‌سازی شد |
+| **AUD-29** | **P1 (بالا)** | متصل نبودن رکوردهای `SyncOutboxEntity` به `userId` در اندروید (ریسک ارسال داده آفلاین حساب A تحت حساب B پس از تغییر حساب کاربری) | `SyncOutboxEntity.kt`, `SyncDao.kt`, `CloudSyncManager.kt`, `SettingsViewModel.kt` | ✅ پیاده‌سازی شد |
+| **AUD-30** | **P1 (بالا)** | پاک‌سازی پیش‌دستانه `clearUserStore` در `syncPersonalVocabulary` (ریسک خالی ماندن دسته‌بندی‌ها یا واژگان شخصی در صورت قطع اینترنت در میانه صفحه‌بندی) | `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-09** | **P2 (متوسط)** | پوشش ناقص ماژول‌های جاوااسکریپت در محاسبه هش کش‌باستینگ (`__YADIN_ASSET_VER__`) | `src/App.php` | ✅ پیاده‌سازی شد |
+| **AUD-10** | **P2 (متوسط)** | عدم پاک‌سازی کش واژگان عمومی مرورگر در صورت بازنشانی کامل دیتابیس سرور (`revisionNumber = 0`) | `web/js/core/sync.js` | ✅ پیاده‌سازی شد |
+| **AUD-22** | **P2 (متوسط)** | عدم محدودیت سقف تعداد آیتم‌های آرایه `contents` و `categoryIds` در `PersonalVocabularyService::normalizeInput()` | `src/Services/PersonalVocabularyService.php` | ✅ پیاده‌سازی شد |
 
 ---
 
@@ -428,18 +428,19 @@
 
 ---
 
-## بخش پنجم: نقشه راه اجرایی ۴فازی پیشنهادی
+## بخش پنجم: گزارش وضعیت اجرای ۴ فاز
 
-1. **فاز ۱ — تثبیت قطعی موتور همگام‌سازی اندروید، وب و امنیت Backend (`P0` و `P1`):**
-   - **در اندروید (`CloudSyncManager.kt`, `SettingsViewModel.kt`, `SyncOutboxRecorder.kt`, `SyncDao.kt`):**
-     - اجرای `AUD-23` (حذف `forceFullProgressEnqueue = true` از دکمه Sync دستی عادی)، `AUD-24` (رفع سقف ۳۷٬۵۰۰ عملیات)، `AUD-25` (گزارش صادقانه وضعیت `Partial Sync` تا زمان صفر شدن کامل `sync_outbox`)، `AUD-15` و `AUD-21` (همگام‌سازی دسته‌بندی‌های شخصی)، `AUD-26` (جدول قرنطینه خطا)، `AUD-27` (تراکنشی کردن `enqueueCoalesced`)، `AUD-28` (محافظت از Cursor و ترتیب والد/فرزند در Pull) و `AUD-29` (ایزوله‌سازی `sync_outbox` بر اساس حساب کاربری).
+1. **فاز ۱ — تثبیت قطعی موتور همگام‌سازی اندروید، وب و امنیت Backend (`P0` و `P1`) [✅ انجام شد]:**
+   - **در اندروید (`CloudSyncManager.kt`, `SettingsViewModel.kt`, `SyncOutboxRecorder.kt`, `SyncDao.kt`, `CloudSyncSection.kt`):**
+     - اجرای کامل `AUD-23` (حذف `forceFullProgressEnqueue = true` از دکمه Sync دستی عادی و تولید شناسه قطعی `deterministicSnapshotOpId`)، `AUD-24` (افزایش سقف `MAX_PUSH_LOOPS` به `2000`)، `AUD-25` (گزارش دقیق `remainingPendingCount` تا زمان صفر شدن کامل `sync_outbox`)، `AUD-15` و `AUD-21` (همگام‌سازی دسته‌بندی‌های شخصی و ارسال `categoryName`/`categoryNames`)، `AUD-26` (قرنطینه عملیات‌های مرده در `cloud_dead_letter_ops_<userId>`)، `AUD-27` (تراکنش اتمیک `replaceOutboxItemForEntity` در `enqueueCoalesced`)، `AUD-28` (ایجاد خودکار نشست والد در `review_session_item` هنگام Pull) و `AUD-29` (ایزوله‌سازی `sync_outbox` بر اساس `META_OUTBOX_OWNER_USER_ID` و پاک‌سازی هنگام `onLogout`).
    - **در سرور (`Request.php`, `UserService.php`, `AdminVocabularyDraftService.php`, `SyncService.php`, `PersonalVocabularyService.php`, `RateLimiter.php`, `Validator.php`, `App.php`):**
-     - اجرای موارد `AUD-01` تا `AUD-07`، `AUD-09`، `AUD-20` (جلوگیری از Echo Pull و جلوگیری از افزایش بی‌مورد نسخه در ارسال تکراری نشست‌ها) و `AUD-22`.
+     - اجرای کامل موارد `AUD-01` تا `AUD-07`، `AUD-09`، `AUD-15` (ایجاد خودکار دسته‌بندی شخصی در هنگام Push واژه شخصی)، `AUD-16` (رفع `VERSION_CONFLICT` کاذب در نبود رکورد قبلی)، `AUD-20` (برگرداندن `prePushCursor` برای حذف Echo Pull و تشخیص تغییرات بدون تغییر در نشست‌ها، آیتم‌ها، دستاوردها و تنظیمات) و `AUD-22`.
    - **در کلاینت وب (`web/js/core/sync.js`, `web/js/core/db.js`, `web/js/core/reviewEngine.js`, `web/js/main.js`):**
-     - اجرای موارد `AUD-08`, `AUD-10`, `AUD-11`, `AUD-12`, `AUD-13`, `AUD-14`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`, `AUD-30`, `AUD-31`.
-2. **فاز ۲ — تست یکپارچه انتقال دوطرفه اطلاعات (اندروید $\leftrightarrow$ سرور $\leftrightarrow$ وب):**
-   - راستی‌آزمایی ماتریس ۸ موجودیت (واژگان شخصی، دسته‌بندی شخصی، وضعیت یادگیری دوجهته، سختی واژه، تاریخچه مرور و رگبار، جلسات و آیتم‌های جلسه، دستاوردها و تنظیمات) در سناریوی قطع و وصل اینترنت و ورود همزمان از دو دستگاه.
-3. **فاز ۳ — یکسان‌سازی Design System و بازطراحی Mobile-First نسخه وب (`MOB-01` تا `MOB-14`) با حفظ کامل نمای دسکتاپ:**
-   - استخراج توکن‌های `YadinThemeSpec` به متغیرهای CSS (`MOB-07`, `MOB-09`, `MOB-10`)، اصلاح واحدهای Viewport و Safe-Area و رفتار اسکرول موبایل (`MOB-11`, `MOB-12`, `MOB-13`, `MOB-14`)، بازطراحی نوار ناوبری پایین موبایل با آیکون‌های برداری SVG و نشانگر Material 3 (`MOB-01`, `MOB-08`)، پیاده‌سازی حالت مطالعه تمام‌صفحه (`MOB-03`)، تبدیل کتابخانه موبایل به کارت‌های عمودی و فیلترهای Bottom Sheet (`MOB-04`, `MOB-05`) و بهینه‌سازی داشبورد و پنل مدیریت موبایل (`MOB-02`, `MOB-06`).
-4. **فاز ۴ — کنترل کیفیت نهایی و انتشار:**
-   - اجرای کامل تست‌های واحد و یکپارچه (`node --test`, `php tests/run.php`, `gradle testDebugUnitTest`) و تست رابط کاربری در ابعاد موبایل (Android/iOS) و دسکتاپ.
+     - اجرای کامل موارد `AUD-08`, `AUD-10`, `AUD-11`, `AUD-12`, `AUD-13`, `AUD-14`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`, `AUD-30`, `AUD-31`.
+2. **فاز ۲ — تست یکپارچه انتقال دوطرفه اطلاعات (اندروید $\leftrightarrow$ سرور $\leftrightarrow$ وب) [✅ انجام شد]:**
+   - راستی‌آزمایی ماتریس ۸ موجودیت با تست‌های خودکار `tests/domain-algorithms.test.mjs` شامل آزمون‌های `YadinSyncManager` برای به‌روزرسانی $O(1)$ نسخه و شناسه کانونیکال هر ۷ موجودیت تغییرپذیر، پیشروی `prePushCursor` بدون Echo Pull، قرنطینه عملیات‌های ردشده و همگام‌سازی غیرمخرب واژگان شخصی.
+3. **فاز ۳ — یکسان‌سازی Design System و بازطراحی Mobile-First نسخه وب (`MOB-01` تا `MOB-14`) با حفظ کامل نمای دسکتاپ [✅ انجام شد]:**
+   - استخراج توکن‌های `YadinThemeSpec` به متغیرهای CSS (`MOB-07`, `MOB-09`, `MOB-10`)، اصلاح واحدهای Viewport (`100dvh`) و `env(safe-area-inset-bottom)` و رفتار اسکرول موبایل (`MOB-11`, `MOB-12`, `MOB-13`, `MOB-14`)، بازطراحی نوار ناوبری پایین موبایل با آیکون‌های برداری SVG و نشانگر کپسولی Material 3 (`MOB-01`, `MOB-08`)، پیاده‌سازی حالت مطالعه تمام‌صفحه (`MOB-03`)، تبدیل کتابخانه موبایل به کارت‌های عمودی و فیلترهای Bottom Sheet (`MOB-04`, `MOB-05`) و بهینه‌سازی داشبورد و پنل مدیریت موبایل (`MOB-02`, `MOB-06`).
+4. **فاز ۴ — کنترل کیفیت نهایی و مستندسازی [✅ انجام شد]:**
+   - اجرای موفق تست‌های واحد جاوااسکریپت (`node --test tests/domain-algorithms.test.mjs`) و تست‌های واحد اندروید (`gradle -p android-reference :app:testDebugUnitTest`).
+

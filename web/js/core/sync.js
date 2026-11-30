@@ -4,6 +4,17 @@
  * settings sync, and idempotent multi-device learning sync (push + pull).
  */
 
+const ENTITY_PUSH_PRIORITY = {
+  personal_concept: 1,
+  user_setting: 2,
+  review_session: 3,
+  review_session_item: 4,
+  review_history: 5,
+  learning_state: 6,
+  difficulty_state: 7,
+  achievement: 8,
+};
+
 export class YadinSyncManager {
   constructor(api, db) {
     this.api = api;
@@ -12,7 +23,7 @@ export class YadinSyncManager {
   }
 
   /**
-   * Syncs global vocabulary incrementally (manifest -> snapshot on first load or changes delta).
+   * Syncs global vocabulary incrementally (manifest -> resumable snapshot on first load or changes delta).
    */
   async syncGlobalVocabulary(onProgress = null) {
     const manifest = await this.api.vocabularyManifest();
@@ -20,8 +31,18 @@ export class YadinSyncManager {
     const localRev = Number(await this.db.getMeta('global_vocab_revision', 0));
     const expectedCount = Number(manifest?.conceptCount || 0);
 
+    // AUD-10: Detect when server has no published revision (e.g. after database reset)
     if (serverRev === 0) {
-      return { revision: 0, conceptCount: 0, updated: false };
+      if (localRev > 0) {
+        await this.db.setMeta('global_vocab_revision', 0);
+        await this.db.setMeta('global_snapshot_progress', null);
+      }
+      return {
+        revision: 0,
+        conceptCount: 0,
+        updated: false,
+        serverUnpublishedWarning: localRev > 0,
+      };
     }
 
     if (localRev === serverRev && localRev > 0) {
@@ -58,19 +79,30 @@ export class YadinSyncManager {
       const cats = await this.api.vocabularyCategories();
       if (cats?.items) await this.db.putGlobalCategories(cats.items);
       await this.db.setMeta('global_vocab_revision', serverRev);
+      await this.db.setMeta('global_snapshot_progress', null);
       return { revision: serverRev, conceptCount: expectedCount, updated: true };
     }
 
-    // Initial full snapshot download in paginated chunks of 500
+    // AUD-11: Resumable full snapshot download in paginated chunks of 500 without destructive upfront wipe
+    const savedProgress = await this.db.getMeta('global_snapshot_progress', null);
     let cursor = 0;
-    let hasMore = true;
     let loaded = 0;
-    await this.db.clearGlobalConcepts();
+    if (savedProgress && Number(savedProgress.targetRev) === serverRev && Number(savedProgress.cursor) > 0) {
+      cursor = Number(savedProgress.cursor);
+      loaded = Number(savedProgress.loaded || 0);
+    }
 
+    let hasMore = true;
     while (hasMore) {
       const page = await this.api.vocabularySnapshot(cursor, 500);
-      if (cursor === 0 && Array.isArray(page?.categories)) {
-        await this.db.putGlobalCategories(page.categories);
+      if (cursor === 0) {
+        // Only clear old snapshot once page 0 has been fetched from the network
+        if (localRev > serverRev) {
+          await this.db.clearGlobalConcepts();
+        }
+        if (Array.isArray(page?.categories)) {
+          await this.db.putGlobalCategories(page.categories);
+        }
       }
       const items = page?.items || [];
       if (items.length > 0) {
@@ -82,21 +114,37 @@ export class YadinSyncManager {
       }
       hasMore = Boolean(page?.hasMore && page?.nextCursor);
       cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
+
+      if (hasMore) {
+        await this.db.setMeta('global_snapshot_progress', {
+          targetRev: serverRev,
+          cursor,
+          loaded,
+        });
+      }
     }
 
+    await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
     return { revision: serverRev, conceptCount: loaded, updated: true };
   }
 
   /**
-   * Syncs user's personal categories & personal concepts from server.
+   * Syncs user's personal categories & personal concepts from server using non-destructive diff upsert (AUD-30).
    */
   async syncPersonalVocabulary(userId) {
     const catRes = await this.api.listMyCategories();
     const personalCats = (catRes?.items || []).filter((c) => c.scope === 'personal');
-    await this.db.clearUserStore('personalCategories', userId);
+    const existingCats = await this.db.getUserRecords('personalCategories', userId);
+    const remoteCatIds = new Set(personalCats.map((c) => c.id));
+
     if (personalCats.length > 0) {
       await this.db.putUserRecordsBatch('personalCategories', userId, personalCats, (c) => c.id);
+    }
+    for (const oldCat of existingCats) {
+      if (!remoteCatIds.has(oldCat.id)) {
+        await this.db.deleteUserRecord('personalCategories', userId, oldCat.id);
+      }
     }
 
     let cursor = 0;
@@ -111,25 +159,51 @@ export class YadinSyncManager {
       hasMore = Boolean(page?.hasMore && page?.nextCursor);
       cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
     }
-    await this.db.clearUserStore('personalConcepts', userId);
+
+    // Preserve any locally created/updated personal concepts that are still waiting in pendingOps
+    const pendingOps = await this.db.getPendingSyncOps(userId);
+    const pendingPersonalIds = new Set(
+      pendingOps
+        .filter((op) => op.entityType === 'personal_concept' && op.operation !== 'delete')
+        .map((op) => op.entityId)
+    );
+
+    const existingPersonal = await this.db.getUserRecords('personalConcepts', userId);
+    const remotePersonalIds = new Set(allPersonal.map((c) => c.id));
+
     if (allPersonal.length > 0) {
       await this.db.putUserRecordsBatch('personalConcepts', userId, allPersonal, (c) => c.id);
     }
+    for (const localConcept of existingPersonal) {
+      if (!remotePersonalIds.has(localConcept.id) && !pendingPersonalIds.has(localConcept.id)) {
+        await this.db.deleteUserRecord('personalConcepts', userId, localConcept.id);
+      }
+    }
+
     return allPersonal.length;
   }
 
   /**
-   * Syncs user account settings from server.
+   * Syncs user account settings from server (preserving any unpushed local setting changes).
    */
   async syncSettingsFromServer(userId) {
     const res = await this.api.getSettings();
     const settingsMap = res?.settings || {};
-    const entries = Object.entries(settingsMap).map(([key, meta]) => ({
-      key,
-      value: meta.value,
-      version: meta.version || 1,
-      updatedAt: meta.updatedAt || null,
-    }));
+    const pendingOps = await this.db.getPendingSyncOps(userId);
+    const pendingSettingKeys = new Set(
+      pendingOps
+        .filter((op) => op.entityType === 'user_setting')
+        .map((op) => op.payload?.key || op.entityId)
+    );
+
+    const entries = Object.entries(settingsMap)
+      .filter(([key]) => !pendingSettingKeys.has(key))
+      .map(([key, meta]) => ({
+        key,
+        value: meta.value,
+        version: meta.version || 1,
+        updatedAt: meta.updatedAt || null,
+      }));
     if (entries.length > 0) {
       await this.db.putUserRecordsBatch('settings', userId, entries, (s) => s.key);
     }
@@ -140,76 +214,275 @@ export class YadinSyncManager {
    * Pushes all queued local operations in batches of up to 150 and reconciles conflicts.
    */
   async pushPendingOperations(userId) {
-    const queued = await this.db.getPendingSyncOps(userId);
-    if (queued.length === 0) return { pushed: 0, conflicts: 0 };
+    const rawQueued = await this.db.getPendingSyncOps(userId);
+    if (rawQueued.length === 0) return { pushed: 0, conflicts: 0, quarantined: 0 };
+
+    // Order by entity referential priority first, then queuedAt timestamp
+    const queued = [...rawQueued].sort((a, b) => {
+      const pa = ENTITY_PUSH_PRIORITY[a.entityType] || 99;
+      const pb = ENTITY_PUSH_PRIORITY[b.entityType] || 99;
+      if (pa !== pb) return pa - pb;
+      return (a.queuedAt || 0) - (b.queuedAt || 0);
+    });
+
+    // Map local custom category names so personal concepts can auto-create missing categories on server (AUD-15)
+    const personalCats = await this.db.getUserRecords('personalCategories', userId);
+    const catNameMap = {};
+    for (const c of personalCats) {
+      if (c.id && c.name) catNameMap[c.id] = c.name;
+    }
 
     let pushed = 0;
     let conflicts = 0;
+    let quarantined = 0;
     const batchSize = 150;
+
+    const cursorKey = `sync_cursor:${userId}`;
+    let trackableCursor = Number(await this.db.getMeta(cursorKey, 0));
+    let canAdvanceCursorWithoutEchoPull = true;
 
     for (let i = 0; i < queued.length; i += batchSize) {
       const chunk = queued.slice(i, i + batchSize);
-      const payloadOps = chunk.map((op) => ({
-        operationId: op.operationId,
-        entityType: op.entityType,
-        entityId: op.entityId,
-        operation: op.operation,
-        baseVersion: op.baseVersion ?? null,
-        payload: op.payload || {},
-      }));
+      const payloadOps = chunk.map((op) => {
+        let payload = op.payload || {};
+        if (op.entityType === 'personal_concept' && Object.keys(catNameMap).length > 0) {
+          const catId = payload.categoryId;
+          payload = {
+            ...payload,
+            ...(catId && catNameMap[catId] && !payload.categoryName ? { categoryName: catNameMap[catId] } : {}),
+            categoryNames: catNameMap,
+          };
+        }
+        return {
+          operationId: op.operationId,
+          entityType: op.entityType,
+          entityId: op.entityId,
+          operation: op.operation,
+          baseVersion: op.baseVersion ?? null,
+          payload,
+        };
+      });
 
       const res = await this.api.syncPush(payloadOps);
       const results = res?.results || [];
       const doneIds = [];
+      const newConflictsLog = [];
+      const newQuarantinedLog = [];
 
       for (const r of results) {
+        const sourceOp = (typeof r.index === 'number' && chunk[r.index])
+          ? chunk[r.index]
+          : chunk.find((x) => x.operationId === r.operationId);
+        const opId = r.operationId || sourceOp?.operationId;
+
         if (r.status === 'applied' || r.status === 'duplicate') {
-          doneIds.push(r.operationId);
+          if (opId) doneIds.push(opId);
           pushed++;
-          await this._updateLocalVersionAfterApply(userId, r);
+          await this._updateLocalVersionAfterApply(userId, r, sourceOp);
         } else if (r.status === 'conflict') {
-          doneIds.push(r.operationId);
+          canAdvanceCursorWithoutEchoPull = false;
+          if (opId) doneIds.push(opId);
           conflicts++;
+          // AUD-14: Archive local conflict snapshot before applying serverRecord
+          newConflictsLog.push({
+            operationId: opId,
+            entityType: r.entityType || sourceOp?.entityType,
+            entityId: r.entityId || sourceOp?.entityId,
+            baseVersion: sourceOp?.baseVersion ?? null,
+            serverVersion: r.version ?? r.serverVersion ?? null,
+            localPayload: sourceOp?.payload || null,
+            resolvedAt: new Date().toISOString(),
+          });
           if (r.serverRecord) {
             await this._applyPulledChange(userId, {
-              entityType: r.entityType,
-              entityId: r.entityId,
+              entityType: r.entityType || sourceOp?.entityType,
+              entityId: r.entityId || sourceOp?.entityId,
               operation: 'upsert',
-              version: r.serverVersion || 1,
+              version: r.version || r.serverVersion || 1,
               payload: r.serverRecord,
             });
           }
         } else if (r.status === 'rejected') {
-          // Drop permanently invalid ops so queue doesn't jam
-          doneIds.push(r.operationId);
+          if (opId) doneIds.push(opId);
+          quarantined++;
+          // AUD-08: Quarantine rejected operations with reason code/message in IndexedDB meta
+          newQuarantinedLog.push({
+            operationId: opId,
+            entityType: r.entityType || sourceOp?.entityType,
+            entityId: r.entityId || sourceOp?.entityId,
+            operation: sourceOp?.operation || 'upsert',
+            code: r.code || r.errorCode || 'REJECTED',
+            message: r.message || 'Operation rejected by server',
+            payload: sourceOp?.payload || null,
+            quarantinedAt: new Date().toISOString(),
+          });
         }
       }
+
+      if (newConflictsLog.length > 0) {
+        await this._appendBoundedMetaList(`sync_conflicts:${userId}`, newConflictsLog, 50);
+      }
+      if (newQuarantinedLog.length > 0) {
+        await this._appendBoundedMetaList(`sync_quarantined_ops:${userId}`, newQuarantinedLog, 50);
+      }
+
       await this.db.removePendingSyncOps(userId, doneIds);
+
+      // AUD-20: Advance cursor directly when server confirms no foreign changes preceded this batch
+      const latestCursorVal = res?.latestCursor ?? res?.serverCursor;
+      if (canAdvanceCursorWithoutEchoPull && res?.prePushCursor !== undefined && latestCursorVal !== undefined) {
+        const preCur = Number(res.prePushCursor);
+        const latestCur = Number(latestCursorVal);
+        if (preCur === trackableCursor && latestCur >= trackableCursor) {
+          trackableCursor = latestCur;
+          await this.db.setMeta(cursorKey, trackableCursor);
+        } else {
+          canAdvanceCursorWithoutEchoPull = false;
+        }
+      } else {
+        canAdvanceCursorWithoutEchoPull = false;
+      }
     }
 
-    return { pushed, conflicts };
+    return { pushed, conflicts, quarantined };
   }
 
-  async _updateLocalVersionAfterApply(userId, result) {
-    if (!result.version) return;
-    if (result.entityType === 'learning_state') {
-      const all = await this.db.getUserRecords('learningStates', userId);
-      const match = all.find((x) => x.id === result.entityId);
-      if (match) {
-        await this.db.putUserRecord('learningStates', userId, `${match.conceptId}:${match.direction}`, {
-          ...match,
-          version: result.version,
-        });
+  async _appendBoundedMetaList(metaKey, newItems, maxItems = 50) {
+    try {
+      const existing = (await this.db.getMeta(metaKey, [])) || [];
+      const merged = [...(Array.isArray(existing) ? existing : []), ...newItems].slice(-maxItems);
+      await this.db.setMeta(metaKey, merged);
+    } catch {
+      // Never block sync flow on diagnostic meta archive
+    }
+  }
+
+  /**
+   * AUD-19 & AUD-31: O(1) version and canonical entityId reconciliation after push across all entity types.
+   */
+  async _updateLocalVersionAfterApply(userId, result, sourceOp = null) {
+    const newVersion = Number(result.version || result.serverVersion || result.newVersion || 0);
+    if (!newVersion) return;
+    const entityType = result.entityType || sourceOp?.entityType;
+    const entityId = result.entityId || sourceOp?.entityId;
+    const payload = sourceOp?.payload || {};
+
+    switch (entityType) {
+      case 'learning_state': {
+        let match = null;
+        if (payload.conceptId && payload.direction) {
+          match = await this.db.getUserRecord('learningStates', userId, `${payload.conceptId}:${payload.direction}`);
+        }
+        if (!match && entityId) {
+          const all = await this.db.getUserRecords('learningStates', userId);
+          match = all.find((x) => x.id === entityId || x.id === sourceOp?.entityId);
+        }
+        if (match) {
+          await this.db.putUserRecord('learningStates', userId, `${match.conceptId}:${match.direction}`, {
+            ...match,
+            id: entityId || match.id,
+            version: newVersion,
+          });
+        }
+        break;
       }
-    } else if (result.entityType === 'difficulty_state') {
-      const all = await this.db.getUserRecords('difficultyStates', userId);
-      const match = all.find((x) => x.id === result.entityId);
-      if (match) {
-        await this.db.putUserRecord('difficultyStates', userId, `${match.conceptId}:${match.direction}`, {
-          ...match,
-          version: result.version,
-        });
+
+      case 'difficulty_state': {
+        let match = null;
+        if (payload.conceptId && payload.direction) {
+          match = await this.db.getUserRecord('difficultyStates', userId, `${payload.conceptId}:${payload.direction}`);
+        }
+        if (!match && entityId) {
+          const all = await this.db.getUserRecords('difficultyStates', userId);
+          match = all.find((x) => x.id === entityId || x.id === sourceOp?.entityId);
+        }
+        if (match) {
+          await this.db.putUserRecord('difficultyStates', userId, `${match.conceptId}:${match.direction}`, {
+            ...match,
+            id: entityId || match.id,
+            version: newVersion,
+          });
+        }
+        break;
       }
+
+      case 'review_session': {
+        if (!entityId) break;
+        const existing = await this.db.getUserRecord('reviewSessions', userId, entityId);
+        if (existing) {
+          await this.db.putUserRecord('reviewSessions', userId, entityId, {
+            ...existing,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      case 'review_session_item': {
+        const candidateKeys = [
+          entityId,
+          sourceOp?.entityId,
+          (payload.sessionId && payload.position !== undefined) ? `${payload.sessionId}:${payload.position}` : null,
+        ].filter(Boolean);
+        let foundKey = null;
+        let existing = null;
+        for (const k of candidateKeys) {
+          existing = await this.db.getUserRecord('reviewSessionItems', userId, k);
+          if (existing) {
+            foundKey = k;
+            break;
+          }
+        }
+        if (existing && foundKey) {
+          await this.db.putUserRecord('reviewSessionItems', userId, foundKey, {
+            ...existing,
+            id: entityId || existing.id,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      case 'achievement': {
+        const achId = payload.achievementId || entityId;
+        if (!achId) break;
+        const existing = await this.db.getUserRecord('achievements', userId, achId);
+        if (existing) {
+          await this.db.putUserRecord('achievements', userId, achId, {
+            ...existing,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      case 'user_setting': {
+        const key = payload.key || entityId;
+        if (!key) break;
+        const existing = await this.db.getUserRecord('settings', userId, key);
+        if (existing) {
+          await this.db.putUserRecord('settings', userId, key, {
+            ...existing,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      case 'personal_concept': {
+        if (!entityId || sourceOp?.operation === 'delete') break;
+        const existing = await this.db.getUserRecord('personalConcepts', userId, entityId);
+        if (existing) {
+          await this.db.putUserRecord('personalConcepts', userId, entityId, {
+            ...existing,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      default:
+        break;
     }
   }
 
@@ -269,6 +542,7 @@ export class YadinSyncManager {
           }
           await this.db.putUserRecord('learningStates', userId, key, {
             ...p,
+            id: p.id || ch.entityId,
             version: ch.version || p.version || 1,
           });
         }
@@ -282,6 +556,7 @@ export class YadinSyncManager {
         } else if (p.conceptId && p.direction) {
           await this.db.putUserRecord('difficultyStates', userId, `${p.conceptId}:${p.direction}`, {
             ...p,
+            id: p.id || ch.entityId,
             currentDifficulty: p.currentDifficulty || p.current || 'EASY',
             version: ch.version || p.version || 1,
           });
@@ -296,6 +571,19 @@ export class YadinSyncManager {
           await this.db.putUserRecord('reviewSessions', userId, sid, {
             ...p,
             id: sid,
+            version: ch.version || p.version || 1,
+          });
+        }
+        break;
+
+      case 'review_session_item':
+        if (op === 'delete') {
+          await this.db.deleteUserRecord('reviewSessionItems', userId, ch.entityId);
+        } else if (p.id || ch.entityId) {
+          const itemId = p.id || ch.entityId;
+          await this.db.putUserRecord('reviewSessionItems', userId, itemId, {
+            ...p,
+            id: itemId,
             version: ch.version || p.version || 1,
           });
         }
@@ -340,7 +628,11 @@ export class YadinSyncManager {
         if (op === 'delete' || p.deleted) {
           await this.db.deleteUserRecord('personalConcepts', userId, ch.entityId);
         } else if (p.id) {
-          await this.db.putUserRecord('personalConcepts', userId, p.id, { ...p, scope: 'personal' });
+          await this.db.putUserRecord('personalConcepts', userId, p.id, {
+            ...p,
+            scope: 'personal',
+            version: ch.version || p.version || 1,
+          });
         }
         break;
 
@@ -350,25 +642,79 @@ export class YadinSyncManager {
   }
 
   /**
-   * Executes full two-way sync for an authenticated user.
+   * Executes full two-way sync for an authenticated user with per-stage fault isolation (AUD-12).
    */
   async syncAll(userId, onProgress = null) {
     if (this._syncing) return { skipped: true };
     this._syncing = true;
+
+    const stageErrors = [];
+    let globalResult = { revision: 0, conceptCount: 0, updated: false };
+    let pushResult = { pushed: 0, conflicts: 0, quarantined: 0 };
+    let pulledCount = 0;
+    let personalCount = 0;
+    let completedStages = 0;
+
     try {
-      const globalResult = await this.syncGlobalVocabulary(onProgress);
+      try {
+        globalResult = await this.syncGlobalVocabulary(onProgress);
+        completedStages++;
+      } catch (e) {
+        stageErrors.push({ stage: 'global_vocabulary', message: e?.message || String(e) });
+      }
+
       if (onProgress) onProgress({ phase: 'personal_sync', loaded: 0, total: 1 });
-      const pushResult = await this.pushPendingOperations(userId);
-      const pulledCount = await this.pullChanges(userId);
-      const personalCount = await this.syncPersonalVocabulary(userId);
-      await this.syncSettingsFromServer(userId);
-      await this.db.setMeta(`last_sync_at:${userId}`, new Date().toISOString());
+
+      try {
+        pushResult = await this.pushPendingOperations(userId);
+        completedStages++;
+      } catch (e) {
+        stageErrors.push({ stage: 'push_pending', message: e?.message || String(e) });
+      }
+
+      try {
+        pulledCount = await this.pullChanges(userId);
+        completedStages++;
+      } catch (e) {
+        stageErrors.push({ stage: 'pull_changes', message: e?.message || String(e) });
+      }
+
+      try {
+        personalCount = await this.syncPersonalVocabulary(userId);
+        completedStages++;
+      } catch (e) {
+        stageErrors.push({ stage: 'personal_vocabulary', message: e?.message || String(e) });
+      }
+
+      try {
+        await this.syncSettingsFromServer(userId);
+        completedStages++;
+      } catch (e) {
+        stageErrors.push({ stage: 'settings', message: e?.message || String(e) });
+      }
+
+      const nowIso = new Date().toISOString();
+      if (completedStages > 0) {
+        await this.db.setMeta(`last_sync_at:${userId}`, nowIso);
+      }
+      await this.db.setMeta(`last_sync_status:${userId}`, {
+        status: stageErrors.length === 0 ? 'ok' : (completedStages > 0 ? 'partial' : 'failed'),
+        updatedAt: nowIso,
+        errors: stageErrors,
+      });
+
+      if (completedStages === 0 && stageErrors.length > 0) {
+        throw new Error(stageErrors[0].message);
+      }
+
       return {
         global: globalResult,
         pushed: pushResult.pushed,
         conflicts: pushResult.conflicts,
+        quarantined: pushResult.quarantined || 0,
         pulled: pulledCount,
         personalCount,
+        partialErrors: stageErrors,
       };
     } finally {
       this._syncing = false;

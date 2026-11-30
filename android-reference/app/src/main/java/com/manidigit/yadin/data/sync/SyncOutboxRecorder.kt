@@ -145,9 +145,10 @@ class SyncOutboxRecorder(
         payload: Map<String, Any?>
     ) {
         try {
-            syncDao.deletePendingByEntity(entityType, entityId)
-            syncDao.insertOutboxItem(
-                SyncOutboxEntity(
+            syncDao.replaceOutboxItemForEntity(
+                entityType = entityType,
+                entityId = entityId,
+                item = SyncOutboxEntity(
                     operationId = UUID.randomUUID().toString(),
                     entityType = entityType,
                     entityId = entityId,

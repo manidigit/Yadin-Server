@@ -324,27 +324,35 @@ fun CloudSyncSection(
             // بنر نتیجه عملیات همگام‌سازی
             when (cloudSyncState) {
                 is CloudSyncState.Success -> {
+                    val hasRemaining = cloudSyncState.remainingPendingCount > 0
+                    val bannerColor = if (hasRemaining) colors.warning else colors.success
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(colors.success.copy(alpha = 0.14f))
+                            .background(bannerColor.copy(alpha = 0.14f))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = YadinIcons.statusSuccess,
+                            imageVector = if (hasRemaining) YadinIcons.refresh else YadinIcons.statusSuccess,
                             contentDescription = null,
-                            tint = colors.success,
+                            tint = bannerColor,
                             modifier = Modifier.size(18.dp)
                         )
+                        val baseMsg = stringResource(
+                            R.string.settings_cloud_sync_success_fmt,
+                            cloudSyncState.pushedCount.formatDigits(),
+                            cloudSyncState.pulledCount.formatDigits()
+                        )
+                        val fullMsg = if (hasRemaining) {
+                            "$baseMsg (${stringResource(R.string.settings_cloud_pending_count_fmt, cloudSyncState.remainingPendingCount.formatDigits())})"
+                        } else {
+                            baseMsg
+                        }
                         Text(
-                            text = stringResource(
-                                R.string.settings_cloud_sync_success_fmt,
-                                cloudSyncState.pushedCount.formatDigits(),
-                                cloudSyncState.pulledCount.formatDigits()
-                            ),
+                            text = fullMsg,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurface
                         )

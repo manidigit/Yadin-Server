@@ -21,10 +21,24 @@ final class RateLimiter
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($row === false) {
-            $ins = $this->pdo->prepare(
-                'INSERT INTO rate_limits (rate_key, attempts, window_started_at, blocked_until, updated_at)
-                 VALUES (:key, 1, :win, NULL, :now)'
-            );
+            $driver = strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $ins = $this->pdo->prepare(
+                    'INSERT INTO rate_limits (rate_key, attempts, window_started_at, blocked_until, updated_at)
+                     VALUES (:key, 1, :win, NULL, :now)
+                     ON CONFLICT(rate_key) DO UPDATE SET
+                         attempts = rate_limits.attempts + 1,
+                         updated_at = excluded.updated_at'
+                );
+            } else {
+                $ins = $this->pdo->prepare(
+                    'INSERT INTO rate_limits (rate_key, attempts, window_started_at, blocked_until, updated_at)
+                     VALUES (:key, 1, :win, NULL, :now)
+                     ON DUPLICATE KEY UPDATE
+                         attempts = attempts + 1,
+                         updated_at = VALUES(updated_at)'
+                );
+            }
             $ins->execute(['key' => $rateKey, 'win' => $now, 'now' => $now]);
             return;
         }

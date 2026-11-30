@@ -33,7 +33,8 @@ sealed class CloudSyncState {
     data class Success(
         val pushedCount: Int = 0,
         val pulledCount: Int = 0,
-        val syncedAtIso: String = ""
+        val syncedAtIso: String = "",
+        val remainingPendingCount: Int = 0
     ) : CloudSyncState()
     data class Error(val message: String, val isAuthExpired: Boolean = false) : CloudSyncState()
 }
@@ -130,7 +131,8 @@ data class SyncPushResultItem(
 data class SyncPushResponse(
     val results: List<SyncPushResultItem>,
     val latestCursor: Long,
-    val serverTime: String
+    val serverTime: String,
+    val prePushCursor: Long = -1L
 )
 
 data class SyncPullChange(
@@ -304,11 +306,13 @@ object CloudJsonCodec {
                 serverRecord = obj.obj("serverRecord")
             )
         }
+        val prePushCursor = map.longVal("prePushCursor", -1L)
         val latestCursor = map.longVal("latestCursor", 0L)
         return SyncPushResponse(
             results = results,
             latestCursor = latestCursor,
-            serverTime = map.str("serverTime").orEmpty()
+            serverTime = map.str("serverTime").orEmpty(),
+            prePushCursor = prePushCursor
         )
     }
 

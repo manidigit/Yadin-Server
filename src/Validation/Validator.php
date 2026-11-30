@@ -171,8 +171,8 @@ final class Validator
             return null;
         }
         $trimmed = trim($value);
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) !== 1) {
-            throw new ApiException('VALIDATION_ERROR', "Field '{$field}' must be YYYY-MM-DD.", 422, ['field' => $field]);
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $trimmed, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            throw new ApiException('VALIDATION_ERROR', "Field '{$field}' must be a valid calendar date in YYYY-MM-DD format.", 422, ['field' => $field]);
         }
         return $trimmed;
     }

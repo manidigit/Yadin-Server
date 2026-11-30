@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.manidigit.yadin.data.local.entity.SyncMetadataEntity
 import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,12 @@ interface SyncDao {
 
     @Query("DELETE FROM sync_outbox WHERE entityType = :entityType AND entityId = :entityId")
     suspend fun deletePendingByEntity(entityType: String, entityId: String)
+
+    @Transaction
+    suspend fun replaceOutboxItemForEntity(entityType: String, entityId: String, item: SyncOutboxEntity) {
+        deletePendingByEntity(entityType, entityId)
+        insertOutboxItem(item)
+    }
 
     @Query("DELETE FROM sync_outbox WHERE id NOT IN (SELECT MAX(id) FROM sync_outbox GROUP BY entityType, entityId)")
     suspend fun deduplicateOutbox()

@@ -798,13 +798,14 @@ class SettingsViewModel(
         val context = getApplication<Application>()
         scope.launch {
             _cloudSyncState.value = CloudSyncState.Syncing()
-            val result = syncManager.syncNow(forceFullProgressEnqueue = true)
+            val result = syncManager.syncNow(forceFullProgressEnqueue = false)
             result.fold(
                 onSuccess = { summary ->
                     _cloudSyncState.value = CloudSyncState.Success(
                         pushedCount = summary.pushedCount,
                         pulledCount = summary.pulledCount,
-                        syncedAtIso = summary.syncedAtIso
+                        syncedAtIso = summary.syncedAtIso,
+                        remainingPendingCount = summary.remainingPendingCount
                     )
                     onSyncDataChanged?.invoke()
                 },
@@ -828,7 +829,7 @@ class SettingsViewModel(
         if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
 
         scope.launch {
-            val result = syncManager.syncNow()
+            val result = syncManager.syncNow(forceFullProgressEnqueue = false)
             result.onSuccess {
                 onSyncDataChanged?.invoke()
             }
@@ -838,6 +839,7 @@ class SettingsViewModel(
     fun logoutFromCloud() {
         val api = cloudApiClient ?: return
         scope.launch {
+            cloudSyncManager?.onLogout()
             api.logout()
             _cloudSyncState.value = CloudSyncState.Idle
         }

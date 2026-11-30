@@ -805,7 +805,7 @@ export async function recordReviewAnswer({
     fsrsReps,
     fsrsLapses,
     fsrsState,
-    version: lsBaseVersion + 1,
+    version: lsBaseVersion,
     clientCreatedAt: existingLearning?.clientCreatedAt || ts,
     clientUpdatedAt: ts,
   };
@@ -830,7 +830,7 @@ export async function recordReviewAnswer({
     consecutiveCorrect: diffResult.consecutiveCorrect,
     consecutiveWrong: diffResult.consecutiveWrong,
     hasReachedVeryHard: diffResult.hasReachedVeryHard,
-    version: dsBaseVersion + 1,
+    version: dsBaseVersion,
     clientUpdatedAt: ts,
   };
 
@@ -842,8 +842,7 @@ export async function recordReviewAnswer({
     session.status = 'COMPLETED';
     session.endedAt = ts;
   }
-  const sessionBaseVersion = session.version;
-  session.version = sessionBaseVersion + 1;
+  const sessionBaseVersion = session.version ?? 0;
 
   const sessionRecord = {
     id: session.id,
@@ -856,7 +855,17 @@ export async function recordReviewAnswer({
     status: session.status,
     currentPosition: session.currentPosition,
     totalItems: session.totalItems,
-    version: session.version,
+    version: sessionBaseVersion,
+  };
+
+  const sessionItemRecord = {
+    id: sessionItem.id,
+    sessionId: session.id,
+    conceptId: concept.id,
+    position: sessionItem.position,
+    direction: session.direction,
+    state: 'ANSWERED',
+    version: sessionItem.version ?? 0,
   };
 
   const historyId = uuidV4();
@@ -884,6 +893,7 @@ export async function recordReviewAnswer({
   await db.putUserRecord('learningStates', userId, `${concept.id}:${session.direction}`, updatedLearning);
   await db.putUserRecord('difficultyStates', userId, `${concept.id}:${session.direction}`, updatedDifficulty);
   await db.putUserRecord('reviewSessions', userId, session.id, sessionRecord);
+  await db.putUserRecord('reviewSessionItems', userId, sessionItem.id, sessionItemRecord);
   await db.putUserRecord('reviewHistory', userId, reviewAttemptId, historyRecord);
 
   // Queue idempotent sync operations (session must precede session_item & history!)
@@ -900,8 +910,9 @@ export async function recordReviewAnswer({
     entityType: 'review_session_item',
     entityId: sessionItem.id,
     operation: 'upsert',
-    baseVersion: 0,
+    baseVersion: sessionItem.version ?? 0,
     payload: {
+      id: sessionItem.id,
       sessionId: session.id,
       conceptId: concept.id,
       position: sessionItem.position,

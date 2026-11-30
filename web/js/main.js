@@ -22,6 +22,7 @@ import {
   buildBatchImportModal,
   buildGlobalWordModal,
   buildLibraryAuditModal,
+  buildLibraryFilterModal,
   buildPersonalWordModal,
   buildWordDetailModal,
   filterConcepts,
@@ -478,8 +479,20 @@ const actions = {
       const total = session.results.length;
       const correct = session.results.filter((r) => r.isCorrect).length;
       const allSessions = await db.getUserRecords('reviewSessions', state.user.id);
-      const perfectQuizCount = allSessions.filter((x) => x.mode === 'QUIZ' && x.status === 'COMPLETED').length
-        + (session.mode === 'QUIZ' && total > 0 && correct === total ? 1 : 0);
+      const historyBySession = new Map();
+      for (const h of state.historyRows) {
+        if (!h?.sessionId) continue;
+        if (!historyBySession.has(h.sessionId)) historyBySession.set(h.sessionId, []);
+        historyBySession.get(h.sessionId).push(h);
+      }
+      const perfectQuizCount = allSessions.filter((x) => {
+        if (x.mode !== 'QUIZ' || x.status !== 'COMPLETED') return false;
+        if (x.id === session.id) {
+          return total > 0 && correct === total;
+        }
+        const sHist = historyBySession.get(x.id) || [];
+        return sHist.length > 0 && sHist.every((h) => Boolean(h.isCorrect));
+      }).length;
 
       const newlyUnlocked = await evaluateAndQueueAchievements({
         db,
@@ -552,12 +565,18 @@ const actions = {
     openModal(buildLibraryAuditModal({ state, actions }));
   },
 
+  openLibraryFilterModal: () => {
+    openModal(buildLibraryFilterModal({ state, actions }));
+  },
+
   openGlobalWordModal: (conceptOrDraft) => {
     if (state.user?.role !== 'admin') return;
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
   },
 
   batchImportPersonalWords: async ({ rawText, entryType, difficulty, categoryId }) => {
+    if (!state.user?.id) return;
+    const userId = state.user.id;
     const lines = String(rawText || '')
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -591,8 +610,12 @@ const actions = {
       return;
     }
 
+    const catObj = state.categories.find((c) => c.id === categoryId) || null;
+    const catName = catObj?.name || null;
+
     let imported = 0;
     for (const item of parsedItems) {
+      const conceptId = uuidV4();
       const contents = [
         { languageCode: 'es', contentType: 'term', text: item.esText, translationIndex: 0 },
         ...item.faTranslations.map((t, idx) => ({
@@ -602,28 +625,42 @@ const actions = {
           translationIndex: idx,
         })),
       ];
-      try {
-        const res = await api.createPersonalConcept({
-          entryType,
-          defaultDifficulty: difficulty,
-          categoryId,
-          categoryIds: categoryId ? [categoryId] : [],
-          contents,
-        });
-        if (res?.concept && state.user?.id) {
-          await db.putUserRecord('personalConcepts', state.user.id, res.concept.id, {
-            ...res.concept,
-            scope: 'personal',
-          });
-          imported++;
-        }
-      } catch {}
+      const now = Date.now();
+      const localConcept = {
+        id: conceptId,
+        scope: 'personal',
+        entryType: entryType || 'WORD',
+        defaultDifficulty: difficulty || 'EASY',
+        categoryId: categoryId || null,
+        categoryIds: categoryId ? [categoryId] : [],
+        categoryName: catName,
+        categoryNames: catName ? [catName] : [],
+        active: true,
+        version: 1,
+        contents,
+        clientCreatedAt: now,
+        clientUpdatedAt: now,
+      };
+      await db.putUserRecord('personalConcepts', userId, conceptId, localConcept);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_concept',
+        entityId: conceptId,
+        operation: 'upsert',
+        baseVersion: null,
+        payload: localConcept,
+      });
+      imported++;
     }
 
     await hydrateFromLocalDb();
     closeModal();
     showToast(`${formatFaNumber(imported)} واژه با موفقیت وارد کتابخانه شخصی شد.`, 'success');
     render();
+    syncManager.pushPendingOperations(userId)
+      .then(() => hydrateFromLocalDb())
+      .then(() => render())
+      .catch(() => {});
   },
 
   exportFullJsonBackup: async () => {
@@ -635,6 +672,7 @@ const actions = {
       learningRows,
       difficultyRows,
       sessionRows,
+      sessionItemRows,
       historyRows,
       achievementRows,
       settingRows,
@@ -644,6 +682,7 @@ const actions = {
       db.getUserRecords('learningStates', userId),
       db.getUserRecords('difficultyStates', userId),
       db.getUserRecords('reviewSessions', userId),
+      db.getUserRecords('reviewSessionItems', userId),
       db.getUserRecords('reviewHistory', userId),
       db.getUserRecords('achievements', userId),
       db.getUserRecords('settings', userId),
@@ -662,6 +701,7 @@ const actions = {
       learningStates: learningRows,
       difficultyStates: difficultyRows,
       reviewSessions: sessionRows,
+      reviewSessionItems: sessionItemRows,
       reviewHistory: historyRows,
       achievements: achievementRows,
       settings: settingRows,
@@ -693,8 +733,64 @@ const actions = {
 
       let restoredLearning = 0;
       let restoredHistory = 0;
+      let restoredPersonal = 0;
 
-      // Support both Web backup format and Android FullBackupData format
+      // 1. Personal Categories
+      const personalCats = Array.isArray(data.personalCategories) ? data.personalCategories : [];
+      const catNameMap = new Map();
+      for (const c of state.categories) {
+        if (c?.id && c?.name) catNameMap.set(c.id, c.name);
+      }
+      for (const cat of personalCats) {
+        if (!cat || !cat.id || !cat.name) continue;
+        const rec = {
+          id: cat.id,
+          name: String(cat.name).trim(),
+          scope: 'personal',
+          version: Number(cat.version || 1),
+        };
+        catNameMap.set(rec.id, rec.name);
+        await db.putUserRecord('personalCategories', userId, rec.id, rec);
+      }
+
+      // 2. Personal Concepts
+      const personalConceptList = Array.isArray(data.personalConcepts) ? data.personalConcepts : [];
+      for (const pc of personalConceptList) {
+        if (!pc || !pc.id) continue;
+        const catIds = Array.isArray(pc.categoryIds)
+          ? pc.categoryIds
+          : (pc.categoryId ? [pc.categoryId] : []);
+        const catNames = Array.isArray(pc.categoryNames) && pc.categoryNames.length > 0
+          ? pc.categoryNames
+          : catIds.map((cid) => catNameMap.get(cid)).filter(Boolean);
+        const primaryCatName = pc.categoryName || catNames[0] || null;
+        const rec = {
+          ...pc,
+          id: pc.id,
+          scope: 'personal',
+          entryType: pc.entryType || 'WORD',
+          defaultDifficulty: pc.defaultDifficulty || 'EASY',
+          categoryId: pc.categoryId || catIds[0] || null,
+          categoryIds: catIds,
+          categoryName: primaryCatName,
+          categoryNames: catNames,
+          active: pc.active !== undefined ? Boolean(pc.active) : true,
+          version: Number(pc.version || 1),
+          contents: Array.isArray(pc.contents) ? pc.contents : [],
+        };
+        await db.putUserRecord('personalConcepts', userId, rec.id, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'personal_concept',
+          entityId: rec.id,
+          operation: 'upsert',
+          baseVersion: null,
+          payload: rec,
+        });
+        restoredPersonal++;
+      }
+
+      // 3. Support both Web backup format and Android FullBackupData format for Learning States
       const learningList = Array.isArray(data.learningStates) ? data.learningStates : [];
       for (const ls of learningList) {
         if (!ls || !ls.conceptId || !ls.direction) continue;
@@ -776,6 +872,21 @@ const actions = {
         });
       }
 
+      const sessionItemList = Array.isArray(data.reviewSessionItems) ? data.reviewSessionItems : [];
+      for (const item of sessionItemList) {
+        if (!item || !item.sessionId || item.position === undefined) continue;
+        const itemId = item.id || `${item.sessionId}:${item.position}`;
+        const rec = { ...item, id: itemId };
+        await db.putUserRecord('reviewSessionItems', userId, `${item.sessionId}:${item.position}`, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'review_session_item',
+          entityId: itemId,
+          operation: 'upsert',
+          payload: rec,
+        });
+      }
+
       const historyList = Array.isArray(data.reviewHistory) ? data.reviewHistory : [];
       for (const h of historyList) {
         if (!h || !h.conceptId || !h.sessionId) continue;
@@ -805,7 +916,7 @@ const actions = {
           achievementId: aid,
           progress: Number(a.progress || 0),
           unlockedAt: a.unlockedAt || null,
-          version: 1,
+          version: Number(a.version || 1),
         };
         await db.putUserRecord('achievements', userId, aid, rec);
         await db.enqueueSyncOp(userId, {
@@ -817,10 +928,39 @@ const actions = {
         });
       }
 
+      // 4. Settings (supports both array of {key, value, version} and key-value object)
+      const existingSettings = await db.getUserRecords('settings', userId);
+      const existingSettingsMap = new Map(existingSettings.map((s) => [s.key, s]));
+      const rawSettings = Array.isArray(data.settings)
+        ? data.settings
+        : (data.settings && typeof data.settings === 'object'
+          ? Object.entries(data.settings).map(([key, value]) => ({ key, value }))
+          : []);
+      for (const s of rawSettings) {
+        if (!s || !s.key) continue;
+        const prev = existingSettingsMap.get(s.key);
+        const baseVer = prev?.version ?? null;
+        const rec = {
+          key: String(s.key),
+          value: s.value,
+          version: Number(prev?.version || s.version || 1),
+          clientUpdatedAt: Date.now(),
+        };
+        await db.putUserRecord('settings', userId, rec.key, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'user_setting',
+          entityId: rec.key,
+          operation: 'upsert',
+          baseVersion: baseVer,
+          payload: rec,
+        });
+      }
+
       await hydrateFromLocalDb();
       render();
       showToast(
-        `پشتیبان بازیابی شد (${formatFaNumber(restoredLearning)} وضعیت یادگیری و ${formatFaNumber(restoredHistory)} رکورد تاریخچه). در حال همگام‌سازی...`,
+        `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری و ${formatFaNumber(restoredHistory)} رکورد تاریخچه). در حال همگام‌سازی...`,
         'success'
       );
       actions.syncNow();
@@ -893,33 +1033,82 @@ const actions = {
   },
 
   savePersonalWord: async (publicId, payload) => {
+    if (!state.user?.id) return;
+    const userId = state.user.id;
     try {
-      const res = publicId
-        ? await api.updatePersonalConcept(publicId, payload)
-        : await api.createPersonalConcept(payload);
-      if (res?.concept && state.user?.id) {
-        await db.putUserRecord('personalConcepts', state.user.id, res.concept.id, { ...res.concept, scope: 'personal' });
-        await hydrateFromLocalDb();
-      }
+      const existing = publicId ? await db.getUserRecord('personalConcepts', userId, publicId) : null;
+      const conceptId = publicId || uuidV4();
+      const baseVer = existing?.version ?? null;
+      const catIds = Array.isArray(payload.categoryIds)
+        ? payload.categoryIds
+        : (payload.categoryId ? [payload.categoryId] : []);
+      const catNames = catIds
+        .map((cid) => state.categories.find((c) => c.id === cid)?.name)
+        .filter(Boolean);
+      const now = Date.now();
+      const localRecord = {
+        ...(existing || {}),
+        ...payload,
+        id: conceptId,
+        scope: 'personal',
+        categoryId: payload.categoryId || catIds[0] || null,
+        categoryIds: catIds,
+        categoryName: catNames[0] || null,
+        categoryNames: catNames,
+        active: payload.active !== undefined ? Boolean(payload.active) : true,
+        version: Number(existing?.version || 1),
+        clientCreatedAt: Number(existing?.clientCreatedAt || now),
+        clientUpdatedAt: now,
+      };
+
+      await db.putUserRecord('personalConcepts', userId, conceptId, localRecord);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_concept',
+        entityId: conceptId,
+        operation: 'upsert',
+        baseVersion: baseVer,
+        payload: localRecord,
+      });
+      await hydrateFromLocalDb();
       closeModal();
       showToast(publicId ? 'واژه شخصی ویرایش شد.' : 'واژه شخصی جدید ذخیره شد.', 'success');
       render();
+
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در ذخیره واژه شخصی', 'error');
     }
   },
 
   deletePersonalWord: async (concept) => {
+    if (!concept?.id || !state.user?.id) return;
     if (!window.confirm('این واژه شخصی حذف شود؟')) return;
+    const userId = state.user.id;
     try {
-      await api.deletePersonalConcept(concept.id);
-      if (state.user?.id) {
-        await db.deleteUserRecord('personalConcepts', state.user.id, concept.id);
-        await hydrateFromLocalDb();
-      }
+      const existing = await db.getUserRecord('personalConcepts', userId, concept.id);
+      const baseVer = existing?.version ?? concept.version ?? null;
+      await db.deleteUserRecord('personalConcepts', userId, concept.id);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_concept',
+        entityId: concept.id,
+        operation: 'delete',
+        baseVersion: baseVer,
+        payload: { id: concept.id, active: false },
+      });
+      await hydrateFromLocalDb();
       closeModal();
       showToast('واژه شخصی حذف شد.', 'success');
       render();
+
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در حذف واژه', 'error');
     }
@@ -960,15 +1149,43 @@ const actions = {
   },
 
   saveSettings: async (newSettings) => {
+    if (!state.user?.id) return;
+    const userId = state.user.id;
     try {
-      await api.putSettings(newSettings);
-      if (state.user?.id) {
-        const entries = Object.entries(newSettings).map(([key, value]) => ({ key, value, version: 1 }));
-        await db.putUserRecordsBatch('settings', state.user.id, entries, (x) => x.key);
-        await hydrateFromLocalDb();
+      const existingRows = await db.getUserRecords('settings', userId);
+      const existingMap = new Map(existingRows.map((r) => [r.key, r]));
+      const now = Date.now();
+      const entries = [];
+
+      for (const [key, value] of Object.entries(newSettings)) {
+        const prev = existingMap.get(key);
+        const baseVer = prev?.version ?? null;
+        const rec = {
+          key,
+          value,
+          version: Number(prev?.version || 1),
+          clientUpdatedAt: now,
+        };
+        entries.push(rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'user_setting',
+          entityId: key,
+          operation: 'upsert',
+          baseVersion: baseVer,
+          payload: rec,
+        });
       }
-      showToast('تنظیمات ذخیره و همگام‌سازی شد.', 'success');
+
+      await db.putUserRecordsBatch('settings', userId, entries, (x) => x.key);
+      await hydrateFromLocalDb();
+      showToast('تنظیمات ذخیره شد.', 'success');
       render();
+
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در ذخیره تنظیمات', 'error');
     }
@@ -1249,17 +1466,34 @@ window.addEventListener('keydown', (e) => {
 });
 
 const NAV_ITEMS = [
-  { id: 'home', label: 'خانه', icon: '🏠' },
-  { id: 'review-setup', label: 'مرور', icon: '⚡' },
-  { id: 'library', label: 'کتابخانه', icon: '📚' },
-  { id: 'progress', label: 'پیشرفت', icon: '📊' },
-  { id: 'settings', label: 'تنظیمات', icon: '⚙️' },
+  { id: 'home', label: 'خانه' },
+  { id: 'review-setup', label: 'مرور' },
+  { id: 'library', label: 'کتابخانه' },
+  { id: 'progress', label: 'پیشرفت' },
+  { id: 'settings', label: 'تنظیمات' },
 ];
 
-function getNavList() {
+const NAV_SVG_PATHS = {
+  home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
+  'review-setup': '<path d="M7 2v11h3v9l7-12h-4l4-8z"/>',
+  library: '<path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z"/>',
+  progress: '<path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/>',
+  settings: '<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>',
+  admin: '<path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>',
+};
+
+function createNavIcon(iconId) {
+  const wrapper = document.createElement('span');
+  wrapper.className = 'nav-svg-wrap';
+  wrapper.setAttribute('aria-hidden', 'true');
+  wrapper.innerHTML = `<svg class="nav-svg-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" focusable="false" aria-hidden="true">${NAV_SVG_PATHS[iconId] || NAV_SVG_PATHS.home}</svg>`;
+  return wrapper;
+}
+
+function getDesktopNavList() {
   const list = [...NAV_ITEMS];
   if (state.user?.role === 'admin') {
-    list.push({ id: 'admin', label: 'مدیریت', icon: '🛡️' });
+    list.push({ id: 'admin', label: 'مدیریت' });
   }
   return list;
 }
@@ -1282,15 +1516,25 @@ function render() {
   clear(appRoot);
   const ctx = { state, actions };
 
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.dataset.route = state.route;
+  }
+
   if (!api.isAuthenticated() || !state.user) {
     appRoot.appendChild(renderLoginView(ctx));
     return;
   }
 
-  const navList = getNavList();
+  const desktopNavList = getDesktopNavList();
+  const mobileNavList = NAV_ITEMS; // Strictly 5 primary tabs on mobile bottom-nav (MOB-13)
   const activeNavId = state.route === 'study' || state.route === 'session-summary' ? 'review-setup' : state.route;
+  const isMobileViewport = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
 
-  const sidebar = el('aside', { className: 'sidebar', 'aria-label': 'ناوبری اصلی' },
+  const sidebar = el('aside', {
+    className: 'sidebar',
+    'aria-label': 'ناوبری اصلی',
+    'aria-hidden': isMobileViewport ? 'true' : 'false',
+  },
     el('div', { className: 'sidebar-brand' },
       el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, 'Y'),
       el('div', {},
@@ -1298,12 +1542,12 @@ function render() {
         el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'نسخه وب چندکاربره')
       )
     ),
-    ...navList.map((item) =>
+    ...desktopNavList.map((item) =>
       el('button', {
         type: 'button',
         className: `nav-item ${activeNavId === item.id ? 'active' : ''}`,
         onClick: () => actions.navigate(item.id),
-      }, el('span', {}, item.icon), el('span', {}, item.label))
+      }, createNavIcon(item.id), el('span', {}, item.label))
     ),
     el('div', { className: 'sidebar-footer' },
       el('div', { style: { fontWeight: 700, color: 'var(--text)' } }, state.user.displayName || state.user.username),
@@ -1329,6 +1573,13 @@ function render() {
   const topbar = el('header', { className: 'topbar' },
     el('h1', { className: 'topbar-title' }, getRouteTitle(state.route)),
     el('div', { className: 'topbar-actions' },
+      state.user?.role === 'admin'
+        ? el('button', {
+            type: 'button',
+            className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm mobile-only`,
+            onClick: () => actions.navigate('admin'),
+          }, 'پنل مدیریت')
+        : null,
       state.user?.role === 'admin' && state.adminDrafts.length > 0
         ? el('button', {
             type: 'button',
@@ -1345,20 +1596,26 @@ function render() {
     )
   );
 
-  const bottomNav = el('nav', { className: 'bottom-nav', 'aria-label': 'ناوبری موبایل' },
-    ...navList.map((item) =>
+  const bottomNav = el('nav', {
+    className: 'bottom-nav',
+    'aria-label': 'ناوبری موبایل',
+    'aria-hidden': isMobileViewport ? 'false' : 'true',
+  },
+    ...mobileNavList.map((item) =>
       el('button', {
         type: 'button',
         className: `bottom-nav-btn ${activeNavId === item.id ? 'active' : ''}`,
         onClick: () => actions.navigate(item.id),
       },
-        el('span', { className: 'bottom-nav-icon', 'aria-hidden': 'true' }, item.icon),
+        el('span', { className: 'bottom-nav-pill' },
+          el('span', { className: 'bottom-nav-icon', 'aria-hidden': 'true' }, createNavIcon(item.id))
+        ),
         el('span', {}, item.label)
       )
     )
   );
 
-  const layout = el('div', { className: 'layout' },
+  const layout = el('div', { className: `layout ${state.route === 'study' ? 'is-study-route' : ''}`.trim() },
     sidebar,
     el('div', { className: 'main-area' },
       topbar,

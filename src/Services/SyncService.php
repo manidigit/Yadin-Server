@@ -126,6 +126,10 @@ final class SyncService
         $now = gmdate('Y-m-d H:i:s');
         $results = [];
 
+        $preSeqStmt = $this->pdo->prepare('SELECT COALESCE(MAX(seq), 0) FROM sync_change_log WHERE user_id = :uid');
+        $preSeqStmt->execute(['uid' => $userId]);
+        $prePushSeq = (int) ($preSeqStmt->fetchColumn() ?: 0);
+
         foreach ($operations as $idx => $rawOp) {
             if (!is_array($rawOp)) {
                 $results[] = [
@@ -222,17 +226,10 @@ final class SyncService
                 continue;
             }
 
-            // Personal concept delegates to PersonalVocabularyService which manages its own transaction
-            if ($entityType === 'personal_concept') {
-                $res = $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload);
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, (string) $res['status'], $res, $now);
-                $results[] = $res;
-                continue;
-            }
-
             $this->pdo->beginTransaction();
             try {
                 $res = match ($entityType) {
+                    'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
                     'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
@@ -288,6 +285,7 @@ final class SyncService
 
         return [
             'results' => $results,
+            'prePushCursor' => (string) $prePushSeq,
             'latestCursor' => (string) $latestSeq,
             'serverTime' => gmdate(DATE_ATOM),
         ];
@@ -328,13 +326,18 @@ final class SyncService
             if ($existing === false) {
                 return $this->applied($idx, $opId, 'learning_state', $pubId, 0);
             }
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatLearningState($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare(
-                'UPDATE user_learning_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
-            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $newVersion = $expectedVer + 1;
+            $delStmt = $this->pdo->prepare(
+                'UPDATE user_learning_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $delStmt->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId, 'expected_ver' => $expectedVer]);
+            if ($delStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+            }
             $this->appendChangeLog($userId, 'learning_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'learning_state', (string) $existing['public_id'], $newVersion);
         }
@@ -357,12 +360,13 @@ final class SyncService
         $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
 
         if ($existing !== false) {
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatLearningState($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
+            $newVersion = $expectedVer + 1;
             $effectivePubId = (string) $existing['public_id'];
-            $this->pdo->prepare(
+            $updStmt = $this->pdo->prepare(
                 'UPDATE user_learning_states
                  SET stage = :stage,
                      next_review_day = :next_day,
@@ -379,8 +383,9 @@ final class SyncService
                      client_updated_at = :cuat,
                      deleted_at = NULL,
                      updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+                 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $updStmt->execute([
                 'stage' => $stage,
                 'next_day' => $nextReviewDay,
                 'last_day' => $lastReviewedDay,
@@ -397,11 +402,13 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
+                'expected_ver' => $expectedVer,
             ]);
-        } else {
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'learning_state', $pubId, 0, null);
+            if ($updStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'learning_state', $effectivePubId, $expectedVer, $this->formatLearningState($existing));
             }
+        } else {
+            // AUD-16: When record does not exist yet on server, accept the insert even if client had incremented local version offline or after backup restore
             $newVersion = 1;
             $effectivePubId = $pubId;
             $this->pdo->prepare(
@@ -498,13 +505,18 @@ final class SyncService
             if ($existing === false) {
                 return $this->applied($idx, $opId, 'difficulty_state', $pubId, 0);
             }
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatDifficultyState($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare(
-                'UPDATE user_difficulty_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
-            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $newVersion = $expectedVer + 1;
+            $delStmt = $this->pdo->prepare(
+                'UPDATE user_difficulty_states SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $delStmt->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId, 'expected_ver' => $expectedVer]);
+            if ($delStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
+            }
             $this->appendChangeLog($userId, 'difficulty_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $newVersion);
         }
@@ -517,15 +529,16 @@ final class SyncService
         $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
 
         if ($existing !== false) {
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], (int) $existing['version'], $this->formatDifficultyState($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
+            $newVersion = $expectedVer + 1;
             $effectivePubId = (string) $existing['public_id'];
             // Preserve has_reached_very_hard monotonically once reached
             $effectiveReached = ($hasReachedVeryHard === 1 || ((int) $existing['has_reached_very_hard']) === 1) ? 1 : 0;
 
-            $this->pdo->prepare(
+            $updStmt = $this->pdo->prepare(
                 'UPDATE user_difficulty_states
                  SET current_difficulty = :diff,
                      consecutive_correct = :cc,
@@ -535,8 +548,9 @@ final class SyncService
                      client_updated_at = :cuat,
                      deleted_at = NULL,
                      updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+                 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $updStmt->execute([
                 'diff' => $currentDifficulty,
                 'cc' => $consecutiveCorrect,
                 'cw' => $consecutiveWrong,
@@ -546,12 +560,14 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
+                'expected_ver' => $expectedVer,
             ]);
+            if ($updStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'difficulty_state', $effectivePubId, $expectedVer, $this->formatDifficultyState($existing));
+            }
             $hasReachedVeryHard = $effectiveReached;
         } else {
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'difficulty_state', $pubId, 0, null);
-            }
+            // AUD-16: Accept insert when record does not exist yet on server
             $newVersion = 1;
             $effectivePubId = $pubId;
             $this->pdo->prepare(
@@ -618,13 +634,18 @@ final class SyncService
             if ($existing === false) {
                 return $this->applied($idx, $opId, 'review_session', $pubId, 0);
             }
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'review_session', $pubId, (int) $existing['version'], $this->formatReviewSession($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare(
-                'UPDATE user_review_sessions SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid'
-            )->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId]);
+            $newVersion = $expectedVer + 1;
+            $delStmt = $this->pdo->prepare(
+                'UPDATE user_review_sessions SET deleted_at = :now, version = :ver, updated_at = :now2 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $delStmt->execute(['now' => $now, 'ver' => $newVersion, 'now2' => $now, 'id' => (int) $existing['id'], 'uid' => $userId, 'expected_ver' => $expectedVer]);
+            if ($delStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
+            }
             $this->appendChangeLog($userId, 'review_session', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'review_session', $pubId, $newVersion);
         }
@@ -642,17 +663,36 @@ final class SyncService
         $totalItems = isset($payload['totalItems']) ? max(0, (int) $payload['totalItems']) : 0;
 
         if ($existing !== false) {
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'review_session', $pubId, (int) $existing['version'], $this->formatReviewSession($existing));
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare(
+            // AUD-23: Skip redundant version bump and change_log bloat if session fields are identical
+            $existingEnded = $existing['ended_at'] !== null ? (int) $existing['ended_at'] : null;
+            if (
+                $existing['deleted_at'] === null
+                && (int) $existing['started_at'] === $startedAt
+                && $existingEnded === $endedAt
+                && (string) $existing['review_type'] === $reviewType
+                && (string) $existing['mode'] === $mode
+                && (string) $existing['direction'] === $direction
+                && ($existing['quiz_level'] !== null ? (string) $existing['quiz_level'] : null) === $quizLevel
+                && (string) $existing['status'] === $status
+                && (int) $existing['current_position'] === $currentPosition
+                && (int) $existing['total_items'] === $totalItems
+            ) {
+                return $this->applied($idx, $opId, 'review_session', $pubId, $expectedVer);
+            }
+
+            $newVersion = $expectedVer + 1;
+            $updStmt = $this->pdo->prepare(
                 'UPDATE user_review_sessions
                  SET started_at = :sat, ended_at = :eat, review_type = :rtype, mode = :mode, direction = :dir,
                      quiz_level = :qlevel, status = :status, current_position = :pos, total_items = :total,
                      version = :ver, deleted_at = NULL, updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+                 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $updStmt->execute([
                 'sat' => $startedAt,
                 'eat' => $endedAt,
                 'rtype' => $reviewType,
@@ -666,11 +706,12 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
+                'expected_ver' => $expectedVer,
             ]);
-        } else {
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'review_session', $pubId, 0, null);
+            if ($updStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
             }
+        } else {
             $newVersion = 1;
             $this->pdo->prepare(
                 'INSERT INTO user_review_sessions
@@ -752,23 +793,33 @@ final class SyncService
         $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($existing !== false) {
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'review_session_item', $pubId, (int) $existing['version'], [
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'review_session_item', $pubId, $expectedVer, [
                     'id' => (string) $existing['public_id'],
                     'sessionId' => (string) $existing['session_public_id'],
                     'conceptId' => (string) $existing['concept_public_id'],
                     'position' => (int) $existing['position'],
                     'direction' => (string) $existing['direction'],
                     'state' => (string) $existing['state'],
-                    'version' => (int) $existing['version'],
+                    'version' => $expectedVer,
                 ]);
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare(
+            // AUD-23: Skip redundant version bump and change_log bloat if item fields are identical
+            if (
+                (int) $existing['position'] === $position
+                && (string) $existing['direction'] === $direction
+                && (string) $existing['state'] === $state
+            ) {
+                return $this->applied($idx, $opId, 'review_session_item', $pubId, $expectedVer);
+            }
+            $newVersion = $expectedVer + 1;
+            $updStmt = $this->pdo->prepare(
                 'UPDATE user_review_session_items
                  SET position = :pos, direction = :dir, state = :state, version = :ver, updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+                 WHERE id = :id AND user_id = :uid AND version = :expected_ver'
+            );
+            $updStmt->execute([
                 'pos' => $position,
                 'dir' => $direction,
                 'state' => $state,
@@ -776,11 +827,20 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
+                'expected_ver' => $expectedVer,
             ]);
-        } else {
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'review_session_item', $pubId, 0, null);
+            if ($updStmt->rowCount() === 0) {
+                return $this->conflict($idx, $opId, 'review_session_item', $pubId, $expectedVer, [
+                    'id' => (string) $existing['public_id'],
+                    'sessionId' => (string) $existing['session_public_id'],
+                    'conceptId' => (string) $existing['concept_public_id'],
+                    'position' => (int) $existing['position'],
+                    'direction' => (string) $existing['direction'],
+                    'state' => (string) $existing['state'],
+                    'version' => $expectedVer,
+                ]);
             }
+        } else {
             $newVersion = 1;
             $this->pdo->prepare(
                 'INSERT INTO user_review_session_items
@@ -1031,7 +1091,11 @@ final class SyncService
             } else {
                 $mergedUnlocked = $existingUnlocked ?? $incomingUnlockedAt;
             }
-            $newVersion = ((int) $existing['version']) + 1;
+            $currentVersion = (int) $existing['version'];
+            if ($mergedProgress === (int) $existing['progress'] && $mergedUnlocked === $existingUnlocked) {
+                return $this->applied($idx, $opId, 'achievement', $achId, $currentVersion);
+            }
+            $newVersion = $currentVersion + 1;
 
             $this->pdo->prepare(
                 'UPDATE user_achievements SET progress = :prog, unlocked_at = :uat, version = :ver, updated_at = :now
@@ -1101,16 +1165,20 @@ final class SyncService
             if ($existing === false) {
                 return $this->applied($idx, $opId, 'user_setting', $key, 0);
             }
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'user_setting', $key, (int) $existing['version'], [
+            $currentVersion = (int) $existing['version'];
+            if ($baseVersion !== null && $currentVersion !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'user_setting', $key, $currentVersion, [
                     'key' => $key,
                     'value' => json_decode((string) $existing['value_json'], true),
-                    'version' => (int) $existing['version'],
+                    'version' => $currentVersion,
                 ]);
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare('DELETE FROM user_settings WHERE user_id = :uid AND setting_key = :k')
-                ->execute(['uid' => $userId, 'k' => $key]);
+            $newVersion = $currentVersion + 1;
+            $delStmt = $this->pdo->prepare('DELETE FROM user_settings WHERE user_id = :uid AND setting_key = :k AND version = :expected_ver');
+            $delStmt->execute(['uid' => $userId, 'k' => $key, 'expected_ver' => $currentVersion]);
+            if ($delStmt->rowCount() === 0) {
+                throw new ApiException('CONFLICT', 'Concurrent setting modification detected.', 409);
+            }
             $this->appendChangeLog($userId, 'user_setting', $key, 'delete', ['key' => $key, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'user_setting', $key, $newVersion);
         }
@@ -1124,20 +1192,34 @@ final class SyncService
         }
 
         if ($existing !== false) {
-            if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
-                return $this->conflict($idx, $opId, 'user_setting', $key, (int) $existing['version'], [
+            $currentVersion = (int) $existing['version'];
+            if ($baseVersion !== null && $currentVersion !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'user_setting', $key, $currentVersion, [
                     'key' => $key,
                     'value' => json_decode((string) $existing['value_json'], true),
-                    'version' => (int) $existing['version'],
+                    'version' => $currentVersion,
                 ]);
             }
-            $newVersion = ((int) $existing['version']) + 1;
-            $this->pdo->prepare('UPDATE user_settings SET value_json = :val, version = :ver, updated_at = :now WHERE user_id = :uid AND setting_key = :k')
-                ->execute(['val' => $encoded, 'ver' => $newVersion, 'now' => $now, 'uid' => $userId, 'k' => $key]);
-        } else {
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'user_setting', $key, 0, null);
+            if ((string) $existing['value_json'] === $encoded) {
+                return $this->applied($idx, $opId, 'user_setting', $key, $currentVersion);
             }
+            $newVersion = $currentVersion + 1;
+            $updStmt = $this->pdo->prepare(
+                'UPDATE user_settings SET value_json = :val, version = :ver, updated_at = :now
+                 WHERE user_id = :uid AND setting_key = :k AND version = :expected_ver'
+            );
+            $updStmt->execute([
+                'val' => $encoded,
+                'ver' => $newVersion,
+                'now' => $now,
+                'uid' => $userId,
+                'k' => $key,
+                'expected_ver' => $currentVersion,
+            ]);
+            if ($updStmt->rowCount() === 0) {
+                throw new ApiException('CONFLICT', 'Concurrent setting modification detected.', 409);
+            }
+        } else {
             $newVersion = 1;
             $this->pdo->prepare('INSERT INTO user_settings (user_id, setting_key, value_json, version, updated_at) VALUES (:uid, :k, :val, 1, :now)')
                 ->execute(['uid' => $userId, 'k' => $key, 'val' => $encoded, 'now' => $now]);
@@ -1185,15 +1267,12 @@ final class SyncService
                 if ($baseVersion !== null && (int) $existing['version'] !== $baseVersion) {
                     return $this->conflict($idx, $opId, 'personal_concept', $pubId, (int) $existing['version'], $this->personalVocabularyService->getOwned($userId, $pubId));
                 }
-                $updated = $this->personalVocabularyService->update($userId, $pubId, $payload);
+                $updated = $this->personalVocabularyService->update($userId, $pubId, $payload, true);
                 return $this->applied($idx, $opId, 'personal_concept', $pubId, (int) $updated['version']);
             }
 
-            if ($baseVersion !== null && $baseVersion > 0) {
-                return $this->conflict($idx, $opId, 'personal_concept', $pubId, 0, null);
-            }
             $payload['id'] = $pubId;
-            $created = $this->personalVocabularyService->create($userId, $payload);
+            $created = $this->personalVocabularyService->create($userId, $payload, true);
             return $this->applied($idx, $opId, 'personal_concept', $pubId, (int) $created['version']);
         } catch (ApiException $e) {
             return $this->rejected($idx, $opId, 'personal_concept', $entityId, $e->errorCode, $e->getMessage());

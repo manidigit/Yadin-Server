@@ -195,7 +195,8 @@ final class Request
             throw new ApiException('MALFORMED_JSON', 'Request body is not valid JSON.', 400);
         }
 
-        if (!is_array($decoded) || array_is_list($decoded)) {
+        $trimmedBody = trim($this->body);
+        if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded)) || !str_starts_with($trimmedBody, '{')) {
             throw new ApiException('VALIDATION_ERROR', 'Request body must be a JSON object.', 400);
         }
 

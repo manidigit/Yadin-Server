@@ -5,7 +5,7 @@
  */
 
 const DB_NAME = 'yadin_web_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const USER_SCOPED_STORES = [
   'personalCategories',
@@ -13,6 +13,7 @@ const USER_SCOPED_STORES = [
   'learningStates',
   'difficultyStates',
   'reviewSessions',
+  'reviewSessionItems',
   'reviewHistory',
   'achievements',
   'settings',
@@ -131,6 +132,15 @@ export class YadinLocalDb {
   }
 
   // ---- Generic User-Scoped Helpers ----
+  async getUserRecord(storeName, userId, recordKey) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(storeName, 'readonly').objectStore(storeName).get(`${userId}:${recordKey}`);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
   async getUserRecords(storeName, userId) {
     const db = await this.open();
     return new Promise((resolve, reject) => {
@@ -177,10 +187,61 @@ export class YadinLocalDb {
 
   // ---- Pending Sync Operations ----
   async enqueueSyncOp(userId, op) {
-    return this.putUserRecord('pendingOps', userId, op.operationId, {
+    if (op.entityType === 'review_history') {
+      return this.putUserRecord('pendingOps', userId, op.operationId, {
+        ...op,
+        queuedAt: Date.now(),
+      });
+    }
+
+    const existingOps = await this.getUserRecords('pendingOps', userId);
+    const matchesSameEntity = (item) => {
+      if (item.entityType !== op.entityType) return false;
+      if (item.entityId === op.entityId) return true;
+      if (
+        (op.entityType === 'learning_state' || op.entityType === 'difficulty_state') &&
+        op.payload?.conceptId &&
+        op.payload?.direction &&
+        item.payload?.conceptId === op.payload.conceptId &&
+        item.payload?.direction === op.payload.direction
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    const duplicates = existingOps.filter(matchesSameEntity);
+    let preservedBaseVersion = op.baseVersion ?? null;
+    let preservedQueuedAt = Date.now();
+
+    if (duplicates.length > 0) {
+      duplicates.sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+      const earliest = duplicates[0];
+      if (earliest.baseVersion !== undefined) {
+        preservedBaseVersion = earliest.baseVersion;
+      }
+      if (earliest.queuedAt) {
+        preservedQueuedAt = earliest.queuedAt;
+      }
+    }
+
+    const record = {
       ...op,
-      queuedAt: Date.now(),
+      baseVersion: preservedBaseVersion,
+      queuedAt: preservedQueuedAt,
+      userId,
+      scopedKey: `${userId}:${op.operationId}`,
+    };
+
+    await this._tx(['pendingOps'], 'readwrite', (tx) => {
+      const store = tx.objectStore('pendingOps');
+      for (const old of duplicates) {
+        store.delete(old.scopedKey);
+      }
+      store.put(record);
     });
+
+    return record;
   }
 
   async getPendingSyncOps(userId) {

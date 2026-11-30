@@ -332,7 +332,7 @@ final class AdminVocabularyDraftService
         $this->ensureSchemaReady();
 
         $rows = $this->pdo->query(
-            'SELECT id, concept_public_id, operation, payload_json FROM admin_vocabulary_drafts ORDER BY id ASC'
+            'SELECT id, concept_public_id, operation, payload_json, updated_at FROM admin_vocabulary_drafts ORDER BY id ASC'
         )->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         if ($rows === []) {
@@ -341,10 +341,14 @@ final class AdminVocabularyDraftService
 
         $upserts = [];
         $deletes = [];
-        $draftIds = [];
+        /** @var list<array{id: int, updated_at: string}> $draftSnapshots */
+        $draftSnapshots = [];
 
         foreach ($rows as $row) {
-            $draftIds[] = (int) $row['id'];
+            $draftSnapshots[] = [
+                'id' => (int) $row['id'],
+                'updated_at' => (string) ($row['updated_at'] ?? ''),
+            ];
             $op = (string) $row['operation'];
             if ($op === 'delete') {
                 $deletes[] = (string) $row['concept_public_id'];
@@ -381,11 +385,17 @@ final class AdminVocabularyDraftService
             2000
         );
 
-        // Delete strictly the published draft IDs so any concurrently added draft survives safely
-        if ($draftIds !== []) {
-            $placeholders = implode(',', array_fill(0, count($draftIds), '?'));
-            $delStmt = $this->pdo->prepare("DELETE FROM admin_vocabulary_drafts WHERE id IN ({$placeholders})");
-            $delStmt->execute($draftIds);
+        // Delete strictly the published draft snapshots (matching id AND updated_at) so any concurrently edited draft survives safely
+        if ($draftSnapshots !== []) {
+            $delStmt = $this->pdo->prepare(
+                'DELETE FROM admin_vocabulary_drafts WHERE id = :id AND updated_at = :updated_at'
+            );
+            foreach ($draftSnapshots as $snap) {
+                $delStmt->execute([
+                    'id' => $snap['id'],
+                    'updated_at' => $snap['updated_at'],
+                ]);
+            }
         }
 
         $result['remainingDrafts'] = $this->countDrafts();
