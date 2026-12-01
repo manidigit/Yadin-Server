@@ -80,6 +80,11 @@ export function renderAdminView(ctx) {
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.openPromotePersonalToGlobalModal(),
+        }, 'انتقال کتابخانه شخصی به صف'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
           disabled: state.adminDraftsBusy,
           onClick: () => actions.loadAdminDrafts(true),
         }, state.adminDraftsBusy ? 'در حال دریافت...' : 'بروزرسانی صف')

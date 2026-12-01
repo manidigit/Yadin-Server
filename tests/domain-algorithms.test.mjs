@@ -32,6 +32,14 @@ import {
   splitOutsideParens,
 } from '../web/js/domain/vocabularyParser.js';
 
+import {
+  analyzeSpanishHeadword,
+  buildAuditExecutionPlan,
+  cleanAndExtractWord,
+  isFalseSpanishGenderPair,
+  scanVocabularyForAudit,
+} from '../web/js/domain/vocabularyAudit.js';
+
 // =============================================================================
 // 1. ClockAndDayMath
 // =============================================================================
@@ -646,5 +654,159 @@ palabra sin traducción
   assert.equal(classifyEntry('asimilado de moto'), 'PHRASE');
   assert.equal(classifyEntry('¿Cómo estás?'), 'SENTENCE');
 });
+
+// =============================================================================
+// 10. VocabularyAudit (Android VocabularyAuditService.kt parity)
+// =============================================================================
+test('VocabularyAudit: cleanAndExtractWord handles numbering, quotes, Spanish punctuation, attached pairs, POS tags, and mixed scripts', () => {
+  const c1 = cleanAndExtractWord('1. "casa : خانه، منزل"');
+  assert.equal(c1.cleanSourceText, 'casa');
+  assert.deepEqual(c1.extractedTranslations, ['خانه', 'منزل']);
+
+  const c2 = cleanAndExtractWord('el libro (کتاب)');
+  assert.equal(c2.cleanSourceText, 'el libro');
+  assert.deepEqual(c2.extractedTranslations, ['کتاب']);
+
+  const c3 = cleanAndExtractWord('caminar (v.)');
+  assert.equal(c3.cleanSourceText, 'caminar');
+  assert.ok(c3.extractedNotes.some((n) => n.includes('v.')));
+
+  const c4 = cleanAndExtractWord('¿Cómo estás;¿');
+  assert.equal(c4.cleanSourceText, '¿Cómo estás?');
+
+  const c5 = cleanAndExtractWord('?Todo bien?');
+  assert.equal(c5.cleanSourceText, '¿Todo bien?');
+
+  const c6 = cleanAndExtractWord('• el perro سگ');
+  assert.equal(c6.cleanSourceText, 'el perro');
+  assert.deepEqual(c6.extractedTranslations, ['سگ']);
+});
+
+test('VocabularyAudit: smart grouping merges definite articles, singular/plural, and gender pairs while protecting minimal pairs and false gender pairs', () => {
+  const mkConcept = (id, es, faList, note = null, catIds = []) => ({
+    id,
+    scope: 'personal',
+    entryType: 'WORD',
+    defaultDifficulty: 'MEDIUM',
+    active: true,
+    categoryId: catIds[0] || null,
+    categoryIds: catIds,
+    contents: [
+      { languageCode: 'es', contentType: 'term', text: es, translationIndex: 0 },
+      ...faList.map((t, idx) => ({
+        languageCode: 'fa',
+        contentType: 'translation',
+        text: t,
+        note: idx === 0 ? note : null,
+        translationIndex: idx,
+      })),
+    ],
+  });
+
+  const concepts = [
+    // Definite article duplicate: keep El trampolín + pick primary with highest Leitner stage
+    mkConcept('c-art-1', 'Trampolín', ['تخته پرش'], null, ['cat-a']),
+    mkConcept('c-art-2', 'El trampolín', ['سکوی پرش'], 'ورزش', ['cat-b']),
+
+    // Diacritical minimal pair MUST NOT merge (si vs sí)
+    mkConcept('c-min-1', 'si', ['اگر']),
+    mkConcept('c-min-2', 'sí', ['بله']),
+
+    // Singular + plural merge -> keeps Testigo and appends plural to note
+    mkConcept('c-sg', 'Testigo', ['شاهد']),
+    mkConcept('c-pl', 'Testigos', ['شاهدان']),
+
+    // Masculine + feminine merge -> Rojo / Roja
+    mkConcept('c-m', 'Rojo', ['قرمز']),
+    mkConcept('c-f', 'Roja', ['قرمز']),
+
+    // False Spanish gender pair MUST NOT merge (el caso vs la casa)
+    mkConcept('c-fg-1', 'el caso', ['مورد']),
+    mkConcept('c-fg-2', 'la casa', ['خانه']),
+
+    // Single item needing Persian ZWNJ & punctuation cleaning
+    mkConcept('c-clean', '?Como estas?', ['مي روم به كتاب ها']),
+
+    // Missing Persian translation -> Manual Review Queue
+    mkConcept('c-empty', 'el umbral', []),
+  ];
+
+  const learningMap = new Map([
+    ['c-art-1:NORMAL', { conceptId: 'c-art-1', direction: 'NORMAL', stage: 'MONTHLY' }],
+    ['c-art-2:NORMAL', { conceptId: 'c-art-2', direction: 'NORMAL', stage: 'DAILY' }],
+  ]);
+
+  const report = scanVocabularyForAudit(concepts, { learningMap });
+  assert.equal(report.totalScanned, concepts.length);
+
+  // 1. Definite article group
+  const artGroup = report.mergedGroups.find((g) =>
+    g.primary.concept.id === 'c-art-1' || g.duplicates.some((d) => d.concept.id === 'c-art-1')
+  );
+  assert.ok(artGroup, 'Expected El trampolín + Trampolín to merge');
+  assert.equal(artGroup.primary.concept.id, 'c-art-1', 'Primary should be the one with higher Leitner stage (MONTHLY)');
+  assert.equal(artGroup.preferredSourceText, 'El trampolín');
+  assert.ok(artGroup.mergedTranslations.includes('تخته پرش'));
+  assert.ok(artGroup.mergedTranslations.includes('سکوی پرش'));
+  assert.deepEqual(artGroup.mergedCategoryIds.sort(), ['cat-a', 'cat-b']);
+
+  // 2. Diacritical minimal pair si / sí must NOT merge
+  const siMerged = report.mergedGroups.some((g) =>
+    g.primary.concept.id === 'c-min-1' || g.primary.concept.id === 'c-min-2'
+  );
+  assert.equal(siMerged, false, 'si and sí must not be merged');
+
+  // 3. Singular + plural group
+  const sgPlGroup = report.mergedGroups.find((g) =>
+    g.primary.concept.id === 'c-sg' || g.duplicates.some((d) => d.concept.id === 'c-sg')
+  );
+  assert.ok(sgPlGroup, 'Expected Testigo + Testigos to merge');
+  assert.equal(sgPlGroup.preferredSourceText, 'Testigo');
+  assert.match(sgPlGroup.mergedNote || '', /حالت جمع: Testigos/);
+
+  // 4. Masculine + feminine group
+  const genderGroup = report.mergedGroups.find((g) =>
+    g.primary.concept.id === 'c-m' || g.primary.concept.id === 'c-f'
+  );
+  assert.ok(genderGroup, 'Expected Rojo + Roja to merge');
+  assert.match(genderGroup.preferredSourceText, /^Rojo\s*\/\s*Roja$/i);
+
+  // 5. False gender pair el caso / la casa must NOT merge
+  assert.equal(isFalseSpanishGenderPair('caso', 'casa'), true);
+  const falseGenderMerged = report.mergedGroups.some((g) =>
+    g.primary.concept.id === 'c-fg-1' || g.primary.concept.id === 'c-fg-2'
+  );
+  assert.equal(falseGenderMerged, false, 'el caso and la casa must not merge');
+
+  // 6. Single-item cleanup
+  const cleanedSingle = report.cleanedSingles.find((c) => c.concept.id === 'c-clean');
+  assert.ok(cleanedSingle, 'Expected c-clean to be in cleanedSingles');
+  assert.equal(cleanedSingle.cleanSourceText, '¿Como estas?');
+  assert.deepEqual(cleanedSingle.cleanedTranslations, ['می‌روم به کتاب‌ها']);
+
+  // 7. Manual review item for missing translation + buildAuditExecutionPlan
+  const emptyReview = report.reviewItems.find((r) => r.conceptId === 'c-empty');
+  assert.ok(emptyReview, 'Expected c-empty in manual reviewItems');
+  assert.equal(emptyReview.kind, 'MANUAL_CLEAN');
+
+  // Resolve manual item via EDITED and test execution plan
+  const resolved = report.reviewItems.map((r) =>
+    r.conceptId === 'c-empty'
+      ? { ...r, suggestedTranslation: 'آستانه', userDecision: 'EDITED' }
+      : { ...r, userDecision: 'KEEP_ORIGINAL_DISMISS' }
+  );
+  const plan = buildAuditExecutionPlan(report, resolved);
+  assert.ok(plan.updates.some((u) => u.conceptId === 'c-empty' && u.payload.contents.some((ct) => ct.text === 'آستانه')));
+  assert.ok(plan.updates.some((u) => u.conceptId === 'c-art-1'));
+  assert.ok(plan.deletes.some((d) => d.conceptId === 'c-art-2'));
+  assert.ok(plan.updates.some((u) => u.conceptId === 'c-clean'));
+
+  // Helper check: analyzeSpanishHeadword
+  const analysis = analyzeSpanishHeadword('El árbol');
+  assert.equal(analysis.isDefiniteArticle, true);
+  assert.equal(analysis.dedupeKey, 'árbol');
+  assert.equal(analysis.accentInsensitiveKey, 'arbol');
+});
+
 
 
