@@ -2171,7 +2171,13 @@ const ENTRY_TYPE_LABELS = {
   STRUCTURE: 'ساختار (STRUCTURE)',
 };
 
-const DUPLICATE_POLICY_LABELS = {
+const DUPLICATE_POLICY_LABELS_GLOBAL = {
+  MERGE: 'ادغام معانی جدید با واژه موجود در بانک عمومی / صف انتظار (پیش‌فرض)',
+  SKIP: 'رد کردن واژگان موجود در بانک عمومی یا صف انتظار',
+  SEPARATE: 'ثبت به‌عنوان مدخل عمومی جداگانه در صف انتظار',
+};
+
+const DUPLICATE_POLICY_LABELS_PERSONAL = {
   MERGE: 'ادغام معانی جدید با واژه شخصی موجود (پیش‌فرض)',
   SKIP: 'رد کردن واژگان موجود در کتابخانه',
   SEPARATE: 'ثبت به‌عنوان مدخل جداگانه',
@@ -2179,16 +2185,21 @@ const DUPLICATE_POLICY_LABELS = {
 
 /**
  * Batch Import Modal (Android VocabularyParser parity):
- * Supports multi-line blocks (Spanish line + Persian meaning lines), all inline delimiters
- * (-, –, —, :, =, ->, →, Tab, CSV/TSV), numbering/bullets, metadata/notes, parenthesis-safe
- * translation splitting, auto entryType classification, live preview, and duplicate policies.
+ * - For Admin users: defaults to staging entries into the server-side Pending Global Release Queue
+ *   (`admin_vocabulary_drafts`) with an optional toggle to Personal Library.
+ * - For non-admin users: saves entries to Personal Library.
  */
-export function buildBatchImportModal(ctx) {
+export function buildBatchImportModal(ctx, options = {}) {
   const { state, actions } = ctx;
+  const isAdmin = state.user?.role === 'admin';
+  const initialTarget = isAdmin
+    ? (options?.defaultTarget === 'PERSONAL' ? 'PERSONAL' : 'GLOBAL_QUEUE')
+    : 'PERSONAL';
 
-  // Build quick lookup maps for existing concepts (personal vs global) for preview badges
+  // Build quick lookup maps for existing concepts (personal vs global vs staged drafts)
   const personalKeys = new Set();
   const globalKeys = new Set();
+  const stagedKeys = new Set();
   for (const c of state.allConcepts) {
     if (c?.active === false) continue;
     const { primaryEs } = extractConceptTexts(c);
@@ -2197,6 +2208,26 @@ export function buildBatchImportModal(ctx) {
     if (c.scope === 'personal') personalKeys.add(key);
     else globalKeys.add(key);
   }
+  if (isAdmin && Array.isArray(state.adminDrafts)) {
+    for (const d of state.adminDrafts) {
+      if (d?.operation !== 'upsert' || !d.payload) continue;
+      const { primaryEs } = extractConceptTexts(d.payload);
+      const key = canonicalKey(primaryEs);
+      if (key) stagedKeys.add(key);
+    }
+  }
+
+  const titleEl = el('h3', { style: { margin: 0 } }, '');
+  const hintEl = el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } }, '');
+
+  const targetSelect = isAdmin
+    ? el('select', { id: 'bi-target', name: 'target', className: 'select' },
+        el('option', { value: 'GLOBAL_QUEUE', selected: initialTarget === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار بانک عمومی (پیش‌فرض مدیر)'),
+        el('option', { value: 'PERSONAL', selected: initialTarget === 'PERSONAL' }, 'واژگان شخصی من')
+      )
+    : null;
+
+  const getCurrentTarget = () => (isAdmin ? (targetSelect?.value || initialTarget) : 'PERSONAL');
 
   const textarea = el('textarea', {
     id: 'bi-lines',
@@ -2215,20 +2246,65 @@ export function buildBatchImportModal(ctx) {
     )
   );
 
-  const policySelect = el('select', { id: 'bi-policy', name: 'duplicatePolicy', className: 'select' },
-    ...Object.entries(DUPLICATE_POLICY_LABELS).map(([k, lbl]) =>
-      el('option', { value: k, selected: k === 'MERGE' }, lbl)
-    )
-  );
-
+  const catSelect = el('select', { id: 'bi-cat', name: 'categoryId', className: 'select' });
+  const policySelect = el('select', { id: 'bi-policy', name: 'duplicatePolicy', className: 'select' });
   const previewContainer = el('div', { className: 'stack' });
-  const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, 'شروع واردسازی گروهی 📥');
+  const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, '');
+
+  let isSubmitting = false;
+
+  const syncTargetDependentControls = () => {
+    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
+    titleEl.textContent = isGlobal
+      ? 'ورود گروهی به صف انتظار انتشار عمومی 📋'
+      : 'ورود گروهی واژگان شخصی 📋';
+    hintEl.textContent = isGlobal
+      ? 'واژگان واردشده با قواعد پارسر اندروید (چندخطی یا تک‌خطی) تحلیل و در «صف انتظار انتشار نسخه جدید بانک عمومی» ثبت می‌شوند تا پس از بازبینی توسط شما برای همه کاربران منتشر شوند.'
+      : 'پشتیبانی کامل از قواعد نسخه اندروید: می‌توانید واژه‌ها را به صورت چندخطی (خط اول اسپانیایی و خطوط بعدی معانی فارسی با یک خط خالی بین بلوک‌ها) یا تک‌خطی با جداکننده‌های -، :، =، ->، Tab و یادداشت توضیحی وارد کنید.';
+
+    // Refresh categories dropdown: global-only for GLOBAL_QUEUE, all for PERSONAL
+    const prevCat = catSelect.value;
+    clear(catSelect);
+    catSelect.appendChild(el('option', { value: '' }, 'بدون دسته‌بندی'));
+    const allowedCats = isGlobal
+      ? state.categories.filter((c) => c.scope !== 'personal')
+      : state.categories;
+    for (const c of allowedCats) {
+      catSelect.appendChild(
+        el(
+          'option',
+          { value: c.id, selected: prevCat === c.id },
+          c.scope === 'personal' ? `${c.name} (شخصی)` : c.name
+        )
+      );
+    }
+
+    // Refresh duplicate policy labels for the active target
+    const prevPolicy = policySelect.value || 'MERGE';
+    clear(policySelect);
+    const labels = isGlobal ? DUPLICATE_POLICY_LABELS_GLOBAL : DUPLICATE_POLICY_LABELS_PERSONAL;
+    for (const [k, lbl] of Object.entries(labels)) {
+      policySelect.appendChild(
+        el('option', { value: k, selected: prevPolicy === k }, lbl)
+      );
+    }
+  };
+
+  const getSubmitIdleLabel = (count = 0) => {
+    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
+    if (count > 0) {
+      return isGlobal
+        ? `ارسال به صف انتظار انتشار (${formatFaNumber(count)} واژه) 📥`
+        : `ثبت در واژگان شخصی (${formatFaNumber(count)} واژه) 📥`;
+    }
+    return isGlobal ? 'ارسال به صف انتظار انتشار 📥' : 'ثبت در واژگان شخصی 📥';
+  };
 
   const updatePreview = () => {
     clear(previewContainer);
     const raw = textarea.value.trim();
     if (!raw) {
-      submitBtn.textContent = 'شروع واردسازی گروهی 📥';
+      if (!isSubmitting) submitBtn.textContent = getSubmitIdleLabel(0);
       return;
     }
 
@@ -2238,18 +2314,22 @@ export function buildBatchImportModal(ctx) {
     );
     const missingCount = parsed.entries.length - validEntries.length;
     const selectedType = typeSelect.value;
+    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
 
+    let stagedDupCount = 0;
     let personalDupCount = 0;
     let globalDupCount = 0;
     for (const entry of validEntries) {
       const k = canonicalKey(entry.sourceText);
-      if (personalKeys.has(k)) personalDupCount++;
+      if (isGlobal && stagedKeys.has(k)) stagedDupCount++;
+      else if (!isGlobal && personalKeys.has(k)) personalDupCount++;
       else if (globalKeys.has(k)) globalDupCount++;
+      else if (isGlobal && personalKeys.has(k)) personalDupCount++;
     }
 
-    submitBtn.textContent = validEntries.length > 0
-      ? `شروع واردسازی گروهی (${formatFaNumber(validEntries.length)} واژه) 📥`
-      : 'شروع واردسازی گروهی 📥';
+    if (!isSubmitting) {
+      submitBtn.textContent = getSubmitIdleLabel(validEntries.length);
+    }
 
     // Summary row
     const summaryBadges = [
@@ -2262,14 +2342,19 @@ export function buildBatchImportModal(ctx) {
         el('span', { className: 'badge badge-danger' }, `${formatFaNumber(missingCount)} بدون ترجمه`)
       );
     }
-    if (personalDupCount > 0) {
+    if (stagedDupCount > 0) {
       summaryBadges.push(
-        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(personalDupCount)} موجود در شخصی`)
+        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(stagedDupCount)} در صف انتظار`)
       );
     }
     if (globalDupCount > 0) {
       summaryBadges.push(
-        el('span', { className: 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در عمومی`)
+        el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در عمومی`)
+      );
+    }
+    if (personalDupCount > 0 && !isGlobal) {
+      summaryBadges.push(
+        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(personalDupCount)} موجود در شخصی`)
       );
     }
     if (parsed.warnings.length > 0) {
@@ -2308,8 +2393,9 @@ export function buildBatchImportModal(ctx) {
         },
           ...shownEntries.map((entry) => {
             const k = canonicalKey(entry.sourceText);
-            const inPersonal = personalKeys.has(k);
-            const inGlobal = !inPersonal && globalKeys.has(k);
+            const inStaged = isGlobal && stagedKeys.has(k);
+            const inGlobal = !inStaged && globalKeys.has(k);
+            const inPersonal = !isGlobal && personalKeys.has(k);
             const resolvedType = selectedType === 'AUTO' ? (entry.entryType || 'WORD') : selectedType;
             const hasTranslations = Array.isArray(entry.translations) && entry.translations.length > 0;
 
@@ -2319,8 +2405,9 @@ export function buildBatchImportModal(ctx) {
                 el('div', { className: 'row', style: { gap: '4px', flexWrap: 'wrap' } },
                   el('span', { className: 'badge badge-primary' }, resolvedType),
                   !hasTranslations ? el('span', { className: 'badge badge-danger' }, 'بدون ترجمه') : null,
-                  inPersonal ? el('span', { className: 'badge badge-warning' }, 'موجود در شخصی') : null,
-                  inGlobal ? el('span', { className: 'badge badge-primary' }, 'موجود در عمومی') : null
+                  inStaged ? el('span', { className: 'badge badge-warning' }, 'در صف انتظار') : null,
+                  inGlobal ? el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, 'موجود در عمومی') : null,
+                  inPersonal ? el('span', { className: 'badge badge-warning' }, 'موجود در شخصی') : null
                 )
               ),
               hasTranslations
@@ -2343,6 +2430,9 @@ export function buildBatchImportModal(ctx) {
     }
   };
 
+  syncTargetDependentControls();
+  submitBtn.textContent = getSubmitIdleLabel(0);
+
   let previewTimer = null;
   const schedulePreview = () => {
     if (previewTimer) clearTimeout(previewTimer);
@@ -2354,35 +2444,63 @@ export function buildBatchImportModal(ctx) {
 
   textarea.addEventListener('input', schedulePreview);
   typeSelect.addEventListener('change', updatePreview);
+  if (targetSelect) {
+    targetSelect.addEventListener('change', () => {
+      syncTargetDependentControls();
+      updatePreview();
+    });
+  }
 
   return el('form', {
     className: 'modal-card stack',
     onSubmit: async (e) => {
       e.preventDefault();
+      if (isSubmitting) return;
       const fd = new FormData(e.target);
       const rawText = String(fd.get('rawLines') || '').trim();
       const entryType = String(fd.get('entryType') || 'AUTO');
       const difficulty = String(fd.get('difficulty') || 'MEDIUM');
       const categoryId = String(fd.get('categoryId') || '') || null;
       const duplicatePolicy = String(fd.get('duplicatePolicy') || 'MERGE');
+      const target = getCurrentTarget();
       if (!rawText) return;
 
-      await actions.batchImportPersonalWords({
-        rawText,
-        entryType,
-        difficulty,
-        categoryId,
-        duplicatePolicy,
-      });
+      isSubmitting = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = target === 'GLOBAL_QUEUE'
+        ? 'در حال ارسال به صف انتظار...'
+        : 'در حال ذخیره واژگان...';
+
+      try {
+        await actions.batchImportWords({
+          rawText,
+          entryType,
+          difficulty,
+          categoryId,
+          duplicatePolicy,
+          target,
+          onProgress: (done, total) => {
+            submitBtn.textContent = `در حال ارسال به صف انتظار (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
+          },
+        });
+      } finally {
+        isSubmitting = false;
+        submitBtn.disabled = false;
+        updatePreview();
+      }
     },
   },
     el('div', { className: 'row-between' },
-      el('h3', { style: { margin: 0 } }, 'ورود گروهی واژگان شخصی 📋'),
+      titleEl,
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
-    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } },
-      'پشتیبانی کامل از قواعد نسخه اندروید: می‌توانید واژه‌ها را به صورت چندخطی (خط اول اسپانیایی و خطوط بعدی معانی فارسی با یک خط خالی بین بلوک‌ها) یا تک‌خطی با جداکننده‌های -، :، =، ->، Tab و یادداشت توضیحی وارد کنید.'
-    ),
+    hintEl,
+    targetSelect
+      ? el('div', { className: 'field' },
+          el('label', { for: 'bi-target' }, 'مقصد واردسازی'),
+          targetSelect
+        )
+      : null,
     el('div', { className: 'field' },
       el('label', { for: 'bi-lines' }, 'فهرست واژگان *'),
       textarea
@@ -2404,12 +2522,7 @@ export function buildBatchImportModal(ctx) {
     el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
         el('label', { for: 'bi-cat' }, 'دسته‌بندی'),
-        el('select', { id: 'bi-cat', name: 'categoryId', className: 'select' },
-          el('option', { value: '' }, 'بدون دسته‌بندی'),
-          ...state.categories.map((c) =>
-            el('option', { value: c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
-          )
-        )
+        catSelect
       ),
       el('div', { className: 'field' },
         el('label', { for: 'bi-policy' }, 'رفتار با واژگان تکراری'),

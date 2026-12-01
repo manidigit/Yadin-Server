@@ -562,8 +562,11 @@ const actions = {
     openModal(buildPersonalWordModal({ state, actions }, editingConcept));
   },
 
-  openBatchImportModal: () => {
-    openModal(buildBatchImportModal({ state, actions }));
+  openBatchImportModal: (options = {}) => {
+    if (state.user?.role === 'admin' && (!Array.isArray(state.adminDrafts) || state.adminDrafts.length === 0)) {
+      actions.loadAdminDrafts(false).catch(() => {});
+    }
+    openModal(buildBatchImportModal({ state, actions }, options));
   },
 
   openLibraryAuditModal: () => {
@@ -577,6 +580,287 @@ const actions = {
   openGlobalWordModal: (conceptOrDraft) => {
     if (state.user?.role !== 'admin') return;
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
+  },
+
+  batchImportWords: async (params) => {
+    const isAdmin = state.user?.role === 'admin';
+    const target = isAdmin
+      ? (params?.target === 'PERSONAL' ? 'PERSONAL' : 'GLOBAL_QUEUE')
+      : 'PERSONAL';
+    if (target === 'GLOBAL_QUEUE') {
+      return actions.batchImportGlobalDrafts(params);
+    }
+    return actions.batchImportPersonalWords(params);
+  },
+
+  batchImportGlobalDrafts: async ({
+    rawText,
+    entryType = 'AUTO',
+    difficulty = 'MEDIUM',
+    categoryId = null,
+    duplicatePolicy = 'MERGE',
+    onProgress = null,
+  }) => {
+    if (state.user?.role !== 'admin') return;
+
+    const parsed = parseVocabularyText(rawText);
+    const validEntries = parsed.entries.filter(
+      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+    );
+
+    if (validEntries.length === 0) {
+      showToast(
+        'هیچ واژه معتبری همراه با ترجمه فارسی شناسایی نشد. می‌توانید از فرمت چندخطی یا «اسپانیایی - ترجمه فارسی» استفاده کنید.',
+        'error'
+      );
+      return;
+    }
+
+    const policy = ['MERGE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
+      ? String(duplicatePolicy).toUpperCase()
+      : 'MERGE';
+
+    // Ensure only a valid global category UUID is sent to AdminVocabularyDraftService
+    const globalCatObj = categoryId
+      ? state.categories.find((c) => c.id === categoryId && c.scope !== 'personal') || null
+      : null;
+    const safeCategoryId = globalCatObj?.id || null;
+
+    // Build lookup map of existing global concepts + currently staged upsert drafts
+    const globalByKey = new Map();
+    for (const c of state.allConcepts) {
+      if (c?.scope === 'personal' || c?.active === false) continue;
+      const { primaryEs } = extractConceptTexts(c);
+      const key = canonicalKey(primaryEs);
+      if (key && !globalByKey.has(key)) {
+        globalByKey.set(key, { concept: c, isExistingGlobal: true });
+      }
+    }
+    for (const d of (state.adminDrafts || [])) {
+      if (d?.operation !== 'upsert' || !d.payload) continue;
+      const { primaryEs } = extractConceptTexts(d.payload);
+      const key = canonicalKey(primaryEs);
+      if (key) {
+        globalByKey.set(key, {
+          concept: d.payload,
+          isExistingGlobal: Boolean(d.isExistingGlobal),
+        });
+      }
+    }
+
+    const pendingDrafts = new Map();
+    let skipped = 0;
+
+    for (const entry of validEntries) {
+      const cKey = canonicalKey(entry.sourceText);
+      const resolvedEntryType = (!entryType || entryType === 'AUTO')
+        ? (entry.entryType || 'WORD')
+        : entryType;
+      const cleanTranslations = deduplicatePersianTranslations(entry.translations);
+      if (!cKey || cleanTranslations.length === 0) {
+        skipped++;
+        continue;
+      }
+
+      if (policy === 'SKIP' && globalByKey.has(cKey)) {
+        skipped++;
+        continue;
+      }
+
+      if (policy === 'MERGE' && globalByKey.has(cKey)) {
+        const match = globalByKey.get(cKey);
+        const target = match.concept;
+        const existingContents = Array.isArray(target.contents) ? target.contents : [];
+        const esRows = existingContents
+          .filter((ct) => ct.languageCode === 'es')
+          .map((ct) => ({ ...ct }));
+        const faRows = existingContents
+          .filter((ct) => ct.languageCode === 'fa')
+          .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0))
+          .map((ct) => ({ ...ct }));
+        const otherRows = existingContents
+          .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
+          .map((ct) => ({ ...ct }));
+
+        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
+        let changed = false;
+
+        for (const tr of cleanTranslations) {
+          const trKey = canonicalKey(tr);
+          if (trKey && !existingFaKeys.has(trKey)) {
+            existingFaKeys.add(trKey);
+            faRows.push({
+              languageCode: 'fa',
+              contentType: 'translation',
+              text: tr,
+              note: null,
+              translationIndex: faRows.length,
+            });
+            changed = true;
+          }
+        }
+
+        if (entry.note && faRows.length > 0) {
+          const currentNote = String(faRows[0].note || '').trim();
+          if (!currentNote) {
+            faRows[0].note = entry.note;
+            changed = true;
+          } else if (!currentNote.includes(entry.note)) {
+            faRows[0].note = `${currentNote}\n${entry.note}`;
+            changed = true;
+          }
+        }
+
+        const existingCatIds = Array.isArray(target.categoryIds)
+          ? [...target.categoryIds]
+          : (target.categoryId ? [target.categoryId] : []);
+        if (safeCategoryId && !existingCatIds.includes(safeCategoryId)) {
+          existingCatIds.push(safeCategoryId);
+          changed = true;
+        }
+
+        if (!changed) {
+          skipped++;
+          continue;
+        }
+
+        const finalEsRows = esRows.length > 0
+          ? esRows.map((r, idx) => ({
+              ...(r.id ? { id: r.id } : {}),
+              languageCode: 'es',
+              contentType: r.contentType || 'term',
+              text: r.text,
+              note: r.note || null,
+              translationIndex: idx,
+            }))
+          : [{ languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 }];
+
+        const normalizedFaRows = faRows.map((r, idx) => ({
+          ...(r.id ? { id: r.id } : {}),
+          languageCode: 'fa',
+          contentType: r.contentType || 'translation',
+          text: r.text,
+          note: r.note || null,
+          translationIndex: idx,
+        }));
+
+        const normalizedOtherRows = otherRows.map((r, idx) => ({
+          ...(r.id ? { id: r.id } : {}),
+          languageCode: r.languageCode,
+          contentType: r.contentType || 'note',
+          text: r.text,
+          note: r.note || null,
+          translationIndex: r.translationIndex ?? idx,
+        }));
+
+        const conceptPayload = {
+          id: target.id,
+          entryType: target.entryType || resolvedEntryType,
+          defaultDifficulty: target.defaultDifficulty || difficulty || 'MEDIUM',
+          categoryId: existingCatIds[0] || target.categoryId || null,
+          categoryIds: existingCatIds,
+          contents: [...finalEsRows, ...normalizedFaRows, ...normalizedOtherRows],
+        };
+
+        globalByKey.set(cKey, { concept: conceptPayload, isExistingGlobal: match.isExistingGlobal });
+        const existingPending = pendingDrafts.get(conceptPayload.id);
+        if (existingPending) {
+          existingPending.payload = conceptPayload;
+        } else {
+          pendingDrafts.set(conceptPayload.id, {
+            payload: conceptPayload,
+            isNew: !match.isExistingGlobal,
+          });
+        }
+        continue;
+      }
+
+      // Brand-new global concept draft (MERGE miss, SKIP miss, or SEPARATE)
+      const conceptId = uuidV4();
+      const contents = [
+        { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
+        ...cleanTranslations.map((t, idx) => ({
+          languageCode: 'fa',
+          contentType: 'translation',
+          text: t,
+          note: idx === 0 ? (entry.note || null) : null,
+          translationIndex: idx,
+        })),
+      ];
+
+      const conceptPayload = {
+        id: conceptId,
+        entryType: resolvedEntryType,
+        defaultDifficulty: difficulty || 'MEDIUM',
+        categoryId: safeCategoryId,
+        categoryIds: safeCategoryId ? [safeCategoryId] : [],
+        contents,
+      };
+
+      if (policy === 'MERGE' || policy === 'SKIP') {
+        globalByKey.set(cKey, { concept: conceptPayload, isExistingGlobal: false });
+      }
+      pendingDrafts.set(conceptId, {
+        payload: conceptPayload,
+        isNew: true,
+      });
+    }
+
+    const itemsToStage = Array.from(pendingDrafts.values());
+    if (itemsToStage.length === 0) {
+      closeModal();
+      showToast('همه واژگان ورودی از قبل در بانک عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
+      return;
+    }
+
+    let added = 0;
+    let merged = 0;
+    let lastTotalCount = null;
+    let errorMessage = null;
+
+    for (let i = 0; i < itemsToStage.length; i++) {
+      const item = itemsToStage[i];
+      if (typeof onProgress === 'function') {
+        onProgress(i + 1, itemsToStage.length);
+      }
+      try {
+        const res = await api.adminStageVocabularyDraft({
+          operation: 'upsert',
+          concept: item.payload,
+        });
+        if (res?.totalCount !== undefined) {
+          lastTotalCount = Number(res.totalCount);
+        }
+        if (item.isNew) added++;
+        else merged++;
+      } catch (e) {
+        errorMessage = e instanceof ApiError ? e.message : 'خطا در ارسال به صف انتظار انتشار';
+        break;
+      }
+    }
+
+    await actions.loadAdminDrafts(false);
+
+    if (errorMessage) {
+      const stagedSoFar = added + merged;
+      showToast(
+        stagedSoFar > 0
+          ? `${formatFaNumber(stagedSoFar)} واژه در صف انتظار ثبت شد، اما خطا رخ داد: ${errorMessage}`
+          : errorMessage,
+        'error'
+      );
+      render();
+      return;
+    }
+
+    closeModal();
+    const parts = [];
+    if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید در صف انتظار انتشار ثبت شد`);
+    if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه عمومی برای ویرایش به صف انتظار اضافه شد`);
+    if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
+    const queueTotal = lastTotalCount ?? state.adminDrafts.length;
+    showToast(`${parts.join('، ')} (کل صف: ${formatFaNumber(queueTotal)} تغییر).`, 'success');
+    render();
   },
 
   batchImportPersonalWords: async ({

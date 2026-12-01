@@ -66,12 +66,17 @@ export function renderAdminView(ctx) {
           `نسخه فعلی منتشرشده: نسخه ${formatFaNumber(currentRev)} • ویرایش/افزودن: ${formatFaNumber(upsertCount)} • بایگانی: ${formatFaNumber(deleteCount)}`
         )
       ),
-      el('div', { className: 'row' },
+      el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
         el('button', {
           type: 'button',
           className: 'btn btn-primary btn-sm',
           onClick: () => actions.openGlobalWordModal(null),
         }, '+ افزودن واژه جدید به صف'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.openBatchImportModal({ defaultTarget: 'GLOBAL_QUEUE' }),
+        }, 'ورود گروهی به صف 📋'),
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
@@ -81,11 +86,11 @@ export function renderAdminView(ctx) {
       )
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.88rem' } },
-      'تغییراتی که از کتابخانه (ویرایش یا بایگانی واژگان عمومی) یا از اینجا (افزودن واژه جدید) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
+      'تغییراتی که از کتابخانه (ویرایش یا بایگانی واژگان عمومی و ورود گروهی) یا از اینجا (افزودن تکی یا گروهی واژه) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
     ),
     drafts.length === 0
       ? el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
-          'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در بانک عمومی» را بزنید، یا از دکمه بالا واژه جدید اضافه کنید.'
+          'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در بانک عمومی» را بزنید، یا از دکمه‌های بالا به‌صورت تکی یا گروهی واژه جدید به صف اضافه کنید.'
         )
       : el('div', { className: 'table-wrap' },
           el('table', { className: 'data-table' },
