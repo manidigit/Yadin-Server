@@ -124,7 +124,10 @@ fun HomeScreen(
                 }
 
                 // Controls: Streak Chip
-                StreakChip(streakDays = statistics.currentStreakDays)
+                StreakChip(
+                    streakDays = statistics.currentStreakDays,
+                    hasReviewedToday = statistics.reviewedTodayCount > 0
+                )
             }
         }
 

@@ -443,16 +443,31 @@ fun DifficultyBadge(difficulty: VocabularyDifficulty, modifier: Modifier = Modif
 }
 
 @Composable
-fun StreakChip(streakDays: Int, modifier: Modifier = Modifier) {
+fun StreakChip(
+    streakDays: Int,
+    hasReviewedToday: Boolean = false,
+    modifier: Modifier = Modifier
+) {
     val colors = LocalYadinColors.current
     val shapes = LocalYadinShapes.current
     val shape = shapes.pill
+    val contentColor = if (hasReviewedToday) colors.warning else colors.onSurfaceVariant
+    val backgroundColor = if (hasReviewedToday) {
+        colors.warning.copy(alpha = 0.18f)
+    } else {
+        colors.onSurfaceVariant.copy(alpha = 0.14f)
+    }
+    val borderColor = if (hasReviewedToday) {
+        colors.warning.copy(alpha = 0.45f)
+    } else {
+        colors.outline.copy(alpha = 0.55f)
+    }
 
     Row(
         modifier = modifier
             .clip(shape)
-            .background(colors.warning.copy(alpha = 0.18f))
-            .border(1.dp, colors.warning.copy(alpha = 0.45f), shape)
+            .background(backgroundColor)
+            .border(1.dp, borderColor, shape)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -460,12 +475,12 @@ fun StreakChip(streakDays: Int, modifier: Modifier = Modifier) {
         Icon(
             imageVector = YadinIcons.streakFire,
             contentDescription = stringResource(R.string.content_desc_streak),
-            tint = colors.warning,
+            tint = contentColor,
             modifier = Modifier.size(18.dp)
         )
         Text(
             text = "${streakDays.formatDigits()} ${stringResource(R.string.home_streak_days_suffix)}",
-            color = colors.warning,
+            color = contentColor,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
