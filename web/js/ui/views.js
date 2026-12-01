@@ -2571,18 +2571,29 @@ export function buildLibraryAuditModal(ctx) {
   let selectedScope = isAdmin ? 'GLOBAL_QUEUE' : 'PERSONAL';
   let report = null;
   let reviewItems = [];
+  let reviewHandles = [];
   let isScanning = false;
   let isApplying = false;
   let progressText = '';
-  let previewTab = 'ALL';
+  let activeTab = 'SUMMARY'; // 'SUMMARY' | 'REVIEW'
+  let previewTab = 'ALL'; // 'ALL' | 'MERGE' | 'CLEAN'
+  let showPendingOnly = false;
 
-  const bodyHost = el('div', { className: 'stack', style: { gap: '12px' } });
+  const bodyHost = el('div', { className: 'audit-modal-body' });
+  const footHost = el('div', { className: 'audit-modal-foot' });
+  const closeTopBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-secondary btn-sm',
+    onClick: () => { if (!isApplying) actions.closeModal(); },
+  }, 'بستن');
+
+  // Dynamic live references for zero-scroll-jump updates
+  let liveRefs = null;
 
   function buildTargetConcepts(scope) {
     if (scope === 'PERSONAL') {
       return state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false);
     }
-    // GLOBAL_QUEUE: overlay currently staged admin drafts onto active global concepts
     const globalMap = new Map();
     for (const c of state.allConcepts) {
       if (c && c.scope !== 'personal' && c.active !== false) {
@@ -2612,11 +2623,287 @@ export function buildLibraryAuditModal(ctx) {
     return new Set(raw.split(',').map((s) => s.trim()).filter(Boolean));
   }
 
+  function computeApplyLabel(plan) {
+    const totalOps = plan.updates.length + plan.deletes.length;
+    const dismissedCount = plan.dismissedIds.length;
+    if (isApplying) return 'در حال اعمال تغییرات...';
+    if (totalOps > 0) {
+      return selectedScope === 'GLOBAL_QUEUE'
+        ? `ارسال ${formatFaNumber(totalOps)} تغییر به صف انتظار انتشار`
+        : `اعمال ${formatFaNumber(totalOps)} اصلاح و ادغام روی کتابخانه شخصی`;
+    }
+    if (dismissedCount > 0) {
+      return `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`;
+    }
+    return 'تغییری برای اعمال نیست';
+  }
+
+  /**
+   * Updates counters, review tab badge, filter visibility, and sticky footer Apply CTA in-place
+   * WITHOUT clearing or rebuilding the scrollable DOM (preserves exact scrollTop).
+   */
+  function syncLiveCounters() {
+    if (!report || !liveRefs) return;
+    const plan = buildAuditExecutionPlan(report, reviewItems);
+    const totalOps = plan.updates.length + plan.deletes.length;
+    const dismissedCount = plan.dismissedIds.length;
+    const pendingCount = reviewItems.filter((r) => r.userDecision === 'PENDING').length;
+
+    if (liveRefs.reviewTabBadge) {
+      liveRefs.reviewTabBadge.textContent = formatFaNumber(pendingCount);
+      liveRefs.reviewTabBadge.className = `badge ${pendingCount > 0 ? 'badge-warning' : 'badge-success'}`;
+    }
+    if (liveRefs.pendingStatusText) {
+      liveRefs.pendingStatusText.textContent = pendingCount > 0
+        ? `${formatFaNumber(pendingCount)} مورد در انتظار تصمیم (از ${formatFaNumber(reviewItems.length)})`
+        : `همه ${formatFaNumber(reviewItems.length)} مورد بازبینی تعیین تکلیف شدند`;
+    }
+    if (liveRefs.summaryReviewBannerText) {
+      liveRefs.summaryReviewBannerText.textContent = pendingCount > 0
+        ? `${formatFaNumber(pendingCount)} مورد نیاز به بررسی و تصمیم دستی شما دارد.`
+        : `همه ${formatFaNumber(reviewItems.length)} مورد بازبینی دستی تعیین تکلیف شدند.`;
+    }
+    if (liveRefs.applyBtn) {
+      liveRefs.applyBtn.disabled = isApplying || (totalOps === 0 && dismissedCount === 0);
+      liveRefs.applyBtn.textContent = computeApplyLabel(plan);
+    }
+
+    for (const h of reviewHandles) {
+      h.syncVisibility();
+    }
+  }
+
+  function switchTab(nextTab) {
+    activeTab = nextTab;
+    if (!liveRefs) return;
+    if (liveRefs.summaryTabBtn) {
+      liveRefs.summaryTabBtn.classList.toggle('active', nextTab === 'SUMMARY');
+    }
+    if (liveRefs.reviewTabBtn) {
+      liveRefs.reviewTabBtn.classList.toggle('active', nextTab === 'REVIEW');
+    }
+    if (liveRefs.summaryPanel) {
+      liveRefs.summaryPanel.style.display = nextTab === 'SUMMARY' ? 'flex' : 'none';
+    }
+    if (liveRefs.reviewPanel) {
+      liveRefs.reviewPanel.style.display = nextTab === 'REVIEW' ? 'flex' : 'none';
+    }
+    bodyHost.scrollTop = 0;
+  }
+
+  function renderPreviewItemsInto(listNode) {
+    clear(listNode);
+    if (!report) return;
+    const filteredPreview = previewTab === 'ALL'
+      ? report.actionsPreview
+      : report.actionsPreview.filter((a) => a.type === previewTab);
+    const visiblePreview = filteredPreview.slice(0, 60);
+
+    for (const act of visiblePreview) {
+      listNode.appendChild(
+        el('div', { className: 'audit-action-card' },
+          el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+            el('span', { className: 'es-text', dir: 'ltr', style: { fontWeight: 700, fontSize: '0.9rem' } }, act.title),
+            el('span', { className: `badge ${act.type === 'MERGE' ? 'badge-warning' : 'badge-primary'}` },
+              act.type === 'MERGE' ? 'ادغام' : 'پالایش'
+            )
+          ),
+          el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, act.subtitle),
+          act.detail
+            ? el('div', { style: { fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 } }, act.detail)
+            : null
+        )
+      );
+    }
+
+    if (filteredPreview.length > visiblePreview.length) {
+      listNode.appendChild(
+        el('div', { className: 'muted', style: { fontSize: '0.78rem', textAlign: 'center', padding: '6px' } },
+          `و ${formatFaNumber(filteredPreview.length - visiblePreview.length)} تغییر دیگر...`
+        )
+      );
+    }
+  }
+
+  function createReviewCardHandle(item) {
+    const isDup = item.kind === 'SUSPICIOUS_DUPLICATE';
+
+    const decisionBadge = el('span', { className: 'badge badge-warning' }, '');
+
+    const wordInput = el('input', {
+      type: 'text',
+      className: 'input es-text',
+      dir: 'ltr',
+      style: { padding: '7px 10px', fontSize: '0.86rem' },
+      value: item.suggestedWord || '',
+      disabled: isApplying,
+      placeholder: 'واژه اسپانیایی نهایی',
+      onInput: (e) => { item.suggestedWord = e.target.value; },
+    });
+
+    const transInput = el('input', {
+      type: 'text',
+      className: 'input',
+      dir: 'rtl',
+      style: { padding: '7px 10px', fontSize: '0.86rem' },
+      value: item.suggestedTranslation || '',
+      disabled: isApplying,
+      placeholder: 'ترجمه‌های فارسی (با ویرگول جدا کنید)',
+      onInput: (e) => { item.suggestedTranslation = e.target.value; },
+    });
+
+    const noteInput = el('input', {
+      type: 'text',
+      className: 'input',
+      dir: 'rtl',
+      style: { padding: '7px 10px', fontSize: '0.82rem' },
+      value: item.suggestedNote || '',
+      disabled: isApplying,
+      placeholder: 'یادداشت (اختیاری)',
+      onInput: (e) => { item.suggestedNote = e.target.value; },
+    });
+
+    const primaryActionBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-sm btn-secondary',
+      disabled: isApplying,
+      onClick: () => {
+        if (isDup) {
+          item.userDecision = 'APPROVE_MERGE';
+        } else {
+          if (!String(item.suggestedTranslation || '').trim()) {
+            transInput.focus();
+            return;
+          }
+          item.userDecision = 'EDITED';
+        }
+        updateCardState();
+        syncLiveCounters();
+      },
+    }, isDup ? 'تأیید ادغام' : 'ذخیره اصلاح دستی');
+
+    const dismissBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-sm btn-ghost',
+      disabled: isApplying,
+      onClick: () => {
+        item.userDecision = 'KEEP_ORIGINAL_DISMISS';
+        updateCardState();
+        syncLiveCounters();
+      },
+    }, 'نادیده‌گرفتن / حفظ بدون تغییر');
+
+    const resetBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-sm',
+      disabled: isApplying,
+      onClick: () => {
+        item.userDecision = 'PENDING';
+        updateCardState();
+        syncLiveCounters();
+      },
+    }, 'بازگردانی');
+
+    const cardNode = el('div', { className: 'audit-review-card' },
+      el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '6px' } },
+        el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+          el('span', { className: `badge ${isDup ? 'badge-warning' : 'badge-danger'}` }, isDup ? 'ادغام مشکوک' : 'نیازمند اصلاح'),
+          decisionBadge
+        ),
+        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, item.reason)
+      ),
+      el('div', { className: 'audit-compare-box' },
+        el('div', { className: 'audit-compare-row' },
+          el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, isDup ? 'مدخل اول' : 'مدخل فعلی'),
+          el('strong', { className: 'es-text', dir: 'ltr' }, item.originalWord || '—'),
+          item.originalTranslation
+            ? el('span', { className: 'muted', dir: 'rtl' }, `← ${item.originalTranslation}`)
+            : el('span', { className: 'muted' }, '(بدون ترجمه فارسی)')
+        ),
+        isDup && item.partnerWord
+          ? el('div', { className: 'audit-compare-row' },
+              el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, 'همتای مشکوک'),
+              el('strong', { className: 'es-text', dir: 'ltr' }, item.partnerWord),
+              item.partnerTranslation
+                ? el('span', { className: 'muted', dir: 'rtl' }, `← ${item.partnerTranslation}`)
+                : null
+            )
+          : null
+      ),
+      el('div', { className: 'grid-2', style: { gap: '8px' } },
+        el('div', {},
+          el('span', { className: 'audit-field-label' }, 'واژه اسپانیایی نهایی'),
+          wordInput
+        ),
+        el('div', {},
+          el('span', { className: 'audit-field-label' }, 'ترجمه‌های فارسی (با ویرگول جدا کنید)'),
+          transInput
+        )
+      ),
+      el('div', {},
+        el('span', { className: 'audit-field-label' }, 'یادداشت (اختیاری)'),
+        noteInput
+      ),
+      el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        primaryActionBtn,
+        dismissBtn,
+        resetBtn
+      )
+    );
+
+    function updateCardState() {
+      const dec = item.userDecision;
+      cardNode.classList.remove('is-resolved', 'is-dismissed');
+
+      if (dec === 'APPROVE_MERGE') {
+        decisionBadge.textContent = 'تأیید ادغام';
+        decisionBadge.className = 'badge badge-success';
+        cardNode.classList.add('is-resolved');
+      } else if (dec === 'EDITED') {
+        decisionBadge.textContent = 'اصلاح دستی ثبت شد';
+        decisionBadge.className = 'badge badge-success';
+        cardNode.classList.add('is-resolved');
+      } else if (dec === 'KEEP_ORIGINAL_DISMISS') {
+        decisionBadge.textContent = 'نادیده گرفته شد';
+        decisionBadge.className = 'badge badge-muted';
+        cardNode.classList.add('is-dismissed');
+      } else {
+        decisionBadge.textContent = 'در انتظار تصمیم';
+        decisionBadge.className = 'badge badge-warning';
+      }
+
+      const primaryActive = (isDup && dec === 'APPROVE_MERGE') || (!isDup && dec === 'EDITED');
+      primaryActionBtn.className = `btn btn-sm ${primaryActive ? 'btn-primary' : 'btn-secondary'}`;
+      dismissBtn.className = `btn btn-sm ${dec === 'KEEP_ORIGINAL_DISMISS' ? 'btn-danger' : 'btn-ghost'}`;
+      resetBtn.style.display = dec !== 'PENDING' ? 'inline-flex' : 'none';
+
+      wordInput.disabled = isApplying;
+      transInput.disabled = isApplying;
+      noteInput.disabled = isApplying;
+      primaryActionBtn.disabled = isApplying;
+      dismissBtn.disabled = isApplying;
+      resetBtn.disabled = isApplying;
+    }
+
+    function syncVisibility() {
+      if (showPendingOnly && item.userDecision !== 'PENDING') {
+        cardNode.style.display = 'none';
+      } else {
+        cardNode.style.display = 'flex';
+      }
+    }
+
+    updateCardState();
+    syncVisibility();
+
+    return { cardNode, updateCardState, syncVisibility };
+  }
+
   function runScan() {
     if (isScanning || isApplying) return;
     isScanning = true;
     progressText = '';
-    renderBody();
+    renderAll();
 
     setTimeout(() => {
       try {
@@ -2628,9 +2915,11 @@ export function buildLibraryAuditModal(ctx) {
         report = scanResult;
         reviewItems = (scanResult.reviewItems || []).map((item) => ({ ...item }));
         previewTab = 'ALL';
+        activeTab = 'SUMMARY';
+        showPendingOnly = false;
       } finally {
         isScanning = false;
-        renderBody();
+        renderAll();
       }
     }, 20);
   }
@@ -2647,7 +2936,16 @@ export function buildLibraryAuditModal(ctx) {
           ? `در حال ارسال تغییرات به صف انتظار انتشار (۰ از ${formatFaNumber(totalOps)})...`
           : `در حال اعمال اصلاحات و ادغام روی کتابخانه شخصی (۰ از ${formatFaNumber(totalOps)})...`)
       : 'در حال ذخیره تصمیم‌های بازبینی دستی...';
-    renderBody();
+
+    closeTopBtn.disabled = true;
+    for (const h of reviewHandles) h.updateCardState();
+    if (liveRefs?.progressBanner) {
+      liveRefs.progressBanner.style.display = 'block';
+      liveRefs.progressBanner.textContent = progressText;
+    }
+    if (liveRefs?.rescanBtn) liveRefs.rescanBtn.disabled = true;
+    if (liveRefs?.closeFootBtn) liveRefs.closeFootBtn.disabled = true;
+    syncLiveCounters();
 
     try {
       await actions.applyLibraryAuditPlan({
@@ -2657,134 +2955,28 @@ export function buildLibraryAuditModal(ctx) {
           progressText = selectedScope === 'GLOBAL_QUEUE'
             ? `در حال ارسال تغییرات به صف انتظار انتشار (${formatFaNumber(done)} از ${formatFaNumber(total)})...`
             : `در حال اعمال اصلاحات و ادغام (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
-          const progNode = bodyHost.querySelector('#audit-progress-text');
-          if (progNode) progNode.textContent = progressText;
+          if (liveRefs?.progressBanner) {
+            liveRefs.progressBanner.textContent = progressText;
+          }
         },
       });
     } finally {
       isApplying = false;
-      if (bodyHost.isConnected) renderBody();
+      closeTopBtn.disabled = false;
+      if (bodyHost.isConnected) {
+        renderAll();
+      }
     }
   }
 
-  function renderReviewCard(item) {
-    const isDup = item.kind === 'SUSPICIOUS_DUPLICATE';
-    const decisionBadge = item.userDecision === 'APPROVE_MERGE'
-      ? el('span', { className: 'badge badge-success' }, 'تأیید ادغام')
-      : item.userDecision === 'EDITED'
-        ? el('span', { className: 'badge badge-success' }, 'اصلاح دستی ثبت شد')
-        : item.userDecision === 'KEEP_ORIGINAL_DISMISS'
-          ? el('span', { className: 'badge badge-muted' }, 'نادیده گرفته شد')
-          : el('span', { className: 'badge badge-warning' }, 'در انتظار تصمیم');
-
-    const wordInput = el('input', {
-      type: 'text',
-      className: 'input es-text',
-      style: { padding: '6px 10px', fontSize: '0.86rem' },
-      value: item.suggestedWord || '',
-      disabled: isApplying,
-      placeholder: 'واژه اسپانیایی نهایی',
-      onInput: (e) => { item.suggestedWord = e.target.value; },
-    });
-
-    const transInput = el('input', {
-      type: 'text',
-      className: 'input',
-      style: { padding: '6px 10px', fontSize: '0.86rem' },
-      value: item.suggestedTranslation || '',
-      disabled: isApplying,
-      placeholder: 'ترجمه‌های فارسی (با ویرگول جدا کنید)',
-      onInput: (e) => { item.suggestedTranslation = e.target.value; },
-    });
-
-    const noteInput = el('input', {
-      type: 'text',
-      className: 'input',
-      style: { padding: '6px 10px', fontSize: '0.82rem' },
-      value: item.suggestedNote || '',
-      disabled: isApplying,
-      placeholder: 'یادداشت (اختیاری)',
-      onInput: (e) => { item.suggestedNote = e.target.value; },
-    });
-
-    return el('div', {
-      className: 'stat-tile stack',
-      style: { gap: '8px', alignItems: 'stretch', textAlign: 'right', padding: '10px 12px' },
-    },
-      el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '6px' } },
-        el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-          el('span', { className: `badge ${isDup ? 'badge-warning' : 'badge-danger'}` }, isDup ? 'ادغام مشکوک' : 'نیازمند اصلاح'),
-          decisionBadge
-        ),
-        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, item.reason)
-      ),
-      el('div', { className: 'row', style: { gap: '10px', flexWrap: 'wrap', fontSize: '0.84rem' } },
-        el('div', {},
-          el('strong', { className: 'es-text' }, item.originalWord || '—'),
-          item.originalTranslation ? el('span', { className: 'muted' }, ` (${item.originalTranslation})`) : null
-        ),
-        isDup && item.partnerWord
-          ? el('div', {},
-              el('span', { className: 'muted' }, ' + '),
-              el('strong', { className: 'es-text' }, item.partnerWord),
-              item.partnerTranslation ? el('span', { className: 'muted' }, ` (${item.partnerTranslation})`) : null
-            )
-          : null
-      ),
-      el('div', { className: 'grid-2', style: { gap: '8px' } },
-        wordInput,
-        transInput
-      ),
-      noteInput,
-      el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-        isDup
-          ? el('button', {
-              type: 'button',
-              className: `btn btn-sm ${item.userDecision === 'APPROVE_MERGE' ? 'btn-primary' : 'btn-secondary'}`,
-              disabled: isApplying,
-              onClick: () => {
-                item.userDecision = 'APPROVE_MERGE';
-                renderBody();
-              },
-            }, 'تأیید ادغام')
-          : el('button', {
-              type: 'button',
-              className: `btn btn-sm ${item.userDecision === 'EDITED' ? 'btn-primary' : 'btn-secondary'}`,
-              disabled: isApplying,
-              onClick: () => {
-                if (!String(item.suggestedTranslation || '').trim()) return;
-                item.userDecision = 'EDITED';
-                renderBody();
-              },
-            }, 'ذخیره اصلاح دستی'),
-        el('button', {
-          type: 'button',
-          className: `btn btn-sm ${item.userDecision === 'KEEP_ORIGINAL_DISMISS' ? 'btn-danger' : 'btn-ghost'}`,
-          disabled: isApplying,
-          onClick: () => {
-            item.userDecision = 'KEEP_ORIGINAL_DISMISS';
-            renderBody();
-          },
-        }, 'نادیده‌گرفتن / حفظ بدون تغییر'),
-        item.userDecision !== 'PENDING'
-          ? el('button', {
-              type: 'button',
-              className: 'btn btn-ghost btn-sm',
-              disabled: isApplying,
-              onClick: () => {
-                item.userDecision = 'PENDING';
-                renderBody();
-              },
-            }, 'بازگردانی')
-          : null
-      )
-    );
-  }
-
-  function renderBody() {
+  function renderAll() {
     clear(bodyHost);
+    clear(footHost);
+    reviewHandles = [];
+    liveRefs = {};
+    closeTopBtn.disabled = isApplying;
 
-    // Scope selector (Admin sees GLOBAL_QUEUE + PERSONAL; regular users see PERSONAL info)
+    // Scope selector bar (Admin sees GLOBAL_QUEUE + PERSONAL)
     if (isAdmin) {
       const scopeSelect = el('select', {
         id: 'audit-scope-select',
@@ -2795,7 +2987,7 @@ export function buildLibraryAuditModal(ctx) {
           report = null;
           reviewItems = [];
           progressText = '';
-          renderBody();
+          renderAll();
         },
       },
         el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, 'بانک عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
@@ -2809,11 +3001,11 @@ export function buildLibraryAuditModal(ctx) {
         )
       );
 
-      if (personalCount > 0) {
+      if (personalCount > 0 && !report && !isScanning) {
         bodyHost.appendChild(
           el('div', {
             className: 'stat-tile row-between',
-            style: { padding: '8px 12px', gap: '8px', flexWrap: 'wrap' },
+            style: { padding: '8px 12px', gap: '8px', flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center' },
           },
             el('span', { className: 'muted', style: { fontSize: '0.82rem' } },
               `شما ${formatFaNumber(personalCount)} واژه شخصی دارید که می‌توانید به‌صورت انتخابی به صف انتشار عمومی منتقل کنید.`
@@ -2832,8 +3024,13 @@ export function buildLibraryAuditModal(ctx) {
     // State 1: Scanning
     if (isScanning) {
       bodyHost.appendChild(
-        el('div', { className: 'empty-state', style: { padding: '28px 16px' } },
+        el('div', { className: 'empty-state', style: { padding: '32px 16px' } },
           'در حال اسکن و تحلیل هوشمند واژگان (بررسی نگارش، نیم‌فاصله، حروف تعریف El/La، مفرد/جمع و مذکر/مؤنث)... لطفاً چند لحظه صبر کنید.'
+        )
+      );
+      footHost.appendChild(
+        el('div', { className: 'row', style: { gap: '8px' } },
+          el('button', { type: 'button', className: 'btn btn-ghost', disabled: true }, 'در حال اسکن...')
         )
       );
       return;
@@ -2843,7 +3040,7 @@ export function buildLibraryAuditModal(ctx) {
     if (!report) {
       const targetList = buildTargetConcepts(selectedScope);
       bodyHost.appendChild(
-        el('div', { className: 'stat-tile stack', style: { gap: '8px', alignItems: 'stretch', textAlign: 'right', padding: '14px' } },
+        el('div', { className: 'audit-action-card', style: { padding: '14px', gap: '8px' } },
           el('div', { className: 'row-between' },
             el('strong', {}, selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن بانک عمومی (با لحاظ صف انتظار فعلی)' : 'آماده اسکن کتابخانه شخصی'),
             el('span', { className: 'badge badge-primary' }, `${formatFaNumber(targetList.length)} واژه فعال`)
@@ -2852,14 +3049,14 @@ export function buildLibraryAuditModal(ctx) {
             'ابتدا یک اسکن امن و بدون تغییر انجام می‌شود تا گزارش کامل پالایش و ادغام را ببینید: حذف شماره‌گذاری و کاراکترهای مخفی، اصلاح علائم ¿/¡ اسپانیایی، یکسان‌سازی نگارش و نیم‌فاصله فارسی، ادغام هوشمند تکراری‌ها (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) و جداسازی موارد مشکوک برای بازبینی دستی.'
           ),
           selectedScope === 'GLOBAL_QUEUE'
-            ? el('div', { className: 'muted', style: { fontSize: '0.8rem', color: 'var(--primary)' } },
+            ? el('div', { style: { fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 } },
                 'در حالت بانک عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
               )
             : null
         )
       );
 
-      bodyHost.appendChild(
+      footHost.appendChild(
         el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           el('button', {
             type: 'button',
@@ -2877,166 +3074,263 @@ export function buildLibraryAuditModal(ctx) {
       return;
     }
 
-    // State 3: Report & Review & Apply
-    const plan = buildAuditExecutionPlan(report, reviewItems);
-    const totalOps = plan.updates.length + plan.deletes.length;
-    const dismissedCount = plan.dismissedIds.length;
-    const pendingManualCount = reviewItems.filter((r) => r.userDecision === 'PENDING').length;
+    // State 3: Report, Tabbed Preview + Zero-Jump Review Cards, Sticky Apply Footer
+    const kpiCard = (val, label, color) => el('div', { className: 'audit-kpi-card' },
+      el('div', { className: 'audit-kpi-val', style: { color } }, val),
+      el('div', { className: 'audit-kpi-lbl' }, label)
+    );
 
     bodyHost.appendChild(
-      el('div', { className: 'grid-2', style: { gap: '8px' } },
-        statTile(formatFaNumber(report.totalScanned), 'تعداد بررسی‌شده', 'var(--text)'),
-        statTile(formatFaNumber(report.mergedCount), 'تکراری قابل ادغام', report.mergedCount > 0 ? 'var(--warning)' : 'var(--success)'),
-        statTile(formatFaNumber(report.cleanedCount), 'نیازمند پالایش نگارشی', report.cleanedCount > 0 ? 'var(--primary)' : 'var(--success)'),
-        statTile(formatFaNumber(reviewItems.length), 'صف بازبینی دستی', reviewItems.length > 0 ? 'var(--danger)' : 'var(--success)')
+      el('div', { className: 'audit-kpi-grid' },
+        kpiCard(formatFaNumber(report.totalScanned), 'تعداد بررسی‌شده', 'var(--text)'),
+        kpiCard(formatFaNumber(report.mergedCount), 'قابل ادغام', report.mergedCount > 0 ? 'var(--warning)' : 'var(--success)'),
+        kpiCard(formatFaNumber(report.cleanedCount), 'پالایش نگارشی', report.cleanedCount > 0 ? 'var(--primary)' : 'var(--success)'),
+        kpiCard(formatFaNumber(reviewItems.length), 'بازبینی دستی', reviewItems.length > 0 ? 'var(--danger)' : 'var(--success)')
       )
     );
 
-    if (totalOps === 0 && reviewItems.length === 0) {
+    // Segmented Tab Bar (only shown if there are manual review items so users have clean separation)
+    const reviewTabBadge = el('span', { className: 'badge badge-warning' }, formatFaNumber(reviewItems.length));
+    const summaryTabBtn = el('button', {
+      type: 'button',
+      className: `audit-tab-btn ${activeTab === 'SUMMARY' ? 'active' : ''}`,
+      onClick: () => switchTab('SUMMARY'),
+    }, `خلاصه و تغییرات قطعی (${formatFaNumber(report.actionsPreview.length)})`);
+
+    const reviewTabBtn = reviewItems.length > 0
+      ? el('button', {
+          type: 'button',
+          className: `audit-tab-btn ${activeTab === 'REVIEW' ? 'active' : ''}`,
+          onClick: () => switchTab('REVIEW'),
+        }, 'صف بازبینی دستی', reviewTabBadge)
+      : null;
+
+    if (reviewTabBtn) {
       bodyHost.appendChild(
+        el('div', { className: 'audit-tabs' },
+          summaryTabBtn,
+          reviewTabBtn
+        )
+      );
+    }
+
+    // --- Tab 1: Summary & Deterministic Actions Preview ---
+    const summaryPanel = el('div', {
+      className: 'stack',
+      style: { gap: '10px', display: activeTab === 'SUMMARY' ? 'flex' : 'none' },
+    });
+
+    const summaryReviewBannerText = el('span', { style: { fontSize: '0.84rem', fontWeight: 600 } }, '');
+    if (reviewItems.length > 0) {
+      summaryPanel.appendChild(
+        el('div', {
+          className: 'audit-action-card',
+          style: {
+            borderColor: 'var(--warning)',
+            background: 'var(--tile-amber-bg, var(--surface))',
+            padding: '12px',
+            gap: '8px',
+          },
+        },
+          el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+            summaryReviewBannerText,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-secondary btn-sm',
+              onClick: () => switchTab('REVIEW'),
+            }, `باز کردن صف بازبینی دستی (${formatFaNumber(reviewItems.length)})`)
+          )
+        )
+      );
+    }
+
+    if (report.actionsPreview.length === 0 && reviewItems.length === 0) {
+      summaryPanel.appendChild(
         el('div', { className: 'alert-success' }, 'عالی! هیچ واژه تکراری، خطای نگارشی یا مورد ناقصی در این محدوده یافت نشد.')
       );
+    } else if (report.actionsPreview.length === 0) {
+      summaryPanel.appendChild(
+        el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
+          'تغییر قطعی خودکاری یافت نشد؛ برای بررسی موارد مشکوک به تب «صف بازبینی دستی» بروید.'
+        )
+      );
+    } else {
+      const previewListNode = el('div', { className: 'stack', style: { gap: '8px' } });
+      const chipAll = el('button', { type: 'button', className: 'chip active', style: { minHeight: '30px', fontSize: '0.75rem' } }, `همه (${formatFaNumber(report.actionsPreview.length)})`);
+      const chipMerge = el('button', { type: 'button', className: 'chip', style: { minHeight: '30px', fontSize: '0.75rem' } }, `ادغام‌ها (${formatFaNumber(report.mergedGroups.length)})`);
+      const chipClean = el('button', { type: 'button', className: 'chip', style: { minHeight: '30px', fontSize: '0.75rem' } }, `پالایش‌ها (${formatFaNumber(report.cleanedSingles.length)})`);
+
+      const setPreviewTab = (next) => {
+        previewTab = next;
+        chipAll.classList.toggle('active', next === 'ALL');
+        chipMerge.classList.toggle('active', next === 'MERGE');
+        chipClean.classList.toggle('active', next === 'CLEAN');
+        renderPreviewItemsInto(previewListNode);
+      };
+
+      chipAll.addEventListener('click', () => setPreviewTab('ALL'));
+      chipMerge.addEventListener('click', () => setPreviewTab('MERGE'));
+      chipClean.addEventListener('click', () => setPreviewTab('CLEAN'));
+
+      renderPreviewItemsInto(previewListNode);
+
+      summaryPanel.appendChild(
+        el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+          el('strong', {}, 'پیش‌نمایش تغییرات قطعی'),
+          el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, chipAll, chipMerge, chipClean)
+        )
+      );
+      summaryPanel.appendChild(previewListNode);
     }
 
-    // Manual Review Queue
+    bodyHost.appendChild(summaryPanel);
+
+    // --- Tab 2: Manual Review Queue (Zero Scroll-Jump In-Place Updates) ---
+    let reviewPanel = null;
+    const pendingStatusText = el('span', { className: 'muted', style: { fontSize: '0.82rem', fontWeight: 600 } }, '');
     if (reviewItems.length > 0) {
-      bodyHost.appendChild(
-        el('div', { className: 'stack', style: { gap: '8px' } },
-          el('div', { className: 'row-between' },
-            el('strong', {}, `صف بازبینی دستی (${formatFaNumber(reviewItems.length)} مورد)`),
-            el('span', { className: 'muted', style: { fontSize: '0.8rem' } },
-              pendingManualCount > 0
-                ? `${formatFaNumber(pendingManualCount)} مورد در انتظار تصمیم`
-                : 'همه موارد بازبینی تعیین تکلیف شدند'
-            )
-          ),
-          el('div', { className: 'stack', style: { gap: '8px', maxHeight: '240px', overflowY: 'auto', paddingLeft: '4px' } },
-            ...reviewItems.map((item) => renderReviewCard(item))
-          )
-        )
-      );
-    }
+      reviewPanel = el('div', {
+        className: 'stack',
+        style: { gap: '10px', display: activeTab === 'REVIEW' ? 'flex' : 'none' },
+      });
 
-    // Deterministic Actions Preview
-    if (report.actionsPreview.length > 0) {
-      const filteredPreview = previewTab === 'ALL'
-        ? report.actionsPreview
-        : report.actionsPreview.filter((a) => a.type === previewTab);
-      const visiblePreview = filteredPreview.slice(0, 50);
+      const pendingToggleCheckbox = el('input', {
+        type: 'checkbox',
+        checked: showPendingOnly,
+        style: { width: '16px', height: '16px', accentColor: 'var(--primary)' },
+        onChange: (e) => {
+          showPendingOnly = e.target.checked;
+          syncLiveCounters();
+        },
+      });
 
-      bodyHost.appendChild(
-        el('div', { className: 'stack', style: { gap: '8px' } },
-          el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '6px' } },
-            el('strong', {}, 'پیش‌نمایش تغییرات قطعی'),
-            el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-              el('button', {
-                type: 'button',
-                className: `chip ${previewTab === 'ALL' ? 'active' : ''}`,
-                style: { minHeight: '30px', fontSize: '0.75rem' },
-                onClick: () => { previewTab = 'ALL'; renderBody(); },
-              }, `همه (${formatFaNumber(report.actionsPreview.length)})`),
-              el('button', {
-                type: 'button',
-                className: `chip ${previewTab === 'MERGE' ? 'active' : ''}`,
-                style: { minHeight: '30px', fontSize: '0.75rem' },
-                onClick: () => { previewTab = 'MERGE'; renderBody(); },
-              }, `ادغام‌ها (${formatFaNumber(report.mergedGroups.length)})`),
-              el('button', {
-                type: 'button',
-                className: `chip ${previewTab === 'CLEAN' ? 'active' : ''}`,
-                style: { minHeight: '30px', fontSize: '0.75rem' },
-                onClick: () => { previewTab = 'CLEAN'; renderBody(); },
-              }, `پالایش‌ها (${formatFaNumber(report.cleanedSingles.length)})`)
-            )
-          ),
-          el('div', { className: 'stack', style: { gap: '6px', maxHeight: '220px', overflowY: 'auto', paddingLeft: '4px' } },
-            ...visiblePreview.map((act) =>
-              el('div', {
-                className: 'stat-tile stack',
-                style: { gap: '3px', alignItems: 'stretch', textAlign: 'right', padding: '8px 10px' },
-              },
-                el('div', { className: 'row-between', style: { gap: '8px' } },
-                  el('span', { className: 'es-text', style: { fontWeight: 700, fontSize: '0.9rem' } }, act.title),
-                  el('span', { className: `badge ${act.type === 'MERGE' ? 'badge-warning' : 'badge-primary'}` },
-                    act.type === 'MERGE' ? 'ادغام' : 'پالایش'
-                  )
-                ),
-                el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, act.subtitle),
-                act.detail ? el('div', { className: 'muted', style: { fontSize: '0.75rem', color: 'var(--primary)' } }, act.detail) : null
-              )
-            ),
-            filteredPreview.length > visiblePreview.length
-              ? el('div', { className: 'muted', style: { fontSize: '0.78rem', textAlign: 'center', padding: '4px' } },
-                  `و ${formatFaNumber(filteredPreview.length - visiblePreview.length)} تغییر دیگر...`
-                )
-              : null
-          )
-        )
-      );
-    }
-
-    if (isApplying && progressText) {
-      bodyHost.appendChild(
+      reviewPanel.appendChild(
         el('div', {
-          id: 'audit-progress-text',
-          className: 'stat-tile',
-          style: { color: 'var(--primary)', fontWeight: 700, fontSize: '0.86rem' },
-        }, progressText)
+          className: 'audit-action-card',
+          style: { padding: '10px 12px', gap: '8px' },
+        },
+          el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+            pendingStatusText,
+            el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+              el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm',
+                disabled: isApplying,
+                onClick: () => {
+                  for (const item of reviewItems) {
+                    if (item.userDecision === 'PENDING') {
+                      item.userDecision = 'KEEP_ORIGINAL_DISMISS';
+                    }
+                  }
+                  for (const h of reviewHandles) h.updateCardState();
+                  syncLiveCounters();
+                },
+              }, 'نادیده‌گرفتن باقی‌مانده‌ها'),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm',
+                disabled: isApplying,
+                onClick: () => {
+                  for (const item of reviewItems) {
+                    item.userDecision = 'PENDING';
+                  }
+                  for (const h of reviewHandles) h.updateCardState();
+                  syncLiveCounters();
+                },
+              }, 'بازگردانی همه')
+            )
+          ),
+          el('label', {
+            className: 'row',
+            style: { gap: '6px', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-muted)' },
+          },
+            pendingToggleCheckbox,
+            'فقط نمایش موارد در انتظار تصمیم'
+          )
+        )
       );
+
+      for (const item of reviewItems) {
+        const handle = createReviewCardHandle(item);
+        reviewHandles.push(handle);
+        reviewPanel.appendChild(handle.cardNode);
+      }
+
+      bodyHost.appendChild(reviewPanel);
     }
 
-    const canApply = !isApplying && (totalOps > 0 || dismissedCount > 0);
-    const applyLabel = isApplying
-      ? 'در حال اعمال تغییرات...'
-      : totalOps > 0
-        ? (selectedScope === 'GLOBAL_QUEUE'
-            ? `ارسال ${formatFaNumber(totalOps)} تغییر به صف انتظار انتشار`
-            : `اعمال ${formatFaNumber(totalOps)} اصلاح و ادغام روی کتابخانه شخصی`)
-        : (dismissedCount > 0
-            ? `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`
-            : 'تغییری برای اعمال نیست');
+    // Sticky Footer
+    const progressBanner = el('div', {
+      id: 'audit-progress-text',
+      className: 'stat-tile',
+      style: {
+        display: isApplying && progressText ? 'block' : 'none',
+        padding: '8px 12px',
+        color: 'var(--primary)',
+        fontWeight: 700,
+        fontSize: '0.84rem',
+      },
+    }, progressText || '');
 
-    bodyHost.appendChild(
+    const applyBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary',
+      onClick: applyPlan,
+    }, '');
+
+    const rescanBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-secondary',
+      disabled: isApplying,
+      onClick: runScan,
+    }, 'اسکن مجدد');
+
+    const closeFootBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-ghost',
+      disabled: isApplying,
+      onClick: () => actions.closeModal(),
+    }, 'بستن');
+
+    footHost.appendChild(progressBanner);
+    footHost.appendChild(
       el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
-        el('button', {
-          type: 'button',
-          className: 'btn btn-primary',
-          disabled: !canApply,
-          onClick: applyPlan,
-        }, applyLabel),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-secondary',
-          disabled: isApplying,
-          onClick: runScan,
-        }, 'اسکن مجدد'),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost',
-          disabled: isApplying,
-          onClick: () => actions.closeModal(),
-        }, 'بستن')
+        applyBtn,
+        rescanBtn,
+        closeFootBtn
       )
     );
+
+    liveRefs = {
+      reviewTabBadge,
+      summaryTabBtn,
+      reviewTabBtn,
+      summaryPanel,
+      reviewPanel,
+      pendingStatusText,
+      summaryReviewBannerText,
+      progressBanner,
+      applyBtn,
+      rescanBtn,
+      closeFootBtn,
+    };
+    syncLiveCounters();
   }
 
-  renderBody();
+  renderAll();
 
-  return el('div', { className: 'modal-card stack', style: { maxWidth: '740px' } },
-    el('div', { className: 'row-between' },
+  return el('div', { className: 'modal-card audit-modal-card' },
+    el('div', { className: 'audit-modal-head' },
       el('div', {},
         el('h3', { style: { margin: 0 } }, 'پالایش و ادغام هوشمند کتابخانه'),
         el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '2px' } },
           'اسکن امن، پالایش نگارشی و ادغام هوشمند واژگان تکراری'
         )
       ),
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        onClick: () => { if (!isApplying) actions.closeModal(); },
-      }, 'بستن')
+      closeTopBtn
     ),
-    bodyHost
+    bodyHost,
+    footHost
   );
 }
 
