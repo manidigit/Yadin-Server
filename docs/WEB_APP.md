@@ -27,7 +27,8 @@ web/
     ├── main.js                 # App controller, routing, instant-apply settings patcher, keyboard shortcuts, sync orchestration
     ├── domain/
     │   ├── clock.js            # Exact port of Android ClockAndDayMath.kt + UUID v4
-    │   └── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
+    │   ├── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
+    │   └── vocabularyParser.js # Exact port of Android VocabularyParser.kt + core TextUtilities.kt for multi-line & inline batch import
     ├── core/
     │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation
     │   ├── db.js               # IndexedDB cache (yadin_web_v2) with userId-scoped personal stores & quarantine
@@ -65,6 +66,7 @@ All scheduling, difficulty, quiz distractor, streak, and achievement calculation
 - **Direction Independence**: `NORMAL` (Spanish -> Persian) and `REVERSE` (Persian -> Spanish) maintain completely independent `learning_state` and `difficulty_state` records.
 - **Local Calendar Day (`ClockAndDayMath`)**: Records local `YYYY-MM-DD` dates (`reviewedDay`, `nextReviewDay`, `lastReviewedDay`) verbatim for accurate streaks across time zones.
 - **Achievements (`AchievementTierEvaluator`)**: Full 20-achievement catalog across 5 categories (`VOCABULARY`, `STREAK`, `RETENTION`, `HARD_WORDS`, `QUIZ`) with Bronze/Silver/Gold/Platinum tiers.
+- **Batch Vocabulary Import (`vocabularyParser.js`)**: Exact port of Android `VocabularyParser.kt` and `TextUtilities.kt` powering Library **Batch Import** (`buildBatchImportModal` + `batchImportPersonalWords`). Supports multi-line blocks (Spanish line followed by 1–N Persian meaning lines), all inline cross-language delimiters (`-`, `–`, `—`, `:`, `=`, `->`, `→`, `/`, `;`, CSV/TSV, `word (معنی)`), reversed Persian-Spanish pairs, numbering/comments/separators, metadata & notes (`نکته:`, `توضیح:`, `مثال:`, `تجزیه:`, `حالت دیگر:`, `nota:`, etc.), parenthesis-safe comma splitting, Arabic-to-Persian character & ZWNJ normalization, Spanish inverted punctuation normalization, automatic `WORD`/`PHRASE`/`SENTENCE` classification, live extraction preview with warnings and duplicate badges, and configurable duplicate policies (`MERGE`, `SKIP`, `SEPARATE`).
 
 ---
 

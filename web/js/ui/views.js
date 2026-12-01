@@ -3,8 +3,9 @@
  * Progress & Achievements, and Settings & Devices.
  */
 
-import { el, formatFaNumber, formatFaWeekday, speakSpanish, svgIcon } from '../core/dom.js';
+import { clear, el, formatFaNumber, formatFaWeekday, speakSpanish, svgIcon } from '../core/dom.js';
 import { TIER_META } from '../domain/algorithms.js';
+import { canonicalKey, parseVocabularyText } from '../domain/vocabularyParser.js';
 import { extractConceptTexts, getTieredAchievementGroups } from '../core/reviewEngine.js';
 
 const STAGE_LABELS = {
@@ -2170,12 +2171,189 @@ const ENTRY_TYPE_LABELS = {
   STRUCTURE: 'ساختار (STRUCTURE)',
 };
 
+const DUPLICATE_POLICY_LABELS = {
+  MERGE: 'ادغام معانی جدید با واژه شخصی موجود (پیش‌فرض)',
+  SKIP: 'رد کردن واژگان موجود در کتابخانه',
+  SEPARATE: 'ثبت به‌عنوان مدخل جداگانه',
+};
+
 /**
  * Batch Import Modal (Android VocabularyParser parity):
- * Parses multi-line text where each line is `spanish - persian1، persian2` (or separated by `=`, `:`, or Tab).
+ * Supports multi-line blocks (Spanish line + Persian meaning lines), all inline delimiters
+ * (-, –, —, :, =, ->, →, Tab, CSV/TSV), numbering/bullets, metadata/notes, parenthesis-safe
+ * translation splitting, auto entryType classification, live preview, and duplicate policies.
  */
 export function buildBatchImportModal(ctx) {
   const { state, actions } = ctx;
+
+  // Build quick lookup maps for existing concepts (personal vs global) for preview badges
+  const personalKeys = new Set();
+  const globalKeys = new Set();
+  for (const c of state.allConcepts) {
+    if (c?.active === false) continue;
+    const { primaryEs } = extractConceptTexts(c);
+    const key = canonicalKey(primaryEs);
+    if (!key) continue;
+    if (c.scope === 'personal') personalKeys.add(key);
+    else globalKeys.add(key);
+  }
+
+  const textarea = el('textarea', {
+    id: 'bi-lines',
+    name: 'rawLines',
+    className: 'textarea',
+    style: { minHeight: '160px' },
+    required: true,
+    placeholder:
+      'el desempleo\nبیکاری\nعدم اشتغال یا نداشتن کار\n\naprovechar - بهره بردن، غنیمت شمردن\nlograr: دست یافتن، موفق شدن',
+  });
+
+  const typeSelect = el('select', { id: 'bi-type', name: 'entryType', className: 'select' },
+    el('option', { value: 'AUTO', selected: true }, 'تشخیص خودکار (مطابق اندروید)'),
+    ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
+      el('option', { value: k }, lbl)
+    )
+  );
+
+  const policySelect = el('select', { id: 'bi-policy', name: 'duplicatePolicy', className: 'select' },
+    ...Object.entries(DUPLICATE_POLICY_LABELS).map(([k, lbl]) =>
+      el('option', { value: k, selected: k === 'MERGE' }, lbl)
+    )
+  );
+
+  const previewContainer = el('div', { className: 'stack' });
+  const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, 'شروع واردسازی گروهی 📥');
+
+  const updatePreview = () => {
+    clear(previewContainer);
+    const raw = textarea.value.trim();
+    if (!raw) {
+      submitBtn.textContent = 'شروع واردسازی گروهی 📥';
+      return;
+    }
+
+    const parsed = parseVocabularyText(raw);
+    const validEntries = parsed.entries.filter(
+      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+    );
+    const missingCount = parsed.entries.length - validEntries.length;
+    const selectedType = typeSelect.value;
+
+    let personalDupCount = 0;
+    let globalDupCount = 0;
+    for (const entry of validEntries) {
+      const k = canonicalKey(entry.sourceText);
+      if (personalKeys.has(k)) personalDupCount++;
+      else if (globalKeys.has(k)) globalDupCount++;
+    }
+
+    submitBtn.textContent = validEntries.length > 0
+      ? `شروع واردسازی گروهی (${formatFaNumber(validEntries.length)} واژه) 📥`
+      : 'شروع واردسازی گروهی 📥';
+
+    // Summary row
+    const summaryBadges = [
+      el('span', { className: validEntries.length > 0 ? 'badge badge-success' : 'badge badge-danger' },
+        `${formatFaNumber(validEntries.length)} واژه آماده ثبت`
+      ),
+    ];
+    if (missingCount > 0) {
+      summaryBadges.push(
+        el('span', { className: 'badge badge-danger' }, `${formatFaNumber(missingCount)} بدون ترجمه`)
+      );
+    }
+    if (personalDupCount > 0) {
+      summaryBadges.push(
+        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(personalDupCount)} موجود در شخصی`)
+      );
+    }
+    if (globalDupCount > 0) {
+      summaryBadges.push(
+        el('span', { className: 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در عمومی`)
+      );
+    }
+    if (parsed.warnings.length > 0) {
+      summaryBadges.push(
+        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(parsed.warnings.length)} هشدار`)
+      );
+    }
+
+    previewContainer.appendChild(
+      el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...summaryBadges)
+    );
+
+    // Warnings list
+    if (parsed.warnings.length > 0) {
+      const shownWarnings = parsed.warnings.slice(0, 8);
+      previewContainer.appendChild(
+        el('div', { className: 'alert-warning stack', style: { gap: '4px', fontSize: '0.8rem' } },
+          el('strong', {}, 'هشدارهای تحلیل متن:'),
+          ...shownWarnings.map((w) =>
+            el('div', {}, `خط ${formatFaNumber(w.lineNumber)}: ${w.message}`)
+          ),
+          parsed.warnings.length > shownWarnings.length
+            ? el('div', { className: 'muted' }, `و ${formatFaNumber(parsed.warnings.length - shownWarnings.length)} هشدار دیگر...`)
+            : null
+        )
+      );
+    }
+
+    // Extracted entries preview list
+    if (parsed.entries.length > 0) {
+      const shownEntries = parsed.entries.slice(0, 40);
+      previewContainer.appendChild(
+        el('div', {
+          className: 'stack',
+          style: { maxHeight: '220px', overflowY: 'auto', gap: '8px', padding: '2px' },
+        },
+          ...shownEntries.map((entry) => {
+            const k = canonicalKey(entry.sourceText);
+            const inPersonal = personalKeys.has(k);
+            const inGlobal = !inPersonal && globalKeys.has(k);
+            const resolvedType = selectedType === 'AUTO' ? (entry.entryType || 'WORD') : selectedType;
+            const hasTranslations = Array.isArray(entry.translations) && entry.translations.length > 0;
+
+            return el('div', { className: 'stat-tile stack', style: { gap: '4px', textAlign: 'right' } },
+              el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+                el('span', { className: 'es-text', style: { fontWeight: 700 } }, entry.sourceText),
+                el('div', { className: 'row', style: { gap: '4px', flexWrap: 'wrap' } },
+                  el('span', { className: 'badge badge-primary' }, resolvedType),
+                  !hasTranslations ? el('span', { className: 'badge badge-danger' }, 'بدون ترجمه') : null,
+                  inPersonal ? el('span', { className: 'badge badge-warning' }, 'موجود در شخصی') : null,
+                  inGlobal ? el('span', { className: 'badge badge-primary' }, 'موجود در عمومی') : null
+                )
+              ),
+              hasTranslations
+                ? el('div', { style: { fontSize: '0.84rem', lineHeight: 1.6 } },
+                    entry.translations.join('  •  ')
+                  )
+                : el('div', { className: 'muted', style: { fontSize: '0.8rem' } }, 'ترجمه فارسی ندارد و ثبت نخواهد شد.'),
+              entry.note
+                ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `یادداشت: ${entry.note}`)
+                : null
+            );
+          }),
+          parsed.entries.length > shownEntries.length
+            ? el('div', { className: 'muted', style: { fontSize: '0.8rem', textAlign: 'center' } },
+                `نمایش ${formatFaNumber(shownEntries.length)} مورد اول از ${formatFaNumber(parsed.entries.length)} مدخل شناسایی‌شده`
+              )
+            : null
+        )
+      );
+    }
+  };
+
+  let previewTimer = null;
+  const schedulePreview = () => {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      previewTimer = null;
+      updatePreview();
+    }, 180);
+  };
+
+  textarea.addEventListener('input', schedulePreview);
+  typeSelect.addEventListener('change', updatePreview);
 
   return el('form', {
     className: 'modal-card stack',
@@ -2183,9 +2361,10 @@ export function buildBatchImportModal(ctx) {
       e.preventDefault();
       const fd = new FormData(e.target);
       const rawText = String(fd.get('rawLines') || '').trim();
-      const entryType = String(fd.get('entryType') || 'WORD');
+      const entryType = String(fd.get('entryType') || 'AUTO');
       const difficulty = String(fd.get('difficulty') || 'MEDIUM');
       const categoryId = String(fd.get('categoryId') || '') || null;
+      const duplicatePolicy = String(fd.get('duplicatePolicy') || 'MERGE');
       if (!rawText) return;
 
       await actions.batchImportPersonalWords({
@@ -2193,6 +2372,7 @@ export function buildBatchImportModal(ctx) {
         entryType,
         difficulty,
         categoryId,
+        duplicatePolicy,
       });
     },
   },
@@ -2200,28 +2380,17 @@ export function buildBatchImportModal(ctx) {
       el('h3', { style: { margin: 0 } }, 'ورود گروهی واژگان شخصی 📋'),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
-    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } },
-      'در هر خط یک واژه را به فرمت «اسپانیایی - ترجمه فارسی» (یا با جداکننده = و : و Tab) وارد کنید. برای چند ترجمه فارسی از ویرگول «،» استفاده کنید.'
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } },
+      'پشتیبانی کامل از قواعد نسخه اندروید: می‌توانید واژه‌ها را به صورت چندخطی (خط اول اسپانیایی و خطوط بعدی معانی فارسی با یک خط خالی بین بلوک‌ها) یا تک‌خطی با جداکننده‌های -، :، =، ->، Tab و یادداشت توضیحی وارد کنید.'
     ),
     el('div', { className: 'field' },
-      el('label', { for: 'bi-lines' }, 'فهرست واژگان (هر خط یک واژه) *'),
-      el('textarea', {
-        id: 'bi-lines',
-        name: 'rawLines',
-        className: 'textarea',
-        style: { minHeight: '150px' },
-        required: true,
-        placeholder: 'aprovechar - بهره بردن، غنیمت شمردن\nlograr - دست یافتن، موفق شدن\ndesarrollo - توسعه، پیشرفت',
-      })
+      el('label', { for: 'bi-lines' }, 'فهرست واژگان *'),
+      textarea
     ),
-    el('div', { className: 'grid-3' },
+    el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
         el('label', { for: 'bi-type' }, 'نوع مدخل'),
-        el('select', { id: 'bi-type', name: 'entryType', className: 'select' },
-          ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: k === 'WORD' }, lbl)
-          )
-        )
+        typeSelect
       ),
       el('div', { className: 'field' },
         el('label', { for: 'bi-diff' }, 'دشواری پیش‌فرض'),
@@ -2230,7 +2399,9 @@ export function buildBatchImportModal(ctx) {
             el('option', { value: k, selected: k === 'MEDIUM' }, lbl)
           )
         )
-      ),
+      )
+    ),
+    el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
         el('label', { for: 'bi-cat' }, 'دسته‌بندی'),
         el('select', { id: 'bi-cat', name: 'categoryId', className: 'select' },
@@ -2239,10 +2410,16 @@ export function buildBatchImportModal(ctx) {
             el('option', { value: c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
           )
         )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'bi-policy' }, 'رفتار با واژگان تکراری'),
+        policySelect
       )
     ),
-    el('div', { className: 'row' },
-      el('button', { type: 'submit', className: 'btn btn-primary' }, 'شروع واردسازی گروهی 📥'),
+    previewContainer,
+    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+      submitBtn,
+      el('button', { type: 'button', className: 'btn btn-secondary', onClick: updatePreview }, 'پیش‌نمایش استخراج 👁'),
       el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => actions.closeModal() }, 'انصراف')
     )
   );

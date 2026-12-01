@@ -10,6 +10,11 @@ import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
 import { uuidV4 } from './domain/clock.js';
 import {
+  canonicalKey,
+  deduplicatePersianTranslations,
+  parseVocabularyText,
+} from './domain/vocabularyParser.js';
+import {
   buildReviewSession,
   computeDashboardStats,
   DEFAULT_SETTINGS,
@@ -574,54 +579,180 @@ const actions = {
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
   },
 
-  batchImportPersonalWords: async ({ rawText, entryType, difficulty, categoryId }) => {
+  batchImportPersonalWords: async ({
+    rawText,
+    entryType = 'AUTO',
+    difficulty = 'MEDIUM',
+    categoryId = null,
+    duplicatePolicy = 'MERGE',
+  }) => {
     if (!state.user?.id) return;
     const userId = state.user.id;
-    const lines = String(rawText || '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    const parsed = parseVocabularyText(rawText);
+    const validEntries = parsed.entries.filter(
+      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+    );
 
-    const parsedItems = [];
-    for (const line of lines) {
-      let sepIdx = -1;
-      let sepLen = 1;
-      for (const sep of [' - ', ' – ', ' — ', '\t', ' = ', ' : ', '-', '=', ':']) {
-        const idx = line.indexOf(sep);
-        if (idx > 0) {
-          sepIdx = idx;
-          sepLen = sep.length;
-          break;
-        }
-      }
-      if (sepIdx <= 0) continue;
-      const esText = line.slice(0, sepIdx).trim();
-      const faPart = line.slice(sepIdx + sepLen).trim();
-      const faTranslations = faPart
-        .split(/[،,;\/|]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (!esText || faTranslations.length === 0) continue;
-      parsedItems.push({ esText, faTranslations });
-    }
-
-    if (parsedItems.length === 0) {
-      showToast('هیچ خط معتبری با فرمت «اسپانیایی - ترجمه فارسی» یافت نشد.', 'error');
+    if (validEntries.length === 0) {
+      showToast(
+        'هیچ واژه معتبری همراه با ترجمه فارسی شناسایی نشد. می‌توانید از فرمت چندخطی یا «اسپانیایی - ترجمه فارسی» استفاده کنید.',
+        'error'
+      );
       return;
     }
+
+    const policy = ['MERGE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
+      ? String(duplicatePolicy).toUpperCase()
+      : 'MERGE';
 
     const catObj = state.categories.find((c) => c.id === categoryId) || null;
     const catName = catObj?.name || null;
 
-    let imported = 0;
-    for (const item of parsedItems) {
+    // Build canonical Spanish lookup maps for duplicate detection / merging
+    const existingPersonalRows = await db.getUserRecords('personalConcepts', userId);
+    const personalByKey = new Map();
+    for (const c of existingPersonalRows) {
+      if (c?.active === false) continue;
+      const { primaryEs } = extractConceptTexts(c);
+      const key = canonicalKey(primaryEs);
+      if (key && !personalByKey.has(key)) {
+        personalByKey.set(key, c);
+      }
+    }
+
+    const anyByKey = new Set();
+    for (const c of state.allConcepts) {
+      if (c?.active === false) continue;
+      const { primaryEs } = extractConceptTexts(c);
+      const key = canonicalKey(primaryEs);
+      if (key) anyByKey.add(key);
+    }
+    for (const key of personalByKey.keys()) {
+      anyByKey.add(key);
+    }
+
+    // Track final writes per conceptId so repeated entries in the same batch coalesce cleanly
+    const pendingWrites = new Map();
+    let skipped = 0;
+
+    for (const entry of validEntries) {
+      const cKey = canonicalKey(entry.sourceText);
+      const resolvedEntryType = (!entryType || entryType === 'AUTO')
+        ? (entry.entryType || 'WORD')
+        : entryType;
+      const cleanTranslations = deduplicatePersianTranslations(entry.translations);
+      if (!cKey || cleanTranslations.length === 0) {
+        skipped++;
+        continue;
+      }
+
+      if (policy === 'SKIP' && anyByKey.has(cKey)) {
+        skipped++;
+        continue;
+      }
+
+      if (policy === 'MERGE' && personalByKey.has(cKey)) {
+        const target = personalByKey.get(cKey);
+        const existingContents = Array.isArray(target.contents) ? target.contents : [];
+        const esRows = existingContents
+          .filter((ct) => ct.languageCode === 'es')
+          .map((ct) => ({ ...ct }));
+        const faRows = existingContents
+          .filter((ct) => ct.languageCode === 'fa')
+          .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0))
+          .map((ct) => ({ ...ct }));
+        const otherRows = existingContents
+          .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
+          .map((ct) => ({ ...ct }));
+
+        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
+        let changed = false;
+
+        for (const tr of cleanTranslations) {
+          const trKey = canonicalKey(tr);
+          if (trKey && !existingFaKeys.has(trKey)) {
+            existingFaKeys.add(trKey);
+            faRows.push({
+              languageCode: 'fa',
+              contentType: 'translation',
+              text: tr,
+              note: null,
+              translationIndex: faRows.length,
+            });
+            changed = true;
+          }
+        }
+
+        if (entry.note && faRows.length > 0) {
+          const currentNote = String(faRows[0].note || '').trim();
+          if (!currentNote) {
+            faRows[0].note = entry.note;
+            changed = true;
+          } else if (!currentNote.includes(entry.note)) {
+            faRows[0].note = `${currentNote}\n${entry.note}`;
+            changed = true;
+          }
+        }
+
+        const existingCatIds = Array.isArray(target.categoryIds)
+          ? [...target.categoryIds]
+          : (target.categoryId ? [target.categoryId] : []);
+        const existingCatNames = Array.isArray(target.categoryNames)
+          ? [...target.categoryNames]
+          : (target.categoryName ? [target.categoryName] : []);
+
+        if (categoryId && !existingCatIds.includes(categoryId)) {
+          existingCatIds.push(categoryId);
+          if (catName && !existingCatNames.includes(catName)) {
+            existingCatNames.push(catName);
+          }
+          changed = true;
+        }
+
+        if (!changed) {
+          skipped++;
+          continue;
+        }
+
+        const normalizedFaRows = faRows.map((r, idx) => ({ ...r, translationIndex: idx }));
+        const finalEsRows = esRows.length > 0
+          ? esRows
+          : [{ languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 }];
+
+        const now = Date.now();
+        const updatedConcept = {
+          ...target,
+          categoryId: existingCatIds[0] || target.categoryId || null,
+          categoryIds: existingCatIds,
+          categoryName: existingCatNames[0] || target.categoryName || null,
+          categoryNames: existingCatNames,
+          contents: [...finalEsRows, ...normalizedFaRows, ...otherRows],
+          clientUpdatedAt: now,
+        };
+
+        personalByKey.set(cKey, updatedConcept);
+        const existingWrite = pendingWrites.get(updatedConcept.id);
+        if (existingWrite) {
+          existingWrite.record = updatedConcept;
+        } else {
+          pendingWrites.set(updatedConcept.id, {
+            record: updatedConcept,
+            baseVersion: target.version ?? null,
+            isNew: false,
+          });
+        }
+        continue;
+      }
+
+      // Create new personal concept (MERGE miss, SKIP miss, or SEPARATE)
       const conceptId = uuidV4();
       const contents = [
-        { languageCode: 'es', contentType: 'term', text: item.esText, translationIndex: 0 },
-        ...item.faTranslations.map((t, idx) => ({
+        { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
+        ...cleanTranslations.map((t, idx) => ({
           languageCode: 'fa',
           contentType: 'translation',
           text: t,
+          note: idx === 0 ? (entry.note || null) : null,
           translationIndex: idx,
         })),
       ];
@@ -629,8 +760,8 @@ const actions = {
       const localConcept = {
         id: conceptId,
         scope: 'personal',
-        entryType: entryType || 'WORD',
-        defaultDifficulty: difficulty || 'EASY',
+        entryType: resolvedEntryType,
+        defaultDifficulty: difficulty || 'MEDIUM',
         categoryId: categoryId || null,
         categoryIds: categoryId ? [categoryId] : [],
         categoryName: catName,
@@ -641,26 +772,54 @@ const actions = {
         clientCreatedAt: now,
         clientUpdatedAt: now,
       };
-      await db.putUserRecord('personalConcepts', userId, conceptId, localConcept);
+
+      anyByKey.add(cKey);
+      if (policy === 'MERGE') {
+        personalByKey.set(cKey, localConcept);
+      }
+      pendingWrites.set(conceptId, {
+        record: localConcept,
+        baseVersion: null,
+        isNew: true,
+      });
+    }
+
+    let added = 0;
+    let merged = 0;
+    for (const [conceptId, write] of pendingWrites.entries()) {
+      await db.putUserRecord('personalConcepts', userId, conceptId, write.record);
       await db.enqueueSyncOp(userId, {
         operationId: uuidV4(),
         entityType: 'personal_concept',
         entityId: conceptId,
         operation: 'upsert',
-        baseVersion: null,
-        payload: localConcept,
+        baseVersion: write.baseVersion,
+        payload: write.record,
       });
-      imported++;
+      if (write.isNew) added++;
+      else merged++;
     }
 
     await hydrateFromLocalDb();
     closeModal();
-    showToast(`${formatFaNumber(imported)} واژه با موفقیت وارد کتابخانه شخصی شد.`, 'success');
+
+    if (added === 0 && merged === 0) {
+      showToast('همه واژگان ورودی از قبل در کتابخانه موجود بودند و تغییری اعمال نشد.', 'info');
+    } else {
+      const parts = [];
+      if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید افزوده شد`);
+      if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه موجود به‌روزرسانی شد`);
+      if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
+      showToast(`${parts.join('، ')}.`, 'success');
+    }
+
     render();
-    syncManager.pushPendingOperations(userId)
-      .then(() => hydrateFromLocalDb())
-      .then(() => render())
-      .catch(() => {});
+    if (added > 0 || merged > 0) {
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    }
   },
 
   exportFullJsonBackup: async () => {

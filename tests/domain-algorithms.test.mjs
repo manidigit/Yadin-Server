@@ -22,6 +22,16 @@ import {
   AchievementTierEvaluator,
 } from '../web/js/domain/algorithms.js';
 
+import {
+  canonicalKey,
+  classifyEntry,
+  deduplicatePersianTranslations,
+  normalizePersianTranslation,
+  normalizeSpanishPunctuation,
+  parseVocabularyText,
+  splitOutsideParens,
+} from '../web/js/domain/vocabularyParser.js';
+
 // =============================================================================
 // 1. ClockAndDayMath
 // =============================================================================
@@ -443,4 +453,198 @@ test('YadinSyncManager: O(1) version/id update for all 7 entities, prePushCursor
   assert.equal(remainingPersonal.length, 1);
   assert.equal(remainingPersonal[0].id, 'pc-1');
 });
+
+// =============================================================================
+// 9. VocabularyParser (Android VocabularyParser.kt + TextUtilities.kt parity)
+// =============================================================================
+test('VocabularyParser: user 9-word multi-line batch parses cleanly with 0 warnings and intact parenthetical commas', () => {
+  const sample = `
+el desempleo
+بیکاری
+عدم اشتغال یا نداشتن کار
+
+el paro
+بیکاری
+توقف یا تعطیلی کار
+اعتصاب کارگری یا صنفی
+مستمری یا بیمه بیکاری (در کاربرد روزمره اسپانیا)
+ایست یا توقف حرکت
+
+la planilla
+برگه یا فرم اداری
+جدول یا لیست چاپی
+فهرست کارکنان یا لیست حقوق و دستمزد
+الگو یا شابلون
+
+el formulario
+فرم
+پرسشنامه
+برگه ثبت اطلاعات
+مجموعه فرمول‌ها (در ریاضیات و علوم)
+
+mínima
+حداقل
+کمینه
+ناچیز یا بسیار اندک
+پایین‌ترین دمای روز
+حداقل سرعت مجاز در رانندگی
+
+de seguridad
+ایمنی
+حفاظتی
+امنیتی
+مربوط به تجهیزات ایمنی خودرو و جاده (مانند کمربند، کیسه هوا یا فاصله ایمنی)
+
+de inflado
+باد کردن
+تورم یا پر شدن از هوا
+مربوط به فشار باد و پمپ باد لاستیک خودرو
+
+asimilado de moto
+هم‌تراز با موتورسیکلت
+هم‌ردیف یا معادل موتورسیکلت در طبقه‌بندی وسائل نقلیه
+
+derivado de moto
+مشتق‌شده از موتورسیکلت
+ساخته‌شده بر پایه ساختار یا طراحی موتورسیکلت
+`;
+
+  const result = parseVocabularyText(sample);
+  assert.equal(result.warnings.length, 0);
+  assert.equal(result.entries.length, 9);
+
+  assert.equal(result.entries[0].sourceText, 'el desempleo');
+  assert.deepEqual(result.entries[0].translations, ['بیکاری', 'عدم اشتغال یا نداشتن کار']);
+  assert.equal(result.entries[0].entryType, 'WORD');
+
+  assert.equal(result.entries[1].sourceText, 'el paro');
+  assert.equal(result.entries[1].translations.length, 5);
+  assert.equal(result.entries[1].translations[3], 'مستمری یا بیمه بیکاری (در کاربرد روزمره اسپانیا)');
+
+  assert.equal(result.entries[4].sourceText, 'mínima');
+  assert.equal(result.entries[4].translations.length, 5);
+  assert.equal(result.entries[4].entryType, 'WORD');
+
+  // Comma inside parentheses MUST NOT split the translation
+  const deSeguridad = result.entries[5];
+  assert.equal(deSeguridad.sourceText, 'de seguridad');
+  assert.equal(deSeguridad.translations.length, 4);
+  assert.equal(
+    deSeguridad.translations[3],
+    'مربوط به تجهیزات ایمنی خودرو و جاده (مانند کمربند، کیسه هوا یا فاصله ایمنی)'
+  );
+  assert.equal(deSeguridad.entryType, 'PHRASE');
+
+  assert.equal(result.entries[7].sourceText, 'asimilado de moto');
+  assert.equal(result.entries[7].entryType, 'PHRASE');
+  assert.equal(result.entries[8].sourceText, 'derivado de moto');
+  assert.equal(result.entries[8].translations.length, 2);
+});
+
+test('VocabularyParser: inline delimiters, reversed pairs, parenthetical format, numbering, comments, breakdowns, and notes', () => {
+  const mixed = `
+# Header comment
+---
+1. aprovechar - بهره بردن، غنیمت شمردن
+2) lograr : دست یافتن / موفق شدن
+3. desarrollo = توسعه، پیشرفت
+entrenar -> تمرین کردن
+correr → دویدن
+casa (خانه، منزل)
+درخت - el árbol
+caminar\tقدم زدن، پیاده‌روی کردن
+nube, ابر، مه
+nota: مثال کاربردی در جمله
+---
+el banco de madera
+نیمکت چوبی
+- banco: نیمکت
+- madera: چوب
+`;
+
+  const res = parseVocabularyText(mixed);
+  assert.equal(res.warnings.length, 0);
+  assert.equal(res.entries.length, 10);
+
+  assert.equal(res.entries[0].sourceText, 'aprovechar');
+  assert.deepEqual(res.entries[0].translations, ['بهره بردن', 'غنیمت شمردن']);
+
+  assert.equal(res.entries[1].sourceText, 'lograr');
+  assert.deepEqual(res.entries[1].translations, ['دست یافتن', 'موفق شدن']);
+
+  assert.equal(res.entries[2].sourceText, 'desarrollo');
+  assert.deepEqual(res.entries[2].translations, ['توسعه', 'پیشرفت']);
+
+  assert.equal(res.entries[5].sourceText, 'casa');
+  assert.deepEqual(res.entries[5].translations, ['خانه', 'منزل']);
+
+  // Reversed Persian - Spanish pair
+  assert.equal(res.entries[6].sourceText, 'el árbol');
+  assert.deepEqual(res.entries[6].translations, ['درخت']);
+
+  // TSV & CSV + trailing note attached to previous entry
+  assert.equal(res.entries[7].sourceText, 'caminar');
+  assert.deepEqual(res.entries[7].translations, ['قدم زدن', 'پیاده‌روی کردن']);
+
+  assert.equal(res.entries[8].sourceText, 'nube');
+  assert.deepEqual(res.entries[8].translations, ['ابر', 'مه']);
+  assert.equal(res.entries[8].note, 'مثال کاربردی در جمله');
+
+  // Bulleted sub-breakdowns fold into the active entry's breakdowns + note (Android Spec Rule 4)
+  assert.equal(res.entries[9].sourceText, 'el banco de madera');
+  assert.equal(res.entries[9].breakdowns.length, 2);
+  assert.match(res.entries[9].note, /banco: نیمکت/);
+});
+
+test('VocabularyParser: Persian lines with colons, notes, orphan warnings, and text utilities parity', () => {
+  const input = `
+el bulto
+توده یا برآمدگی
+در رانندگی و خودرو: هر جسم یا بسته برآمده روی باربند
+
+¿Cómo estás?
+حالت چطور است؟
+توضیح: پرسش محاوره‌ای برای احوال‌پرسی
+
+palabra sin traducción
+`;
+
+  const res = parseVocabularyText(input);
+  assert.equal(res.entries.length, 3);
+  assert.equal(res.entries[0].sourceText, 'el bulto');
+  assert.deepEqual(res.entries[0].translations, [
+    'توده یا برآمدگی',
+    'در رانندگی و خودرو: هر جسم یا بسته برآمده روی باربند',
+  ]);
+
+  assert.equal(res.entries[1].sourceText, '¿Cómo estás?');
+  assert.equal(res.entries[1].entryType, 'SENTENCE');
+  assert.equal(res.entries[1].note, 'پرسش محاوره‌ای برای احوال‌پرسی');
+
+  assert.equal(res.entries[2].sourceText, 'palabra sin traducción');
+  assert.equal(res.entries[2].translations.length, 0);
+
+  // Expect ORPHAN_SOURCE warning for entry without translation
+  assert.ok(res.warnings.some((w) => w.type === 'ORPHAN_SOURCE'));
+
+  // Standalone Persian-only input emits ORPHAN_TRANSLATION warning
+  const orphanFa = parseVocabularyText('فقط یک خط فارسی بدون اسپانیایی');
+  assert.equal(orphanFa.entries.length, 0);
+  assert.ok(orphanFa.warnings.some((w) => w.type === 'ORPHAN_TRANSLATION'));
+
+  // TextUtilities helpers
+  assert.deepEqual(
+    splitOutsideParens('یک، دو (الف، ب)، سه', new Set(['،', ','])),
+    ['یک', ' دو (الف، ب)', ' سه']
+  );
+  assert.equal(normalizePersianTranslation('مي روم به كتاب ها'), 'می‌روم به کتاب‌ها');
+  assert.equal(normalizeSpanishPunctuation('¿  Cómo estás  ?'), '¿Cómo estás?');
+  assert.deepEqual(deduplicatePersianTranslations(['كتاب', 'کتاب', 'دفتر']), ['کتاب', 'دفتر']);
+  assert.equal(canonicalKey('  El   Árbol  '), 'el árbol');
+  assert.equal(canonicalKey('كتاب'), 'کتاب');
+  assert.equal(classifyEntry('el desempleo'), 'WORD');
+  assert.equal(classifyEntry('asimilado de moto'), 'PHRASE');
+  assert.equal(classifyEntry('¿Cómo estás?'), 'SENTENCE');
+});
+
 
