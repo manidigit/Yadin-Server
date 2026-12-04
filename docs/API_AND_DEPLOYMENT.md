@@ -175,10 +175,10 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 
 ## 6. Android & Web Client Offline-First Sync & Feature Parity (`android-reference/` & `web/`)
 
-The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`) shares the same domain logic, settings schema, backup format, and two-way sync protocol.
+The Android client (`com.manidigit.yadin`, **v2.5.1 / versionCode 123**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`) shares the same domain logic, settings schema, backup format, and two-way sync protocol.
 
 ### 6.1 In-Place APK Update Guarantee
-- `applicationId` (`com.manidigit.yadin`) is unchanged and `versionCode` increments monotonically (`121` → `122`).
+- `applicationId` (`com.manidigit.yadin`) is unchanged and `versionCode` increments monotonically (`122` → `123`).
 - Room upgrades non-destructively from **v11 → v12** via `MIGRATION_11_12`, adding only `sync_outbox` and `sync_metadata` without modifying existing tables or user data.
 - APK signing in `/.github/workflows/android.yml` uses the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
 
@@ -195,5 +195,6 @@ The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives i
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository` & `CloudSyncManager`):**
   - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits and tombstones while preserving all local learning progress.
   - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
+  - On first launch of `v2.5.1`, `SeedImporter.shouldReimportForSeedUpgrade()` automatically detects devices that previously pulled `rev_124` via an older APK (where `installedRevision == 124` and `installedVersion != "13307_v2.5.0"`) and runs a one-time non-destructive bundled seed recalibration without overwriting `125+` online updates.
 
 

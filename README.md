@@ -1,11 +1,11 @@
 # Yadin Server & Web App
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.0, Room v12, 13,307-concept canonical vocabulary seed, rev `124`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
+Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.1, Room v12, 13,307-concept canonical vocabulary seed, rev `124`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
 ## Architecture Overview
 
 - **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB caching with `userId`-scoped isolation, and exact algorithm parity with Android
-- **Android App (`android-reference/`, v2.5.0 / Room v12):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Statistics, local Backup/Restore) with non-destructive Room migration (`MIGRATION_11_12`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
+- **Android App (`android-reference/`, v2.5.1 / Room v12):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Statistics, local Backup/Restore) with non-destructive Room migration (`MIGRATION_11_12`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
 - **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
 - **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `004`)
 - **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting

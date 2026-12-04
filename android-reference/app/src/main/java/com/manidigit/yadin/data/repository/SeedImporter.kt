@@ -57,6 +57,27 @@ class SeedImporter(
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
+
+        /**
+         * تعیین نیاز به همگام‌سازی مجدد بذر داخلی:
+         * - اگر تعداد مفاهیم کمتر از آستانه پایه باشد یا بازبینی نصب‌شده قدیمی‌تر از ۱۲۴ باشد؛
+         * - یا اگر کاربر روی بازبینی ۱۲۴ است اما `seedVersion` برابر `"rev_124"` (دریافت‌شده با APK قدیمی بدون کالیبراسیون دشواری)
+         *   و نامنطبق با `"13307_v2.5.0"` است. در بازبینی‌های بالاتر از ۱۲۴ (۱۲۵+) هرگز بازنویسی انجام نمی‌شود.
+         */
+        internal fun shouldReimportForSeedUpgrade(
+            totalCount: Int,
+            installedVersion: String?,
+            installedRevision: Int
+        ): Boolean {
+            if (totalCount < 13300) return true
+            if (installedRevision < CURRENT_BUNDLED_SEED_REVISION) return true
+            if (installedRevision == CURRENT_BUNDLED_SEED_REVISION &&
+                installedVersion != CURRENT_SEED_VERSION
+            ) {
+                return true
+            }
+            return false
+        }
     }
 
     suspend fun isDatabaseEmpty(): Boolean = withContext(Dispatchers.IO) {
@@ -83,11 +104,8 @@ class SeedImporter(
 
     suspend fun shouldImportSeed(): Boolean = withContext(Dispatchers.IO) {
         val totalCount = conceptDao.getTotalConceptCount()
-        if (totalCount < 13300) {
-            return@withContext true
-        }
-        val (_, installedRevision) = getInstalledSeedInfo()
-        if (installedRevision < CURRENT_BUNDLED_SEED_REVISION) {
+        val (installedVersion, installedRevision) = getInstalledSeedInfo()
+        if (shouldReimportForSeedUpgrade(totalCount, installedVersion, installedRevision)) {
             return@withContext true
         }
         val alreadyImported = settingsDao.getSetting(SETTING_SEED_IMPORTED) == "true"

@@ -2,6 +2,16 @@
 
 تمام تغییرات مهم، اصلاحات باگ‌ها و قابلیت‌های جدید اضافه شده به برنامه یادین در این سند ثبت می‌شوند.
 
+### [نسخه ۲.۵.۱] - ۲۰۲۶-۱۲-۰۴ (۱۴۰۵/۰۹/۱۳)
+### اصلاح کالیبراسیون خودکار برای گوشی‌هایی که بازبینی ۱۲۴ را با APK قبلی دریافت کرده بودند (کد نسخه: ۱۲۳)
+- **رفع اشکال (Fixes):**
+  - **تشخیص خودکار نسخه‌های کالیبره‌نشده `rev_124` در `SeedImporter.kt`:** افزودن متد `shouldReimportForSeedUpgrade(totalCount, installedVersion, installedRevision)` در `SeedImporter`؛ در دستگاه‌هایی که پیش از نصب APK جدید، بازبینی `124` را از سرور با `seedVersion = "rev_124"` دریافت کرده بودند (`installedRevision == 124 && installedVersion != "13307_v2.5.0"`), بلافاصله در اولین اجرای نسخه `2.5.1` بذر کالیبره‌شده `13307_v2.5.0` به‌صورت غیرمخرب روی کارت‌های تمرین‌نشده اعمال می‌شود، در حالی که به‌روزرسانی‌های آنلاین آینده (`125+`) هرگز بازنویسی نخواهند شد.
+  - **ارتقای شماره نسخه برنامه (`app/build.gradle.kts`):** افزایش `versionCode` از `122` به `123` و `versionName` به `"2.5.1"` برای نصب جایگزین روان و مستقیم روی نسخه قبلی.
+- **تست و مستندات (Tests & Documentation):**
+  - افزودن تست واحد `shouldReimportForSeedUpgrade triggers recalibration on rev_124 without overwriting future revisions` در `RemoteSeedUpdateTest.kt` و هم‌گام‌سازی `README.md`، `docs/API_AND_DEPLOYMENT.md`، `android-reference/README.md`، `android-reference/docs/CHANGELOG.md` و `android-reference/docs/Yadin-Specification1-1.md`.
+
+---
+
 ### [نسخه ۲.۵.۰] - ۲۰۲۶-۱۲-۰۴ (۱۴۰۵/۰۹/۱۳)
 ### کالیبراسیون جامع سطح سختی واژگان، یکسان‌سازی کامل سرور/گیت‌هاب/اندروید/وب (بازبینی ۱۲۴ با ۱۳,۳۰۷ مفهوم) و ابزار کالیبراسیون دسته‌ای ادمین
 - **کالیبراسیون سطح سختی و پالایش کامل بانک مرجع (`vocabulary_seed.json`, `seed_manifest.json`, `vocabulary_seed.json.gz`):**
