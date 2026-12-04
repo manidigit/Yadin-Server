@@ -9,6 +9,7 @@
   - **ارتقای شماره نسخه برنامه (`app/build.gradle.kts`):** افزایش `versionCode` از `122` به `123` و `versionName` به `"2.5.1"` برای نصب جایگزین روان و مستقیم روی نسخه قبلی.
 - **تست و مستندات (Tests & Documentation):**
   - افزودن تست واحد `shouldReimportForSeedUpgrade triggers recalibration on rev_124 without overwriting future revisions` در `RemoteSeedUpdateTest.kt` و هم‌گام‌سازی `README.md`، `docs/API_AND_DEPLOYMENT.md`، `android-reference/README.md`، `android-reference/docs/CHANGELOG.md` و `android-reference/docs/Yadin-Specification1-1.md`.
+  - **همگام‌سازی بسته انتشار بذر آنلاین واژگان (`android-reference/seed/`):** اجرای `gradle packageRemoteSeed` و به‌روزرسانی `seed_manifest.json` و `vocabulary_seed.json.gz` به بازبینی `124` (نسخه `13307_v2.5.0`، حجم `3,917,372` بایت، امضای SHA-256: `0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244`) منطبق با فایل بذر کالیبره‌شده `app/src/main/assets/seed/vocabulary_seed.json` و پاس شدن ۱۰۰٪ آزمون `RemoteSeedUpdateTest`.
 
 ---
 

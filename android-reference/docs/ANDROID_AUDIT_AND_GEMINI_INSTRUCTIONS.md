@@ -30,12 +30,12 @@ The current bundled seed manifest states:
 
 | Field | Value |
 |---|---|
-| seedVersion | `13342_v2.3.1` |
-| seedRevision | `120` |
-| conceptCount | `13342` |
-| updatedAt | `2026-11-26` |
-| compressed size | `3,924,030` bytes |
-| SHA-256 of compressed file | `c69bf0fbf372f423d3449dc92e8311738ba314893d35bddb8fced120f0903712` |
+| seedVersion | `13307_v2.5.0` |
+| seedRevision | `124` |
+| conceptCount | `13307` |
+| updatedAt | `2026-12-04` |
+| compressed size | `3,917,372` bytes |
+| SHA-256 of compressed file | `0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244` |
 
 Canonical source:
 `https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz`
@@ -43,12 +43,12 @@ Canonical source:
 The manifest is mirrored at `android-reference/seed/seed_manifest.json`. The compressed database package is materialized at `android-reference/seed/vocabulary_seed.json.gz` by the seed-sync workflow. Verify the SHA-256 before importing it. Never regenerate, simplify, translate again, or replace this seed with synthetic data.
 
 The Android project documentation reports:
-- 13,342 active concepts.
-- 42,150 content records.
-- 28,808 Persian meanings.
-- 12,211 concept/category links.
-- 26,684 difficulty-state records (both directions).
-- Concept types: WORD 6,442; PHRASE 4,878; SENTENCE 2,022.
+- 13,307 active concepts (calibrated baseline).
+- 42,036 content records.
+- 28,729 Persian meanings.
+- 12,196 concept/category links.
+- 26,614 difficulty-state records (both directions).
+- 222 obsolete concept IDs (merged duplicates).
 
 Treat these as source-reported counts and verify against the downloaded seed before committing an import. Do not silently force counts if actual parsed data differs.
 

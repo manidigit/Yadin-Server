@@ -35,9 +35,9 @@ jobs:
           curl --fail --location --retry 3 \
             https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz \
             -o android-reference/seed/vocabulary_seed.json.gz
-          echo "c69bf0fbf372f423d3449dc92e8311738ba314893d35bddb8fced120f0903712  android-reference/seed/vocabulary_seed.json.gz" | sha256sum --check
+          echo "0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244  android-reference/seed/vocabulary_seed.json.gz" | sha256sum --check
           gzip --test android-reference/seed/vocabulary_seed.json.gz
-          test "$(stat -c%s android-reference/seed/vocabulary_seed.json.gz)" = "3924030"
+          test "$(stat -c%s android-reference/seed/vocabulary_seed.json.gz)" = "3917372"
 
       - name: Commit verified seed if changed
         shell: bash

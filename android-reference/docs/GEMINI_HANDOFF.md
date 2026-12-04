@@ -253,9 +253,9 @@ Global dictionary is pull-only on Android. A new published revision is atomic:
 Never expose draft/archived concepts in normal manifest/snapshot/changes. Delete operations produce tombstones. Snapshot and changes must be revision-consistent under concurrent publishing.
 
 Current Android seed constants at audited source:
-- `CURRENT_SEED_VERSION = "13342_v2.3.1"`
-- `CURRENT_BUNDLED_SEED_REVISION = 120`
-The seed is currently imported locally; the backend must not assume every client starts at revision 0. Define an explicit mapping/upgrade path from bundled revision 120 to server revision. Until verified, preserve the current static GitHub seed updater as fallback and do not break first-run import.
+- `CURRENT_SEED_VERSION = "13307_v2.5.0"`
+- `CURRENT_BUNDLED_SEED_REVISION = 124`
+The seed is currently imported locally; the backend must not assume every client starts at revision 0. Define an explicit mapping/upgrade path from bundled revision 124 to server revision. Until verified, preserve the current static GitHub seed updater as fallback and do not break first-run import.
 
 ## 9. Personal sync semantics
 
