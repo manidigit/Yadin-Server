@@ -7,7 +7,7 @@
   "sizeBytes": 3917372,
   "sha256": "0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244",
   "compressed": true,
-  "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz",
+  "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz",
   "changelogFa": "نسخه کالیبره‌شده بانک واژگان آنلاین با ۱۳٬۳۰۷ واژه، ۲۸٬۷۲۹ معنی فارسی و طبقه‌بندی متوازن سطح سختی.",
   "changelogEn": "Calibrated online vocabulary database with 13,307 concepts, 28,729 Persian meanings, and balanced difficulty classification."
 }
