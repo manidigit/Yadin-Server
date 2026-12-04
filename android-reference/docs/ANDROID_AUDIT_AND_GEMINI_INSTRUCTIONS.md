@@ -38,7 +38,7 @@ The current bundled seed manifest states:
 | SHA-256 of compressed file | `0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244` |
 
 Canonical source:
-`https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz`
+`https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz`
 
 The manifest is mirrored at `android-reference/seed/seed_manifest.json`. The compressed database package is materialized at `android-reference/seed/vocabulary_seed.json.gz` by the seed-sync workflow. Verify the SHA-256 before importing it. Never regenerate, simplify, translate again, or replace this seed with synthetic data.
 

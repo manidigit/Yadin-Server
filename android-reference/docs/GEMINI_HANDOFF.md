@@ -4,7 +4,7 @@
 Gemini Studio is expected to receive a backup of **this repository only**. It does not have access to the Android repository and must not be instructed to browse, compare, or fetch it. All Android facts needed for backend compatibility are reproduced here from a direct source audit.
 
 - Backend repo: `manidigit/Yadin-Server`
-- Android repo (reference only; not available in Studio): `manidigit/Yadin`
+- Android repo: Unified inside `android-reference/` in `manidigit/Yadin-Server` (independent, zero dependency on legacy `manidigit/Yadin`)
 - Production API base: `https://yadin.manico.es/yadin/api/v1`
 - Host: cPanel shared hosting, PHP 8.3, MariaDB 10.6, no SSH, cron available.
 - Project URL prefix: `/yadin/`

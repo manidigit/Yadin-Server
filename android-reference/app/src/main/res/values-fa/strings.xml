@@ -181,7 +181,7 @@
     <string name="about_share_btn">اشتراک‌گذاری</string>
     <string name="about_share_sub">معرفی برنامه به دیگران</string>
     <string name="about_share_subject">نرم‌افزار یادین - سامانه یادگیری زبان اسپانیایی</string>
-    <string name="about_share_text">برنامه یادین (Yadin) را برای یادگیری اصولی و تکرار فاصله‌دار کلمات اسپانیایی نصب کنید:\nhttps://github.com/manidigit/Yadin</string>
+    <string name="about_share_text">برنامه یادین (Yadin) را برای یادگیری اصولی و تکرار فاصله‌دار کلمات اسپانیایی نصب کنید:\nhttps://github.com/manidigit/Yadin-Server</string>
     <string name="about_feature1_title">منحنی فراموشی و تکرار فاصله‌دار</string>
     <string name="about_feature1_desc">زمان‌بندی هوشمند مرورها بر اساس منحنی فراموشی ابینگهاوس جهت انتقال کلمات به حافظه بلندمدت.</string>
     <string name="about_feature2_title">موتورهای سه‌گانه زمان‌بندی (یادین، SM-2، FSRS)</string>

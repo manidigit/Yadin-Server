@@ -262,7 +262,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         onClick = {
                             val intent = Intent(
                                 Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/manidigit/Yadin")
+                                Uri.parse("https://github.com/manidigit/Yadin-Server")
                             )
                             context.startActivity(intent)
                         }

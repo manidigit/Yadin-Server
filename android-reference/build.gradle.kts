@@ -43,7 +43,7 @@ tasks.register("packageRemoteSeed") {
         val updatedAt = (project.findProperty("updatedAt") as? String)?.takeIf { it.isNotBlank() }
             ?: java.time.LocalDate.now().toString()
         val downloadUrl = (project.findProperty("downloadUrl") as? String)?.takeIf { it.isNotBlank() }
-            ?: "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz"
+            ?: "https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz"
         val changelogFa = (project.findProperty("changelogFa") as? String)?.takeIf { it.isNotBlank() }
             ?: "نسخه کالیبره‌شده بانک واژگان آنلاین با ۱۳٬۳۰۷ واژه، ۲۸٬۷۲۹ معنی فارسی و طبقه‌بندی متوازن سطح سختی."
         val changelogEn = (project.findProperty("changelogEn") as? String)?.takeIf { it.isNotBlank() }

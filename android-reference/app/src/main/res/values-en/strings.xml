@@ -181,7 +181,7 @@
     <string name="about_share_btn">Share</string>
     <string name="about_share_sub">Recommend App</string>
     <string name="about_share_subject">Yadin - Spanish Vocabulary Learning App</string>
-    <string name="about_share_text">Install Yadin for scientific spaced-repetition Spanish vocabulary learning:\nhttps://github.com/manidigit/Yadin</string>
+    <string name="about_share_text">Install Yadin for scientific spaced-repetition Spanish vocabulary learning:\nhttps://github.com/manidigit/Yadin-Server</string>
     <string name="about_feature1_title">Scientific Foundation &amp; Spaced Repetition</string>
     <string name="about_feature1_desc">Yadin is built upon the Ebbinghaus forgetting curve. Review intervals (daily, weekly, monthly) are timed right before you are likely to forget, moving words into permanent memory.</string>
     <string name="about_feature2_title">Triple Scheduling Engines (Yadin, SM-2, FSRS)</string>

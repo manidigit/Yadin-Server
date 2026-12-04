@@ -1,6 +1,6 @@
 # Canonical vocabulary seed
 
-The exact compressed seed is downloaded by `.github/workflows/sync-android-seed.yml` to this directory. The source manifest is mirrored here as `seed_manifest.json`.
+The canonical compressed seed is packaged from `app/src/main/assets/seed/vocabulary_seed.json` by `gradle packageRemoteSeed` and verified by `.github/workflows/sync-android-seed.yml`. The manifest is mirrored here as `seed_manifest.json`.
 
 Expected:
 - Version: `13307_v2.5.0`
