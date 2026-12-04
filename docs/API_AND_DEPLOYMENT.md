@@ -59,6 +59,7 @@ Public self-registration is intentionally disabled; accounts are created by an a
 | `POST` | `/api/v1/admin/vocabulary/publish` | Admin | Atomically publishes a new global vocabulary revision (`categories`, `upserts`, `deletes` as tombstones). Rejects touching private user concepts (`409`). |
 | `GET` | `/api/v1/admin/vocabulary/drafts` | Admin | Lists all server-side staged global vocabulary edits, additions, and archive tombstones along with current `revisionNumber` and counts. |
 | `PUT` | `/api/v1/admin/vocabulary/drafts` | Admin | Stages a single global `upsert` (`concept` object) or `delete` (`conceptId`) into `admin_vocabulary_drafts` without incrementing `revisionNumber`. Deduplicates repeated edits to the same concept and rejects private concepts (`409`). |
+| `PUT` | `/api/v1/admin/vocabulary/drafts/batch` | Admin | Atomically validates and stages up to 500 global `upsert` drafts (`concepts` array) in a single transaction without incrementing `revisionNumber`. Rolls back cleanly (`409`) if any concept belongs to a private user. |
 | `DELETE` | `/api/v1/admin/vocabulary/drafts/{publicId}` | Admin | Discards a single staged draft without modifying published vocabulary. |
 | `DELETE` | `/api/v1/admin/vocabulary/drafts` | Admin | Clears the entire pending admin draft queue. |
 | `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (`revisionNumber + 1`), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
@@ -144,7 +145,7 @@ If any issue occurs during migration:
 2. Open `https://yadin.manico.es/yadin/` in your browser. When no administrator exists yet, the **Initial Setup Wizard** opens automatically.
 3. Enter your `ADMIN_BOOTSTRAP_TOKEN`, verify username/email, use the built-in browser-local **Generate Strong Password & Copy** button, and click **Run Setup & Create Admin**.
    - Calls `POST /api/v1/admin/setup`, applies pending migrations (`001`–`003`) non-destructively, creates the first admin, and permanently locks the endpoint (`409`).
-4. Click **Sign in directly**, then click the one-click **Import 13,342-Word Seed** banner on the dashboard (calls `POST /api/v1/admin/vocabulary/import-seed` against `storage/seed/` with SHA-256 verification).
+4. Click **Sign in directly**, then click the one-click **Import 13,307-Word Seed** banner on the dashboard (calls `POST /api/v1/admin/vocabulary/import-seed` against `storage/seed/` with SHA-256 verification).
 5. Remove `ADMIN_BOOTSTRAP_TOKEN` from GitHub Secrets after setup is complete.
 
 ### CLI / `curl` Alternative
@@ -191,7 +192,8 @@ The Android client (`com.manidigit.yadin`, **v2.5.0 / versionCode 122**) lives i
   - Paces multi-page push and pull loops (`50ms` inter-batch pause) with transient `IOException` retry/recovery so shared-hosting connection resets mid-pagination preserve progress instead of failing the sync.
   - Accepts both standard UUID and Android composite (`${sessionId}_${conceptId}_${direction}_${index}`) `reviewAttemptId` strings on `/api/v1/sync/push` via deterministic UUID v5 hashing (`Uuid::fromDeterministicString`), and uses non-cascading `ReviewSessionDao.upsertSessionSafe()` on `/api/v1/sync/pull` so updating a session never triggers SQLite `ON DELETE CASCADE` on `review_history`.
   - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull while bidirectionally mapping all shared Android/Web settings (`themeId`, `isDark`, `reviewAlgorithm`, `fsrsDesiredRetention`, `difficultyThreshold`, `appLanguageDirection`, `defaultReviewMode`, `defaultQuizLevel`, `quizAutoAdvanceSeconds`, `showCategoryInReview`, `ttsEnabled`, `ttsAutoPlay`, `ttsSpeechRate`, `dailyGoal`).
-- **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository`):**
+- **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository` & `CloudSyncManager`):**
   - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits and tombstones while preserving all local learning progress.
+  - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
 
 

@@ -80,6 +80,11 @@ export function renderAdminView(ctx) {
         el('button', {
           type: 'button',
           className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.openDifficultyCalibrationModal(),
+        }, 'کالیبراسیون سطح سختی 🎯'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
           onClick: () => actions.openPromotePersonalToGlobalModal(),
         }, 'انتقال کتابخانه شخصی به صف'),
         el('button', {
@@ -109,7 +114,7 @@ export function renderAdminView(ctx) {
               )
             ),
             el('tbody', {},
-              ...drafts.map((d) => {
+              ...drafts.slice(0, 120).map((d) => {
                 const isDel = d.operation === 'delete';
                 const badgeClass = isDel
                   ? 'badge-danger'
@@ -140,7 +145,14 @@ export function renderAdminView(ctx) {
                     )
                   )
                 );
-              })
+              }),
+              drafts.length > 120
+                ? el('tr', {},
+                    el('td', { colspan: '5', className: 'muted', style: { textAlign: 'center', fontSize: '0.84rem', padding: '12px' } },
+                      `نمایش ۱۲۰ مورد اول از ${formatFaNumber(drafts.length)} تغییر آماده انتشار (همه موارد هنگام انتشار نسخه جدید اعمال می‌شوند).`
+                    )
+                  )
+                : null
             )
           )
         ),
@@ -244,7 +256,7 @@ export function renderAdminView(ctx) {
   // 3. Canonical Seed Import
   // ---------------------------------------------------------------------------
   const seedCard = el('div', { className: 'card stack' },
-    el('h3', { className: 'card-title' }, 'ورود بسته رسمی ۱۳٬۳۴۲ واژگانی (Canonical Seed)'),
+    el('h3', { className: 'card-title' }, 'ورود بسته رسمی ۱۳٬۳۰۷ واژگانی (Canonical Seed)'),
     el('p', { className: 'muted', style: { margin: 0 } },
       'این عملیات بسته تأییدشده با SHA-256 را از مسیر امن سرور به‌صورت Idempotent وارد می‌کند و هیچ واژه شخصی یا پیشرفت کاربری را تغییر نمی‌دهد.'
     ),

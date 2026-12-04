@@ -1,8 +1,16 @@
 package com.manidigit.yadin.data.repository
 
+import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.LearningStateEntity
+import com.manidigit.yadin.data.sync.CloudSyncManager
+import com.manidigit.yadin.domain.model.CardDirection
+import com.manidigit.yadin.domain.model.Stage
+import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -54,9 +62,9 @@ class RemoteSeedUpdateTest {
     fun `parse rejects non-HTTPS download URL`() {
         val json = """
             {
-              "seedRevision": 121,
-              "seedVersion": "13342_v2.4.0",
-              "conceptCount": 13342,
+              "seedRevision": 124,
+              "seedVersion": "13307_v2.5.0",
+              "conceptCount": 13307,
               "sha256": "${"b".repeat(64)}",
               "downloadUrl": "http://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz"
             }
@@ -69,9 +77,9 @@ class RemoteSeedUpdateTest {
     fun `parse rejects invalid SHA-256 length`() {
         val json = """
             {
-              "seedRevision": 121,
-              "seedVersion": "13342_v2.4.0",
-              "conceptCount": 13342,
+              "seedRevision": 124,
+              "seedVersion": "13307_v2.5.0",
+              "conceptCount": 13307,
               "sha256": "123456",
               "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz"
             }
@@ -85,8 +93,8 @@ class RemoteSeedUpdateTest {
         val json = """
             {
               "seedRevision": 0,
-              "seedVersion": "13342_v2.4.0",
-              "conceptCount": 13342,
+              "seedVersion": "13307_v2.5.0",
+              "conceptCount": 13307,
               "sha256": "${"c".repeat(64)}",
               "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz"
             }
@@ -141,5 +149,72 @@ class RemoteSeedUpdateTest {
         val decompressedBytes = GZIPInputStream(FileInputStream(gzFile)).use { it.readBytes() }
         val bundledBytes = bundledSeedFile.readBytes()
         assertArrayEquals(bundledBytes, decompressedBytes)
+    }
+
+    @Test
+    fun `resolveCalibratedDifficultyUpdate upgrades unpracticed card monotonically without touching practiced progress`() {
+        val unpracticedLearning = LearningStateEntity(
+            id = "ls-1",
+            conceptId = "c-1",
+            direction = CardDirection.NORMAL,
+            stage = Stage.DAILY,
+            lastReviewedDay = null
+        )
+        val easyDiff = DifficultyStateEntity(
+            id = "ds-1",
+            conceptId = "c-1",
+            direction = CardDirection.NORMAL,
+            current = VocabularyDifficulty.EASY
+        )
+
+        val upgradedHard = CloudSyncManager.resolveCalibratedDifficultyUpdate(
+            existingLearning = unpracticedLearning,
+            existingDiff = easyDiff,
+            serverDefaultDifficulty = VocabularyDifficulty.HARD
+        )
+        assertNotNull(upgradedHard)
+        assertEquals(VocabularyDifficulty.HARD, upgradedHard!!.current)
+        assertFalse(upgradedHard.hasReachedVeryHard)
+
+        val upgradedVeryHard = CloudSyncManager.resolveCalibratedDifficultyUpdate(
+            existingLearning = null,
+            existingDiff = easyDiff,
+            serverDefaultDifficulty = VocabularyDifficulty.VERY_HARD
+        )
+        assertNotNull(upgradedVeryHard)
+        assertEquals(VocabularyDifficulty.VERY_HARD, upgradedVeryHard!!.current)
+        assertTrue(upgradedVeryHard.hasReachedVeryHard)
+
+        // Never downgrade HARD -> MEDIUM even when unpracticed
+        assertNull(
+            CloudSyncManager.resolveCalibratedDifficultyUpdate(
+                existingLearning = unpracticedLearning,
+                existingDiff = easyDiff.copy(current = VocabularyDifficulty.HARD),
+                serverDefaultDifficulty = VocabularyDifficulty.MEDIUM
+            )
+        )
+
+        // Never overwrite practiced cards
+        assertNull(
+            CloudSyncManager.resolveCalibratedDifficultyUpdate(
+                existingLearning = unpracticedLearning.copy(lastReviewedDay = "2026-12-01"),
+                existingDiff = easyDiff,
+                serverDefaultDifficulty = VocabularyDifficulty.HARD
+            )
+        )
+        assertNull(
+            CloudSyncManager.resolveCalibratedDifficultyUpdate(
+                existingLearning = unpracticedLearning.copy(stage = Stage.WEEKLY),
+                existingDiff = easyDiff,
+                serverDefaultDifficulty = VocabularyDifficulty.HARD
+            )
+        )
+        assertNull(
+            CloudSyncManager.resolveCalibratedDifficultyUpdate(
+                existingLearning = unpracticedLearning,
+                existingDiff = easyDiff.copy(consecutiveWrong = 1),
+                serverDefaultDifficulty = VocabularyDifficulty.HARD
+            )
+        )
     }
 }

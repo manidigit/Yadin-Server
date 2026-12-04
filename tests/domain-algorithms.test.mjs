@@ -40,6 +40,13 @@ import {
   scanVocabularyForAudit,
 } from '../web/js/domain/vocabularyAudit.js';
 
+import {
+  CALIBRATED_DIFFICULTY_MAP,
+  analyzeGlobalDifficultyCalibration,
+  countSpanishWords,
+  evaluateConceptCalibration,
+} from '../web/js/domain/vocabularyDifficultyAudit.js';
+
 // =============================================================================
 // 1. ClockAndDayMath
 // =============================================================================
@@ -807,6 +814,131 @@ test('VocabularyAudit: smart grouping merges definite articles, singular/plural,
   assert.equal(analysis.dedupeKey, 'árbol');
   assert.equal(analysis.accentInsensitiveKey, 'arbol');
 });
+
+// =============================================================================
+// 11. VocabularyDifficultyAudit (D62-D69 / D95 Calibration Engine)
+// =============================================================================
+test('VocabularyDifficultyAudit: monotonic no-downgrade invariant, curated map, live D62-D69 fallback, and staged draft filtering', () => {
+  const calibratedIds = Object.keys(CALIBRATED_DIFFICULTY_MAP);
+  assert.equal(calibratedIds.length, 1612, 'Expected exact 1,612 curated calibration entries');
+
+  const extractEs = (c) => (c.contents || []).find((ct) => ct.languageCode === 'es')?.text || '';
+  const extractTexts = (c) => ({
+    primaryEs: extractEs(c),
+    allFaTexts: (c.contents || []).filter((ct) => ct.languageCode === 'fa').map((ct) => ct.text),
+  });
+
+  // Curated ID upgrades from EASY -> HARD, and never downgrades existing HARD or VERY_HARD
+  const sampleCalId = calibratedIds.find((id) => CALIBRATED_DIFFICULTY_MAP[id][0] === 'HARD');
+  assert.ok(sampleCalId);
+  const resUpgrade = evaluateConceptCalibration(
+    { id: sampleCalId, scope: 'global', active: true, defaultDifficulty: 'EASY', entryType: 'WORD' },
+    extractEs
+  );
+  assert.equal(resUpgrade.targetDifficulty, 'HARD');
+
+  assert.equal(
+    evaluateConceptCalibration(
+      { id: sampleCalId, scope: 'global', active: true, defaultDifficulty: 'HARD', entryType: 'WORD' },
+      extractEs
+    ),
+    null,
+    'HARD concepts must never be downgraded or re-flagged'
+  );
+  assert.equal(
+    evaluateConceptCalibration(
+      { id: calibratedIds[0], scope: 'global', active: true, defaultDifficulty: 'VERY_HARD', entryType: 'WORD' },
+      extractEs
+    ),
+    null,
+    'VERY_HARD concepts must never be downgraded'
+  );
+
+  // Personal or inactive concepts must never be touched
+  assert.equal(
+    evaluateConceptCalibration(
+      { id: sampleCalId, scope: 'personal', active: true, defaultDifficulty: 'EASY', entryType: 'WORD' },
+      extractEs
+    ),
+    null
+  );
+  assert.equal(
+    evaluateConceptCalibration(
+      { id: sampleCalId, scope: 'global', active: false, defaultDifficulty: 'EASY', entryType: 'WORD' },
+      extractEs
+    ),
+    null
+  );
+
+  // Live D62-D69 heuristic fallback for newly added uncalibrated global concepts
+  assert.equal(countSpanishWords('¿Dónde está la estación de tren ahora mismo?'), 8);
+  const longSentConcept = {
+    id: '00000000-0000-4000-8000-000000000001',
+    scope: 'global',
+    active: true,
+    entryType: 'SENTENCE',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: 'Si no respetas la distancia de seguridad puedes provocar un accidente.' },
+      { languageCode: 'fa', text: 'اگر فاصله ایمنی را رعایت نکنید ممکن است تصادف ایجاد کنید.' },
+    ],
+  };
+  const longSentRes = evaluateConceptCalibration(longSentConcept, extractEs);
+  assert.equal(longSentRes.targetDifficulty, 'HARD');
+  assert.equal(longSentRes.reasonCode, 'D62_LONG_SENT');
+
+  const dgtConcept = {
+    id: '00000000-0000-4000-8000-000000000002',
+    scope: 'global',
+    active: true,
+    entryType: 'PHRASE',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: 'el arcén derecho' },
+      { languageCode: 'fa', text: 'شانه خاکی سمت راست' },
+    ],
+  };
+  const dgtRes = evaluateConceptCalibration(dgtConcept, extractEs);
+  assert.equal(dgtRes.targetDifficulty, 'HARD');
+  assert.equal(dgtRes.reasonCode, 'DGT_TECH');
+
+  const falseFriendConcept = {
+    id: '00000000-0000-4000-8000-000000000003',
+    scope: 'global',
+    active: true,
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: 'embarazada' },
+      { languageCode: 'fa', text: 'باردار' },
+    ],
+  };
+  const ffRes = evaluateConceptCalibration(falseFriendConcept, extractEs);
+  assert.equal(ffRes.targetDifficulty, 'HARD');
+  assert.equal(ffRes.reasonCode, 'D66_FALSE_FRIEND');
+
+  // analyzeGlobalDifficultyCalibration skips already-staged upserts & deletes
+  const drafts = [
+    {
+      conceptId: longSentConcept.id,
+      operation: 'upsert',
+      payload: { ...longSentConcept, defaultDifficulty: 'HARD' },
+    },
+    {
+      conceptId: dgtConcept.id,
+      operation: 'delete',
+    },
+  ];
+  const audit = analyzeGlobalDifficultyCalibration(
+    [longSentConcept, dgtConcept, falseFriendConcept],
+    drafts,
+    extractTexts
+  );
+  assert.equal(audit.totalCount, 1);
+  assert.equal(audit.items[0].conceptId, falseFriendConcept.id);
+  assert.equal(audit.countsByTransition['EASY->HARD'], 1);
+});
+
 
 
 

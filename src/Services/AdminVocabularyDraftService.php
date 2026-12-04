@@ -172,6 +172,98 @@ final class AdminVocabularyDraftService
     }
 
     /**
+     * Stages up to 500 upsert vocabulary drafts atomically in one transaction.
+     *
+     * @param list<array<string, mixed>> $concepts
+     * @return array<string, mixed>
+     */
+    public function stageBatch(int $adminUserId, array $concepts, string $ipAddress): array
+    {
+        $this->ensureSchemaReady();
+
+        if ($concepts === []) {
+            throw new ApiException('VALIDATION_ERROR', 'concepts array must not be empty.', 422, ['field' => 'concepts']);
+        }
+        if (count($concepts) > 500) {
+            throw new ApiException('VALIDATION_ERROR', 'Batch draft staging limit is 500 items per request.', 422, ['field' => 'concepts']);
+        }
+
+        $globalCats = [];
+        foreach ($this->pdo->query('SELECT public_id FROM categories WHERE owner_user_id IS NULL')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $globalCats[strtolower((string) $r['public_id'])] = true;
+        }
+
+        $validatedRows = [];
+        foreach ($concepts as $idx => $conceptPayload) {
+            if (!is_array($conceptPayload)) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid concept item at index {$idx}.", 422);
+            }
+            $validated = $this->publisherService->validateConceptInput($conceptPayload, $idx);
+            $catIdsToCheck = $validated['categoryIds'];
+            if ($validated['categoryId'] !== null) {
+                $catIdsToCheck[] = $validated['categoryId'];
+            }
+            foreach (array_unique($catIdsToCheck) as $cid) {
+                if (!isset($globalCats[$cid])) {
+                    throw new ApiException('VALIDATION_ERROR', "Unknown global categoryId: {$cid}.", 422);
+                }
+            }
+            [$summaryEs, $summaryFa] = $this->extractSummariesFromContents($validated['contents']);
+            $payloadJson = json_encode($validated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $validatedRows[] = [
+                'pubId' => $validated['id'],
+                'payloadJson' => $payloadJson,
+                'summaryEs' => $summaryEs,
+                'summaryFa' => $summaryFa,
+            ];
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare('SELECT id, owner_user_id FROM concepts WHERE public_id = :pub LIMIT 1');
+
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($validatedRows as $row) {
+                $checkStmt->execute(['pub' => $row['pubId']]);
+                $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
+                if ($existing !== false && $existing['owner_user_id'] !== null) {
+                    throw new ApiException('CONFLICT', "Concept {$row['pubId']} belongs to a private user and cannot be edited globally.", 409);
+                }
+                $this->upsertDraftRow(
+                    $row['pubId'],
+                    'upsert',
+                    $row['payloadJson'],
+                    $row['summaryEs'],
+                    $row['summaryFa'],
+                    $adminUserId,
+                    $now
+                );
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $this->auditLogger->log(
+            'admin_vocab_drafts_batch_staged',
+            $adminUserId,
+            null,
+            'vocabulary_draft',
+            null,
+            $ipAddress,
+            ['stagedCount' => count($validatedRows)]
+        );
+
+        return [
+            'stagedCount' => count($validatedRows),
+            'totalCount' => $this->countDrafts(),
+        ];
+    }
+
+    /**
      * Stages an archive/delete tombstone for an existing global concept, or removes an unpublished new draft.
      *
      * @return array<string, mixed>

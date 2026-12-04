@@ -96,6 +96,38 @@ class CloudSyncManager(
             "UNSUPPORTED_ENTITY_TYPE",
             "CONCEPT_NOT_ACCESSIBLE"
         )
+
+        /**
+         * در دریافت تغییرات افزایشی از سرور، تنها زمانی سطح سختی پایه کارت را به‌روزرسانی می‌کند که
+         * کارت در این جهت هنوز تمرین نشده باشد و سطح جدید از سطح فعلی بالاتر باشد (هرگز نزول نمی‌دهد).
+         */
+        internal fun resolveCalibratedDifficultyUpdate(
+            existingLearning: LearningStateEntity?,
+            existingDiff: DifficultyStateEntity,
+            serverDefaultDifficulty: VocabularyDifficulty
+        ): DifficultyStateEntity? {
+            val isPracticed = existingLearning != null && (
+                existingLearning.lastReviewedDay != null ||
+                    existingLearning.stage != Stage.DAILY ||
+                    existingLearning.sm2Repetitions > 0 ||
+                    existingLearning.fsrsReps > 0
+                )
+            if (isPracticed) return null
+            if (
+                existingDiff.consecutiveCorrect != 0 ||
+                existingDiff.consecutiveWrong != 0 ||
+                existingDiff.hasReachedVeryHard
+            ) {
+                return null
+            }
+            if (serverDefaultDifficulty.ordinal <= existingDiff.current.ordinal) {
+                return null
+            }
+            return existingDiff.copy(
+                current = serverDefaultDifficulty,
+                hasReachedVeryHard = serverDefaultDifficulty == VocabularyDifficulty.VERY_HARD
+            )
+        }
     }
 
     private val syncMutex = Mutex()
@@ -1211,13 +1243,15 @@ class CloudSyncManager(
             )
         }
 
-        // تضمین وجود رکوردهای یادگیری و سختی برای هر دو جهت بدون بازنویسی پیشرفت فعلی کاربر!
+        // تضمین وجود رکوردهای یادگیری و سختی برای هر دو جهت و ارتقای کالیبراسیون کارت‌های تمرین‌نشده بدون آسیب به پیشرفت کاربر
         val today = ClockAndDayMath.todayDayString()
         val defaultDiff = parseEnum(dto.defaultDifficulty, VocabularyDifficulty.EASY)
         val missingLearning = mutableListOf<LearningStateEntity>()
         val missingDifficulty = mutableListOf<DifficultyStateEntity>()
+        val updatedDifficulty = mutableListOf<DifficultyStateEntity>()
         for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
-            if (learningDao.getLearningState(dto.id, dir) == null) {
+            val existingLearning = learningDao.getLearningState(dto.id, dir)
+            if (existingLearning == null) {
                 missingLearning.add(
                     LearningStateEntity(
                         id = UUID.randomUUID().toString(),
@@ -1231,7 +1265,8 @@ class CloudSyncManager(
                     )
                 )
             }
-            if (learningDao.getDifficultyState(dto.id, dir) == null) {
+            val existingDiff = learningDao.getDifficultyState(dto.id, dir)
+            if (existingDiff == null) {
                 missingDifficulty.add(
                     DifficultyStateEntity(
                         id = UUID.randomUUID().toString(),
@@ -1241,6 +1276,12 @@ class CloudSyncManager(
                         hasReachedVeryHard = defaultDiff == VocabularyDifficulty.VERY_HARD
                     )
                 )
+            } else {
+                resolveCalibratedDifficultyUpdate(
+                    existingLearning = existingLearning,
+                    existingDiff = existingDiff,
+                    serverDefaultDifficulty = defaultDiff
+                )?.let { updatedDifficulty.add(it) }
             }
         }
         if (missingLearning.isNotEmpty()) {
@@ -1248,6 +1289,9 @@ class CloudSyncManager(
         }
         if (missingDifficulty.isNotEmpty()) {
             learningDao.insertDifficultyStatesIgnore(missingDifficulty)
+        }
+        for (diffToUpdate in updatedDifficulty) {
+            learningDao.updateDifficultyState(diffToUpdate)
         }
     }
 

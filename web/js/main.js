@@ -25,6 +25,7 @@ import {
 } from './core/reviewEngine.js';
 import {
   buildBatchImportModal,
+  buildDifficultyCalibrationModal,
   buildGlobalWordModal,
   buildLibraryAuditModal,
   buildLibraryFilterModal,
@@ -592,6 +593,66 @@ const actions = {
   openGlobalWordModal: (conceptOrDraft) => {
     if (state.user?.role !== 'admin') return;
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
+  },
+
+  openDifficultyCalibrationModal: () => {
+    if (state.user?.role !== 'admin') return;
+    if (!Array.isArray(state.adminDrafts) || state.adminDrafts.length === 0) {
+      actions.loadAdminDrafts(false).catch(() => {});
+    }
+    openModal(buildDifficultyCalibrationModal({ state, actions }));
+  },
+
+  stageDifficultyCalibrationBatch: async ({ items = [], onProgress = null }) => {
+    if (state.user?.role !== 'admin') return;
+    if (!Array.isArray(items) || items.length === 0) return;
+
+    const payloads = items.map((it) => {
+      const c = it.concept;
+      const catIds = Array.isArray(c.categoryIds)
+        ? c.categoryIds.filter(Boolean)
+        : (c.categoryId ? [c.categoryId] : []);
+      const contents = (Array.isArray(c.contents) ? c.contents : []).map((ct, idx) => ({
+        id: ct.id || uuidV4(),
+        languageCode: ct.languageCode || 'es',
+        contentType: ct.contentType || (ct.languageCode === 'fa' ? 'translation' : 'term'),
+        text: String(ct.text || '').trim(),
+        canonicalKey: ct.canonicalKey || canonicalKey(ct.text || ''),
+        note: ct.note ?? null,
+        translationIndex: Number.isFinite(Number(ct.translationIndex)) ? Number(ct.translationIndex) : idx,
+      })).filter((ct) => ct.text !== '');
+
+      return {
+        id: c.id,
+        entryType: c.entryType || 'WORD',
+        defaultDifficulty: it.toDifficulty,
+        categoryId: c.categoryId || catIds[0] || null,
+        categoryIds: catIds,
+        contents,
+      };
+    });
+
+    const chunkSize = 400;
+    let done = 0;
+    try {
+      for (let i = 0; i < payloads.length; i += chunkSize) {
+        const chunk = payloads.slice(i, i + chunkSize);
+        await api.adminStageVocabularyDraftsBatch(chunk);
+        done += chunk.length;
+        if (onProgress) onProgress(done, payloads.length);
+      }
+      await actions.loadAdminDrafts(false);
+      closeModal();
+      showToast(
+        `${formatFaNumber(done)} تغییر سطح سختی با موفقیت در صف انتشار سرور ثبت شد. برای اعمال همگانی، دکمه «انتشار نسخه جدید» را بزنید.`,
+        'success'
+      );
+    } catch (e) {
+      showToast(
+        e instanceof ApiError ? e.message : 'خطا در ارسال دسته‌ای تغییرات کالیبراسیون به صف سرور',
+        'error'
+      );
+    }
   },
 
   promotePersonalToGlobalDrafts: async ({
@@ -2425,7 +2486,7 @@ const actions = {
   },
 
   adminImportSeed: async () => {
-    if (!window.confirm('بسته رسمی ۱۳٬۳۴۲ واژگانی وارد دیتابیس شود؟ این عملیات امن و تکرارپذیر است.')) return;
+    if (!window.confirm('بسته رسمی ۱۳٬۳۰۷ واژگانی وارد دیتابیس شود؟ این عملیات امن و تکرارپذیر است.')) return;
     state.adminSeedBusy = true;
     render();
     try {

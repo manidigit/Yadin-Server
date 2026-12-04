@@ -331,7 +331,7 @@ test('Auth & token security: login, hashed storage, rotation, reuse revocation, 
     $state['bobAccess'] = $bLogin['accessToken'];
 });
 
-test('Canonical 13,342-concept seed import: SHA-256 verification, exact counts, multi-translation order, idempotency', function () use ($router, $pdo, &$state): void {
+test('Canonical 13,307-concept seed import: SHA-256 verification, exact counts, multi-translation order, idempotency', function () use ($router, $pdo, &$state): void {
     // Pre-create a private concept for Alice to prove seed import NEVER touches private user words
     $prePriv = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
         'entryType' => 'WORD',
@@ -350,16 +350,16 @@ test('Canonical 13,342-concept seed import: SHA-256 verification, exact counts, 
     assertEquals(201, $imp1->status(), 'First canonical seed import -> 201');
     $r1 = $imp1->jsonBody();
     assertEquals(false, $r1['alreadyImported'] ?? null, 'First import alreadyImported=false');
-    assertEquals(120, $r1['seedRevision'] ?? null, 'Seed revision 120');
+    assertEquals(124, $r1['seedRevision'] ?? null, 'Seed revision 124');
     assertEquals(12, $r1['categoriesImported'] ?? null, '12 global categories');
-    assertEquals(13342, $r1['conceptsImported'] ?? null, '13,342 canonical concepts');
-    assertEquals(42150, $r1['contentsImported'] ?? null, '42,150 canonical contents');
-    assertEquals(12211, $r1['conceptCategoriesImported'] ?? null, '12,211 concept-category links');
-    assertEquals(179, $r1['obsoleteIdsRecorded'] ?? null, '179 obsolete IDs');
+    assertEquals(13307, $r1['conceptsImported'] ?? null, '13,307 canonical concepts');
+    assertEquals(42036, $r1['contentsImported'] ?? null, '42,036 canonical contents');
+    assertEquals(12196, $r1['conceptCategoriesImported'] ?? null, '12,196 concept-category links');
+    assertEquals(222, $r1['obsoleteIdsRecorded'] ?? null, '222 obsolete IDs');
 
     // Verify exact DB counts
     $faCount = (int) $pdo->query("SELECT COUNT(*) FROM contents cnt INNER JOIN concepts c ON c.id = cnt.concept_id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa'")->fetchColumn();
-    assertEquals(28808, $faCount, '28,808 global Persian translations preserved');
+    assertEquals(28729, $faCount, '28,729 global Persian translations preserved');
 
     // Verify multi-translation concept ordering preserved (>1 fa row)
     $multiId = (string) $pdo->query("SELECT c.public_id FROM concepts c INNER JOIN contents cnt ON cnt.concept_id = c.id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa' GROUP BY c.id HAVING COUNT(*) >= 3 LIMIT 1")->fetchColumn();
@@ -384,8 +384,8 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
 
     $manifest = dispatch($router, 'GET', '/api/v1/vocabulary/manifest');
     assertEquals(200, $manifest->status(), 'Manifest returns 200');
-    assertEquals(120, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 120');
-    assertEquals(13342, $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
+    assertEquals(124, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 124');
+    assertEquals(13307, $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
 
     $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['cursor' => '0', 'limit' => '10']);
     assertEquals(200, $snap->status(), 'Snapshot returns 200');
@@ -423,14 +423,14 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
         ]],
         'deletes' => [Uuid::v4()],
     ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
-    assertEquals(201, $pub121->status(), 'Admin publish rev 121 -> 201');
-    assertEquals(121, $pub121->jsonBody()['revisionNumber'] ?? null, 'Revision incremented to 121');
+    assertEquals(201, $pub121->status(), 'Admin publish next rev -> 201');
+    assertEquals(125, $pub121->jsonBody()['revisionNumber'] ?? null, 'Revision incremented to 125');
 
-    // Delta changes since revision 120 return both upsert (with multi-translation) and delete tombstone
-    $changes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => '120', 'limit' => '50']);
+    // Delta changes since revision 124 return both upsert (with multi-translation) and delete tombstone
+    $changes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => '124', 'limit' => '50']);
     assertEquals(200, $changes->status(), 'Changes endpoint returns 200');
     $chItems = $changes->jsonBody()['changes'] ?? [];
-    assertEquals(2, count($chItems), '2 changes in revision 121');
+    assertEquals(2, count($chItems), '2 changes in revision 125');
     $ops = array_column($chItems, 'operation');
     assertTrue(in_array('upsert', $ops, true) && in_array('delete', $ops, true), 'Both upsert and delete tombstone present');
 });
@@ -1122,6 +1122,71 @@ test('Admin vocabulary draft queue: RBAC, server-side staging without revision b
     // 11. Publishing when queue is empty returns 422 (also verifies empty-body POST works cleanly)
     $emptyPub = dispatch($router, 'POST', '/api/v1/admin/vocabulary/drafts/publish', null, $adminHeaders);
     assertEquals(422, $emptyPub->status(), 'Publishing empty draft queue returns 422');
+
+    // 12. Batch draft staging endpoint: RBAC, empty check, atomic private concept rejection, and batch commit
+    assertEquals(403, dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts/batch', ['concepts' => []], $aliceHeaders)->status(), 'Member PUT batch drafts -> 403');
+    assertEquals(422, dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts/batch', ['concepts' => []], $adminHeaders)->status(), 'Empty batch concepts -> 422');
+
+    $batchNewId = Uuid::v4();
+    // Atomic rollback if any item in batch belongs to a private user
+    $atomicPrivateFail = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts/batch', [
+        'concepts' => [
+            [
+                'id' => $batchNewId,
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'MEDIUM',
+                'contents' => [
+                    ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'lote_atomico', 'translationIndex' => 0],
+                    ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'دسته اتمی', 'translationIndex' => 0],
+                ],
+            ],
+            [
+                'id' => $privateId,
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'HARD',
+                'contents' => [
+                    ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'hijack_batch', 'translationIndex' => 0],
+                    ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'ربودن', 'translationIndex' => 0],
+                ],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(409, $atomicPrivateFail->status(), 'Batch containing private concept returns 409 CONFLICT');
+    assertEquals(0, dispatch($router, 'GET', '/api/v1/admin/vocabulary/drafts', null, $adminHeaders)->jsonBody()['totalCount'] ?? -1, 'Failed batch left 0 partial drafts');
+
+    // Valid batch stage + publish in single revision
+    $batchOk = dispatch($router, 'PUT', '/api/v1/admin/vocabulary/drafts/batch', [
+        'concepts' => [
+            [
+                'id' => $editTarget['id'],
+                'entryType' => 'PHRASE',
+                'defaultDifficulty' => 'HARD',
+                'contents' => [
+                    ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'palabra_editada_final', 'translationIndex' => 0],
+                    ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'واژه ویرایش‌شده نهایی', 'translationIndex' => 0],
+                ],
+            ],
+            [
+                'id' => $batchNewId,
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'VERY_HARD',
+                'contents' => [
+                    ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'desafuero', 'translationIndex' => 0],
+                    ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'بی‌قانونی', 'translationIndex' => 0],
+                ],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(200, $batchOk->status(), 'Valid batch stage -> 200');
+    assertEquals(2, $batchOk->jsonBody()['stagedCount'] ?? null, 'stagedCount is 2');
+    assertEquals(2, $batchOk->jsonBody()['totalCount'] ?? null, 'totalCount is 2');
+
+    $batchPub = dispatch($router, 'POST', '/api/v1/admin/vocabulary/drafts/publish', [
+        'changelogFa' => 'انتشار کالیبراسیون دسته‌ای',
+    ], $adminHeaders);
+    assertEquals(201, $batchPub->status(), 'Batch publish -> 201');
+    assertEquals($revBefore + 2, $batchPub->jsonBody()['revisionNumber'] ?? null, 'Revision incremented atomically');
+    assertEquals(2, $batchPub->jsonBody()['upsertedCount'] ?? null, 'Both batch items published');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

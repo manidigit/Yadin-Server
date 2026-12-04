@@ -323,6 +323,9 @@ export class YadinApiClient {
   adminPublishVocabulary(payload) { return this.request('POST', '/admin/vocabulary/publish', { body: payload }); }
   adminListVocabularyDrafts() { return this.request('GET', '/admin/vocabulary/drafts'); }
   adminStageVocabularyDraft(payload) { return this.request('PUT', '/admin/vocabulary/drafts', { body: payload }); }
+  adminStageVocabularyDraftsBatch(concepts) {
+    return this.request('PUT', '/admin/vocabulary/drafts/batch', { body: { concepts } });
+  }
   adminRemoveVocabularyDraft(conceptId) {
     return this.request('DELETE', `/admin/vocabulary/drafts/${encodeURIComponent(conceptId)}`);
   }

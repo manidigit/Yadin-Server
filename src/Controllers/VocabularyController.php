@@ -97,6 +97,18 @@ final class VocabularyController
         return Response::json($result, 200);
     }
 
+    public function stageDraftsBatch(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $body = $request->json(4194304); // 4 MiB max per batch of up to 500 drafts
+        $concepts = $body['concepts'] ?? null;
+        if (!is_array($concepts)) {
+            throw new ApiException('VALIDATION_ERROR', 'concepts array is required for batch draft staging.', 422, ['field' => 'concepts']);
+        }
+        $result = $this->requireDraftService()->stageBatch($adminUserId, $concepts, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
     public function removeDraft(Request $request): Response
     {
         $adminUserId = $request->userId();

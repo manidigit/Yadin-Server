@@ -204,6 +204,7 @@ final class App
         $router->post('/api/v1/admin/vocabulary/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publish($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
         $router->get('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->listDrafts($r), $adminChain);
         $router->put('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->stageDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
+        $router->put('/api/v1/admin/vocabulary/drafts/batch', static fn(Request $r): Response => $getContainer()['vocabController']->stageDraftsBatch($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
         $router->post('/api/v1/admin/vocabulary/drafts/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publishDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
         $router->delete('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->clearDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 60, 60, 120)]));
         $router->delete('/api/v1/admin/vocabulary/drafts/{publicId}', static fn(Request $r): Response => $getContainer()['vocabController']->removeDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));

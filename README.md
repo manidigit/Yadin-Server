@@ -1,6 +1,6 @@
 # Yadin Server & Web App
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.0, Room v12, 13,342-concept canonical vocabulary seed) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
+Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.0, Room v12, 13,307-concept canonical vocabulary seed, rev `124`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
 ## Architecture Overview
 
@@ -9,7 +9,7 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline
 - **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
 - **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `004`)
 - **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
-- **Vocabulary Separation & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members; admins can stage global edits, additions, and archives on the server (`admin_vocabulary_drafts`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
+- **Vocabulary Separation & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members; admins can stage global edits, difficulty calibrations, additions, and archives on the server (`admin_vocabulary_drafts`, singly or in 500-item batches via `PUT /api/v1/admin/vocabulary/drafts/batch`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
 - **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, and optimistic version conflict detection
 
 ## Directory Structure
@@ -48,7 +48,7 @@ Copy `.env.example` to `.env` on the server (never commit `.env` or secrets):
 # PHP syntax check across all files
 find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
 
-# Run full automated backend & web-shell test suite (including canonical 13,342-concept seed import)
+# Run full automated backend & web-shell test suite (including canonical 13,307-concept seed import)
 php tests/run.php
 
 # JavaScript syntax check & Android-to-Web domain algorithm parity tests

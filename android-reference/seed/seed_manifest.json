@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "seedRevision": 120,
-  "seedVersion": "13342_v2.3.1",
-  "conceptCount": 13342,
-  "updatedAt": "2026-11-26",
-  "sizeBytes": 3924030,
-  "sha256": "c69bf0fbf372f423d3449dc92e8311738ba314893d35bddb8fced120f0903712",
+  "seedRevision": 124,
+  "seedVersion": "13307_v2.5.0",
+  "conceptCount": 13307,
+  "updatedAt": "2026-12-04",
+  "sizeBytes": 3835481,
+  "sha256": "53503b2d358e95cfa39a061bba3426bce1a308bf5a3d189a65600469928142d1",
   "compressed": true,
   "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin/main/seed/vocabulary_seed.json.gz",
-  "changelogFa": "نسخه پایه بانک واژگان آنلاین با ۱۳٬۳۴۲ واژه، ۲۸٬۸۰۸ معنی فارسی و طبقه‌بندی متوازن سطح سختی.",
-  "changelogEn": "Baseline online vocabulary database with 13,342 concepts, 28,808 Persian meanings, and balanced difficulty classification."
+  "changelogFa": "همگام‌سازی کامل با سرور، ادغام ۵ مدخل تکراری و کالیبراسیون هوشمند 1,612 واژه بر اساس معیارهای D62–D69 (13,307 واژه و 28,729 معنی فارسی).",
+  "changelogEn": "Full server alignment, 5 duplicate merges, and D62-D69 difficulty calibration across 1612 concepts (13307 concepts, 28729 Persian meanings)."
 }
