@@ -3,7 +3,18 @@
  * Progress & Achievements, and Settings & Devices.
  */
 
-import { clear, el, formatFaNumber, formatFaWeekday, speakSpanish, svgIcon } from '../core/dom.js';
+import {
+  ANDROID_APK_URL,
+  clear,
+  dismissAndroidPrompt,
+  el,
+  formatFaNumber,
+  formatFaWeekday,
+  isAndroidPromptDismissed,
+  isMobileOrAndroidBrowser,
+  speakSpanish,
+  svgIcon,
+} from '../core/dom.js';
 import { TIER_META } from '../domain/algorithms.js';
 import { canonicalKey, parseVocabularyText } from '../domain/vocabularyParser.js';
 import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
@@ -257,6 +268,56 @@ function renderSetupPanel(ctx) {
   return form;
 }
 
+function buildAndroidInstallBanner(actions, { compact = false } = {}) {
+  return el('div', {
+    className: compact ? 'android-install-banner compact' : 'gemini-card android-install-banner',
+    role: 'region',
+    'aria-label': 'پیشنهاد نصب اپلیکیشن اندروید یادین',
+  },
+    el('div', { className: 'android-install-head' },
+      el('div', { className: 'android-install-id' },
+        el('div', { className: 'section-icon-circle tone-green', 'aria-hidden': 'true' }, svgIcon('android', 20)),
+        el('div', { style: { minWidth: 0 } },
+          el('strong', { className: 'android-install-title' }, 'نصب اپلیکیشن اندروید یادین'),
+          el('p', { className: 'android-install-desc' },
+            compact
+              ? 'با نصب نسخه اندروید، بدون اینترنت و با سرعت بیشتر کلمات را مرور کنید.'
+              : 'برای مطالعه ۱۰۰٪ آفلاین، پخش خودکار تلفظ، مرور سریع‌تر و همگام‌سازی خودکار با وب، نسخه اندروید را روی گوشی خود نصب کنید.'
+          )
+        )
+      ),
+      el('button', {
+        type: 'button',
+        className: 'android-install-close',
+        title: 'بستن پیشنهاد',
+        'aria-label': 'بستن پیشنهاد نصب اندروید',
+        onClick: () => {
+          dismissAndroidPrompt();
+          actions.rerender();
+        },
+      }, svgIcon('close', 18))
+    ),
+    el('div', { className: 'android-install-actions' },
+      el('a', {
+        href: ANDROID_APK_URL,
+        download: 'Yadin.apk',
+        rel: 'noopener noreferrer',
+        className: 'btn btn-primary btn-sm android-apk-btn',
+      }, svgIcon('download', 17), 'دانلود و نصب نسخه اندروید (APK)'),
+      !compact
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            onClick: () => {
+              dismissAndroidPrompt();
+              actions.rerender();
+            },
+          }, 'فعلاً در وب می‌مانم')
+        : null
+    )
+  );
+}
+
 export function renderLoginView(ctx) {
   const { state, actions } = ctx;
   const setupRequired = Boolean(state.setupStatus?.setupRequired && !state.setupStatus?.adminExists);
@@ -346,6 +407,10 @@ export function renderLoginView(ctx) {
     }, state.loginBusy ? 'در حال ورود...' : 'ورود به یادین')
   );
 
+  const mobileAndroidPrompt = (isMobileOrAndroidBrowser() && !isAndroidPromptDismissed())
+    ? buildAndroidInstallBanner(actions, { compact: true })
+    : null;
+
   return el('div', { className: 'auth-page' },
     el('div', { className: 'auth-card' },
       el('div', { className: 'brand-header' },
@@ -357,6 +422,7 @@ export function renderLoginView(ctx) {
       ),
       setupPrompt,
       form,
+      mobileAndroidPrompt,
       el('p', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '18px', textAlign: 'center' } },
         'حساب‌های کاربری توسط مدیر سامانه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
       )
@@ -442,6 +508,10 @@ export function renderHomeView(ctx) {
           el('div', { className: 'progress-fill', style: { width: `${state.syncProgress.pct}%` } })
         )
       )
+    : null;
+
+  const mobileAndroidHomeBanner = (isMobileOrAndroidBrowser() && !isAndroidPromptDismissed())
+    ? buildAndroidInstallBanner(actions, { compact: false })
     : null;
 
   // Card 1: Word Status Summary (خلاصه وضعیت کلمات) — 4 pastel tiles
@@ -564,6 +634,7 @@ export function renderHomeView(ctx) {
     brandHeader,
     adminEmptySeedBanner,
     syncProgressBanner,
+    mobileAndroidHomeBanner,
     summaryCard,
     leitnerCard,
     difficultyCard,
@@ -1969,9 +2040,37 @@ export function renderSettingsView(ctx) {
         )
   );
 
+  // Card 10: Android App Download (اپلیکیشن اندروید یادین)
+  const androidAppCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
+    geminiSectionHead(
+      'اپلیکیشن اندروید یادین',
+      'android',
+      'tone-green',
+      el('span', { className: 'status-pill tone-green' }, 'نسخه رسمی APK')
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem', lineHeight: '1.6' } },
+      'برای استفاده ۱۰۰٪ آفلاین روی گوشی اندروید، اعلان و تلفظ خودکار و همگام‌سازی کامل با حساب کاربری، فایل نصب مستقیم را دریافت کنید.'
+    ),
+    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('a', {
+        href: ANDROID_APK_URL,
+        download: 'Yadin.apk',
+        rel: 'noopener noreferrer',
+        className: 'btn btn-primary btn-sm android-apk-btn',
+      }, svgIcon('download', 17), 'دانلود اپلیکیشن اندروید (Yadin.apk)'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        style: { borderRadius: '14px', minHeight: '42px' },
+        onClick: () => actions.copyText(ANDROID_APK_URL, 'لینک دانلود اپلیکیشن اندروید کپی شد.'),
+      }, svgIcon('smartphone', 17), 'کپی لینک دانلود')
+    )
+  );
+
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
     accountSyncCard,
+    androidAppCard,
     themeCard,
     thresholdCard,
     algoCard,

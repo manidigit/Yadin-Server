@@ -138,7 +138,40 @@ const ICON_PATHS = {
   more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   filter: 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
   importList: 'M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z',
+  smartphone: 'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  android: 'M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.88 10.77 3.77 12.69 3.55 15h16.9c-.22-2.31-1.33-4.23-2.85-5.52zM9 13.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z',
+  close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
 };
+
+export const ANDROID_APK_URL = 'https://yadin.manico.es/Yadin.apk';
+const ANDROID_PROMPT_DISMISS_KEY = 'yadin_android_apk_prompt_dismissed_v1';
+
+export function isMobileOrAndroidBrowser() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) {
+    return true;
+  }
+  return Boolean(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
+}
+
+export function isAndroidPromptDismissed() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(ANDROID_PROMPT_DISMISS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function dismissAndroidPrompt() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ANDROID_PROMPT_DISMISS_KEY, '1');
+    }
+  } catch {
+    // Ignore storage quota or private mode failures
+  }
+}
 
 /**
  * Renders a crisp Material-style inline SVG icon using createElementNS (zero innerHTML).

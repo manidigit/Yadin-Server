@@ -2577,4 +2577,83 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   }
 }
 
+/* Mobile Android APK Install Prompt & Download CTA */
+.android-install-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.android-install-banner.compact {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--tile-green-bg);
+  border: 1px solid var(--tile-green-bd);
+}
+
+.android-install-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.android-install-id {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.android-install-title {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.android-install-desc {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.android-install-close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.android-install-close:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text);
+}
+
+.android-install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.android-apk-btn {
+  text-decoration: none;
+  border-radius: 14px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
 
