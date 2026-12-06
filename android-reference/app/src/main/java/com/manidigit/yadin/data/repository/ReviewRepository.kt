@@ -6,6 +6,10 @@ import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import androidx.room.withTransaction
+import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ContentEntity
+import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
@@ -467,22 +471,58 @@ class ReviewRepository(
     }
 
 
-    suspend fun fetchCardsForSession(sessionId: String): List<ReviewCard> {
-        val items = reviewSessionDao.getItemsForSession(sessionId)
-        val cards = mutableListOf<ReviewCard>()
-        var orphanCount = 0
+    private data class LoadedSessionCards(
+        val cards: List<ReviewCard>,
+        val conceptsMap: Map<String, ConceptEntity>,
+        val itemIdsByConceptId: Map<String, String>
+    )
 
+    private suspend fun loadSessionCardsInternal(sessionId: String): LoadedSessionCards = withContext(Dispatchers.IO) {
+        val items = reviewSessionDao.getItemsForSession(sessionId)
+        if (items.isEmpty()) {
+            return@withContext LoadedSessionCards(emptyList(), emptyMap(), emptyMap())
+        }
+
+        val uniqueConceptIds = items.map { it.conceptId }.distinct()
+        val conceptsMap = HashMap<String, ConceptEntity>(uniqueConceptIds.size)
+        val contentsByConcept = HashMap<String, MutableList<ContentEntity>>(uniqueConceptIds.size)
+
+        uniqueConceptIds.chunked(300).forEach { chunk ->
+            conceptDao.getConceptsByIds(chunk).forEach { concept ->
+                conceptsMap[concept.id] = concept
+            }
+            conceptDao.getContentsForConcepts(chunk).forEach { content ->
+                contentsByConcept.getOrPut(content.conceptId) { mutableListOf() }.add(content)
+            }
+        }
+
+        val learningMap = HashMap<Pair<String, CardDirection>, LearningStateEntity>(items.size)
+        val difficultyMap = HashMap<Pair<String, CardDirection>, DifficultyStateEntity>(items.size)
+
+        items.groupBy { it.direction }.forEach { (dir, dirItems) ->
+            dirItems.map { it.conceptId }.distinct().chunked(300).forEach { chunk ->
+                learningDao.getLearningStatesForConceptsByDirection(chunk, dir).forEach { ls ->
+                    learningMap[ls.conceptId to dir] = ls
+                }
+                learningDao.getDifficultyStatesForConcepts(chunk, dir).forEach { ds ->
+                    difficultyMap[ds.conceptId to dir] = ds
+                }
+            }
+        }
+
+        val categoryNameMap = conceptDao.getAllCategories().associate { it.id to it.name }
+        val cards = ArrayList<ReviewCard>(items.size)
+        val itemIdsByConceptId = HashMap<String, String>(items.size)
+        val orphanItemIds = mutableListOf<String>()
         val baseTargetLang = LanguageConstants.DEFAULT_TARGET_LANGUAGE
 
         for (item in items) {
-            val concept = conceptDao.getConceptById(item.conceptId)
+            val concept = conceptsMap[item.conceptId]
             if (concept == null) {
-                reviewSessionDao.deleteSessionItemById(item.id)
-                orphanCount++
+                orphanItemIds.add(item.id)
                 continue
             }
-            val contents = conceptDao.getContentsForConcept(item.conceptId)
-                .filter { it.text.isNotBlank() }
+            val contents = contentsByConcept[item.conceptId].orEmpty().filter { it.text.isNotBlank() }
 
             val sourceContents = contents.filter { it.languageCode != baseTargetLang }
             val targetContents = contents.filter { it.languageCode == baseTargetLang }
@@ -492,8 +532,7 @@ class ReviewRepository(
                 .filter { it.isNotEmpty() }
                 .distinct()
             if (primarySource == null || targetTranslations.isEmpty()) {
-                reviewSessionDao.deleteSessionItemById(item.id)
-                orphanCount++
+                orphanItemIds.add(item.id)
                 continue
             }
 
@@ -502,11 +541,11 @@ class ReviewRepository(
                 .distinct()
                 .ifEmpty { listOf(primarySource.text.trim()) }
 
-            val learning = learningDao.getLearningState(item.conceptId, item.direction)
+            val learning = learningMap[item.conceptId to item.direction]
             val stage = learning?.stage ?: Stage.DAILY
-            val diffState = learningDao.getDifficultyState(item.conceptId, item.direction)
+            val diffState = difficultyMap[item.conceptId to item.direction]
             val diff = diffState?.current ?: VocabularyDifficulty.EASY
-            val category = concept.categoryId?.let { conceptDao.getCategoryById(it)?.name }
+            val category = concept.categoryId?.let { categoryNameMap[it] }
 
             val prompt = if (item.direction == CardDirection.NORMAL) {
                 sourceVariants.joinToString(" / ")
@@ -521,6 +560,7 @@ class ReviewRepository(
             val cardNote = primarySource.note
                 ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
 
+            itemIdsByConceptId[item.conceptId] = item.id
             cards.add(
                 ReviewCard(
                     conceptId = item.conceptId,
@@ -546,7 +586,10 @@ class ReviewRepository(
             )
         }
 
-        if (orphanCount > 0) {
+        if (orphanItemIds.isNotEmpty()) {
+            orphanItemIds.chunked(300).forEach { chunk ->
+                reviewSessionDao.deleteSessionItemsByIds(chunk)
+            }
             val currentSession = reviewSessionDao.getSessionById(sessionId)
             if (currentSession != null) {
                 reviewSessionDao.updateSession(
@@ -555,64 +598,183 @@ class ReviewRepository(
             }
         }
 
-        return cards
+        LoadedSessionCards(
+            cards = cards,
+            conceptsMap = conceptsMap,
+            itemIdsByConceptId = itemIdsByConceptId
+        )
+    }
+
+    suspend fun fetchCardsForSession(sessionId: String): List<ReviewCard> {
+        return loadSessionCardsInternal(sessionId).cards
+    }
+
+    private fun sampleDistinctIndices(size: Int, count: Int, rng: kotlin.random.Random): List<Int> {
+        if (size <= 0 || count <= 0) return emptyList()
+        if (size <= count) return (0 until size).toList()
+        val picked = HashSet<Int>(count * 2)
+        val result = ArrayList<Int>(count)
+        while (result.size < count) {
+            val idx = rng.nextInt(size)
+            if (picked.add(idx)) {
+                result.add(idx)
+            }
+        }
+        return result
     }
 
     suspend fun generateQuizQuestions(sessionId: String): List<QuizQuestion> = withContext(Dispatchers.Default) {
         val session = reviewSessionDao.getSessionById(sessionId)
         val quizLevel = session?.quizLevel ?: QuizLevel.NORMAL
-        val cards = fetchCardsForSession(sessionId)
+        val loaded = loadSessionCardsInternal(sessionId)
+        val cards = loaded.cards
         if (cards.isEmpty()) return@withContext emptyList()
 
         // Distractor candidate entries (ISS-45: Dynamic target language resolution)
-        val targetLang = (session?.direction ?: CardDirection.NORMAL).targetLanguage()
-        val sessionConceptIds = cards.map { it.conceptId }.toSet()
+        val targetDirection = session?.direction ?: CardDirection.NORMAL
+        val targetLang = targetDirection.targetLanguage()
+        val sessionConceptIds = cards.map { it.conceptId }.toHashSet()
+        val poolRng = kotlin.random.Random.Default
 
-        // Fetch session concepts' categories first so same-category distractors are guaranteed in the pool (especially for PROFESSIONAL level)
-        val sessionConcepts = sessionConceptIds.chunked(300).flatMap { conceptDao.getConceptsByIds(it) }
-        val sessionJoinedCategories = sessionConceptIds.chunked(300).flatMap { conceptDao.getCategoriesForConcepts(it) }
-        val sessionCategoryIds = (sessionConcepts.mapNotNull { it.categoryId } + sessionJoinedCategories.map { it.id }).distinct()
-        val categoryCandidateContents = if (sessionCategoryIds.isNotEmpty()) {
-            conceptDao.getContentsByCategories(targetLang, sessionCategoryIds, limit = 600)
+        // Fast index-backed pool sampling without ORDER BY RANDOM() over 42,000+ contents rows
+        val activeConceptMeta = conceptDao.getActiveConceptCategoryMeta()
+        val allJoinedCategories = if (activeConceptMeta.isNotEmpty()) {
+            conceptDao.getAllConceptCategories()
         } else {
             emptyList()
         }
 
-        // Combine category-targeted candidates with global random sampling (800 items) for wide coverage
-        val randomCandidateContents = conceptDao.getRandomContents(targetLang, 800)
-
-        val candidateConceptIds = (
-            sessionConceptIds +
-            categoryCandidateContents.map { it.conceptId } +
-            randomCandidateContents.map { it.conceptId }
-        ).distinct()
-        val allContents = conceptDao.getContentsForConcepts(candidateConceptIds).filter { it.languageCode == targetLang && it.text.isNotBlank() }
-        val poolConceptIds = allContents.map { it.conceptId }.distinct()
-
-        val categoryMap = mutableMapOf<String, String?>()
-        val multiCategoryMap = mutableMapOf<String, MutableSet<String>>()
-        val entryTypeMap = mutableMapOf<String, EntryType>()
-        val diffMap = mutableMapOf<String, VocabularyDifficulty>()
-        val targetDirection = session?.direction ?: CardDirection.NORMAL
-
-        poolConceptIds.chunked(300).forEach { cIds ->
-            val concepts = conceptDao.getConceptsByIds(cIds)
-            concepts.forEach {
-                categoryMap[it.id] = it.categoryId
-                entryTypeMap[it.id] = it.entryType
-                val catSet = multiCategoryMap.getOrPut(it.id) { mutableSetOf() }
-                it.categoryId?.let { primaryCat -> catSet.add(primaryCat) }
-            }
-            val joinedCats = conceptDao.getCategoriesForConcepts(cIds)
-            joinedCats.forEach { join ->
-                multiCategoryMap.getOrPut(join.conceptId) { mutableSetOf() }.add(join.id)
-                if (categoryMap[join.conceptId] == null) {
-                    categoryMap[join.conceptId] = join.id
+        val sessionJoinedByConcept = HashMap<String, MutableSet<String>>(sessionConceptIds.size)
+        val sessionCategorySet = HashSet<String>()
+        loaded.conceptsMap.values.forEach { c ->
+            c.categoryId?.let { sessionCategorySet.add(it) }
+        }
+        if (allJoinedCategories.isNotEmpty()) {
+            for (join in allJoinedCategories) {
+                if (join.conceptId in sessionConceptIds) {
+                    sessionJoinedByConcept.getOrPut(join.conceptId) { mutableSetOf() }.add(join.categoryId)
+                    sessionCategorySet.add(join.categoryId)
                 }
             }
-            val diffStates = learningDao.getDifficultyStatesForConcepts(cIds, targetDirection)
-            diffStates.forEach {
-                diffMap[it.conceptId] = it.current
+        } else {
+            sessionConceptIds.chunked(300).flatMap { conceptDao.getCategoriesForConcepts(it) }.forEach { join ->
+                sessionJoinedByConcept.getOrPut(join.conceptId) { mutableSetOf() }.add(join.id)
+                sessionCategorySet.add(join.id)
+            }
+        }
+        val sessionCategoryIds = sessionCategorySet.toList()
+
+        val allContents: List<ContentEntity>
+        val categoryMap = HashMap<String, String?>(1200)
+        val multiCategoryMap = HashMap<String, MutableSet<String>>(1200)
+        val entryTypeMap = HashMap<String, EntryType>(1200)
+        val diffMap = HashMap<String, VocabularyDifficulty>(1200)
+
+        if (activeConceptMeta.isNotEmpty()) {
+            val allActiveIds = ArrayList<String>(activeConceptMeta.size)
+            val bySessionCat = HashMap<String, MutableList<String>>(sessionCategorySet.size)
+            for (meta in activeConceptMeta) {
+                allActiveIds.add(meta.id)
+                val primaryCat = meta.categoryId
+                if (primaryCat != null && primaryCat in sessionCategorySet) {
+                    bySessionCat.getOrPut(primaryCat) { mutableListOf() }.add(meta.id)
+                }
+            }
+            for (join in allJoinedCategories) {
+                if (join.categoryId in sessionCategorySet) {
+                    bySessionCat.getOrPut(join.categoryId) { mutableListOf() }.add(join.conceptId)
+                }
+                multiCategoryMap.getOrPut(join.conceptId) { mutableSetOf() }.add(join.categoryId)
+            }
+
+            // Sample balanced same-category distractors across all session categories + global random coverage
+            val sampledCatIds = LinkedHashSet<String>(550)
+            if (bySessionCat.isNotEmpty()) {
+                val perCategoryTarget = (520 / bySessionCat.size).coerceIn(18, 120)
+                for (catList in bySessionCat.values) {
+                    val picks = sampleDistinctIndices(catList.size, perCategoryTarget, poolRng)
+                    for (idx in picks) {
+                        sampledCatIds.add(catList[idx])
+                        if (sampledCatIds.size >= 560) break
+                    }
+                    if (sampledCatIds.size >= 560) break
+                }
+            }
+
+            val sampledRandomIds = LinkedHashSet<String>(560)
+            for (idx in sampleDistinctIndices(allActiveIds.size, 550, poolRng)) {
+                sampledRandomIds.add(allActiveIds[idx])
+            }
+
+            val candidateConceptIds = (sessionConceptIds + sampledCatIds + sampledRandomIds).distinct()
+            allContents = candidateConceptIds.chunked(300)
+                .flatMap { chunk -> conceptDao.getContentsForConceptsByLanguage(chunk, targetLang) }
+                .filter { it.text.isNotBlank() }
+        } else {
+            // Fallback path for minimal DAO mocks without active meta
+            val categoryCandidateContents = if (sessionCategoryIds.isNotEmpty()) {
+                conceptDao.getContentsByCategories(targetLang, sessionCategoryIds, limit = 600)
+            } else {
+                emptyList()
+            }
+            val randomCandidateContents = conceptDao.getRandomContents(targetLang, 800)
+            val candidateConceptIds = (
+                sessionConceptIds +
+                    categoryCandidateContents.map { it.conceptId } +
+                    randomCandidateContents.map { it.conceptId }
+                ).distinct()
+            allContents = candidateConceptIds.chunked(300)
+                .flatMap { chunk -> conceptDao.getContentsForConcepts(chunk) }
+                .filter { it.languageCode == targetLang && it.text.isNotBlank() }
+        }
+
+        // Reuse session card metadata already loaded in loadSessionCardsInternal
+        for (card in cards) {
+            diffMap[card.conceptId] = card.difficulty
+            val sessionConcept = loaded.conceptsMap[card.conceptId]
+            if (sessionConcept != null) {
+                categoryMap[sessionConcept.id] = sessionConcept.categoryId
+                entryTypeMap[sessionConcept.id] = sessionConcept.entryType
+                val catSet = multiCategoryMap.getOrPut(sessionConcept.id) { mutableSetOf() }
+                sessionConcept.categoryId?.let { catSet.add(it) }
+            }
+            sessionJoinedByConcept[card.conceptId]?.forEach { joinedCatId ->
+                multiCategoryMap.getOrPut(card.conceptId) { mutableSetOf() }.add(joinedCatId)
+                if (categoryMap[card.conceptId] == null) {
+                    categoryMap[card.conceptId] = joinedCatId
+                }
+            }
+        }
+
+        val distractorOnlyIds = allContents.asSequence()
+            .map { it.conceptId }
+            .filter { it !in sessionConceptIds }
+            .distinct()
+            .toList()
+
+        distractorOnlyIds.chunked(300).forEach { cIds ->
+            conceptDao.getConceptsByIds(cIds).forEach { c ->
+                categoryMap[c.id] = c.categoryId
+                entryTypeMap[c.id] = c.entryType
+                val catSet = multiCategoryMap.getOrPut(c.id) { mutableSetOf() }
+                c.categoryId?.let { primaryCat -> catSet.add(primaryCat) }
+            }
+            if (allJoinedCategories.isEmpty()) {
+                conceptDao.getCategoriesForConcepts(cIds).forEach { join ->
+                    multiCategoryMap.getOrPut(join.conceptId) { mutableSetOf() }.add(join.id)
+                    if (categoryMap[join.conceptId] == null) {
+                        categoryMap[join.conceptId] = join.id
+                    }
+                }
+            } else {
+                cIds.forEach { cid ->
+                    if (categoryMap[cid] == null) {
+                        categoryMap[cid] = multiCategoryMap[cid]?.firstOrNull()
+                    }
+                }
+            }
+            learningDao.getDifficultyStatesForConcepts(cIds, targetDirection).forEach { ds ->
+                diffMap[ds.conceptId] = ds.current
             }
         }
 
@@ -625,8 +787,6 @@ class ReviewRepository(
             val difficulty: VocabularyDifficulty,
             val semantic: QuizDistractorScorer.PrecomputedSemantic
         )
-
-        val sessionCategorySet = sessionCategoryIds.toSet()
 
         // Precompute semantics ONCE for all unique concept translation entries in pool,
         // prioritizing candidates from session categories before deduplicating by compact key
@@ -649,40 +809,91 @@ class ReviewRepository(
             .sortedByDescending { it.categoryIds.any { cat -> cat in sessionCategorySet } }
             .distinctBy { it.semantic.compact }
 
-        val questions = mutableListOf<QuizQuestion>()
-        val usedDistractorCounts = mutableMapOf<String, Int>()
+        // Shuffle and bucket pool ONCE before the 100-card loop (eliminates 400+ list shuffles & full-pool filters)
+        val shuffledPool = pool.shuffled(poolRng)
+        val poolByCategory = HashMap<String, MutableList<DistractorPoolItem>>()
+        val poolByEntryType = HashMap<EntryType, MutableList<DistractorPoolItem>>()
+        for (item in shuffledPool) {
+            for (catId in item.categoryIds) {
+                poolByCategory.getOrPut(catId) { mutableListOf() }.add(item)
+            }
+            poolByEntryType.getOrPut(item.entryType) { mutableListOf() }.add(item)
+        }
+
+        val questions = ArrayList<QuizQuestion>(cards.size)
+        val usedDistractorCounts = HashMap<String, Int>(cards.size * 3)
+        val skippedItemIds = mutableListOf<String>()
 
         for (card in cards) {
-            val correctAnswer = card.targetTranslations.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("، ")
+            val distinctTranslations = card.targetTranslations.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            val correctAnswer = distinctTranslations.joinToString("، ")
             val correctSemantic = QuizDistractorScorer.precomputeSemantic(correctAnswer)
-            val partsSemantics = (card.targetTranslations.map { it.trim() }.filter { it.isNotEmpty() } + QuizDistractorScorer.extractSegments(correctAnswer))
-                .distinct()
-                .map { QuizDistractorScorer.precomputeSemantic(it) }
+            val partStrings = (distinctTranslations + QuizDistractorScorer.extractSegments(correctAnswer)).distinct()
+            val partsSemantics = partStrings.map { seg ->
+                if (seg == correctAnswer) correctSemantic else QuizDistractorScorer.precomputeSemantic(seg)
+            }
 
             val cardCategories = multiCategoryMap[card.conceptId] ?: setOfNotNull(categoryMap[card.conceptId])
             val cardEntryType = entryTypeMap[card.conceptId] ?: EntryType.WORD
+            val cardPrimaryCategory = categoryMap[card.conceptId]
 
-            // Ultra-fast filter using precomputed semantics (0 regex/stemming calls inside loop)
-            val nonCollidingPool = pool.filter { item ->
-                item.conceptId != card.conceptId &&
-                !QuizDistractorScorer.arePrecomputedColliding(item.semantic, correctSemantic) &&
-                !partsSemantics.any { part -> QuizDistractorScorer.arePrecomputedColliding(item.semantic, part) }
+            fun isCollidingWithCard(item: DistractorPoolItem): Boolean {
+                if (item.conceptId == card.conceptId) return true
+                if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, correctSemantic)) return true
+                for (part in partsSemantics) {
+                    if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, part)) return true
+                }
+                return false
             }
 
-            // Prioritize all same-category and same-entryType candidates so PROFESSIONAL level finds the most confusable distractors
-            val candidatesToScore = if (nonCollidingPool.size > 240) {
-                val sharesCat: (DistractorPoolItem) -> Boolean = { item ->
-                    cardCategories.isNotEmpty() && item.categoryIds.any { it in cardCategories }
+            fun sharesCardCategory(item: DistractorPoolItem): Boolean {
+                if (cardCategories.isEmpty()) return false
+                for (cat in item.categoryIds) {
+                    if (cat in cardCategories) return true
                 }
-                val sameTypeAndCat = if (cardCategories.isNotEmpty()) nonCollidingPool.filter { sharesCat(it) && it.entryType == cardEntryType } else emptyList()
-                val sameCat = if (cardCategories.isNotEmpty()) nonCollidingPool.filter { sharesCat(it) } else emptyList()
-                val sameType = nonCollidingPool.filter { it.entryType == cardEntryType }
-                val otherCat = if (cardCategories.isNotEmpty()) nonCollidingPool.filter { !sharesCat(it) } else nonCollidingPool
-                (sameTypeAndCat.shuffled().take(100) + sameCat.shuffled().take(40) + sameType.shuffled().take(60) + otherCat.shuffled().take(40))
-                    .distinctBy { it.conceptId }
-                    .take(240)
-            } else {
-                nonCollidingPool
+                return false
+            }
+
+            val candidatesToScore = ArrayList<DistractorPoolItem>(240)
+            val seenCandidateIds = HashSet<String>(320)
+
+            fun collectFromList(
+                source: List<DistractorPoolItem>,
+                quota: Int,
+                predicate: (DistractorPoolItem) -> Boolean
+            ) {
+                if (source.isEmpty() || quota <= 0 || candidatesToScore.size >= 240) return
+                var added = 0
+                val n = source.size
+                val startOffset = poolRng.nextInt(n)
+                for (k in 0 until n) {
+                    val item = source[(startOffset + k) % n]
+                    if (item.conceptId in seenCandidateIds) continue
+                    if (!predicate(item)) continue
+                    if (isCollidingWithCard(item)) continue
+                    seenCandidateIds.add(item.conceptId)
+                    candidatesToScore.add(item)
+                    added++
+                    if (added >= quota || candidatesToScore.size >= 240) break
+                }
+            }
+
+            // Prioritize same-category & same-entryType candidates using O(1) bucket lookups with rotating offset
+            if (cardCategories.isNotEmpty()) {
+                val categoryBucket = if (cardCategories.size == 1) {
+                    poolByCategory[cardCategories.first()].orEmpty()
+                } else {
+                    cardCategories.flatMap { poolByCategory[it].orEmpty() }
+                }
+                collectFromList(categoryBucket, 100) { it.entryType == cardEntryType }
+                collectFromList(categoryBucket, 40) { true }
+            }
+            collectFromList(poolByEntryType[cardEntryType].orEmpty(), 60) { true }
+            collectFromList(shuffledPool, 240 - candidatesToScore.size) { item ->
+                cardCategories.isEmpty() || !sharesCardCategory(item)
+            }
+            if (candidatesToScore.size < 240) {
+                collectFromList(shuffledPool, 240 - candidatesToScore.size) { true }
             }
 
             data class ScoredCandidate(
@@ -691,11 +902,11 @@ class ReviewRepository(
             )
 
             val scoredCandidates = candidatesToScore.map { cand ->
-                val sharesCategory = cardCategories.isNotEmpty() && cand.categoryIds.any { it in cardCategories }
+                val sharesCategory = sharesCardCategory(cand)
                 val confusability = QuizDistractorScorer.calculateConfusability(
-                    correctAnswer = correctAnswer,
-                    candidateText = cand.text,
-                    correctCategory = categoryMap[card.conceptId],
+                    correctSemantic = correctSemantic,
+                    candidateSemantic = cand.semantic,
+                    correctCategory = cardPrimaryCategory,
                     candidateCategory = cand.categoryId,
                     correctDifficulty = card.difficulty,
                     candidateDifficulty = cand.difficulty,
@@ -713,7 +924,7 @@ class ReviewRepository(
                 repeatPenaltySelector = { (usedDistractorCounts[it.poolItem.conceptId] ?: 0) * 0.18 }
             )
 
-            val chosenDistractors = mutableListOf<DistractorPoolItem>()
+            val chosenDistractors = ArrayList<DistractorPoolItem>(3)
             for (cand in sortedCandidates) {
                 if (chosenDistractors.size >= 3) break
                 val collidesWithChosen = chosenDistractors.any { chosen ->
@@ -724,9 +935,12 @@ class ReviewRepository(
                 }
             }
 
+            // Lazy fallback scan on shuffledPool only if scored subset yielded fewer than 3 distractors
             if (chosenDistractors.size < 3) {
-                for (cand in nonCollidingPool) {
+                for (cand in shuffledPool) {
                     if (chosenDistractors.size >= 3) break
+                    if (cand.conceptId in seenCandidateIds && chosenDistractors.any { it.conceptId == cand.conceptId }) continue
+                    if (isCollidingWithCard(cand)) continue
                     val collidesWithChosen = chosenDistractors.any { chosen ->
                         QuizDistractorScorer.arePrecomputedColliding(cand.semantic, chosen.semantic)
                     }
@@ -738,21 +952,20 @@ class ReviewRepository(
 
             // Fallback 1: Relax collision check among chosen distractors if candidate does not collide with correct answer
             if (chosenDistractors.size < 3) {
-                for (cand in nonCollidingPool) {
+                for (cand in shuffledPool) {
                     if (chosenDistractors.size >= 3) break
+                    if (isCollidingWithCard(cand)) continue
                     if (cand.text != correctAnswer && chosenDistractors.none { it.text == cand.text }) {
                         chosenDistractors.add(cand)
                     }
                 }
             }
 
-            // If after checking nonCollidingPool we have fewer than 3 distractors,
+            // If after checking pool we have fewer than 3 distractors,
             // according to Spec 6.6 step 5 and Decision D0.2, random filling is prohibited:
             // this question strictly falls back to flashcard and is omitted from 4-option quiz questions.
             if (chosenDistractors.size < 3) {
-                reviewSessionDao.getItemForSessionAndConcept(sessionId, card.conceptId)?.let { item ->
-                    reviewSessionDao.updateItemState(item.id, SessionItemState.SKIPPED)
-                }
+                loaded.itemIdsByConceptId[card.conceptId]?.let { skippedItemIds.add(it) }
                 continue
             }
 
@@ -761,14 +974,12 @@ class ReviewRepository(
             }
 
             val chosenOptions = chosenDistractors.map { QuizOption(it.text, it.conceptId) }
-            val optionsList = (chosenOptions + QuizOption(correctAnswer, card.conceptId)).shuffled()
+            val optionsList = (chosenOptions + QuizOption(correctAnswer, card.conceptId)).shuffled(poolRng)
             val distinctNormOptions = optionsList.map { it.text.trim().lowercase() }.distinct()
-            
+
             // Spec 6.6 step 8 final validation: exactly 4 pairwise-distinct options
             if (optionsList.size != 4 || distinctNormOptions.size != 4) {
-                reviewSessionDao.getItemForSessionAndConcept(sessionId, card.conceptId)?.let { item ->
-                    reviewSessionDao.updateItemState(item.id, SessionItemState.SKIPPED)
-                }
+                loaded.itemIdsByConceptId[card.conceptId]?.let { skippedItemIds.add(it) }
                 continue
             }
 
@@ -801,12 +1012,19 @@ class ReviewRepository(
                 currentState = SessionItemState.SKIPPED,
                 newState = SessionItemState.PENDING
             )
-        } else if (questions.size != cards.size) {
-            val currentSession = reviewSessionDao.getSessionById(sessionId)
-            if (currentSession != null) {
-                reviewSessionDao.updateSession(
-                    currentSession.copy(totalItems = questions.size)
-                )
+        } else {
+            if (skippedItemIds.isNotEmpty()) {
+                skippedItemIds.chunked(300).forEach { chunk ->
+                    reviewSessionDao.updateItemsState(chunk, SessionItemState.SKIPPED)
+                }
+            }
+            if (questions.size != cards.size) {
+                val currentSession = reviewSessionDao.getSessionById(sessionId)
+                if (currentSession != null) {
+                    reviewSessionDao.updateSession(
+                        currentSession.copy(totalItems = questions.size)
+                    )
+                }
             }
         }
 

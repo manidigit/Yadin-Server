@@ -248,6 +248,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val sessionCorrectCount: StateFlow<Int> get() = reviewVm.sessionCorrectCount
     val sessionWrongCount: StateFlow<Int> get() = reviewVm.sessionWrongCount
     val reviewErrorMessage: StateFlow<String?> get() = reviewVm.reviewErrorMessage
+    val isStartingSession: StateFlow<Boolean> get() = reviewVm.isStartingSession
 
     // ==========================================
     // تفویض وضعیت پشتیبان‌گیری (SettingsViewModel)

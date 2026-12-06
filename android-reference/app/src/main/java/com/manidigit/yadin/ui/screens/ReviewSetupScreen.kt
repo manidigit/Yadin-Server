@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.manidigit.yadin.ui.theme.YadinIcons
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,6 +99,7 @@ fun ReviewSetupScreen(
     candidateCount: Int,
     statistics: com.manidigit.yadin.domain.model.StatisticsSummary? = null,
     appLanguageDirection: CardDirection = CardDirection.NORMAL,
+    isStartingSession: Boolean = false,
     onAddNewCategory: ((String, (String) -> Unit) -> Unit)? = null,
     onFilterChanged: (ReviewFilters) -> Unit,
     onStartReview: (ReviewFilters) -> Unit,
@@ -593,32 +596,47 @@ fun ReviewSetupScreen(
 
         Button(
             onClick = {
-                if (isReady) onStartReview(buildFilters())
+                if (isReady && !isStartingSession) onStartReview(buildFilters())
             },
-            enabled = isReady,
+            enabled = isReady && !isStartingSession,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp)
-                .height(48.dp),
+                .height(48.dp)
+                .testTag("start_review_button"),
             shape = RoundedCornerShape(dimensions.cornerMedium),
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.primary,
                 contentColor = colors.onPrimary,
-                disabledContainerColor = colors.surfaceVariant,
-                disabledContentColor = colors.onSurfaceVariant
+                disabledContainerColor = if (isStartingSession) colors.primary.copy(alpha = 0.72f) else colors.surfaceVariant,
+                disabledContentColor = if (isStartingSession) colors.onPrimary else colors.onSurfaceVariant
             )
         ) {
-            Icon(
-                imageVector = if (isReady) YadinIcons.play else YadinIcons.filter,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = buttonText,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            )
+            if (isStartingSession) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = colors.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.review_setup_starting),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            } else {
+                Icon(
+                    imageVector = if (isReady) YadinIcons.play else YadinIcons.filter,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = buttonText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
         }
     }
 }

@@ -75,6 +75,9 @@ interface ReviewSessionDao {
     @Query("UPDATE review_session_items SET state = :state WHERE id = :itemId")
     suspend fun updateItemState(itemId: String, state: SessionItemState)
 
+    @Query("UPDATE review_session_items SET state = :state WHERE id IN (:itemIds)")
+    suspend fun updateItemsState(itemIds: List<String>, state: SessionItemState)
+
     @Query("UPDATE review_session_items SET state = :newState WHERE sessionId = :sessionId AND state = :currentState")
     suspend fun updateSessionItemsStateWhere(
         sessionId: String,
@@ -84,6 +87,9 @@ interface ReviewSessionDao {
 
     @Query("DELETE FROM review_session_items WHERE id = :itemId")
     suspend fun deleteSessionItemById(itemId: String)
+
+    @Query("DELETE FROM review_session_items WHERE id IN (:itemIds)")
+    suspend fun deleteSessionItemsByIds(itemIds: List<String>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistoryItem(item: ReviewHistoryEntity)

@@ -57,6 +57,7 @@
     <string name="review_setup_start">Start Review (%1$s Words)</string>
     <string name="review_setup_start_partial">Start Review (%1$s of %2$s Words)</string>
     <string name="review_setup_no_cards">No words found with current filters</string>
+    <string name="review_setup_starting">Preparing session...</string>
     <string name="flashcard_empty_title">No Cards Due for Review</string>
     <string name="flashcard_empty_desc">All eligible cards have been reviewed, or no cards matched your selected filters.</string>
     <string name="flashcard_flip_hint">Tap or flip card to reveal answer</string>

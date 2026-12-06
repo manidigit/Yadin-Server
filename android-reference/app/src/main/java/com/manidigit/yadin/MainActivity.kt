@@ -281,6 +281,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             val defaultReviewMode by viewModel.defaultReviewMode.collectAsStateWithLifecycle()
             val defaultQuizLevel by viewModel.defaultQuizLevel.collectAsStateWithLifecycle()
             val reviewAlgorithm by viewModel.reviewAlgorithm.collectAsStateWithLifecycle()
+            val isStartingSession by viewModel.isStartingSession.collectAsStateWithLifecycle()
 
             ReviewSetupScreen(
                 initialType = screen.initialType,
@@ -293,6 +294,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 candidateCount = candidateCount,
                 statistics = statistics,
                 appLanguageDirection = appLanguageDirection,
+                isStartingSession = isStartingSession,
                 onAddNewCategory = { name, onCreated ->
                     viewModel.createCategory(name, onCreated)
                 },

@@ -53,7 +53,8 @@ object QuizDistractorScorer {
         val compact: String,
         val compactSegments: Set<String>,
         val segmentTokenSets: List<Set<String>>,
-        val contentTokens: Set<String>
+        val contentTokens: Set<String>,
+        val quizTokens: Set<String> = emptySet()
     )
 
     fun normalizeQuiz(text: String): String {
@@ -85,12 +86,8 @@ object QuizDistractorScorer {
         return w
     }
 
-    /**
-     * Cleans an individual phrase/segment by removing parentheses, grammar clarifiers,
-     * punctuation, and normalizing colloquial pronoun variations.
-     */
-    fun cleanSegment(text: String): String {
-        var t = normalizeQuiz(text)
+    private fun cleanNormalizedSegment(normalizedText: String): String {
+        var t = normalizedText
         t = t.replace(PARENTHESIS_REGEX, " ")
         // Apply twice to handle adjacent standalone clarifiers (e.g. "اسم جمع")
         t = t.replace(GRAMMAR_CLARIFIER_REGEX, "$1 ")
@@ -105,17 +102,33 @@ object QuizDistractorScorer {
         t = t.replace(REGEX_SUFFIX_EI, " ")
         t = t.replace(REGEX_ZWNJ, " ")
 
-        val tokens = t.split(WHITESPACE_REGEX).filter { it.isNotBlank() }.map { token ->
-            when (token) {
+        val tokens = t.split(WHITESPACE_REGEX)
+        if (tokens.isEmpty()) return ""
+        val sb = StringBuilder(t.length)
+        for (rawToken in tokens) {
+            if (rawToken.isBlank()) continue
+            val mapped = when (rawToken) {
                 "شماها", "شمایان" -> "شما"
                 "آنها", "آن‌ها", "اونها", "ایشان", "ایشون" -> "آنها"
                 "اینها", "این‌ها", "اینا" -> "اینها"
                 "ماها" -> "ما"
                 "توها" -> "تو"
-                else -> stemPersian(token)
+                else -> stemPersian(rawToken)
+            }
+            if (mapped.isNotEmpty()) {
+                if (sb.isNotEmpty()) sb.append(' ')
+                sb.append(mapped)
             }
         }
-        return tokens.joinToString(" ").trim()
+        return sb.toString().trim()
+    }
+
+    /**
+     * Cleans an individual phrase/segment by removing parentheses, grammar clarifiers,
+     * punctuation, and normalizing colloquial pronoun variations.
+     */
+    fun cleanSegment(text: String): String {
+        return cleanNormalizedSegment(normalizeQuiz(text))
     }
 
     /**
@@ -139,10 +152,14 @@ object QuizDistractorScorer {
      */
     fun extractSegments(text: String): List<String> {
         val parts = text.split(SEGMENT_SPLIT_REGEX)
-        val result = mutableListOf<String>()
+        if (parts.size <= 1) {
+            val single = cleanSegment(text)
+            return if (single.isNotBlank()) listOf(single) else emptyList()
+        }
+        val result = ArrayList<String>(parts.size + 1)
         for (part in parts) {
             val cleaned = cleanSegment(part)
-            if (cleaned.isNotBlank()) {
+            if (cleaned.isNotBlank() && !result.contains(cleaned)) {
                 result.add(cleaned)
             }
         }
@@ -150,7 +167,7 @@ object QuizDistractorScorer {
         if (fullCleaned.isNotBlank() && !result.contains(fullCleaned)) {
             result.add(fullCleaned)
         }
-        return result.distinct()
+        return result
     }
 
     /**
@@ -165,18 +182,49 @@ object QuizDistractorScorer {
     }
 
     /**
-     * Precomputes all representation components for a text string.
+     * Precomputes all representation components for a text string in a single pass
+     * without redundant regex evaluations.
      */
     fun precomputeSemantic(text: String): PrecomputedSemantic {
         val normalized = normalizeQuiz(text)
-        val core = cleanSegment(text)
+        val core = cleanNormalizedSegment(normalized)
         val compact = core.replace("\u200c", "").replace(" ", "")
-        val segs = extractSegments(text)
-        val compactSegs = segs.map { compactString(it) }.filter { it.isNotBlank() }.toSet()
-        val segTokenSets = segs.map { s ->
-            s.split(WHITESPACE_REGEX).map { stemPersian(it) }.filter { it.isNotBlank() && it !in PERSIAN_STOP_WORDS }.toSet()
-        }.filter { it.isNotEmpty() }
-        val contentTokens = extractContentTokens(text)
+
+        val rawParts = text.split(SEGMENT_SPLIT_REGEX)
+        val segs: List<String> = if (rawParts.size <= 1) {
+            if (core.isNotBlank()) listOf(core) else emptyList()
+        } else {
+            val list = ArrayList<String>(rawParts.size + 1)
+            for (part in rawParts) {
+                val cleanedPart = cleanSegment(part)
+                if (cleanedPart.isNotBlank() && !list.contains(cleanedPart)) {
+                    list.add(cleanedPart)
+                }
+            }
+            if (core.isNotBlank() && !list.contains(core)) {
+                list.add(core)
+            }
+            list
+        }
+
+        val compactSegs = HashSet<String>(segs.size * 2)
+        val segTokenSets = ArrayList<Set<String>>(segs.size)
+        for (seg in segs) {
+            val cs = seg.replace("\u200c", "").replace(" ", "")
+            if (cs.isNotBlank()) compactSegs.add(cs)
+            val tokSet = seg.split(WHITESPACE_REGEX)
+                .filter { it.isNotBlank() && it !in PERSIAN_STOP_WORDS }
+                .toSet()
+            if (tokSet.isNotEmpty()) segTokenSets.add(tokSet)
+        }
+
+        val contentTokens = core.split(WHITESPACE_REGEX)
+            .filter { it.isNotBlank() && it !in PERSIAN_STOP_WORDS }
+            .toSet()
+
+        val quizTokens = normalized.split(QUIZ_TOKEN_SPLIT)
+            .filter { it.isNotBlank() }
+            .toSet()
 
         return PrecomputedSemantic(
             rawText = text,
@@ -185,12 +233,29 @@ object QuizDistractorScorer {
             compact = compact,
             compactSegments = compactSegs,
             segmentTokenSets = segTokenSets,
-            contentTokens = contentTokens
+            contentTokens = contentTokens,
+            quizTokens = quizTokens
         )
     }
 
+    private fun hasTokenSetCollision(tokensA: Set<String>, tokensB: Set<String>): Boolean {
+        if (tokensA.isEmpty() || tokensB.isEmpty()) return false
+        val small = if (tokensA.size <= tokensB.size) tokensA else tokensB
+        val large = if (tokensA.size <= tokensB.size) tokensB else tokensA
+        var inter = 0
+        for (t in small) {
+            if (t in large) inter++
+        }
+        if (inter == small.size) return true
+        if (inter >= 2) {
+            val union = tokensA.size + tokensB.size - inter
+            if (union > 0 && (inter.toDouble() / union.toDouble()) >= 0.6) return true
+        }
+        return false
+    }
+
     /**
-     * Ultra-fast semantic collision checking using precomputed representations.
+     * Ultra-fast semantic collision checking using precomputed representations (zero Set allocations).
      */
     fun arePrecomputedColliding(a: PrecomputedSemantic, b: PrecomputedSemantic): Boolean {
         if (a.normalized == b.normalized) return true
@@ -214,30 +279,12 @@ object QuizDistractorScorer {
         // 3. Segment-by-segment token comparison with stemming
         for (tokensA in a.segmentTokenSets) {
             for (tokensB in b.segmentTokenSets) {
-                if (tokensA == tokensB) return true
-                if (tokensB.containsAll(tokensA) || tokensA.containsAll(tokensB)) return true
-
-                val inter = tokensA.intersect(tokensB).size
-                val union = tokensA.union(tokensB).size
-                if (union > 0 && inter >= 2) {
-                    val jaccard = inter.toDouble() / union.toDouble()
-                    if (jaccard >= 0.6) return true
-                }
+                if (hasTokenSetCollision(tokensA, tokensB)) return true
             }
         }
 
         // 4. Full text content tokens comparison
-        if (a.contentTokens.isNotEmpty() && b.contentTokens.isNotEmpty()) {
-            if (a.contentTokens == b.contentTokens) return true
-            if (b.contentTokens.containsAll(a.contentTokens) || a.contentTokens.containsAll(b.contentTokens)) return true
-
-            val intersection = a.contentTokens.intersect(b.contentTokens).size
-            val union = a.contentTokens.union(b.contentTokens).size
-            if (union > 0 && intersection >= 2) {
-                val jaccard = intersection.toDouble() / union.toDouble()
-                if (jaccard >= 0.6) return true
-            }
-        }
+        if (hasTokenSetCollision(a.contentTokens, b.contentTokens)) return true
 
         return false
     }
@@ -253,20 +300,48 @@ object QuizDistractorScorer {
     fun levenshteinSimilarity(a: String, b: String): Double {
         if (a == b) return 1.0
         if (a.isEmpty() || b.isEmpty()) return 0.0
-        var previous = IntArray(b.length + 1) { it }
-        var current = IntArray(b.length + 1)
-        for (i in a.indices) {
+        val s1 = if (a.length >= b.length) a else b
+        val s2 = if (a.length >= b.length) b else a
+        val len1 = s1.length
+        val len2 = s2.length
+        var previous = IntArray(len2 + 1) { it }
+        var current = IntArray(len2 + 1)
+        for (i in 0 until len1) {
+            val c1 = s1[i]
             current[0] = i + 1
-            for (j in b.indices) {
-                val sub = previous[j] + if (a[i] == b[j]) 0 else 1
-                current[j + 1] = minOf(previous[j + 1] + 1, current[j] + 1, sub)
+            for (j in 0 until len2) {
+                val sub = previous[j] + if (c1 == s2[j]) 0 else 1
+                val insDel = minOf(previous[j + 1], current[j]) + 1
+                current[j + 1] = if (insDel < sub) insDel else sub
             }
             val tmp = previous
             previous = current
             current = tmp
         }
-        val distance = previous[b.length]
-        return 1.0 - (distance.toDouble() / maxOf(a.length, b.length).toDouble()).coerceIn(0.0, 1.0)
+        val distance = previous[len2]
+        return 1.0 - (distance.toDouble() / len1.toDouble()).coerceIn(0.0, 1.0)
+    }
+
+    private fun tokenJaccard(tokensA: Set<String>, tokensB: Set<String>): Double {
+        if (tokensA.isEmpty() && tokensB.isEmpty()) return 1.0
+        if (tokensA.isEmpty() || tokensB.isEmpty()) return 0.0
+        val small = if (tokensA.size <= tokensB.size) tokensA else tokensB
+        val large = if (tokensA.size <= tokensB.size) tokensB else tokensA
+        var inter = 0
+        for (t in small) {
+            if (t in large) inter++
+        }
+        val union = tokensA.size + tokensB.size - inter
+        return if (union > 0) inter.toDouble() / union.toDouble() else 0.0
+    }
+
+    fun quizLexicalSimilarity(a: PrecomputedSemantic, b: PrecomputedSemantic): Double {
+        if (a.normalized == b.normalized) return 1.0
+        val tokensA = if (a.quizTokens.isNotEmpty()) a.quizTokens else a.normalized.split(QUIZ_TOKEN_SPLIT).filter { it.isNotBlank() }.toSet()
+        val tokensB = if (b.quizTokens.isNotEmpty()) b.quizTokens else b.normalized.split(QUIZ_TOKEN_SPLIT).filter { it.isNotBlank() }.toSet()
+        val tokenSim = tokenJaccard(tokensA, tokensB)
+        val levSim = levenshteinSimilarity(a.normalized, b.normalized)
+        return (tokenSim * 0.5 + levSim * 0.5).coerceIn(0.0, 1.0)
     }
 
     fun quizLexicalSimilarity(a: String, b: String): Double {
@@ -275,10 +350,7 @@ object QuizDistractorScorer {
         if (normA == normB) return 1.0
         val tokensA = normA.split(QUIZ_TOKEN_SPLIT).filter { it.isNotBlank() }.toSet()
         val tokensB = normB.split(QUIZ_TOKEN_SPLIT).filter { it.isNotBlank() }.toSet()
-        val tokenSim = if (tokensA.isEmpty() && tokensB.isEmpty()) 1.0
-        else if (tokensA.isEmpty() || tokensB.isEmpty()) 0.0
-        else tokensA.intersect(tokensB).size.toDouble() / tokensA.union(tokensB).size.toDouble()
-
+        val tokenSim = tokenJaccard(tokensA, tokensB)
         val levSim = levenshteinSimilarity(normA, normB)
         return (tokenSim * 0.5 + levSim * 0.5).coerceIn(0.0, 1.0)
     }
@@ -294,6 +366,27 @@ object QuizDistractorScorer {
         if ((a == EntryType.WORD && b in phraseGroup) || (b == EntryType.WORD && a in phraseGroup)) return 0.35
         if ((a == EntryType.SENTENCE && b in phraseGroup) || (b == EntryType.SENTENCE && a in phraseGroup)) return 0.35
         return 0.0
+    }
+
+    fun calculateConfusability(
+        correctSemantic: PrecomputedSemantic,
+        candidateSemantic: PrecomputedSemantic,
+        correctCategory: String? = null,
+        candidateCategory: String? = null,
+        correctDifficulty: VocabularyDifficulty = VocabularyDifficulty.MEDIUM,
+        candidateDifficulty: VocabularyDifficulty = VocabularyDifficulty.MEDIUM,
+        correctEntryType: EntryType = EntryType.WORD,
+        candidateEntryType: EntryType = EntryType.WORD,
+        sameCategoryOverride: Boolean? = null
+    ): Double {
+        val lexSim = quizLexicalSimilarity(correctSemantic, candidateSemantic)
+        val catMatch = when {
+            sameCategoryOverride != null -> if (sameCategoryOverride) 1.0 else 0.0
+            candidateCategory != null && candidateCategory == correctCategory -> 1.0
+            else -> 0.0
+        }
+        val typeMatch = entryTypeSimilarity(correctEntryType, candidateEntryType)
+        return (lexSim * 0.55 + catMatch * 0.25 + typeMatch * 0.20).coerceIn(0.0, 1.0)
     }
 
     fun calculateConfusability(

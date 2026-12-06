@@ -57,6 +57,7 @@
     <string name="review_setup_start">شروع مرور (%1$s واژه)</string>
     <string name="review_setup_start_partial">شروع مرور (%1$s از %2$s واژه)</string>
     <string name="review_setup_no_cards">واژه‌ای با این فیلتر یافت نشد</string>
+    <string name="review_setup_starting">در حال آماده‌سازی جلسه...</string>
     <string name="flashcard_empty_title">هیچ کارتی برای مرور وجود ندارد</string>
     <string name="flashcard_empty_desc">همه کلمات واجد شرایط مرور شده‌اند یا کارتی مطابق فیلترهای انتخابی شما یافت نشد.</string>
     <string name="flashcard_flip_hint">برای مشاهده پاسخ لمس کنید یا کارت را بچرخانید</string>

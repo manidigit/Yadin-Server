@@ -129,6 +129,10 @@ class ReviewViewModel(
     /** پیام خطای آخرین عملیات نشست مرور (جهت نمایش به کاربر) */
     val reviewErrorMessage: StateFlow<String?> = _reviewErrorMessage.asStateFlow()
 
+    private val _isStartingSession = MutableStateFlow(false)
+    /** وضعیت در حال ساخت و آماده‌سازی نشست مرور (جهت نمایش نشانگر انتظار و جلوگیری از دابل‌تپ) */
+    val isStartingSession: StateFlow<Boolean> = _isStartingSession.asStateFlow()
+
     private var isSubmittingFlashcard = false
     private var lastSubmitFlashcardJob: Job? = null
     private var lastSubmitQuizJob: Job? = null
@@ -163,6 +167,8 @@ class ReviewViewModel(
         filters: ReviewFilters,
         onSessionStarted: ((ReviewMode) -> Unit)? = null
     ) {
+        if (_isStartingSession.value) return
+        _isStartingSession.value = true
         scope.launch {
             try {
                 _reviewErrorMessage.value = null
@@ -201,6 +207,8 @@ class ReviewViewModel(
                 }
             } catch (e: Exception) {
                 _reviewErrorMessage.value = formatError(R.string.err_start_session_fmt, "خطا در شروع نشست مرور", e.message)
+            } finally {
+                _isStartingSession.value = false
             }
         }
     }

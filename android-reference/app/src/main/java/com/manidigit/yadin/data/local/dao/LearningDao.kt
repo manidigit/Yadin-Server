@@ -62,6 +62,9 @@ interface LearningDao {
     @Query("SELECT * FROM learning_states WHERE conceptId IN (:conceptIds)")
     suspend fun getLearningStatesForConcepts(conceptIds: List<String>): List<LearningStateEntity>
 
+    @Query("SELECT * FROM learning_states WHERE conceptId IN (:conceptIds) AND direction = :direction")
+    suspend fun getLearningStatesForConceptsByDirection(conceptIds: List<String>, direction: CardDirection): List<LearningStateEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDifficultyState(state: DifficultyStateEntity)
 

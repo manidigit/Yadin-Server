@@ -208,4 +208,53 @@ class QuizDistractorScoringTest {
         assertEquals("سلام", QuizDistractorScorer.cleanSegment("سلام غیررسمی"))
         assertEquals("دوست", QuizDistractorScorer.cleanSegment("دوست اسم جمع"))
     }
+
+    @Test
+    fun `precomputed calculateConfusability matches string overload bit-for-bit`() {
+        val pairs = listOf(
+            "سیب قرمز" to "گلابی زرد",
+            "خانه بزرگ، منزل" to "منزل کوچک",
+            "شما می‌روید" to "شما رفتید",
+            "کتابِ خوب!" to "کتاب خوب"
+        )
+        for ((a, b) in pairs) {
+            val semA = QuizDistractorScorer.precomputeSemantic(a)
+            val semB = QuizDistractorScorer.precomputeSemantic(b)
+            val expected = QuizDistractorScorer.calculateConfusability(
+                correctAnswer = a,
+                candidateText = b,
+                correctCategory = "cat1",
+                candidateCategory = "cat2",
+                sameCategoryOverride = false
+            )
+            val actual = QuizDistractorScorer.calculateConfusability(
+                correctSemantic = semA,
+                candidateSemantic = semB,
+                correctCategory = "cat1",
+                candidateCategory = "cat2",
+                sameCategoryOverride = false
+            )
+            assertEquals("Mismatch for '$a' vs '$b'", expected, actual, 1e-9)
+        }
+    }
+
+    @Test
+    fun benchmarkPrecomputedConfusability_100x240ScoringPerformance() {
+        val pool = (1..240).map { QuizDistractorScorer.precomputeSemantic("عبارت آزمایشی شماره $it برای آزمون") }
+        val targets = (1..100).map { QuizDistractorScorer.precomputeSemantic("واژه هدف شماره $it در آزمون") }
+        val start = System.currentTimeMillis()
+        var sum = 0.0
+        for (target in targets) {
+            for (cand in pool) {
+                sum += QuizDistractorScorer.calculateConfusability(
+                    correctSemantic = target,
+                    candidateSemantic = cand,
+                    sameCategoryOverride = false
+                )
+            }
+        }
+        val elapsed = System.currentTimeMillis() - start
+        assertTrue("100x240 precomputed confusability scoring ($elapsed ms) must complete well under 2s", elapsed < 2000)
+        assertTrue(sum > 0.0)
+    }
 }

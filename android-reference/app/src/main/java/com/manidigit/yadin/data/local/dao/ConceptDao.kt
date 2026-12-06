@@ -38,6 +38,11 @@ data class CategoryMasteryRaw(
     val learnedWords: Int
 )
 
+data class ActiveConceptCategoryMeta(
+    val id: String,
+    val categoryId: String?
+)
+
 @Dao
 interface ConceptDao {
 
@@ -68,6 +73,9 @@ interface ConceptDao {
     @Query("SELECT * FROM concepts")
     suspend fun getAllConcepts(): List<ConceptEntity>
 
+    @Query("SELECT id, categoryId FROM concepts WHERE active = 1")
+    suspend fun getActiveConceptCategoryMeta(): List<ActiveConceptCategoryMeta>
+
     @Query("SELECT * FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptsByIds(conceptIds: List<String>): List<ConceptEntity>
 
@@ -88,6 +96,9 @@ interface ConceptDao {
 
     @Query("SELECT * FROM contents WHERE conceptId IN (:conceptIds) ORDER BY translationIndex ASC")
     suspend fun getContentsForConcepts(conceptIds: List<String>): List<ContentEntity>
+
+    @Query("SELECT * FROM contents WHERE conceptId IN (:conceptIds) AND languageCode = :languageCode ORDER BY translationIndex ASC")
+    suspend fun getContentsForConceptsByLanguage(conceptIds: List<String>, languageCode: String): List<ContentEntity>
 
     @Query("SELECT * FROM contents WHERE conceptId = :conceptId ORDER BY translationIndex ASC")
     fun getContentsForConceptFlow(conceptId: String): Flow<List<ContentEntity>>

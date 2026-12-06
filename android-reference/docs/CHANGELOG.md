@@ -2,6 +2,19 @@
 
 تمام تغییرات مهم، اصلاحات باگ‌ها و قابلیت‌های جدید اضافه شده به برنامه یادین در این سند ثبت می‌شوند.
 
+### [بهینه‌سازی سرعت شروع آزمون ۴ گزینه‌ای و نشست مرور] - ۲۰۲۶-۱۲-۰۶ (۱۴۰۵/۰۹/۱۵)
+- **بهبود کارایی (Performance):**
+  - **یکپارچه‌سازی و دسته‌ای‌سازی کوئری‌های جلسه در `ReviewRepository.kt`:** جایگزینی حلقه `N+1` (~۵۰۰ کوئری تک‌به‌تک در `fetchCardsForSession` برای ۱۰۰ کارت) با کوئری‌های دسته‌ای (`getConceptsByIds`، `getContentsForConcepts`، `getLearningStatesForConceptsByDirection` در `LearningDao`، `getDifficultyStatesForConcepts` و `getAllCategories`) و اشتراک‌گذاری متادیتای بارگذاری‌شده با `generateQuizQuestions` به‌همراه به‌روزرسانی/حذف دسته‌ای در `ReviewSessionDao`.
+  - **حذف اسکن‌های سنگین `ORDER BY RANDOM()` روی جدول `contents`:** جایگزینی `getContentsByCategories` و `getRandomContents` با نمونه‌گیری شاخص‌محور سریع روی `ConceptDao.getActiveConceptCategoryMeta()` و `getAllConceptCategories()` و واکشی انحصاری زبان مقصد از طریق `ConceptDao.getContentsForConceptsByLanguage(...)` (با حفظ مسیر جایگزین برای ماک‌های تستی).
+  - **بهینه‌سازی موتور امتیازدهی و برخورد معنایی (`QuizDistractorScorer.kt` و `ReviewRepository.kt`):**
+    - پیش‌پردازش یک‌باره `quizTokens` و حذف اجراهای تکراری Regex در `precomputeSemantic`، حذف تخصیص `HashSet` در `hasTokenSetCollision` و `tokenJaccard`، و افزودن نسخه با ورودی `PrecomputedSemantic` برای `calculateConfusability` و `quizLexicalSimilarity` با خروجی کاملاً یکسان با فرمول `۵۵/۲۵/۲۰`.
+    - پیش‌دسته‌بندی استخر انحرافی بر اساس دسته‌بندی و نوع مدخل (`poolByCategory`، `poolByEntryType` و `shuffledPool`) پیش از حلقه سؤالات برای حذف ۴۰۰ بار `shuffled()` و فیلتر کامل استخر در جلسات ۱۰۰ سؤالی.
+  - **بهبود تجربه کاربری (`ReviewViewModel.kt`، `MainViewModel.kt`، `MainActivity.kt` و `ReviewSetupScreen.kt`):** افزودن وضعیت `isStartingSession`، جلوگیری از لمس تکراری دکمه شروع و نمایش نشانگر انتظار (`CircularProgressIndicator`) با رشته دوزبانه `review_setup_starting` در زمان آماده‌سازی جلسه.
+- **تست (Tests):**
+  - افزودن تست‌های تطابق عددی و بنچمارک `۱۰۰ × ۲۴۰` در `QuizDistractorScoringTest.kt` و عبور کامل `:app:testDebugUnitTest`.
+
+---
+
 ### [نسخه ۲.۵.۱] - ۲۰۲۶-۱۲-۰۴ (۱۴۰۵/۰۹/۱۳)
 ### اصلاح کالیبراسیون خودکار برای گوشی‌هایی که بازبینی ۱۲۴ را با APK قبلی دریافت کرده بودند (کد نسخه: ۱۲۳)
 - **رفع اشکال (Fixes):**
