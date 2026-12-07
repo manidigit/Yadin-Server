@@ -66,6 +66,9 @@ interface ReviewSessionDao {
     @Query("SELECT * FROM review_sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1")
     suspend fun getActiveSession(): ReviewSessionEntity?
 
+    @Query("SELECT * FROM review_sessions WHERE status = 'ACTIVE'")
+    suspend fun getActiveSessions(): List<ReviewSessionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSessionItems(items: List<ReviewSessionItemEntity>)
 

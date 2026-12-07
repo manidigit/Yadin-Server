@@ -2,6 +2,43 @@
 
 تمام تغییرات مهم، اصلاحات باگ‌ها و قابلیت‌های جدید اضافه شده به برنامه یادین در این سند ثبت می‌شوند.
 
+### [اصلاح کامل ممیزی منطق، همگام‌سازی دشواری و دسته‌بندی شخصی، ماندگاری دستاوردها و هم‌ترازی پیش‌فرض‌های اندروید و وب] - ۲۰۲۶-۱۲-۰۷ (۱۴۰۵/۰۹/۱۶)
+- **رفع اشکالات ریشه‌ای و هم‌ترازی بین‌پلتفرمی (Android, PHP Backend & Web):**
+  - **ماندگاری دائمی دستاوردها و پرچم `hasReachedVeryHard` (`D101`):**
+    - اصلاح `ReviewRepository.kt` (اندروید) و `evaluateAndQueueAchievements` (وب) تا پس از بازشدن یک دستاورد (`unlockedAt != null`)، با کاهش موقت شاخص‌هایی مانند رگبار روزانه یا افزایش دشواری واژه، مدال هرگز دوباره قفل نشود (`relock` حذف شد) و بیشترین پیشرفت ثبت‌شده با `max` حفظ گردد.
+    - پرچم `hasReachedVeryHard` پس از رسیدن به `VERY_HARD` (از ابتدا یا حین تمرین) به‌صورت دائمی `true` باقی می‌ماند و دستاورد «کلمات سخت» فقط واژگانی را می‌شمارد که `hasReachedVeryHard = true` بوده و هم‌اکنون به `EASY` یا `MEDIUM` برگشته‌اند.
+  - **تفکیک الگوریتم مرور در نشست‌های لایتنر (`DAILY`/`WEEKLY`/`MONTHLY`/`LEARNED`) از `FSRS`/`SM-2` در اندروید و وب:**
+    - اصلاح `ReviewViewModel.kt`، `ReviewRepository.kt` و `FlashcardScreen.kt` (اندروید) و افزودن `resolveEffectiveAlgorithm` در `reviewEngine.js`، `reviewViews.js` و `main.js` (وب) تا هنگام مرور از جعبه‌های لایتنر، صرفاً زمان‌بندی دوگزینه‌ای لایتنر اعمال شود (حتی اگر الگوریتم پیش‌فرض تنظیمات روی `FSRS` یا `SM-2` باشد).
+  - **مهاجرت غیرمخرب Room نسخه ۱۳ (`MIGRATION_12_13`) و همگام‌سازی LWW برای `DifficultyStateEntity`:**
+    - افزودن ستون `updatedAt` به `DifficultyStateEntity` و اسکیمای `YadinDatabase` نسخه `13` (`MIGRATION_12_13`) به همراه تست `MigrationTest` تا ترتیب زمانی تغییرات دشواری در LWW دقیق باشد، پرچم `hasReachedVeryHard` به‌صورت یکنوا با `||` ادغام شود و مقادیر پیش‌فرض بذر `updatedAt = 0` نتوانند تغییرات کاربر را بازنویسی کنند (`SyncPayloadBuilder.kt`، `CloudSyncManager.kt`).
+  - **همگام‌سازی دوطرفه و کامل `personal_category` در اندروید، سرور PHP و وب:**
+    - افزودن APIهای `PATCH` و `DELETE /api/v1/me/categories/{publicId}` در `App.php`، `PersonalVocabularyController.php` و `PersonalVocabularyService.php` (با ثبت تراکنشی `sync_change_log` و محافظت اکید از دسته‌های پیش‌فرض/عمومی).
+    - پشتیبانی کامل `personal_category` در `SyncService.php` (`push`/`pull`)، `SyncOutboxRecorder.kt`/`SyncDao.kt`/`CloudSyncManager.kt` (اندروید) و `api.js`/`sync.js`/`main.js` (وب) با اولویت ارسال پیش از `personal_concept` (`priority = 0`).
+  - **یکپارچه‌سازی پیش‌فرض‌های وب با اندروید (`D88`)، تک‌محوری جهت در تنظیمات (`D48`) و فال‌بک اکید آزمون (`D44`):**
+    - هم‌ترازسازی `DEFAULT_SETTINGS`، `mergeSettings`، `reviewSetup` و UI وب با `SettingsRepository.kt` اندروید (`themeMode = DARK`، `difficultyThreshold = 2`، `defaultQuizLevel = BEGINNER`، `quizAutoAdvanceSeconds = 5`، `ttsAutoPlay = true`، `reviewAlgorithm = FSRS`، `desiredRetention = 0.90`).
+    - حذف دکمه‌های تغییر جهت از هدر خانه، تنظیمات مرور و فیلتر کتابخانه وب (`D48`).
+    - اعمال فال‌بک خودکار آزمون ۴ گزینه‌ای به فلش‌کارت در کمبود گزینه‌های گمراه‌کننده (`D44`)، شرط حداقل ۵ سؤال برای آزمون بی‌نقص در دستاوردهای وب، بستن خودکار نشست‌های نیمه‌کاره (`ABANDONED`) و جداسازی آمار دشواری/پیش‌بینی/دسته‌ها بر اساس جهت فعال.
+  - **ایمن‌سازی بازیابی بکاپ (`BackupRepository.kt` و `main.js`):**
+    - ادغام غیرمخرب پیشرفت دستاوردها و سطوح دشواری بر اساس `updatedAt` و حفظ دائمی `hasReachedVeryHard` و فراخوانی خودکار همگام‌سازی ابری پس از بازیابی (`SettingsViewModel.kt` و `MainViewModel.kt`).
+- **تست‌ها:**
+  - افزودن تست‌های واحد در `CloudSyncUnitTest.kt`، `AchievementEngineLogicTest.kt`، `BackupRepositoryTest.kt`، `MigrationTest.kt`، `tests/domain-algorithms.test.mjs` و `tests/run.php` و عبور موفق تست‌های اندروید (`gradle -p android-reference :app:testDebugUnitTest`) و تست‌های وب/الگوریتم (`node --test tests/domain-algorithms.test.mjs`؛ ۲۱ تست موفق).
+
+---
+
+### [رفع باگ بازگشت زودهنگام واژگان زمان‌بندی‌شده و اصلاح همگام‌سازی/نمایش سررسید] - ۲۰۲۶-۱۲-۰۶ (۱۴۰۵/۰۹/۱۵)
+- **رفع اشکال ریشه‌ای (Bug Fixes — Android, Backend & Web):**
+  - **جلوگیری از بازگشت زودهنگام واژگان ۵۰–۶۰ روزه در حالت `LEARNED` اندروید (`LearningDao.kt`):** اصلاح شرط بخش `LEARNED` در `getLearnedAvailableCountFlow`، `getFilteredCandidateConceptIds`، `getFilteredCandidateConceptIdsByOppositeTier`، `countFilteredCandidates` و `getFilteredDifficultyBreakdown` به‌طوری‌که واژگان SM-2/FSRS با فاصله `>= ۳۰` روز که به مرحله `LEARNED` ارتقا یافته‌اند، تا پیش از رسیدن به تاریخ `nextReviewDay` هرگز دوباره وارد مرور `LEARNED` نشوند (`(ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)`).
+  - **محافظت سه‌لایه همگام‌سازی و جلوگیری از بازنویسی وضعیت تمرین‌شده با «سررسید امروز» (`CloudSyncManager.kt`، `SyncService.php` و `web/js/core/sync.js`):**
+    - سخت‌گیری قوانین LWW با کنترل دقیق `clientUpdatedAt` (رد کامل رکوردهای دارای `clientUpdatedAt <= 0` یا قدیمی‌تر هنگام وجود وضعیت تمرین‌شده، و تفکیک تساوی زمانی به نفع `nextReviewDay` دیرتر) در هر سه لایه اندروید، سرور PHP و وب.
+    - بازیابی ایمن `nextReviewDay` در زمان دریافت/ثبت وضعیت‌های تمرین‌شده غیر-`LEARNED` تا مقادیر `null` هرگز به‌صورت کاذب باعث «سررسید امروز» نشوند.
+  - **همگام‌سازی ابری خروجی ادغام ممیزی و مهاجرت بذر (`VocabularyAuditService.kt`، `SeedImporter.kt`، `VocabularyRepository.kt` و `MainViewModel.kt`):** ثبت تغییرات ادغام‌شده `learningStates` و `difficultyStates` تمرین‌شده در `SyncOutboxRecorder` برای جلوگیری از بازگشت رکوردهای قدیمی سرور؛ همچنین ترجیح جدیدترین `updatedAt` در مهاجرت رکوردهای تکراری `SeedImporter`.
+  - **تازه‌سازی آنی جزئیات واژه در کتابخانه اندروید (`LibraryViewModel.kt` و `MainViewModel.kt`):** افزودن `refreshSelectedWordDetailIfOpen()` پس از ثبت پاسخ مرور و تکمیل همگام‌سازی ابری برای حذف نمایش تاریخ سررسید قدیمی در دیالوگ جزئیات واژه.
+  - **یکسان‌سازی صف مرور و نمایش سررسید در وب (`web/js/core/reviewEngine.js` و `web/js/ui/views.js`):** حذف کارت‌های سررسیدنشده (`practicedNotDue` و `stageMatches` آینده) و اعمال قفل مرور هم‌روز (`lastReviewedDay !== today`) در `buildReviewSession` و `computeDashboardStats`، به‌همراه نمایش دقیق `nextReviewDay` و دشواری در هر دو جهت `NORMAL` و `REVERSE` در مودال جزئیات واژه.
+- **تست (Tests):**
+  - افزودن تست‌های رگرسیون در `tests/domain-algorithms.test.mjs` و اجرای موفق `:app:testDebugUnitTest` و `node --test tests/domain-algorithms.test.mjs`.
+
+---
+
 ### [بهینه‌سازی سرعت شروع آزمون ۴ گزینه‌ای و نشست مرور] - ۲۰۲۶-۱۲-۰۶ (۱۴۰۵/۰۹/۱۵)
 - **بهبود کارایی (Performance):**
   - **یکپارچه‌سازی و دسته‌ای‌سازی کوئری‌های جلسه در `ReviewRepository.kt`:** جایگزینی حلقه `N+1` (~۵۰۰ کوئری تک‌به‌تک در `fetchCardsForSession` برای ۱۰۰ کارت) با کوئری‌های دسته‌ای (`getConceptsByIds`، `getContentsForConcepts`، `getLearningStatesForConceptsByDirection` در `LearningDao`، `getDifficultyStatesForConcepts` و `getAllCategories`) و اشتراک‌گذاری متادیتای بارگذاری‌شده با `generateQuizQuestions` به‌همراه به‌روزرسانی/حذف دسته‌ای در `ReviewSessionDao`.

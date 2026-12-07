@@ -283,6 +283,7 @@ class BackupRepository(
                 jsonWriter.name("consecutiveCorrect").value(ds.consecutiveCorrect.toLong())
                 jsonWriter.name("consecutiveWrong").value(ds.consecutiveWrong.toLong())
                 jsonWriter.name("hasReachedVeryHard").value(ds.hasReachedVeryHard)
+                jsonWriter.name("updatedAt").value(ds.updatedAt)
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
@@ -1075,7 +1076,8 @@ class BackupRepository(
                             current = current,
                             consecutiveCorrect = o.optInt("consecutiveCorrect", 0),
                             consecutiveWrong = o.optInt("consecutiveWrong", 0),
-                            hasReachedVeryHard = o.optBoolean("hasReachedVeryHard", false)
+                            hasReachedVeryHard = o.optBoolean("hasReachedVeryHard", false),
+                            updatedAt = o.optLong("updatedAt", 0L)
                         )
                     )
                 }
@@ -1331,6 +1333,7 @@ class BackupRepository(
 
             // آماده‌سازی پیشرفت (LearningStates & DifficultyStates) با اعمال کامل RestoreContext
             val existingLearningStates = learningDao.getAllLearningStates().associateBy { it.conceptId to it.direction }
+            val existingDifficultyStates = learningDao.getAllDifficultyStates().associateBy { it.conceptId to it.direction }
 
             val finalLearningStatesToInsert = mutableListOf<LearningStateEntity>()
             val finalDifficultyStatesToInsert = mutableListOf<DifficultyStateEntity>()
@@ -1364,6 +1367,37 @@ class BackupRepository(
             val bDiffMap = incomingDifficultyStates.associateBy { it.conceptId to it.direction }
             val processedDiffKeys = mutableSetOf<Pair<String, CardDirection>>()
 
+            fun mergeDifficultyEntry(
+                mappedCid: String,
+                bDs: DifficultyStateEntity,
+                preferBackupOnEqualTs: Boolean
+            ): DifficultyStateEntity {
+                val pairKey = mappedCid to bDs.direction
+                val localDs = existingDifficultyStates[pairKey]
+                if (isReplace || localDs == null) {
+                    return bDs.copy(
+                        conceptId = mappedCid,
+                        hasReachedVeryHard = bDs.hasReachedVeryHard || bDs.current == VocabularyDifficulty.VERY_HARD
+                    )
+                }
+                val useBackup = when {
+                    localDs.updatedAt > 0L && bDs.updatedAt > 0L -> bDs.updatedAt > localDs.updatedAt
+                    bDs.updatedAt > 0L && localDs.updatedAt <= 0L -> true
+                    localDs.updatedAt > 0L && bDs.updatedAt <= 0L -> false
+                    else -> preferBackupOnEqualTs
+                }
+                val chosen = if (useBackup) bDs else localDs
+                val permanentVh = localDs.hasReachedVeryHard ||
+                    bDs.hasReachedVeryHard ||
+                    chosen.current == VocabularyDifficulty.VERY_HARD
+                return chosen.copy(
+                    id = localDs.id,
+                    conceptId = mappedCid,
+                    hasReachedVeryHard = permanentVh,
+                    updatedAt = maxOf(localDs.updatedAt, bDs.updatedAt)
+                )
+            }
+
             for (bLs in incomingLearningStates) {
                 val mappedCid = restoreContext.remapConceptId(bLs.conceptId)
                 if (!validConceptIds.contains(mappedCid)) {
@@ -1378,26 +1412,33 @@ class BackupRepository(
                 if (isReplace) {
                     finalLearningStatesToInsert.add(bLs.copy(conceptId = mappedCid))
                     if (bDs != null) {
-                        finalDifficultyStatesToInsert.add(bDs.copy(conceptId = mappedCid))
+                        finalDifficultyStatesToInsert.add(mergeDifficultyEntry(mappedCid, bDs, true))
                         processedDiffKeys.add(pairKey)
                     }
                 } else {
-                    // حالت MERGE طبق تصمیمات سند یادین:
-                    // اگر کارت محلی هنوز مرور نشده (lastReviewedDay = null): ردیف پشتیبان جایگزین می‌شود
-                    // اگر ردیف پشتیبان lastReviewedDay دارد و از محلی جدیدتر است: پشتیبان جایگزین می‌شود
+                    val bReps = maxOf(bLs.fsrsReps, bLs.sm2Repetitions)
+                    val lReps = if (localLs != null) maxOf(localLs.fsrsReps, localLs.sm2Repetitions) else -1
                     val shouldUseBackup = when {
                         localLs == null -> true
-                        localLs.lastReviewedDay == null -> true
-                        bLs.lastReviewedDay != null && bLs.lastReviewedDay > localLs.lastReviewedDay -> true
+                        localLs.lastReviewedDay == null && bLs.lastReviewedDay != null -> true
+                        localLs.lastReviewedDay == null && bLs.lastReviewedDay == null ->
+                            bLs.updatedAt > localLs.updatedAt || bLs.stage.ordinal > localLs.stage.ordinal
+                        bLs.lastReviewedDay == null -> false
+                        bLs.lastReviewedDay > localLs.lastReviewedDay!! -> true
+                        bLs.lastReviewedDay == localLs.lastReviewedDay -> when {
+                            bLs.updatedAt != localLs.updatedAt -> bLs.updatedAt > localLs.updatedAt
+                            bReps != lReps -> bReps > lReps
+                            else -> bLs.stage.ordinal > localLs.stage.ordinal
+                        }
                         else -> false
                     }
 
                     if (shouldUseBackup) {
                         finalLearningStatesToInsert.add(bLs.copy(conceptId = mappedCid))
-                        if (bDs != null) {
-                            finalDifficultyStatesToInsert.add(bDs.copy(conceptId = mappedCid))
-                            processedDiffKeys.add(pairKey)
-                        }
+                    }
+                    if (bDs != null) {
+                        finalDifficultyStatesToInsert.add(mergeDifficultyEntry(mappedCid, bDs, shouldUseBackup))
+                        processedDiffKeys.add(pairKey)
                     }
                 }
             }
@@ -1408,7 +1449,9 @@ class BackupRepository(
                 if (validConceptIds.contains(mappedCid)) {
                     val pairKey = mappedCid to bDs.direction
                     if (!processedDiffKeys.contains(pairKey)) {
-                        finalDifficultyStatesToInsert.add(bDs.copy(conceptId = mappedCid))
+                        val localDs = existingDifficultyStates[pairKey]
+                        val preferBackup = localDs == null || (localDs.consecutiveCorrect == 0 && localDs.consecutiveWrong == 0)
+                        finalDifficultyStatesToInsert.add(mergeDifficultyEntry(mappedCid, bDs, preferBackup))
                         processedDiffKeys.add(pairKey)
                     }
                 }

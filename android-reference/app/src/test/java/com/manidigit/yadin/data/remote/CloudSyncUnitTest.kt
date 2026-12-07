@@ -208,6 +208,10 @@ class CloudSyncUnitTest {
         assertTrue(SyncPayloadBuilder.isSyncableSettingKey("fsrsDesiredRetention"))
 
         assertTrue(
+            SyncPayloadBuilder.entityPushPriority(SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY) <
+                SyncPayloadBuilder.entityPushPriority(SyncPayloadBuilder.ENTITY_PERSONAL_CONCEPT)
+        )
+        assertTrue(
             SyncPayloadBuilder.entityPushPriority(SyncPayloadBuilder.ENTITY_PERSONAL_CONCEPT) <
                 SyncPayloadBuilder.entityPushPriority(SyncPayloadBuilder.ENTITY_LEARNING_STATE)
         )
@@ -232,6 +236,15 @@ class CloudSyncUnitTest {
 
     @Test
     fun syncPayloadBuilder_serializesDomainEntitiesCleanly() {
+        val catPayload = SyncPayloadBuilder.personalCategoryPayload(
+            id = "cat_custom_1",
+            name = "سفر و گردشگری",
+            sortOrder = 4
+        )
+        assertEquals("cat_custom_1", catPayload["id"])
+        assertEquals("سفر و گردشگری", catPayload["name"])
+        assertEquals(4, catPayload["sortOrder"])
+
         val learning = LearningStateEntity(
             id = "ls_1",
             conceptId = "c_1",
@@ -255,19 +268,24 @@ class CloudSyncUnitTest {
         assertEquals("NORMAL", lPayload["direction"])
         assertEquals(8.5, lPayload["fsrsStability"] as Double, 0.0001)
 
-        val diff = DifficultyStateEntity(
+        val diffZeroTs = DifficultyStateEntity(
             id = "ds_1",
             conceptId = "c_1",
             direction = CardDirection.REVERSE,
             current = VocabularyDifficulty.HARD,
             consecutiveCorrect = 0,
             consecutiveWrong = 2,
-            hasReachedVeryHard = true
+            hasReachedVeryHard = true,
+            updatedAt = 0L
         )
-        val dPayload = SyncPayloadBuilder.difficultyStatePayload(diff, updatedAtMs = 3000L)
+        val dPayload = SyncPayloadBuilder.difficultyStatePayload(diffZeroTs, updatedAtMs = 3000L)
         assertEquals("HARD", dPayload["currentDifficulty"])
         assertEquals(true, dPayload["hasReachedVeryHard"])
         assertEquals(3000L, dPayload["clientUpdatedAt"])
+
+        val diffWithOwnTs = diffZeroTs.copy(updatedAt = 9500L)
+        val dPayloadOwnTs = SyncPayloadBuilder.difficultyStatePayload(diffWithOwnTs, updatedAtMs = 3000L)
+        assertEquals(9500L, dPayloadOwnTs["clientUpdatedAt"])
 
         val history = ReviewHistoryEntity(
             id = "rh_1",

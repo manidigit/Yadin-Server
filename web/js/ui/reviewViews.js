@@ -9,6 +9,7 @@ import {
   extractConceptTexts,
   getCardIntervalPreviews,
   getPromptAndAnswer,
+  resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
 
 const ENTRY_TYPE_OPTIONS = [
@@ -105,6 +106,7 @@ function computeReviewSetupCounts(state) {
 
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
+    const reviewedToday = ls?.lastReviewedDay === today;
     const isPracticed = Boolean(
       ls && (
         ls.lastReviewedDay ||
@@ -113,7 +115,15 @@ function computeReviewSetupCounts(state) {
         (ls.fsrsReps || 0) > 0
       )
     );
-    const cardIsDue = isPracticed ? isDue(ls.nextReviewDay, today) : true;
+    const cardIsDue = !reviewedToday && (isPracticed
+      ? (
+        (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
+        (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+      )
+      : true);
+    const stageEligible = !reviewedToday && (stage === 'LEARNED'
+      ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
+      : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today)));
 
     // Practice buckets (for FSRS / SM2)
     practice.ALL.total++;
@@ -123,13 +133,13 @@ function computeReviewSetupCounts(state) {
       if (cardIsDue) practice.PRACTICED.ready++;
     } else {
       practice.UNPRACTICED.total++;
-      practice.UNPRACTICED.ready++;
+      if (cardIsDue) practice.UNPRACTICED.ready++;
     }
 
     // Leitner buckets
     if (stages[stage]) {
       stages[stage].total++;
-      if (cardIsDue) stages[stage].ready++;
+      if (stageEligible) stages[stage].ready++;
     }
 
     // Check if card matches current source/stage filter for difficulty & total eligible count
@@ -139,7 +149,7 @@ function computeReviewSetupCounts(state) {
       if (practiceFilter === 'UNPRACTICED' && isPracticed) matchesSource = false;
       if (matchesSource && !cardIsDue) matchesSource = false;
     } else if (isLeitner) {
-      if (stage !== reviewType) matchesSource = false;
+      if (stage !== reviewType || !stageEligible) matchesSource = false;
     }
 
     if (matchesSource) {
@@ -195,16 +205,10 @@ export function renderReviewSetupView(ctx) {
         el('h2', { className: 'screen-head-title' }, 'تنظیمات مرور و تمرین')
       )
     ),
-    el('button', {
-      type: 'button',
-      className: 'chip',
-      style: { minHeight: '36px', padding: '4px 12px', fontSize: '0.78rem' },
-      title: 'تغییر جهت مطالعه',
-      onClick: () => {
-        setup.direction = dir === 'NORMAL' ? 'REVERSE' : 'NORMAL';
-        actions.rerender();
-      },
-    }, dir === 'NORMAL' ? '🇪🇸 اسپانیایی ← 🇮🇷 فارسی' : '🇮🇷 فارسی ← 🇪🇸 اسپانیایی')
+    el('span', {
+      className: 'status-pill tone-blue',
+      style: { fontSize: '0.78rem' },
+    }, dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی')
   );
 
   // Card 1: Practice Mode (حالت تمرین)
@@ -480,7 +484,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   const revealed = Boolean(state.studyCardRevealed);
   const ls = state.learningMap.get(`${concept.id}:${session.direction}`) || null;
   const ds = state.difficultyMap.get(`${concept.id}:${session.direction}`) || null;
-  const algo = (state.settings.reviewAlgorithm || 'FSRS').toUpperCase();
+  const algo = resolveEffectiveAlgorithm(session, state.settings);
   const previews = getCardIntervalPreviews(ls, algo, Number(state.settings.desiredRetention || 0.90));
   const categoryName = state.settings.showCategoryInReview
     ? resolveCategoryName(state.categories, concept)
@@ -594,9 +598,16 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
 function renderQuizBody(ctx, header, session, item, concept) {
   const { state, actions } = ctx;
   if (!state.currentQuizQuestion || state.currentQuizQuestion.itemId !== item.id) {
-    const q = buildQuizQuestion(concept, state.allConcepts, session.direction, session.quizLevel || 'NORMAL');
+    const qBuilt = item.quizQuestion
+      || buildQuizQuestion(concept, state.allConcepts, session.direction, session.quizLevel || 'BEGINNER', session.usedDistractorCounts);
+    if (!qBuilt) {
+      session.mode = 'FLASHCARD';
+      session.quizLevel = null;
+      state.currentQuizQuestion = null;
+      return renderFlashcardBody(ctx, header, session, item, concept);
+    }
     state.currentQuizQuestion = {
-      ...q,
+      ...qBuilt,
       itemId: item.id,
       selectedIndex: null,
     };
@@ -619,7 +630,7 @@ function renderQuizBody(ctx, header, session, item, concept) {
   const promptCard = el('div', { className: 'gemini-card', style: { textAlign: 'center', padding: '24px 20px' } },
     el('div', { className: 'row-between' },
       el('div', { className: 'row' },
-        el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'NORMAL'}`),
+        el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'BEGINNER'}`),
         categoryName ? el('span', { className: 'badge' }, svgIcon('folder', 14), categoryName) : null
       ),
       q.spanishText && state.settings.ttsEnabled !== false ? el('button', {
@@ -653,7 +664,7 @@ function renderQuizBody(ctx, header, session, item, concept) {
     })
   );
 
-  const autoAdvSec = Number(state.settings.quizAutoAdvanceSeconds ?? 1);
+  const autoAdvSec = Number(state.settings.quizAutoAdvanceSeconds ?? 5);
   const nextBar = answered
     ? el('div', { className: 'gemini-card row-between' },
         el('div', {},

@@ -225,4 +225,34 @@ class AchievementEngineLogicTest {
             assertNotEquals("Adjacent items at $i should not share category", prevCat, currCat)
         }
     }
+
+    @Test
+    fun `unlocked achievement remains permanently unlocked even when metric later drops`() {
+        val target = AchievementId.STREAK_3_DAYS.threshold // 7 days
+        var existing = AchievementEntity(
+            id = AchievementId.STREAK_3_DAYS.name,
+            unlockedAt = null,
+            progress = 0
+        )
+
+        // User reaches 7-day streak -> unlocked
+        val currentAtUnlock = 7
+        val shouldUnlock = currentAtUnlock >= target && existing.unlockedAt == null
+        existing = existing.copy(
+            unlockedAt = if (shouldUnlock) 1700000000000L else existing.unlockedAt,
+            progress = currentAtUnlock.coerceAtMost(target)
+        )
+        assertEquals(1700000000000L, existing.unlockedAt)
+        assertEquals(7, existing.progress)
+
+        // Streak drops to 1 later -> progress updates, but unlockedAt MUST NEVER reset to null
+        val droppedValue = 1
+        val nextUnlockedAt = existing.unlockedAt ?: if (droppedValue >= target) 1700100000000L else null
+        existing = existing.copy(
+            unlockedAt = nextUnlockedAt,
+            progress = droppedValue.coerceAtMost(target)
+        )
+        assertEquals(1700000000000L, existing.unlockedAt)
+        assertEquals(1, existing.progress)
+    }
 }

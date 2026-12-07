@@ -22,6 +22,7 @@ import {
   extractConceptTexts,
   mergeSettings,
   recordReviewAnswer,
+  resolveEffectiveAlgorithm,
 } from './core/reviewEngine.js';
 import {
   buildBatchImportModal,
@@ -52,6 +53,7 @@ const api = new YadinApiClient();
 const db = new YadinLocalDb();
 const syncManager = new YadinSyncManager(api, db);
 let quizAutoAdvanceTimer = null;
+let hasHydratedReviewSetup = false;
 
 function clearQuizTimer() {
   if (quizAutoAdvanceTimer) {
@@ -108,7 +110,7 @@ const state = {
     practiceFilter: 'ALL',
     mode: 'FLASHCARD',
     direction: 'NORMAL',
-    quizLevel: 'NORMAL',
+    quizLevel: 'BEGINNER',
     scope: 'ALL',
     categoryId: 'ALL',
     entryTypeFilter: 'ALL',
@@ -233,11 +235,14 @@ async function hydrateFromLocalDb() {
   applyTheme(state.settings.themeMode, state.settings.themeId);
 
   state.reviewSetup.direction = state.settings.defaultDirection || 'NORMAL';
-  state.reviewSetup.mode = state.settings.defaultMode || 'FLASHCARD';
-  state.reviewSetup.quizLevel = state.settings.defaultQuizLevel || 'NORMAL';
-  state.reviewSetup.reviewType = state.settings.reviewAlgorithm === 'SM2'
-    ? 'SM2'
-    : state.settings.reviewAlgorithm === 'YADIN' ? 'DAILY' : 'FSRS';
+  if (!hasHydratedReviewSetup) {
+    state.reviewSetup.mode = state.settings.defaultMode || 'FLASHCARD';
+    state.reviewSetup.quizLevel = state.settings.defaultQuizLevel || 'BEGINNER';
+    state.reviewSetup.reviewType = state.settings.reviewAlgorithm === 'SM2'
+      ? 'SM2'
+      : state.settings.reviewAlgorithm === 'YADIN' ? 'DAILY' : 'FSRS';
+    hasHydratedReviewSetup = true;
+  }
 
   state.stats = computeDashboardStats({
     concepts: state.allConcepts,
@@ -433,6 +438,9 @@ const actions = {
       showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
       return;
     }
+    if (s.quizFallback) {
+      showToast('گزینه گمراه‌کننده کافی برای آزمون ۴ گزینه‌ای یافت نشد؛ جلسه به‌صورت فلش‌کارت آغاز شد.', 'info');
+    }
     state.activeSession = s;
     state.studyCardRevealed = false;
     state.currentQuizQuestion = null;
@@ -442,6 +450,27 @@ const actions = {
 
   abandonSession: async () => {
     clearQuizTimer();
+    const session = state.activeSession;
+    if (session && state.user?.id && session.status === 'ACTIVE') {
+      const existing = await db.getUserRecord('reviewSessions', state.user.id, session.id);
+      if (existing) {
+        const abandonedRecord = {
+          ...existing,
+          status: 'ABANDONED',
+          endedAt: Date.now(),
+          currentPosition: session.currentPosition ?? existing.currentPosition ?? 0,
+        };
+        await db.putUserRecord('reviewSessions', state.user.id, session.id, abandonedRecord);
+        await db.enqueueSyncOp(state.user.id, {
+          operationId: uuidV4(),
+          entityType: 'review_session',
+          entityId: session.id,
+          operation: 'upsert',
+          baseVersion: existing.version ?? session.version ?? 0,
+          payload: abandonedRecord,
+        });
+      }
+    }
     state.activeSession = null;
     state.studyCardRevealed = false;
     state.currentQuizQuestion = null;
@@ -495,10 +524,10 @@ const actions = {
       const perfectQuizCount = allSessions.filter((x) => {
         if (x.mode !== 'QUIZ' || x.status !== 'COMPLETED') return false;
         if (x.id === session.id) {
-          return total > 0 && correct === total;
+          return total >= 5 && correct === total;
         }
         const sHist = historyBySession.get(x.id) || [];
-        return sHist.length > 0 && sHist.every((h) => Boolean(h.isCorrect));
+        return sHist.length >= 5 && sHist.every((h) => Boolean(h.isCorrect));
       }).length;
 
       const newlyUnlocked = await evaluateAndQueueAchievements({
@@ -533,7 +562,7 @@ const actions = {
     render();
 
     clearQuizTimer();
-    const autoSec = Number(state.settings.quizAutoAdvanceSeconds ?? 1);
+    const autoSec = Number(state.settings.quizAutoAdvanceSeconds ?? 5);
     if (autoSec > 0) {
       quizAutoAdvanceTimer = setTimeout(() => {
         quizAutoAdvanceTimer = null;
@@ -1786,11 +1815,23 @@ const actions = {
         const rec = {
           id: cat.id,
           name: String(cat.name).trim(),
-          scope: 'personal',
+          sortOrder: Number(cat.sortOrder ?? 100),
+          isDefault: Boolean(cat.isDefault),
+          scope: cat.isDefault ? 'global' : 'personal',
           version: Number(cat.version || 1),
         };
         catNameMap.set(rec.id, rec.name);
-        await db.putUserRecord('personalCategories', userId, rec.id, rec);
+        if (!rec.isDefault) {
+          await db.putUserRecord('personalCategories', userId, rec.id, rec);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_category',
+            entityId: rec.id,
+            operation: 'upsert',
+            baseVersion: null,
+            payload: rec,
+          });
+        }
       }
 
       // 2. Personal Concepts
@@ -2160,16 +2201,35 @@ const actions = {
       onSubmit: async (e) => {
         e.preventDefault();
         const name = String(new FormData(e.target).get('name') || '').trim();
-        if (!name) return;
+        if (!name || !state.user?.id) return;
+        const userId = state.user.id;
         try {
-          const res = await api.createMyCategory(name);
-          if (res?.category && state.user?.id) {
-            await db.putUserRecord('personalCategories', state.user.id, res.category.id, { ...res.category, scope: 'personal' });
-            await hydrateFromLocalDb();
-          }
+          const catId = uuidV4();
+          const rec = {
+            id: catId,
+            name,
+            sortOrder: 100,
+            isDefault: false,
+            scope: 'personal',
+            version: 1,
+          };
+          await db.putUserRecord('personalCategories', userId, catId, rec);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_category',
+            entityId: catId,
+            operation: 'upsert',
+            baseVersion: 0,
+            payload: rec,
+          });
+          await hydrateFromLocalDb();
           closeModal();
           showToast('دسته‌بندی شخصی ایجاد شد.', 'success');
           render();
+          syncManager.pushPendingOperations(userId)
+            .then(() => hydrateFromLocalDb())
+            .then(() => render())
+            .catch(() => {});
         } catch (err) {
           showToast(err instanceof ApiError ? err.message : 'خطا در ایجاد دسته‌بندی', 'error');
         }
@@ -2522,6 +2582,7 @@ function resetSessionState() {
   state.adminDrafts = [];
   state.adminDraftsMap = new Map();
   state.adminDraftMeta = null;
+  hasHydratedReviewSetup = false;
   state.route = 'home';
 }
 
@@ -2543,7 +2604,7 @@ window.addEventListener('keydown', (e) => {
       state.studyCardRevealed = true;
       render();
     } else if (state.studyCardRevealed) {
-      const algo = (state.settings.reviewAlgorithm || 'FSRS').toUpperCase();
+      const algo = resolveEffectiveAlgorithm(session, state.settings);
       if (e.key === '1') actions.submitStudyAnswer('AGAIN');
       else if (e.key === '2') actions.submitStudyAnswer(algo === 'YADIN' ? 'GOOD' : 'HARD');
       else if (e.key === '3' && algo !== 'YADIN') actions.submitStudyAnswer('GOOD');
@@ -2746,6 +2807,28 @@ async function boot() {
         state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
       }
       await hydrateFromLocalDb();
+      if (state.user?.id) {
+        const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
+        for (const sess of cachedSessions) {
+          if (sess && sess.status === 'ACTIVE') {
+            const abandoned = {
+              ...sess,
+              status: 'ABANDONED',
+              endedAt: sess.endedAt || Date.now(),
+              version: sess.version ?? 0,
+            };
+            await db.putUserRecord('reviewSessions', state.user.id, sess.id, abandoned);
+            await db.enqueueSyncOp(state.user.id, {
+              operationId: uuidV4(),
+              entityType: 'review_session',
+              entityId: sess.id,
+              operation: 'upsert',
+              baseVersion: sess.version ?? 0,
+              payload: abandoned,
+            });
+          }
+        }
+      }
       render();
       actions.syncNow();
       if (state.user?.role === 'admin') actions.loadAdminDrafts(false);

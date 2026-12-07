@@ -138,6 +138,24 @@ class SyncOutboxRecorder(
         )
     }
 
+    suspend fun recordPersonalCategoryUpsert(id: String, name: String, sortOrder: Int = 100) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY,
+            entityId = id,
+            operation = "upsert",
+            payload = SyncPayloadBuilder.personalCategoryPayload(id = id, name = name, sortOrder = sortOrder)
+        )
+    }
+
+    suspend fun recordPersonalCategoryDelete(categoryId: String) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY,
+            entityId = categoryId,
+            operation = "delete",
+            payload = mapOf("id" to categoryId)
+        )
+    }
+
     private suspend fun enqueueCoalesced(
         entityType: String,
         entityId: String,

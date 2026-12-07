@@ -250,6 +250,25 @@ class ReviewRepository(
         )
     }
 
+    suspend fun updateSessionMode(sessionId: String, mode: ReviewMode): ReviewSession? = runInTransaction {
+        val current = reviewSessionDao.getSessionById(sessionId) ?: return@runInTransaction null
+        val updated = current.copy(mode = mode)
+        reviewSessionDao.updateSession(updated)
+        syncOutboxRecorder?.recordReviewSession(updated)
+        ReviewSession(
+            id = updated.id,
+            startedAt = updated.startedAt,
+            endedAt = updated.endedAt,
+            reviewType = updated.reviewType,
+            mode = updated.mode,
+            direction = updated.direction,
+            quizLevel = updated.quizLevel,
+            status = updated.status,
+            currentPosition = updated.currentPosition,
+            totalItems = updated.totalItems
+        )
+    }
+
     private suspend fun selectReversePrioritizedConceptIds(
         filters: ReviewFilters,
         today: String,
@@ -342,7 +361,19 @@ class ReviewRepository(
     }
 
     suspend fun abandonOrphanActiveSessions() {
-        reviewSessionDao.abandonAllActiveSessions(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val activeSessions = reviewSessionDao.getActiveSessions()
+        if (activeSessions.isEmpty()) return
+        val abandoned = activeSessions.map { session ->
+            session.copy(
+                status = SessionStatus.ABANDONED,
+                endedAt = session.endedAt ?: now
+            )
+        }
+        reviewSessionDao.updateSessions(abandoned)
+        if (syncOutboxRecorder != null) {
+            abandoned.forEach { syncOutboxRecorder.recordReviewSession(it) }
+        }
     }
 
     data class InterleaveCandidate(
@@ -1224,7 +1255,8 @@ class ReviewRepository(
                 current = diffResult.newDifficulty,
                 consecutiveCorrect = diffResult.consecutiveCorrect,
                 consecutiveWrong = diffResult.consecutiveWrong,
-                hasReachedVeryHard = diffResult.hasReachedVeryHard
+                hasReachedVeryHard = diffResult.hasReachedVeryHard,
+                updatedAt = now
             )
             learningDao.insertDifficultyState(updatedDiff)
             syncOutboxRecorder?.recordDifficultyState(updatedDiff)
@@ -1320,11 +1352,6 @@ class ReviewRepository(
                 if (currentValue >= target) {
                     if (existing?.unlockedAt == null) {
                         achievementDao.unlock(ach.name)
-                        changed = true
-                    }
-                } else {
-                    if (existing == null || existing.unlockedAt != null) {
-                        achievementDao.relock(ach.name)
                         changed = true
                     }
                 }

@@ -17,6 +17,7 @@ import com.manidigit.yadin.data.remote.SimpleJson
  */
 object SyncPayloadBuilder {
 
+    const val ENTITY_PERSONAL_CATEGORY = "personal_category"
     const val ENTITY_PERSONAL_CONCEPT = "personal_concept"
     const val ENTITY_USER_SETTING = "user_setting"
     const val ENTITY_REVIEW_SESSION = "review_session"
@@ -42,6 +43,7 @@ object SyncPayloadBuilder {
      * مثلاً `personal_concept` و `review_session` حتماً پیش از `review_history` و `learning_state` ارسال می‌شوند.
      */
     fun entityPushPriority(entityType: String): Int = when (entityType) {
+        ENTITY_PERSONAL_CATEGORY -> 0
         ENTITY_PERSONAL_CONCEPT -> 1
         ENTITY_USER_SETTING -> 2
         ENTITY_REVIEW_SESSION -> 3
@@ -104,7 +106,7 @@ object SyncPayloadBuilder {
         "consecutiveCorrect" to entity.consecutiveCorrect,
         "consecutiveWrong" to entity.consecutiveWrong,
         "hasReachedVeryHard" to entity.hasReachedVeryHard,
-        "clientUpdatedAt" to updatedAtMs
+        "clientUpdatedAt" to (entity.updatedAt.takeIf { it > 0L } ?: updatedAtMs)
     )
 
     fun reviewSessionPayload(entity: ReviewSessionEntity): Map<String, Any?> = linkedMapOf(
@@ -212,4 +214,15 @@ object SyncPayloadBuilder {
             "clientUpdatedAt" to concept.updatedAt
         )
     }
+
+    fun personalCategoryPayload(
+        id: String,
+        name: String,
+        sortOrder: Int = 100
+    ): Map<String, Any?> = linkedMapOf(
+        "id" to id,
+        "name" to name,
+        "sortOrder" to sortOrder,
+        "isDefault" to false
+    )
 }

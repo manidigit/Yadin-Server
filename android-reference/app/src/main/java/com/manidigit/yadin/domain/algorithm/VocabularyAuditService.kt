@@ -39,7 +39,8 @@ class VocabularyAuditService(
     private val database: YadinDatabase,
     private val conceptDao: ConceptDao,
     private val learningDao: LearningDao,
-    private val reviewSessionDao: ReviewSessionDao
+    private val reviewSessionDao: ReviewSessionDao,
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
 
     data class CleanedWordResult(
@@ -1273,9 +1274,19 @@ class VocabularyAuditService(
                 }
                 if (learningStatesToUpdate.isNotEmpty()) {
                     learningStatesToUpdate.chunked(500).forEach { learningDao.insertLearningStates(it) }
+                    if (syncOutboxRecorder != null) {
+                        for (ls in learningStatesToUpdate) {
+                            syncOutboxRecorder.recordLearningState(ls)
+                        }
+                    }
                 }
                 if (difficultyStatesToUpdate.isNotEmpty()) {
                     difficultyStatesToUpdate.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
+                    if (syncOutboxRecorder != null) {
+                        for (ds in difficultyStatesToUpdate) {
+                            syncOutboxRecorder.recordDifficultyState(ds)
+                        }
+                    }
                 }
                 if (conceptsToDeletePerm.isNotEmpty()) {
                     val toDelete = conceptsToDeletePerm.distinct()

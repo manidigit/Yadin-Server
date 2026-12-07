@@ -939,6 +939,358 @@ test('VocabularyDifficultyAudit: monotonic no-downgrade invariant, curated map, 
   assert.equal(audit.countsByTransition['EASY->HARD'], 1);
 });
 
+// =============================================================================
+// 15. Review Queue Scheduling & Same-Day Lock Regression
+// =============================================================================
+test('buildReviewSession & computeDashboardStats exclude future-scheduled (50-60d) and reviewed-today cards', async () => {
+  const { buildReviewSession, computeDashboardStats } = await import('../web/js/core/reviewEngine.js');
+  const { addDays, todayDayString } = await import('../web/js/domain/clock.js');
+  const today = todayDayString();
+  const future55 = addDays(today, 55);
+  const future10 = addDays(today, 10);
+  const yesterday = addDays(today, -1);
 
+  const mkConcept = (id, es) => ({
+    id,
+    scope: 'global',
+    active: true,
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: es, translationIndex: 0 },
+      { languageCode: 'fa', text: `معنی ${es}`, translationIndex: 0 },
+    ],
+  });
 
+  const cFutureLearned = mkConcept('c-future-learned', 'futuro');
+  const cFutureMonthly = mkConcept('c-future-monthly', 'mensual');
+  const cReviewedToday = mkConcept('c-today', 'hoy');
+  const cDueNow = mkConcept('c-due', 'ahora');
+  const cFresh = mkConcept('c-fresh', 'nuevo');
+  const concepts = [cFutureLearned, cFutureMonthly, cReviewedToday, cDueNow, cFresh];
+
+  const learningMap = new Map([
+    ['c-future-learned:NORMAL', { conceptId: 'c-future-learned', direction: 'NORMAL', stage: 'LEARNED', nextReviewDay: future55, lastReviewedDay: yesterday, fsrsReps: 4, sm2Repetitions: 0 }],
+    ['c-future-monthly:NORMAL', { conceptId: 'c-future-monthly', direction: 'NORMAL', stage: 'MONTHLY', nextReviewDay: future10, lastReviewedDay: yesterday, fsrsReps: 2, sm2Repetitions: 0 }],
+    ['c-today:NORMAL', { conceptId: 'c-today', direction: 'NORMAL', stage: 'DAILY', nextReviewDay: today, lastReviewedDay: today, fsrsReps: 1, sm2Repetitions: 0 }],
+    ['c-due:NORMAL', { conceptId: 'c-due', direction: 'NORMAL', stage: 'WEEKLY', nextReviewDay: today, lastReviewedDay: yesterday, fsrsReps: 2, sm2Repetitions: 0 }],
+  ]);
+  const difficultyMap = new Map();
+
+  const stats = computeDashboardStats({ concepts, categories: [], learningMap, difficultyMap, historyRows: [], settings: {} });
+  assert.equal(stats.dueCounts.NORMAL, 1);
+  assert.equal(stats.stageDueCounts.NORMAL.LEARNED, 0);
+  assert.equal(stats.stageDueCounts.NORMAL.MONTHLY, 0);
+  assert.equal(stats.stageDueCounts.NORMAL.WEEKLY, 1);
+
+  for (const reviewType of ['FSRS', 'SM2', 'LEARNED', 'MONTHLY', 'RANDOM']) {
+    const sess = buildReviewSession({ concepts, learningMap, difficultyMap, reviewType, practiceFilter: 'ALL', direction: 'NORMAL', limit: 20 });
+    const ids = sess.items.map((it) => it.conceptId);
+    assert.equal(ids.includes('c-future-learned'), false, `${reviewType} must not include 55-day future LEARNED card`);
+    assert.equal(ids.includes('c-future-monthly'), false, `${reviewType} must not include 10-day future MONTHLY card`);
+    assert.equal(ids.includes('c-today'), false, `${reviewType} must not include card reviewed today`);
+  }
+
+  const fsrsPracticed = buildReviewSession({ concepts, learningMap, difficultyMap, reviewType: 'FSRS', practiceFilter: 'PRACTICED', direction: 'NORMAL', limit: 20 });
+  assert.deepEqual(fsrsPracticed.items.map((i) => i.conceptId), ['c-due']);
+});
+
+// =============================================================================
+// 16. Sync Conflict Protection Against Stale / Unpracticed Overwrites
+// =============================================================================
+test('YadinSyncManager._applyPulledChange protects newer practiced state and recovers missing nextReviewDay', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+  const stores = new Map();
+  const getStoreMap = (storeName, userId) => {
+    const k = `${storeName}:${userId}`;
+    if (!stores.has(k)) stores.set(k, new Map());
+    return stores.get(k);
+  };
+  const mockDb = {
+    getUserRecord: async (s, u, k) => getStoreMap(s, u).get(k) || null,
+    putUserRecord: async (s, u, k, d) => { getStoreMap(s, u).set(k, d); },
+    deleteUserRecord: async (s, u, k) => { getStoreMap(s, u).delete(k); },
+  };
+  const mgr = new YadinSyncManager({}, mockDb);
+  const uid = 'u-sync';
+
+  await mockDb.putUserRecord('learningStates', uid, 'c1:NORMAL', {
+    id: 'ls-1',
+    conceptId: 'c1',
+    direction: 'NORMAL',
+    stage: 'LEARNED',
+    nextReviewDay: '2026-12-30',
+    lastReviewedDay: '2026-11-01',
+    fsrsReps: 5,
+    clientUpdatedAt: 2000,
+    version: 3,
+  });
+
+  // Older clientUpdatedAt from server must NOT overwrite newer 60-day schedule
+  await mgr._applyPulledChange(uid, {
+    entityType: 'learning_state',
+    entityId: 'ls-1',
+    operation: 'upsert',
+    version: 4,
+    payload: {
+      conceptId: 'c1',
+      direction: 'NORMAL',
+      stage: 'DAILY',
+      nextReviewDay: '2026-11-02',
+      lastReviewedDay: '2026-11-01',
+      fsrsReps: 1,
+      clientUpdatedAt: 1000,
+    },
+  });
+  let saved = await mockDb.getUserRecord('learningStates', uid, 'c1:NORMAL');
+  assert.equal(saved.stage, 'LEARNED');
+  assert.equal(saved.nextReviewDay, '2026-12-30');
+
+  // Newer practiced update missing nextReviewDay on WEEKLY must recover non-null nextReviewDay
+  await mgr._applyPulledChange(uid, {
+    entityType: 'learning_state',
+    entityId: 'ls-2',
+    operation: 'upsert',
+    version: 1,
+    payload: {
+      conceptId: 'c2',
+      direction: 'NORMAL',
+      stage: 'WEEKLY',
+      nextReviewDay: null,
+      lastReviewedDay: '2026-11-10',
+      sm2Repetitions: 1,
+      sm2IntervalDays: 7,
+      clientUpdatedAt: 3000,
+    },
+  });
+  saved = await mockDb.getUserRecord('learningStates', uid, 'c2:NORMAL');
+  assert.equal(saved.nextReviewDay, '2026-11-17');
+});
+
+// =============================================================================
+// 17. Parity, Algorithm Resolution, D44 Quiz Fallback, Stats & Monotonic Achievements
+// =============================================================================
+test('DEFAULT_SETTINGS matches Android SettingsRepository defaults', async () => {
+  const { DEFAULT_SETTINGS, mergeSettings } = await import('../web/js/core/reviewEngine.js');
+  assert.equal(DEFAULT_SETTINGS.isDark, true);
+  assert.equal(DEFAULT_SETTINGS.themeMode, 'DARK');
+  assert.equal(DEFAULT_SETTINGS.themeId, 'gemini');
+  assert.equal(DEFAULT_SETTINGS.uiLanguage, 'fa');
+  assert.equal(DEFAULT_SETTINGS.defaultDirection, 'NORMAL');
+  assert.equal(DEFAULT_SETTINGS.defaultMode, 'FLASHCARD');
+  assert.equal(DEFAULT_SETTINGS.defaultQuizLevel, 'BEGINNER');
+  assert.equal(DEFAULT_SETTINGS.difficultyThreshold, 2);
+  assert.equal(DEFAULT_SETTINGS.quizAutoAdvanceSeconds, 5);
+  assert.equal(DEFAULT_SETTINGS.ttsEnabled, true);
+  assert.equal(DEFAULT_SETTINGS.ttsAutoPlay, true);
+  assert.equal(DEFAULT_SETTINGS.reviewAlgorithm, 'FSRS');
+  assert.equal(DEFAULT_SETTINGS.desiredRetention, 0.90);
+
+  const emptyMerged = mergeSettings([]);
+  assert.equal(emptyMerged.themeMode, 'DARK');
+  assert.equal(emptyMerged.difficultyThreshold, 2);
+  assert.equal(emptyMerged.quizAutoAdvanceSeconds, 5);
+  assert.equal(emptyMerged.defaultQuizLevel, 'BEGINNER');
+});
+
+test('resolveEffectiveAlgorithm & recordReviewAnswer respect Leitner stage vs FSRS/SM2 session type', async () => {
+  const { resolveEffectiveAlgorithm, recordReviewAnswer } = await import('../web/js/core/reviewEngine.js');
+  const settings = { reviewAlgorithm: 'FSRS', desiredRetention: 0.90, difficultyThreshold: 2 };
+
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'DAILY' }, settings), 'YADIN');
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'WEEKLY' }, settings), 'YADIN');
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'MONTHLY' }, settings), 'YADIN');
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'LEARNED' }, settings), 'YADIN');
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'SM2' }, settings), 'SM2');
+  assert.equal(resolveEffectiveAlgorithm({ reviewType: 'FSRS' }, settings), 'FSRS');
+
+  const records = new Map();
+  const outbox = [];
+  const mockDb = {
+    putUserRecord: async (s, u, k, d) => { records.set(`${s}:${k}`, d); },
+    enqueueSyncOp: async (_u, op) => { outbox.push(op); },
+  };
+  const concept = {
+    id: 'c-leitner',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: 'casa', translationIndex: 0 },
+      { languageCode: 'fa', text: 'خانه', translationIndex: 0 },
+    ],
+  };
+  const session = {
+    id: 's-leitner',
+    startedAt: 1000,
+    endedAt: null,
+    reviewType: 'DAILY',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    quizLevel: null,
+    status: 'ACTIVE',
+    currentPosition: 0,
+    totalItems: 1,
+    version: 0,
+  };
+  const sessionItem = { id: 'si-1', position: 0, version: 0 };
+  const res = await recordReviewAnswer({
+    db: mockDb,
+    userId: 'u1',
+    session,
+    sessionItem,
+    concept,
+    rating: 'GOOD',
+    existingLearning: null,
+    existingDifficulty: null,
+    settings,
+  });
+
+  // Leitner DAILY + GOOD promotes deterministically to WEEKLY with +1 day, without initializing FSRS/SM2 state
+  assert.equal(res.updatedLearning.stage, 'WEEKLY');
+  assert.equal(res.updatedLearning.fsrsReps, 0);
+  assert.equal(res.updatedLearning.sm2Repetitions, 0);
+  assert.equal(outbox.length, 5);
+});
+
+test('buildQuizQuestion enforces D44 strict 4-option count and buildReviewSession falls back to FLASHCARD', async () => {
+  const { buildQuizQuestion, buildReviewSession } = await import('../web/js/core/reviewEngine.js');
+  const mk = (id, es, fa) => ({
+    id,
+    scope: 'global',
+    active: true,
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: es, translationIndex: 0 },
+      { languageCode: 'fa', text: fa, translationIndex: 0 },
+    ],
+  });
+
+  // Only 3 distinct concepts -> < 3 distractors available for each target
+  const smallPool = [
+    mk('c1', 'uno', 'یک'),
+    mk('c2', 'dos', 'دو'),
+    mk('c3', 'tres', 'سه'),
+  ];
+  assert.equal(buildQuizQuestion(smallPool[0], smallPool, 'NORMAL', 'BEGINNER'), null);
+
+  const fallbackSession = buildReviewSession({
+    concepts: smallPool,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'QUIZ',
+    direction: 'NORMAL',
+    quizLevel: 'BEGINNER',
+    limit: 10,
+  });
+  assert.equal(fallbackSession.mode, 'FLASHCARD');
+  assert.equal(fallbackSession.quizFallback, true);
+  assert.equal(fallbackSession.totalItems, 3);
+
+  // Larger pool builds valid 4-option quiz and tracks distractor usage counts
+  const fullPool = [
+    ...smallPool,
+    mk('c4', 'cuatro', 'چهار'),
+    mk('c5', 'cinco', 'پنج'),
+    mk('c6', 'seis', 'شش'),
+  ];
+  const usedCounts = new Map();
+  const q1 = buildQuizQuestion(fullPool[0], fullPool, 'NORMAL', 'BEGINNER', usedCounts);
+  assert.ok(q1);
+  assert.equal(q1.options.length, 4);
+  assert.equal(q1.options[q1.correctIndex], 'یک');
+  assert.equal(usedCounts.size, 3);
+});
+
+test('computeDashboardStats scopes difficultyCounts, forecast & categories by direction and counts masteredHard strictly', async () => {
+  const { computeDashboardStats } = await import('../web/js/core/reviewEngine.js');
+  const { addDays, todayDayString } = await import('../web/js/domain/clock.js');
+  const today = todayDayString();
+  const tomorrow = addDays(today, 1);
+
+  const concepts = [
+    {
+      id: 'c1',
+      active: true,
+      defaultDifficulty: 'EASY',
+      categoryId: 'cat-1',
+      categoryIds: ['cat-1'],
+      contents: [{ languageCode: 'es', text: 'uno' }, { languageCode: 'fa', text: 'یک' }],
+    },
+    {
+      id: 'c2',
+      active: true,
+      defaultDifficulty: 'EASY',
+      categoryId: 'cat-1',
+      categoryIds: ['cat-1'],
+      contents: [{ languageCode: 'es', text: 'dos' }, { languageCode: 'fa', text: 'دو' }],
+    },
+  ];
+  const categories = [{ id: 'cat-1', name: 'اعداد' }];
+  const learningMap = new Map([
+    ['c1:NORMAL', { conceptId: 'c1', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: today, nextReviewDay: tomorrow }],
+    ['c2:REVERSE', { conceptId: 'c2', direction: 'REVERSE', stage: 'LEARNED', lastReviewedDay: today, nextReviewDay: tomorrow }],
+  ]);
+  const difficultyMap = new Map([
+    // c1 NORMAL reached VERY_HARD and recovered to MEDIUM -> counts toward masteredHardCount
+    ['c1:NORMAL', { conceptId: 'c1', direction: 'NORMAL', currentDifficulty: 'MEDIUM', hasReachedVeryHard: true }],
+    // c2 NORMAL reached VERY_HARD but is currently HARD -> must NOT count toward masteredHardCount
+    ['c2:NORMAL', { conceptId: 'c2', direction: 'NORMAL', currentDifficulty: 'HARD', hasReachedVeryHard: true }],
+    // c1 REVERSE is VERY_HARD -> must only count when activeDir === REVERSE
+    ['c1:REVERSE', { conceptId: 'c1', direction: 'REVERSE', currentDifficulty: 'VERY_HARD', hasReachedVeryHard: true }],
+  ]);
+
+  const statsNormal = computeDashboardStats({
+    concepts,
+    categories,
+    learningMap,
+    difficultyMap,
+    historyRows: [],
+    settings: { defaultDirection: 'NORMAL' },
+  });
+  assert.equal(statsNormal.masteredHardCount, 1);
+  assert.equal(statsNormal.difficultyCounts.MEDIUM, 1);
+  assert.equal(statsNormal.difficultyCounts.HARD, 1);
+  assert.equal(statsNormal.difficultyCounts.VERY_HARD, 0);
+  assert.equal(statsNormal.upcomingForecast[0].dueCount, 1);
+  assert.equal(statsNormal.categoryMastery[0].practiced, 1);
+
+  const statsReverse = computeDashboardStats({
+    concepts,
+    categories,
+    learningMap,
+    difficultyMap,
+    historyRows: [],
+    settings: { defaultDirection: 'REVERSE' },
+  });
+  assert.equal(statsReverse.difficultyCounts.VERY_HARD, 1);
+  assert.equal(statsReverse.difficultyCounts.EASY, 1);
+});
+
+test('evaluateAndQueueAchievements never revokes previously unlocked achievements when metrics drop', async () => {
+  const { evaluateAndQueueAchievements } = await import('../web/js/core/reviewEngine.js');
+  const saved = new Map();
+  const outbox = [];
+  const mockDb = {
+    putUserRecord: async (s, u, k, d) => { saved.set(`${s}:${k}`, d); },
+    enqueueSyncOp: async (_u, op) => { outbox.push(op); },
+  };
+  const streakAch = ACHIEVEMENT_CATALOG.find((a) => a.category === 'STREAK');
+  assert.ok(streakAch);
+
+  const existingAchievements = [
+    { achievementId: streakAch.id, progress: streakAch.threshold, unlockedAt: 1700000000000, version: 2 },
+  ];
+
+  // Current streak dropped to 0 -> unlocked achievement and progress must remain intact
+  const newlyUnlocked = await evaluateAndQueueAchievements({
+    db: mockDb,
+    userId: 'u1',
+    stats: { practicedCount: 0, streakDays: 0, learnedTotalCount: 0, masteredHardCount: 0 },
+    perfectQuizCount: 0,
+    existingAchievements,
+  });
+  assert.equal(newlyUnlocked.length, 0);
+  assert.equal(outbox.some((op) => op.entityId === streakAch.id), false);
+});
 

@@ -82,6 +82,7 @@ interface SyncDao {
         """
         SELECT * FROM sync_outbox
         ORDER BY CASE entityType
+            WHEN 'personal_category' THEN 0
             WHEN 'personal_concept' THEN 1
             WHEN 'user_setting' THEN 2
             WHEN 'review_session' THEN 3

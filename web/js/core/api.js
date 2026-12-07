@@ -298,6 +298,8 @@ export class YadinApiClient {
   deletePersonalConcept(publicId) { return this.request('DELETE', `/me/vocabulary/${encodeURIComponent(publicId)}`); }
   listMyCategories() { return this.request('GET', '/me/categories'); }
   createMyCategory(name, sortOrder = 100) { return this.request('POST', '/me/categories', { body: { name, sortOrder } }); }
+  updateMyCategory(publicId, payload) { return this.request('PATCH', `/me/categories/${encodeURIComponent(publicId)}`, { body: payload }); }
+  deleteMyCategory(publicId) { return this.request('DELETE', `/me/categories/${encodeURIComponent(publicId)}`); }
 
   // ---- Settings ----
   getSettings() { return this.request('GET', '/me/settings'); }

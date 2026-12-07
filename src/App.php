@@ -222,6 +222,8 @@ final class App
         $router->delete('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->delete($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
         $router->get('/api/v1/me/categories', static fn(Request $r): Response => $getContainer()['personalVocabController']->listCategories($r), [$authMw]);
         $router->post('/api/v1/me/categories', static fn(Request $r): Response => $getContainer()['personalVocabController']->createCategory($r), [$authMw, $rateLimitMw('personal_cat_write', 60, 60, 120)]);
+        $router->patch('/api/v1/me/categories/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->updateCategory($r), [$authMw, $rateLimitMw('personal_cat_write', 60, 60, 120)]);
+        $router->delete('/api/v1/me/categories/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->deleteCategory($r), [$authMw, $rateLimitMw('personal_cat_write', 60, 60, 120)]);
 
         // -----------------------------------------------------------------
         // Per-user account settings

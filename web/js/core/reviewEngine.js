@@ -27,19 +27,19 @@ export const DEFAULT_SETTINGS = {
   appLanguageDirection: 'NORMAL',
   defaultMode: 'FLASHCARD',
   defaultReviewMode: 'FLASHCARD',
-  defaultQuizLevel: 'NORMAL',
-  difficultyThreshold: 3,
+  defaultQuizLevel: 'BEGINNER',
+  difficultyThreshold: 2,
   // Appearance & UI settings (Android parity)
   themeId: 'gemini',
-  isDark: false,
-  themeMode: 'SYSTEM',
+  isDark: true,
+  themeMode: 'DARK',
   uiLanguage: 'fa',
   // Audio & Review UX settings (Android parity)
   showCategoryInReview: false,
   ttsEnabled: true,
-  ttsAutoPlay: false,
+  ttsAutoPlay: true,
   ttsSpeechRate: 1.0,
-  quizAutoAdvanceSeconds: 1,
+  quizAutoAdvanceSeconds: 5,
 };
 
 function parseBoolSetting(val, fallback) {
@@ -121,7 +121,7 @@ export function mergeSettings(dbRows) {
   merged.defaultReviewMode = merged.defaultMode;
 
   const ret = Number(raw.fsrsDesiredRetention ?? raw.desiredRetention ?? DEFAULT_SETTINGS.desiredRetention);
-  const validRet = Number.isFinite(ret) && ret >= 0.7 && ret <= 0.99 ? ret : 0.90;
+  const validRet = Number.isFinite(ret) && ret >= 0.75 && ret <= 0.97 ? ret : DEFAULT_SETTINGS.desiredRetention;
   merged.desiredRetention = validRet;
   merged.fsrsDesiredRetention = validRet;
 
@@ -129,17 +129,17 @@ export function mergeSettings(dbRows) {
   merged.reviewAlgorithm = ['FSRS', 'SM2', 'YADIN'].includes(algo) ? algo : 'FSRS';
 
   const qLevel = String(raw.defaultQuizLevel || DEFAULT_SETTINGS.defaultQuizLevel).toUpperCase();
-  merged.defaultQuizLevel = ['BEGINNER', 'NORMAL', 'PROFESSIONAL'].includes(qLevel) ? qLevel : 'NORMAL';
+  merged.defaultQuizLevel = ['BEGINNER', 'NORMAL', 'PROFESSIONAL'].includes(qLevel) ? qLevel : DEFAULT_SETTINGS.defaultQuizLevel;
 
   const threshold = Number(raw.difficultyThreshold ?? DEFAULT_SETTINGS.difficultyThreshold);
-  merged.difficultyThreshold = Number.isFinite(threshold) ? Math.max(1, Math.min(10, Math.round(threshold))) : 3;
+  merged.difficultyThreshold = Number.isFinite(threshold) ? Math.max(1, Math.min(5, Math.round(threshold))) : DEFAULT_SETTINGS.difficultyThreshold;
 
   const goal = Number(raw.dailyGoal ?? DEFAULT_SETTINGS.dailyGoal);
-  merged.dailyGoal = Number.isFinite(goal) ? Math.max(5, Math.min(500, Math.round(goal))) : 20;
+  merged.dailyGoal = Number.isFinite(goal) ? Math.max(5, Math.min(500, Math.round(goal))) : DEFAULT_SETTINGS.dailyGoal;
 
   merged.themeId = String(raw.themeId || DEFAULT_SETTINGS.themeId).toLowerCase();
   if (raw.isDark !== undefined) {
-    merged.isDark = parseBoolSetting(raw.isDark, false);
+    merged.isDark = parseBoolSetting(raw.isDark, DEFAULT_SETTINGS.isDark);
     merged.themeMode = merged.isDark ? 'DARK' : 'LIGHT';
   } else if (raw.themeMode) {
     const tm = String(raw.themeMode).toUpperCase();
@@ -152,10 +152,10 @@ export function mergeSettings(dbRows) {
   merged.ttsAutoPlay = parseBoolSetting(raw.ttsAutoPlay, DEFAULT_SETTINGS.ttsAutoPlay);
 
   const rate = Number(raw.ttsSpeechRate ?? DEFAULT_SETTINGS.ttsSpeechRate);
-  merged.ttsSpeechRate = Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0 ? rate : 1.0;
+  merged.ttsSpeechRate = Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0 ? rate : DEFAULT_SETTINGS.ttsSpeechRate;
 
   const autoAdv = Number(raw.quizAutoAdvanceSeconds ?? DEFAULT_SETTINGS.quizAutoAdvanceSeconds);
-  merged.quizAutoAdvanceSeconds = Number.isFinite(autoAdv) && autoAdv >= 0 && autoAdv <= 15 ? Math.round(autoAdv) : 1;
+  merged.quizAutoAdvanceSeconds = Number.isFinite(autoAdv) && autoAdv >= 0 && autoAdv <= 10 ? Math.round(autoAdv) : DEFAULT_SETTINGS.quizAutoAdvanceSeconds;
 
   return merged;
 }
@@ -166,8 +166,26 @@ function formatLocalDayOffset(offsetDays) {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
 
+export function resolveEffectiveAlgorithm(sessionOrReviewType, settings) {
+  const rt = String(
+    typeof sessionOrReviewType === 'string'
+      ? sessionOrReviewType
+      : (sessionOrReviewType?.reviewType || '')
+  ).toUpperCase();
+  if (rt === 'FSRS') return 'FSRS';
+  if (rt === 'SM2') return 'SM2';
+  if (rt === 'YADIN' || rt === 'LEITNER' || ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED', 'RANDOM'].includes(rt)) {
+    return 'YADIN';
+  }
+  const fallback = String(settings?.reviewAlgorithm || 'FSRS').toUpperCase();
+  return ['FSRS', 'SM2', 'YADIN'].includes(fallback) ? fallback : 'FSRS';
+}
+
 export function computeDashboardStats({ concepts, categories = [], learningMap, difficultyMap, historyRows, settings }) {
   const today = todayDayString();
+  const activeDir = String(settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
+    ? 'REVERSE'
+    : 'NORMAL';
   const dueCounts = { NORMAL: 0, REVERSE: 0 };
   const stageCounts = {
     NORMAL: { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 },
@@ -184,19 +202,20 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
   const difficultyCounts = { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
 
   const practicedConcepts = new Set();
+  const learnedGlobalConcepts = new Set();
+  const masteredHardConcepts = new Set();
   let learnedNormalCount = 0;
-  let masteredHardCount = 0;
 
   // Fallback daily counts derived from practiced learningStates in case historyRows hasn't synced yet
   const learningDayFallbackCounts = new Map();
-  // Upcoming 7-day forecast map (today+1 .. today+7)
+  // Upcoming 7-day forecast map (today+1 .. today+7) scoped to activeDir
   const forecastMap = new Map();
   for (let i = 1; i <= 7; i++) {
     const fDay = formatLocalDayOffset(i);
     forecastMap.set(fDay, { day: fDay, dueCount: 0 });
   }
 
-  // Per-category mastery counters
+  // Per-category mastery counters scoped to activeDir
   const catStatsMap = new Map();
   for (const cat of categories || []) {
     if (cat && cat.id) {
@@ -211,8 +230,8 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
       ? concept.categoryIds
       : (concept.categoryId ? [concept.categoryId] : []);
 
-    let isConceptPracticed = false;
-    let isConceptLearned = false;
+    let isConceptPracticedActive = false;
+    let isConceptLearnedActive = false;
 
     for (const dir of ['NORMAL', 'REVERSE']) {
       practiceCounts[dir].ALL++;
@@ -231,19 +250,31 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
 
       if (isPracticed) {
         practicedConcepts.add(concept.id);
-        isConceptPracticed = true;
+        if (dir === activeDir) isConceptPracticedActive = true;
         practiceCounts[dir].PRACTICED++;
         if (stage === 'LEARNED') {
-          isConceptLearned = true;
+          learnedGlobalConcepts.add(concept.id);
+          if (dir === activeDir) isConceptLearnedActive = true;
           if (dir === 'NORMAL') learnedNormalCount++;
         }
-        const cardIsDue = isDue(ls.nextReviewDay, today);
+        const reviewedToday = ls.lastReviewedDay === today;
+        const cardIsDue = !reviewedToday && (
+          (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
+          (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+        );
+        const stageBoxAvailable = !reviewedToday && (
+          stage === 'LEARNED'
+            ? ((!ls.nextReviewDay && !(ls.sm2Repetitions > 0) && !(ls.fsrsReps > 0)) || isDue(ls.nextReviewDay, today))
+            : (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))
+        );
         if (cardIsDue) {
           dueCounts[dir]++;
           practiceCounts[dir].PRACTICED_DUE++;
-          stageDueCounts[dir][stage] = (stageDueCounts[dir][stage] || 0) + 1;
-        } else if (ls.nextReviewDay && forecastMap.has(ls.nextReviewDay)) {
+        } else if (dir === activeDir && ls.nextReviewDay && forecastMap.has(ls.nextReviewDay)) {
           forecastMap.get(ls.nextReviewDay).dueCount++;
+        }
+        if (stageBoxAvailable) {
+          stageDueCounts[dir][stage] = (stageDueCounts[dir][stage] || 0) + 1;
         }
         if (ls.lastReviewedDay) {
           const prev = learningDayFallbackCounts.get(ls.lastReviewedDay) || { total: 0, correct: 0 };
@@ -258,24 +289,27 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
         // Unpracticed cards in DAILY stage are also available to start learning in Leitner DAILY box
         stageDueCounts[dir][stage] = (stageDueCounts[dir][stage] || 0) + 1;
       }
+
+      const dsDir = difficultyMap.get(`${concept.id}:${dir}`);
+      const diffDir = dsDir?.currentDifficulty || concept.defaultDifficulty || 'EASY';
+      if (dir === activeDir) {
+        difficultyCounts[diffDir] = (difficultyCounts[diffDir] || 0) + 1;
+      }
+      if (dsDir?.hasReachedVeryHard && (diffDir === 'EASY' || diffDir === 'MEDIUM')) {
+        masteredHardConcepts.add(concept.id);
+      }
     }
 
     for (const cid of catIds) {
       const cEntry = catStatsMap.get(cid);
       if (cEntry) {
         cEntry.total++;
-        if (isConceptPracticed) cEntry.practiced++;
-        if (isConceptLearned) cEntry.learned++;
+        if (isConceptPracticedActive) cEntry.practiced++;
+        if (isConceptLearnedActive) cEntry.learned++;
       }
     }
-
-    const ds = difficultyMap.get(`${concept.id}:NORMAL`);
-    const diff = ds?.currentDifficulty || concept.defaultDifficulty || 'EASY';
-    difficultyCounts[diff] = (difficultyCounts[diff] || 0) + 1;
-    if (ds?.hasReachedVeryHard && diff !== 'VERY_HARD') {
-      masteredHardCount++;
-    }
   }
+  const masteredHardCount = masteredHardConcepts.size;
 
   // Last 30 days map for interactive 7/14/30 day chart
   const last30Map = new Map();
@@ -422,6 +456,7 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
     difficultyCounts,
     practicedCount: practicedConcepts.size,
     learnedNormalCount,
+    learnedTotalCount: learnedGlobalConcepts.size,
     masteredHardCount,
     todayReviews,
     todayCorrect,
@@ -465,7 +500,7 @@ export function buildReviewSession({
   practiceFilter = 'ALL', // 'ALL' | 'PRACTICED' | 'UNPRACTICED'
   mode = 'FLASHCARD',
   direction = 'NORMAL',
-  quizLevel = 'NORMAL',
+  quizLevel = 'BEGINNER',
   scope = 'ALL',
   categoryId = 'ALL',
   entryTypeFilter = 'ALL',
@@ -497,8 +532,9 @@ export function buildReviewSession({
       const effDiff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
       if (!diffSet.has(effDiff)) return false;
     }
+    const ls = learningMap.get(`${c.id}:${direction}`);
+    if (ls?.lastReviewedDay === today) return false;
     if (practiceFilter === 'PRACTICED' || practiceFilter === 'UNPRACTICED') {
-      const ls = learningMap.get(`${c.id}:${direction}`);
       const isPracticed = Boolean(
         ls && (
           ls.lastReviewedDay ||
@@ -516,73 +552,113 @@ export function buildReviewSession({
 
   if (reviewType === 'FSRS' || reviewType === 'SM2') {
     const due = [];
-    const practicedNotDue = [];
     const fresh = [];
     for (const c of pool) {
       const ls = learningMap.get(`${c.id}:${direction}`);
+      const stage = ls?.stage || 'DAILY';
       const isPracticed = Boolean(
         ls && (
           ls.lastReviewedDay ||
-          (ls.stage && ls.stage !== 'DAILY') ||
+          stage !== 'DAILY' ||
           (ls.sm2Repetitions || 0) > 0 ||
           (ls.fsrsReps || 0) > 0
         )
       );
       if (isPracticed) {
-        if (isDue(ls.nextReviewDay, today)) due.push(c);
-        else practicedNotDue.push(c);
+        const dueForAlgo = (
+          (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
+          (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+        );
+        if (dueForAlgo) due.push(c);
       } else {
         fresh.push(c);
       }
     }
     shuffleInPlace(due);
-    shuffleInPlace(practicedNotDue);
     shuffleInPlace(fresh);
     if (practiceFilter === 'PRACTICED') {
-      pool = [...due, ...practicedNotDue];
+      pool = [...due];
     } else if (practiceFilter === 'UNPRACTICED') {
       pool = [...fresh];
     } else {
-      pool = [...due, ...fresh, ...practicedNotDue];
+      pool = [...due, ...fresh];
     }
   } else if (reviewType === 'DAILY' || reviewType === 'WEEKLY' || reviewType === 'MONTHLY' || reviewType === 'LEARNED') {
     const dueMatches = [];
-    const stageMatches = [];
     for (const c of pool) {
       const ls = learningMap.get(`${c.id}:${direction}`);
       const stage = ls?.stage || 'DAILY';
       if (stage !== reviewType) continue;
-      if (ls && isDue(ls.nextReviewDay, today)) dueMatches.push(c);
-      else stageMatches.push(c);
+      if (reviewType === 'LEARNED') {
+        const eligible = (!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today);
+        if (eligible) dueMatches.push(c);
+      } else {
+        const eligible = !ls?.nextReviewDay || isDue(ls.nextReviewDay, today);
+        if (eligible) dueMatches.push(c);
+      }
     }
     shuffleInPlace(dueMatches);
-    shuffleInPlace(stageMatches);
-    pool = [...dueMatches, ...stageMatches];
+    pool = dueMatches;
   } else {
+    pool = pool.filter((c) => {
+      const ls = learningMap.get(`${c.id}:${direction}`);
+      const stage = ls?.stage || 'DAILY';
+      if (stage === 'LEARNED') return false;
+      return !ls?.nextReviewDay || isDue(ls.nextReviewDay, today);
+    });
     shuffleInPlace(pool);
   }
 
-  const selected = pool.slice(0, Math.max(1, Math.min(100, Number(limit) || 20)));
+  const requestedLimit = Math.max(1, Math.min(100, Number(limit) || 20));
   const sessionId = uuidV4();
+  const usedDistractorCounts = new Map();
+
+  let effectiveMode = mode;
+  let effectiveQuizLevel = mode === 'QUIZ' ? (quizLevel || 'BEGINNER') : null;
+  let quizFallback = false;
+  let selectedEntries = [];
+
+  if (mode === 'QUIZ') {
+    const activeConcepts = concepts.filter((c) => c && c.active !== false);
+    for (const candidate of pool) {
+      if (selectedEntries.length >= requestedLimit) break;
+      const q = buildQuizQuestion(candidate, activeConcepts, direction, effectiveQuizLevel, usedDistractorCounts);
+      if (q) {
+        selectedEntries.push({ concept: candidate, quizQuestion: q });
+      }
+    }
+    if (selectedEntries.length === 0 && pool.length > 0) {
+      // D44: strict 4-option fallback — switch to Flashcard mode rather than showing <4 options
+      effectiveMode = 'FLASHCARD';
+      effectiveQuizLevel = null;
+      quizFallback = true;
+      selectedEntries = pool.slice(0, requestedLimit).map((concept) => ({ concept, quizQuestion: null }));
+    }
+  } else {
+    selectedEntries = pool.slice(0, requestedLimit).map((concept) => ({ concept, quizQuestion: null }));
+  }
 
   return {
     id: sessionId,
     startedAt: now(),
     endedAt: null,
     reviewType,
-    mode,
+    mode: effectiveMode,
     direction,
-    quizLevel: mode === 'QUIZ' ? quizLevel : null,
+    quizLevel: effectiveQuizLevel,
+    quizFallback,
+    usedDistractorCounts,
     status: 'ACTIVE',
     currentPosition: 0,
-    totalItems: selected.length,
+    totalItems: selectedEntries.length,
     version: 0,
-    items: selected.map((concept, idx) => ({
+    items: selectedEntries.map(({ concept, quizQuestion }, idx) => ({
       id: uuidV4(),
       sessionId,
       position: idx,
       conceptId: concept.id,
       concept,
+      quizQuestion,
       direction,
       state: 'PENDING',
     })),
@@ -590,65 +666,116 @@ export function buildReviewSession({
   };
 }
 
-/**
- * Generates 4 multiple-choice options using Android's exact QuizDistractorScorer.
- */
-export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'NORMAL') {
-  const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
-  const targetSem = QuizDistractorScorer.precomputeSemantic(answer);
+function getConceptCategorySet(concept) {
+  const s = new Set();
+  if (concept?.categoryId) s.add(concept.categoryId);
+  if (Array.isArray(concept?.categoryIds)) {
+    for (const cid of concept.categoryIds) {
+      if (cid) s.add(cid);
+    }
+  }
+  return s;
+}
 
-  // Sample up to 350 candidates quickly for O(1) latency even on 13,342 concepts
+/**
+ * Generates 4 multiple-choice options using Android's exact QuizDistractorScorer (returns null if < 3 valid distractors per D44).
+ */
+export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'BEGINNER', usedDistractorCounts = null) {
+  const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
+  if (!prompt || !answer) return null;
+
+  const targetSem = QuizDistractorScorer.precomputeSemantic(answer);
+  const targetCatSet = getConceptCategorySet(targetConcept);
+
+  const pickDistractorsFromPool = (candidatesPool) => {
+    const seenCompact = new Set();
+    const scoredCandidates = [];
+    for (const cand of candidatesPool) {
+      if (!cand || cand.id === targetConcept.id || cand.active === false) continue;
+      const { answer: candAnswer } = getPromptAndAnswer(cand, direction);
+      if (!candAnswer) continue;
+      const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
+      if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
+      seenCompact.add(candSem.compact);
+      if (QuizDistractorScorer.arePrecomputedColliding(targetSem, candSem)) {
+        continue;
+      }
+      const candCatSet = getConceptCategorySet(cand);
+      let sameCat = false;
+      if (targetCatSet.size > 0 && candCatSet.size > 0) {
+        for (const cid of targetCatSet) {
+          if (candCatSet.has(cid)) {
+            sameCat = true;
+            break;
+          }
+        }
+      }
+      const score = QuizDistractorScorer.calculateConfusability({
+        correctAnswer: answer,
+        candidateText: candAnswer,
+        correctCategory: targetConcept.categoryId || null,
+        candidateCategory: cand.categoryId || null,
+        correctEntryType: targetConcept.entryType || 'WORD',
+        candidateEntryType: cand.entryType || 'WORD',
+        sameCategoryOverride: sameCat,
+      });
+      scoredCandidates.push({
+        key: candSem.compact,
+        text: candAnswer,
+        sem: candSem,
+        score,
+      });
+    }
+
+    const repeatPenalty = (c) => (usedDistractorCounts ? (usedDistractorCounts.get(c.key) || 0) * 0.18 : 0.0);
+    const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, scoredCandidates, (x) => x.score, repeatPenalty);
+    const picked = [];
+    for (const cand of ranked) {
+      if (picked.length >= 3) break;
+      let collides = false;
+      for (const chosen of picked) {
+        if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
+          collides = true;
+          break;
+        }
+      }
+      if (!collides) picked.push(cand);
+    }
+    return picked;
+  };
+
+  // Sample up to 350 candidates quickly for O(1) latency on large banks; fall back to full scan if < 3 distractors
   const maxSample = 350;
   const total = allConcepts.length;
-  const sampled = [];
+  let distractors;
   if (total <= maxSample) {
-    for (const c of allConcepts) {
-      if (c.id !== targetConcept.id) sampled.push(c);
-    }
+    distractors = pickDistractorsFromPool(allConcepts);
   } else {
-    const picked = new Set();
+    const sampled = [];
+    const pickedIdx = new Set();
     let attempts = 0;
     while (sampled.length < maxSample && attempts < maxSample * 3) {
       attempts++;
       const idx = Math.floor(Math.random() * total);
-      if (picked.has(idx)) continue;
-      picked.add(idx);
+      if (pickedIdx.has(idx)) continue;
+      pickedIdx.add(idx);
       const c = allConcepts[idx];
-      if (c && c.id !== targetConcept.id) sampled.push(c);
+      if (c && c.id !== targetConcept.id && c.active !== false) sampled.push(c);
+    }
+    distractors = pickDistractorsFromPool(sampled);
+    if (distractors.length < 3) {
+      distractors = pickDistractorsFromPool(allConcepts);
     }
   }
 
-  const scoredCandidates = [];
-  for (const cand of sampled) {
-    const { answer: candAnswer } = getPromptAndAnswer(cand, direction);
-    if (!candAnswer) continue;
-    const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
-    if (QuizDistractorScorer.arePrecomputedColliding(targetSem, candSem)) {
-      continue;
-    }
-    const score = QuizDistractorScorer.calculateConfusability({
-      correctAnswer: answer,
-      candidateText: candAnswer,
-      correctCategory: targetConcept.categoryId || null,
-      candidateCategory: cand.categoryId || null,
-      correctEntryType: targetConcept.entryType || 'WORD',
-      candidateEntryType: cand.entryType || 'WORD',
-    });
-    scoredCandidates.push({ text: candAnswer, sem: candSem, score });
+  if (distractors.length < 3) {
+    return null;
   }
 
-  const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, scoredCandidates, (x) => x.score);
-  const distractors = [];
-  for (const cand of ranked) {
-    if (distractors.length >= 3) break;
-    let collides = false;
-    for (const chosen of distractors) {
-      if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
-        collides = true;
-        break;
-      }
+  if (usedDistractorCounts) {
+    for (const d of distractors) {
+      usedDistractorCounts.set(d.key, (usedDistractorCounts.get(d.key) || 0) + 1);
     }
-    if (!collides) distractors.push(cand);
   }
 
   const options = [
@@ -729,9 +856,9 @@ export async function recordReviewAnswer({
 }) {
   const today = todayDayString();
   const ts = now();
-  const algo = (settings?.reviewAlgorithm || 'FSRS').toUpperCase();
-  const desiredRetention = Number(settings?.desiredRetention || 0.90);
-  const diffThreshold = Number(settings?.difficultyThreshold || 3);
+  const algo = resolveEffectiveAlgorithm(session, settings);
+  const desiredRetention = Number(settings?.desiredRetention ?? 0.90);
+  const diffThreshold = Number(settings?.difficultyThreshold ?? 2);
 
   const stageBefore = existingLearning?.stage || 'DAILY';
   const isCorrect = rating !== 'AGAIN';
@@ -958,7 +1085,7 @@ export async function evaluateAndQueueAchievements({ db, userId, stats, perfectQ
   const metricsByCategory = {
     VOCABULARY: stats.practicedCount,
     STREAK: stats.streakDays,
-    RETENTION: stats.learnedNormalCount,
+    RETENTION: stats.learnedTotalCount ?? stats.learnedNormalCount,
     HARD_WORDS: stats.masteredHardCount,
     QUIZ: perfectQuizCount,
   };

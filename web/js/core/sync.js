@@ -4,7 +4,10 @@
  * settings sync, and idempotent multi-device learning sync (push + pull).
  */
 
+import { addDays, todayDayString } from '../domain/clock.js';
+
 const ENTITY_PUSH_PRIORITY = {
+  personal_category: 0,
   personal_concept: 1,
   user_setting: 2,
   review_session: 3,
@@ -133,16 +136,29 @@ export class YadinSyncManager {
    * Syncs user's personal categories & personal concepts from server using non-destructive diff upsert (AUD-30).
    */
   async syncPersonalVocabulary(userId) {
+    const pendingOps = await this.db.getPendingSyncOps(userId);
+    const pendingCatUpserts = new Set(
+      pendingOps
+        .filter((op) => op.entityType === 'personal_category' && op.operation !== 'delete')
+        .map((op) => op.entityId)
+    );
+    const pendingCatDeletes = new Set(
+      pendingOps
+        .filter((op) => op.entityType === 'personal_category' && op.operation === 'delete')
+        .map((op) => op.entityId)
+    );
+
     const catRes = await this.api.listMyCategories();
-    const personalCats = (catRes?.items || []).filter((c) => c.scope === 'personal');
+    const personalCats = (catRes?.items || [])
+      .filter((c) => c.scope === 'personal' && !pendingCatDeletes.has(c.id) && !pendingCatUpserts.has(c.id));
     const existingCats = await this.db.getUserRecords('personalCategories', userId);
-    const remoteCatIds = new Set(personalCats.map((c) => c.id));
+    const remoteCatIds = new Set((catRes?.items || []).filter((c) => c.scope === 'personal').map((c) => c.id));
 
     if (personalCats.length > 0) {
       await this.db.putUserRecordsBatch('personalCategories', userId, personalCats, (c) => c.id);
     }
     for (const oldCat of existingCats) {
-      if (!remoteCatIds.has(oldCat.id)) {
+      if (!remoteCatIds.has(oldCat.id) && !pendingCatUpserts.has(oldCat.id)) {
         await this.db.deleteUserRecord('personalCategories', userId, oldCat.id);
       }
     }
@@ -160,22 +176,27 @@ export class YadinSyncManager {
       cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
     }
 
-    // Preserve any locally created/updated personal concepts that are still waiting in pendingOps
-    const pendingOps = await this.db.getPendingSyncOps(userId);
-    const pendingPersonalIds = new Set(
+    // Preserve any locally created/updated/deleted personal concepts that are still waiting in pendingOps
+    const pendingPersonalUpserts = new Set(
       pendingOps
         .filter((op) => op.entityType === 'personal_concept' && op.operation !== 'delete')
+        .map((op) => op.entityId)
+    );
+    const pendingPersonalDeletes = new Set(
+      pendingOps
+        .filter((op) => op.entityType === 'personal_concept' && op.operation === 'delete')
         .map((op) => op.entityId)
     );
 
     const existingPersonal = await this.db.getUserRecords('personalConcepts', userId);
     const remotePersonalIds = new Set(allPersonal.map((c) => c.id));
+    const filteredRemotePersonal = allPersonal.filter((c) => !pendingPersonalDeletes.has(c.id) && !pendingPersonalUpserts.has(c.id));
 
-    if (allPersonal.length > 0) {
-      await this.db.putUserRecordsBatch('personalConcepts', userId, allPersonal, (c) => c.id);
+    if (filteredRemotePersonal.length > 0) {
+      await this.db.putUserRecordsBatch('personalConcepts', userId, filteredRemotePersonal, (c) => c.id);
     }
     for (const localConcept of existingPersonal) {
-      if (!remotePersonalIds.has(localConcept.id) && !pendingPersonalIds.has(localConcept.id)) {
+      if (!remotePersonalIds.has(localConcept.id) && !pendingPersonalUpserts.has(localConcept.id)) {
         await this.db.deleteUserRecord('personalConcepts', userId, localConcept.id);
       }
     }
@@ -219,8 +240,8 @@ export class YadinSyncManager {
 
     // Order by entity referential priority first, then queuedAt timestamp
     const queued = [...rawQueued].sort((a, b) => {
-      const pa = ENTITY_PUSH_PRIORITY[a.entityType] || 99;
-      const pb = ENTITY_PUSH_PRIORITY[b.entityType] || 99;
+      const pa = ENTITY_PUSH_PRIORITY[a.entityType] ?? 99;
+      const pb = ENTITY_PUSH_PRIORITY[b.entityType] ?? 99;
       if (pa !== pb) return pa - pb;
       return (a.queuedAt || 0) - (b.queuedAt || 0);
     });
@@ -469,6 +490,18 @@ export class YadinSyncManager {
         break;
       }
 
+      case 'personal_category': {
+        if (!entityId || sourceOp?.operation === 'delete') break;
+        const existing = await this.db.getUserRecord('personalCategories', userId, entityId);
+        if (existing) {
+          await this.db.putUserRecord('personalCategories', userId, entityId, {
+            ...existing,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
       case 'personal_concept': {
         if (!entityId || sourceOp?.operation === 'delete') break;
         const existing = await this.db.getUserRecord('personalConcepts', userId, entityId);
@@ -528,21 +561,57 @@ export class YadinSyncManager {
           }
         } else if (p.conceptId && p.direction) {
           const key = `${p.conceptId}:${p.direction}`;
+          const existing = await this.db.getUserRecord('learningStates', userId, key);
+          const stage = p.stage || 'DAILY';
+          const sm2Reps = Number(p.sm2Repetitions || 0);
+          const sm2Interval = Number(p.sm2IntervalDays || 0);
+          const fsrsReps = Number(p.fsrsReps || 0);
+          const lastReviewedDay = p.lastReviewedDay || null;
           const incomingPracticed = Boolean(
-            p.lastReviewedDay ||
-            (p.stage && p.stage !== 'DAILY') ||
-            (p.sm2Repetitions || 0) > 0 ||
-            (p.fsrsReps || 0) > 0
+            lastReviewedDay ||
+            stage !== 'DAILY' ||
+            sm2Reps > 0 ||
+            fsrsReps > 0
           );
-          if (!incomingPracticed) {
-            const existing = await this.db.getUserRecord('learningStates', userId, key);
-            if (existing && (existing.lastReviewedDay || (existing.stage && existing.stage !== 'DAILY'))) {
+          let safeNextDay = p.nextReviewDay || null;
+          if (!safeNextDay && stage !== 'LEARNED' && incomingPracticed) {
+            safeNextDay = existing?.nextReviewDay || addDays(lastReviewedDay || todayDayString(), Math.max(1, sm2Interval));
+          } else if (!safeNextDay && stage !== 'LEARNED') {
+            safeNextDay = todayDayString();
+          }
+
+          const existingPracticed = Boolean(
+            existing && (
+              existing.lastReviewedDay ||
+              (existing.stage && existing.stage !== 'DAILY') ||
+              Number(existing.sm2Repetitions || 0) > 0 ||
+              Number(existing.fsrsReps || 0) > 0
+            )
+          );
+          const incomingUpdatedAt = Number(p.clientUpdatedAt || 0);
+          const existingUpdatedAt = Number(existing?.clientUpdatedAt || 0);
+          if (existing && existingPracticed) {
+            if (!incomingPracticed) {
+              break;
+            }
+            if (incomingUpdatedAt <= 0 && existingUpdatedAt > 0) {
+              break;
+            }
+            if (existingUpdatedAt > incomingUpdatedAt) {
+              break;
+            }
+            if (
+              existingUpdatedAt === incomingUpdatedAt &&
+              existing.nextReviewDay &&
+              (!safeNextDay || safeNextDay < existing.nextReviewDay)
+            ) {
               break;
             }
           }
           await this.db.putUserRecord('learningStates', userId, key, {
             ...p,
             id: p.id || ch.entityId,
+            nextReviewDay: safeNextDay,
             version: ch.version || p.version || 1,
           });
         }
@@ -554,10 +623,20 @@ export class YadinSyncManager {
             await this.db.deleteUserRecord('difficultyStates', userId, `${p.conceptId}:${p.direction}`);
           }
         } else if (p.conceptId && p.direction) {
-          await this.db.putUserRecord('difficultyStates', userId, `${p.conceptId}:${p.direction}`, {
+          const key = `${p.conceptId}:${p.direction}`;
+          const existing = await this.db.getUserRecord('difficultyStates', userId, key);
+          const incomingUpdatedAt = Number(p.clientUpdatedAt || 0);
+          const existingUpdatedAt = Number(existing?.clientUpdatedAt || 0);
+          if (existing && existingUpdatedAt > 0 && (incomingUpdatedAt <= 0 || existingUpdatedAt > incomingUpdatedAt)) {
+            break;
+          }
+          const diff = p.currentDifficulty || p.current || 'EASY';
+          const reachedVh = Boolean(existing?.hasReachedVeryHard) || Boolean(p.hasReachedVeryHard) || diff === 'VERY_HARD';
+          await this.db.putUserRecord('difficultyStates', userId, key, {
             ...p,
             id: p.id || ch.entityId,
-            currentDifficulty: p.currentDifficulty || p.current || 'EASY',
+            currentDifficulty: diff,
+            hasReachedVeryHard: reachedVh,
             version: ch.version || p.version || 1,
           });
         }
@@ -620,6 +699,21 @@ export class YadinSyncManager {
             key: p.key,
             value: p.value,
             version: ch.version || 1,
+          });
+        }
+        break;
+
+      case 'personal_category':
+        if (op === 'delete' || p.deleted) {
+          await this.db.deleteUserRecord('personalCategories', userId, ch.entityId);
+        } else if (p.id || ch.entityId) {
+          const cid = p.id || ch.entityId;
+          await this.db.putUserRecord('personalCategories', userId, cid, {
+            ...p,
+            id: cid,
+            isDefault: false,
+            scope: 'personal',
+            version: ch.version || p.version || 1,
           });
         }
         break;

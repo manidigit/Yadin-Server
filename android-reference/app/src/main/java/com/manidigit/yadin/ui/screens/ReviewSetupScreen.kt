@@ -332,7 +332,7 @@ fun ReviewSetupScreen(
                             }
                             val unpracticedCount = stats?.unpracticedCount ?: 0
                             val practicedTotalCount = (totalRandom - unpracticedCount).coerceAtLeast(0)
-                            val practicedDueCount = (dueAlgorithm - unpracticedCount).coerceAtLeast(0)
+                            val practicedDueCount = (stats?.duePracticedCount ?: (dueAlgorithm - unpracticedCount)).coerceAtLeast(0)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

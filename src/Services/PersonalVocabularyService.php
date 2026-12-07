@@ -412,26 +412,179 @@ final class PersonalVocabularyService
             throw new ApiException('CONFLICT', 'Category ID already exists.', 409);
         }
 
-        $this->pdo->prepare(
-            'INSERT INTO categories (public_id, owner_user_id, slug, name, sort_order, is_default, created_at, updated_at)
-             VALUES (:pub, :uid, :slug, :name, :sort, 0, :now, :now2)'
-        )->execute([
-            'pub' => $pubId,
-            'uid' => $userId,
-            'slug' => 'u' . $userId . '_' . $pubId,
-            'name' => $cleanName,
-            'sort' => $sortOrder,
-            'now' => $now,
-            'now2' => $now,
-        ]);
-
-        return [
+        $payload = [
             'id' => $pubId,
             'name' => $cleanName,
             'sortOrder' => $sortOrder,
             'isDefault' => false,
             'scope' => 'personal',
         ];
+
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->pdo->prepare(
+                'INSERT INTO categories (public_id, owner_user_id, slug, name, sort_order, is_default, created_at, updated_at)
+                 VALUES (:pub, :uid, :slug, :name, :sort, 0, :now, :now2)'
+            )->execute([
+                'pub' => $pubId,
+                'uid' => $userId,
+                'slug' => 'u' . $userId . '_' . $pubId,
+                'name' => $cleanName,
+                'sort' => $sortOrder,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+
+            $this->appendChangeLog($userId, 'personal_category', $pubId, 'upsert', $payload, 1, $now);
+
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
+            return $payload;
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Updates a private category strictly owned by $userId (never global or default categories).
+     *
+     * @return array<string, mixed>
+     */
+    public function updateCategory(int $userId, string $publicId, ?string $name = null, ?int $sortOrder = null): array
+    {
+        $pubId = strtolower(trim($publicId));
+        if (!Uuid::isValid($pubId)) {
+            throw new ApiException('VALIDATION_ERROR', 'Category id must be a valid UUID.', 422);
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, public_id, owner_user_id, name, sort_order, is_default
+             FROM categories
+             WHERE public_id = :pub
+             LIMIT 1'
+        );
+        $stmt->execute(['pub' => $pubId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            throw new ApiException('NOT_FOUND', 'Personal category not found.', 404);
+        }
+        if ($row['owner_user_id'] === null || (int) $row['owner_user_id'] !== $userId) {
+            throw new ApiException('FORBIDDEN', 'Category is not owned by this user.', 403);
+        }
+        if ((int) $row['is_default'] === 1) {
+            throw new ApiException('FORBIDDEN', 'Default category cannot be modified.', 403);
+        }
+
+        $newName = $name !== null ? trim($name) : (string) $row['name'];
+        if ($newName === '' || mb_strlen($newName, 'UTF-8') > 160) {
+            throw new ApiException('VALIDATION_ERROR', 'Category name must be between 1 and 160 characters.', 422);
+        }
+        $newSort = $sortOrder ?? (int) $row['sort_order'];
+
+        $payload = [
+            'id' => $pubId,
+            'name' => $newName,
+            'sortOrder' => $newSort,
+            'isDefault' => false,
+            'scope' => 'personal',
+        ];
+
+        if ($newName === (string) $row['name'] && $newSort === (int) $row['sort_order']) {
+            return $payload;
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->pdo->prepare(
+                'UPDATE categories
+                 SET name = :name, sort_order = :sort, updated_at = :now
+                 WHERE id = :id AND owner_user_id = :uid AND is_default = 0'
+            )->execute([
+                'name' => $newName,
+                'sort' => $newSort,
+                'now' => $now,
+                'id' => (int) $row['id'],
+                'uid' => $userId,
+            ]);
+
+            $this->appendChangeLog($userId, 'personal_category', $pubId, 'upsert', $payload, 1, $now);
+
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
+            return $payload;
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Deletes a private category strictly owned by $userId (never global or default categories).
+     */
+    public function deleteCategory(int $userId, string $publicId): void
+    {
+        $pubId = strtolower(trim($publicId));
+        if (!Uuid::isValid($pubId)) {
+            throw new ApiException('VALIDATION_ERROR', 'Category id must be a valid UUID.', 422);
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT id, owner_user_id, is_default
+             FROM categories
+             WHERE public_id = :pub
+             LIMIT 1'
+        );
+        $stmt->execute(['pub' => $pubId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            throw new ApiException('NOT_FOUND', 'Personal category not found.', 404);
+        }
+        if ($row['owner_user_id'] === null || (int) $row['owner_user_id'] !== $userId) {
+            throw new ApiException('FORBIDDEN', 'Category is not owned by this user.', 403);
+        }
+        if ((int) $row['is_default'] === 1) {
+            throw new ApiException('FORBIDDEN', 'Default category cannot be deleted.', 403);
+        }
+
+        $catInternalId = (int) $row['id'];
+        $now = gmdate('Y-m-d H:i:s');
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->pdo->prepare('UPDATE concepts SET primary_category_id = NULL WHERE primary_category_id = :catid AND owner_user_id = :uid')
+                ->execute(['catid' => $catInternalId, 'uid' => $userId]);
+            $this->pdo->prepare('DELETE FROM concept_categories WHERE category_id = :catid')
+                ->execute(['catid' => $catInternalId]);
+            $this->pdo->prepare('DELETE FROM categories WHERE id = :id AND owner_user_id = :uid AND is_default = 0')
+                ->execute(['id' => $catInternalId, 'uid' => $userId]);
+
+            $this->appendChangeLog($userId, 'personal_category', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], 1, $now);
+
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

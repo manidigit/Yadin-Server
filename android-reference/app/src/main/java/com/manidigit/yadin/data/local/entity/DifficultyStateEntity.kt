@@ -30,5 +30,6 @@ data class DifficultyStateEntity(
     val current: VocabularyDifficulty = VocabularyDifficulty.EASY,
     val consecutiveCorrect: Int = 0,
     val consecutiveWrong: Int = 0,
-    val hasReachedVeryHard: Boolean = false
+    val hasReachedVeryHard: Boolean = false,
+    val updatedAt: Long = 0L
 )

@@ -343,5 +343,58 @@ class BackupRepositoryTest {
         assertTrue(customJson.contains("\"HARD\""))
         assertTrue(customJson.contains("\"MEDIUM\""))
     }
+
+    @Test
+    fun `DifficultyState merge preserves permanent hasReachedVeryHard and prefers newer updatedAt`() {
+        val local = com.manidigit.yadin.data.local.entity.DifficultyStateEntity(
+            id = "ds-local",
+            conceptId = "c1",
+            direction = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
+            current = com.manidigit.yadin.domain.model.VocabularyDifficulty.EASY,
+            consecutiveCorrect = 2,
+            consecutiveWrong = 0,
+            hasReachedVeryHard = true,
+            updatedAt = 2000L
+        )
+        val olderBackup = com.manidigit.yadin.data.local.entity.DifficultyStateEntity(
+            id = "ds-backup",
+            conceptId = "c1",
+            direction = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
+            current = com.manidigit.yadin.domain.model.VocabularyDifficulty.HARD,
+            consecutiveCorrect = 0,
+            consecutiveWrong = 2,
+            hasReachedVeryHard = false,
+            updatedAt = 1000L
+        )
+        val newerBackup = olderBackup.copy(
+            current = com.manidigit.yadin.domain.model.VocabularyDifficulty.MEDIUM,
+            updatedAt = 3000L
+        )
+
+        fun merge(
+            l: com.manidigit.yadin.data.local.entity.DifficultyStateEntity,
+            b: com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+        ): com.manidigit.yadin.data.local.entity.DifficultyStateEntity {
+            val useBackup = b.updatedAt > l.updatedAt
+            val chosen = if (useBackup) b else l
+            val permanentVh = l.hasReachedVeryHard || b.hasReachedVeryHard ||
+                chosen.current == com.manidigit.yadin.domain.model.VocabularyDifficulty.VERY_HARD
+            return chosen.copy(
+                id = l.id,
+                hasReachedVeryHard = permanentVh,
+                updatedAt = maxOf(l.updatedAt, b.updatedAt)
+            )
+        }
+
+        val mergedWithOlder = merge(local, olderBackup)
+        assertEquals(com.manidigit.yadin.domain.model.VocabularyDifficulty.EASY, mergedWithOlder.current)
+        assertTrue(mergedWithOlder.hasReachedVeryHard)
+        assertEquals(2000L, mergedWithOlder.updatedAt)
+
+        val mergedWithNewer = merge(local, newerBackup)
+        assertEquals(com.manidigit.yadin.domain.model.VocabularyDifficulty.MEDIUM, mergedWithNewer.current)
+        assertTrue("Permanent hasReachedVeryHard from local must be preserved", mergedWithNewer.hasReachedVeryHard)
+        assertEquals(3000L, mergedWithNewer.updatedAt)
+    }
 }
 

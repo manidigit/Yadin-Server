@@ -836,6 +836,20 @@ class SettingsViewModel(
         }
     }
 
+    fun syncCloudAfterRestore(onSyncDataChanged: (() -> Unit)? = null) {
+        val syncManager = cloudSyncManager ?: return
+        if (cloudAuthStore?.currentSession == null) return
+        val current = _cloudSyncState.value
+        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+
+        scope.launch {
+            val result = syncManager.syncNow(forceFullProgressEnqueue = true)
+            result.onSuccess {
+                onSyncDataChanged?.invoke()
+            }
+        }
+    }
+
     fun logoutFromCloud() {
         val api = cloudApiClient ?: return
         scope.launch {

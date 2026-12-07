@@ -48,7 +48,8 @@ class SeedImporter(
     private val conceptDao: ConceptDao,
     private val learningDao: LearningDao,
     private val achievementDao: AchievementDao,
-    private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao = database.settingsDao()
+    private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao = database.settingsDao(),
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
 
     companion object {
@@ -553,9 +554,12 @@ class SeedImporter(
                     if (dupLearning != null && isPracticedState(dupLearning)) {
                         val shouldReplaceLearning = targetLearning == null ||
                             !isPracticedState(targetLearning) ||
-                            dupLearning.stage.ordinal > targetLearning.stage.ordinal ||
-                            (dupLearning.stage == targetLearning.stage && dupLearning.sm2Repetitions > targetLearning.sm2Repetitions) ||
-                            (dupLearning.stage == targetLearning.stage && dupLearning.fsrsReps > targetLearning.fsrsReps)
+                            dupLearning.updatedAt > targetLearning.updatedAt ||
+                            (dupLearning.updatedAt == targetLearning.updatedAt && (
+                                dupLearning.stage.ordinal > targetLearning.stage.ordinal ||
+                                    dupLearning.sm2Repetitions > targetLearning.sm2Repetitions ||
+                                    dupLearning.fsrsReps > targetLearning.fsrsReps
+                                ))
                         if (shouldReplaceLearning) {
                             val migrated = dupLearning.copy(
                                 id = targetLearning?.id ?: UUID.randomUUID().toString(),
@@ -788,6 +792,11 @@ class SeedImporter(
                     updatedLearningBatch.chunked(1000).forEach {
                         learningDao.insertLearningStates(it)
                     }
+                    if (syncOutboxRecorder != null) {
+                        for (ls in updatedLearningBatch) {
+                            syncOutboxRecorder.recordLearningState(ls)
+                        }
+                    }
                 }
                 if (missingDiffBatch.isNotEmpty()) {
                     missingDiffBatch.chunked(1000).forEach {
@@ -797,6 +806,13 @@ class SeedImporter(
                 if (updatedDiffBatch.isNotEmpty()) {
                     updatedDiffBatch.chunked(1000).forEach {
                         learningDao.insertDifficultyStates(it)
+                    }
+                    if (syncOutboxRecorder != null) {
+                        for (ds in updatedDiffBatch) {
+                            if (ds.consecutiveCorrect > 0 || ds.consecutiveWrong > 0 || ds.hasReachedVeryHard) {
+                                syncOutboxRecorder.recordDifficultyState(ds)
+                            }
+                        }
                     }
                 }
 

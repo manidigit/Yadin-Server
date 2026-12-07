@@ -450,14 +450,9 @@ export function renderHomeView(ctx) {
       el('div', { className: 'gemini-logo-square', 'aria-hidden': 'true' }, svgIcon('sparkles', 26)),
       el('div', {},
         el('h2', { className: 'home-brand-name' }, 'یادین'),
-        el('button', {
-          type: 'button',
-          className: 'home-dir-toggle',
-          title: 'تغییر جهت مطالعه پیش‌فرض',
-          onClick: () => actions.updateSettingPatch({
-            defaultDirection: dir === 'NORMAL' ? 'REVERSE' : 'NORMAL',
-          }, { silent: true }),
-        }, dir === 'NORMAL' ? '🇪🇸 اسپانیایی ← 🇮🇷 فارسی' : '🇮🇷 فارسی ← 🇪🇸 اسپانیایی')
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } },
+          dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'
+        )
       )
     ),
     el('div', { className: 'row', style: { gap: '8px' } },
@@ -666,7 +661,6 @@ const LIB_ENTRY_TYPES = [
 export function buildLibraryFilterModal(ctx) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
-  const dir = f.direction || 'NORMAL';
 
   return el('div', { className: 'modal-card stack' },
     el('div', { className: 'row-between' },
@@ -727,17 +721,6 @@ export function buildLibraryFilterModal(ctx) {
       )
     ),
     el('div', { className: 'field' },
-      el('label', {}, 'جهت نمایش وضعیت'),
-      el('select', {
-        className: 'select',
-        value: dir,
-        onChange: (e) => { f.direction = e.target.value; f.page = 1; actions.rerender(); },
-      },
-        el('option', { value: 'NORMAL', selected: dir === 'NORMAL' }, 'نمایش وضعیت: اسپانیایی ← فارسی'),
-        el('option', { value: 'REVERSE', selected: dir === 'REVERSE' }, 'نمایش وضعیت: فارسی ← اسپانیایی')
-      )
-    ),
-    el('div', { className: 'field' },
       el('label', {}, 'سطح دشواری'),
       el('div', { className: 'chips' },
         ...['ALL', 'EASY', 'MEDIUM', 'HARD', 'VERY_HARD'].map((d) =>
@@ -758,7 +741,6 @@ export function buildLibraryFilterModal(ctx) {
           f.categoryId = 'ALL';
           f.stage = 'ALL';
           f.entryType = 'ALL';
-          f.direction = 'NORMAL';
           f.difficulty = 'ALL';
           f.page = 1;
           actions.closeModal();
@@ -998,7 +980,7 @@ export function renderLibraryView(ctx) {
 export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
-  const dir = f.direction || 'NORMAL';
+  const dir = state.settings?.defaultDirection || 'NORMAL';
 
   if (slice.length === 0) {
     return el('div', { className: 'gemini-card empty-state' },
@@ -1095,7 +1077,7 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
 export function filterConcepts(state) {
   const f = state.libraryFilter;
   const q = (f.query || '').trim().toLowerCase();
-  const dir = f.direction || 'NORMAL';
+  const dir = state.settings?.defaultDirection || 'NORMAL';
 
   return state.allConcepts.filter((c) => {
     if (c.active === false) return false;
@@ -1762,7 +1744,7 @@ export function renderSettingsView(ctx) {
       ...[1, 2, 3, 4, 5].map((n) =>
         el('button', {
           type: 'button',
-          className: `seg-btn ${Number(s.difficultyThreshold ?? 3) === n ? 'active-amber' : ''}`,
+          className: `seg-btn ${Number(s.difficultyThreshold ?? 2) === n ? 'active-amber' : ''}`,
           onClick: () => actions.updateSettingPatch({ difficultyThreshold: n }, { silent: true }),
         }, formatFaNumber(n))
       )
@@ -1941,7 +1923,7 @@ export function renderSettingsView(ctx) {
         ].map((aa) =>
           el('button', {
             type: 'button',
-            className: `seg-btn ${Number(s.quizAutoAdvanceSeconds ?? 1) === aa.val ? 'active' : ''}`,
+            className: `seg-btn ${Number(s.quizAutoAdvanceSeconds ?? 5) === aa.val ? 'active' : ''}`,
             style: { fontSize: '0.76rem' },
             onClick: () => actions.updateSettingPatch({ quizAutoAdvanceSeconds: aa.val }, { silent: true }),
           }, aa.label)
@@ -2086,12 +2068,24 @@ export function renderSettingsView(ctx) {
 // 6. Modals (Word Detail & Add/Edit Personal Word)
 // =============================================================================
 
+function formatWebDueText(ls) {
+  if (!ls) return 'آماده مرور (امروز)';
+  const hasAlgoSchedule = Boolean(
+    ls.nextReviewDay && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0)
+  );
+  if (hasAlgoSchedule) return ls.nextReviewDay;
+  if (ls.stage === 'LEARNED') return 'حافظه دائمی (مرور کامل)';
+  if (ls.nextReviewDay) return ls.nextReviewDay;
+  return 'سررسید امروز';
+}
+
 export function buildWordDetailModal(ctx, concept) {
   const { state, actions } = ctx;
   const { esRows, faRows, primaryEs } = extractConceptTexts(concept);
   const lsN = state.learningMap.get(`${concept.id}:NORMAL`);
   const lsR = state.learningMap.get(`${concept.id}:REVERSE`);
   const dsN = state.difficultyMap.get(`${concept.id}:NORMAL`);
+  const dsR = state.difficultyMap.get(`${concept.id}:REVERSE`);
 
   return el('div', { className: 'modal-card stack' },
     el('div', { className: 'row-between' },
@@ -2129,12 +2123,14 @@ export function buildWordDetailModal(ctx, concept) {
       el('div', { className: 'stat-tile' },
         el('div', { className: 'stat-label' }, 'اسپانیایی ← فارسی'),
         el('strong', {}, STAGE_LABELS[lsN?.stage || 'DAILY']),
-        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, `مرور بعدی: ${lsN?.nextReviewDay || 'امروز'}`)
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, `مرور بعدی: ${formatWebDueText(lsN)}`),
+        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, `دشواری: ${DIFF_LABELS[dsN?.currentDifficulty || concept.defaultDifficulty || 'EASY']}`)
       ),
       el('div', { className: 'stat-tile' },
         el('div', { className: 'stat-label' }, 'فارسی ← اسپانیایی'),
         el('strong', {}, STAGE_LABELS[lsR?.stage || 'DAILY']),
-        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, `دشواری: ${DIFF_LABELS[dsN?.currentDifficulty || concept.defaultDifficulty || 'EASY']}`)
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, `مرور بعدی: ${formatWebDueText(lsR)}`),
+        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, `دشواری: ${DIFF_LABELS[dsR?.currentDifficulty || concept.defaultDifficulty || 'EASY']}`)
       )
     ),
     concept.scope === 'personal'

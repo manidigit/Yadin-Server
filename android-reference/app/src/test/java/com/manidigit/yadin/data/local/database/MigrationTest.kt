@@ -41,6 +41,12 @@ class MigrationTest {
 
         assertEquals(10, YadinDatabase.MIGRATION_10_11.startVersion)
         assertEquals(11, YadinDatabase.MIGRATION_10_11.endVersion)
+
+        assertEquals(11, YadinDatabase.MIGRATION_11_12.startVersion)
+        assertEquals(12, YadinDatabase.MIGRATION_11_12.endVersion)
+
+        assertEquals(12, YadinDatabase.MIGRATION_12_13.startVersion)
+        assertEquals(13, YadinDatabase.MIGRATION_12_13.endVersion)
     }
 
     @Test
@@ -72,5 +78,9 @@ class MigrationTest {
         assert(executedSql.any { it.contains("`fsrsReps` INTEGER NOT NULL") })
         assert(executedSql.any { it.contains("`fsrsLapses` INTEGER NOT NULL") })
         assert(executedSql.any { it.contains("`fsrsState` INTEGER NOT NULL") })
+
+        executedSql.clear()
+        YadinDatabase.MIGRATION_12_13.migrate(dummyDb)
+        assert(executedSql.any { it.contains("ALTER TABLE `difficulty_states` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0") })
     }
 }

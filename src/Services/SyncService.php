@@ -229,6 +229,7 @@ final class SyncService
             $this->pdo->beginTransaction();
             try {
                 $res = match ($entityType) {
+                    'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
                     'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
                     'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
@@ -359,10 +360,51 @@ final class SyncService
         $clientCreatedAt = isset($payload['clientCreatedAt']) ? max(0, (int) $payload['clientCreatedAt']) : 0;
         $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
 
+        $incomingIsPracticed = (
+            $lastReviewedDay !== null ||
+            $stage !== 'DAILY' ||
+            $sm2Reps > 0 ||
+            $fsrsReps > 0
+        );
+
+        if ($nextReviewDay === null && $stage !== 'LEARNED' && $incomingIsPracticed) {
+            if ($existing !== false && $existing['next_review_day'] !== null) {
+                $nextReviewDay = (string) $existing['next_review_day'];
+            } else {
+                $baseDay = $lastReviewedDay ?? substr($now, 0, 10);
+                $daysToAdd = max(1, $sm2Interval);
+                $dt = \DateTimeImmutable::createFromFormat('Y-m-d', $baseDay, new \DateTimeZone('UTC'));
+                $nextReviewDay = $dt ? $dt->modify('+' . $daysToAdd . ' days')->format('Y-m-d') : $baseDay;
+            }
+        }
+
         if ($existing !== false) {
             $expectedVer = (int) $existing['version'];
             if ($baseVersion !== null && $expectedVer !== $baseVersion) {
                 return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+            }
+            $existingIsPracticed = (
+                $existing['last_reviewed_day'] !== null ||
+                (string) $existing['stage'] !== 'DAILY' ||
+                (int) $existing['sm2_repetitions'] > 0 ||
+                (int) $existing['fsrs_reps'] > 0
+            );
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existingIsPracticed) {
+                if (!$incomingIsPracticed) {
+                    return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+                }
+                if ($existingClientUpdatedAt > 0 && ($clientUpdatedAt === 0 || $clientUpdatedAt < $existingClientUpdatedAt)) {
+                    return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+                }
+                if (
+                    $existingClientUpdatedAt > 0 &&
+                    $clientUpdatedAt === $existingClientUpdatedAt &&
+                    $existing['next_review_day'] !== null &&
+                    ($nextReviewDay === null || $nextReviewDay < (string) $existing['next_review_day'])
+                ) {
+                    return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+                }
             }
             $newVersion = $expectedVer + 1;
             $effectivePubId = (string) $existing['public_id'];
@@ -398,7 +440,7 @@ final class SyncService
                 'fsrs_lapses' => $fsrsLapses,
                 'fsrs_state' => $fsrsState,
                 'ver' => $newVersion,
-                'cuat' => $clientUpdatedAt,
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
@@ -533,6 +575,10 @@ final class SyncService
             if ($baseVersion !== null && $expectedVer !== $baseVersion) {
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existingClientUpdatedAt > 0 && ($clientUpdatedAt === 0 || $clientUpdatedAt < $existingClientUpdatedAt)) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
+            }
             $newVersion = $expectedVer + 1;
             $effectivePubId = (string) $existing['public_id'];
             // Preserve has_reached_very_hard monotonically once reached
@@ -556,7 +602,7 @@ final class SyncService
                 'cw' => $consecutiveWrong,
                 'vh' => $effectiveReached,
                 'ver' => $newVersion,
-                'cuat' => $clientUpdatedAt,
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
@@ -1276,6 +1322,55 @@ final class SyncService
             return $this->applied($idx, $opId, 'personal_concept', $pubId, (int) $created['version']);
         } catch (ApiException $e) {
             return $this->rejected($idx, $opId, 'personal_concept', $entityId, $e->errorCode, $e->getMessage());
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyPersonalCategory(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        array $payload
+    ): array {
+        try {
+            $pubId = Validator::requiredUuid($entityId, 'entityId');
+            $stmt = $this->pdo->prepare('SELECT owner_user_id, is_default FROM categories WHERE public_id = :pub LIMIT 1');
+            $stmt->execute(['pub' => $pubId]);
+            $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($existing !== false && ($existing['owner_user_id'] === null || (int) $existing['owner_user_id'] !== $userId)) {
+                return $this->rejected($idx, $opId, 'personal_category', $pubId, 'FORBIDDEN_ENTITY', 'Category is not owned by this user.');
+            }
+            if ($existing !== false && (int) $existing['is_default'] === 1) {
+                return $this->rejected($idx, $opId, 'personal_category', $pubId, 'FORBIDDEN_ENTITY', 'Default category cannot be modified via sync.');
+            }
+
+            if ($operation === 'delete') {
+                if ($existing === false) {
+                    return $this->applied($idx, $opId, 'personal_category', $pubId, 0);
+                }
+                $this->personalVocabularyService->deleteCategory($userId, $pubId);
+                return $this->applied($idx, $opId, 'personal_category', $pubId, 1);
+            }
+
+            $name = Validator::requiredString($payload, 'name', 1, 160);
+            $sortOrder = array_key_exists('sortOrder', $payload) && is_numeric($payload['sortOrder'])
+                ? (int) $payload['sortOrder']
+                : 100;
+
+            if ($existing !== false) {
+                $this->personalVocabularyService->updateCategory($userId, $pubId, $name, $sortOrder);
+            } else {
+                $this->personalVocabularyService->createCategory($userId, $name, $pubId, $sortOrder);
+            }
+            return $this->applied($idx, $opId, 'personal_category', $pubId, 1);
+        } catch (ApiException $e) {
+            return $this->rejected($idx, $opId, 'personal_category', $entityId, $e->errorCode, $e->getMessage());
         }
     }
 

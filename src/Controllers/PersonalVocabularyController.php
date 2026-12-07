@@ -89,4 +89,27 @@ final class PersonalVocabularyController
         $category = $this->service->createCategory($userId, $name, $publicId, $sortOrder);
         return Response::json(['category' => $category], 201);
     }
+
+    public function updateCategory(Request $request): Response
+    {
+        $userId = $request->userId();
+        $publicId = Validator::requiredUuid((string) ($request->param('publicId') ?? ''), 'publicId');
+        $body = $request->json(16384);
+        $name = Validator::optionalString($body, 'name', 160);
+        $sortOrder = array_key_exists('sortOrder', $body) && is_numeric($body['sortOrder']) ? (int) $body['sortOrder'] : null;
+        if ($name === null && $sortOrder === null) {
+            throw new ApiException('VALIDATION_ERROR', 'At least one of name or sortOrder must be provided.', 422);
+        }
+
+        $category = $this->service->updateCategory($userId, $publicId, $name, $sortOrder);
+        return Response::json(['category' => $category]);
+    }
+
+    public function deleteCategory(Request $request): Response
+    {
+        $userId = $request->userId();
+        $publicId = Validator::requiredUuid((string) ($request->param('publicId') ?? ''), 'publicId');
+        $this->service->deleteCategory($userId, $publicId);
+        return Response::empty(204);
+    }
 }

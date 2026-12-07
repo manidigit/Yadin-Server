@@ -276,6 +276,22 @@ class LibraryViewModel(
     }
 
     /**
+     * بازخوانی جزئیات واژه انتخاب‌شده در صورت باز بودن صفحه جزئیات (پس از همگام‌سازی یا مرور).
+     */
+    fun refreshSelectedWordDetailIfOpen() {
+        val currentId = _selectedWordDetail.value?.concept?.id ?: return
+        scope.launch {
+            try {
+                val refreshed = vocabularyRepo.getWordDetail(currentId)
+                if (refreshed != null && _selectedWordDetail.value?.concept?.id == currentId) {
+                    _selectedWordDetail.value = refreshed
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
      * حذف نرم واژه (غیرفعال‌سازی مفهوم در دیتابیس).
      */
     fun deleteWord(

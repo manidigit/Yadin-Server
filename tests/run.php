@@ -1189,5 +1189,104 @@ test('Admin vocabulary draft queue: RBAC, server-side staging without revision b
     assertEquals(2, $batchPub->jsonBody()['upsertedCount'] ?? null, 'Both batch items published');
 });
 
+test('Personal categories CRUD and sync push/pull enforce ownership and protect global categories', function () use ($router, &$state): void {
+    $aliceHeaders = ['Authorization' => 'Bearer ' . $state['aliceAccess1']];
+    $bobHeaders = ['Authorization' => 'Bearer ' . $state['bobAccess']];
+
+    // 1. Capture global category ID to verify it cannot be modified/deleted
+    $snapCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $aliceHeaders)->jsonBody()['items'] ?? [];
+    $globalCat = null;
+    foreach ($snapCats as $c) {
+        if (($c['scope'] ?? '') === 'global') {
+            $globalCat = $c;
+            break;
+        }
+    }
+    assertTrue($globalCat !== null, 'Global category exists for protection test');
+
+    // 2. Push personal_category upsert via /sync/push
+    $catUuid = Uuid::v4();
+    $pushCreate = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_category',
+                'entityId' => $catUuid,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => ['id' => $catUuid, 'name' => 'واژگان فنی', 'sortOrder' => 12],
+            ],
+        ],
+    ], $aliceHeaders);
+    assertEquals(200, $pushCreate->status(), 'Push personal_category upsert -> 200');
+    assertEquals('applied', $pushCreate->jsonBody()['results'][0]['status'] ?? null, 'personal_category upsert applied');
+
+    // 3. Alice sees new category; Bob does NOT
+    $aliceCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $aliceHeaders)->jsonBody()['items'] ?? [];
+    $bobCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $bobHeaders)->jsonBody()['items'] ?? [];
+    assertTrue(in_array($catUuid, array_column($aliceCats, 'id'), true), 'Alice lists synced personal category');
+    assertFalse(in_array($catUuid, array_column($bobCats, 'id'), true), 'Bob does NOT see Alice personal category');
+
+    // 4. IDOR & global protection on REST PATCH/DELETE and sync push
+    assertEquals(403, dispatch($router, 'PATCH', '/api/v1/me/categories/' . $catUuid, ['name' => 'هک'], $bobHeaders)->status(), 'Bob cannot PATCH Alice category -> 403');
+    assertEquals(403, dispatch($router, 'DELETE', '/api/v1/me/categories/' . $catUuid, null, $bobHeaders)->status(), 'Bob cannot DELETE Alice category -> 403');
+    assertEquals(403, dispatch($router, 'PATCH', '/api/v1/me/categories/' . $globalCat['id'], ['name' => 'هک'], $aliceHeaders)->status(), 'Alice cannot PATCH global category -> 403');
+    assertEquals(403, dispatch($router, 'DELETE', '/api/v1/me/categories/' . $globalCat['id'], null, $aliceHeaders)->status(), 'Alice cannot DELETE global category -> 403');
+
+    $bobSyncHijack = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_category',
+                'entityId' => $catUuid,
+                'operation' => 'delete',
+                'baseVersion' => 1,
+                'payload' => ['id' => $catUuid],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_category',
+                'entityId' => $globalCat['id'],
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => ['id' => $globalCat['id'], 'name' => 'Override'],
+            ],
+        ],
+    ], $bobHeaders);
+    $hijackRes = $bobSyncHijack->jsonBody()['results'] ?? [];
+    assertEquals('rejected', $hijackRes[0]['status'] ?? null, 'Foreign category sync delete rejected');
+    assertEquals('FORBIDDEN_ENTITY', $hijackRes[0]['code'] ?? null, 'Foreign category code');
+    assertEquals('rejected', $hijackRes[1]['status'] ?? null, 'Global category sync upsert rejected');
+    assertEquals('FORBIDDEN_ENTITY', $hijackRes[1]['code'] ?? null, 'Global category code');
+
+    // 5. Alice renames via PATCH and deletes via sync push, verifying pull emits personal_category events
+    $patchRes = dispatch($router, 'PATCH', '/api/v1/me/categories/' . $catUuid, ['name' => 'واژگان مهندسی', 'sortOrder' => 5], $aliceHeaders);
+    assertEquals(200, $patchRes->status(), 'Alice PATCH category -> 200');
+    assertEquals('واژگان مهندسی', $patchRes->jsonBody()['category']['name'] ?? null, 'Updated name returned');
+
+    $delSync = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_category',
+                'entityId' => $catUuid,
+                'operation' => 'delete',
+                'baseVersion' => 1,
+                'payload' => ['id' => $catUuid],
+            ],
+        ],
+    ], $aliceHeaders);
+    assertEquals('applied', $delSync->jsonBody()['results'][0]['status'] ?? null, 'Alice delete personal_category via sync applied');
+
+    $pull = dispatch($router, 'GET', '/api/v1/sync/pull', null, $aliceHeaders, ['cursor' => '0', 'limit' => '200'])->jsonBody()['changes'] ?? [];
+    $foundCatDel = false;
+    foreach ($pull as $ch) {
+        if (($ch['entityType'] ?? '') === 'personal_category' && ($ch['entityId'] ?? '') === $catUuid && ($ch['operation'] ?? '') === 'delete') {
+            $foundCatDel = true;
+        }
+    }
+    assertTrue($foundCatDel, 'Sync pull contains personal_category delete event for Alice');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

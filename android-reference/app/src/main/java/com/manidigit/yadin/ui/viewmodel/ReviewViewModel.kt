@@ -197,6 +197,8 @@ class ReviewViewModel(
                     val questions = reviewRepo.generateQuizQuestions(session.id)
                     if (questions.isEmpty()) {
                         // Fallback to flashcard if insufficient distractors in database (Spec 6.6 & Decision D0.2)
+                        val updatedSession = reviewRepo.updateSessionMode(session.id, ReviewMode.FLASHCARD)
+                        _activeSession.value = updatedSession ?: session.copy(mode = ReviewMode.FLASHCARD)
                         val cards = reviewRepo.fetchCardsForSession(session.id)
                         _sessionCards.value = cards
                         onSessionStarted?.invoke(ReviewMode.FLASHCARD)
@@ -220,7 +222,7 @@ class ReviewViewModel(
         type: ReviewType,
         mode: ReviewMode,
         direction: CardDirection = CardDirection.NORMAL,
-        quizLevel: QuizLevel = QuizLevel.NORMAL,
+        quizLevel: QuizLevel = QuizLevel.BEGINNER,
         limit: Int = 20,
         onSessionStarted: ((ReviewMode) -> Unit)? = null
     ) {
@@ -546,6 +548,8 @@ class ReviewViewModel(
      */
     fun exitSession(onExited: (() -> Unit)? = null) {
         val session = _activeSession.value
+        _activeSession.value = null
+        isSubmittingFlashcard = false
         if (session != null && session.status == SessionStatus.ACTIVE) {
             scope.launch {
                 try {
@@ -554,12 +558,13 @@ class ReviewViewModel(
                     reviewRepo.abandonSession(session.id)
                 } catch (e: Exception) {
                     _reviewErrorMessage.value = formatError(R.string.err_abandon_session_fmt, "خطا در لغو نشست", e.message)
+                } finally {
+                    onExited?.invoke()
                 }
             }
+        } else {
+            onExited?.invoke()
         }
-        _activeSession.value = null
-        isSubmittingFlashcard = false
-        onExited?.invoke()
     }
 
     /**

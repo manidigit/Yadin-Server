@@ -43,7 +43,7 @@ import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
         SyncOutboxEntity::class,
         SyncMetadataEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -192,6 +192,20 @@ abstract class YadinDatabase : RoomDatabase() {
         }
 
         private fun migrateDifficultyStatesTableWithForeignKey(db: SupportSQLiteDatabase) {
+            val existingColumns = mutableSetOf<String>()
+            try {
+                db.query("PRAGMA table_info(`difficulty_states`)").use { cursor ->
+                    val nameIdx = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIdx >= 0) {
+                            existingColumns.add(cursor.getString(nameIdx))
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            val hasUpdatedAt = existingColumns.contains("updatedAt")
+            val updatedAtSelect = if (hasUpdatedAt) "COALESCE(`updatedAt`, 0)" else "0"
+
             db.execSQL("DROP TABLE IF EXISTS `difficulty_states_new` ")
             db.execSQL(
                 """
@@ -203,6 +217,7 @@ abstract class YadinDatabase : RoomDatabase() {
                     `consecutiveCorrect` INTEGER NOT NULL,
                     `consecutiveWrong` INTEGER NOT NULL,
                     `hasReachedVeryHard` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
                     PRIMARY KEY(`id`),
                     FOREIGN KEY(`conceptId`) REFERENCES `concepts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
                 )
@@ -210,8 +225,8 @@ abstract class YadinDatabase : RoomDatabase() {
             )
             db.execSQL(
                 """
-                INSERT INTO `difficulty_states_new` (`id`, `conceptId`, `direction`, `current`, `consecutiveCorrect`, `consecutiveWrong`, `hasReachedVeryHard`)
-                SELECT `id`, `conceptId`, `direction`, `current`, `consecutiveCorrect`, `consecutiveWrong`, `hasReachedVeryHard`
+                INSERT INTO `difficulty_states_new` (`id`, `conceptId`, `direction`, `current`, `consecutiveCorrect`, `consecutiveWrong`, `hasReachedVeryHard`, `updatedAt`)
+                SELECT `id`, `conceptId`, `direction`, `current`, `consecutiveCorrect`, `consecutiveWrong`, `hasReachedVeryHard`, $updatedAtSelect
                 FROM `difficulty_states`
                 WHERE `conceptId` IN (SELECT `id` FROM `concepts`)
                 """.trimIndent()
@@ -443,6 +458,12 @@ abstract class YadinDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `difficulty_states` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -466,7 +487,8 @@ abstract class YadinDatabase : RoomDatabase() {
                         MIGRATION_8_11,
                         MIGRATION_9_11,
                         MIGRATION_10_11,
-                        MIGRATION_11_12
+                        MIGRATION_11_12,
+                        MIGRATION_12_13
                     )
                     .fallbackToDestructiveMigration()
                     .fallbackToDestructiveMigrationOnDowngrade()

@@ -114,7 +114,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsDao = db.settingsDao(),
         syncOutboxRecorder = syncOutboxRecorder
     )
-    private val seedImporter = SeedImporter(application, db, db.conceptDao(), db.learningDao(), db.achievementDao())
+    private val seedImporter = SeedImporter(
+        context = application,
+        database = db,
+        conceptDao = db.conceptDao(),
+        learningDao = db.learningDao(),
+        achievementDao = db.achievementDao(),
+        syncOutboxRecorder = syncOutboxRecorder
+    )
     val backupRepo = BackupRepository(
         application,
         db,
@@ -403,7 +410,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         type: ReviewType,
         mode: ReviewMode,
         direction: CardDirection = appLanguageDirection.value,
-        quizLevel: QuizLevel = QuizLevel.NORMAL,
+        quizLevel: QuizLevel = defaultQuizLevel.value,
         limit: Int = 20
     ) {
         startFilteredSession(
@@ -412,7 +419,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mode = mode,
                 direction = direction,
                 quizLevel = quizLevel,
-                maxCards = limit
+                maxCards = limit,
+                algorithm = reviewAlgorithm.value
             )
         )
     }
@@ -425,9 +433,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             difficultyThreshold = difficultyThreshold.value,
             onAnswerRecorded = {
                 statisticsVm.refreshStatistics()
+                libraryVm.refreshSelectedWordDetailIfOpen()
             },
             onSessionCompleted = {
                 statisticsVm.refreshStatistics()
+                libraryVm.refreshSelectedWordDetailIfOpen()
                 triggerSilentCloudSync()
                 // حل نقص ISS-56: انتقال استاندارد به خلاصه نشست و هماهنگ‌سازی پشته ناوبری
                 navigateTo(Screen.SessionSummary)
@@ -442,9 +452,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             sm2Quality = quality,
             onAnswerRecorded = {
                 statisticsVm.refreshStatistics()
+                libraryVm.refreshSelectedWordDetailIfOpen()
             },
             onSessionCompleted = {
                 statisticsVm.refreshStatistics()
+                libraryVm.refreshSelectedWordDetailIfOpen()
                 triggerSilentCloudSync()
                 navigateTo(Screen.SessionSummary)
             }
@@ -616,6 +628,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsVm.refreshInstalledSeedInfo()
             statisticsVm.refreshStatistics()
             loadRecentWords()
+            settingsVm.syncCloudAfterRestore {
+                statisticsVm.refreshStatistics()
+                loadRecentWords()
+                libraryVm.refreshSelectedWordDetailIfOpen()
+            }
         }
     }
 
@@ -647,6 +664,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsVm.syncCloudNow {
             statisticsVm.refreshStatistics()
             loadRecentWords()
+            libraryVm.refreshSelectedWordDetailIfOpen()
         }
     }
 
@@ -654,6 +672,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsVm.syncCloudSilently {
             statisticsVm.refreshStatistics()
             loadRecentWords()
+            libraryVm.refreshSelectedWordDetailIfOpen()
         }
     }
 

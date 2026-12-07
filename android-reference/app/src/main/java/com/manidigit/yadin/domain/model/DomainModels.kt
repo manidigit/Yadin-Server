@@ -239,7 +239,8 @@ data class StatisticsSummary(
     val dueWeeklyCount: Int = 0,
     val dueMonthlyCount: Int = 0,
     val availableLearnedCount: Int = 0,
-    val unpracticedCount: Int = 0
+    val unpracticedCount: Int = 0,
+    val duePracticedCount: Int = 0
 )
 
 data class DailyReviewCount(

@@ -73,20 +73,40 @@ class VocabularyRepository(
         }
         val id = UUID.randomUUID().toString()
         val maxSort = all.maxOfOrNull { it.sortOrder } ?: 0
-        val entity = CategoryEntity(id = id, name = cleanName, sortOrder = maxSort + 1, isDefault = false)
-        conceptDao.insertCategory(entity)
-        return Category(id = id, name = cleanName, sortOrder = maxSort + 1, isDefault = false)
+        val sortOrder = maxSort + 1
+        val entity = CategoryEntity(id = id, name = cleanName, sortOrder = sortOrder, isDefault = false)
+        database.withTransaction {
+            conceptDao.insertCategory(entity)
+            syncOutboxRecorder?.recordPersonalCategoryUpsert(id = id, name = cleanName, sortOrder = sortOrder)
+        }
+        return Category(id = id, name = cleanName, sortOrder = sortOrder, isDefault = false)
     }
 
     suspend fun updateCategory(id: String, name: String) {
         val cleanName = name.trim()
         if (cleanName.isNotBlank()) {
-            conceptDao.updateCategoryName(id, cleanName)
+            database.withTransaction {
+                val existing = conceptDao.getCategoryById(id)
+                conceptDao.updateCategoryName(id, cleanName)
+                if (existing != null && !existing.isDefault) {
+                    syncOutboxRecorder?.recordPersonalCategoryUpsert(
+                        id = id,
+                        name = cleanName,
+                        sortOrder = existing.sortOrder
+                    )
+                }
+            }
         }
     }
 
     suspend fun deleteCategory(id: String) {
-        conceptDao.deleteCategory(id)
+        database.withTransaction {
+            val existing = conceptDao.getCategoryById(id)
+            conceptDao.deleteCategory(id)
+            if (existing != null && !existing.isDefault) {
+                syncOutboxRecorder?.recordPersonalCategoryDelete(id)
+            }
+        }
     }
 
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>> {
@@ -388,7 +408,23 @@ class VocabularyRepository(
 
     suspend fun reactivateWord(conceptId: String): Result<Unit> {
         return try {
-            conceptDao.reactivateConcept(conceptId)
+            database.withTransaction {
+                val now = System.currentTimeMillis()
+                conceptDao.reactivateConcept(conceptId, now)
+                val reactivatedConcept = conceptDao.getConceptById(conceptId)
+                if (reactivatedConcept != null) {
+                    val contents = conceptDao.getContentsForConcept(conceptId)
+                    val categories = conceptDao.getCategoriesForConcept(conceptId).map { it.id }
+                    val diff = learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)?.current?.name
+                        ?: VocabularyDifficulty.EASY.name
+                    syncOutboxRecorder?.recordPersonalConceptUpsert(
+                        concept = reactivatedConcept,
+                        contents = contents,
+                        categoryIds = categories,
+                        defaultDifficulty = diff
+                    )
+                }
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -579,14 +615,16 @@ class VocabularyRepository(
                 conceptId = conceptId,
                 direction = CardDirection.NORMAL,
                 current = initialDifficulty,
-                hasReachedVeryHard = initialDifficulty == VocabularyDifficulty.VERY_HARD
+                hasReachedVeryHard = initialDifficulty == VocabularyDifficulty.VERY_HARD,
+                updatedAt = now
             )
             val reverseDiff = DifficultyStateEntity(
                 id = UUID.randomUUID().toString(),
                 conceptId = conceptId,
                 direction = CardDirection.REVERSE,
                 current = initialDifficulty,
-                hasReachedVeryHard = initialDifficulty == VocabularyDifficulty.VERY_HARD
+                hasReachedVeryHard = initialDifficulty == VocabularyDifficulty.VERY_HARD,
+                updatedAt = now
             )
 
             conceptDao.insertConcept(concept)
@@ -802,13 +840,19 @@ class VocabularyRepository(
                 StageDuesHolder(dueDaily, dueWeekly, dueMonthly, availLearned)
             }
 
-            data class ReviewsHolder(val dueToday: Int, val reviewedToday: Int, val totalReviews: Int)
+            data class ReviewsHolder(
+                val dueToday: Int,
+                val duePracticed: Int,
+                val reviewedToday: Int,
+                val totalReviews: Int
+            )
             val reviewsFlow: Flow<ReviewsHolder> = combine(
                 learningDao.getDueCountFlow(direction, today),
+                learningDao.getPracticedDueCountFlow(direction, today),
                 reviewSessionDao.getReviewCountForDayFlow(today, direction),
                 reviewSessionDao.getTotalReviewsCountFlow(direction)
-            ) { dueToday, reviewedToday, totalReviews ->
-                ReviewsHolder(dueToday, reviewedToday, totalReviews)
+            ) { dueToday, duePracticed, reviewedToday, totalReviews ->
+                ReviewsHolder(dueToday, duePracticed, reviewedToday, totalReviews)
             }
 
             combine(
@@ -851,7 +895,8 @@ class VocabularyRepository(
                     dueWeeklyCount = dueWeekly,
                     dueMonthlyCount = dueMonthly,
                     availableLearnedCount = availLearned,
-                    unpracticedCount = unstarted
+                    unpracticedCount = unstarted,
+                    duePracticedCount = reviews.duePracticed
                 )
             }
         }
@@ -890,26 +935,26 @@ class VocabularyRepository(
     }
 
     private suspend fun updateConceptDifficulty(conceptId: String, difficulty: VocabularyDifficulty) {
+        val now = System.currentTimeMillis()
         for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
             val existing = learningDao.getDifficultyState(conceptId, dir)
-            if (existing != null) {
-                learningDao.updateDifficultyState(
-                    existing.copy(
-                        current = difficulty,
-                        hasReachedVeryHard = existing.hasReachedVeryHard || difficulty == VocabularyDifficulty.VERY_HARD
-                    )
-                )
+            val updated = if (existing != null) {
+                existing.copy(
+                    current = difficulty,
+                    hasReachedVeryHard = existing.hasReachedVeryHard || difficulty == VocabularyDifficulty.VERY_HARD,
+                    updatedAt = now
+                ).also { learningDao.updateDifficultyState(it) }
             } else {
-                learningDao.insertDifficultyState(
-                    DifficultyStateEntity(
-                        id = UUID.randomUUID().toString(),
-                        conceptId = conceptId,
-                        direction = dir,
-                        current = difficulty,
-                        hasReachedVeryHard = difficulty == VocabularyDifficulty.VERY_HARD
-                    )
-                )
+                DifficultyStateEntity(
+                    id = UUID.randomUUID().toString(),
+                    conceptId = conceptId,
+                    direction = dir,
+                    current = difficulty,
+                    hasReachedVeryHard = difficulty == VocabularyDifficulty.VERY_HARD,
+                    updatedAt = now
+                ).also { learningDao.insertDifficultyState(it) }
             }
+            syncOutboxRecorder?.recordDifficultyState(updated)
         }
     }
 
@@ -1211,7 +1256,13 @@ class VocabularyRepository(
     }
 
     private val auditService by lazy {
-        com.manidigit.yadin.domain.algorithm.VocabularyAuditService(database, conceptDao, learningDao, reviewSessionDao)
+        com.manidigit.yadin.domain.algorithm.VocabularyAuditService(
+            database = database,
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            reviewSessionDao = reviewSessionDao,
+            syncOutboxRecorder = syncOutboxRecorder
+        )
     }
 
     suspend fun scanLibraryForAudit(

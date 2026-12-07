@@ -125,7 +125,8 @@ class CloudSyncManager(
             }
             return existingDiff.copy(
                 current = serverDefaultDifficulty,
-                hasReachedVeryHard = serverDefaultDifficulty == VocabularyDifficulty.VERY_HARD
+                hasReachedVeryHard = serverDefaultDifficulty == VocabularyDifficulty.VERY_HARD,
+                updatedAt = System.currentTimeMillis()
             )
         }
     }
@@ -195,7 +196,10 @@ class CloudSyncManager(
                 val isFirstSyncForAccount = syncDao.getMeta(bootstrapKey) != "1"
                 val isSnapshotAlreadySeeded = syncDao.getMeta(snapshotSeededKey) == "1"
                 if (!isSnapshotAlreadySeeded || forceFullProgressEnqueue) {
-                    seedInitialOfflineSnapshotIntoOutbox(userId)
+                    seedInitialOfflineSnapshotIntoOutbox(
+                        userId = userId,
+                        useFreshOperationIds = forceFullProgressEnqueue
+                    )
                     syncDao.setMeta(SyncMetadataEntity(snapshotSeededKey, "1"))
                 }
 
@@ -250,9 +254,32 @@ class CloudSyncManager(
      * در نخستین اتصال حساب کاربری، داده‌های آفلاین ارزشمند موجود در Room را با شناسه‌های قطعی (Deterministic UUID)
      * به صف Outbox اضافه می‌کند تا هیچ‌یک از مرورها، پیشرفت‌ها، دستاوردها یا تنظیمات پیشین کاربر از دست نروند (AUD-23).
      */
-    private suspend fun seedInitialOfflineSnapshotIntoOutbox(userId: String = "default") {
+    private suspend fun seedInitialOfflineSnapshotIntoOutbox(
+        userId: String = "default",
+        useFreshOperationIds: Boolean = false
+    ) {
         val now = System.currentTimeMillis()
         val batch = mutableListOf<SyncOutboxEntity>()
+        fun opIdFor(entityType: String, entityId: String): String =
+            if (useFreshOperationIds) UUID.randomUUID().toString()
+            else deterministicSnapshotOpId(userId, entityType, entityId)
+
+        // ۰. دسته‌بندی‌های شخصی (غیر پیش‌فرض)
+        val customCategories = conceptDao.getAllCategories().filter { !it.isDefault }
+        for (cat in customCategories) {
+            batch.add(
+                SyncOutboxEntity(
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY, cat.id),
+                    entityType = SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY,
+                    entityId = cat.id,
+                    operation = "upsert",
+                    payloadJson = SimpleJson.stringify(
+                        SyncPayloadBuilder.personalCategoryPayload(cat.id, cat.name, cat.sortOrder)
+                    ),
+                    createdAt = now
+                )
+            )
+        }
 
         // ۱. تنظیمات غیرمختص دستگاه
         val allSettings = settingsDao.getAllSettings()
@@ -260,7 +287,7 @@ class CloudSyncManager(
             if (!SyncPayloadBuilder.isSyncableSettingKey(s.key)) continue
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_USER_SETTING, s.key),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_USER_SETTING, s.key),
                     entityType = SyncPayloadBuilder.ENTITY_USER_SETTING,
                     entityId = s.key,
                     operation = "upsert",
@@ -275,7 +302,7 @@ class CloudSyncManager(
         for (sess in sessions) {
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_REVIEW_SESSION, sess.id),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_REVIEW_SESSION, sess.id),
                     entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION,
                     entityId = sess.id,
                     operation = "upsert",
@@ -289,7 +316,7 @@ class CloudSyncManager(
         for (item in sessionItems) {
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM, item.id),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM, item.id),
                     entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM,
                     entityId = item.id,
                     operation = "upsert",
@@ -322,7 +349,7 @@ class CloudSyncManager(
         for (ls in practicedLearning) {
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_LEARNING_STATE, ls.id),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_LEARNING_STATE, ls.id),
                     entityType = SyncPayloadBuilder.ENTITY_LEARNING_STATE,
                     entityId = ls.id,
                     operation = "upsert",
@@ -339,7 +366,7 @@ class CloudSyncManager(
         for (ds in modifiedDifficulties) {
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_DIFFICULTY_STATE, ds.id),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_DIFFICULTY_STATE, ds.id),
                     entityType = SyncPayloadBuilder.ENTITY_DIFFICULTY_STATE,
                     entityId = ds.id,
                     operation = "upsert",
@@ -356,7 +383,7 @@ class CloudSyncManager(
         for (ach in achievements) {
             batch.add(
                 SyncOutboxEntity(
-                    operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_ACHIEVEMENT, ach.id),
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_ACHIEVEMENT, ach.id),
                     entityType = SyncPayloadBuilder.ENTITY_ACHIEVEMENT,
                     entityId = ach.id,
                     operation = "upsert",
@@ -970,6 +997,35 @@ class CloudSyncManager(
                 true
             }
 
+            SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY -> {
+                val catId = payload.str("id")?.trim().orEmpty().ifBlank { change.entityId }
+                if (catId.isEmpty()) return false
+                if (change.operation == "delete" || payload.boolVal("deleted", false)) {
+                    val existingCat = conceptDao.getCategoryById(catId) ?: return false
+                    if (!existingCat.isDefault) {
+                        conceptDao.deleteCategory(catId)
+                    }
+                    return true
+                }
+                val name = payload.str("name")?.trim().orEmpty()
+                if (name.isEmpty()) return false
+                val sortOrder = payload.intVal("sortOrder", 100)
+                val existingCat = conceptDao.getCategoryById(catId)
+                if (existingCat == null) {
+                    conceptDao.insertCategory(
+                        CategoryEntity(
+                            id = catId,
+                            name = name,
+                            sortOrder = sortOrder,
+                            isDefault = false
+                        )
+                    )
+                } else if (!existingCat.isDefault) {
+                    conceptDao.updateCategoryName(catId, name)
+                }
+                true
+            }
+
             SyncPayloadBuilder.ENTITY_PERSONAL_CONCEPT -> {
                 if (change.operation == "delete" || payload.boolVal("deleted", false)) {
                     conceptDao.softDeleteConcept(change.entityId)
@@ -988,30 +1044,56 @@ class CloudSyncManager(
                 val existing = learningDao.getLearningState(conceptId, dir)
                 val now = System.currentTimeMillis()
                 val incomingUpdatedAt = payload.longVal("clientUpdatedAt", 0L)
+                val incomingSm2Reps = payload.intVal("sm2Repetitions", 0)
+                val incomingSm2Interval = payload.intVal("sm2IntervalDays", 0)
+                val incomingFsrsReps = payload.intVal("fsrsReps", 0)
+                val incomingLastDay = payload.str("lastReviewedDay")?.takeIf { it.isNotBlank() }
+                val rawNextDay = payload.str("nextReviewDay")?.takeIf { it.isNotBlank() }
+                val safeNextDay = when {
+                    rawNextDay != null -> rawNextDay
+                    stage != Stage.LEARNED && (incomingSm2Reps > 0 || incomingFsrsReps > 0 || incomingLastDay != null) -> {
+                        existing?.nextReviewDay
+                            ?: ClockAndDayMath.addDays(
+                                incomingLastDay ?: ClockAndDayMath.todayDayString(),
+                                maxOf(1, incomingSm2Interval)
+                            )
+                    }
+                    stage != Stage.LEARNED -> ClockAndDayMath.todayDayString()
+                    else -> null
+                }
                 val entity = LearningStateEntity(
                     id = existing?.id ?: payload.str("id")?.takeIf { it.isNotBlank() } ?: change.entityId,
                     conceptId = conceptId,
                     direction = dir,
                     stage = stage,
-                    nextReviewDay = payload.str("nextReviewDay")?.takeIf { it.isNotBlank() },
-                    lastReviewedDay = payload.str("lastReviewedDay")?.takeIf { it.isNotBlank() },
+                    nextReviewDay = safeNextDay,
+                    lastReviewedDay = incomingLastDay,
                     createdAt = existing?.createdAt ?: payload.longVal("clientCreatedAt", now).let { if (it > 0) it else now },
                     updatedAt = if (incomingUpdatedAt > 0L) incomingUpdatedAt else now,
-                    sm2Repetitions = payload.intVal("sm2Repetitions", 0),
+                    sm2Repetitions = incomingSm2Reps,
                     sm2EasinessFactor = payload.doubleVal("sm2EasinessFactor", 2.5),
-                    sm2IntervalDays = payload.intVal("sm2IntervalDays", 0),
+                    sm2IntervalDays = incomingSm2Interval,
                     fsrsStability = payload.doubleVal("fsrsStability", 0.0),
                     fsrsDifficulty = payload.doubleVal("fsrsDifficulty", 5.0),
-                    fsrsReps = payload.intVal("fsrsReps", 0),
+                    fsrsReps = incomingFsrsReps,
                     fsrsLapses = payload.intVal("fsrsLapses", 0),
                     fsrsState = payload.intVal("fsrsState", 0)
                 )
-                // محافظت از وضعیت تمرین‌شده محلی در برابر رکوردهای خام یا قدیمی‌تر لاگ سرور
+                // محافظت از وضعیت تمرین‌شده محلی در برابر رکوردهای خام، بدون زمان‌بندی معتبر یا قدیمی‌تر سرور
                 if (existing != null && SyncPayloadBuilder.isPracticedLearningState(existing)) {
                     if (!SyncPayloadBuilder.isPracticedLearningState(entity)) {
                         return false
                     }
-                    if (incomingUpdatedAt > 0L && existing.updatedAt > incomingUpdatedAt) {
+                    if (incomingUpdatedAt <= 0L) {
+                        return false
+                    }
+                    if (existing.updatedAt > incomingUpdatedAt) {
+                        return false
+                    }
+                    if (existing.updatedAt == incomingUpdatedAt &&
+                        existing.nextReviewDay != null &&
+                        (entity.nextReviewDay == null || entity.nextReviewDay < existing.nextReviewDay)
+                    ) {
                         return false
                     }
                 }
@@ -1026,9 +1108,20 @@ class CloudSyncManager(
                 val diffStr = payload.str("currentDifficulty") ?: payload.str("current")
                 val diff = parseEnum(diffStr, VocabularyDifficulty.EASY)
                 val existing = learningDao.getDifficultyState(conceptId, dir)
+                val incomingUpdatedAt = payload.longVal("clientUpdatedAt", 0L)
                 val reachedVh = (existing?.hasReachedVeryHard == true) ||
                     payload.boolVal("hasReachedVeryHard", false) ||
                     diff == VocabularyDifficulty.VERY_HARD
+
+                if (existing != null && existing.updatedAt > 0L && (incomingUpdatedAt <= 0L || existing.updatedAt > incomingUpdatedAt)) {
+                    if (reachedVh && !existing.hasReachedVeryHard) {
+                        learningDao.updateDifficultyState(existing.copy(hasReachedVeryHard = true))
+                        return true
+                    }
+                    return false
+                }
+
+                val effectiveUpdatedAt = if (incomingUpdatedAt > 0L) incomingUpdatedAt else System.currentTimeMillis()
                 val entity = DifficultyStateEntity(
                     id = existing?.id ?: payload.str("id")?.takeIf { it.isNotBlank() } ?: change.entityId,
                     conceptId = conceptId,
@@ -1036,7 +1129,8 @@ class CloudSyncManager(
                     current = diff,
                     consecutiveCorrect = payload.intVal("consecutiveCorrect", 0),
                     consecutiveWrong = payload.intVal("consecutiveWrong", 0),
-                    hasReachedVeryHard = reachedVh
+                    hasReachedVeryHard = reachedVh,
+                    updatedAt = effectiveUpdatedAt
                 )
                 learningDao.insertDifficultyState(entity)
                 true
