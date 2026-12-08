@@ -1,76 +1,143 @@
-# Yadin Server & Web App
+<p align="center">
+  <img src="android-reference/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="104" alt="نشان یادین">
+</p>
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3), and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, Room v13, 13,307-concept canonical vocabulary seed, rev `126`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
+<h1 align="center">یادین · Yadin</h1>
+<p align="center"><strong>یادگیری واژگان اسپانیایی و فارسی با فلش‌کارت، آزمون و مرور فاصله‌دار</strong></p>
 
-## Vocabulary relations
+<p align="center">
+  <a href="https://yadin.manico.es/yadin/"><img src="https://img.shields.io/badge/WEB-Open%20Yadin-2563EB?style=for-the-badge" alt="باز کردن یادین وب"></a>
+  <a href="https://github.com/manidigit/Yadin-Server/actions/workflows/android.yml"><img src="https://img.shields.io/badge/ANDROID-2.5.4-0F766E?style=for-the-badge&logo=android&logoColor=white" alt="بیلد اندروید ۲.۵.۴"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/CHANGELOG-Release%20notes-6941C6?style=for-the-badge" alt="تاریخچهٔ تغییرات"></a>
+</p>
 
-Android release **2.5.4** (version code **126**) and the web app share the educational group catalog and the opt-in related flashcard review. Related review changes the order of eligible cards within the current queue. See the [relations architecture](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md) and [changelog](CHANGELOG.md).
+<p align="center">
+  <a href="#quick-start">شروع سریع</a> ·
+  <a href="#screenshots">نمای برنامه</a> ·
+  <a href="#related-words">واژه‌های مرتبط</a> ·
+  <a href="#development">توسعه و استقرار</a>
+</p>
 
-On an existing server, apply pending migrations and use **Add official relations only** in the admin panel to import missing links for already published concepts. The import checks the canonical package checksum and retains the current vocabulary revision, existing links and study history. Web caches refresh relations when the server reports a different relation count.
+## یادین چیست؟
 
-The Android in-app guide explains how to enable related flashcard review and where to see vocabulary links.
+یادین برای تمرین واژه‌ها، عبارت‌ها و جمله‌های اسپانیایی و فارسی ساخته شده است. می‌توانی از بانک عمومی شروع کنی، واژه‌های دلخواهت را به کتابخانهٔ شخصی اضافه کنی و یادگیری را در جهت اسپانیایی به فارسی یا فارسی به اسپانیایی ادامه بدهی. نسخهٔ اندروید مرور و کتابخانه را آفلاین اجرا می‌کند و اتصال حساب، همگام‌سازی با وب را ممکن می‌کند.
 
-## Architecture Overview
+<a name="screenshots"></a>
 
-- **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB v3 caching with `userId`-scoped isolation, Priority Focus Pool + free-practice drills, grammatical role/polarity badges & filters, interactive semantic concept relations, and exact algorithm parity with Android
-- **Android App (`android-reference/`, Room v13):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Focus Word Pool, Concept Relations Graph, Statistics, local Backup/Restore v3) with non-destructive Room migrations (`MIGRATION_11_12`, `MIGRATION_12_13`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`, `/vocabulary/relations`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
-- **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
-- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `005`)
-- **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
-- **Vocabulary Separation, Relations & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) carries `grammarRole`, `isNegative`, and semantic `concept_relations` (`SYNONYM`, `ANTONYM`, `USED_IN`, `INFLECTED_FORM`, `CONTRAST`, `EXAMPLE_OF`, `RELATED_TO`, `DERIVED_FROM`, `NEGATIVE_FORM`) and is read-only for members; admins can stage global edits, difficulty calibrations, additions, and archives on the server (`admin_vocabulary_drafts`, singly or in 500-item batches via `PUT /api/v1/admin/vocabulary/drafts/batch`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`), personal relations, and per-user Priority Focus Pool memberships are strictly isolated per user and cascade on user deletion
-- **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, `focus_concept` priority/note sync, `personal_relation` bidirectional/directed edges, and optimistic version conflict detection
+## نمای برنامه
 
-## Directory Structure
+<table>
+  <tr>
+    <th width="50%">کتابخانهٔ قابل جست‌وجو</th>
+    <th width="50%">تنظیم مرور و انتخاب نوع تمرین</th>
+  </tr>
+  <tr>
+    <td><img width="100%" src="docs/screenshots/web-library.jpg" alt="کتابخانهٔ یادین با جست‌وجوی واژه‌های اسپانیایی و فیلترهای مرور"></td>
+    <td><img width="100%" src="docs/screenshots/web-review.jpg" alt="تنظیمات مرور یادین با انتخاب فلش‌کارت، آزمون و منبع واژه‌ها"></td>
+  </tr>
+</table>
 
-- `index.php` — API & Web App shell front controller
-- `web/` — Zero-build Web App (`index.html`, `css/app.css`, `js/domain/`, `js/core/`, `js/ui/`, `favicon.svg`, `manifest.webmanifest`)
-- `bootstrap/app.php` — Environment loader and PSR-4 autoloading
-- `src/App.php` — Route registration, Web App shell rendering, and lazy dependency wiring
-- `src/Http/` — `Router`, `Request`, `Response`, `ApiException`
-- `src/Middleware/` — `AuthMiddleware`, `AdminMiddleware`, `RateLimitMiddleware`, `CorsMiddleware`
-- `src/Security/` — `RateLimiter`, `AuditLogger`
-- `src/Validation/` — `Validator`
-- `src/Services/` — Auth, Token, User, SeedImport, VocabularyQuery, VocabularyPublisher, AdminVocabularyDraft, PersonalVocabulary, Settings, Sync services
-- `src/Controllers/` — HTTP controllers for each API domain
-- `database/migrations/` — Forward-only SQL migrations (`001`–`005`) and `MigrationRunner.php`
-- `bin/` — CLI tools (`migrate.php`, `create-admin.php`, `import-seed.php`)
-- `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
-- `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist
-- `docs/WEB_APP.md` — Web App architecture, algorithm parity, IndexedDB isolation, keyboard shortcuts, and security controls
-- `docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md` — Comprehensive linguistic relations taxonomy, cognitive word families, data sanitization pipeline, and intelligent quiz distractor engine specification
-- `android-reference/` — Unified offline-first Android client (Kotlin/Compose, Room v13, Cloud Sync, incremental vocabulary updates, canonical seed `android-reference/seed/`)
-- `.github/workflows/android.yml` — Automated Android JVM unit tests and canonical keystore-signed APK build (`ANDROID_DEBUG_KEYSTORE_BASE64`)
+<a name="quick-start"></a>
 
-## Environment Variables
+## شروع سریع
 
-Copy `.env.example` to `.env` on the server (never commit `.env` or secrets):
+| نسخه | شروع کار |
+| --- | --- |
+| **وب** | [یادین وب](https://yadin.manico.es/yadin/) را باز کن و با حسابی که مدیر سامانه ساخته وارد شو. |
+| **اندروید** | از [صفحهٔ دانلود بیلد ۲.۵.۴](https://github.com/manidigit/Yadin-Server/actions/runs/48172645516/artifacts/16221439848) بستهٔ `yadin-android-debug-apk` را بگیر، ZIP را باز کن و `app-debug.apk` را نصب کن. دریافت Artifact مخزن خصوصی به دسترسی GitHub نیاز دارد. |
 
-- `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` — MariaDB connection settings (supports `base64:` encoded values)
-- `APP_ENV`, `APP_DEBUG`, `APP_TIMEZONE` — Runtime environment (`production`, `false`, `UTC`)
-- `ADMIN_BOOTSTRAP_TOKEN` — Temporary >=32-char high-entropy secret used once for `POST /api/v1/admin/bootstrap` (remove after creating the first admin)
-- `CORS_ALLOWED_ORIGIN` — Comma-separated explicit origin allowlist (e.g. `https://yadin.manico.es`); wildcard `*` is intentionally ignored
-- `STORAGE_PATH` — Optional server-side storage directory for verified seed packages (`<STORAGE_PATH>/seed/`)
+1. در **کتابخانه** یک واژه را جست‌وجو کن و ترجمه، تلفظ و روابط موجودش را ببین.
+2. در **مرور**، جهت زبان، نوع تمرین، دسته، سطح و تعداد کارت‌ها را انتخاب کن.
+3. پاسخ کارت را ببین و نتیجهٔ مرور را ثبت کن. برنامه با الگوریتم منتخب، زمان مرور بعدی را به‌روزرسانی می‌کند.
+4. برای تمرین دوبارهٔ یک گروه شخصی از کلمات، واژه‌ها را ستاره‌دار کن و از مخزن **کلمات مهم** استفاده کن.
 
-## Local Verification
+### قابلیت‌ها
+
+| قابلیت | کاربرد |
+| --- | --- |
+| **فلش‌کارت و آزمون چهارگزینه‌ای** | یادآوری معنی یا صورت واژه، با انتخاب جهت اسپانیایی ↔ فارسی. |
+| **مرور فاصله‌دار** | جعبه‌های یادین و الگوریتم‌های SM-2 و FSRS برای زمان‌بندی مرور. پیشرفت دو جهت مستقل ثبت می‌شود. |
+| **بانک عمومی و واژگان شخصی** | بانک رسمی همراه اندروید شامل ۱۳٬۳۰۷ مفهوم است. کتابخانهٔ شخصی برای واژه‌ها، ترجمه‌ها و دسته‌های خودت است. تعداد واژه‌های فعال وب به نسخهٔ منتشرشده روی سرور بستگی دارد. |
+| **روابط واژگان** | مشاهدهٔ پیوندهایی مثل مترادف، متضاد، هم‌خانواده، کاربرد در جمله و شکل صرف‌شده؛ بسته به دادهٔ همان مدخل. |
+| **کلمات مهم، تلفظ و پیشرفت** | تمرین واژه‌های ستاره‌دار، شنیدن تلفظ و بررسی مرورهای سررسیدشده، مراحل یادگیری و سابقهٔ تمرین. |
+| **آفلاین و همگام‌سازی** | اندروید با پایگاه محلی Room کار می‌کند. وب داده‌ها را در IndexedDB نگه می‌دارد. اتصال حساب، انتقال واژه‌های شخصی و پیشرفت بین دستگاه‌ها را ممکن می‌کند. |
+
+<a name="related-words"></a>
+
+## واژه‌های مرتبط
+
+مثلاً در جزئیات **Panadería** (نانوایی) می‌توان به **el pan** (نان) یا **Panadero / panadera** (نانوا) رفت. تصویر زیر از کتابخانهٔ وب یادین گرفته شده است.
+
+<p align="center">
+  <img src="docs/screenshots/web-relations.jpg" width="605" alt="روابط نانوایی با نان و نانوا در کتابخانهٔ وب یادین">
+</p>
+
+- برای مشاهدهٔ روابط، جزئیات واژه را در کتابخانه باز کن. در فلش‌کارت هم رابطه‌ها و گروه‌های آموزشی موجود بعد از نمایش پاسخ دیده می‌شوند.
+- برای مرور خوشه‌ای، در تنظیمات فلش‌کارت **«اولویت با واژه‌های مرتبط در همین صف»** را روشن کن. حداکثر سه کارت مرتبطِ واجد شرایط می‌توانند نزدیک کارت محوری بیایند. فیلترها، اولویت سررسید و سقف جلسه اعمال می‌شوند.
+- گروه‌های آموزشی اولیه ۳۴ گروه‌اند و پوشش هر مدخل به رابطه‌ها و عضویت‌های ثبت‌شدهٔ آن بستگی دارد. مرور خودکار فعلاً در محدودهٔ صف جاری انجام می‌شود.
+
+[سند معماری شبکهٔ واژگان و قواعد مرور مرتبط](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md)
+
+## داده و پیشرفت بین دستگاه‌ها
+
+- **دو جهت تمرین:** تمرین یک واژه به اسپانیایی ← فارسی، سررسید فارسی ← اسپانیایی همان واژه را تغییر نمی‌دهد.
+- **تمرین آفلاین اندروید:** می‌توان صف، کتابخانهٔ محلی، تاریخچه و پشتیبان‌گیری را روی دستگاه استفاده کرد. پس از ورود و اتصال، تغییرات در صف همگام‌سازی قرار می‌گیرند.
+- **به‌روزرسانی بانک عمومی:** نسخهٔ داده جدا از نسخهٔ APK منتشر می‌شود. کلاینت‌ها نسخهٔ بانک را از سرور می‌خوانند و تغییرات واژگان را دریافت می‌کنند.
+- **حفظ تاریخچه:** سرور تلاش‌های مرور را با شناسهٔ هر تلاش ثبت می‌کند. مسیرهای همگام‌سازی ترتیب رویدادها و نسخهٔ رکوردها را پیگیری می‌کنند.
+
+## مدیریت بانک واژگان
+
+واژگان عمومی برای کاربران عادی قابل مطالعه‌اند. مدیر می‌تواند افزودن، ویرایش، کالیبراسیون دشواری و بایگانی واژه‌های عمومی را در صف پیش‌نویس جمع کند و همه را در یک نسخه منتشر کند. واژگان، روابط شخصی و تنظیمات هر حساب با شناسهٔ همان کاربر نگهداری می‌شوند.
+
+در هاست موجود، بعد از اعمال مهاجرت‌های پایگاه‌داده، گزینهٔ **«افزودن فقط روابط رسمی»** پیوندهای مفقود را از بستهٔ معتبر به واژه‌های عمومی منتشرشده اضافه می‌کند و نسخهٔ جاری بانک، محتوای واژه‌ها و سابقهٔ مطالعه را حفظ می‌کند. اقدام **«ورود کامل بانک رسمی»** می‌تواند متن، دسته‌بندی و دشواری واژه‌های مشترک را با مقادیر بسته جایگزین کند. [راهنمای استقرار و ورود داده](docs/API_AND_DEPLOYMENT.md)
+
+<a name="development"></a>
+
+## توسعه و استقرار
+
+| بخش | فناوری و مسیر |
+| --- | --- |
+| **وب** | HTML، CSS و JavaScript بدون مرحلهٔ build، رابط RTL فارسی و متن LTR اسپانیایی، IndexedDB. [`web/`](web/) |
+| **اندروید** | Kotlin، Jetpack Compose و Room 13. بانک رسمی همراه برنامه در `android-reference/seed/` است. [راهنمای اندروید](android-reference/README.md) |
+| **API** | PHP 8.3 و MariaDB 10.6+، مسیرهای نسخه‌دار `/api/v1` و ثبت مهاجرت‌های SQL. [`src/`](src/) · [`database/`](database/) |
+| **همگام‌سازی** | `/sync/push` و `/sync/pull` برای صف تغییرات، مدیریت نسخه‌ها و جلوگیری از ثبت دوبارهٔ تلاش مرور. [معماری وب](docs/WEB_APP.md) |
+| **انتشار** | اعتبارسنجی PHP و وب در GitHub Actions و انتقال به cPanel با FTPS. بیلد اندروید بعد از تست، APK را با کلید ثابت پروژه امضا می‌کند. [کارهای خودکار](.github/workflows/) |
+
+<details>
+<summary><strong>اجرای تست‌ها و ساخت محلی</strong></summary>
 
 ```bash
-# PHP syntax check across all files
-find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
-
-# Run full automated backend & web-shell test suite (including canonical 13,307-concept seed import)
+composer install
 php tests/run.php
-
-# JavaScript syntax check & Android-to-Web domain algorithm parity tests
-find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
 node --test tests/domain-algorithms.test.mjs
 
-# Android JVM unit tests (Room v13 sync codecs, payload builders, SRS algorithms, seed updates, relations & focus pool)
-gradle -p android-reference :app:testDebugUnitTest --no-daemon
+cd android-reference
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
 ```
 
-## Documentation & Operations
+برای اندروید به JDK 17 و Android SDK نیاز است. روند CI برای ساخت APK قابل نصب روی نسخهٔ قبلی از کلید امضای ثابت پروژه استفاده می‌کند. برای تنظیم آن، [راهنمای انتشار اندروید](android-reference/docs/RELEASE_ROUTINE_CHECKLIST.md) را ببین.
 
-- Read [`docs/API_AND_DEPLOYMENT.md`](./docs/API_AND_DEPLOYMENT.md) before running production database migrations, bootstrapping the first administrator, or importing the canonical vocabulary seed.
-- Read [`docs/WEB_APP.md`](./docs/WEB_APP.md) for Web App features, offline caching, algorithm parity, and browser security details.
+</details>
 
-> **Important:** Production database migrations and seed imports are **never** executed automatically on push. Always back up the production MariaDB database before applying `002`–`005`.
+<details>
+<summary><strong>تنظیمات سرور و بررسی استقرار</strong></summary>
+
+1. تنظیمات MariaDB را بر اساس [نمونهٔ محیط](.env.example) تنظیم کن. متغیرهای اتصال `DB_HOST`، `DB_PORT`، `DB_DATABASE`، `DB_USERNAME` و `DB_PASSWORD` هستند.
+2. `APP_ENV`، `APP_DEBUG`، `APP_TIMEZONE` و در صورت نیاز `CORS_ALLOWED_ORIGIN` و `STORAGE_PATH` را تنظیم کن. `ADMIN_BOOTSTRAP_TOKEN` برای راه‌اندازی اولیهٔ مدیر است. اطلاعات محرمانه باید در تنظیمات محیط بمانند.
+3. برای هاست موجود، از MariaDB پشتیبان بگیر و مهاجرت‌های لازم را طبق راهنما اجرا کن. انتشار فایل‌ها روی هاست، مهاجرت و ورود بستهٔ واژگان را خودکار انجام نمی‌دهد.
+4. پس از استقرار، پاسخ `/api/v1/health`، وضعیت مهاجرت در `/api/v1/ready` و نسخهٔ واژگان در `/api/v1/vocabulary/manifest` را بررسی کن.
+
+[مرجع API و راهنمای عملیاتی cPanel](docs/API_AND_DEPLOYMENT.md)
+
+</details>
+
+## مستندات پروژه
+
+| سند | محتوا |
+| --- | --- |
+| [تاریخچهٔ انتشار](CHANGELOG.md) · [تاریخچهٔ مفصل اندروید](android-reference/docs/CHANGELOG.md) | تغییرات نسخه‌ها و جزئیات فنی انتشار |
+| [راهنمای وب](docs/WEB_APP.md) | صفحات، ذخیرهٔ محلی، مرور، امنیت و همگام‌سازی |
+| [معماری روابط واژگان](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md) | طبقه‌بندی روابط، گروه‌ها و قواعد صف مطالعه |
+| [API و استقرار](docs/API_AND_DEPLOYMENT.md) | مسیرهای API، مهاجرت، ورود داده و بررسی هاست |
+| [مشخصات اندروید](android-reference/docs/Yadin-Specification1-1.md) | قواعد یادگیری، داده و رفتار برنامه |
