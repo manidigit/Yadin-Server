@@ -288,6 +288,9 @@ export class YadinApiClient {
   vocabularyChanges(sinceRevision, cursor = 0, limit = 500) {
     return this.request('GET', '/vocabulary/changes', { auth: false, query: { sinceRevision, cursor, limit } });
   }
+  vocabularyRelations(cursor = 0, limit = 500) {
+    return this.request('GET', '/vocabulary/relations', { auth: false, query: { cursor, limit } });
+  }
 
   // ---- Personal Vocabulary & Categories ----
   listPersonalVocabulary({ cursor = 0, limit = 200, q = '', includeDeleted = false } = {}) {

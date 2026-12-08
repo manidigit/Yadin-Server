@@ -70,10 +70,11 @@ Strictly returns published global records (`owner_user_id IS NULL AND status = '
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/vocabulary/manifest` | Public | Current global revision metadata (`revisionNumber`, `seedVersion`, `conceptCount`, `categoriesCount`, `sha256`, `publishedAt`). |
+| `GET` | `/api/v1/vocabulary/manifest` | Public | Current global revision metadata (`revisionNumber`, `seedVersion`, `bundledBaselineRevision`, `conceptCount`, `categoriesCount`, `sha256`, `publishedAt`). |
 | `GET` | `/api/v1/vocabulary/categories` | Public | Global categories ordered by `sortOrder ASC, name ASC`. |
-| `GET` | `/api/v1/vocabulary/snapshot` | Public | Cursor-paginated global concepts with all ordered `contents` (`translationIndex`, `canonicalKey`, `note`) and `categoryIds`. First page (`cursor=0`) also includes `categories`. |
-| `GET` | `/api/v1/vocabulary/changes` | Public | Incremental delta feed (`sinceRevision`, `cursor`, `limit`) including both `upsert` payloads and `delete` tombstones. |
+| `GET` | `/api/v1/vocabulary/snapshot` | Public | Cursor-paginated global concepts with `entryType`, `grammarRole`, `isNegative`, ordered `contents` (`translationIndex`, `canonicalKey`, `note`), `categoryIds`, and outgoing `relations`. First page (`cursor=0`) also includes `categories`. |
+| `GET` | `/api/v1/vocabulary/relations` | Public | Cursor-paginated active global semantic relations (`id`, `sourceConceptId`, `targetConceptId`, `relationType`, `isBidirectional`, `confidence`, `source`, `note`). |
+| `GET` | `/api/v1/vocabulary/changes` | Public | Incremental delta feed (`sinceRevision`, `cursor`, `limit`) including both `upsert` payloads (with `grammarRole`, `isNegative`, `relations`) and `delete` tombstones. |
 
 ### 2.5 Personal Vocabulary & Categories (Strictly User-Isolated)
 Every query and mutation enforces `owner_user_id = authenticatedUserId`.
@@ -82,12 +83,14 @@ Every query and mutation enforces `owner_user_id = authenticatedUserId`.
 |---|---|---|---|
 | `GET` | `/api/v1/me/vocabulary` | Bearer | Cursor-paginated list of the user's private concepts (`cursor`, `limit`, `q`, `includeDeleted`). |
 | `GET` | `/api/v1/me/vocabulary/changes` | Bearer | Incremental change feed for the user's private concepts. |
-| `POST` | `/api/v1/me/vocabulary` | Bearer | Creates a private concept (`201`) with multiple translations, notes, and global/personal categories. |
+| `POST` | `/api/v1/me/vocabulary` | Bearer | Creates a private concept (`201`) with `entryType`, optional `grammarRole` (`VERB`, `NOUN`, `ADJECTIVE`, `ADVERB`, `EXPRESSION`, `OTHER`), `isNegative` boolean flag, multiple translations, notes, and global/personal categories. |
 | `GET` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Retrieves a single owned private concept (`404` if missing or owned by another user). |
-| `PATCH` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Updates an owned private concept and increments `version`. |
+| `PATCH` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Updates an owned private concept (including `grammarRole` and `isNegative`) and increments `version`. |
 | `DELETE` | `/api/v1/me/vocabulary/{publicId}` | Bearer | Soft-deletes (tombstones) an owned private concept (`204`). |
 | `GET` | `/api/v1/me/categories` | Bearer | Lists global categories plus the user's own personal categories. |
 | `POST` | `/api/v1/me/categories` | Bearer | Creates a personal category owned strictly by the user (`201`). |
+| `PATCH` | `/api/v1/me/categories/{publicId}` | Bearer | Updates an owned non-default personal category (`403` for global or foreign categories). |
+| `DELETE` | `/api/v1/me/categories/{publicId}` | Bearer | Deletes an owned non-default personal category (`204`). |
 
 ### 2.6 Per-User Settings
 | Method | Path | Auth | Description |
@@ -109,7 +112,10 @@ Supported `entityType` values in `sync/push`:
 - `review_history` — **Strictly append-only.** Deduplicated by `(user_id, review_attempt_id)`. Accepts both standard UUIDs and composite Android `reviewAttemptId` strings (`${sessionId}_${conceptId}_${direction}_${index}`, hashed deterministically via UUID v5 `Uuid::fromDeterministicString`), auto-creating a placeholder parent `user_review_sessions` row if history arrives before its session. Rejects `delete`. Preserves client local `reviewedDay` (`YYYY-MM-DD`) verbatim.
 - `achievement` — Merges monotonically (`max(progress)`, earliest non-null `unlockedAt`) and avoids version bumps on no-op re-pushes.
 - `user_setting` — Same validation and device-local key guard as `PUT /api/v1/me/settings`, with no-op detection when value is unchanged.
-- `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user inside the same atomic database transaction as `recordOperation()`, and automatically creates missing personal categories referenced by `categoryId`/`categoryIds` using `categoryName`/`categoryNames` supplied by Android or Web clients.
+- `personal_category` — Creates, renames, reorders, or deletes user-owned non-default personal categories while rejecting global or foreign category IDs (`FORBIDDEN_ENTITY`).
+- `personal_concept` — Creates, updates, or soft-deletes private concepts owned by the user (preserving `grammarRole` and `isNegative`) inside the same atomic database transaction as `recordOperation()`, and automatically creates missing personal categories referenced by `categoryId`/`categoryIds` using `categoryName`/`categoryNames` supplied by Android or Web clients.
+- `focus_concept` — Per-user Priority / Focus Word Pool membership keyed by `(user_id, concept_id)` with `isFocused`, `priority` (`1..5`), optional `note` (`<= 250` chars), `clientUpdatedAt` conflict protection, and soft-delete / unstar support. Accessible to any global or user-owned concept; foreign private concepts are rejected (`CONCEPT_NOT_ACCESSIBLE`).
+- `personal_relation` — Per-user directed or symmetric semantic edges in `concept_relations` (`USED_IN`, `INFLECTED_FORM`, `SYNONYM`, `ANTONYM`, `CONTRAST`, `EXAMPLE_OF`, `RELATED_TO`, `DERIVED_FROM`, `NEGATIVE_FORM`) with `isBidirectional`, `confidence`, `source = 'USER'`, optional `note`, self-reference prevention (`VALIDATION_ERROR`), accessible concept verification, and strict owner isolation (`FORBIDDEN_ENTITY`).
 
 Global vocabulary entity types (`concept`, `global_concept`, `category`, `global_category`, `content`, `vocabulary_revision`) are strictly rejected (`FORBIDDEN_ENTITY_TYPE`). Referencing another user's private concept is rejected (`CONCEPT_NOT_ACCESSIBLE`).
 
@@ -122,12 +128,13 @@ Migrations are **forward-only** and **non-destructive**:
 2. `database/migrations/002_android_compatibility_and_security.sql` — Adds `schema_migrations`, `users.public_id`/`username`, `access_tokens`, token family rotation columns, `rate_limits`, `audit_logs`, Android `categories`/`concepts`/`contents` fields, removes single-translation uniqueness on `contents`, fixes `concepts.owner_user_id` to `ON DELETE CASCADE`, fixes `vocabulary_changes.concept_id` to `ON DELETE SET NULL`, and adds `vocabulary_obsolete_ids`.
 3. `database/migrations/003_personal_learning_and_sync.sql` — Creates `user_learning_states`, `user_difficulty_states`, `user_review_sessions`, `user_review_session_items`, `user_review_history`, `user_achievements`, `sync_operations`, and `sync_change_log`.
 4. `database/migrations/004_admin_vocabulary_drafts.sql` — Additive table `admin_vocabulary_drafts` for server-side staged global vocabulary edits, additions, and archives prior to manual batch publication (also auto-created safely on first admin draft access via `MigrationRunner` on zero-SSH cPanel deployments).
+5. `database/migrations/005_concept_relations_and_focus_pool.sql` — Adds `concepts.grammar_role` and `concepts.is_negative` (+ index `idx_concepts_grammar_role`), creates `concept_relations` (supporting both global `owner_user_id IS NULL` seed/admin edges and private per-user edges via generated `owner_scope_key`), and creates `user_focus_concepts` for per-user Priority / Focus Word Pool tracking.
 
 ### Production Migration Procedure (Manual & Safe)
 1. **Full Backup First:** In cPanel -> **phpMyAdmin**, select the production database -> **Export** -> SQL (include structure & data) and save the `.sql.gz` backup offline before changing anything.
 2. **Check Current Tables:** Verify whether `001_initial_schema.sql` tables already exist. If the database is empty, import `001_initial_schema.sql` first.
-3. **Apply `002` then `003`:** In phpMyAdmin -> **SQL** or **Import**, run `002_android_compatibility_and_security.sql` first, verify zero errors, then run `003_personal_learning_and_sync.sql`.
-4. **Record Applied Migrations:** Insert the filenames and SHA-256 checksums of `001`, `002`, and `003` into `schema_migrations` (or run `php bin/migrate.php` if CLI is available on staging/local) so `GET /api/v1/ready` reports `"migrations": "up_to_date"`.
+3. **Apply `002` through `005` in order:** In phpMyAdmin -> **SQL** or **Import**, run `002_android_compatibility_and_security.sql` through `005_concept_relations_and_focus_pool.sql` sequentially and verify zero errors.
+4. **Record Applied Migrations:** Insert the filenames and SHA-256 checksums of `001`–`005` into `schema_migrations` (or run `php bin/migrate.php` if CLI is available on staging/local) so `GET /api/v1/ready` reports `"migrations": "up_to_date"`.
 5. **Verify Live Health:** Confirm `GET https://yadin.manico.es/yadin/api/v1/health` and `GET https://yadin.manico.es/yadin/api/v1/ready` return HTTP `200`.
 
 ### Rollback Procedure
@@ -175,26 +182,26 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 
 ## 6. Android & Web Client Offline-First Sync & Feature Parity (`android-reference/` & `web/`)
 
-The Android client (`com.manidigit.yadin`, **v2.5.1 / versionCode 123**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`) shares the same domain logic, settings schema, backup format, and two-way sync protocol.
+The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v3.0.0` / rev `125`**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`, **IndexedDB v3**) shares the same domain logic, settings schema, backup format (`schemaVersion = 3`), grammatical/relation metadata, Priority Focus Pool, and two-way sync protocol.
 
 ### 6.1 In-Place APK Update Guarantee
-- `applicationId` (`com.manidigit.yadin`) is unchanged and `versionCode` increments monotonically (`122` → `123`).
-- Room upgrades non-destructively from **v11 → v12** via `MIGRATION_11_12`, adding only `sync_outbox` and `sync_metadata` without modifying existing tables or user data.
+- `applicationId` (`com.manidigit.yadin`) is unchanged and existing user data is preserved across upgrades.
+- Room upgrades non-destructively from **v11 → v12 → v13** (`MIGRATION_11_12` adds `sync_outbox` and `sync_metadata`; `MIGRATION_12_13` adds `concepts.grammarRole`, `concepts.isNegative`, `concept_relations`, and `focus_concepts`) without modifying or deleting existing user tables or study progress.
 - APK signing in `/.github/workflows/android.yml` uses the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
 
 ### 6.2 Client Sync & Security Architecture
 - **Encrypted Token Storage (`CloudAuthStore`):** Access and refresh tokens are encrypted using an Android Keystore `AES/GCM/NoPadding` (256-bit) key before being written to private `SharedPreferences`.
 - **Single-Flight Token Refresh & Socket Resilience (`CloudApiClient`):** All requests require HTTPS, send `Connection: close` to prevent shared-hosting Keep-Alive socket aborts, automatically retry transient socket/IO failures up to 3 times with backoff, and serialize `POST /api/v1/auth/refresh` via a coroutine `Mutex` so parallel calls cannot trigger server-side refresh-token reuse revocation.
 - **Two-Way Offline-First Sync (`SyncOutboxRecorder` + `CloudSyncManager`):**
-  - Captures local changes into `sync_outbox` with SQL-level referential push priority (`personal_concept` → `user_setting` → `review_session` → `review_session_item` → `review_history` → `learning_state` → `difficulty_state` → `achievement`).
+  - Captures local changes into `sync_outbox` with SQL-level referential push priority (`personal_category` → `personal_concept` → `user_setting` → `review_session` → `review_session_item` → `review_history` → `learning_state` → `difficulty_state` → `achievement` → `focus_concept` → `personal_relation`).
   - Runs `CloudSyncManager.cleanUpOutboxQueue()` (`recoverHistoryAndSessionsFromOutbox()`, `SyncDao.pruneUntouchedSeedRows()`, `SyncDao.deduplicateOutbox()`, and `backfillMissingHistoryFromPracticedLearningStates()`) on startup and before seeding/pushing.
-  - Snapshots all genuinely practiced/modified offline records (`cloud_snapshot_v2_seeded_<userId>`) via `SyncPayloadBuilder.isPracticedLearningState` and `isPracticedDifficultyState` (strictly excluding untouched bundled seed rows), and re-enqueues all local progress (`forceFullProgressEnqueue = true`) whenever the user explicitly taps **"همگام‌سازی الان"** ("Sync Now") so recovered review history, streaks, learning states, achievements, and settings are guaranteed to push to the server and Web app even if `pendingSyncCount` was `0`.
+  - Snapshots all genuinely practiced/modified offline records (`cloud_snapshot_v2_seeded_<userId>`) via `SyncPayloadBuilder.isPracticedLearningState` and `isPracticedDifficultyState` (strictly excluding untouched bundled seed rows), and only enqueues genuine deltas or explicit repairs without regenerating duplicate queues.
   - Paces multi-page push and pull loops (`50ms` inter-batch pause) with transient `IOException` retry/recovery so shared-hosting connection resets mid-pagination preserve progress instead of failing the sync.
   - Accepts both standard UUID and Android composite (`${sessionId}_${conceptId}_${direction}_${index}`) `reviewAttemptId` strings on `/api/v1/sync/push` via deterministic UUID v5 hashing (`Uuid::fromDeterministicString`), and uses non-cascading `ReviewSessionDao.upsertSessionSafe()` on `/api/v1/sync/pull` so updating a session never triggers SQLite `ON DELETE CASCADE` on `review_history`.
   - Excludes device-local settings (`seedImported`, `seedVersion`, `seedRevision`) from cloud push/pull while bidirectionally mapping all shared Android/Web settings (`themeId`, `isDark`, `reviewAlgorithm`, `fsrsDesiredRetention`, `difficultyThreshold`, `appLanguageDirection`, `defaultReviewMode`, `defaultQuizLevel`, `quizAutoAdvanceSeconds`, `showCategoryInReview`, `ttsEnabled`, `ttsAutoPlay`, `ttsSpeechRate`, `dailyGoal`).
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository` & `CloudSyncManager`):**
-  - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits and tombstones while preserving all local learning progress.
+  - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, `GET /api/v1/vocabulary/relations`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits, grammatical metadata, relations, and tombstones while preserving all local learning progress.
   - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
-  - On first launch of `v2.5.1`, `SeedImporter.shouldReimportForSeedUpgrade()` automatically detects devices that previously pulled `rev_124` via an older APK (where `installedRevision == 124` and `installedVersion != "13307_v2.5.0"`) and runs a one-time non-destructive bundled seed recalibration without overwriting `125+` online updates.
+  - On upgrade to seed revision `125` (`13307_v3.0.0`), `SeedImporter.shouldReimportForSeedUpgrade()` automatically populates `grammarRole`, `isNegative`, and baseline `SEED` `concept_relations` cleanly without overwriting `126+` online updates.
 
 

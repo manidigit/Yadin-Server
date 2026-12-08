@@ -36,6 +36,7 @@ import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.RelationType
+import com.manidigit.yadin.domain.model.isTypicallyBidirectional
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState

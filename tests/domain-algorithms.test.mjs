@@ -1294,3 +1294,214 @@ test('evaluateAndQueueAchievements never revokes previously unlocked achievement
   assert.equal(outbox.some((op) => op.entityId === streakAch.id), false);
 });
 
+test('Focus pool & grammatical filters: buildReviewSession (due vs freePracticeFocus), grammarRoleFilter, onlyNegatives, and focusedCount', async () => {
+  const { buildReviewSession, computeDashboardStats } = await import('../web/js/core/reviewEngine.js');
+  const { addDays, todayDayString } = await import('../web/js/domain/clock.js');
+  const today = todayDayString();
+  const futureDay = addDays(today, 14);
+
+  const concepts = [
+    {
+      id: 'f1',
+      scope: 'global',
+      active: true,
+      entryType: 'WORD',
+      grammarRole: 'VERB',
+      isNegative: false,
+      defaultDifficulty: 'EASY',
+      contents: [{ languageCode: 'es', text: 'ir' }, { languageCode: 'fa', text: 'رفتن' }],
+    },
+    {
+      id: 'f2',
+      scope: 'global',
+      active: true,
+      entryType: 'SENTENCE',
+      grammarRole: 'EXPRESSION',
+      isNegative: true,
+      defaultDifficulty: 'MEDIUM',
+      contents: [{ languageCode: 'es', text: 'No pasa nada' }, { languageCode: 'fa', text: 'مشکلی نیست' }],
+    },
+    {
+      id: 'f3',
+      scope: 'global',
+      active: true,
+      entryType: 'WORD',
+      grammarRole: 'NOUN',
+      isNegative: false,
+      defaultDifficulty: 'EASY',
+      contents: [{ languageCode: 'es', text: 'casa' }, { languageCode: 'fa', text: 'خانه' }],
+    },
+  ];
+
+  const focusMap = new Map([
+    ['f1', { id: 'f1', conceptId: 'f1', isFocused: true, priority: 3, note: 'فعل مهم' }],
+    ['f2', { id: 'f2', conceptId: 'f2', isFocused: true, priority: 2, note: null }],
+  ]);
+
+  // f1 was reviewed TODAY (locked under normal scheduling); f2 is scheduled 14 days in the future
+  const learningMap = new Map([
+    ['f1:NORMAL', { conceptId: 'f1', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: today, nextReviewDay: futureDay }],
+    ['f2:NORMAL', { conceptId: 'f2', direction: 'NORMAL', stage: 'MONTHLY', lastReviewedDay: addDays(today, -3), nextReviewDay: futureDay }],
+  ]);
+
+  const stats = computeDashboardStats({
+    concepts,
+    categories: [],
+    learningMap,
+    difficultyMap: new Map(),
+    historyRows: [],
+    settings: { defaultDirection: 'NORMAL' },
+    focusMap,
+  });
+  assert.equal(stats.focusedCount, 2);
+
+  // Respects scheduling locks when freePracticeFocus = false -> 0 due focused items
+  const lockedFocusSession = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    focusMap,
+    onlyFocused: true,
+    freePracticeFocus: false,
+    reviewType: 'FSRS',
+    direction: 'NORMAL',
+    limit: 20,
+  });
+  assert.equal(lockedFocusSession.totalItems, 0);
+
+  // Bypasses same-day lock and future nextReviewDay when onlyFocused && freePracticeFocus
+  const freeFocusSession = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    focusMap,
+    onlyFocused: true,
+    freePracticeFocus: true,
+    reviewType: 'FSRS',
+    direction: 'NORMAL',
+    limit: 20,
+  });
+  assert.equal(freeFocusSession.totalItems, 2);
+
+  // grammarRoleFilter and onlyNegatives filter precisely
+  const verbSession = buildReviewSession({
+    concepts,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    grammarRoleFilter: 'VERB',
+    reviewType: 'FSRS',
+    direction: 'NORMAL',
+    limit: 20,
+  });
+  assert.equal(verbSession.totalItems, 1);
+  assert.equal(verbSession.items[0].conceptId, 'f1');
+
+  const negSession = buildReviewSession({
+    concepts,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    onlyNegatives: true,
+    reviewType: 'FSRS',
+    direction: 'NORMAL',
+    limit: 20,
+  });
+  assert.equal(negSession.totalItems, 1);
+  assert.equal(negSession.items[0].conceptId, 'f2');
+});
+
+test('YadinSyncManager reconciles focus_concept and personal_relation upserts, versions, and deletes', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+
+  const stores = new Map();
+  const getStoreMap = (storeName, userId) => {
+    const k = `${storeName}:${userId}`;
+    if (!stores.has(k)) stores.set(k, new Map());
+    return stores.get(k);
+  };
+  const mockDb = {
+    getUserRecord: async (storeName, userId, recordKey) => getStoreMap(storeName, userId).get(recordKey) || null,
+    putUserRecord: async (storeName, userId, recordKey, data) => { getStoreMap(storeName, userId).set(recordKey, data); },
+    deleteUserRecord: async (storeName, userId, recordKey) => { getStoreMap(storeName, userId).delete(recordKey); },
+  };
+  const mgr = new YadinSyncManager({}, mockDb);
+  const uid = 'u-sync-rel';
+
+  // Seed local focusConcept & personalRelation and verify _updateLocalVersionAfterApply updates version
+  await mockDb.putUserRecord('focusConcepts', uid, 'c-1', { id: 'c-1', conceptId: 'c-1', isFocused: true, priority: 2, version: 0 });
+  await mockDb.putUserRecord('personalRelations', uid, 'rel-1', {
+    id: 'rel-1',
+    sourceConceptId: 'c-1',
+    targetConceptId: 'c-2',
+    relationType: 'SYNONYM',
+    isBidirectional: true,
+    version: 0,
+  });
+
+  await mgr._updateLocalVersionAfterApply(uid, { entityType: 'focus_concept', entityId: 'c-1', version: 3 }, {
+    entityType: 'focus_concept',
+    entityId: 'c-1',
+    operation: 'upsert',
+    payload: { conceptId: 'c-1' },
+  });
+  await mgr._updateLocalVersionAfterApply(uid, { entityType: 'personal_relation', entityId: 'rel-1', version: 2 }, {
+    entityType: 'personal_relation',
+    entityId: 'rel-1',
+    operation: 'upsert',
+    payload: { id: 'rel-1' },
+  });
+
+  assert.equal((await mockDb.getUserRecord('focusConcepts', uid, 'c-1')).version, 3);
+  assert.equal((await mockDb.getUserRecord('personalRelations', uid, 'rel-1')).version, 2);
+
+  // Pull upsert and delete for both entities
+  await mgr._applyPulledChange(uid, {
+    entityType: 'focus_concept',
+    entityId: 'c-2',
+    operation: 'upsert',
+    version: 5,
+    payload: { conceptId: 'c-2', isFocused: true, priority: 5, note: 'کلیدی', clientUpdatedAt: 9000 },
+  });
+  const pulledFocus = await mockDb.getUserRecord('focusConcepts', uid, 'c-2');
+  assert.equal(pulledFocus.priority, 5);
+  assert.equal(pulledFocus.note, 'کلیدی');
+  assert.equal(pulledFocus.version, 5);
+
+  await mgr._applyPulledChange(uid, {
+    entityType: 'focus_concept',
+    entityId: 'c-2',
+    operation: 'delete',
+    version: 6,
+    payload: { conceptId: 'c-2', isFocused: false, deleted: true },
+  });
+  assert.equal(await mockDb.getUserRecord('focusConcepts', uid, 'c-2'), null);
+
+  await mgr._applyPulledChange(uid, {
+    entityType: 'personal_relation',
+    entityId: 'rel-2',
+    operation: 'upsert',
+    version: 4,
+    payload: {
+      id: 'rel-2',
+      sourceConceptId: 'c-1',
+      targetConceptId: 'c-3',
+      relationType: 'ANTONYM',
+      isBidirectional: true,
+      note: 'متضاد مستقیم',
+    },
+  });
+  const pulledRel = await mockDb.getUserRecord('personalRelations', uid, 'rel-2');
+  assert.equal(pulledRel.relationType, 'ANTONYM');
+  assert.equal(pulledRel.isBidirectional, true);
+  assert.equal(pulledRel.version, 4);
+
+  await mgr._applyPulledChange(uid, {
+    entityType: 'personal_relation',
+    entityId: 'rel-2',
+    operation: 'delete',
+    version: 5,
+    payload: { id: 'rel-2', deleted: true },
+  });
+  assert.equal(await mockDb.getUserRecord('personalRelations', uid, 'rel-2'), null);
+});
+
+

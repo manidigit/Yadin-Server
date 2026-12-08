@@ -1356,6 +1356,8 @@ function buildUpdatedConceptPayload(baseConcept, {
     id: baseConcept.id,
     entryType: baseConcept.entryType || 'WORD',
     defaultDifficulty: baseConcept.defaultDifficulty || 'MEDIUM',
+    grammarRole: baseConcept.grammarRole || null,
+    isNegative: Boolean(baseConcept.isNegative),
     categoryId: finalCatIds[0] || baseConcept.categoryId || null,
     categoryIds: finalCatIds,
     contents: [...finalEsRows, ...finalFaRows, ...finalOtherRows],

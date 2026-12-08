@@ -1,16 +1,16 @@
 # Yadin Server & Web App
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, v2.5.1, Room v12, 13,307-concept canonical vocabulary seed, rev `124`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
+Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3), and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, Room v13, 13,307-concept canonical vocabulary seed, rev `125`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
 ## Architecture Overview
 
-- **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB caching with `userId`-scoped isolation, and exact algorithm parity with Android
-- **Android App (`android-reference/`, v2.5.1 / Room v12):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Statistics, local Backup/Restore) with non-destructive Room migration (`MIGRATION_11_12`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
+- **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB v3 caching with `userId`-scoped isolation, Priority Focus Pool + free-practice drills, grammatical role/polarity badges & filters, interactive semantic concept relations, and exact algorithm parity with Android
+- **Android App (`android-reference/`, Room v13):** 100% offline-first study/review engines (Leitner, SM-2, FSRS, Flashcards, Quiz, Library, Focus Word Pool, Concept Relations Graph, Statistics, local Backup/Restore v3) with non-destructive Room migrations (`MIGRATION_11_12`, `MIGRATION_12_13`), Android Keystore AES-256-GCM encrypted token storage, optional two-way cloud sync (`POST /sync/push`, `GET /sync/pull`), incremental global vocabulary delta updates (`GET /vocabulary/manifest`, `/vocabulary/changes`, `/vocabulary/relations`), and in-place APK update compatibility signed via GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`
 - **Versioned API:** `/api/v1` (production base: `https://yadin.manico.es/yadin/api/v1`)
-- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `004`)
+- **Database:** MariaDB 10.6+ (`InnoDB`, `utf8mb4_unicode_ci`) with forward-only, checksum-tracked migrations (`database/migrations/001` through `005`)
 - **Authentication & Sessions:** Admin-provisioned accounts (no public self-registration), Argon2id/Bcrypt password hashing, short-lived revocable opaque access tokens (15m), rotating refresh tokens (30d) with token-family reuse revocation, per-device tracking, and rate limiting
-- **Vocabulary Separation & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) is read-only for members; admins can stage global edits, difficulty calibrations, additions, and archives on the server (`admin_vocabulary_drafts`, singly or in 500-item batches via `PUT /api/v1/admin/vocabulary/drafts/batch`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`) is strictly isolated per user and cascades on user deletion
-- **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, and optimistic version conflict detection
+- **Vocabulary Separation, Relations & Staged Releases:** Published global vocabulary (`owner_user_id IS NULL`) carries `grammarRole`, `isNegative`, and semantic `concept_relations` (`SYNONYM`, `ANTONYM`, `USED_IN`, `INFLECTED_FORM`, `CONTRAST`, `EXAMPLE_OF`, `RELATED_TO`, `DERIVED_FROM`, `NEGATIVE_FORM`) and is read-only for members; admins can stage global edits, difficulty calibrations, additions, and archives on the server (`admin_vocabulary_drafts`, singly or in 500-item batches via `PUT /api/v1/admin/vocabulary/drafts/batch`) and manually publish a whole batch as a single versioned revision (`revisionNumber + 1`). Personal vocabulary (`owner_user_id = user.id`), personal relations, and per-user Priority Focus Pool memberships are strictly isolated per user and cascade on user deletion
+- **Multi-Device Sync:** Idempotent `POST /api/v1/sync/push` + monotonic `GET /api/v1/sync/pull` preserving `NORMAL`/`REVERSE` direction independence, Leitner + SM-2 + FSRS fields, append-only `review_history` deduplicated by `reviewAttemptId`, local `reviewedDay`, achievement merging, `focus_concept` priority/note sync, `personal_relation` bidirectional/directed edges, and optimistic version conflict detection
 
 ## Directory Structure
 
@@ -24,12 +24,12 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App, and **Offline
 - `src/Validation/` — `Validator`
 - `src/Services/` — Auth, Token, User, SeedImport, VocabularyQuery, VocabularyPublisher, AdminVocabularyDraft, PersonalVocabulary, Settings, Sync services
 - `src/Controllers/` — HTTP controllers for each API domain
-- `database/migrations/` — Forward-only SQL migrations (`001`–`004`) and `MigrationRunner.php`
+- `database/migrations/` — Forward-only SQL migrations (`001`–`005`) and `MigrationRunner.php`
 - `bin/` — CLI tools (`migrate.php`, `create-admin.php`, `import-seed.php`)
 - `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
 - `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist
 - `docs/WEB_APP.md` — Web App architecture, algorithm parity, IndexedDB isolation, keyboard shortcuts, and security controls
-- `android-reference/` — Unified offline-first Android client (Kotlin/Compose, Room v12, Cloud Sync, incremental vocabulary updates, canonical seed `android-reference/seed/`)
+- `android-reference/` — Unified offline-first Android client (Kotlin/Compose, Room v13, Cloud Sync, incremental vocabulary updates, canonical seed `android-reference/seed/`)
 - `.github/workflows/android.yml` — Automated Android JVM unit tests and canonical keystore-signed APK build (`ANDROID_DEBUG_KEYSTORE_BASE64`)
 
 ## Environment Variables
@@ -55,7 +55,7 @@ php tests/run.php
 find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
 node --test tests/domain-algorithms.test.mjs
 
-# Android JVM unit tests (Room v12 sync codecs, payload builders, SRS algorithms, seed updates)
+# Android JVM unit tests (Room v13 sync codecs, payload builders, SRS algorithms, seed updates, relations & focus pool)
 gradle -p android-reference :app:testDebugUnitTest --no-daemon
 ```
 
@@ -64,4 +64,4 @@ gradle -p android-reference :app:testDebugUnitTest --no-daemon
 - Read [`docs/API_AND_DEPLOYMENT.md`](./docs/API_AND_DEPLOYMENT.md) before running production database migrations, bootstrapping the first administrator, or importing the canonical vocabulary seed.
 - Read [`docs/WEB_APP.md`](./docs/WEB_APP.md) for Web App features, offline caching, algorithm parity, and browser security details.
 
-> **Important:** Production database migrations and seed imports are **never** executed automatically on push. Always back up the production MariaDB database before applying `002` and `003`.
+> **Important:** Production database migrations and seed imports are **never** executed automatically on push. Always back up the production MariaDB database before applying `002`–`005`.

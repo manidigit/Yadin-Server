@@ -83,7 +83,8 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     $m002 = file_get_contents($migDir . '/002_android_compatibility_and_security.sql');
     $m003 = file_get_contents($migDir . '/003_personal_learning_and_sync.sql');
     $m004 = file_get_contents($migDir . '/004_admin_vocabulary_drafts.sql');
-    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004), 'All 4 migration files must exist');
+    $m005 = file_get_contents($migDir . '/005_concept_relations_and_focus_pool.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005), 'All 5 migration files must exist');
 
     // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
     assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
@@ -91,12 +92,15 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     assertTrue(str_contains($m002, 'DROP INDEX uq_contents_concept_language_type'), '002 must allow multiple translations per language');
     assertTrue(str_contains($m003, 'uq_user_history_attempt (user_id, review_attempt_id)'), '003 must deduplicate review history per user+attempt');
     assertTrue(str_contains($m004, 'CREATE TABLE IF NOT EXISTS admin_vocabulary_drafts'), '004 must create admin_vocabulary_drafts');
+    assertTrue(str_contains($m005, 'CREATE TABLE IF NOT EXISTS concept_relations'), '005 must create concept_relations');
+    assertTrue(str_contains($m005, 'CREATE TABLE IF NOT EXISTS user_focus_concepts'), '005 must create user_focus_concepts');
 
-    // Verify SQL splitter parses all 4 files cleanly
+    // Verify SQL splitter parses all 5 files cleanly
     assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m002)) >= 18, '002 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m003)) === 8, '003 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m004)) === 1, '004 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m005)) === 4, '005 statement count');
 
     // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
     $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
@@ -1190,8 +1194,38 @@ test('Admin vocabulary draft queue: RBAC, server-side staging without revision b
 });
 
 test('Personal categories CRUD and sync push/pull enforce ownership and protect global categories', function () use ($router, &$state): void {
-    $aliceHeaders = ['Authorization' => 'Bearer ' . $state['aliceAccess1']];
-    $bobHeaders = ['Authorization' => 'Bearer ' . $state['bobAccess']];
+    $adminHeaders = ['Authorization' => 'Bearer ' . $state['adminAccess']];
+    dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'cat_alice',
+        'email' => 'cat_alice@yadin.test',
+        'displayName' => 'Cat Alice',
+        'password' => 'CatAlicePass!2026',
+        'role' => 'member',
+    ], $adminHeaders);
+    dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'cat_bob',
+        'email' => 'cat_bob@yadin.test',
+        'displayName' => 'Cat Bob',
+        'password' => 'CatBobPass!2026',
+        'role' => 'member',
+    ], $adminHeaders);
+    $aliceToken = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'cat_alice',
+        'password' => 'CatAlicePass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Alice Web',
+        'platform' => 'web',
+    ])->jsonBody()['accessToken'];
+    $bobToken = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'cat_bob',
+        'password' => 'CatBobPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Bob Web',
+        'platform' => 'web',
+    ])->jsonBody()['accessToken'];
+
+    $aliceHeaders = ['Authorization' => 'Bearer ' . $aliceToken];
+    $bobHeaders = ['Authorization' => 'Bearer ' . $bobToken];
 
     // 1. Capture global category ID to verify it cannot be modified/deleted
     $snapCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $aliceHeaders)->jsonBody()['items'] ?? [];
@@ -1225,7 +1259,7 @@ test('Personal categories CRUD and sync push/pull enforce ownership and protect 
     $aliceCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $aliceHeaders)->jsonBody()['items'] ?? [];
     $bobCats = dispatch($router, 'GET', '/api/v1/me/categories', null, $bobHeaders)->jsonBody()['items'] ?? [];
     assertTrue(in_array($catUuid, array_column($aliceCats, 'id'), true), 'Alice lists synced personal category');
-    assertFalse(in_array($catUuid, array_column($bobCats, 'id'), true), 'Bob does NOT see Alice personal category');
+    assertTrue(!in_array($catUuid, array_column($bobCats, 'id'), true), 'Bob does NOT see Alice personal category');
 
     // 4. IDOR & global protection on REST PATCH/DELETE and sync push
     assertEquals(403, dispatch($router, 'PATCH', '/api/v1/me/categories/' . $catUuid, ['name' => 'هک'], $bobHeaders)->status(), 'Bob cannot PATCH Alice category -> 403');
@@ -1286,6 +1320,282 @@ test('Personal categories CRUD and sync push/pull enforce ownership and protect 
         }
     }
     assertTrue($foundCatDel, 'Sync pull contains personal_category delete event for Alice');
+});
+
+test('Concept metadata (grammarRole, isNegative), global relations endpoint, focus_concept, and personal_relation sync', function () use ($router, &$state): void {
+    $adminHeaders = ['Authorization' => 'Bearer ' . $state['adminAccess']];
+
+    dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'rel_alice',
+        'email' => 'rel_alice@yadin.test',
+        'displayName' => 'Rel Alice',
+        'password' => 'RelAlicePass!2026',
+        'role' => 'member',
+    ], $adminHeaders);
+    dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'rel_bob',
+        'email' => 'rel_bob@yadin.test',
+        'displayName' => 'Rel Bob',
+        'password' => 'RelBobPass!2026',
+        'role' => 'member',
+    ], $adminHeaders);
+
+    $aliceToken = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'rel_alice',
+        'password' => 'RelAlicePass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Rel Alice Web',
+        'platform' => 'web',
+    ])->jsonBody()['accessToken'];
+    $bobToken = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'rel_bob',
+        'password' => 'RelBobPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Rel Bob Web',
+        'platform' => 'web',
+    ])->jsonBody()['accessToken'];
+
+    $aliceHeaders = ['Authorization' => 'Bearer ' . $aliceToken];
+    $bobHeaders = ['Authorization' => 'Bearer ' . $bobToken];
+
+    // 1. Personal vocabulary REST CRUD persists grammarRole & isNegative and validates invalid grammarRole
+    $badRoleRes = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'WORD',
+        'grammarRole' => 'INVALID_ROLE',
+        'defaultDifficulty' => 'EASY',
+        'contents' => [
+            ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'nunca', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'هرگز', 'translationIndex' => 0],
+        ],
+    ], $aliceHeaders);
+    assertEquals(422, $badRoleRes->status(), 'Invalid grammarRole returns 422');
+
+    $pCreate = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'SENTENCE',
+        'grammarRole' => 'EXPRESSION',
+        'isNegative' => true,
+        'defaultDifficulty' => 'MEDIUM',
+        'contents' => [
+            ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'No tengo prisa', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'عجله‌ای ندارم', 'translationIndex' => 0],
+        ],
+    ], $aliceHeaders);
+    assertEquals(201, $pCreate->status(), 'Create personal concept with grammarRole & isNegative -> 201');
+    $pConcept = $pCreate->jsonBody()['concept'];
+    $personalCid = $pConcept['id'];
+    assertEquals('EXPRESSION', $pConcept['grammarRole'] ?? null, 'grammarRole persisted on personal concept');
+    assertEquals(true, $pConcept['isNegative'] ?? null, 'isNegative persisted on personal concept');
+
+    $pPatch = dispatch($router, 'PATCH', '/api/v1/me/vocabulary/' . $personalCid, [
+        'grammarRole' => 'VERB',
+        'isNegative' => false,
+    ], $aliceHeaders);
+    assertEquals(200, $pPatch->status(), 'Patch grammarRole & isNegative -> 200');
+    assertEquals('VERB', $pPatch->jsonBody()['concept']['grammarRole'] ?? null, 'Patched grammarRole updated');
+    assertEquals(false, $pPatch->jsonBody()['concept']['isNegative'] ?? null, 'Patched isNegative updated');
+
+    // 2. Global publish with grammarRole, isNegative, and concept_relations + /api/v1/vocabulary/relations
+    $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['limit' => 5])->jsonBody()['items'] ?? [];
+    assertTrue(count($snap) >= 2, 'Need at least 2 existing global concepts');
+    $globalTargetId = $snap[1]['id'];
+    $globalNewId = Uuid::v4();
+    $globalRelId = Uuid::v4();
+
+    $pubGlobal = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'changelogFa' => 'افزودن متادیتای دستوری و روابط معنایی',
+        'upserts' => [
+            [
+                'id' => $globalNewId,
+                'entryType' => 'WORD',
+                'grammarRole' => 'ADJECTIVE',
+                'isNegative' => true,
+                'defaultDifficulty' => 'HARD',
+                'contents' => [
+                    ['languageCode' => 'es', 'contentType' => 'term', 'text' => 'imposible', 'translationIndex' => 0],
+                    ['languageCode' => 'fa', 'contentType' => 'translation', 'text' => 'غیرممکن', 'translationIndex' => 0],
+                ],
+                'relations' => [
+                    [
+                        'id' => $globalRelId,
+                        'targetConceptId' => $globalTargetId,
+                        'relationType' => 'ANTONYM',
+                        'isBidirectional' => true,
+                        'confidence' => 0.95,
+                        'note' => 'متضاد مفهومی',
+                    ],
+                ],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(201, $pubGlobal->status(), 'Global publish with grammarRole, isNegative, and relations -> 201');
+
+    $relsEndpoint = dispatch($router, 'GET', '/api/v1/vocabulary/relations', null, [], ['cursor' => 0, 'limit' => 500]);
+    assertEquals(200, $relsEndpoint->status(), 'GET /api/v1/vocabulary/relations -> 200');
+    $relItems = $relsEndpoint->jsonBody()['items'] ?? [];
+    $foundGlobalRel = false;
+    foreach ($relItems as $r) {
+        if (($r['id'] ?? '') === $globalRelId && ($r['sourceConceptId'] ?? '') === $globalNewId && ($r['targetConceptId'] ?? '') === $globalTargetId) {
+            $foundGlobalRel = true;
+            assertEquals('ANTONYM', $r['relationType'] ?? null, 'Global relationType returned');
+            assertEquals(true, $r['isBidirectional'] ?? null, 'Global isBidirectional returned');
+        }
+    }
+    assertTrue($foundGlobalRel, 'Published global relation appears in /api/v1/vocabulary/relations');
+
+    // 3. focus_concept sync push, conflict guard, delete, and pull isolation
+    $focusPush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'focus_concept',
+                'entityId' => $globalNewId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'conceptId' => $globalNewId,
+                    'isFocused' => true,
+                    'priority' => 4,
+                    'note' => 'برای آزمون رانندگی مهم است',
+                    'clientUpdatedAt' => 2000,
+                ],
+            ],
+        ],
+    ], $aliceHeaders);
+    assertEquals(200, $focusPush->status(), 'focus_concept push -> 200');
+    assertEquals('applied', $focusPush->jsonBody()['results'][0]['status'] ?? null, 'focus_concept upsert applied');
+    assertEquals(1, $focusPush->jsonBody()['results'][0]['version'] ?? null, 'focus_concept v1');
+
+    // Stale clientUpdatedAt conflict check + unstar delete
+    $focusStale = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'focus_concept',
+                'entityId' => $globalNewId,
+                'operation' => 'upsert',
+                'baseVersion' => 1,
+                'payload' => [
+                    'conceptId' => $globalNewId,
+                    'isFocused' => true,
+                    'priority' => 2,
+                    'clientUpdatedAt' => 1000,
+                ],
+            ],
+        ],
+    ], $aliceHeaders);
+    assertEquals('conflict', $focusStale->jsonBody()['results'][0]['status'] ?? null, 'Stale clientUpdatedAt on focus_concept returns conflict');
+
+    // Bob cannot star Alice's private concept
+    $bobFocusHijack = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'focus_concept',
+                'entityId' => $personalCid,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => ['conceptId' => $personalCid, 'isFocused' => true],
+            ],
+        ],
+    ], $bobHeaders);
+    assertEquals('CONCEPT_NOT_ACCESSIBLE', $bobFocusHijack->jsonBody()['results'][0]['code'] ?? null, 'Bob cannot star Alice private concept');
+
+    // 4. personal_relation sync push, self-link guard, IDOR guard, and delete
+    $pRelId = Uuid::v4();
+    $selfRelId = Uuid::v4();
+    $relPush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_relation',
+                'entityId' => $pRelId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'id' => $pRelId,
+                    'sourceConceptId' => $personalCid,
+                    'targetConceptId' => $globalNewId,
+                    'relationType' => 'USED_IN',
+                    'isBidirectional' => false,
+                    'note' => 'ارتباط شخصی آزمایشی',
+                    'clientUpdatedAt' => 2500,
+                ],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_relation',
+                'entityId' => $selfRelId,
+                'operation' => 'upsert',
+                'baseVersion' => 0,
+                'payload' => [
+                    'id' => $selfRelId,
+                    'sourceConceptId' => $personalCid,
+                    'targetConceptId' => $personalCid,
+                    'relationType' => 'SYNONYM',
+                    'isBidirectional' => true,
+                ],
+            ],
+        ],
+    ], $aliceHeaders);
+    $relRes = $relPush->jsonBody()['results'] ?? [];
+    assertEquals('applied', $relRes[0]['status'] ?? null, 'Valid personal_relation applied');
+    assertEquals('rejected', $relRes[1]['status'] ?? null, 'Self-referential personal_relation rejected');
+    assertEquals('VALIDATION_ERROR', $relRes[1]['code'] ?? null, 'Self-relation code is VALIDATION_ERROR');
+
+    // Bob cannot delete Alice's personal_relation
+    $bobRelHijack = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_relation',
+                'entityId' => $pRelId,
+                'operation' => 'delete',
+                'baseVersion' => 1,
+                'payload' => ['id' => $pRelId],
+            ],
+        ],
+    ], $bobHeaders);
+    assertEquals('FORBIDDEN_ENTITY', $bobRelHijack->jsonBody()['results'][0]['code'] ?? null, 'Bob cannot delete Alice personal_relation');
+
+    // Alice deletes both focus_concept and personal_relation and verifies sync/pull changelog
+    $cleanupPush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'focus_concept',
+                'entityId' => $globalNewId,
+                'operation' => 'delete',
+                'baseVersion' => 1,
+                'payload' => ['conceptId' => $globalNewId, 'isFocused' => false, 'clientUpdatedAt' => 3000],
+            ],
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'personal_relation',
+                'entityId' => $pRelId,
+                'operation' => 'delete',
+                'baseVersion' => 1,
+                'payload' => ['id' => $pRelId, 'clientUpdatedAt' => 3000],
+            ],
+        ],
+    ], $aliceHeaders);
+    assertEquals('applied', $cleanupPush->jsonBody()['results'][0]['status'] ?? null, 'Alice unstars focus_concept');
+    assertEquals('applied', $cleanupPush->jsonBody()['results'][1]['status'] ?? null, 'Alice deletes personal_relation');
+
+    $alicePull = dispatch($router, 'GET', '/api/v1/sync/pull', null, $aliceHeaders, ['cursor' => '0', 'limit' => '100'])->jsonBody()['changes'] ?? [];
+    $bobPull = dispatch($router, 'GET', '/api/v1/sync/pull', null, $bobHeaders, ['cursor' => '0', 'limit' => '100'])->jsonBody()['changes'] ?? [];
+    $sawFocus = false;
+    $sawRel = false;
+    foreach ($alicePull as $ch) {
+        if (($ch['entityType'] ?? '') === 'focus_concept' && ($ch['entityId'] ?? '') === $globalNewId) {
+            $sawFocus = true;
+        }
+        if (($ch['entityType'] ?? '') === 'personal_relation' && ($ch['entityId'] ?? '') === $pRelId) {
+            $sawRel = true;
+        }
+    }
+    assertTrue($sawFocus, 'Alice sync pull includes focus_concept change');
+    assertTrue($sawRel, 'Alice sync pull includes personal_relation change');
+    assertEquals(0, count($bobPull), 'Bob sync pull stays completely isolated');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

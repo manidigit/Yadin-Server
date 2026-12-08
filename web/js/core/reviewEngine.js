@@ -17,6 +17,34 @@ import {
   Sm2Quality,
 } from '../domain/algorithms.js';
 
+export const GRAMMAR_ROLE_LABELS = {
+  VERB: 'فعل',
+  NOUN: 'اسم',
+  ADJECTIVE: 'صفت',
+  ADVERB: 'قید',
+  EXPRESSION: 'عبارت / اصطلاح',
+  OTHER: 'سایر',
+};
+
+export const RELATION_TYPE_LABELS = {
+  SYNONYM: 'مترادف',
+  ANTONYM: 'متضاد',
+  USED_IN: 'به‌کاررفته در',
+  INFLECTED_FORM: 'شکل صرف‌شده',
+  CONTRAST: 'متمایز با',
+  EXAMPLE_OF: 'نمونه‌ای از',
+  RELATED_TO: 'مرتبط با',
+  DERIVED_FROM: 'مشتق از',
+  NEGATIVE_FORM: 'شکل منفی',
+};
+
+export const BIDIRECTIONAL_RELATION_TYPES = new Set([
+  'SYNONYM',
+  'ANTONYM',
+  'CONTRAST',
+  'RELATED_TO',
+]);
+
 export const DEFAULT_SETTINGS = {
   // Core scheduling & review settings (synchronized bidirectionally with Android SettingsRepository)
   reviewAlgorithm: 'FSRS',
@@ -181,7 +209,15 @@ export function resolveEffectiveAlgorithm(sessionOrReviewType, settings) {
   return ['FSRS', 'SM2', 'YADIN'].includes(fallback) ? fallback : 'FSRS';
 }
 
-export function computeDashboardStats({ concepts, categories = [], learningMap, difficultyMap, historyRows, settings }) {
+export function computeDashboardStats({
+  concepts,
+  categories = [],
+  learningMap,
+  difficultyMap,
+  historyRows,
+  settings,
+  focusMap = null,
+}) {
   const today = todayDayString();
   const activeDir = String(settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
     ? 'REVERSE'
@@ -205,6 +241,7 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
   const learnedGlobalConcepts = new Set();
   const masteredHardConcepts = new Set();
   let learnedNormalCount = 0;
+  let focusedCount = 0;
 
   // Fallback daily counts derived from practiced learningStates in case historyRows hasn't synced yet
   const learningDayFallbackCounts = new Map();
@@ -225,6 +262,7 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
 
   for (const concept of concepts) {
     if (concept.active === false) continue;
+    if (focusMap && focusMap.has(concept.id)) focusedCount++;
 
     const catIds = Array.isArray(concept.categoryIds) && concept.categoryIds.length > 0
       ? concept.categoryIds
@@ -449,6 +487,7 @@ export function computeDashboardStats({ concepts, categories = [], learningMap, 
 
   return {
     totalConcepts: concepts.filter((c) => c.active !== false).length,
+    focusedCount,
     dueCounts,
     stageCounts,
     stageDueCounts,
@@ -496,6 +535,11 @@ export function buildReviewSession({
   concepts,
   learningMap,
   difficultyMap,
+  focusMap = null,
+  onlyFocused = false,
+  freePracticeFocus = false,
+  grammarRoleFilter = 'ALL',
+  onlyNegatives = false,
   reviewType = 'FSRS',
   practiceFilter = 'ALL', // 'ALL' | 'PRACTICED' | 'UNPRACTICED'
   mode = 'FLASHCARD',
@@ -508,6 +552,7 @@ export function buildReviewSession({
   limit = 20,
 }) {
   const today = todayDayString();
+  const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
   const diffSet = Array.isArray(difficultyFilter)
     ? new Set(difficultyFilter)
     : difficultyFilter instanceof Set
@@ -518,6 +563,11 @@ export function buildReviewSession({
 
   let pool = concepts.filter((c) => {
     if (c.active === false) return false;
+    if (onlyFocused && (!focusMap || !focusMap.has(c.id))) return false;
+    if (grammarRoleFilter && grammarRoleFilter !== 'ALL') {
+      if ((c.grammarRole || null) !== grammarRoleFilter) return false;
+    }
+    if (onlyNegatives && !c.isNegative) return false;
     if (scope === 'GLOBAL' && c.scope !== 'global') return false;
     if (scope === 'PERSONAL' && c.scope !== 'personal') return false;
     if (categoryId !== 'ALL') {
@@ -533,7 +583,7 @@ export function buildReviewSession({
       if (!diffSet.has(effDiff)) return false;
     }
     const ls = learningMap.get(`${c.id}:${direction}`);
-    if (ls?.lastReviewedDay === today) return false;
+    if (!ignoreSchedulingLocks && ls?.lastReviewedDay === today) return false;
     if (practiceFilter === 'PRACTICED' || practiceFilter === 'UNPRACTICED') {
       const isPracticed = Boolean(
         ls && (
@@ -565,7 +615,7 @@ export function buildReviewSession({
         )
       );
       if (isPracticed) {
-        const dueForAlgo = (
+        const dueForAlgo = ignoreSchedulingLocks || (
           (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
           (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
         );
@@ -589,7 +639,9 @@ export function buildReviewSession({
       const ls = learningMap.get(`${c.id}:${direction}`);
       const stage = ls?.stage || 'DAILY';
       if (stage !== reviewType) continue;
-      if (reviewType === 'LEARNED') {
+      if (ignoreSchedulingLocks) {
+        dueMatches.push(c);
+      } else if (reviewType === 'LEARNED') {
         const eligible = (!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today);
         if (eligible) dueMatches.push(c);
       } else {
@@ -601,6 +653,7 @@ export function buildReviewSession({
     pool = dueMatches;
   } else {
     pool = pool.filter((c) => {
+      if (ignoreSchedulingLocks) return true;
       const ls = learningMap.get(`${c.id}:${direction}`);
       const stage = ls?.stage || 'DAILY';
       if (stage === 'LEARNED') return false;

@@ -222,43 +222,44 @@ class RemoteSeedUpdateTest {
         base.copy(consecutiveWrong = 1)
 
     @Test
-    fun `shouldReimportForSeedUpgrade triggers recalibration on rev_124 without overwriting future revisions`() {
+    fun `shouldReimportForSeedUpgrade triggers upgrade on older revisions without overwriting future revisions`() {
         assertTrue(
             SeedImporter.shouldReimportForSeedUpgrade(
                 totalCount = 13200,
                 installedVersion = SeedImporter.CURRENT_SEED_VERSION,
-                installedRevision = 124
+                installedRevision = SeedImporter.CURRENT_BUNDLED_SEED_REVISION
             )
         )
         assertTrue(
             SeedImporter.shouldReimportForSeedUpgrade(
                 totalCount = 13307,
                 installedVersion = "13307_v2.5.0",
-                installedRevision = 123
-            )
-        )
-        // Old APK saved seedRevision=124 with seedVersion="rev_124" before difficulty calibration existed: must reimport once
-        assertTrue(
-            SeedImporter.shouldReimportForSeedUpgrade(
-                totalCount = 13304,
-                installedVersion = "rev_124",
                 installedRevision = 124
             )
         )
-        // Already calibrated on 13307_v2.5.0 rev 124: do not reimport
+        // Old APK saved rev matching current revision before v3.0.0 metadata existed: must reimport once
+        assertTrue(
+            SeedImporter.shouldReimportForSeedUpgrade(
+                totalCount = 13304,
+                installedVersion = "rev_${SeedImporter.CURRENT_BUNDLED_SEED_REVISION}",
+                installedRevision = SeedImporter.CURRENT_BUNDLED_SEED_REVISION
+            )
+        )
+        // Already calibrated on current seed version and revision: do not reimport
         assertFalse(
             SeedImporter.shouldReimportForSeedUpgrade(
                 totalCount = 13307,
                 installedVersion = SeedImporter.CURRENT_SEED_VERSION,
-                installedRevision = 124
+                installedRevision = SeedImporter.CURRENT_BUNDLED_SEED_REVISION
             )
         )
-        // Future online revision 125+ must NEVER be overwritten by bundled rev 124
+        // Future online revision must NEVER be overwritten by bundled seed
+        val futureRev = SeedImporter.CURRENT_BUNDLED_SEED_REVISION + 1
         assertFalse(
             SeedImporter.shouldReimportForSeedUpgrade(
                 totalCount = 13320,
-                installedVersion = "rev_125",
-                installedRevision = 125
+                installedVersion = "rev_$futureRev",
+                installedRevision = futureRev
             )
         )
     }

@@ -92,6 +92,10 @@ const state = {
   allConcepts: [],
   learningMap: new Map(),
   difficultyMap: new Map(),
+  focusMap: new Map(),
+  personalRelations: [],
+  relationsByConcept: new Map(),
+  openDetailConceptId: null,
   historyRows: [],
   achievements: [],
   settings: { ...DEFAULT_SETTINGS },
@@ -115,6 +119,10 @@ const state = {
     categoryId: 'ALL',
     entryTypeFilter: 'ALL',
     difficultyFilter: 'ALL',
+    grammarRoleFilter: 'ALL',
+    onlyNegatives: false,
+    onlyFocused: false,
+    freePracticeFocus: false,
     limit: 20,
   },
   activeSession: null,
@@ -129,6 +137,9 @@ const state = {
     categoryId: 'ALL',
     stage: 'ALL',
     entryType: 'ALL',
+    grammarRole: 'ALL',
+    onlyNegatives: false,
+    onlyFocused: false,
     direction: 'NORMAL',
     difficulty: 'ALL',
     page: 1,
@@ -175,6 +186,7 @@ function openModal(contentNode) {
 }
 
 function closeModal() {
+  state.openDetailConceptId = null;
   modalRoot.classList.remove('open');
   modalRoot.setAttribute('aria-hidden', 'true');
   clear(modalRoot);
@@ -183,6 +195,97 @@ function closeModal() {
 modalRoot.addEventListener('click', (e) => {
   if (e.target === modalRoot) closeModal();
 });
+
+function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations) {
+  const all = [...(personalConcepts || []), ...(globalConcepts || [])];
+  const conceptById = new Map();
+  for (const c of all) {
+    if (c?.id) conceptById.set(c.id, c);
+  }
+
+  const relMap = new Map();
+  const seenPerConcept = new Map();
+
+  const pushEntry = (ownerId, entry) => {
+    if (!ownerId) return;
+    if (!relMap.has(ownerId)) {
+      relMap.set(ownerId, []);
+      seenPerConcept.set(ownerId, new Set());
+    }
+    const dedupKey = `${entry.sourceConceptId}|${entry.targetConceptId}|${entry.relationType}|${entry.source}`;
+    const seen = seenPerConcept.get(ownerId);
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+    relMap.get(ownerId).push(entry);
+  };
+
+  const addRelation = (rel, defaultSource) => {
+    if (!rel || !rel.sourceConceptId || !rel.targetConceptId) return;
+    if (rel.sourceConceptId === rel.targetConceptId) return;
+    const srcConcept = conceptById.get(rel.sourceConceptId) || null;
+    const dstConcept = conceptById.get(rel.targetConceptId) || null;
+    if ((srcConcept && srcConcept.active === false) || (dstConcept && dstConcept.active === false)) return;
+
+    const srcTexts = srcConcept ? extractConceptTexts(srcConcept) : { primaryEs: '', combinedFa: '' };
+    const dstTexts = dstConcept ? extractConceptTexts(dstConcept) : { primaryEs: '', combinedFa: '' };
+    const isBi = Boolean(rel.isBidirectional);
+    const sourceTag = rel.source || defaultSource || 'SEED';
+
+    pushEntry(rel.sourceConceptId, {
+      id: rel.id,
+      sourceConceptId: rel.sourceConceptId,
+      targetConceptId: rel.targetConceptId,
+      relatedConceptId: rel.targetConceptId,
+      relatedConcept: dstConcept,
+      relatedEs: dstTexts.primaryEs || rel.targetPrimaryEs || '',
+      relatedFa: dstTexts.combinedFa || rel.targetPrimaryFa || '',
+      relationType: rel.relationType || 'RELATED_TO',
+      isBidirectional: isBi,
+      isIncoming: false,
+      confidence: Number(rel.confidence ?? 1.0),
+      source: sourceTag,
+      note: rel.note || null,
+    });
+
+    pushEntry(rel.targetConceptId, {
+      id: rel.id,
+      sourceConceptId: rel.sourceConceptId,
+      targetConceptId: rel.targetConceptId,
+      relatedConceptId: rel.sourceConceptId,
+      relatedConcept: srcConcept,
+      relatedEs: srcTexts.primaryEs || rel.sourcePrimaryEs || '',
+      relatedFa: srcTexts.combinedFa || rel.sourcePrimaryFa || '',
+      relationType: rel.relationType || 'RELATED_TO',
+      isBidirectional: isBi,
+      isIncoming: !isBi,
+      confidence: Number(rel.confidence ?? 1.0),
+      source: sourceTag,
+      note: rel.note || null,
+    });
+  };
+
+  for (const c of globalConcepts || []) {
+    if (!c || c.active === false) continue;
+    const rels = Array.isArray(c.relations) ? c.relations : [];
+    for (const r of rels) {
+      addRelation(r, r.source || 'SEED');
+    }
+  }
+
+  for (const r of personalRelations || []) {
+    addRelation(r, r.source || 'USER');
+  }
+
+  for (const list of relMap.values()) {
+    list.sort((a, b) => {
+      if ((a.source === 'USER') !== (b.source === 'USER')) return a.source === 'USER' ? -1 : 1;
+      if (a.isIncoming !== b.isIncoming) return a.isIncoming ? 1 : -1;
+      return String(a.relatedEs || '').localeCompare(String(b.relatedEs || ''));
+    });
+  }
+
+  return relMap;
+}
 
 async function hydrateFromLocalDb() {
   const userId = state.user?.id;
@@ -193,6 +296,8 @@ async function hydrateFromLocalDb() {
     globalConcepts,
     personalCats,
     personalConcepts,
+    focusRows,
+    personalRelationRows,
     learningRows,
     difficultyRows,
     historyRows,
@@ -205,6 +310,8 @@ async function hydrateFromLocalDb() {
     db.getAllGlobalConcepts(),
     db.getUserRecords('personalCategories', userId),
     db.getUserRecords('personalConcepts', userId),
+    db.getUserRecords('focusConcepts', userId),
+    db.getUserRecords('personalRelations', userId),
     db.getUserRecords('learningStates', userId),
     db.getUserRecords('difficultyStates', userId),
     db.getUserRecords('reviewHistory', userId),
@@ -220,6 +327,16 @@ async function hydrateFromLocalDb() {
   state.globalConcepts = globalConcepts;
   state.personalConcepts = personalConcepts;
   state.allConcepts = [...personalConcepts, ...globalConcepts];
+
+  const fMap = new Map();
+  for (const r of focusRows) {
+    if (r && r.conceptId && r.isFocused !== false) {
+      fMap.set(r.conceptId, r);
+    }
+  }
+  state.focusMap = fMap;
+  state.personalRelations = personalRelationRows || [];
+  state.relationsByConcept = buildRelationsIndex(globalConcepts, personalConcepts, state.personalRelations);
 
   const lMap = new Map();
   for (const r of learningRows) lMap.set(`${r.conceptId}:${r.direction}`, r);
@@ -251,6 +368,7 @@ async function hydrateFromLocalDb() {
     difficultyMap: state.difficultyMap,
     historyRows: state.historyRows,
     settings: state.settings,
+    focusMap: state.focusMap,
   });
 }
 
@@ -427,11 +545,18 @@ const actions = {
     actions.startSession();
   },
 
+  startFocusedReview: (freePractice = true) => {
+    state.reviewSetup.onlyFocused = true;
+    state.reviewSetup.freePracticeFocus = Boolean(freePractice);
+    actions.startSession();
+  },
+
   startSession: () => {
     const s = buildReviewSession({
       concepts: state.allConcepts,
       learningMap: state.learningMap,
       difficultyMap: state.difficultyMap,
+      focusMap: state.focusMap,
       ...state.reviewSetup,
     });
     if (s.totalItems === 0) {
@@ -586,6 +711,8 @@ const actions = {
   },
 
   openWordDetailModal: (concept) => {
+    if (!concept) return;
+    state.openDetailConceptId = concept.id;
     openModal(buildWordDetailModal({ state, actions }, concept));
   },
 
@@ -655,6 +782,8 @@ const actions = {
         id: c.id,
         entryType: c.entryType || 'WORD',
         defaultDifficulty: it.toDifficulty,
+        grammarRole: c.grammarRole || null,
+        isNegative: Boolean(c.isNegative),
         categoryId: c.categoryId || catIds[0] || null,
         categoryIds: catIds,
         contents,
@@ -858,6 +987,8 @@ const actions = {
           id: target.id,
           entryType: target.entryType || pc.entryType || 'WORD',
           defaultDifficulty: target.defaultDifficulty || pc.defaultDifficulty || 'MEDIUM',
+          grammarRole: target.grammarRole || pc.grammarRole || null,
+          isNegative: Boolean(target.isNegative || pc.isNegative),
           categoryId: existingCatIds[0] || null,
           categoryIds: existingCatIds,
           contents: [...finalEs, ...finalFa, ...finalOther],
@@ -900,6 +1031,8 @@ const actions = {
         id: freshGlobalId,
         entryType: pc.entryType || 'WORD',
         defaultDifficulty: pc.defaultDifficulty || 'MEDIUM',
+        grammarRole: pc.grammarRole || null,
+        isNegative: Boolean(pc.isNegative),
         categoryId: pcGlobalCatIds[0] || null,
         categoryIds: pcGlobalCatIds,
         contents,
@@ -1121,6 +1254,8 @@ const actions = {
         ...existing,
         entryType: upd.payload.entryType || existing.entryType || 'WORD',
         defaultDifficulty: upd.payload.defaultDifficulty || existing.defaultDifficulty || 'MEDIUM',
+        grammarRole: upd.payload.grammarRole !== undefined ? upd.payload.grammarRole : (existing.grammarRole || null),
+        isNegative: upd.payload.isNegative !== undefined ? Boolean(upd.payload.isNegative) : Boolean(existing.isNegative),
         categoryId: catIds[0] || null,
         categoryIds: catIds,
         categoryName: catNames[0] || null,
@@ -1383,6 +1518,8 @@ const actions = {
           id: target.id,
           entryType: target.entryType || resolvedEntryType,
           defaultDifficulty: target.defaultDifficulty || difficulty || 'MEDIUM',
+          grammarRole: target.grammarRole || null,
+          isNegative: Boolean(target.isNegative),
           categoryId: existingCatIds[0] || target.categoryId || null,
           categoryIds: existingCatIds,
           contents: [...finalEsRows, ...normalizedFaRows, ...normalizedOtherRows],
@@ -1418,6 +1555,8 @@ const actions = {
         id: conceptId,
         entryType: resolvedEntryType,
         defaultDifficulty: difficulty || 'MEDIUM',
+        grammarRole: entry.grammarRole || null,
+        isNegative: Boolean(entry.isNegative),
         categoryId: safeCategoryId,
         categoryIds: safeCategoryId ? [safeCategoryId] : [],
         contents,
@@ -1738,6 +1877,8 @@ const actions = {
     const [
       personalCats,
       personalConcepts,
+      focusRows,
+      personalRelations,
       learningRows,
       difficultyRows,
       sessionRows,
@@ -1748,6 +1889,8 @@ const actions = {
     ] = await Promise.all([
       db.getUserRecords('personalCategories', userId),
       db.getUserRecords('personalConcepts', userId),
+      db.getUserRecords('focusConcepts', userId),
+      db.getUserRecords('personalRelations', userId),
       db.getUserRecords('learningStates', userId),
       db.getUserRecords('difficultyStates', userId),
       db.getUserRecords('reviewSessions', userId),
@@ -1758,7 +1901,7 @@ const actions = {
     ]);
 
     const backupObj = {
-      backupVersion: 2,
+      backupVersion: 3,
       exportedAt: new Date().toISOString(),
       source: 'yadin-web',
       user: {
@@ -1767,6 +1910,8 @@ const actions = {
       },
       personalCategories: personalCats,
       personalConcepts,
+      focusConcepts: focusRows,
+      personalRelations,
       learningStates: learningRows,
       difficultyStates: difficultyRows,
       reviewSessions: sessionRows,
@@ -1803,6 +1948,8 @@ const actions = {
       let restoredLearning = 0;
       let restoredHistory = 0;
       let restoredPersonal = 0;
+      let restoredFocus = 0;
+      let restoredRelations = 0;
 
       // 1. Personal Categories
       const personalCats = Array.isArray(data.personalCategories) ? data.personalCategories : [];
@@ -1851,6 +1998,8 @@ const actions = {
           scope: 'personal',
           entryType: pc.entryType || 'WORD',
           defaultDifficulty: pc.defaultDifficulty || 'EASY',
+          grammarRole: pc.grammarRole || null,
+          isNegative: Boolean(pc.isNegative),
           categoryId: pc.categoryId || catIds[0] || null,
           categoryIds: catIds,
           categoryName: primaryCatName,
@@ -1869,6 +2018,65 @@ const actions = {
           payload: rec,
         });
         restoredPersonal++;
+      }
+
+      // 2.5 Focus Word Pool (Schema v3 / Android backup parity)
+      const focusList = Array.isArray(data.focusConcepts) ? data.focusConcepts : [];
+      for (const fc of focusList) {
+        const cid = fc?.conceptId || fc?.id;
+        if (!cid || fc?.isFocused === false) continue;
+        const rec = {
+          id: fc.id || cid,
+          conceptId: cid,
+          isFocused: true,
+          priority: Math.max(1, Math.min(5, Number(fc.priority || 1))),
+          note: fc.note ? String(fc.note).trim() : null,
+          clientUpdatedAt: Number(fc.clientUpdatedAt || Date.now()),
+          version: Number(fc.version || 1),
+        };
+        await db.putUserRecord('focusConcepts', userId, cid, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'focus_concept',
+          entityId: cid,
+          operation: 'upsert',
+          baseVersion: null,
+          payload: rec,
+        });
+        restoredFocus++;
+      }
+
+      // 2.6 Personal Concept Relations (Schema v3)
+      const relList = Array.isArray(data.personalRelations)
+        ? data.personalRelations
+        : (Array.isArray(data.conceptRelations)
+          ? data.conceptRelations.filter((r) => (r?.source || 'USER') === 'USER')
+          : []);
+      for (const rel of relList) {
+        if (!rel || !rel.sourceConceptId || !rel.targetConceptId || rel.sourceConceptId === rel.targetConceptId) continue;
+        const rid = rel.id || uuidV4();
+        const rec = {
+          id: rid,
+          sourceConceptId: rel.sourceConceptId,
+          targetConceptId: rel.targetConceptId,
+          relationType: rel.relationType || 'RELATED_TO',
+          isBidirectional: Boolean(rel.isBidirectional),
+          confidence: Number(rel.confidence ?? 1.0),
+          source: 'USER',
+          note: rel.note ? String(rel.note).trim() : null,
+          clientUpdatedAt: Number(rel.clientUpdatedAt || Date.now()),
+          version: Number(rel.version || 1),
+        };
+        await db.putUserRecord('personalRelations', userId, rid, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'personal_relation',
+          entityId: rid,
+          operation: 'upsert',
+          baseVersion: null,
+          payload: rec,
+        });
+        restoredRelations++;
       }
 
       // 3. Support both Web backup format and Android FullBackupData format for Learning States
@@ -2041,7 +2249,7 @@ const actions = {
       await hydrateFromLocalDb();
       render();
       showToast(
-        `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری و ${formatFaNumber(restoredHistory)} رکورد تاریخچه). در حال همگام‌سازی...`,
+        `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری، ${formatFaNumber(restoredHistory)} تاریخچه، ${formatFaNumber(restoredFocus)} واژه مهم و ${formatFaNumber(restoredRelations)} ارتباط). در حال همگام‌سازی...`,
         'success'
       );
       actions.syncNow();
@@ -2058,6 +2266,9 @@ const actions = {
         'Persian',
         'Note',
         'EntryType',
+        'GrammarRole',
+        'IsNegative',
+        'Focused',
         'Category',
         'Scope',
         'Difficulty_Normal',
@@ -2081,6 +2292,9 @@ const actions = {
         combinedFa,
         note,
         c.entryType || 'WORD',
+        c.grammarRole || '',
+        c.isNegative ? '1' : '0',
+        state.focusMap.has(c.id) ? '1' : '0',
         catName,
         c.scope || 'global',
         dsN?.currentDifficulty || c.defaultDifficulty || 'EASY',
@@ -2192,6 +2406,179 @@ const actions = {
         .catch(() => {});
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در حذف واژه', 'error');
+    }
+  },
+
+  toggleFocusConcept: async (conceptId, explicitNote = undefined) => {
+    if (!conceptId || !state.user?.id) return;
+    const userId = state.user.id;
+    try {
+      const existing = await db.getUserRecord('focusConcepts', userId, conceptId);
+      const nowTs = Date.now();
+      let message = '';
+      if (existing && existing.isFocused !== false && explicitNote === undefined) {
+        await db.deleteUserRecord('focusConcepts', userId, conceptId);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'focus_concept',
+          entityId: conceptId,
+          operation: 'delete',
+          baseVersion: existing.version ?? null,
+          payload: {
+            conceptId,
+            isFocused: false,
+            deleted: true,
+            clientUpdatedAt: nowTs,
+          },
+        });
+        message = 'از مخزن کلمات مهم حذف شد.';
+      } else {
+        const cleanNote = explicitNote !== undefined
+          ? (String(explicitNote || '').trim() || null)
+          : (existing?.note || null);
+        const rec = {
+          id: existing?.id || conceptId,
+          conceptId,
+          isFocused: true,
+          priority: Math.max(1, Math.min(5, Number(existing?.priority || 1))),
+          note: cleanNote,
+          clientUpdatedAt: nowTs,
+          version: Number(existing?.version || 1),
+        };
+        await db.putUserRecord('focusConcepts', userId, conceptId, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'focus_concept',
+          entityId: conceptId,
+          operation: 'upsert',
+          baseVersion: existing?.version ?? null,
+          payload: rec,
+        });
+        message = explicitNote !== undefined ? 'یادداشت تمرکز ذخیره شد.' : 'به مخزن کلمات مهم اضافه شد.';
+      }
+
+      await hydrateFromLocalDb();
+      if (state.openDetailConceptId === conceptId && modalRoot.classList.contains('open')) {
+        const refreshedConcept = state.allConcepts.find((c) => c.id === conceptId);
+        if (refreshedConcept) {
+          openModal(buildWordDetailModal({ state, actions }, refreshedConcept));
+        }
+      }
+      showToast(message, 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در به‌روزرسانی مخزن تمرکز', 'error');
+    }
+  },
+
+  saveFocusNote: async (conceptId, note) => {
+    await actions.toggleFocusConcept(conceptId, note);
+  },
+
+  addPersonalRelation: async ({
+    sourceConceptId,
+    targetConceptId,
+    relationType = 'RELATED_TO',
+    isBidirectional = false,
+    note = null,
+  }) => {
+    if (!state.user?.id || !sourceConceptId || !targetConceptId) return;
+    if (sourceConceptId === targetConceptId) {
+      showToast('امکان اتصال یک واژه به خودش وجود ندارد.', 'error');
+      return;
+    }
+    const userId = state.user.id;
+    const duplicate = (state.personalRelations || []).some((r) =>
+      r.relationType === relationType && (
+        (r.sourceConceptId === sourceConceptId && r.targetConceptId === targetConceptId) ||
+        (Boolean(r.isBidirectional) && r.sourceConceptId === targetConceptId && r.targetConceptId === sourceConceptId)
+      )
+    );
+    if (duplicate) {
+      showToast('این ارتباط از قبل ثبت شده است.', 'info');
+      return;
+    }
+
+    try {
+      const id = uuidV4();
+      const rec = {
+        id,
+        sourceConceptId,
+        targetConceptId,
+        relationType,
+        isBidirectional: Boolean(isBidirectional),
+        confidence: 1.0,
+        source: 'USER',
+        note: String(note || '').trim() || null,
+        clientUpdatedAt: Date.now(),
+        version: 1,
+      };
+      await db.putUserRecord('personalRelations', userId, id, rec);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_relation',
+        entityId: id,
+        operation: 'upsert',
+        baseVersion: null,
+        payload: rec,
+      });
+
+      await hydrateFromLocalDb();
+      if (state.openDetailConceptId && modalRoot.classList.contains('open')) {
+        const refreshedConcept = state.allConcepts.find((c) => c.id === state.openDetailConceptId);
+        if (refreshedConcept) {
+          openModal(buildWordDetailModal({ state, actions }, refreshedConcept));
+        }
+      }
+      showToast('ارتباط معنایی ثبت شد.', 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در ثبت ارتباط معنایی', 'error');
+    }
+  },
+
+  deletePersonalRelation: async (relationId) => {
+    if (!state.user?.id || !relationId) return;
+    const userId = state.user.id;
+    try {
+      const existing = await db.getUserRecord('personalRelations', userId, relationId);
+      await db.deleteUserRecord('personalRelations', userId, relationId);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_relation',
+        entityId: relationId,
+        operation: 'delete',
+        baseVersion: existing?.version ?? null,
+        payload: {
+          id: relationId,
+          deleted: true,
+          clientUpdatedAt: Date.now(),
+        },
+      });
+
+      await hydrateFromLocalDb();
+      if (state.openDetailConceptId && modalRoot.classList.contains('open')) {
+        const refreshedConcept = state.allConcepts.find((c) => c.id === state.openDetailConceptId);
+        if (refreshedConcept) {
+          openModal(buildWordDetailModal({ state, actions }, refreshedConcept));
+        }
+      }
+      showToast('ارتباط شخصی حذف شد.', 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در حذف ارتباط شخصی', 'error');
     }
   },
 
@@ -2575,6 +2962,10 @@ function resetSessionState() {
   state.allConcepts = [];
   state.learningMap = new Map();
   state.difficultyMap = new Map();
+  state.focusMap = new Map();
+  state.personalRelations = [];
+  state.relationsByConcept = new Map();
+  state.openDetailConceptId = null;
   state.historyRows = [];
   state.achievements = [];
   state.devices = [];

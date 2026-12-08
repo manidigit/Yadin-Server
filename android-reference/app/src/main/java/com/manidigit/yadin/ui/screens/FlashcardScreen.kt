@@ -63,7 +63,6 @@ import com.manidigit.yadin.domain.algorithm.Sm2Algorithm
 import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.algorithm.Sm2State
 import com.manidigit.yadin.domain.model.CardDirection
-import com.manidigit.yadin.domain.model.RelationDirection
 import com.manidigit.yadin.domain.model.ReviewCard
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
@@ -1546,7 +1545,7 @@ private fun FlashcardBackFace(
                                                 .background(colors.accentPurple.copy(alpha = 0.12f))
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
-                                        if (rel.direction == RelationDirection.BIDIRECTIONAL) {
+                                        if (rel.isBidirectional) {
                                             Icon(
                                                 imageVector = YadinIcons.bidirectionalArrow,
                                                 contentDescription = stringResource(R.string.relation_direction_bidirectional),
@@ -1555,27 +1554,28 @@ private fun FlashcardBackFace(
                                             )
                                         }
                                     }
-                                    if (rel.relatedSpanishText.isNotBlank()) {
+                                    if (rel.relatedSourceText.isNotBlank()) {
                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                             Text(
-                                                text = rel.relatedSpanishText,
+                                                text = rel.relatedSourceText,
                                                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.onSurface
                                             )
                                         }
                                     }
-                                    if (rel.relatedPersianText.isNotBlank()) {
+                                    val preview = rel.relatedTranslationPreview.orEmpty()
+                                    if (preview.isNotBlank()) {
                                         Text(
-                                            text = rel.relatedPersianText,
+                                            text = preview,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.onSurfaceVariant
                                         )
                                     }
                                 }
-                                if (rel.relatedSpanishText.isNotBlank()) {
+                                if (rel.relatedSourceText.isNotBlank()) {
                                     SpeakButton(
-                                        text = rel.relatedSpanishText,
+                                        text = rel.relatedSourceText,
                                         languageCode = "es",
                                         enabled = ttsEnabled
                                     )

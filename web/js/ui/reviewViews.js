@@ -9,6 +9,8 @@ import {
   extractConceptTexts,
   getCardIntervalPreviews,
   getPromptAndAnswer,
+  GRAMMAR_ROLE_LABELS,
+  RELATION_TYPE_LABELS,
   resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
 
@@ -89,6 +91,8 @@ function computeReviewSetupCounts(state) {
     LEARNED: { ready: 0, total: 0 },
   };
   let eligibleTotal = 0;
+  let focusedTotal = 0;
+  const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
 
   for (const c of state.allConcepts || []) {
     if (c.active === false) continue;
@@ -101,12 +105,20 @@ function computeReviewSetupCounts(state) {
     if (setup.entryTypeFilter && setup.entryTypeFilter !== 'ALL') {
       if ((c.entryType || 'WORD') !== setup.entryTypeFilter) continue;
     }
+    if (setup.grammarRoleFilter && setup.grammarRoleFilter !== 'ALL') {
+      if ((c.grammarRole || null) !== setup.grammarRoleFilter) continue;
+    }
+    if (setup.onlyNegatives && !c.isNegative) continue;
     const { primaryEs, primaryFa } = extractConceptTexts(c);
     if (!primaryEs || !primaryFa) continue;
 
+    const isFocused = Boolean(state.focusMap?.has(c.id));
+    if (isFocused) focusedTotal++;
+    if (setup.onlyFocused && !isFocused) continue;
+
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
-    const reviewedToday = ls?.lastReviewedDay === today;
+    const reviewedToday = !ignoreSchedulingLocks && ls?.lastReviewedDay === today;
     const isPracticed = Boolean(
       ls && (
         ls.lastReviewedDay ||
@@ -115,15 +127,15 @@ function computeReviewSetupCounts(state) {
         (ls.fsrsReps || 0) > 0
       )
     );
-    const cardIsDue = !reviewedToday && (isPracticed
+    const cardIsDue = ignoreSchedulingLocks || (!reviewedToday && (isPracticed
       ? (
         (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
         (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
       )
-      : true);
-    const stageEligible = !reviewedToday && (stage === 'LEARNED'
+      : true));
+    const stageEligible = ignoreSchedulingLocks || (!reviewedToday && (stage === 'LEARNED'
       ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
-      : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today)));
+      : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today))));
 
     // Practice buckets (for FSRS / SM2)
     practice.ALL.total++;
@@ -160,7 +172,7 @@ function computeReviewSetupCounts(state) {
     }
   }
 
-  return { byDiff, practice, stages, eligibleTotal };
+  return { byDiff, practice, stages, eligibleTotal, focusedTotal };
 }
 
 function resolveCategoryName(categories, concept) {
@@ -363,10 +375,74 @@ export function renderReviewSetupView(ctx) {
       )
     : null;
 
+  const focusPoolControl = el('div', { className: 'focus-pool-banner stack', style: { gap: '8px' } },
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('div', { className: 'row', style: { gap: '6px' } },
+        svgIcon(setup.onlyFocused ? 'star' : 'starOutline', 18),
+        el('strong', { style: { fontSize: '0.86rem' } },
+          `فقط واژگان مخزن مهم (${formatFaNumber(counts.focusedTotal)})`
+        )
+      ),
+      el('button', {
+        type: 'button',
+        className: `chip ${setup.onlyFocused ? 'active' : ''}`,
+        onClick: () => {
+          setup.onlyFocused = !setup.onlyFocused;
+          if (!setup.onlyFocused) setup.freePracticeFocus = false;
+          actions.rerender();
+        },
+      }, setup.onlyFocused ? 'فعال ★' : 'غیرفعال')
+    ),
+    setup.onlyFocused
+      ? el('div', { className: 'mode-pair' },
+          el('button', {
+            type: 'button',
+            className: `seg-btn ${!setup.freePracticeFocus ? 'active' : ''}`,
+            style: { minHeight: '38px', fontSize: '0.8rem' },
+            onClick: () => { setup.freePracticeFocus = false; actions.rerender(); },
+          }, 'مطابق سررسید عادی'),
+          el('button', {
+            type: 'button',
+            className: `seg-btn ${setup.freePracticeFocus ? 'active' : ''}`,
+            style: { minHeight: '38px', fontSize: '0.8rem' },
+            onClick: () => { setup.freePracticeFocus = true; actions.rerender(); },
+          }, 'مرور آزاد (همه مهم‌ها)')
+        )
+      : null
+  );
+
+  const grammarRow = el('div', { className: 'filter-grid-2' },
+    el('div', { className: 'filter-select-card' },
+      el('span', { className: 'filter-select-icon' }, svgIcon('link', 20)),
+      el('div', { className: 'filter-select-body' },
+        el('label', { className: 'filter-select-label', for: 'rs-grammar' }, 'نقش دستوری'),
+        el('select', {
+          id: 'rs-grammar',
+          className: 'filter-select-native',
+          value: setup.grammarRoleFilter || 'ALL',
+          onChange: (e) => { setup.grammarRoleFilter = e.target.value; actions.rerender(); },
+        },
+          el('option', { value: 'ALL', selected: (setup.grammarRoleFilter || 'ALL') === 'ALL' }, 'همه نقش‌ها'),
+          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: setup.grammarRoleFilter === k }, lbl)
+          )
+        )
+      )
+    ),
+    el('button', {
+      type: 'button',
+      className: `chip ${setup.onlyNegatives ? 'active' : ''}`,
+      style: { minHeight: '52px', justifyContent: 'center' },
+      onClick: () => { setup.onlyNegatives = !setup.onlyNegatives; actions.rerender(); },
+    }, setup.onlyNegatives ? 'فقط فرم‌های منفی (فعال)' : 'فقط فرم‌ها و جملات منفی')
+  );
+
   const sourceCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
     sectionHeader('منبع کلمات و تکرار فاصله‌دار', 'book', 'tone-blue', algoToggleBtn),
+    focusPoolControl,
     sourceTiles,
     dropdownPair,
+    grammarRow,
     scopePills
   );
 
@@ -499,6 +575,10 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
     }
   }
 
+  const isFocused = Boolean(state.focusMap?.has(concept.id));
+  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
+  const relations = state.relationsByConcept?.get(concept.id) || [];
+
   const cardNode = el('div', {
     className: 'flashcard gemini-card',
     role: 'button',
@@ -511,19 +591,33 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
     },
   },
     el('div', { className: 'row-between', style: { width: '100%' } },
-      el('div', { className: 'row' },
+      el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
+        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
+        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
         el('span', { className: 'badge badge-warning' }, DIFFICULTY_LABELS[ds?.currentDifficulty || concept.defaultDifficulty || 'EASY']),
         categoryName ? el('span', { className: 'badge badge-primary' }, svgIcon('folder', 14), categoryName) : null,
         concept.scope === 'personal' ? el('span', { className: 'badge badge-primary' }, 'شخصی') : null
       ),
-      spanishText && state.settings.ttsEnabled !== false ? el('button', {
-        type: 'button',
-        className: 'speak-icon-btn',
-        title: 'تلفظ اسپانیایی',
-        'aria-label': 'تلفظ اسپانیایی',
-        onClick: (e) => { e.stopPropagation(); speakSpanish(spanishText, state.settings); },
-      }, svgIcon('volume', 22)) : null
+      el('div', { className: 'row', style: { gap: '6px' } },
+        el('button', {
+          type: 'button',
+          className: `star-icon-btn ${isFocused ? 'active' : ''}`,
+          title: isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          'aria-label': isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          onClick: (e) => {
+            e.stopPropagation();
+            actions.toggleFocusConcept(concept.id);
+          },
+        }, svgIcon(isFocused ? 'star' : 'starOutline', 20)),
+        spanishText && state.settings.ttsEnabled !== false ? el('button', {
+          type: 'button',
+          className: 'speak-icon-btn',
+          title: 'تلفظ اسپانیایی',
+          'aria-label': 'تلفظ اسپانیایی',
+          onClick: (e) => { e.stopPropagation(); speakSpanish(spanishText, state.settings); },
+        }, svgIcon('volume', 22)) : null
+      )
     ),
 
     el('div', {
@@ -540,7 +634,31 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
                 row.note ? el('div', { className: 'translation-item-note' }, row.note) : null
               )
             )
-          )
+          ),
+          relations.length > 0
+            ? el('div', { className: 'study-relations-box', onClick: (e) => e.stopPropagation() },
+                el('div', { className: 'row', style: { gap: '6px', marginBottom: '6px' } },
+                  svgIcon('link', 15),
+                  el('strong', { style: { fontSize: '0.8rem' } }, 'واژگان مرتبط')
+                ),
+                el('div', { className: 'chips' },
+                  ...relations.slice(0, 6).map((rel) =>
+                    el('button', {
+                      type: 'button',
+                      className: 'chip',
+                      style: { fontSize: '0.78rem', padding: '5px 10px' },
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        if (rel.relatedConcept) actions.openWordDetailModal(rel.relatedConcept);
+                      },
+                    },
+                      `${RELATION_TYPE_LABELS[rel.relationType] || rel.relationType}: `,
+                      el('span', { className: 'es-text', style: { fontWeight: 700 } }, rel.relatedEs || rel.relatedConceptId)
+                    )
+                  )
+                )
+              )
+            : null
         )
       : el('p', { className: 'muted', style: { margin: '12px 0 0', fontSize: '0.88rem' } },
           'برای مشاهده پاسخ روی کارت ضربه بزنید یا کلید Space را بفشارید'
@@ -627,18 +745,32 @@ function renderQuizBody(ctx, header, session, item, concept) {
     }
   }
 
+  const isFocused = Boolean(state.focusMap?.has(concept.id));
+  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
+
   const promptCard = el('div', { className: 'gemini-card', style: { textAlign: 'center', padding: '24px 20px' } },
     el('div', { className: 'row-between' },
-      el('div', { className: 'row' },
+      el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'BEGINNER'}`),
+        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
+        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
         categoryName ? el('span', { className: 'badge' }, svgIcon('folder', 14), categoryName) : null
       ),
-      q.spanishText && state.settings.ttsEnabled !== false ? el('button', {
-        type: 'button',
-        className: 'speak-icon-btn',
-        'aria-label': 'تلفظ اسپانیایی',
-        onClick: () => speakSpanish(q.spanishText, state.settings),
-      }, svgIcon('volume', 22)) : null
+      el('div', { className: 'row', style: { gap: '6px' } },
+        el('button', {
+          type: 'button',
+          className: `star-icon-btn ${isFocused ? 'active' : ''}`,
+          title: isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          'aria-label': isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          onClick: () => actions.toggleFocusConcept(concept.id),
+        }, svgIcon(isFocused ? 'star' : 'starOutline', 20)),
+        q.spanishText && state.settings.ttsEnabled !== false ? el('button', {
+          type: 'button',
+          className: 'speak-icon-btn',
+          'aria-label': 'تلفظ اسپانیایی',
+          onClick: () => speakSpanish(q.spanishText, state.settings),
+        }, svgIcon('volume', 22)) : null
+      )
     ),
     el('div', {
       className: `flashcard-prompt ${q.promptDir === 'ltr' ? 'es-text' : 'fa-text'}`,

@@ -19,7 +19,13 @@ import { TIER_META } from '../domain/algorithms.js';
 import { canonicalKey, parseVocabularyText } from '../domain/vocabularyParser.js';
 import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
 import { analyzeGlobalDifficultyCalibration } from '../domain/vocabularyDifficultyAudit.js';
-import { extractConceptTexts, getTieredAchievementGroups } from '../core/reviewEngine.js';
+import {
+  BIDIRECTIONAL_RELATION_TYPES,
+  extractConceptTexts,
+  getTieredAchievementGroups,
+  GRAMMAR_ROLE_LABELS,
+  RELATION_TYPE_LABELS,
+} from '../core/reviewEngine.js';
 
 const STAGE_LABELS = {
   DAILY: 'روزانه',
@@ -607,6 +613,44 @@ export function renderHomeView(ctx) {
     )
   );
 
+  // Card 4: Priority Focus Word Pool (مخزن کلمات مهم)
+  const focusCount = Number(stats.focusedCount ?? state.focusMap?.size ?? 0);
+  const focusPoolCard = el('div', { className: 'gemini-card focus-pool-card stack', style: { gap: '10px' } },
+    geminiSectionHead(
+      'مخزن کلمات مهم',
+      'star',
+      'tone-amber',
+      el('span', { className: 'status-pill tone-amber' }, `${formatFaNumber(focusCount)} واژه`)
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } },
+      focusCount > 0
+        ? 'واژه‌های برگزیده‌ای که برای تمرکز بیشتر و مرور سریع نشانه‌گذاری کرده‌اید.'
+        : 'در کتابخانه یا حین مرور روی آیکون ستاره بزنید تا کلمات کلیدی شما در این مخزن جمع شوند.'
+    ),
+    el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-sm',
+        disabled: focusCount === 0,
+        onClick: () => actions.startFocusedReview(true),
+      }, svgIcon('play', 16), 'مرور آزاد کلمات مهم'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        onClick: () => {
+          state.libraryFilter.onlyFocused = true;
+          state.libraryFilter.scope = 'ALL';
+          state.libraryFilter.stage = 'ALL';
+          state.libraryFilter.difficulty = 'ALL';
+          state.libraryFilter.grammarRole = 'ALL';
+          state.libraryFilter.onlyNegatives = false;
+          state.libraryFilter.page = 1;
+          actions.navigate('library');
+        },
+      }, svgIcon('star', 16), 'مشاهده در کتابخانه')
+    )
+  );
+
   // Compact Quick-Start & Sync strip (keeps 1-click web review & sync handy on desktop & below cards)
   const quickActionBar = el('div', { className: 'home-quick-bar' },
     el('button', {
@@ -631,6 +675,7 @@ export function renderHomeView(ctx) {
     syncProgressBanner,
     mobileAndroidHomeBanner,
     summaryCard,
+    focusPoolCard,
     leitnerCard,
     difficultyCard,
     quickActionBar
@@ -721,6 +766,34 @@ export function buildLibraryFilterModal(ctx) {
       )
     ),
     el('div', { className: 'field' },
+      el('label', {}, 'نقش دستوری'),
+      el('select', {
+        className: 'select',
+        value: f.grammarRole || 'ALL',
+        onChange: (e) => { f.grammarRole = e.target.value; f.page = 1; actions.rerender(); },
+      },
+        el('option', { value: 'ALL', selected: (f.grammarRole || 'ALL') === 'ALL' }, 'همه نقش‌های دستوری'),
+        ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
+          el('option', { value: k, selected: f.grammarRole === k }, lbl)
+        )
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', {}, 'فیلترهای ویژه'),
+      el('div', { className: 'chips' },
+        el('button', {
+          type: 'button',
+          className: `chip ${f.onlyFocused ? 'active' : ''}`,
+          onClick: () => { f.onlyFocused = !f.onlyFocused; f.page = 1; actions.rerender(); actions.openLibraryFilterModal(); },
+        }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` فقط کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`),
+        el('button', {
+          type: 'button',
+          className: `chip ${f.onlyNegatives ? 'active' : ''}`,
+          onClick: () => { f.onlyNegatives = !f.onlyNegatives; f.page = 1; actions.rerender(); actions.openLibraryFilterModal(); },
+        }, 'فقط فرم‌های منفی')
+      )
+    ),
+    el('div', { className: 'field' },
       el('label', {}, 'سطح دشواری'),
       el('div', { className: 'chips' },
         ...['ALL', 'EASY', 'MEDIUM', 'HARD', 'VERY_HARD'].map((d) =>
@@ -741,6 +814,9 @@ export function buildLibraryFilterModal(ctx) {
           f.categoryId = 'ALL';
           f.stage = 'ALL';
           f.entryType = 'ALL';
+          f.grammarRole = 'ALL';
+          f.onlyNegatives = false;
+          f.onlyFocused = false;
           f.difficulty = 'ALL';
           f.page = 1;
           actions.closeModal();
@@ -922,6 +998,31 @@ export function renderLibraryView(ctx) {
     )
   );
 
+  const quickSemanticsBar = el('div', { className: 'lib-quick-filters' },
+    el('button', {
+      type: 'button',
+      className: `chip ${f.onlyFocused ? 'active' : ''}`,
+      onClick: () => { f.onlyFocused = !f.onlyFocused; f.page = 1; actions.rerender(); },
+    }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`),
+    el('button', {
+      type: 'button',
+      className: `chip ${f.onlyNegatives ? 'active' : ''}`,
+      onClick: () => { f.onlyNegatives = !f.onlyNegatives; f.page = 1; actions.rerender(); },
+    }, 'فقط فرم‌های منفی'),
+    el('select', {
+      className: 'select',
+      'aria-label': 'فیلتر نقش دستوری',
+      style: { width: 'auto', minHeight: '36px', padding: '4px 12px', fontSize: '0.8rem' },
+      value: f.grammarRole || 'ALL',
+      onChange: (e) => { f.grammarRole = e.target.value; f.page = 1; actions.rerender(); },
+    },
+      el('option', { value: 'ALL', selected: (f.grammarRole || 'ALL') === 'ALL' }, 'همه نقش‌های دستوری'),
+      ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
+        el('option', { value: k, selected: f.grammarRole === k }, lbl)
+      )
+    )
+  );
+
   // Mobile-only quick tools row (Batch import / New category / Admin draft)
   const mobileQuickTools = el('div', { className: 'row mobile-only', style: { gap: '8px', flexWrap: 'wrap' } },
     el('button', {
@@ -971,6 +1072,7 @@ export function renderLibraryView(ctx) {
     header,
     searchBar,
     filterCards,
+    quickSemanticsBar,
     mobileQuickTools,
     listWrap,
     fab
@@ -1003,9 +1105,12 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
       const draft = state.user?.role === 'admin' && concept.scope !== 'personal'
         ? state.adminDraftsMap?.get(concept.id) || null
         : null;
+      const isFocused = Boolean(state.focusMap?.has(concept.id));
+      const relCount = state.relationsByConcept?.get(concept.id)?.length || 0;
+      const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
 
       return el('div', {
-        className: 'gemini-card word-card',
+        className: `gemini-card word-card ${isFocused ? 'is-focused-card' : ''}`.trim(),
         onClick: () => actions.openWordDetailModal(concept),
       },
         el('div', { className: 'word-card-top' },
@@ -1021,7 +1126,18 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
             el('span', { className: `status-pill ${diffMeta.tone}` },
               svgIcon(diffMeta.icon, 13),
               diffMeta.label
-            )
+            ),
+            el('button', {
+              type: 'button',
+              className: `star-icon-btn ${isFocused ? 'active' : ''}`,
+              title: isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+              'aria-label': isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+              'aria-pressed': isFocused ? 'true' : 'false',
+              onClick: (e) => {
+                e.stopPropagation();
+                actions.toggleFocusConcept(concept.id);
+              },
+            }, svgIcon(isFocused ? 'star' : 'starOutline', 18))
           )
         ),
         el('div', { className: 'word-card-bottom' },
@@ -1042,10 +1158,13 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
               }, svgIcon('volume', 22))
             : null
         ),
-        (concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || draft)
-          ? el('div', { className: 'row', style: { gap: '6px' } },
+        (concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || grammarLabel || concept.isNegative || relCount > 0 || draft)
+          ? el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
               concept.scope === 'personal' ? el('span', { className: 'status-pill tone-blue' }, 'شخصی') : null,
               concept.entryType && concept.entryType !== 'WORD' ? el('span', { className: 'badge' }, concept.entryType) : null,
+              grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
+              concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
+              relCount > 0 ? el('span', { className: 'badge badge-primary' }, svgIcon('link', 12), `${formatFaNumber(relCount)} ارتباط`) : null,
               draft?.operation === 'upsert' ? el('span', { className: 'status-pill tone-amber' }, 'در صف ویرایش') : null,
               draft?.operation === 'delete' ? el('span', { className: 'status-pill tone-red' }, 'در صف بایگانی') : null
             )
@@ -1081,6 +1200,9 @@ export function filterConcepts(state) {
 
   return state.allConcepts.filter((c) => {
     if (c.active === false) return false;
+    if (f.onlyFocused && (!state.focusMap || !state.focusMap.has(c.id))) return false;
+    if (f.grammarRole && f.grammarRole !== 'ALL' && (c.grammarRole || null) !== f.grammarRole) return false;
+    if (f.onlyNegatives && !c.isNegative) return false;
     if (f.scope === 'GLOBAL' && c.scope !== 'global') return false;
     if (f.scope === 'PERSONAL' && c.scope !== 'personal') return false;
     if (f.scope === 'PRACTICED' || f.scope === 'UNPRACTICED') {
@@ -2086,24 +2208,170 @@ export function buildWordDetailModal(ctx, concept) {
   const lsR = state.learningMap.get(`${concept.id}:REVERSE`);
   const dsN = state.difficultyMap.get(`${concept.id}:NORMAL`);
   const dsR = state.difficultyMap.get(`${concept.id}:REVERSE`);
+  const focusEntry = state.focusMap?.get(concept.id) || null;
+  const isFocused = Boolean(focusEntry);
+  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
+  const relations = state.relationsByConcept?.get(concept.id) || [];
+
+  const focusNoteInput = el('input', {
+    type: 'text',
+    className: 'input',
+    value: focusEntry?.note || '',
+    placeholder: 'یادداشت تمرکز شخصی (اختیاری)...',
+  });
+
+  // Inline relation builder state & DOM nodes
+  let selectedTarget = null;
+  let relType = 'SYNONYM';
+  let relBidirectional = true;
+  let showAddRelation = false;
+
+  const pickerResultsBox = el('div', { className: 'relation-picker-results' });
+  const selectedTargetLabel = el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } }, 'هنوز واژه مقصدی انتخاب نشده است.');
+  const bidirCheckbox = el('input', {
+    type: 'checkbox',
+    checked: relBidirectional,
+    onChange: (e) => { relBidirectional = Boolean(e.target.checked); },
+  });
+  const relNoteInput = el('input', {
+    type: 'text',
+    className: 'input',
+    placeholder: 'توضیح کوتاه ارتباط (اختیاری)...',
+  });
+
+  const refreshTargetPicker = (queryText) => {
+    clear(pickerResultsBox);
+    const q = String(queryText || '').trim().toLowerCase();
+    if (!q) {
+      pickerResultsBox.appendChild(
+        el('div', { className: 'muted', style: { fontSize: '0.78rem', padding: '6px 8px' } }, 'برای یافتن واژه مقصد، بخشی از متن اسپانیایی یا فارسی را بنویسید.')
+      );
+      return;
+    }
+    const matches = [];
+    for (const cand of state.allConcepts || []) {
+      if (!cand || cand.active === false || cand.id === concept.id) continue;
+      const { primaryEs: cEs, combinedFa: cFa } = extractConceptTexts(cand);
+      if (
+        String(cEs || '').toLowerCase().includes(q)
+        || String(cFa || '').toLowerCase().includes(q)
+      ) {
+        matches.push({ concept: cand, es: cEs, fa: cFa });
+        if (matches.length >= 12) break;
+      }
+    }
+    if (matches.length === 0) {
+      pickerResultsBox.appendChild(
+        el('div', { className: 'muted', style: { fontSize: '0.78rem', padding: '6px 8px' } }, 'واژه‌ای یافت نشد.')
+      );
+      return;
+    }
+    for (const m of matches) {
+      const isSelected = selectedTarget?.id === m.concept.id;
+      pickerResultsBox.appendChild(
+        el('button', {
+          type: 'button',
+          className: `relation-picker-item ${isSelected ? 'active' : ''}`,
+          onClick: () => {
+            selectedTarget = m.concept;
+            selectedTargetLabel.textContent = `مقصد انتخاب‌شده: ${m.es} (${m.fa})`;
+            refreshTargetPicker(queryText);
+          },
+        },
+          el('span', { className: 'es-text', style: { fontWeight: 700 } }, m.es),
+          el('span', { className: 'muted', style: { fontSize: '0.8rem' } }, m.fa)
+        )
+      );
+    }
+  };
+  refreshTargetPicker('');
+
+  const addRelFormWrap = el('div', { className: 'focus-pool-banner stack', style: { display: 'none', gap: '8px' } },
+    el('div', { className: 'row-between' },
+      el('strong', { style: { fontSize: '0.86rem' } }, 'اتصال جدید به واژه دیگر'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-sm',
+        onClick: () => { showAddRelation = false; addRelFormWrap.style.display = 'none'; },
+      }, 'بستن')
+    ),
+    el('div', { className: 'grid-2' },
+      el('div', { className: 'field' },
+        el('label', {}, 'نوع ارتباط'),
+        el('select', {
+          className: 'select',
+          value: relType,
+          onChange: (e) => {
+            relType = e.target.value;
+            relBidirectional = BIDIRECTIONAL_RELATION_TYPES.has(relType);
+            bidirCheckbox.checked = relBidirectional;
+          },
+        },
+          ...Object.entries(RELATION_TYPE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: relType === k }, lbl)
+          )
+        )
+      ),
+      el('div', { className: 'field', style: { justifyContent: 'flex-end' } },
+        el('label', { className: 'toggle-check-card' },
+          bidirCheckbox,
+          el('span', {}, 'ارتباط دوطرفه (متقابل)')
+        )
+      )
+    ),
+    el('input', {
+      type: 'search',
+      className: 'input',
+      placeholder: 'جستجوی واژه مقصد (اسپانیایی یا فارسی)...',
+      onInput: (e) => refreshTargetPicker(e.target.value),
+    }),
+    pickerResultsBox,
+    selectedTargetLabel,
+    relNoteInput,
+    el('button', {
+      type: 'button',
+      className: 'btn btn-primary btn-sm',
+      onClick: async () => {
+        if (!selectedTarget) return;
+        await actions.addPersonalRelation({
+          sourceConceptId: concept.id,
+          targetConceptId: selectedTarget.id,
+          relationType: relType,
+          isBidirectional: relBidirectional,
+          note: relNoteInput.value,
+        });
+      },
+    }, svgIcon('link', 15), 'ثبت ارتباط معنایی')
+  );
 
   return el('div', { className: 'modal-card stack' },
     el('div', { className: 'row-between' },
-      el('div', { className: 'row' },
+      el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         concept.scope === 'personal'
           ? el('span', { className: 'badge badge-primary' }, 'واژه شخصی')
-          : el('span', { className: 'badge badge-success' }, 'بانک عمومی')
+          : el('span', { className: 'badge badge-success' }, 'بانک عمومی'),
+        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
+        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
-    el('div', { className: 'row-between' },
+    el('div', { className: 'row-between', style: { gap: '10px' } },
       el('h2', { className: 'es-text', style: { margin: 0, fontSize: '1.6rem' } }, primaryEs),
-      primaryEs ? el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        onClick: () => speakSpanish(primaryEs),
-      }, 'تلفظ 🔊') : null
+      el('div', { className: 'row', style: { gap: '6px' } },
+        el('button', {
+          type: 'button',
+          className: `star-icon-btn ${isFocused ? 'active' : ''}`,
+          title: isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          'aria-label': isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
+          onClick: () => actions.toggleFocusConcept(concept.id),
+        }, svgIcon(isFocused ? 'star' : 'starOutline', 20)),
+        primaryEs ? el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => speakSpanish(primaryEs, state.settings),
+        }, svgIcon('volume', 16), 'تلفظ') : null
+      )
     ),
     el('div', { className: 'translation-list' },
       ...faRows.map((row) =>
@@ -2119,6 +2387,97 @@ export function buildWordDetailModal(ctx, concept) {
           el('span', { className: 'es-text' }, esRows.slice(1).map((r) => r.text).join(' / '))
         )
       : null,
+    el('div', { className: 'focus-pool-banner stack', style: { gap: '8px' } },
+      el('div', { className: 'row-between' },
+        el('div', { className: 'row', style: { gap: '6px' } },
+          svgIcon(isFocused ? 'star' : 'starOutline', 17),
+          el('strong', { style: { fontSize: '0.86rem' } },
+            isFocused ? 'این واژه در مخزن کلمات مهم است' : 'افزودن به مخزن کلمات مهم'
+          )
+        ),
+        el('button', {
+          type: 'button',
+          className: `btn btn-sm ${isFocused ? 'btn-secondary' : 'btn-primary'}`,
+          onClick: () => actions.toggleFocusConcept(concept.id),
+        }, isFocused ? 'برداشتن تیک مهم' : 'تیک‌زدن مهم ★')
+      ),
+      el('div', { className: 'row', style: { gap: '8px' } },
+        focusNoteInput,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.saveFocusNote(concept.id, focusNoteInput.value),
+        }, 'ذخیره یادداشت')
+      )
+    ),
+    el('div', { className: 'stack', style: { gap: '8px' } },
+      el('div', { className: 'row-between' },
+        el('div', { className: 'row', style: { gap: '6px' } },
+          svgIcon('link', 17),
+          el('strong', { style: { fontSize: '0.9rem' } }, `واژگان مرتبط (${formatFaNumber(relations.length)})`)
+        ),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => {
+            showAddRelation = !showAddRelation;
+            addRelFormWrap.style.display = showAddRelation ? 'flex' : 'none';
+          },
+        }, svgIcon('plus', 15), 'افزودن ارتباط')
+      ),
+      addRelFormWrap,
+      relations.length > 0
+        ? el('div', { className: 'relation-list' },
+            ...relations.map((rel) => {
+              const typeLabel = RELATION_TYPE_LABELS[rel.relationType] || rel.relationType;
+              const dirLabel = rel.isBidirectional ? 'متقابل' : (rel.isIncoming ? 'ورودی' : 'خروجی');
+              return el('div', { className: 'relation-row' },
+                el('div', { className: 'relation-row-main' },
+                  el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+                    el('span', { className: 'status-pill tone-purple' }, typeLabel),
+                    el('span', { className: 'badge' },
+                      rel.isBidirectional ? svgIcon('bidirectional', 12) : null,
+                      dirLabel
+                    ),
+                    rel.source === 'USER' ? el('span', { className: 'status-pill tone-blue' }, 'شخصی') : null
+                  ),
+                  el('button', {
+                    type: 'button',
+                    className: 'relation-target-btn',
+                    disabled: !rel.relatedConcept,
+                    onClick: () => rel.relatedConcept && actions.openWordDetailModal(rel.relatedConcept),
+                  },
+                    el('span', { className: 'es-text', style: { fontWeight: 700 } }, rel.relatedEs || rel.relatedConceptId),
+                    rel.relatedFa ? el('span', { className: 'muted', style: { fontSize: '0.8rem' } }, ` — ${rel.relatedFa}`) : null
+                  ),
+                  rel.note ? el('div', { className: 'muted', style: { fontSize: '0.76rem' } }, rel.note) : null
+                ),
+                el('div', { className: 'row', style: { gap: '4px', flexShrink: 0 } },
+                  rel.relatedEs
+                    ? el('button', {
+                        type: 'button',
+                        className: 'speak-icon-btn',
+                        title: 'تلفظ',
+                        'aria-label': 'تلفظ واژه مرتبط',
+                        onClick: () => speakSpanish(rel.relatedEs, state.settings),
+                      }, svgIcon('volume', 18))
+                    : null,
+                  rel.source === 'USER'
+                    ? el('button', {
+                        type: 'button',
+                        className: 'btn btn-ghost btn-sm',
+                        style: { color: 'var(--danger)' },
+                        onClick: () => actions.deletePersonalRelation(rel.id),
+                      }, 'حذف')
+                    : null
+                )
+              );
+            })
+          )
+        : el('div', { className: 'muted', style: { fontSize: '0.82rem' } },
+            'هنوز ارتباط معنایی برای این واژه ثبت نشده است.'
+          )
+    ),
     el('div', { className: 'grid-2' },
       el('div', { className: 'stat-tile' },
         el('div', { className: 'stat-label' }, 'اسپانیایی ← فارسی'),
@@ -2196,6 +2555,8 @@ export function buildPersonalWordModal(ctx, editingConcept) {
       const faLines = String(fd.get('fa') || '').split('\n').map((s) => s.trim()).filter(Boolean);
       const note = String(fd.get('note') || '').trim() || null;
       const entryType = String(fd.get('entryType') || 'WORD');
+      const grammarRole = String(fd.get('grammarRole') || '') || null;
+      const isNegative = Boolean(fd.get('isNegative'));
       const diff = String(fd.get('difficulty') || 'MEDIUM');
       const catId = String(fd.get('categoryId') || '') || null;
       if (!esText || faLines.length === 0) return;
@@ -2213,6 +2574,8 @@ export function buildPersonalWordModal(ctx, editingConcept) {
 
       await actions.savePersonalWord(editingConcept?.id || null, {
         entryType,
+        grammarRole,
+        isNegative,
         defaultDifficulty: diff,
         categoryId: catId,
         categoryIds: catId ? [catId] : [],
@@ -2267,6 +2630,23 @@ export function buildPersonalWordModal(ctx, editingConcept) {
           ...state.categories.map((c) =>
             el('option', { value: c.id, selected: editingConcept?.categoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
           )
+        )
+      )
+    ),
+    el('div', { className: 'grid-2' },
+      el('div', { className: 'field' },
+        el('label', { for: 'pw-grammar' }, 'نقش دستوری'),
+        el('select', { id: 'pw-grammar', name: 'grammarRole', className: 'select' },
+          el('option', { value: '', selected: !editingConcept?.grammarRole }, 'نامشخص'),
+          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: editingConcept?.grammarRole === k }, lbl)
+          )
+        )
+      ),
+      el('div', { className: 'field', style: { justifyContent: 'flex-end' } },
+        el('label', { className: 'toggle-check-card' },
+          el('input', { type: 'checkbox', name: 'isNegative', checked: Boolean(editingConcept?.isNegative) }),
+          el('span', {}, 'فرم یا جمله منفی است')
         )
       )
     ),
@@ -3760,6 +4140,8 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
         .map((s) => s.trim())
         .filter(Boolean);
       const entryType = String(fd.get('entryType') || 'WORD');
+      const grammarRole = String(fd.get('grammarRole') || '') || null;
+      const isNegative = Boolean(fd.get('isNegative'));
       const diff = String(fd.get('difficulty') || 'MEDIUM');
       const catId = String(fd.get('categoryId') || '') || null;
 
@@ -3804,6 +4186,8 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
       const conceptPayload = {
         ...(isEdit ? { id: effectiveSource.id } : {}),
         entryType,
+        grammarRole,
+        isNegative,
         defaultDifficulty: diff,
         categoryId: catId,
         categoryIds: catId ? [catId] : [],
@@ -3848,6 +4232,21 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
           ...Object.entries(DIFF_LABELS).map(([k, lbl]) =>
             el('option', { value: k, selected: (effectiveSource?.defaultDifficulty || 'MEDIUM') === k }, lbl)
           )
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'gw-grammar' }, 'نقش دستوری'),
+        el('select', { id: 'gw-grammar', name: 'grammarRole', className: 'select' },
+          el('option', { value: '', selected: !effectiveSource?.grammarRole }, 'نامشخص'),
+          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
+            el('option', { value: k, selected: effectiveSource?.grammarRole === k }, lbl)
+          )
+        )
+      ),
+      el('div', { className: 'field', style: { justifyContent: 'flex-end' } },
+        el('label', { className: 'toggle-check-card' },
+          el('input', { type: 'checkbox', name: 'isNegative', checked: Boolean(effectiveSource?.isNegative) }),
+          el('span', {}, 'فرم یا جمله منفی است')
         )
       )
     ),

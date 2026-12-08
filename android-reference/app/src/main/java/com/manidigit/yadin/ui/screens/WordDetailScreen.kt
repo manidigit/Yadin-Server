@@ -63,8 +63,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.testTag
-import com.manidigit.yadin.domain.model.RelationDirection
-import com.manidigit.yadin.domain.model.RelationSource
 import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
@@ -432,11 +430,16 @@ fun WordDetailScreen(
                         )
                     } else {
                         word.relations.forEach { rel ->
+                            val relatedConceptId = if (rel.isIncoming) rel.sourceConceptId else rel.targetConceptId
                             RelationItemRow(
                                 relation = rel,
-                                onOpenRelated = { onSelectRelatedWord(rel.relatedConceptId) },
-                                onDelete = if (rel.source == RelationSource.USER) {
-                                    { onDeleteRelation(rel.relationId) }
+                                onOpenRelated = {
+                                    if (relatedConceptId.isNotBlank()) {
+                                        onSelectRelatedWord(relatedConceptId)
+                                    }
+                                },
+                                onDelete = if (rel.source.equals("USER", ignoreCase = true) && rel.id.isNotBlank()) {
+                                    { onDeleteRelation(rel.id) }
                                 } else null
                             )
                         }
@@ -617,15 +620,15 @@ private fun RelationItemRow(
     onDelete: (() -> Unit)? = null
 ) {
     val colors = LocalYadinColors.current
-    val sourceLabel = when (relation.source) {
-        RelationSource.SEED -> stringResource(R.string.relation_source_seed)
-        RelationSource.ADMIN -> stringResource(R.string.relation_source_admin)
-        RelationSource.USER -> stringResource(R.string.relation_source_user)
+    val sourceLabel = when (relation.source.uppercase()) {
+        "ADMIN" -> stringResource(R.string.relation_source_admin)
+        "USER" -> stringResource(R.string.relation_source_user)
+        else -> stringResource(R.string.relation_source_seed)
     }
-    val directionLabel = when (relation.direction) {
-        RelationDirection.BIDIRECTIONAL -> stringResource(R.string.relation_direction_bidirectional)
-        RelationDirection.INCOMING -> stringResource(R.string.relation_direction_incoming)
-        RelationDirection.OUTGOING -> stringResource(R.string.relation_direction_outgoing)
+    val directionLabel = when {
+        relation.isBidirectional -> stringResource(R.string.relation_direction_bidirectional)
+        relation.isIncoming -> stringResource(R.string.relation_direction_incoming)
+        else -> stringResource(R.string.relation_direction_outgoing)
     }
 
     Row(
@@ -671,19 +674,20 @@ private fun RelationItemRow(
                 )
             }
 
-            if (relation.relatedSpanishText.isNotBlank()) {
+            if (relation.relatedSourceText.isNotBlank()) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
-                        text = relation.relatedSpanishText,
+                        text = relation.relatedSourceText,
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
                     )
                 }
             }
-            if (relation.relatedPersianText.isNotBlank()) {
+            val translationPreview = relation.relatedTranslationPreview.orEmpty()
+            if (translationPreview.isNotBlank()) {
                 Text(
-                    text = relation.relatedPersianText,
+                    text = translationPreview,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.primary
                 )
@@ -699,13 +703,13 @@ private fun RelationItemRow(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (relation.relatedSpanishText.isNotBlank()) {
-                SpeakButton(text = relation.relatedSpanishText, languageCode = "es")
+            if (relation.relatedSourceText.isNotBlank()) {
+                SpeakButton(text = relation.relatedSourceText, languageCode = "es")
             }
             if (onDelete != null) {
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.testTag("delete_relation_${relation.relationId}")
+                    modifier = Modifier.testTag("delete_relation_${relation.id}")
                 ) {
                     Icon(
                         imageVector = YadinIcons.delete,

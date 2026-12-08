@@ -92,12 +92,13 @@ class BackupRepositoryTest {
 
     @Test
     fun `ISS-17 Schema version validation rejects futuristic versions`() {
-        val supported = BackupRepository.CURRENT_SUPPORTED_SCHEMA_VERSION // 2
+        val supported = BackupRepository.CURRENT_SUPPORTED_SCHEMA_VERSION // 3
         fun isSchemaSupported(schemaVersion: Int): Boolean = schemaVersion <= supported
 
         assertTrue("Schema version 1 must be supported", isSchemaSupported(1))
         assertTrue("Schema version 2 must be supported", isSchemaSupported(2))
-        assertFalse("Schema version 3 (futuristic) must be rejected", isSchemaSupported(3))
+        assertTrue("Current schema version $supported must be supported", isSchemaSupported(supported))
+        assertFalse("Futuristic schema version ${supported + 1} must be rejected", isSchemaSupported(supported + 1))
     }
 
     @Test

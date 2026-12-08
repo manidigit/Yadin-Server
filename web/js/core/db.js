@@ -5,11 +5,13 @@
  */
 
 const DB_NAME = 'yadin_web_v1';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const USER_SCOPED_STORES = [
   'personalCategories',
   'personalConcepts',
+  'focusConcepts',
+  'personalRelations',
   'learningStates',
   'difficultyStates',
   'reviewSessions',

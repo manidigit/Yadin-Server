@@ -16,6 +16,8 @@ const ENTITY_PUSH_PRIORITY = {
   learning_state: 6,
   difficulty_state: 7,
   achievement: 8,
+  focus_concept: 9,
+  personal_relation: 10,
 };
 
 export class YadinSyncManager {
@@ -514,6 +516,34 @@ export class YadinSyncManager {
         break;
       }
 
+      case 'focus_concept': {
+        if (sourceOp?.operation === 'delete') break;
+        const cid = payload.conceptId || entityId;
+        if (!cid) break;
+        const existing = await this.db.getUserRecord('focusConcepts', userId, cid);
+        if (existing) {
+          await this.db.putUserRecord('focusConcepts', userId, cid, {
+            ...existing,
+            id: entityId || existing.id || cid,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
+      case 'personal_relation': {
+        if (!entityId || sourceOp?.operation === 'delete') break;
+        const existing = await this.db.getUserRecord('personalRelations', userId, entityId);
+        if (existing) {
+          await this.db.putUserRecord('personalRelations', userId, entityId, {
+            ...existing,
+            id: entityId,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
       default:
         break;
     }
@@ -729,6 +759,49 @@ export class YadinSyncManager {
           });
         }
         break;
+
+      case 'focus_concept': {
+        const cid = p.conceptId || ch.entityId;
+        if (op === 'delete' || p.deleted || p.isFocused === false) {
+          if (cid) {
+            await this.db.deleteUserRecord('focusConcepts', userId, cid);
+          }
+        } else if (cid) {
+          await this.db.putUserRecord('focusConcepts', userId, cid, {
+            id: p.id || cid,
+            conceptId: cid,
+            isFocused: true,
+            priority: Math.max(1, Math.min(5, Number(p.priority || 1))),
+            note: p.note || null,
+            clientUpdatedAt: Number(p.clientUpdatedAt || Date.now()),
+            version: ch.version || p.version || 1,
+          });
+        }
+        break;
+      }
+
+      case 'personal_relation': {
+        const rid = p.id || ch.entityId;
+        if (op === 'delete' || p.deleted) {
+          if (rid) {
+            await this.db.deleteUserRecord('personalRelations', userId, rid);
+          }
+        } else if (rid && p.sourceConceptId && p.targetConceptId) {
+          await this.db.putUserRecord('personalRelations', userId, rid, {
+            id: rid,
+            sourceConceptId: p.sourceConceptId,
+            targetConceptId: p.targetConceptId,
+            relationType: p.relationType || 'RELATED_TO',
+            isBidirectional: Boolean(p.isBidirectional),
+            confidence: Number(p.confidence ?? 1.0),
+            source: p.source || 'USER',
+            note: p.note || null,
+            clientUpdatedAt: Number(p.clientUpdatedAt || Date.now()),
+            version: ch.version || p.version || 1,
+          });
+        }
+        break;
+      }
 
       default:
         break;
