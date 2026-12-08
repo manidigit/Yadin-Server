@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "referenceSeedRevision": 127,
+  "referenceSeedRevision": 126,
   "groups": [
     {"id":"es:pan","type":"ROOT_FAMILY","titleFa":"خانوادهٔ pan","titleEn":"Bread word family","noteFa":"واژه‌های خانوادهٔ pan برای نان، نانوا و نانوایی.","noteEn":"The family of pan includes names for bread, baker and bakery.","evaluation":{"educationalValue":0.85,"confusionRisk":null,"source":"LINGUISTIC_RELATIONS_ARCHITECTURE","version":"1.2.0"},"members":[{"conceptId":"c096146b-c994-4288-813b-0aa8959ee042","role":"ROOT","position":null},{"conceptId":"1c8c9a5d-f0ce-44d1-bcd2-e439aef5c4c4","role":"DERIVATIVE","position":null},{"conceptId":"a1e570d1-83a8-4c61-833c-450929a64343","role":"DERIVATIVE","position":null}]},
     {"id":"es:libro","type":"ROOT_FAMILY","titleFa":"خانوادهٔ libro","titleEn":"Book word family","noteFa":"به تفاوت معنای کتاب، دفترچه و کتاب‌فروشی دقت کنید.","noteEn":"Compare book, notebook and bookshop.","evaluation":{"educationalValue":0.85,"confusionRisk":null,"source":"LINGUISTIC_RELATIONS_ARCHITECTURE","version":"1.2.0"},"members":[{"conceptId":"0e12a86d-4530-4405-803c-a5363c242959","role":"ROOT","position":null},{"conceptId":"b559570e-6c94-56d1-8eaf-2c4f1ec17a59","role":"DERIVATIVE","position":null}]},

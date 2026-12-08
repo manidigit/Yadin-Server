@@ -2,6 +2,12 @@
 
 Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3), and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, Room v13, 13,307-concept canonical vocabulary seed, rev `126`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
+## Vocabulary relations
+
+Android release **2.5.2** (version code **124**) and the web app share the educational group catalog and the opt-in related flashcard review. Related review changes the order of eligible cards within the current queue. See the [relations architecture](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md) and [changelog](CHANGELOG.md).
+
+On an existing server, apply pending migrations and use **Add official relations only** in the admin panel to import missing links for already published concepts. The import checks the canonical package checksum and retains the current vocabulary revision, existing links and study history. Web caches refresh relations when the server reports a different relation count.
+
 ## Architecture Overview
 
 - **Web App:** Served directly at `https://yadin.manico.es/yadin/` (zero Node build/runtime required on cPanel) with strict CSP (`script-src 'self'`), RTL Persian + LTR Spanish Material-3-inspired UI, IndexedDB v3 caching with `userId`-scoped isolation, Priority Focus Pool + free-practice drills, grammatical role/polarity badges & filters, interactive semantic concept relations, and exact algorithm parity with Android

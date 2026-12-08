@@ -33,6 +33,21 @@ final class VocabularyQueryService
             'SELECT COUNT(*) FROM categories WHERE owner_user_id IS NULL'
         )->fetchColumn();
 
+        // Older installations can still read the manifest before applying migration 005.
+        $relationsCount = null;
+        try {
+            $relationsCount = (int) $this->pdo->query(
+                'SELECT COUNT(*) FROM concept_relations r
+                 INNER JOIN concepts sc ON sc.id = r.source_concept_id AND sc.owner_user_id IS NULL AND sc.active = 1
+                 INNER JOIN concepts tc ON tc.id = r.target_concept_id AND tc.owner_user_id IS NULL AND tc.active = 1
+                 WHERE r.owner_user_id IS NULL AND r.deleted_at IS NULL'
+            )->fetchColumn();
+        } catch (\PDOException $error) {
+            if ($error->getCode() !== '42S02' && !str_contains($error->getMessage(), 'no such table: concept_relations')) {
+                throw $error;
+            }
+        }
+
         if ($rev === false) {
             return [
                 'schemaVersion' => 1,
@@ -42,6 +57,7 @@ final class VocabularyQueryService
                 'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
                 'conceptCount' => $livePublishedCount,
                 'categoriesCount' => $categoriesCount,
+                'relationsCount' => $relationsCount,
                 'sha256' => null,
                 'sizeBytes' => 0,
                 'changelogFa' => null,
@@ -60,6 +76,7 @@ final class VocabularyQueryService
             'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
             'conceptCount' => $livePublishedCount > 0 ? $livePublishedCount : (int) $rev['concept_count'],
             'categoriesCount' => $categoriesCount,
+            'relationsCount' => $relationsCount,
             'sha256' => $rev['snapshot_sha256'] !== null ? (string) $rev['snapshot_sha256'] : null,
             'sizeBytes' => (int) ($rev['snapshot_size_bytes'] ?? 0),
             'changelogFa' => $rev['changelog_fa'] !== null ? (string) $rev['changelog_fa'] : null,

@@ -266,7 +266,13 @@ export function renderAdminView(ctx) {
         className: 'btn btn-secondary',
         disabled: state.adminSeedBusy,
         onClick: () => actions.adminImportSeed(),
-      }, state.adminSeedBusy ? 'در حال ورود بسته واژگان...' : 'اجرای ورود رسمی بانک واژگان')
+      }, state.adminSeedBusy ? 'در حال ورود بسته واژگان...' : 'ورود کامل بانک رسمی'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: state.adminSeedBusy,
+        onClick: () => actions.adminImportSeed(true),
+      }, 'افزودن فقط روابط رسمی')
     )
   );
 

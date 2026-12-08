@@ -158,12 +158,14 @@ final class VocabularyController
     {
         $adminUserId = $request->userId();
         [$manifestPath, $packagePath] = $this->resolveTrustedSeedPaths();
+        $relationsOnly = ($request->query['mode'] ?? null) === 'relations';
 
         try {
             $result = $this->seedImportService->importFromManifestAndPackage(
                 $manifestPath,
                 $packagePath,
-                $adminUserId
+                $adminUserId,
+                $relationsOnly
             );
         } catch (\RuntimeException|\JsonException $e) {
             throw new ApiException('SEED_IMPORT_FAILED', $e->getMessage(), 422);
@@ -179,6 +181,8 @@ final class VocabularyController
             [
                 'alreadyImported' => $result['alreadyImported'],
                 'conceptsImported' => $result['conceptsImported'],
+                'relationsOnly' => $relationsOnly,
+                'relationsImported' => $result['relationsImported'] ?? 0,
                 'sha256' => $result['sha256'],
             ]
         );

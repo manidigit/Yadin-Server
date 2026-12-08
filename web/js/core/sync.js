@@ -68,6 +68,7 @@ export class YadinSyncManager {
         await this.db.putGlobalConceptsBatch(updated.slice(i, i + batchSize));
       }
     }
+    await this.db.setMeta('global_relations_synced_count', totalFetched);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
     return totalFetched;
   }
@@ -80,6 +81,7 @@ export class YadinSyncManager {
     const serverRev = Number(manifest?.revisionNumber || 0);
     const localRev = Number(await this.db.getMeta('global_vocab_revision', 0));
     const expectedCount = Number(manifest?.conceptCount || 0);
+    const expectedRelationsCount = manifest?.relationsCount;
 
     // AUD-10: Detect when server has no published revision (e.g. after database reset)
     if (serverRev === 0) {
@@ -102,7 +104,8 @@ export class YadinSyncManager {
       const existing = await this.db.getAllGlobalConcepts();
       const hasGrammarMetadata = existing.some((c) => Boolean(c.grammarRole));
       if (existing.length >= expectedCount && hasGrammarMetadata) {
-        if (relSyncedRev !== serverRev) {
+        const cachedCount = await this.db.getMeta('global_relations_synced_count', null);
+        if (relSyncedRev !== serverRev || (Number.isInteger(expectedRelationsCount) && cachedCount !== expectedRelationsCount)) {
           await this._syncGlobalRelations(serverRev, onProgress);
           return { revision: localRev, conceptCount: existing.length, updated: true };
         }
@@ -188,6 +191,7 @@ export class YadinSyncManager {
 
     await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
+    await this.db.setMeta('global_relations_synced_count', Number.isInteger(expectedRelationsCount) ? expectedRelationsCount : null);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
     return { revision: serverRev, conceptCount: loaded, updated: true };
   }

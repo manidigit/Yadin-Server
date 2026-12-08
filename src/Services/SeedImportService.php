@@ -35,7 +35,7 @@ final class SeedImportService
      *   obsoleteIdsRecorded: int
      * }
      */
-    public function importFromManifestAndPackage(string $manifestPath, string $packagePath, ?int $actorUserId = null): array
+    public function importFromManifestAndPackage(string $manifestPath, string $packagePath, ?int $actorUserId = null, bool $relationsOnly = false): array
     {
         if (!is_file($manifestPath) || !is_readable($manifestPath)) {
             throw new RuntimeException('Seed manifest file not found.');
@@ -96,6 +96,14 @@ final class SeedImportService
             throw new RuntimeException('Seed payload missing data object.');
         }
 
+        if ($relationsOnly) {
+            $relations = $data['relations'] ?? null;
+            if (!is_array($relations) || $relations === []) {
+                throw new RuntimeException('Seed payload contains no relations.');
+            }
+            return $this->addExistingVocabularyRelations($relations, $seedRevision, $expectedSha);
+        }
+
         return $this->importParsedData(
             $data,
             $seedRevision,
@@ -106,6 +114,85 @@ final class SeedImportService
             $changelogEn,
             $actorUserId
         );
+    }
+
+    /**
+     * Adds only missing seed edges between currently published global concepts.
+     * Existing edges, including tombstones, are retained.
+     */
+    private function addExistingVocabularyRelations(array $relations, int $seedRevision, string $sha256): array
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $concepts = $this->pdo->query(
+                "SELECT public_id, id FROM concepts WHERE owner_user_id IS NULL AND active = 1 AND status = 'published'"
+            )->fetchAll(PDO::FETCH_KEY_PAIR);
+            $knownIds = [];
+            $knownEdges = [];
+            $rows = $this->pdo->query('SELECT public_id, owner_user_id, source_concept_id, target_concept_id, relation_type FROM concept_relations');
+            while ($row = $rows->fetch(PDO::FETCH_ASSOC)) {
+                $knownIds[$row['public_id']] = true;
+                if ($row['owner_user_id'] === null) {
+                    $knownEdges[$row['source_concept_id'] . ':' . $row['target_concept_id'] . ':' . $row['relation_type']] = true;
+                }
+            }
+
+            $insert = $this->pdo->prepare(
+                "INSERT INTO concept_relations
+                    (public_id, owner_user_id, source_concept_id, source_concept_public_id,
+                     target_concept_id, target_concept_public_id, relation_type, is_bidirectional,
+                     confidence, source, note)
+                 VALUES (:pub, NULL, :sid, :spub, :tid, :tpub, :type, :bi, :confidence, 'SEED', :note)"
+            );
+            $inserted = 0;
+            foreach ($relations as $relation) {
+                if (!is_array($relation)) {
+                    continue;
+                }
+                $id = strtolower(trim((string) ($relation['id'] ?? '')));
+                $source = strtolower(trim((string) ($relation['sourceConceptId'] ?? '')));
+                $target = strtolower(trim((string) ($relation['targetConceptId'] ?? '')));
+                $type = strtoupper(trim((string) ($relation['relationType'] ?? '')));
+                if (!Uuid::isValid($id) || isset($knownIds[$id]) || $source === $target ||
+                    !isset($concepts[$source], $concepts[$target]) || !in_array($type, self::ALLOWED_RELATION_TYPES, true)) {
+                    continue;
+                }
+                $key = $concepts[$source] . ':' . $concepts[$target] . ':' . $type;
+                if (isset($knownEdges[$key])) {
+                    continue;
+                }
+
+                $insert->execute([
+                    'pub' => $id,
+                    'sid' => $concepts[$source],
+                    'spub' => $source,
+                    'tid' => $concepts[$target],
+                    'tpub' => $target,
+                    'type' => $type,
+                    'bi' => !empty($relation['isBidirectional']) ? 1 : 0,
+                    'confidence' => max(0.0, min(1.0, (float) ($relation['confidence'] ?? 1))),
+                    'note' => is_string($relation['note'] ?? null) ? mb_substr($relation['note'], 0, 250, 'UTF-8') : null,
+                ]);
+                $knownIds[$id] = true;
+                $knownEdges[$key] = true;
+                $inserted++;
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+
+        return [
+            'seedRevision' => $seedRevision,
+            'sha256' => $sha256,
+            'alreadyImported' => $inserted === 0,
+            'conceptsImported' => 0,
+            'relationsImported' => $inserted,
+            'relationsOnly' => true,
+        ];
     }
 
     /**

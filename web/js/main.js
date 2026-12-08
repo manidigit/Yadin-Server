@@ -2958,14 +2958,19 @@ const actions = {
     }
   },
 
-  adminImportSeed: async () => {
-    if (!window.confirm('بسته رسمی ۱۳٬۳۰۷ واژگانی وارد دیتابیس شود؟ این عملیات امن و تکرارپذیر است.')) return;
+  adminImportSeed: async (relationsOnly = false) => {
+    const message = relationsOnly
+      ? 'روابط موجود در بستهٔ رسمی به واژه‌های بانک عمومی اضافه شوند؟'
+      : 'بستهٔ رسمی وارد شود؟ این گزینه می‌تواند متن، دسته‌بندی و دشواری واژه‌های عمومی موجود را جایگزین کند.';
+    if (!window.confirm(message)) return;
     state.adminSeedBusy = true;
     render();
     try {
-      const res = await api.adminImportSeed();
+      const res = await api.adminImportSeed(relationsOnly);
       showToast(
-        res?.alreadyImported
+        relationsOnly
+          ? `${formatFaNumber(res?.relationsImported ?? 0)} رابطهٔ جدید اضافه شد.`
+          : res?.alreadyImported
           ? `نسخه ${formatFaNumber(res.seedRevision)} از قبل وارد شده است (${formatFaNumber(res.conceptsImported)} واژه).`
           : `${formatFaNumber(res?.conceptsImported)} واژه با موفقیت وارد شد.`,
         'success'

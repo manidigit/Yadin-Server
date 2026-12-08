@@ -1,0 +1,13 @@
+# Changelog
+
+## 2.5.2
+
+- Added 34 educational vocabulary groups and opt-in related flashcard review for web and Android.
+- Fixed the admin schema check so existing servers can apply the pending relations migration.
+- Added an admin action that inserts missing official links between published concepts without replacing vocabulary content or study history.
+- Updated web synchronization to refresh cached relations when their count changes within the same vocabulary revision.
+- Set Android version name to 2.5.2 and version code to 124.
+
+## 2.5.1
+
+- Previous Android release (version code 123).

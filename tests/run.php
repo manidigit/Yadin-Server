@@ -381,6 +381,25 @@ test('Canonical 13,307-concept seed import: SHA-256 verification, exact counts, 
     assertEquals(3, count($aliceStillThere->jsonBody()['concept']['contents'] ?? []), 'Alice multi-translation private word intact');
 });
 
+test('Official relations-only import restores missing links and keeps vocabulary unchanged', function () use ($router, $pdo, &$state): void {
+    $relationId = $pdo->query("SELECT public_id FROM concept_relations WHERE source = 'SEED' ORDER BY id LIMIT 1")->fetchColumn();
+    $pdo->prepare('DELETE FROM concept_relations WHERE public_id = :id')->execute(['id' => $relationId]);
+    $conceptBefore = $pdo->query('SELECT * FROM concepts WHERE owner_user_id IS NULL ORDER BY id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $headers = ['Authorization' => 'Bearer ' . $state['adminAccess']];
+    $query = ['mode' => 'relations'];
+
+    $first = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], $headers, $query);
+    assertEquals(201, $first->status(), 'Restores missing relation');
+    assertEquals(1, $first->jsonBody()['relationsImported'], 'Exactly one link was restored');
+    assertEquals(0, $first->jsonBody()['conceptsImported'], 'No concepts were imported');
+    assertEquals($conceptBefore, $pdo->query('SELECT * FROM concepts WHERE owner_user_id IS NULL ORDER BY id LIMIT 1')->fetch(PDO::FETCH_ASSOC), 'Public concept unchanged');
+    assertEquals(126, (int) $pdo->query('SELECT MAX(revision_number) FROM vocabulary_revisions')->fetchColumn(), 'Revision unchanged');
+
+    $second = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], $headers, $query);
+    assertEquals(200, $second->status(), 'Safe to retry');
+    assertEquals(0, $second->jsonBody()['relationsImported'], 'No duplicate links');
+});
+
 test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombstones, no private/draft leak', function () use ($router, $pdo, &$state): void {
     // Insert a draft global concept directly to ensure it never leaks
     $draftUuid = Uuid::v4();

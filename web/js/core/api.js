@@ -340,5 +340,10 @@ export class YadinApiClient {
   adminPublishVocabularyDrafts(payload = {}) {
     return this.request('POST', '/admin/vocabulary/drafts/publish', { body: payload });
   }
-  adminImportSeed() { return this.request('POST', '/admin/vocabulary/import-seed', { body: {} }); }
+  adminImportSeed(relationsOnly = false) {
+    return this.request('POST', '/admin/vocabulary/import-seed', {
+      body: {},
+      query: relationsOnly ? { mode: 'relations' } : undefined,
+    });
+  }
 }
