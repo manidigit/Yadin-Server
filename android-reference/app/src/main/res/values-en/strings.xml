@@ -850,4 +850,11 @@ libro: book</string>
     <string name="review_setup_grammar_filter_title">Grammar Role &amp; Negatives</string>
     <string name="word_focus_note_label">Focus Note</string>
     <string name="related_review_current_queue">Prioritize related words in this queue</string>
+    <string name="help_grammar_filters_title">Grammar and negatives filters</string>
+    <string name="help_grammar_filters_path">Open Review, then Grammar and Negatives Filters.</string>
+    <string name="help_grammar_role_title">Choose grammatical roles</string>
+    <string name="help_grammar_role_desc">Choose one or more roles. For example, Verb includes dormir and Noun includes el pan. Selecting both includes either role. Clear the role selections to include all roles.</string>
+    <string name="help_negatives_desc">Includes entries marked as negative in the library, such as No puedo dormir. This filter uses the stored label and leaves the text of the cards as it is.</string>
+    <string name="help_grammar_combine_title">Combine the filters</string>
+    <string name="help_grammar_combine_desc">Try Expression with Only negatives to practice negative expressions and sentences. Other review filters still apply. If the count is zero, turn off Only negatives or choose fewer restrictions.</string>
 </resources>

@@ -4,9 +4,11 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3)
 
 ## Vocabulary relations
 
-Android release **2.5.2** (version code **124**) and the web app share the educational group catalog and the opt-in related flashcard review. Related review changes the order of eligible cards within the current queue. See the [relations architecture](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md) and [changelog](CHANGELOG.md).
+Android release **2.5.3** (version code **125**) and the web app share the educational group catalog and the opt-in related flashcard review. Related review changes the order of eligible cards within the current queue. See the [relations architecture](docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md) and [changelog](CHANGELOG.md).
 
 On an existing server, apply pending migrations and use **Add official relations only** in the admin panel to import missing links for already published concepts. The import checks the canonical package checksum and retains the current vocabulary revision, existing links and study history. Web caches refresh relations when the server reports a different relation count.
+
+The Android in-app guide explains grammatical role filters and practice with entries marked as negative.
 
 ## Architecture Overview
 

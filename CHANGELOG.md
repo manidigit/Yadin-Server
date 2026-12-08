@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.3
+
+- Added Persian and English Android help for grammatical roles, negative entries, and combining review filters.
+- Set Android version code to 125.
+
 ## 2.5.2
 
 - Added 34 educational vocabulary groups and opt-in related flashcard review for web and Android.

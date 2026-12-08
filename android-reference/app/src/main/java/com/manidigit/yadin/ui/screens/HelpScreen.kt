@@ -191,6 +191,41 @@ fun HelpScreen(onBack: () -> Unit) {
             }
         }
 
+        YadinCard(
+            modifier = Modifier.fillMaxWidth(),
+            backgroundColor = colors.surface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                YadinSectionHeader(
+                    title = stringResource(R.string.help_grammar_filters_title),
+                    subtitle = stringResource(R.string.help_grammar_filters_path),
+                    icon = icons.dueSchedule,
+                    iconTint = colors.secondary
+                )
+                HelpQuickStepRow(
+                    icon = icons.add,
+                    accentColor = colors.primary,
+                    title = stringResource(R.string.help_grammar_role_title),
+                    description = stringResource(R.string.help_grammar_role_desc)
+                )
+                HelpQuickStepRow(
+                    icon = icons.dueClear,
+                    accentColor = colors.accentPurple,
+                    title = stringResource(R.string.grammar_only_negatives_chip),
+                    description = stringResource(R.string.help_negatives_desc)
+                )
+                HelpQuickStepRow(
+                    icon = icons.stageLearned,
+                    accentColor = colors.success,
+                    title = stringResource(R.string.help_grammar_combine_title),
+                    description = stringResource(R.string.help_grammar_combine_desc)
+                )
+            }
+        }
+
         // ۴. راهنمای تفصیلی بخش‌ها و امکانات برنامه
         HelpStepCard(
             stepNumber = stringResource(R.string.help_step1_number),

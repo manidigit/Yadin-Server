@@ -1,6 +1,10 @@
 # Yadin Android Client (Offline-First + Cloud Sync)
 
-This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.1 / versionCode 123**, Room **v12**) inside the `manidigit/Yadin-Server` monorepo.
+This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.3 / versionCode 125**, Room **v13**) inside the `manidigit/Yadin-Server` monorepo.
+
+## In-app guide
+
+Open **Settings → Comprehensive User Guide & Leitner Box** for instructions on grammatical roles, negative entries, and combining those filters during review setup.
 
 ## Key Capabilities
 
