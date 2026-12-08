@@ -1,10 +1,10 @@
 # Yadin Android Client (Offline-First + Cloud Sync)
 
-This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.3 / versionCode 125**, Room **v13**) inside the `manidigit/Yadin-Server` monorepo.
+This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.4 / versionCode 126**, Room **v13**) inside the `manidigit/Yadin-Server` monorepo.
 
 ## In-app guide
 
-Open **Settings → Comprehensive User Guide & Leitner Box** for instructions on grammatical roles, negative entries, and combining those filters during review setup.
+Open **Settings → Comprehensive User Guide & Leitner Box** for instructions on enabling related flashcard review, choosing the order of cards in the same queue, and viewing links after revealing the answer.
 
 ## Key Capabilities
 

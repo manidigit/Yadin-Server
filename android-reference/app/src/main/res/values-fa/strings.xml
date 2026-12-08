@@ -850,11 +850,12 @@ libro: کتاب</string>
     <string name="review_setup_grammar_filter_title">فیلتر دستوری و منفی‌ها</string>
     <string name="word_focus_note_label">یادداشت تمرکز</string>
     <string name="related_review_current_queue">اولویت با واژه‌های مرتبط در همین صف</string>
-    <string name="help_grammar_filters_title">فیلتر دستوری و منفی‌ها</string>
-    <string name="help_grammar_filters_path">در صفحهٔ تنظیم مرور، بخش «فیلتر دستوری و منفی‌ها» را باز کنید.</string>
-    <string name="help_grammar_role_title">انتخاب نقش دستوری</string>
-    <string name="help_grammar_role_desc">یک یا چند نقش را انتخاب کنید. مثلاً «فعل» برای dormir و «اسم» برای el pan. اگر هر دو را بزنید، اسم‌ها و فعل‌ها در صف می‌آیند. با برداشتن همهٔ انتخاب‌ها، محدودیت نقش دستوری برداشته می‌شود.</string>
-    <string name="help_negatives_desc">فقط مدخل‌هایی مانند No puedo dormir. را می‌آورد که در بانک با برچسب منفی ثبت شده‌اند. این گزینه متن کارت‌ها را تغییر نمی‌دهد.</string>
-    <string name="help_grammar_combine_title">ترکیب فیلترها</string>
-    <string name="help_grammar_combine_desc">برای تمرین عبارت‌ها و جمله‌های منفی، «عبارت» و «فقط منفی‌ها» را با هم روشن کنید. سایر فیلترهای مرور همچنان اعمال می‌شوند. اگر تعداد واژه‌ها صفر شد، «فقط منفی‌ها» را خاموش کنید یا محدودیت‌های دیگر را کمتر کنید.</string>
+    <string name="help_related_review_title">واژه‌های مرتبط در مرور فلش‌کارت</string>
+    <string name="help_related_review_path">در تنظیمات مرور، «فلش‌کارت» را انتخاب کنید و گزینهٔ «اولویت با واژه‌های مرتبط در همین صف» را روشن کنید.</string>
+    <string name="help_related_review_order_title">صف چطور تغییر می‌کند؟</string>
+    <string name="help_related_review_order_desc">اگر کارت‌های مرتبطِ واجد شرایط در همان بخش صف باشند، حداکثر سه کارت می‌توانند بعد از کارت فعلی نمایش داده شوند. فیلترها، اولویت سررسید و سقف جلسه همچنان اعمال می‌شوند.</string>
+    <string name="help_related_review_example_title">مثال</string>
+    <string name="help_related_review_example_desc">اگر pan و panadería هر دو در صف باشند، ممکن است panadería بعد از pan بیاید. اگر در آن بخش از صف کارت مرتبطی نباشد، مرور به ترتیب عادی ادامه پیدا می‌کند.</string>
+    <string name="help_related_review_visibility_title">رابطه‌ها کجا دیده می‌شوند؟</string>
+    <string name="help_related_review_visibility_desc">پس از نمایش پاسخ فلش‌کارت، پیوندها و گروه‌های آموزشی موجود را می‌بینید. گزینهٔ ترتیب‌دهی پیش‌فرض خاموش است.</string>
 </resources>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.4
+
+- Replaced the Android help entry with a guide to related flashcard review, queue ordering, and where links appear.
+- Set Android version code to 126.
+
 ## 2.5.3
 
 - Added Persian and English Android help for grammatical roles, negative entries, and combining review filters.

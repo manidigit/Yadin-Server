@@ -200,28 +200,28 @@ fun HelpScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 YadinSectionHeader(
-                    title = stringResource(R.string.help_grammar_filters_title),
-                    subtitle = stringResource(R.string.help_grammar_filters_path),
+                    title = stringResource(R.string.help_related_review_title),
+                    subtitle = stringResource(R.string.help_related_review_path),
                     icon = icons.dueSchedule,
                     iconTint = colors.secondary
                 )
                 HelpQuickStepRow(
                     icon = icons.add,
                     accentColor = colors.primary,
-                    title = stringResource(R.string.help_grammar_role_title),
-                    description = stringResource(R.string.help_grammar_role_desc)
+                    title = stringResource(R.string.help_related_review_order_title),
+                    description = stringResource(R.string.help_related_review_order_desc)
                 )
                 HelpQuickStepRow(
                     icon = icons.dueClear,
                     accentColor = colors.accentPurple,
-                    title = stringResource(R.string.grammar_only_negatives_chip),
-                    description = stringResource(R.string.help_negatives_desc)
+                    title = stringResource(R.string.help_related_review_example_title),
+                    description = stringResource(R.string.help_related_review_example_desc)
                 )
                 HelpQuickStepRow(
                     icon = icons.stageLearned,
                     accentColor = colors.success,
-                    title = stringResource(R.string.help_grammar_combine_title),
-                    description = stringResource(R.string.help_grammar_combine_desc)
+                    title = stringResource(R.string.help_related_review_visibility_title),
+                    description = stringResource(R.string.help_related_review_visibility_desc)
                 )
             }
         }
