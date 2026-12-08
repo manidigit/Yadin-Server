@@ -12,8 +12,10 @@ import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -22,7 +24,9 @@ import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState
@@ -53,8 +57,8 @@ class SeedImporter(
 ) {
 
     companion object {
-        const val CURRENT_SEED_VERSION = "13307_v2.5.0"
-        const val CURRENT_BUNDLED_SEED_REVISION = 124
+        const val CURRENT_SEED_VERSION = "13307_v3.0.0"
+        const val CURRENT_BUNDLED_SEED_REVISION = 125
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
@@ -238,6 +242,7 @@ class SeedImporter(
             val contents = mutableListOf<ContentEntity>()
             val seedDifficultyStates = mutableListOf<DifficultyStateEntity>()
             val seedConceptCategories = mutableListOf<ConceptCategoryEntity>()
+            val seedRelations = mutableListOf<ConceptRelationEntity>()
             val obsoleteSeedConceptIds = mutableSetOf<String>()
 
             fun parseVocabularyObject(reader: JsonReader) {
@@ -276,6 +281,8 @@ class SeedImporter(
                                 var act = true
                                 var cAt = fallbackNow
                                 var uAt = fallbackNow
+                                var grammarRoleStr: String? = null
+                                var isNeg = false
                                 while (reader.hasNext()) {
                                     when (reader.nextName()) {
                                         "id" -> id = reader.nextString()
@@ -290,13 +297,28 @@ class SeedImporter(
                                         "active" -> act = reader.nextBoolean()
                                         "createdAt" -> cAt = reader.nextLong()
                                         "updatedAt" -> uAt = reader.nextLong()
+                                        "grammarRole" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) {
+                                                reader.nextNull()
+                                            } else {
+                                                grammarRoleStr = reader.nextString()
+                                            }
+                                        }
+                                        "isNegative" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) {
+                                                reader.nextNull()
+                                            } else {
+                                                isNeg = reader.nextBoolean()
+                                            }
+                                        }
                                         else -> reader.skipValue()
                                     }
                                 }
                                 reader.endObject()
                                 if (id.isNotEmpty()) {
                                     val eType = try { EntryType.valueOf(entryTypeStr) } catch (_: Exception) { EntryType.WORD }
-                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt))
+                                    val gRole = GrammarRole.fromString(grammarRoleStr)
+                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg))
                                 }
                             }
                             reader.endArray()
@@ -408,6 +430,62 @@ class SeedImporter(
                                 val obsId = reader.nextString()
                                 if (obsId.isNotEmpty()) {
                                     obsoleteSeedConceptIds.add(obsId)
+                                }
+                            }
+                            reader.endArray()
+                        }
+                        "relations" -> {
+                            reader.beginArray()
+                            while (reader.hasNext()) {
+                                reader.beginObject()
+                                var id = ""
+                                var srcId = ""
+                                var tgtId = ""
+                                var relTypeStr = "RELATED_TO"
+                                var isBi = false
+                                var conf = 1.0
+                                var srcOrigin = "SEED"
+                                var note: String? = null
+                                while (reader.hasNext()) {
+                                    when (reader.nextName()) {
+                                        "id" -> id = reader.nextString()
+                                        "sourceConceptId" -> srcId = reader.nextString()
+                                        "targetConceptId" -> tgtId = reader.nextString()
+                                        "relationType" -> relTypeStr = reader.nextString()
+                                        "isBidirectional" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
+                                            else isBi = reader.nextBoolean()
+                                        }
+                                        "confidence" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
+                                            else conf = reader.nextDouble()
+                                        }
+                                        "source" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
+                                            else srcOrigin = reader.nextString()
+                                        }
+                                        "note" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
+                                            else note = reader.nextString().takeIf { it.isNotBlank() }
+                                        }
+                                        else -> reader.skipValue()
+                                    }
+                                }
+                                reader.endObject()
+                                val rType = RelationType.fromString(relTypeStr)
+                                if (id.isNotEmpty() && srcId.isNotEmpty() && tgtId.isNotEmpty() && srcId != tgtId && rType != null) {
+                                    seedRelations.add(
+                                        ConceptRelationEntity(
+                                            id = id,
+                                            sourceConceptId = srcId,
+                                            targetConceptId = tgtId,
+                                            relationType = rType,
+                                            isBidirectional = isBi,
+                                            confidence = conf.coerceIn(0.0, 1.0),
+                                            source = srcOrigin.ifBlank { "SEED" },
+                                            note = note
+                                        )
+                                    )
                                 }
                             }
                             reader.endArray()
@@ -589,6 +667,31 @@ class SeedImporter(
                 }
             }
 
+            val existingFocusByConcept = if (existingConceptIds.isNotEmpty()) {
+                database.focusConceptDao().getAllFocusConcepts().associateBy { it.conceptId }.toMutableMap()
+            } else {
+                mutableMapOf()
+            }
+            val migratedFocusConcepts = mutableListOf<FocusConceptEntity>()
+            for ((dupId, targetSeedId) in duplicateToTargetSeedMap) {
+                if (targetSeedId == null) continue
+                val dupFocus = existingFocusByConcept[dupId] ?: continue
+                if (dupFocus.isFocused) {
+                    val targetFocus = existingFocusByConcept[targetSeedId]
+                    if (targetFocus == null || !targetFocus.isFocused || dupFocus.priority > targetFocus.priority) {
+                        val merged = dupFocus.copy(
+                            conceptId = targetSeedId,
+                            isFocused = true,
+                            priority = maxOf(dupFocus.priority, targetFocus?.priority ?: 1),
+                            note = targetFocus?.note?.takeIf { it.isNotBlank() } ?: dupFocus.note,
+                            updatedAt = maxOf(dupFocus.updatedAt, targetFocus?.updatedAt ?: 0L)
+                        )
+                        existingFocusByConcept[targetSeedId] = merged
+                        migratedFocusConcepts.add(merged)
+                    }
+                }
+            }
+
             // ۱. تفکیک مفاهیم جدید از مفاهیم موجود:
             // هرگز از REPLACE روی جدول concepts استفاده نمی‌کنیم، زیرا در SQLite دستور INSERT OR REPLACE
             // ابتدا سطر والد را DELETE کرده و باعث فعال شدن ON DELETE CASCADE و پاک شدن کل پیشرفت (learning_states) می‌شود!
@@ -597,10 +700,16 @@ class SeedImporter(
                 val existing = existingConceptsMap[seedConcept.id]
                 if (existing != null && seedConcept.id in activeExistingConceptIds) {
                     val newCatId = seedConcept.categoryId ?: existing.categoryId
-                    if (newCatId != existing.categoryId || existing.entryType != seedConcept.entryType) {
+                    if (newCatId != existing.categoryId ||
+                        existing.entryType != seedConcept.entryType ||
+                        existing.grammarRole != seedConcept.grammarRole ||
+                        existing.isNegative != seedConcept.isNegative
+                    ) {
                         existing.copy(
                             categoryId = newCatId,
-                            entryType = seedConcept.entryType
+                            entryType = seedConcept.entryType,
+                            grammarRole = seedConcept.grammarRole,
+                            isNegative = seedConcept.isNegative
                         )
                     } else {
                         null
@@ -652,6 +761,8 @@ class SeedImporter(
             val today = ClockAndDayMath.todayDayString()
             val seedDiffMap = seedDifficultyStates.associateBy { it.conceptId to it.direction }
             val reviewSessionDao = database.reviewSessionDao()
+            val conceptRelationDao = database.conceptRelationDao()
+            val focusConceptDao = database.focusConceptDao()
 
             database.withTransaction {
                 if (categories.isNotEmpty()) {
@@ -664,11 +775,22 @@ class SeedImporter(
                     }
                 }
 
-                // انتقال تاریخچه مرور و آیتم‌های جلسات از شناسه‌های منسوخ به شناسه اصلی پیش از حذف
+                // انتقال تاریخچه مرور، آیتم‌های جلسات و روابط واژگانی از شناسه‌های منسوخ به شناسه اصلی پیش از حذف
                 for ((dupId, targetSeedId) in duplicateToTargetSeedMap) {
                     if (targetSeedId != null) {
                         reviewSessionDao.repointReviewHistory(listOf(dupId), targetSeedId)
                         reviewSessionDao.repointReviewSessionItems(listOf(dupId), targetSeedId)
+                        conceptRelationDao.repointSourceConcept(listOf(dupId), targetSeedId)
+                        conceptRelationDao.repointTargetConcept(listOf(dupId), targetSeedId)
+                    }
+                }
+
+                if (migratedFocusConcepts.isNotEmpty()) {
+                    focusConceptDao.upsertFocusConcepts(migratedFocusConcepts)
+                    if (syncOutboxRecorder != null) {
+                        for (fc in migratedFocusConcepts) {
+                            syncOutboxRecorder.recordFocusConcept(fc)
+                        }
                     }
                 }
 
@@ -678,6 +800,8 @@ class SeedImporter(
                         learningDao.deleteDifficultyStatesForConcepts(chunkIds)
                         conceptDao.deleteContentsForConcepts(chunkIds)
                         conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
+                        conceptRelationDao.deleteRelationsForConcepts(chunkIds)
+                        focusConceptDao.deleteFocusConceptsForConcepts(chunkIds)
                         conceptDao.deleteConceptsPermanently(chunkIds)
                     }
                 }
@@ -813,6 +937,25 @@ class SeedImporter(
                                 syncOutboxRecorder.recordDifficultyState(ds)
                             }
                         }
+                    }
+                }
+
+                if (seedRelations.isNotEmpty()) {
+                    conceptRelationDao.deleteRelationsBySources(listOf("SEED"))
+                    val validDbConceptIdSet = allDbConceptIds.toHashSet()
+                    val existingNonSeedKeys = conceptRelationDao.getAllRelations()
+                        .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                        .toHashSet()
+                    val validSeedRelations = seedRelations
+                        .filter { rel ->
+                            rel.sourceConceptId in validDbConceptIdSet &&
+                                rel.targetConceptId in validDbConceptIdSet &&
+                                rel.sourceConceptId != rel.targetConceptId
+                        }
+                        .distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                        .filter { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) !in existingNonSeedKeys }
+                    validSeedRelations.chunked(1000).forEach { chunk ->
+                        conceptRelationDao.upsertRelations(chunk)
                     }
                 }
 

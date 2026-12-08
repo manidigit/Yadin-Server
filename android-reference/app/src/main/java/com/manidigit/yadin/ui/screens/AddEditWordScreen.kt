@@ -42,22 +42,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.testTag
 import com.manidigit.yadin.R
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.WordDetail
+import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.YadinScreenHeader
 import com.manidigit.yadin.ui.components.YadinSelectableChip
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddEditWordScreen(
     initialWord: WordDetail? = null,
     categories: List<Category>,
     languageDirection: CardDirection = CardDirection.NORMAL,
-    onSave: (sourceText: String, translations: List<String>, categoryId: String?, note: String?, categoryIds: List<String>, onError: (String) -> Unit) -> Unit,
+    onSave: (sourceText: String, translations: List<String>, categoryId: String?, note: String?, categoryIds: List<String>, grammarRole: GrammarRole?, isNegative: Boolean, onError: (String) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -104,6 +111,12 @@ fun AddEditWordScreen(
                 emptySet()
             }
         )
+    }
+    var selectedGrammarRole by remember(initialWord) {
+        mutableStateOf(initialWord?.concept?.grammarRole)
+    }
+    var isNegative by remember(initialWord) {
+        mutableStateOf(initialWord?.concept?.isNegative ?: false)
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -204,6 +217,59 @@ fun AddEditWordScreen(
                 shape = RoundedCornerShape(dimensions.cornerMedium)
             )
 
+            // Grammar Role Selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.grammar_role_label),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    GrammarRole.entries.forEach { role ->
+                        val isSelected = selectedGrammarRole == role
+                        YadinSelectableChip(
+                            text = stringResource(role.toStringRes()),
+                            isSelected = isSelected,
+                            accentColor = colors.accentPurple,
+                            preserveAccentWhenUnselected = true,
+                            fontSize = 12.sp,
+                            modifier = Modifier.testTag("add_edit_grammar_${role.name.lowercase()}"),
+                            onClick = {
+                                selectedGrammarRole = if (isSelected) null else role
+                            }
+                        )
+                    }
+                }
+            }
+
+            // IsNegative Toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(dimensions.cornerMedium))
+                    .background(colors.surface)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.grammar_is_negative_switch),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = isNegative,
+                    onCheckedChange = { isNegative = it },
+                    modifier = Modifier.testTag("add_edit_is_negative_switch")
+                )
+            }
+
             if (errorMessage != null) {
                 Text(
                     text = errorMessage!!,
@@ -243,7 +309,9 @@ fun AddEditWordScreen(
                         finalTrans,
                         selectedCategoryIds.firstOrNull(),
                         note.trim().ifEmpty { null },
-                        selectedCategoryIds.toList()
+                        selectedCategoryIds.toList(),
+                        selectedGrammarRole,
+                        isNegative
                     ) { err ->
                         isSaving = false
                         errorMessage = err

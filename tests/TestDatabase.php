@@ -136,6 +136,8 @@ CREATE TABLE concepts (
     public_id TEXT NOT NULL UNIQUE,
     owner_user_id INTEGER NULL,
     entry_type TEXT NOT NULL DEFAULT 'WORD',
+    grammar_role TEXT NULL,
+    is_negative INTEGER NOT NULL DEFAULT 0,
     primary_category_id INTEGER NULL,
     default_difficulty TEXT NOT NULL DEFAULT 'EASY',
     status TEXT NOT NULL DEFAULT 'draft',
@@ -380,6 +382,50 @@ CREATE TABLE admin_vocabulary_drafts (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE concept_relations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    owner_user_id INTEGER NULL,
+    owner_scope_key INTEGER NOT NULL DEFAULT 0,
+    source_concept_id INTEGER NOT NULL,
+    source_concept_public_id TEXT NOT NULL,
+    target_concept_id INTEGER NOT NULL,
+    target_concept_public_id TEXT NOT NULL,
+    relation_type TEXT NOT NULL,
+    is_bidirectional INTEGER NOT NULL DEFAULT 0,
+    confidence REAL NOT NULL DEFAULT 1.0,
+    source TEXT NOT NULL DEFAULT 'SEED',
+    note TEXT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    client_updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (owner_scope_key, source_concept_id, target_concept_id, relation_type),
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_concept_id) REFERENCES concepts(id) ON DELETE CASCADE,
+    FOREIGN KEY (target_concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_focus_concepts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 1,
+    note TEXT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    client_updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, concept_id),
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
 );
 SQL;
 

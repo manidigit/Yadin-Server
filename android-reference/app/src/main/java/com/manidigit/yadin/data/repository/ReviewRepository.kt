@@ -7,6 +7,7 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
@@ -25,6 +26,7 @@ import com.manidigit.yadin.domain.algorithm.Sm2State
 import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.LanguageConstants
 import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.QuizOption
@@ -39,6 +41,7 @@ import com.manidigit.yadin.domain.model.SmartPracticeFilter
 import com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
+import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,7 +76,11 @@ data class ReviewFilters(
     val maxCards: Int = 20,
     val algorithm: SpacedRepetitionAlgorithm = SpacedRepetitionAlgorithm.YADIN,
     val fsrsDesiredRetention: Double = FsrsAlgorithm.DEFAULT_DESIRED_RETENTION,
-    val practiceFilter: SmartPracticeFilter = SmartPracticeFilter.ALL
+    val practiceFilter: SmartPracticeFilter = SmartPracticeFilter.ALL,
+    val onlyFocused: Boolean = false,
+    val freePracticeFocus: Boolean = false,
+    val grammarRoles: Set<GrammarRole> = emptySet(),
+    val onlyNegatives: Boolean = false
 )
 
 class ReviewRepository(
@@ -116,6 +123,7 @@ class ReviewRepository(
         val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
+        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
         return learningDao.countFilteredCandidates(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -126,7 +134,12 @@ class ReviewRepository(
             categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
             hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
             entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
-            practiceFilter = filters.practiceFilter.name
+            practiceFilter = filters.practiceFilter.name,
+            onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+            freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+            hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+            grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
+            onlyNegatives = if (filters.onlyNegatives) 1 else 0
         )
     }
 
@@ -135,6 +148,7 @@ class ReviewRepository(
         val expandedTypes = expandEntryTypes(filters.entryTypes)
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
+        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
         val list = learningDao.getFilteredDifficultyBreakdown(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -143,7 +157,12 @@ class ReviewRepository(
             categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
             hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
             entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
-            practiceFilter = filters.practiceFilter.name
+            practiceFilter = filters.practiceFilter.name,
+            onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+            freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+            hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+            grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
+            onlyNegatives = if (filters.onlyNegatives) 1 else 0
         )
         val map = list.associate { it.current to it.count }.toMutableMap()
         VocabularyDifficulty.entries.forEach { diff ->
@@ -161,6 +180,7 @@ class ReviewRepository(
         val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
+        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
         val conceptIds = if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
                 filters = filters,
@@ -183,7 +203,12 @@ class ReviewRepository(
                 limit = candidatePoolLimit,
                 hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
                 entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
-                practiceFilter = filters.practiceFilter.name
+                practiceFilter = filters.practiceFilter.name,
+                onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
+                onlyNegatives = if (filters.onlyNegatives) 1 else 0
             )
             selectAndInterleaveByCategory(rawPoolIds, filters.maxCards)
         }
@@ -284,6 +309,8 @@ class ReviewRepository(
         val difficultiesArg = if (hasDiffFilter) filters.difficulties.map { it.name } else listOf("")
         val categoriesArg = if (hasCatFilter) filters.categoryIds.toList() else listOf("")
         val entryTypesArg = if (hasTypeFilter) expandedTypes else listOf("")
+        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
+        val grammarRolesArg = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf("")
 
         val tiers = listOf(
             REVERSE_PRIORITY_TIER_LEARNED,
@@ -309,7 +336,12 @@ class ReviewRepository(
                 limit = tierPoolLimit,
                 hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
                 entryTypes = entryTypesArg,
-                practiceFilter = filters.practiceFilter.name
+                practiceFilter = filters.practiceFilter.name,
+                onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                grammarRoles = grammarRolesArg,
+                onlyNegatives = if (filters.onlyNegatives) 1 else 0
             )
             if (rawTierPoolIds.isEmpty()) continue
 
@@ -541,6 +573,84 @@ class ReviewRepository(
             }
         }
 
+        val focusedIds = try {
+            database?.focusConceptDao()?.getFocusedConceptIds()?.toHashSet() ?: emptySet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+
+        val rawRelations: List<ConceptRelationEntity> = try {
+            database?.conceptRelationDao()?.let { relDao ->
+                uniqueConceptIds.chunked(300).flatMap { relDao.getRelationsInvolvingConcepts(it) }
+            } ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val relatedConceptsMap = HashMap<String, ConceptEntity>(conceptsMap)
+        val relatedContentsByConcept = HashMap<String, MutableList<ContentEntity>>(contentsByConcept)
+        val missingRelIds = rawRelations
+            .flatMap { listOf(it.sourceConceptId, it.targetConceptId) }
+            .distinct()
+            .filter { it !in relatedConceptsMap }
+        if (missingRelIds.isNotEmpty()) {
+            missingRelIds.chunked(300).forEach { chunk ->
+                conceptDao.getConceptsByIds(chunk).forEach { c ->
+                    relatedConceptsMap[c.id] = c
+                }
+                conceptDao.getContentsForConcepts(chunk).forEach { content ->
+                    relatedContentsByConcept.getOrPut(content.conceptId) { mutableListOf() }.add(content)
+                }
+            }
+        }
+
+        val sessionIdSet = uniqueConceptIds.toHashSet()
+        val relationsByConcept = HashMap<String, MutableList<VocabularyRelationEntry>>()
+        for (rel in rawRelations) {
+            if (rel.sourceConceptId == rel.targetConceptId) continue
+            val endpoints = buildList {
+                if (rel.sourceConceptId in sessionIdSet) add(rel.sourceConceptId to false)
+                if (rel.targetConceptId in sessionIdSet) add(rel.targetConceptId to true)
+            }
+            for ((ownerId, isIncoming) in endpoints) {
+                val otherId = if (isIncoming) rel.sourceConceptId else rel.targetConceptId
+                val otherConcept = relatedConceptsMap[otherId] ?: continue
+                if (!otherConcept.active) continue
+                val otherContents = relatedContentsByConcept[otherId].orEmpty()
+                val otherSourceText = otherContents
+                    .firstOrNull { it.languageCode != LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text
+                    ?: otherContents.firstOrNull()?.text
+                    ?: continue
+                if (otherSourceText.isBlank()) continue
+                val otherTransPreview = otherContents
+                    .filter { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }
+                    .map { it.text.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .take(2)
+                    .joinToString("، ")
+                    .ifBlank { null }
+
+                relationsByConcept.getOrPut(ownerId) { mutableListOf() }.add(
+                    VocabularyRelationEntry(
+                        relatedSourceText = otherSourceText,
+                        relationType = rel.relationType,
+                        confidence = rel.confidence,
+                        id = rel.id,
+                        sourceConceptId = rel.sourceConceptId,
+                        targetConceptId = rel.targetConceptId,
+                        relatedTranslationPreview = otherTransPreview,
+                        isIncoming = isIncoming,
+                        isBidirectional = rel.isBidirectional,
+                        source = rel.source,
+                        note = rel.note,
+                        targetGrammarRole = otherConcept.grammarRole,
+                        targetIsNegative = otherConcept.isNegative
+                    )
+                )
+            }
+        }
+
         val categoryNameMap = conceptDao.getAllCategories().associate { it.id to it.name }
         val cards = ArrayList<ReviewCard>(items.size)
         val itemIdsByConceptId = HashMap<String, String>(items.size)
@@ -591,6 +701,14 @@ class ReviewRepository(
             val cardNote = primarySource.note
                 ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
 
+            val cardRelations = relationsByConcept[item.conceptId].orEmpty()
+                .distinctBy { Triple(it.id, it.isIncoming, it.relationType) }
+                .sortedWith(
+                    compareBy<VocabularyRelationEntry> { it.isIncoming }
+                        .thenByDescending { it.confidence }
+                        .thenBy { it.relatedSourceText }
+                )
+
             itemIdsByConceptId[item.conceptId] = item.id
             cards.add(
                 ReviewCard(
@@ -612,7 +730,11 @@ class ReviewRepository(
                     fsrsReps = learning?.fsrsReps ?: 0,
                     fsrsLapses = learning?.fsrsLapses ?: 0,
                     fsrsState = learning?.fsrsState ?: 0,
-                    lastReviewedDay = learning?.lastReviewedDay
+                    lastReviewedDay = learning?.lastReviewedDay,
+                    isFocused = item.conceptId in focusedIds,
+                    grammarRole = concept.grammarRole,
+                    isNegative = concept.isNegative,
+                    relations = cardRelations
                 )
             )
         }
@@ -1031,7 +1153,10 @@ class ReviewRepository(
                     stage = card.stage,
                     difficulty = card.difficulty,
                     consecutiveCorrect = card.consecutiveCorrect,
-                    consecutiveWrong = card.consecutiveWrong
+                    consecutiveWrong = card.consecutiveWrong,
+                    isFocused = card.isFocused,
+                    grammarRole = card.grammarRole,
+                    isNegative = card.isNegative
                 )
             )
         }

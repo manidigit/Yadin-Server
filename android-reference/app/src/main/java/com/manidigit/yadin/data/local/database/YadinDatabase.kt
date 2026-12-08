@@ -9,6 +9,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.manidigit.yadin.data.local.dao.AchievementDao
 import com.manidigit.yadin.data.local.dao.ConceptDao
+import com.manidigit.yadin.data.local.dao.ConceptRelationDao
+import com.manidigit.yadin.data.local.dao.FocusConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.dao.SettingsDao
@@ -17,8 +19,10 @@ import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -41,9 +45,11 @@ import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
         SettingEntity::class,
         AchievementEntity::class,
         SyncOutboxEntity::class,
-        SyncMetadataEntity::class
+        SyncMetadataEntity::class,
+        ConceptRelationEntity::class,
+        FocusConceptEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -55,6 +61,8 @@ abstract class YadinDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
     abstract fun achievementDao(): AchievementDao
     abstract fun syncDao(): SyncDao
+    abstract fun conceptRelationDao(): ConceptRelationDao
+    abstract fun focusConceptDao(): FocusConceptDao
 
     companion object {
         @Volatile
@@ -464,6 +472,57 @@ abstract class YadinDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `concepts` ADD COLUMN `grammarRole` TEXT")
+                db.execSQL("ALTER TABLE `concepts` ADD COLUMN `isNegative` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concepts_grammarRole` ON `concepts` (`grammarRole`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concepts_isNegative` ON `concepts` (`isNegative`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `concept_relations` (
+                        `id` TEXT NOT NULL,
+                        `sourceConceptId` TEXT NOT NULL,
+                        `targetConceptId` TEXT NOT NULL,
+                        `relationType` TEXT NOT NULL,
+                        `isBidirectional` INTEGER NOT NULL,
+                        `confidence` REAL NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `note` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`sourceConceptId`) REFERENCES `concepts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`targetConceptId`) REFERENCES `concepts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concept_relations_sourceConceptId` ON `concept_relations` (`sourceConceptId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concept_relations_targetConceptId` ON `concept_relations` (`targetConceptId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concept_relations_relationType` ON `concept_relations` (`relationType`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_concept_relations_sourceConceptId_targetConceptId_relationType` ON `concept_relations` (`sourceConceptId`, `targetConceptId`, `relationType`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focus_concepts` (
+                        `conceptId` TEXT NOT NULL,
+                        `isFocused` INTEGER NOT NULL,
+                        `priority` INTEGER NOT NULL,
+                        `note` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`conceptId`),
+                        FOREIGN KEY(`conceptId`) REFERENCES `concepts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_concepts_isFocused` ON `focus_concepts` (`isFocused`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_concepts_priority` ON `focus_concepts` (`priority`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_concepts_updatedAt` ON `focus_concepts` (`updatedAt`)")
+            }
+        }
+
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -488,7 +547,8 @@ abstract class YadinDatabase : RoomDatabase() {
                         MIGRATION_9_11,
                         MIGRATION_10_11,
                         MIGRATION_11_12,
-                        MIGRATION_12_13
+                        MIGRATION_12_13,
+                        MIGRATION_13_14
                     )
                     .fallbackToDestructiveMigration()
                     .fallbackToDestructiveMigrationOnDowngrade()

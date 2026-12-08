@@ -13,6 +13,7 @@ final class PersonalVocabularyService
     private const ALLOWED_ENTRY_TYPES = ['WORD', 'PHRASE', 'SENTENCE', 'IDIOM', 'COLLOCATION', 'STRUCTURE'];
     private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
     private const ALLOWED_CONTENT_TYPES = ['term', 'translation', 'note', 'example', 'pronunciation'];
+    private const ALLOWED_GRAMMAR_ROLES = ['VERB', 'NOUN', 'ADJECTIVE', 'ADVERB', 'EXPRESSION', 'OTHER'];
 
     public function __construct(
         private readonly PDO $pdo,
@@ -27,7 +28,7 @@ final class PersonalVocabularyService
     public function list(int $userId, int $cursor, int $limit, ?string $search = null, bool $includeDeleted = false): array
     {
         $sql = 'SELECT
-                    c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                    c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                     c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                     cat.public_id AS primary_category_public_id
                 FROM concepts c
@@ -127,12 +128,14 @@ final class PersonalVocabularyService
             );
 
             $this->pdo->prepare(
-                "INSERT INTO concepts (public_id, owner_user_id, entry_type, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:pub, :uid, :etype, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
+                "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES (:pub, :uid, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
             )->execute([
                 'pub' => $pubId,
                 'uid' => $userId,
                 'etype' => $validated['entryType'],
+                'grole' => $validated['grammarRole'],
+                'isneg' => !empty($validated['isNegative']) ? 1 : 0,
                 'pcat' => $primaryCatId,
                 'diff' => $validated['defaultDifficulty'],
                 'ccat' => $validated['clientCreatedAt'],
@@ -189,6 +192,8 @@ final class PersonalVocabularyService
         }
         try {
             $newEntryType = $validated['entryType'] ?? (string) $existing['entry_type'];
+            $newGrammarRole = $validated['hasGrammarRoleChange'] ? $validated['grammarRole'] : ($existing['grammar_role'] ?? null);
+            $newIsNegative = $validated['isNegative'] ?? (((int) ($existing['is_negative'] ?? 0)) === 1);
             $newDiff = $validated['defaultDifficulty'] ?? (string) $existing['default_difficulty'];
             $newActive = $validated['active'] ?? (((int) $existing['active']) === 1);
             $newDeletedAt = $newActive ? null : $now;
@@ -213,6 +218,8 @@ final class PersonalVocabularyService
             $updStmt = $this->pdo->prepare(
                 'UPDATE concepts
                  SET entry_type = :etype,
+                     grammar_role = :grole,
+                     is_negative = :isneg,
                      primary_category_id = :pcat,
                      default_difficulty = :diff,
                      status = :status,
@@ -225,6 +232,8 @@ final class PersonalVocabularyService
             );
             $updStmt->execute([
                 'etype' => $newEntryType,
+                'grole' => $newGrammarRole,
+                'isneg' => $newIsNegative ? 1 : 0,
                 'pcat' => $primaryCatId,
                 'diff' => $newDiff,
                 'status' => $newStatus,
@@ -597,7 +606,7 @@ final class PersonalVocabularyService
         }
         $stmt = $this->pdo->prepare(
             'SELECT
-                c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                 c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c
@@ -738,9 +747,23 @@ final class PersonalVocabularyService
 
         $active = array_key_exists('active', $payload) ? (bool) $payload['active'] : null;
 
+        $hasGrammarRoleChange = array_key_exists('grammarRole', $payload);
+        $grammarRole = null;
+        if ($hasGrammarRoleChange && $payload['grammarRole'] !== null && $payload['grammarRole'] !== '') {
+            $role = strtoupper(trim((string) $payload['grammarRole']));
+            if (!in_array($role, self::ALLOWED_GRAMMAR_ROLES, true)) {
+                throw new ApiException('VALIDATION_ERROR', 'Invalid grammarRole.', 422);
+            }
+            $grammarRole = $role;
+        }
+        $isNegative = array_key_exists('isNegative', $payload) ? (bool) $payload['isNegative'] : ($isPatch ? null : false);
+
         return [
             'id' => $pubId,
             'entryType' => $entryType,
+            'hasGrammarRoleChange' => $hasGrammarRoleChange,
+            'grammarRole' => $grammarRole,
+            'isNegative' => $isNegative,
             'defaultDifficulty' => $defaultDiff,
             'hasCategoryChange' => $hasCategoryChange,
             'categoryId' => $categoryId,

@@ -174,6 +174,7 @@ final class App
         $router->get('/api/v1/vocabulary/manifest', static fn(Request $r): Response => $getContainer()['vocabController']->manifest($r));
         $router->get('/api/v1/vocabulary/categories', static fn(Request $r): Response => $getContainer()['vocabController']->categories($r));
         $router->get('/api/v1/vocabulary/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshot($r));
+        $router->get('/api/v1/vocabulary/relations', static fn(Request $r): Response => $getContainer()['vocabController']->relations($r));
         $router->get('/api/v1/vocabulary/changes', static fn(Request $r): Response => $getContainer()['vocabController']->changes($r));
 
         // -----------------------------------------------------------------

@@ -3,8 +3,10 @@ package com.manidigit.yadin.data.sync
 import com.manidigit.yadin.data.local.dao.SyncDao
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -153,6 +155,36 @@ class SyncOutboxRecorder(
             entityId = categoryId,
             operation = "delete",
             payload = mapOf("id" to categoryId)
+        )
+    }
+
+    suspend fun recordFocusConcept(entity: FocusConceptEntity) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT,
+            entityId = entity.conceptId,
+            operation = if (entity.isFocused) "upsert" else "delete",
+            payload = SyncPayloadBuilder.focusConceptPayload(entity)
+        )
+    }
+
+    suspend fun recordPersonalRelationUpsert(entity: ConceptRelationEntity) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_PERSONAL_RELATION,
+            entityId = entity.id,
+            operation = "upsert",
+            payload = SyncPayloadBuilder.personalRelationPayload(entity)
+        )
+    }
+
+    suspend fun recordPersonalRelationDelete(relationId: String) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_PERSONAL_RELATION,
+            entityId = relationId,
+            operation = "delete",
+            payload = mapOf(
+                "id" to relationId,
+                "clientUpdatedAt" to System.currentTimeMillis()
+            )
         )
     }
 

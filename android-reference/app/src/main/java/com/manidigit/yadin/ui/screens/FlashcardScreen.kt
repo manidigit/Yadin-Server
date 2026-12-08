@@ -63,9 +63,14 @@ import com.manidigit.yadin.domain.algorithm.Sm2Algorithm
 import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.algorithm.Sm2State
 import com.manidigit.yadin.domain.model.CardDirection
+import com.manidigit.yadin.domain.model.RelationDirection
 import com.manidigit.yadin.domain.model.ReviewCard
+import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.DifficultyBadge
+import com.manidigit.yadin.ui.components.FocusStarButton
+import com.manidigit.yadin.ui.components.GrammarRoleBadge
+import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.YadinCard
@@ -161,6 +166,7 @@ fun FlashcardScreen(
     onFlip: () -> Unit,
     onAnswer: (Boolean) -> Unit,
     onSm2Answer: (Sm2Quality) -> Unit = { onAnswer(it.isCorrect) },
+    onToggleFocus: (String) -> Unit = {},
     onPreviousCard: () -> Unit = {},
     onNextCard: () -> Unit = {},
     onGoToCard: (Int) -> Unit = {},
@@ -446,7 +452,8 @@ fun FlashcardScreen(
                         frontScrollState = frontScrollState,
                         colors = colors,
                         inlineHintText = if (hintRevealCount > 0) activeHintInfo?.maskedPreview else null,
-                        onShowHint = openHintDialog
+                        onShowHint = openHintDialog,
+                        onToggleFocus = { onToggleFocus(card.conceptId) }
                     )
                 } else {
                     FlashcardBackFace(
@@ -455,7 +462,8 @@ fun FlashcardScreen(
                         ttsEnabled = ttsEnabled,
                         backScrollState = backScrollState,
                         colors = colors,
-                        onShowHint = openHintDialog
+                        onShowHint = openHintDialog,
+                        onToggleFocus = { onToggleFocus(card.conceptId) }
                     )
                 }
             }
@@ -1163,7 +1171,8 @@ private fun FlashcardFrontFace(
     frontScrollState: ScrollState,
     colors: YadinColors,
     inlineHintText: String? = null,
-    onShowHint: () -> Unit = {}
+    onShowHint: () -> Unit = {},
+    onToggleFocus: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -1177,27 +1186,40 @@ private fun FlashcardFrontFace(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (showCategory && card.categoryName != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceVariant)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = card.categoryName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (showCategory && card.categoryName != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.surfaceVariant)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = card.categoryName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
                 }
-            } else {
-                Spacer(modifier = Modifier.size(1.dp))
+                card.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
+                if (card.isNegative) {
+                    NegativeBadge()
+                }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                FocusStarButton(
+                    isFocused = card.isFocused,
+                    onToggle = onToggleFocus,
+                    modifier = Modifier.testTag("flashcard_front_focus_button")
+                )
+
                 IconButton(
                     onClick = onShowHint,
                     modifier = Modifier
@@ -1302,8 +1324,11 @@ private fun FlashcardBackFace(
     ttsEnabled: Boolean,
     backScrollState: ScrollState,
     colors: YadinColors,
-    onShowHint: () -> Unit = {}
+    onShowHint: () -> Unit = {},
+    onToggleFocus: () -> Unit = {}
 ) {
+    var relationsExpanded by remember(card.conceptId) { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1322,27 +1347,40 @@ private fun FlashcardBackFace(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showCategory && card.categoryName != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.surfaceVariant)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = card.categoryName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (showCategory && card.categoryName != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = card.categoryName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
                     }
-                } else {
-                    Spacer(modifier = Modifier.size(1.dp))
+                    card.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
+                    if (card.isNegative) {
+                        NegativeBadge()
+                    }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    FocusStarButton(
+                        isFocused = card.isFocused,
+                        onToggle = onToggleFocus,
+                        modifier = Modifier.testTag("flashcard_back_focus_button")
+                    )
+
                     IconButton(
                         onClick = onShowHint,
                         modifier = Modifier
@@ -1431,6 +1469,121 @@ private fun FlashcardBackFace(
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+            }
+
+            if (card.relations.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceVariant.copy(alpha = 0.5f))
+                        .border(1.dp, colors.outline.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { relationsExpanded = !relationsExpanded }
+                            .testTag("flashcard_related_toggle"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = YadinIcons.linkRelation,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.relation_section_count_fmt, card.relations.size.formatDigits()),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primary
+                            )
+                        }
+                        Icon(
+                            imageVector = YadinIcons.dropdown,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = if (relationsExpanded) 180f else 0f }
+                        )
+                    }
+
+                    if (relationsExpanded) {
+                        card.relations.forEach { rel ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surface)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(rel.relationType.toStringRes()),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.accentPurple,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(colors.accentPurple.copy(alpha = 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                        if (rel.direction == RelationDirection.BIDIRECTIONAL) {
+                                            Icon(
+                                                imageVector = YadinIcons.bidirectionalArrow,
+                                                contentDescription = stringResource(R.string.relation_direction_bidirectional),
+                                                tint = colors.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                    if (rel.relatedSpanishText.isNotBlank()) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                            Text(
+                                                text = rel.relatedSpanishText,
+                                                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.onSurface
+                                            )
+                                        }
+                                    }
+                                    if (rel.relatedPersianText.isNotBlank()) {
+                                        Text(
+                                            text = rel.relatedPersianText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (rel.relatedSpanishText.isNotBlank()) {
+                                    SpeakButton(
+                                        text = rel.relatedSpanishText,
+                                        languageCode = "es",
+                                        enabled = ttsEnabled
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

@@ -2,6 +2,7 @@ package com.manidigit.yadin.data.remote
 
 import com.manidigit.yadin.data.remote.SimpleJson.arr
 import com.manidigit.yadin.data.remote.SimpleJson.boolVal
+import com.manidigit.yadin.data.remote.SimpleJson.doubleVal
 import com.manidigit.yadin.data.remote.SimpleJson.intOrNull
 import com.manidigit.yadin.data.remote.SimpleJson.intVal
 import com.manidigit.yadin.data.remote.SimpleJson.longOrNull
@@ -72,6 +73,24 @@ data class ServerContentDto(
     val translationIndex: Int
 )
 
+data class ServerRelationDto(
+    val id: String,
+    val sourceConceptId: String,
+    val targetConceptId: String,
+    val relationType: String,
+    val isBidirectional: Boolean = false,
+    val confidence: Double = 1.0,
+    val source: String = "SEED",
+    val note: String? = null
+)
+
+data class ServerGlobalRelationsPage(
+    val revisionNumber: Int,
+    val items: List<ServerRelationDto>,
+    val nextCursor: String?,
+    val hasMore: Boolean
+)
+
 data class ServerConceptDto(
     val id: String,
     val entryType: String,
@@ -82,7 +101,10 @@ data class ServerConceptDto(
     val version: Int,
     val contents: List<ServerContentDto>,
     val clientCreatedAt: Long?,
-    val clientUpdatedAt: Long?
+    val clientUpdatedAt: Long?,
+    val grammarRole: String? = null,
+    val isNegative: Boolean = false,
+    val relations: List<ServerRelationDto> = emptyList()
 )
 
 data class ServerVocabChange(
@@ -217,6 +239,38 @@ object CloudJsonCodec {
         }
     }
 
+    fun parseRelation(item: Map<String, Any?>): ServerRelationDto? {
+        val id = item.str("id")?.trim().orEmpty()
+        val srcId = item.str("sourceConceptId")?.trim().orEmpty()
+        val tgtId = item.str("targetConceptId")?.trim().orEmpty()
+        val relType = item.str("relationType")?.trim().orEmpty()
+        if (id.isEmpty() || srcId.isEmpty() || tgtId.isEmpty() || relType.isEmpty()) return null
+        return ServerRelationDto(
+            id = id,
+            sourceConceptId = srcId,
+            targetConceptId = tgtId,
+            relationType = relType,
+            isBidirectional = item.boolVal("isBidirectional", false),
+            confidence = item.doubleVal("confidence", 1.0),
+            source = item.str("source")?.trim()?.ifBlank { "SEED" } ?: "SEED",
+            note = item.str("note")?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parseGlobalRelationsPage(jsonText: String): ServerGlobalRelationsPage {
+        val map = SimpleJson.parseObject(jsonText)
+        val items = map.arr("items").mapNotNull { raw ->
+            (raw as? Map<String, Any?>)?.let { parseRelation(it) }
+        }
+        return ServerGlobalRelationsPage(
+            revisionNumber = map.intVal("revisionNumber", 0),
+            items = items,
+            nextCursor = map.str("nextCursor")?.takeIf { it.isNotBlank() },
+            hasMore = map.boolVal("hasMore", false)
+        )
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun parseConcept(item: Map<String, Any?>): ServerConceptDto? {
         val id = item.str("id")?.trim().orEmpty()
@@ -238,6 +292,9 @@ object CloudJsonCodec {
             )
         }
         val catIds = item.arr("categoryIds").mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+        val relations = item.arr("relations").mapNotNull { rawRel ->
+            (rawRel as? Map<String, Any?>)?.let { parseRelation(it) }
+        }
         return ServerConceptDto(
             id = id,
             entryType = item.str("entryType").orEmpty().ifBlank { "WORD" },
@@ -248,7 +305,10 @@ object CloudJsonCodec {
             version = item.intVal("version", 1),
             contents = contents,
             clientCreatedAt = item.longOrNull("clientCreatedAt"),
-            clientUpdatedAt = item.longOrNull("clientUpdatedAt")
+            clientUpdatedAt = item.longOrNull("clientUpdatedAt"),
+            grammarRole = item.str("grammarRole")?.trim()?.takeIf { it.isNotBlank() },
+            isNegative = item.boolVal("isNegative", false),
+            relations = relations
         )
     }
 

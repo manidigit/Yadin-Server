@@ -2,8 +2,10 @@ package com.manidigit.yadin.data.sync
 
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -20,6 +22,8 @@ object SyncPayloadBuilder {
     const val ENTITY_PERSONAL_CATEGORY = "personal_category"
     const val ENTITY_PERSONAL_CONCEPT = "personal_concept"
     const val ENTITY_USER_SETTING = "user_setting"
+    const val ENTITY_FOCUS_CONCEPT = "focus_concept"
+    const val ENTITY_PERSONAL_RELATION = "personal_relation"
     const val ENTITY_REVIEW_SESSION = "review_session"
     const val ENTITY_REVIEW_SESSION_ITEM = "review_session_item"
     const val ENTITY_REVIEW_HISTORY = "review_history"
@@ -46,12 +50,14 @@ object SyncPayloadBuilder {
         ENTITY_PERSONAL_CATEGORY -> 0
         ENTITY_PERSONAL_CONCEPT -> 1
         ENTITY_USER_SETTING -> 2
-        ENTITY_REVIEW_SESSION -> 3
-        ENTITY_REVIEW_SESSION_ITEM -> 4
-        ENTITY_REVIEW_HISTORY -> 5
-        ENTITY_LEARNING_STATE -> 6
-        ENTITY_DIFFICULTY_STATE -> 7
-        ENTITY_ACHIEVEMENT -> 8
+        ENTITY_FOCUS_CONCEPT -> 3
+        ENTITY_PERSONAL_RELATION -> 4
+        ENTITY_REVIEW_SESSION -> 5
+        ENTITY_REVIEW_SESSION_ITEM -> 6
+        ENTITY_REVIEW_HISTORY -> 7
+        ENTITY_LEARNING_STATE -> 8
+        ENTITY_DIFFICULTY_STATE -> 9
+        ENTITY_ACHIEVEMENT -> 10
         else -> 99
     }
 
@@ -205,6 +211,8 @@ object SyncPayloadBuilder {
         return linkedMapOf(
             "id" to concept.id,
             "entryType" to concept.entryType.name,
+            "grammarRole" to concept.grammarRole?.name,
+            "isNegative" to concept.isNegative,
             "categoryId" to (concept.categoryId ?: effectiveCats.firstOrNull()),
             "categoryIds" to effectiveCats,
             "defaultDifficulty" to defaultDifficulty,
@@ -224,5 +232,25 @@ object SyncPayloadBuilder {
         "name" to name,
         "sortOrder" to sortOrder,
         "isDefault" to false
+    )
+
+    fun focusConceptPayload(entity: FocusConceptEntity): Map<String, Any?> = linkedMapOf(
+        "id" to entity.conceptId,
+        "conceptId" to entity.conceptId,
+        "isFocused" to entity.isFocused,
+        "priority" to entity.priority,
+        "note" to entity.note,
+        "clientUpdatedAt" to entity.updatedAt
+    )
+
+    fun personalRelationPayload(entity: ConceptRelationEntity): Map<String, Any?> = linkedMapOf(
+        "id" to entity.id,
+        "sourceConceptId" to entity.sourceConceptId,
+        "targetConceptId" to entity.targetConceptId,
+        "relationType" to entity.relationType.name,
+        "isBidirectional" to entity.isBidirectional,
+        "confidence" to entity.confidence,
+        "note" to entity.note,
+        "clientUpdatedAt" to entity.updatedAt
     )
 }

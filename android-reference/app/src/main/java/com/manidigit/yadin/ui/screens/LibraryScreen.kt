@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -63,21 +64,28 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.manidigit.yadin.R
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.model.AuditActionType
 import com.manidigit.yadin.domain.model.Category
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.LibraryAuditReport
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.WordDetail
+import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.ExposedCategoryDropdown
+import com.manidigit.yadin.ui.components.FocusStarButton
+import com.manidigit.yadin.ui.components.GrammarRoleBadge
+import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.VocabStatType
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.components.YadinScreenHeader
+import com.manidigit.yadin.ui.components.YadinSelectableChip
 import com.manidigit.yadin.ui.components.getDifficultyColor
 import com.manidigit.yadin.ui.components.getDifficultyIcon
 import com.manidigit.yadin.ui.components.getStageColor
@@ -96,6 +104,10 @@ fun LibraryScreen(
     selectedStage: Stage?,
     selectedDifficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty? = null,
     showOnlyInactive: Boolean = false,
+    focusedCount: Int = 0,
+    onlyFocusedFilter: Boolean = false,
+    selectedGrammarRoles: Set<GrammarRole> = emptySet(),
+    onlyNegativesFilter: Boolean = false,
     hasMoreResults: Boolean = false,
     isLoadingMore: Boolean = false,
     appLanguageDirection: com.manidigit.yadin.domain.model.CardDirection = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
@@ -104,6 +116,10 @@ fun LibraryScreen(
     onStageFilterChange: (Stage?) -> Unit,
     onDifficultyFilterChange: (com.manidigit.yadin.domain.model.VocabularyDifficulty?) -> Unit = {},
     onInactiveFilterToggle: (Boolean) -> Unit = {},
+    onFocusedFilterToggle: (Boolean) -> Unit = {},
+    onGrammarRoleFilterToggle: (GrammarRole) -> Unit = {},
+    onNegativeFilterToggle: (Boolean) -> Unit = {},
+    onToggleFocus: (String) -> Unit = {},
     onLoadMore: () -> Unit = {},
     onReactivateWord: ((String) -> Unit)? = null,
     onAddNewCategory: ((String) -> Unit)? = null,
@@ -321,6 +337,54 @@ fun LibraryScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                // Quick Focus Pool, Grammar Role & Negatives Chips
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        YadinSelectableChip(
+                            text = stringResource(R.string.focus_pool_chip_count_fmt, focusedCount.formatDigits()),
+                            icon = if (onlyFocusedFilter) YadinIcons.starFilled else YadinIcons.starOutline,
+                            isSelected = onlyFocusedFilter,
+                            accentColor = colors.warning,
+                            preserveAccentWhenUnselected = true,
+                            highContrastSelection = true,
+                            minHeight = 34.dp,
+                            fontSize = 11.sp,
+                            modifier = Modifier.testTag("library_filter_focus_chip"),
+                            onClick = { onFocusedFilterToggle(!onlyFocusedFilter) }
+                        )
+                    }
+                    item {
+                        YadinSelectableChip(
+                            text = stringResource(R.string.grammar_only_negatives_chip),
+                            isSelected = onlyNegativesFilter,
+                            accentColor = colors.error,
+                            preserveAccentWhenUnselected = true,
+                            highContrastSelection = true,
+                            minHeight = 34.dp,
+                            fontSize = 11.sp,
+                            modifier = Modifier.testTag("library_filter_negatives_chip"),
+                            onClick = { onNegativeFilterToggle(!onlyNegativesFilter) }
+                        )
+                    }
+                    items(GrammarRole.entries) { role ->
+                        val isSelected = role in selectedGrammarRoles
+                        YadinSelectableChip(
+                            text = stringResource(role.toStringRes()),
+                            isSelected = isSelected,
+                            accentColor = colors.accentPurple,
+                            preserveAccentWhenUnselected = true,
+                            highContrastSelection = true,
+                            minHeight = 34.dp,
+                            fontSize = 11.sp,
+                            modifier = Modifier.testTag("library_filter_grammar_${role.name.lowercase()}"),
+                            onClick = { onGrammarRoleFilterToggle(role) }
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -351,6 +415,7 @@ fun LibraryScreen(
                             word = word,
                             direction = appLanguageDirection,
                             onClick = { onSelectWord(word.concept.id) },
+                            onToggleFocus = { onToggleFocus(word.concept.id) },
                             onReactivate = if (!word.concept.active && onReactivateWord != null) {
                                 { onReactivateWord(word.concept.id) }
                             } else null
@@ -446,6 +511,7 @@ fun WordItemCard(
     word: WordDetail,
     direction: com.manidigit.yadin.domain.model.CardDirection,
     onClick: () -> Unit,
+    onToggleFocus: () -> Unit = {},
     onReactivate: (() -> Unit)? = null
 ) {
     val colors = LocalYadinColors.current
@@ -512,6 +578,10 @@ fun WordItemCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        word.concept.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
+                        if (word.concept.isNegative) {
+                            NegativeBadge()
+                        }
                         if (!word.concept.active) {
                             Text(
                                 text = stringResource(R.string.word_status_deleted),
@@ -562,11 +632,11 @@ fun WordItemCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 if (!word.concept.active && onReactivate != null) {
                     TextButton(
@@ -576,6 +646,11 @@ fun WordItemCard(
                         Text(stringResource(R.string.action_restore), color = colors.success, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
+                FocusStarButton(
+                    isFocused = word.isFocused,
+                    onToggle = onToggleFocus,
+                    modifier = Modifier.testTag("library_focus_${word.concept.id}")
+                )
                 SpeakButton(text = word.sourceContent.text, languageCode = word.sourceContent.languageCode)
             }
         }

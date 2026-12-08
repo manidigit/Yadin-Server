@@ -4,12 +4,15 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 
 @Entity(
     tableName = "concepts",
     indices = [
         Index("categoryId"),
-        Index("active")
+        Index("active"),
+        Index("grammarRole"),
+        Index("isNegative")
     ]
 )
 data class ConceptEntity(
@@ -18,5 +21,7 @@ data class ConceptEntity(
     val categoryId: String? = null,
     val active: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val grammarRole: GrammarRole? = null,
+    val isNegative: Boolean = false
 )

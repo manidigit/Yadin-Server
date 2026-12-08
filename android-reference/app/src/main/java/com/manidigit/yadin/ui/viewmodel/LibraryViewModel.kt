@@ -9,8 +9,10 @@ import com.manidigit.yadin.domain.algorithm.VocabularyParser
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
 import com.manidigit.yadin.domain.model.DuplicatePolicy
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.ImportSummary
 import com.manidigit.yadin.domain.model.ParseResult
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.WordDetail
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +74,21 @@ class LibraryViewModel(
     private val _showOnlyInactiveFilter = MutableStateFlow<Boolean>(false)
     /** فیلتر نمایش فقط واژگان حذف‌شده/غیرفعال */
     val showOnlyInactiveFilter: StateFlow<Boolean> = _showOnlyInactiveFilter.asStateFlow()
+
+    private val _selectedOnlyFocusedFilter = MutableStateFlow(false)
+    /** فیلتر نمایش فقط واژگان مخزن مهم / اولویت‌دار */
+    val selectedOnlyFocusedFilter: StateFlow<Boolean> = _selectedOnlyFocusedFilter.asStateFlow()
+
+    private val _selectedGrammarRolesFilter = MutableStateFlow<Set<GrammarRole>>(emptySet())
+    /** فیلتر نقش‌های دستوری (فعل، اسم، صفت، قید، عبارت) */
+    val selectedGrammarRolesFilter: StateFlow<Set<GrammarRole>> = _selectedGrammarRolesFilter.asStateFlow()
+
+    private val _selectedOnlyNegativesFilter = MutableStateFlow(false)
+    /** فیلتر نمایش فقط ساختارهای منفی */
+    val selectedOnlyNegativesFilter: StateFlow<Boolean> = _selectedOnlyNegativesFilter.asStateFlow()
+
+    val focusedCount: StateFlow<Int> = vocabularyRepo.getFocusedCountFlow()
+        .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
 
     private val _hasMoreResults = MutableStateFlow(true)
     /** نشانگر وجود داده‌های بیشتر برای لود تدریجی */
@@ -160,7 +177,93 @@ class LibraryViewModel(
      */
     fun onInactiveFilterToggled(onlyInactive: Boolean, direction: CardDirection = CardDirection.NORMAL) {
         _showOnlyInactiveFilter.value = onlyInactive
-        performSearch(_searchQuery.value, _selectedCategoryFilter.value, _selectedStageFilter.value, direction, _selectedDifficultyFilter.value, onlyInactive, debounceMs = 0L)
+        performSearch(
+            query = _searchQuery.value,
+            categoryId = _selectedCategoryFilter.value,
+            stage = _selectedStageFilter.value,
+            direction = direction,
+            difficulty = _selectedDifficultyFilter.value,
+            onlyInactive = onlyInactive,
+            onlyFocused = _selectedOnlyFocusedFilter.value,
+            grammarRoles = _selectedGrammarRolesFilter.value,
+            onlyNegatives = _selectedOnlyNegativesFilter.value,
+            debounceMs = 0L
+        )
+    }
+
+    /**
+     * تغییر فیلتر مخزن واژگان مهم (اولویت‌دار).
+     */
+    fun onFocusedFilterToggled(onlyFocused: Boolean, direction: CardDirection = CardDirection.NORMAL) {
+        _selectedOnlyFocusedFilter.value = onlyFocused
+        performSearch(
+            query = _searchQuery.value,
+            categoryId = _selectedCategoryFilter.value,
+            stage = _selectedStageFilter.value,
+            direction = direction,
+            difficulty = _selectedDifficultyFilter.value,
+            onlyInactive = _showOnlyInactiveFilter.value,
+            onlyFocused = onlyFocused,
+            grammarRoles = _selectedGrammarRolesFilter.value,
+            onlyNegatives = _selectedOnlyNegativesFilter.value,
+            debounceMs = 0L
+        )
+    }
+
+    /**
+     * انتخاب/لغو فیلتر نقش دستوری در کتابخانه.
+     */
+    fun onGrammarRoleFilterToggled(role: GrammarRole, direction: CardDirection = CardDirection.NORMAL) {
+        val current = _selectedGrammarRolesFilter.value
+        val next = if (role in current) current - role else current + role
+        _selectedGrammarRolesFilter.value = next
+        performSearch(
+            query = _searchQuery.value,
+            categoryId = _selectedCategoryFilter.value,
+            stage = _selectedStageFilter.value,
+            direction = direction,
+            difficulty = _selectedDifficultyFilter.value,
+            onlyInactive = _showOnlyInactiveFilter.value,
+            onlyFocused = _selectedOnlyFocusedFilter.value,
+            grammarRoles = next,
+            onlyNegatives = _selectedOnlyNegativesFilter.value,
+            debounceMs = 0L
+        )
+    }
+
+    fun clearGrammarRolesFilter(direction: CardDirection = CardDirection.NORMAL) {
+        _selectedGrammarRolesFilter.value = emptySet()
+        performSearch(
+            query = _searchQuery.value,
+            categoryId = _selectedCategoryFilter.value,
+            stage = _selectedStageFilter.value,
+            direction = direction,
+            difficulty = _selectedDifficultyFilter.value,
+            onlyInactive = _showOnlyInactiveFilter.value,
+            onlyFocused = _selectedOnlyFocusedFilter.value,
+            grammarRoles = emptySet(),
+            onlyNegatives = _selectedOnlyNegativesFilter.value,
+            debounceMs = 0L
+        )
+    }
+
+    /**
+     * تغییر فیلتر ساختارهای منفی.
+     */
+    fun onNegativeFilterToggled(onlyNegatives: Boolean, direction: CardDirection = CardDirection.NORMAL) {
+        _selectedOnlyNegativesFilter.value = onlyNegatives
+        performSearch(
+            query = _searchQuery.value,
+            categoryId = _selectedCategoryFilter.value,
+            stage = _selectedStageFilter.value,
+            direction = direction,
+            difficulty = _selectedDifficultyFilter.value,
+            onlyInactive = _showOnlyInactiveFilter.value,
+            onlyFocused = _selectedOnlyFocusedFilter.value,
+            grammarRoles = _selectedGrammarRolesFilter.value,
+            onlyNegatives = onlyNegatives,
+            debounceMs = 0L
+        )
     }
 
     /**
@@ -173,6 +276,9 @@ class LibraryViewModel(
         direction: CardDirection = CardDirection.NORMAL,
         difficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty? = _selectedDifficultyFilter.value,
         onlyInactive: Boolean = _showOnlyInactiveFilter.value,
+        onlyFocused: Boolean = _selectedOnlyFocusedFilter.value,
+        grammarRoles: Set<GrammarRole> = _selectedGrammarRolesFilter.value,
+        onlyNegatives: Boolean = _selectedOnlyNegativesFilter.value,
         debounceMs: Long = 0L
     ) {
         searchJob?.cancel()
@@ -190,6 +296,9 @@ class LibraryViewModel(
                     direction = direction,
                     difficulty = difficulty,
                     onlyInactive = onlyInactive,
+                    onlyFocused = onlyFocused,
+                    grammarRoles = grammarRoles,
+                    onlyNegatives = onlyNegatives,
                     limit = 60,
                     offset = 0
                 )
@@ -221,6 +330,9 @@ class LibraryViewModel(
                     direction = direction,
                     difficulty = _selectedDifficultyFilter.value,
                     onlyInactive = _showOnlyInactiveFilter.value,
+                    onlyFocused = _selectedOnlyFocusedFilter.value,
+                    grammarRoles = _selectedGrammarRolesFilter.value,
+                    onlyNegatives = _selectedOnlyNegativesFilter.value,
                     limit = 60,
                     offset = offset
                 )
@@ -312,6 +424,81 @@ class LibraryViewModel(
     }
 
     /**
+     * تغییر وضعیت عضویت واژه در مخزن مهم‌ها / اولویت‌دار.
+     */
+    suspend fun toggleFocusConcept(
+        conceptId: String,
+        explicitFocused: Boolean? = null,
+        priority: Int? = null,
+        note: String? = null
+    ): Boolean {
+        val newState = vocabularyRepo.toggleFocusConcept(conceptId, explicitFocused, priority, note)
+        _searchResults.value = _searchResults.value.map { detail ->
+            if (detail.concept.id == conceptId) {
+                detail.copy(isFocused = newState)
+            } else {
+                detail
+            }
+        }
+        val currentSelected = _selectedWordDetail.value
+        if (currentSelected?.concept?.id == conceptId) {
+            _selectedWordDetail.value = currentSelected.copy(isFocused = newState)
+        }
+        return newState
+    }
+
+    suspend fun searchRelationCandidates(query: String, excludeConceptId: String): List<WordDetail> {
+        return vocabularyRepo.searchRelationCandidates(query, excludeConceptId, limit = 20)
+    }
+
+    fun addUserRelation(
+        sourceConceptId: String,
+        targetConceptId: String,
+        relationType: RelationType,
+        isBidirectional: Boolean,
+        note: String?,
+        onComplete: (() -> Unit)? = null
+    ) {
+        scope.launch {
+            try {
+                _libraryErrorMessage.value = null
+                vocabularyRepo.addUserRelation(
+                    sourceConceptId = sourceConceptId,
+                    targetConceptId = targetConceptId,
+                    relationType = relationType,
+                    isBidirectional = isBidirectional,
+                    note = note
+                )
+                if (_selectedWordDetail.value?.concept?.id == sourceConceptId) {
+                    _selectedWordDetail.value = vocabularyRepo.getWordDetail(sourceConceptId)
+                }
+                onComplete?.invoke()
+            } catch (e: Exception) {
+                _libraryErrorMessage.value = e.message ?: "خطا در ثبت ارتباط واژگانی"
+            }
+        }
+    }
+
+    fun deleteRelation(
+        relationId: String,
+        currentConceptId: String,
+        onComplete: (() -> Unit)? = null
+    ) {
+        scope.launch {
+            try {
+                _libraryErrorMessage.value = null
+                vocabularyRepo.deleteRelation(relationId)
+                if (_selectedWordDetail.value?.concept?.id == currentConceptId) {
+                    _selectedWordDetail.value = vocabularyRepo.getWordDetail(currentConceptId)
+                }
+                onComplete?.invoke()
+            } catch (e: Exception) {
+                _libraryErrorMessage.value = e.message ?: "خطا در حذف ارتباط واژگانی"
+            }
+        }
+    }
+
+    /**
      * ذخیره یا به‌روزرسانی واژه با ارزیابی دقیق نتیجه (حل ISS-22).
      *
      * به جای نادیده گرفتن Result، وضعیت خروجی بررسی شده و در صورت شکست،
@@ -325,15 +512,37 @@ class LibraryViewModel(
         note: String?,
         direction: CardDirection = CardDirection.NORMAL,
         categoryIds: List<String> = emptyList(),
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false,
         onError: ((String) -> Unit)? = null,
         onSuccess: () -> Unit
     ) {
         scope.launch {
             _libraryErrorMessage.value = null
             val result = if (conceptId != null) {
-                vocabularyRepo.updateWord(conceptId, sourceText, translations, categoryId, note, direction, categoryIds = categoryIds)
+                vocabularyRepo.updateWord(
+                    conceptId = conceptId,
+                    sourceText = sourceText,
+                    translations = translations,
+                    categoryId = categoryId,
+                    note = note,
+                    direction = direction,
+                    categoryIds = categoryIds,
+                    updateGrammarMeta = true,
+                    grammarRole = grammarRole,
+                    isNegative = isNegative
+                )
             } else {
-                vocabularyRepo.addWord(sourceText, translations, categoryId, note, direction, categoryIds = categoryIds)
+                vocabularyRepo.addWord(
+                    sourceText = sourceText,
+                    translations = translations,
+                    categoryId = categoryId,
+                    note = note,
+                    direction = direction,
+                    categoryIds = categoryIds,
+                    grammarRole = grammarRole,
+                    isNegative = isNegative
+                )
             }
 
             if (result.isSuccess) {

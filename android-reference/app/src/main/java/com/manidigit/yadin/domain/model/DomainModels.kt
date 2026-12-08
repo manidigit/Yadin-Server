@@ -6,7 +6,9 @@ data class Concept(
     val categoryId: String?,
     val active: Boolean,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val grammarRole: GrammarRole? = null,
+    val isNegative: Boolean = false
 )
 
 data class Content(
@@ -106,7 +108,10 @@ data class WordDetail(
     val normalDifficulty: DifficultyState?,
     val reverseDifficulty: DifficultyState?,
     val variants: List<VocabularyVariantEntry> = emptyList(),
-    val relations: List<VocabularyRelationEntry> = emptyList()
+    val relations: List<VocabularyRelationEntry> = emptyList(),
+    val isFocused: Boolean = false,
+    val focusPriority: Int = 1,
+    val focusNote: String? = null
 )
 
 data class ReviewCard(
@@ -128,7 +133,11 @@ data class ReviewCard(
     val fsrsReps: Int = 0,
     val fsrsLapses: Int = 0,
     val fsrsState: Int = 0,
-    val lastReviewedDay: String? = null
+    val lastReviewedDay: String? = null,
+    val isFocused: Boolean = false,
+    val grammarRole: GrammarRole? = null,
+    val isNegative: Boolean = false,
+    val relations: List<VocabularyRelationEntry> = emptyList()
 )
 
 data class QuizQuestion(
@@ -143,7 +152,10 @@ data class QuizQuestion(
     val stage: Stage,
     val difficulty: VocabularyDifficulty,
     val consecutiveCorrect: Int = 0,
-    val consecutiveWrong: Int = 0
+    val consecutiveWrong: Int = 0,
+    val isFocused: Boolean = false,
+    val grammarRole: GrammarRole? = null,
+    val isNegative: Boolean = false
 )
 
 data class QuizOption(
@@ -186,7 +198,25 @@ data class VocabularyBreakdownEntry(
 data class VocabularyRelationEntry(
     val relatedSourceText: String,
     val relationType: RelationType,
-    val confidence: Double = 1.0
+    val confidence: Double = 1.0,
+    val id: String = "",
+    val sourceConceptId: String = "",
+    val targetConceptId: String = "",
+    val relatedTranslationPreview: String? = null,
+    val isIncoming: Boolean = false,
+    val isBidirectional: Boolean = false,
+    val source: String = "SEED",
+    val note: String? = null,
+    val targetGrammarRole: GrammarRole? = null,
+    val targetIsNegative: Boolean = false
+)
+
+data class FocusConcept(
+    val conceptId: String,
+    val isFocused: Boolean = true,
+    val priority: Int = 1,
+    val note: String? = null,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 data class ParseWarning(

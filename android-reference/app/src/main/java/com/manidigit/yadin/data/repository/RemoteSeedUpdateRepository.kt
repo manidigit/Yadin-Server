@@ -5,11 +5,14 @@ import androidx.room.withTransaction
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.CategoryEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.data.remote.CloudApiClient
 import com.manidigit.yadin.data.remote.CloudAuthStore
+import com.manidigit.yadin.data.remote.ServerRelationDto
 import com.manidigit.yadin.data.remote.ServerVocabManifest
 import com.manidigit.yadin.data.sync.CloudSyncManager
+import com.manidigit.yadin.domain.model.RelationType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -492,6 +495,25 @@ class RemoteSeedUpdateRepository(
             }
             onDownloading(1.0f, context.getString(R.string.seed_update_downloading))
 
+            var remoteRelations: List<ServerRelationDto>? = null
+            if (allChanges.isNotEmpty() || latestRevision > effectiveSince) {
+                try {
+                    val fetchedRelations = mutableListOf<ServerRelationDto>()
+                    var relCursor: String? = null
+                    for (relPage in 0 until MAX_DELTA_PAGES) {
+                        val relResp = api.fetchGlobalRelations(cursor = relCursor, limit = DELTA_PAGE_LIMIT)
+                        fetchedRelations.addAll(relResp.items)
+                        if (!relResp.hasMore || relResp.nextCursor.isNullOrBlank()) {
+                            break
+                        }
+                        relCursor = relResp.nextCursor
+                    }
+                    remoteRelations = fetchedRelations
+                } catch (_: Exception) {
+                    // عدم موفقیت موقت در دریافت جدول روابط نباید اعمال تغییرات مفاهیم را متوقف کند
+                }
+            }
+
             onApplying(0.08f, context.getString(R.string.seed_update_creating_backup))
             try {
                 backupRepository.createSafetyBackup()
@@ -502,6 +524,7 @@ class RemoteSeedUpdateRepository(
             onApplying(0.20f, context.getString(R.string.seed_update_applying))
             val conceptDao = db.conceptDao()
             val settingsDao = db.settingsDao()
+            val conceptRelationDao = db.conceptRelationDao()
 
             // ۱. همگام‌سازی دسته‌بندی‌های سراسری بدون حذف دسته‌های شخصی کاربر
             if (remoteCategories.isNotEmpty()) {
@@ -538,8 +561,45 @@ class RemoteSeedUpdateRepository(
                             }
                         }
                     }
-                    val progress = 0.25f + (0.70f * (idx + 1).toFloat() / chunks.size.toFloat())
-                    onApplying(progress.coerceIn(0.25f, 0.95f), context.getString(R.string.seed_update_applying))
+                    val progress = 0.25f + (0.60f * (idx + 1).toFloat() / chunks.size.toFloat())
+                    onApplying(progress.coerceIn(0.25f, 0.85f), context.getString(R.string.seed_update_applying))
+                }
+            }
+
+            // ۲.۵. به‌روزرسانی روابط واژگانی سراسری (SEED/ADMIN) با حفظ کامل روابط شخصی کاربر و لیست تمرکز
+            if (remoteRelations != null) {
+                db.withTransaction {
+                    val allConceptIdSet = conceptDao.getAllConcepts().map { it.id }.toHashSet()
+                    conceptRelationDao.deleteRelationsBySources(listOf("SEED", "ADMIN"))
+                    val now = System.currentTimeMillis()
+                    val existingUserEdges = conceptRelationDao.getUserRelations()
+                        .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                        .toHashSet()
+                    val mappedRelations = remoteRelations.mapNotNull { dto ->
+                        val rType = RelationType.fromString(dto.relationType) ?: return@mapNotNull null
+                        if (dto.sourceConceptId == dto.targetConceptId) return@mapNotNull null
+                        if (dto.sourceConceptId !in allConceptIdSet || dto.targetConceptId !in allConceptIdSet) {
+                            return@mapNotNull null
+                        }
+                        if (Triple(dto.sourceConceptId, dto.targetConceptId, rType) in existingUserEdges) {
+                            return@mapNotNull null
+                        }
+                        ConceptRelationEntity(
+                            id = dto.id,
+                            sourceConceptId = dto.sourceConceptId,
+                            targetConceptId = dto.targetConceptId,
+                            relationType = rType,
+                            isBidirectional = dto.isBidirectional,
+                            confidence = dto.confidence.coerceIn(0.0, 1.0),
+                            source = dto.source.ifBlank { "SEED" },
+                            note = dto.note,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    }.distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                    mappedRelations.chunked(500).forEach { chunk ->
+                        conceptRelationDao.upsertRelations(chunk)
+                    }
                 }
             }
 

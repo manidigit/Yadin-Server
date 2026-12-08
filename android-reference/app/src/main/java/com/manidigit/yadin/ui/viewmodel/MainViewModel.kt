@@ -31,10 +31,12 @@ import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
 import com.manidigit.yadin.domain.model.DuplicatePolicy
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.ImportSummary
 import com.manidigit.yadin.domain.model.ParseResult
 import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.QuizQuestion
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.ReviewCard
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewSession
@@ -57,7 +59,9 @@ sealed class Screen {
     object Home : Screen()
     data class ReviewSetup(
         val initialType: ReviewType = ReviewType.RANDOM,
-        val initialDifficulties: Set<VocabularyDifficulty> = emptySet()
+        val initialDifficulties: Set<VocabularyDifficulty> = emptySet(),
+        val initialOnlyFocused: Boolean = false,
+        val initialFreePracticeFocus: Boolean = false
     ) : Screen()
     object Flashcard : Screen()
     object Quiz : Screen()
@@ -225,6 +229,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val selectedStageFilter: StateFlow<Stage?> get() = libraryVm.selectedStageFilter
     val selectedDifficultyFilter: StateFlow<VocabularyDifficulty?> get() = libraryVm.selectedDifficultyFilter
     val showOnlyInactiveFilter: StateFlow<Boolean> get() = libraryVm.showOnlyInactiveFilter
+    val selectedOnlyFocusedFilter: StateFlow<Boolean> get() = libraryVm.selectedOnlyFocusedFilter
+    val selectedGrammarRolesFilter: StateFlow<Set<GrammarRole>> get() = libraryVm.selectedGrammarRolesFilter
+    val selectedOnlyNegativesFilter: StateFlow<Boolean> get() = libraryVm.selectedOnlyNegativesFilter
+    val focusedCount: StateFlow<Int> get() = libraryVm.focusedCount
     val hasMoreResults: StateFlow<Boolean> get() = libraryVm.hasMoreResults
     val isLoadingMore: StateFlow<Boolean> get() = libraryVm.isLoadingMore
     val searchResults: StateFlow<List<WordDetail>> get() = libraryVm.searchResults
@@ -519,9 +527,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onStageFilterChanged(stage: Stage?) = libraryVm.onStageFilterChanged(stage, appLanguageDirection.value)
     fun onDifficultyFilterChanged(difficulty: VocabularyDifficulty?) = libraryVm.onDifficultyFilterChanged(difficulty, appLanguageDirection.value)
     fun onInactiveFilterToggled(onlyInactive: Boolean) = libraryVm.onInactiveFilterToggled(onlyInactive, appLanguageDirection.value)
+    fun onFocusedFilterToggled(onlyFocused: Boolean) = libraryVm.onFocusedFilterToggled(onlyFocused, appLanguageDirection.value)
+    fun onGrammarRoleFilterToggled(role: GrammarRole) = libraryVm.onGrammarRoleFilterToggled(role, appLanguageDirection.value)
+    fun clearGrammarRolesFilter() = libraryVm.clearGrammarRolesFilter(appLanguageDirection.value)
+    fun onNegativeFilterToggled(onlyNegatives: Boolean) = libraryVm.onNegativeFilterToggled(onlyNegatives, appLanguageDirection.value)
     fun loadNextLibraryPage() = libraryVm.loadNextPage(appLanguageDirection.value)
     fun reactivateWord(conceptId: String) = libraryVm.reactivateWord(conceptId, appLanguageDirection.value)
     fun loadRecentWords() = libraryVm.loadRecentWords(appLanguageDirection.value)
+
+    fun toggleFocus(conceptId: String, explicitFocused: Boolean? = null) {
+        viewModelScope.launch {
+            val newState = libraryVm.toggleFocusConcept(conceptId, explicitFocused)
+            reviewVm.updateCardFocusState(conceptId, newState)
+            triggerSilentCloudSync()
+        }
+    }
+
+    suspend fun searchRelationCandidates(query: String, excludeConceptId: String): List<WordDetail> {
+        return libraryVm.searchRelationCandidates(query, excludeConceptId)
+    }
+
+    fun addUserRelation(
+        sourceConceptId: String,
+        targetConceptId: String,
+        relationType: RelationType,
+        isBidirectional: Boolean,
+        note: String?
+    ) {
+        libraryVm.addUserRelation(
+            sourceConceptId = sourceConceptId,
+            targetConceptId = targetConceptId,
+            relationType = relationType,
+            isBidirectional = isBidirectional,
+            note = note
+        ) {
+            triggerSilentCloudSync()
+        }
+    }
+
+    fun deleteRelation(relationId: String, currentConceptId: String) {
+        libraryVm.deleteRelation(relationId, currentConceptId) {
+            triggerSilentCloudSync()
+        }
+    }
 
     fun scanLibrary() = libraryVm.scanLibrary(appLanguageDirection.value)
     fun applyAuditFixes(approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem>) =
@@ -555,6 +603,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         note: String?,
         direction: CardDirection = appLanguageDirection.value,
         categoryIds: List<String> = emptyList(),
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false,
         onError: ((String) -> Unit)? = null,
         onSuccess: () -> Unit
     ) {
@@ -566,6 +616,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             note = note,
             direction = direction,
             categoryIds = categoryIds,
+            grammarRole = grammarRole,
+            isNegative = isNegative,
             onError = onError,
             onSuccess = {
                 triggerSilentCloudSync()

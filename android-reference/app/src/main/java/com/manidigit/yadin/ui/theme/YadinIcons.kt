@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Palette
@@ -80,6 +82,7 @@ import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.TableChart
@@ -413,6 +416,10 @@ open class YadinIconSet {
     open val play: ImageVector = Icons.Default.PlayArrow
     open val filter: ImageVector = Icons.Default.FilterList
     open val noteText: ImageVector = Icons.Default.Description
+    open val starFilled: ImageVector = Icons.Default.Star
+    open val starOutline: ImageVector = Icons.Default.StarBorder
+    open val linkRelation: ImageVector = Icons.Default.Link
+    open val bidirectionalArrow: ImageVector = Icons.Default.CompareArrows
 
     open val statusSuccess: ImageVector = Icons.Default.CheckCircle
     open val statusError: ImageVector = Icons.Default.Cancel
@@ -576,6 +583,10 @@ object YadinIcons : YadinIconSet() {
     override val play: ImageVector get() = activeDelegate.play
     override val filter: ImageVector get() = activeDelegate.filter
     override val noteText: ImageVector get() = activeDelegate.noteText
+    override val starFilled: ImageVector get() = activeDelegate.starFilled
+    override val starOutline: ImageVector get() = activeDelegate.starOutline
+    override val linkRelation: ImageVector get() = activeDelegate.linkRelation
+    override val bidirectionalArrow: ImageVector get() = activeDelegate.bidirectionalArrow
 
     override val statusSuccess: ImageVector get() = activeDelegate.statusSuccess
     override val statusError: ImageVector get() = activeDelegate.statusError

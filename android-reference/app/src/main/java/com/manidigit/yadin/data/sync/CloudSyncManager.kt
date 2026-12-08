@@ -6,8 +6,10 @@ import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -31,7 +33,9 @@ import com.manidigit.yadin.data.remote.SyncPullChange
 import com.manidigit.yadin.data.remote.SyncPushOperationPayload
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState
@@ -138,6 +142,8 @@ class CloudSyncManager(
     private val reviewSessionDao = database.reviewSessionDao()
     private val settingsDao = database.settingsDao()
     private val achievementDao = database.achievementDao()
+    private val focusConceptDao = database.focusConceptDao()
+    private val conceptRelationDao = database.conceptRelationDao()
 
     val pendingOutboxCountFlow: Flow<Int> = syncDao.getPendingCountFlow()
     val lastSyncedAtFlow: Flow<String?> = syncDao.getMetaFlow(META_LAST_SYNCED_AT)
@@ -388,6 +394,36 @@ class CloudSyncManager(
                     entityId = ach.id,
                     operation = "upsert",
                     payloadJson = SimpleJson.stringify(SyncPayloadBuilder.achievementPayload(ach)),
+                    createdAt = now
+                )
+            )
+        }
+
+        // ۷. مخزن واژگان اولویت‌دار (فوکوس)
+        val focusList = focusConceptDao.getAllFocusConcepts().filter { it.isFocused }
+        for (fc in focusList) {
+            batch.add(
+                SyncOutboxEntity(
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT, fc.conceptId),
+                    entityType = SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT,
+                    entityId = fc.conceptId,
+                    operation = "upsert",
+                    payloadJson = SimpleJson.stringify(SyncPayloadBuilder.focusConceptPayload(fc)),
+                    createdAt = now
+                )
+            )
+        }
+
+        // ۸. روابط شخصی ساخته‌شده توسط کاربر
+        val userRelations = conceptRelationDao.getUserRelations()
+        for (rel in userRelations) {
+            batch.add(
+                SyncOutboxEntity(
+                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_PERSONAL_RELATION, rel.id),
+                    entityType = SyncPayloadBuilder.ENTITY_PERSONAL_RELATION,
+                    entityId = rel.id,
+                    operation = "upsert",
+                    payloadJson = SimpleJson.stringify(SyncPayloadBuilder.personalRelationPayload(rel)),
                     createdAt = now
                 )
             )
@@ -1266,6 +1302,68 @@ class CloudSyncManager(
                 true
             }
 
+            SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT -> {
+                val conceptId = payload.str("conceptId")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: change.entityId.trim()
+                if (conceptId.isEmpty() || conceptDao.getConceptById(conceptId) == null) return false
+                val incomingUpdatedAt = payload.longVal("clientUpdatedAt", 0L)
+                val existing = focusConceptDao.getFocusConcept(conceptId)
+                if (existing != null && existing.updatedAt > 0L && (incomingUpdatedAt <= 0L || existing.updatedAt > incomingUpdatedAt)) {
+                    return false
+                }
+                val isFocused = change.operation != "delete" &&
+                    payload.boolVal("isFocused", true) &&
+                    !payload.boolVal("deleted", false)
+                val now = System.currentTimeMillis()
+                val effectiveUpdatedAt = if (incomingUpdatedAt > 0L) incomingUpdatedAt else now
+                focusConceptDao.upsertFocusConcept(
+                    FocusConceptEntity(
+                        conceptId = conceptId,
+                        isFocused = isFocused,
+                        priority = payload.intVal("priority", existing?.priority ?: 1).coerceIn(1, 5),
+                        note = payload.str("note")?.takeIf { it.isNotBlank() },
+                        createdAt = existing?.createdAt ?: now,
+                        updatedAt = effectiveUpdatedAt
+                    )
+                )
+                true
+            }
+
+            SyncPayloadBuilder.ENTITY_PERSONAL_RELATION -> {
+                val relId = payload.str("id")?.trim()?.takeIf { it.isNotEmpty() } ?: change.entityId
+                if (relId.isEmpty()) return false
+                if (change.operation == "delete" || payload.boolVal("deleted", false)) {
+                    conceptRelationDao.deleteRelationById(relId)
+                    return true
+                }
+                val srcId = payload.str("sourceConceptId")?.trim().orEmpty()
+                val tgtId = payload.str("targetConceptId")?.trim().orEmpty()
+                val relType = RelationType.fromString(payload.str("relationType"))
+                if (srcId.isEmpty() || tgtId.isEmpty() || srcId == tgtId || relType == null) return false
+                if (conceptDao.getConceptById(srcId) == null || conceptDao.getConceptById(tgtId) == null) return false
+                val now = System.currentTimeMillis()
+                val incomingUpdatedAt = payload.longVal("clientUpdatedAt", 0L).let { if (it > 0L) it else now }
+                val existing = conceptRelationDao.getRelationById(relId)
+                if (existing != null && existing.updatedAt > incomingUpdatedAt) {
+                    return false
+                }
+                conceptRelationDao.upsertRelation(
+                    ConceptRelationEntity(
+                        id = relId,
+                        sourceConceptId = srcId,
+                        targetConceptId = tgtId,
+                        relationType = relType,
+                        isBidirectional = payload.boolVal("isBidirectional", relType.isTypicallyBidirectional()),
+                        confidence = payload.doubleVal("confidence", 1.0).coerceIn(0.0, 1.0),
+                        source = "USER",
+                        note = payload.str("note")?.takeIf { it.isNotBlank() },
+                        createdAt = existing?.createdAt ?: now,
+                        updatedAt = incomingUpdatedAt
+                    )
+                )
+                true
+            }
+
             else -> false
         }
     }
@@ -1306,7 +1404,9 @@ class CloudSyncManager(
             categoryId = safePrimaryCategory,
             active = dto.active,
             createdAt = existingConcept?.createdAt ?: dto.clientCreatedAt?.takeIf { it > 0L } ?: now,
-            updatedAt = dto.clientUpdatedAt?.takeIf { it > 0L } ?: now
+            updatedAt = dto.clientUpdatedAt?.takeIf { it > 0L } ?: now,
+            grammarRole = GrammarRole.fromString(dto.grammarRole),
+            isNegative = dto.isNegative
         )
         if (existingConcept == null) {
             conceptDao.insertConcept(conceptEntity)
@@ -1386,6 +1486,35 @@ class CloudSyncManager(
         }
         for (diffToUpdate in updatedDifficulty) {
             learningDao.updateDifficultyState(diffToUpdate)
+        }
+
+        if (dto.relations.isNotEmpty()) {
+            val validRelations = mutableListOf<ConceptRelationEntity>()
+            for (relDto in dto.relations) {
+                val rType = RelationType.fromString(relDto.relationType) ?: continue
+                if (relDto.sourceConceptId != relDto.targetConceptId &&
+                    conceptDao.getConceptById(relDto.sourceConceptId) != null &&
+                    conceptDao.getConceptById(relDto.targetConceptId) != null
+                ) {
+                    validRelations.add(
+                        ConceptRelationEntity(
+                            id = relDto.id,
+                            sourceConceptId = relDto.sourceConceptId,
+                            targetConceptId = relDto.targetConceptId,
+                            relationType = rType,
+                            isBidirectional = relDto.isBidirectional,
+                            confidence = relDto.confidence.coerceIn(0.0, 1.0),
+                            source = relDto.source.ifBlank { "SEED" },
+                            note = relDto.note,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+            if (validRelations.isNotEmpty()) {
+                conceptRelationDao.upsertRelations(validRelations)
+            }
         }
     }
 

@@ -35,12 +35,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.manidigit.yadin.R
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
+import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 import com.manidigit.yadin.ui.theme.LocalYadinShapes
@@ -438,6 +441,86 @@ fun DifficultyBadge(difficulty: VocabularyDifficulty, modifier: Modifier = Modif
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false
+        )
+    }
+}
+
+@Composable
+fun GrammarRoleBadge(grammarRole: GrammarRole, modifier: Modifier = Modifier) {
+    val colors = LocalYadinColors.current
+    val shapes = LocalYadinShapes.current
+    val accent = when (grammarRole) {
+        GrammarRole.VERB -> colors.accentPurple
+        GrammarRole.NOUN -> colors.primary
+        GrammarRole.ADJECTIVE -> colors.secondary
+        GrammarRole.ADVERB -> colors.info
+        GrammarRole.EXPRESSION -> colors.warning
+        GrammarRole.OTHER -> colors.onSurfaceVariant
+    }
+    Row(
+        modifier = modifier
+            .clip(shapes.badge)
+            .background(accent.copy(alpha = 0.12f))
+            .border(0.8.dp, accent.copy(alpha = 0.35f), shapes.badge)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(grammarRole.toStringRes()),
+            color = accent,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+fun NegativeBadge(modifier: Modifier = Modifier) {
+    val colors = LocalYadinColors.current
+    val shapes = LocalYadinShapes.current
+    Row(
+        modifier = modifier
+            .clip(shapes.badge)
+            .background(colors.error.copy(alpha = 0.12f))
+            .border(0.8.dp, colors.error.copy(alpha = 0.38f), shapes.badge)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.grammar_negative_badge),
+            color = colors.error,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+fun FocusStarButton(
+    isFocused: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalYadinColors.current
+    val tint = if (isFocused) colors.warning else colors.onSurfaceVariant
+    val desc = if (isFocused) {
+        stringResource(R.string.focus_pool_toggle_remove)
+    } else {
+        stringResource(R.string.focus_pool_toggle_add)
+    }
+    IconButton(
+        onClick = onToggle,
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Icon(
+            imageVector = if (isFocused) YadinIcons.starFilled else YadinIcons.starOutline,
+            contentDescription = desc,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
         )
     }
 }

@@ -214,20 +214,25 @@ interface LearningDao {
         WHERE c.active = 1
         AND ls.direction = :direction
         AND (
-            (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-            (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-            ) AND (
-                :practiceFilter = 'ALL' OR
-                (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-            ))
+            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
+                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
+                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
+                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+                ) AND (
+                    :practiceFilter = 'ALL' OR
+                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
+                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
+                ))
+            )
         )
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
         AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
@@ -245,7 +250,12 @@ interface LearningDao {
         limit: Int,
         hasEntryTypeFilter: Int = 0,
         entryTypes: List<String> = emptyList(),
-        practiceFilter: String = "ALL"
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
     ): List<String>
 
     @Query("""
@@ -256,20 +266,25 @@ interface LearningDao {
         WHERE c.active = 1
         AND ls.direction = :direction
         AND (
-            (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-            (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-            ) AND (
-                :practiceFilter = 'ALL' OR
-                (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-            ))
+            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
+                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
+                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
+                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+                ) AND (
+                    :practiceFilter = 'ALL' OR
+                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
+                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
+                ))
+            )
         )
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
         AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
@@ -294,7 +309,12 @@ interface LearningDao {
         limit: Int,
         hasEntryTypeFilter: Int = 0,
         entryTypes: List<String> = emptyList(),
-        practiceFilter: String = "ALL"
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
     ): List<String>
 
     @Query("""
@@ -304,20 +324,25 @@ interface LearningDao {
         WHERE c.active = 1
         AND ls.direction = :direction
         AND (
-            (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-            (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-            ) AND (
-                :practiceFilter = 'ALL' OR
-                (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-            ))
+            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
+                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
+                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
+                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+                ) AND (
+                    :practiceFilter = 'ALL' OR
+                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
+                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
+                ))
+            )
         )
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
         AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
@@ -332,7 +357,12 @@ interface LearningDao {
         categoryIds: List<String>,
         hasEntryTypeFilter: Int = 0,
         entryTypes: List<String> = emptyList(),
-        practiceFilter: String = "ALL"
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
     ): Int
 
     @Query("""
@@ -343,20 +373,25 @@ interface LearningDao {
         WHERE c.active = 1
         AND ls.direction = :direction
         AND (
-            (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-            (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-            ) AND (
-                :practiceFilter = 'ALL' OR
-                (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-            ))
+            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
+                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
+                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
+                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+                ) AND (
+                    :practiceFilter = 'ALL' OR
+                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
+                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
+                ))
+            )
         )
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
         GROUP BY COALESCE(ds.current, 'EASY')
@@ -369,7 +404,12 @@ interface LearningDao {
         categoryIds: List<String>,
         hasEntryTypeFilter: Int = 0,
         entryTypes: List<String> = emptyList(),
-        practiceFilter: String = "ALL"
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
     ): List<DifficultyCount>
 
     @Query("""

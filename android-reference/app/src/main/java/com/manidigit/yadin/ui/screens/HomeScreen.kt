@@ -59,8 +59,10 @@ fun HomeScreen(
     statistics: StatisticsSummary,
     difficultyCounts: Map<VocabularyDifficulty, Int>,
     activePair: String,
+    focusedCount: Int = 0,
     onOpenReviewSetup: (ReviewType) -> Unit,
-    onDifficultyFilterClick: (VocabularyDifficulty) -> Unit
+    onDifficultyFilterClick: (VocabularyDifficulty) -> Unit,
+    onOpenFocusReview: () -> Unit = {}
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -179,6 +181,74 @@ fun HomeScreen(
                             icon = getVocabStatIcon(VocabStatType.MASTERED),
                             accentColor = getVocabStatColor(VocabStatType.MASTERED, colors),
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2.5 Priority / Focus Word Pool Shortcut Card
+        item {
+            val focusShape = RoundedCornerShape(dimensions.cornerMedium)
+            YadinCard(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.surface,
+                onClick = onOpenFocusReview
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(focusShape)
+                                .background(colors.warning.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = YadinIcons.starFilled,
+                                contentDescription = stringResource(R.string.home_focus_pool_title),
+                                tint = colors.warning,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.home_focus_pool_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.home_focus_pool_subtitle_fmt, focusedCount.formatDigits()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.warning.copy(alpha = 0.16f))
+                            .border(1.dp, colors.warning.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_focus_pool_action),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.warning
                         )
                     }
                 }

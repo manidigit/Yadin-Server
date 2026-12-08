@@ -253,11 +253,13 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             val statistics by viewModel.statistics.collectAsStateWithLifecycle()
             val difficultyCounts by viewModel.difficultyCounts.collectAsStateWithLifecycle()
             val activePair by viewModel.activePair.collectAsStateWithLifecycle()
+            val focusedCount by viewModel.focusedCount.collectAsStateWithLifecycle()
 
             HomeScreen(
                 statistics = statistics,
                 difficultyCounts = difficultyCounts,
                 activePair = activePair,
+                focusedCount = focusedCount,
                 onOpenReviewSetup = { type ->
                     viewModel.navigateTo(Screen.ReviewSetup(type))
                 },
@@ -268,6 +270,15 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                             initialDifficulties = setOf(diff)
                         )
                     )
+                },
+                onOpenFocusReview = {
+                    viewModel.navigateTo(
+                        Screen.ReviewSetup(
+                            initialType = ReviewType.RANDOM,
+                            initialOnlyFocused = true,
+                            initialFreePracticeFocus = true
+                        )
+                    )
                 }
             )
         }
@@ -276,6 +287,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             val categories by viewModel.categories.collectAsStateWithLifecycle()
             val difficultyCounts by viewModel.setupDifficultyCounts.collectAsStateWithLifecycle()
             val candidateCount by viewModel.setupCandidateCount.collectAsStateWithLifecycle()
+            val focusedCount by viewModel.focusedCount.collectAsStateWithLifecycle()
             val statistics by viewModel.statistics.collectAsStateWithLifecycle()
             val appLanguageDirection by viewModel.appLanguageDirection.collectAsStateWithLifecycle()
             val defaultReviewMode by viewModel.defaultReviewMode.collectAsStateWithLifecycle()
@@ -286,12 +298,15 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             ReviewSetupScreen(
                 initialType = screen.initialType,
                 initialDifficulties = screen.initialDifficulties,
+                initialOnlyFocused = screen.initialOnlyFocused,
+                initialFreePracticeFocus = screen.initialFreePracticeFocus,
                 initialMode = defaultReviewMode,
                 initialQuizLevel = defaultQuizLevel,
                 defaultAlgorithm = reviewAlgorithm,
                 categories = categories,
                 difficultyCounts = difficultyCounts,
                 candidateCount = candidateCount,
+                focusedCount = focusedCount,
                 statistics = statistics,
                 appLanguageDirection = appLanguageDirection,
                 isStartingSession = isStartingSession,
@@ -342,6 +357,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 onFlip = { viewModel.flipCard() },
                 onAnswer = { isCorrect -> viewModel.submitFlashcardAnswer(isCorrect) },
                 onSm2Answer = { quality -> viewModel.submitFlashcardSm2Answer(quality) },
+                onToggleFocus = { conceptId -> viewModel.toggleFocus(conceptId) },
                 onPreviousCard = { viewModel.previousFlashcard() },
                 onNextCard = { viewModel.nextFlashcard() },
                 onGoToCard = { targetIdx -> viewModel.goToFlashcard(targetIdx) },
@@ -369,6 +385,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 ttsAutoPlay = ttsAutoPlay,
                 quizAutoAdvanceSeconds = quizAutoAdvanceSeconds,
                 onSelectOption = { optIdx -> viewModel.submitQuizAnswer(optIdx) },
+                onToggleFocus = { conceptId -> viewModel.toggleFocus(conceptId) },
                 onPreviousQuestion = { viewModel.previousQuizQuestion() },
                 onNextQuestion = { viewModel.nextQuizQuestion() },
                 onGoToQuestion = { targetIdx -> viewModel.goToQuizQuestion(targetIdx) },
@@ -396,6 +413,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
             val selectedStage by viewModel.selectedStageFilter.collectAsStateWithLifecycle()
             val selectedDiff by viewModel.selectedDifficultyFilter.collectAsStateWithLifecycle()
             val onlyInactive by viewModel.showOnlyInactiveFilter.collectAsStateWithLifecycle()
+            val onlyFocused by viewModel.selectedOnlyFocusedFilter.collectAsStateWithLifecycle()
+            val selectedGrammarRoles by viewModel.selectedGrammarRolesFilter.collectAsStateWithLifecycle()
+            val onlyNegatives by viewModel.selectedOnlyNegativesFilter.collectAsStateWithLifecycle()
+            val focusedCount by viewModel.focusedCount.collectAsStateWithLifecycle()
             val hasMore by viewModel.hasMoreResults.collectAsStateWithLifecycle()
             val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
             val isAuditing by viewModel.isAuditing.collectAsStateWithLifecycle()
@@ -412,6 +433,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 selectedStage = selectedStage,
                 selectedDifficulty = selectedDiff,
                 showOnlyInactive = onlyInactive,
+                focusedCount = focusedCount,
+                onlyFocusedFilter = onlyFocused,
+                selectedGrammarRoles = selectedGrammarRoles,
+                onlyNegativesFilter = onlyNegatives,
                 hasMoreResults = hasMore,
                 isLoadingMore = isLoadingMore,
                 appLanguageDirection = appDir,
@@ -423,6 +448,10 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 onStageFilterChange = { viewModel.onStageFilterChanged(it) },
                 onDifficultyFilterChange = { viewModel.onDifficultyFilterChanged(it) },
                 onInactiveFilterToggle = { viewModel.onInactiveFilterToggled(it) },
+                onFocusedFilterToggle = { viewModel.onFocusedFilterToggled(it) },
+                onGrammarRoleFilterToggle = { viewModel.onGrammarRoleFilterToggled(it) },
+                onNegativeFilterToggle = { viewModel.onNegativeFilterToggled(it) },
+                onToggleFocus = { conceptId -> viewModel.toggleFocus(conceptId) },
                 onLoadMore = { viewModel.loadNextLibraryPage() },
                 onReactivateWord = { viewModel.reactivateWord(it) },
                 onAddNewCategory = { name -> viewModel.createCategory(name) },
@@ -451,7 +480,24 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 },
                 onEdit = { viewModel.navigateTo(Screen.EditWordScreen(screen.conceptId)) },
                 onDelete = { viewModel.deleteWord(screen.conceptId) },
-                onReactivate = { viewModel.reactivateWord(screen.conceptId) }
+                onReactivate = { viewModel.reactivateWord(screen.conceptId) },
+                onToggleFocus = { conceptId -> viewModel.toggleFocus(conceptId) },
+                onSelectRelatedWord = { relatedId -> viewModel.selectWordDetail(relatedId) },
+                onSearchRelationCandidates = { q, excludeId ->
+                    viewModel.searchRelationCandidates(q, excludeId)
+                },
+                onAddUserRelation = { targetId, relType, bidirectional, note ->
+                    viewModel.addUserRelation(
+                        sourceConceptId = screen.conceptId,
+                        targetConceptId = targetId,
+                        relationType = relType,
+                        isBidirectional = bidirectional,
+                        note = note
+                    )
+                },
+                onDeleteRelation = { relId ->
+                    viewModel.deleteRelation(relId, screen.conceptId)
+                }
             )
         }
 
@@ -465,7 +511,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 initialWord = targetWord,
                 categories = categories,
                 languageDirection = appLanguageDirection,
-                onSave = { src, trans, cat, note, catIds, onError ->
+                onSave = { src, trans, cat, note, catIds, grammarRole, isNegative, onError ->
                     viewModel.saveWord(
                         conceptId = screen.conceptId,
                         sourceText = src,
@@ -474,6 +520,8 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                         note = note,
                         direction = appLanguageDirection,
                         categoryIds = catIds,
+                        grammarRole = grammarRole,
+                        isNegative = isNegative,
                         onError = onError
                     ) {
                         if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.Library)

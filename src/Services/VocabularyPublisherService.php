@@ -14,6 +14,8 @@ final class VocabularyPublisherService
     private const ALLOWED_ENTRY_TYPES = ['WORD', 'PHRASE', 'SENTENCE', 'IDIOM', 'COLLOCATION', 'STRUCTURE'];
     private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
     private const ALLOWED_CONTENT_TYPES = ['term', 'translation', 'note', 'example', 'pronunciation'];
+    private const ALLOWED_GRAMMAR_ROLES = ['VERB', 'NOUN', 'ADJECTIVE', 'ADVERB', 'EXPRESSION', 'OTHER'];
+    private const ALLOWED_RELATION_TYPES = ['USED_IN', 'INFLECTED_FORM', 'SYNONYM', 'ANTONYM', 'CONTRAST', 'EXAMPLE_OF', 'RELATED_TO', 'DERIVED_FROM', 'NEGATIVE_FORM'];
 
     public function __construct(
         private readonly PDO $pdo,
@@ -170,11 +172,13 @@ final class VocabularyPublisherService
 
                 if ($existing === false) {
                     $this->pdo->prepare(
-                        "INSERT INTO concepts (public_id, owner_user_id, entry_type, primary_category_id, default_difficulty, status, active, version, deleted_at, created_at, updated_at)
-                         VALUES (:pub, NULL, :etype, :pcat, :diff, 'published', 1, 1, NULL, :now, :now2)"
+                        "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, deleted_at, created_at, updated_at)
+                         VALUES (:pub, NULL, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, NULL, :now, :now2)"
                     )->execute([
                         'pub' => $pubId,
                         'etype' => $item['entryType'],
+                        'grole' => $item['grammarRole'],
+                        'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
                         'now' => $now,
@@ -186,6 +190,8 @@ final class VocabularyPublisherService
                     $this->pdo->prepare(
                         "UPDATE concepts
                          SET entry_type = :etype,
+                             grammar_role = COALESCE(:grole, grammar_role),
+                             is_negative = :isneg,
                              primary_category_id = :pcat,
                              default_difficulty = :diff,
                              status = 'published',
@@ -196,6 +202,8 @@ final class VocabularyPublisherService
                          WHERE id = :id AND owner_user_id IS NULL"
                     )->execute([
                         'etype' => $item['entryType'],
+                        'grole' => $item['grammarRole'],
+                        'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
                         'now' => $now,
@@ -228,6 +236,10 @@ final class VocabularyPublisherService
                 $insLink = $this->pdo->prepare('INSERT INTO concept_categories (concept_id, category_id) VALUES (:cid, :catid)');
                 foreach (array_keys($resolvedCatIds) as $catInternalId) {
                     $insLink->execute(['cid' => $conceptInternalId, 'catid' => $catInternalId]);
+                }
+
+                if ($item['relations'] !== null) {
+                    $this->replaceGlobalOutgoingRelations($conceptInternalId, $pubId, $item['relations'], $now);
                 }
 
                 // Snapshot hydrated payload into vocabulary_changes
@@ -415,14 +427,100 @@ final class VocabularyPublisherService
             ];
         }
 
+        $grammarRole = null;
+        if (isset($item['grammarRole']) && is_string($item['grammarRole']) && trim($item['grammarRole']) !== '') {
+            $role = strtoupper(trim($item['grammarRole']));
+            if (!in_array($role, self::ALLOWED_GRAMMAR_ROLES, true)) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid grammarRole at upsert index {$idx}.", 422);
+            }
+            $grammarRole = $role;
+        }
+        $isNegative = !empty($item['isNegative']);
+
+        $relations = null;
+        if (array_key_exists('relations', $item) && is_array($item['relations'])) {
+            $relations = [];
+            foreach ($item['relations'] as $rIdx => $rel) {
+                if (!is_array($rel)) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid relation at upsert {$idx}.{$rIdx}.", 422);
+                }
+                $relPub = isset($rel['id']) && is_string($rel['id']) && trim($rel['id']) !== ''
+                    ? strtolower(trim($rel['id']))
+                    : Uuid::v4();
+                $targetPub = strtolower(trim((string) ($rel['targetConceptId'] ?? '')));
+                $rtype = strtoupper(trim((string) ($rel['relationType'] ?? '')));
+                if (!Uuid::isValid($relPub) || !Uuid::isValid($targetPub) || $targetPub === $pubId || !in_array($rtype, self::ALLOWED_RELATION_TYPES, true)) {
+                    throw new ApiException('VALIDATION_ERROR', "Invalid relation fields at upsert {$idx}.{$rIdx}.", 422);
+                }
+                $relations[] = [
+                    'id' => $relPub,
+                    'targetConceptId' => $targetPub,
+                    'relationType' => $rtype,
+                    'isBidirectional' => !empty($rel['isBidirectional']),
+                    'confidence' => isset($rel['confidence']) ? max(0.0, min(1.0, (float) $rel['confidence'])) : 1.0,
+                    'note' => isset($rel['note']) && is_string($rel['note']) && trim($rel['note']) !== '' ? mb_substr(trim($rel['note']), 0, 250, 'UTF-8') : null,
+                ];
+            }
+        }
+
         return [
             'id' => $pubId,
             'entryType' => $entryType,
+            'grammarRole' => $grammarRole,
+            'isNegative' => $isNegative,
             'defaultDifficulty' => $defaultDiff,
             'categoryId' => $categoryId,
             'categoryIds' => array_values(array_unique($categoryIds)),
             'contents' => $validatedContents,
+            'relations' => $relations,
         ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $relations
+     */
+    private function replaceGlobalOutgoingRelations(int $sourceInternalId, string $sourcePubId, array $relations, string $now): void
+    {
+        $this->pdo->prepare('DELETE FROM concept_relations WHERE owner_user_id IS NULL AND source_concept_id = :sid')
+            ->execute(['sid' => $sourceInternalId]);
+
+        if ($relations === []) {
+            return;
+        }
+
+        $targetStmt = $this->pdo->prepare("SELECT id FROM concepts WHERE public_id = :pub AND owner_user_id IS NULL LIMIT 1");
+        $insRel = $this->pdo->prepare(
+            'INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, created_at, updated_at)
+             VALUES (:pub, NULL, :sid, :spub, :tid, :tpub, :rtype, :bi, :conf, :src, :note, 1, :now, :now2)'
+        );
+        $seen = [];
+        foreach ($relations as $rel) {
+            $targetStmt->execute(['pub' => $rel['targetConceptId']]);
+            $tid = $targetStmt->fetchColumn();
+            if ($tid === false) {
+                continue;
+            }
+            $tidInt = (int) $tid;
+            $edgeKey = $tidInt . ':' . $rel['relationType'];
+            if (isset($seen[$edgeKey])) {
+                continue;
+            }
+            $seen[$edgeKey] = true;
+            $insRel->execute([
+                'pub' => $rel['id'],
+                'sid' => $sourceInternalId,
+                'spub' => $sourcePubId,
+                'tid' => $tidInt,
+                'tpub' => $rel['targetConceptId'],
+                'rtype' => $rel['relationType'],
+                'bi' => $rel['isBidirectional'] ? 1 : 0,
+                'conf' => $rel['confidence'],
+                'src' => 'ADMIN',
+                'note' => $rel['note'],
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
     }
 
     /**
@@ -432,7 +530,7 @@ final class VocabularyPublisherService
     {
         $stmt = $this->pdo->prepare(
             "SELECT
-                c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                 c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c

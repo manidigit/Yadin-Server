@@ -11,8 +11,10 @@ import com.manidigit.yadin.data.local.dao.SettingsDao
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
@@ -20,7 +22,9 @@ import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState
@@ -164,7 +168,7 @@ class BackupRepository(
         val jsonWriter = JsonStreamWriter(writer)
         jsonWriter.beginObject()
         jsonWriter.name("format").value("yadin-backup")
-        jsonWriter.name("schemaVersion").value(2L)
+        jsonWriter.name("schemaVersion").value(CURRENT_SUPPORTED_SCHEMA_VERSION.toLong())
         val utcFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }
@@ -210,6 +214,8 @@ class BackupRepository(
                 jsonWriter.name("entryType").value(c.entryType.name)
                 jsonWriter.name("categoryId").value(c.categoryId)
                 jsonWriter.name("active").value(c.active)
+                jsonWriter.name("grammarRole").value(c.grammarRole?.name)
+                jsonWriter.name("isNegative").value(c.isNegative)
                 jsonWriter.name("createdAt").value(c.createdAt)
                 jsonWriter.name("updatedAt").value(c.updatedAt)
                 jsonWriter.endObject()
@@ -239,6 +245,24 @@ class BackupRepository(
                 jsonWriter.beginObject()
                 jsonWriter.name("conceptId").value(cc.conceptId)
                 jsonWriter.name("categoryId").value(cc.categoryId)
+                jsonWriter.endObject()
+            }
+            jsonWriter.endArray()
+
+            val conceptRelations = database.conceptRelationDao().getAllRelations()
+            jsonWriter.name("conceptRelations").beginArray()
+            conceptRelations.forEach { rel ->
+                jsonWriter.beginObject()
+                jsonWriter.name("id").value(rel.id)
+                jsonWriter.name("sourceConceptId").value(rel.sourceConceptId)
+                jsonWriter.name("targetConceptId").value(rel.targetConceptId)
+                jsonWriter.name("relationType").value(rel.relationType.name)
+                jsonWriter.name("isBidirectional").value(rel.isBidirectional)
+                jsonWriter.name("confidence").value(rel.confidence)
+                jsonWriter.name("source").value(rel.source)
+                jsonWriter.name("note").value(rel.note)
+                jsonWriter.name("createdAt").value(rel.createdAt)
+                jsonWriter.name("updatedAt").value(rel.updatedAt)
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
@@ -362,6 +386,22 @@ class BackupRepository(
                 jsonWriter.name("id").value(a.id)
                 jsonWriter.name("unlockedAt").value(a.unlockedAt)
                 jsonWriter.name("progress").value(a.progress.toLong())
+                jsonWriter.endObject()
+            }
+            jsonWriter.endArray()
+        }
+
+        if (options.includeVocabulary || options.includeStreakAndProgress) {
+            val focusConcepts = database.focusConceptDao().getAllFocusConcepts()
+            jsonWriter.name("focusConcepts").beginArray()
+            focusConcepts.forEach { fc ->
+                jsonWriter.beginObject()
+                jsonWriter.name("conceptId").value(fc.conceptId)
+                jsonWriter.name("isFocused").value(fc.isFocused)
+                jsonWriter.name("priority").value(fc.priority.toLong())
+                jsonWriter.name("note").value(fc.note)
+                jsonWriter.name("createdAt").value(fc.createdAt)
+                jsonWriter.name("updatedAt").value(fc.updatedAt)
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
@@ -738,7 +778,7 @@ class BackupRepository(
 
     companion object {
         const val MAX_SAFETY_BACKUPS = 3
-        const val CURRENT_SUPPORTED_SCHEMA_VERSION = 2
+        const val CURRENT_SUPPORTED_SCHEMA_VERSION = 3
     }
 
     suspend fun saveBackupToFile(jsonString: String, filename: String): File = withContext(Dispatchers.IO) {
@@ -959,6 +999,8 @@ class BackupRepository(
                     val cid = co.getString("id")
                     val entryTypeStr = co.optString("entryType", "WORD")
                     val entryType = runCatching { EntryType.valueOf(entryTypeStr) }.getOrDefault(EntryType.WORD)
+                    val grammarRoleStr = if (co.has("grammarRole") && !co.isNull("grammarRole")) co.optString("grammarRole", "") else ""
+                    val grammarRole = GrammarRole.fromString(grammarRoleStr)
                     incomingConcepts.add(
                         ConceptEntity(
                             id = cid,
@@ -966,7 +1008,9 @@ class BackupRepository(
                             categoryId = co.optString("categoryId", "").ifEmpty { null },
                             active = co.optBoolean("active", true),
                             createdAt = co.optLong("createdAt", System.currentTimeMillis()),
-                            updatedAt = co.optLong("updatedAt", System.currentTimeMillis())
+                            updatedAt = co.optLong("updatedAt", System.currentTimeMillis()),
+                            grammarRole = grammarRole,
+                            isNegative = co.optBoolean("isNegative", false)
                         )
                     )
                 }
@@ -1208,12 +1252,62 @@ class BackupRepository(
                 }
             }
 
+            // ۸. روابط واژگانی و مخزن کلمات مهم (v3)
+            val relJson = data.optJSONArray("conceptRelations")
+            val incomingRelationsList = mutableListOf<ConceptRelationEntity>()
+            if (relJson != null) {
+                for (i in 0 until relJson.length()) {
+                    val o = relJson.optJSONObject(i) ?: continue
+                    val srcId = o.optString("sourceConceptId", "")
+                    val tgtId = o.optString("targetConceptId", "")
+                    val relType = RelationType.fromString(o.optString("relationType", "")) ?: continue
+                    if (srcId.isBlank() || tgtId.isBlank()) continue
+                    val now = System.currentTimeMillis()
+                    incomingRelationsList.add(
+                        ConceptRelationEntity(
+                            id = o.optString("id", UUID.randomUUID().toString()).ifBlank { UUID.randomUUID().toString() },
+                            sourceConceptId = srcId,
+                            targetConceptId = tgtId,
+                            relationType = relType,
+                            isBidirectional = o.optBoolean("isBidirectional", false),
+                            confidence = o.optDouble("confidence", 1.0).let { if (it.isNaN()) 1.0 else it.coerceIn(0.0, 1.0) },
+                            source = o.optString("source", "USER").ifBlank { "USER" },
+                            note = if (o.has("note") && !o.isNull("note")) o.optString("note", "").ifBlank { null } else null,
+                            createdAt = o.optLong("createdAt", now),
+                            updatedAt = o.optLong("updatedAt", now)
+                        )
+                    )
+                }
+            }
+
+            val focusJson = data.optJSONArray("focusConcepts")
+            val incomingFocusList = mutableListOf<FocusConceptEntity>()
+            if (focusJson != null) {
+                for (i in 0 until focusJson.length()) {
+                    val o = focusJson.optJSONObject(i) ?: continue
+                    val cid = o.optString("conceptId", "")
+                    if (cid.isBlank()) continue
+                    val now = System.currentTimeMillis()
+                    incomingFocusList.add(
+                        FocusConceptEntity(
+                            conceptId = cid,
+                            isFocused = o.optBoolean("isFocused", true),
+                            priority = o.optInt("priority", 1).coerceIn(1, 3),
+                            note = if (o.has("note") && !o.isNull("note")) o.optString("note", "").ifBlank { null } else null,
+                            createdAt = o.optLong("createdAt", now),
+                            updatedAt = o.optLong("updatedAt", now)
+                        )
+                    )
+                }
+            }
+
             // بررسی ماهیت محتوای فایل پشتیبان
             val hasVocabInData = incomingConcepts.isNotEmpty()
             val hasProgressInData = incomingLearningStates.isNotEmpty() ||
                 incomingDifficultyStates.isNotEmpty() ||
                 incomingHistoryList.isNotEmpty() ||
-                incomingSessionsList.isNotEmpty()
+                incomingSessionsList.isNotEmpty() ||
+                incomingFocusList.isNotEmpty()
 
             // گام ۳: ایجاد ساختار RestoreContext و انطباق شناسه‌ها طبق الگوریتم ۶.۱۴
             onProgress(0.70f, tr("تحلیل شناسه‌ها و اتصال RestoreContext...", "Analyzing IDs and RestoreContext mapping..."))
@@ -1523,12 +1617,55 @@ class BackupRepository(
                 }
             }
 
+            // آماده‌سازی روابط واژگانی و مخزن کلمات مهم با اعمال RestoreContext
+            val relationDao = database.conceptRelationDao()
+            val focusDao = database.focusConceptDao()
+
+            val existingRelationTuples = if (!isReplace) {
+                relationDao.getAllRelations().map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }.toHashSet()
+            } else {
+                mutableSetOf()
+            }
+            val finalRelationsToInsert = mutableListOf<ConceptRelationEntity>()
+            for (rel in incomingRelationsList) {
+                val mappedSrc = restoreContext.remapConceptId(rel.sourceConceptId)
+                val mappedTgt = restoreContext.remapConceptId(rel.targetConceptId)
+                if (mappedSrc == mappedTgt) continue
+                if (!validConceptIds.contains(mappedSrc) || !validConceptIds.contains(mappedTgt)) continue
+                val tuple = Triple(mappedSrc, mappedTgt, rel.relationType)
+                if (isReplace || existingRelationTuples.add(tuple)) {
+                    finalRelationsToInsert.add(
+                        rel.copy(
+                            sourceConceptId = mappedSrc,
+                            targetConceptId = mappedTgt
+                        )
+                    )
+                }
+            }
+
+            val existingFocusMap = if (!isReplace) {
+                focusDao.getAllFocusConcepts().associateBy { it.conceptId }
+            } else {
+                emptyMap()
+            }
+            val finalFocusToInsert = mutableListOf<FocusConceptEntity>()
+            for (fc in incomingFocusList) {
+                val mappedCid = restoreContext.remapConceptId(fc.conceptId)
+                if (!validConceptIds.contains(mappedCid)) continue
+                val existingFc = existingFocusMap[mappedCid]
+                if (isReplace || existingFc == null || fc.updatedAt > existingFc.updatedAt) {
+                    finalFocusToInsert.add(fc.copy(conceptId = mappedCid))
+                }
+            }
+
             // گام ۴: اعمال دسته‌ای و اتمیک تغییرات درون یک تراکنش واحد دیتابیس
             onProgress(0.85f, tr("در حال ثبت اتمیک اطلاعات در دیتابیس...", "Writing data atomically to database..."))
             database.withTransaction {
                 if (isReplace) {
                     // پاک‌سازی واژگان صرفاً در صورتی که فایل حاوی واژگان باشد
                     if (hasVocabInData) {
+                        relationDao.clearAllRelations()
+                        focusDao.clearAllFocusConcepts()
                         conceptDao.clearContents()
                         conceptDao.clearConceptCategories()
                         conceptDao.clearConcepts()
@@ -1542,6 +1679,9 @@ class BackupRepository(
                         reviewSessionDao.clearHistory()
                         reviewSessionDao.clearSessions()
                         reviewSessionDao.clearSessionItems()
+                        if (incomingFocusList.isNotEmpty()) {
+                            focusDao.clearAllFocusConcepts()
+                        }
                     } else if (hasVocabInData) {
                         // ISS-36: در صورتی که فایل صرفاً شامل واژگان بود، پیشرفت مفاهیم حذف‌شده
                         // باید پاکسازی شوند تا رکوردهای بی‌پناه (Orphaned) با شناسه نامعتبر باقی نمانند
@@ -1560,10 +1700,14 @@ class BackupRepository(
                 finalConceptsToInsert.chunked(500).forEach { conceptDao.insertConcepts(it) }
                 finalContentsToInsert.chunked(500).forEach { conceptDao.insertContents(it) }
                 finalConceptCategoriesToInsert.distinct().chunked(500).forEach { conceptDao.insertConceptCategories(it) }
+                finalRelationsToInsert.distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                    .chunked(500)
+                    .forEach { relationDao.upsertRelations(it) }
 
-                // درج مراحل لایتنر و دشواری
+                // درج مراحل لایتنر، دشواری و مخزن کلمات مهم
                 finalLearningStatesToInsert.chunked(500).forEach { learningDao.insertLearningStates(it) }
                 finalDifficultyStatesToInsert.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
+                finalFocusToInsert.chunked(500).forEach { focusDao.upsertFocusConcepts(it) }
 
                 // درج تاریخچه و جلسات مرور (با Upsert ایمن بدون فعال کردن CASCADE)
                 finalSessionsToInsert.chunked(500).forEach { reviewSessionDao.upsertSessionsSafe(it) }

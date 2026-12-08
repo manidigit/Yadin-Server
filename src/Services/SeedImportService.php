@@ -12,6 +12,8 @@ final class SeedImportService
 {
     private const ALLOWED_ENTRY_TYPES = ['WORD', 'PHRASE', 'SENTENCE', 'IDIOM', 'COLLOCATION', 'STRUCTURE'];
     private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
+    private const ALLOWED_GRAMMAR_ROLES = ['VERB', 'NOUN', 'ADJECTIVE', 'ADVERB', 'EXPRESSION', 'OTHER'];
+    private const ALLOWED_RELATION_TYPES = ['USED_IN', 'INFLECTED_FORM', 'SYNONYM', 'ANTONYM', 'CONTRAST', 'EXAMPLE_OF', 'RELATED_TO', 'DERIVED_FROM', 'NEGATIVE_FORM'];
 
     public function __construct(private readonly PDO $pdo) {}
 
@@ -126,6 +128,7 @@ final class SeedImportService
         $conceptCategories = is_array($data['conceptCategories'] ?? null) ? $data['conceptCategories'] : [];
         $difficultyStates = is_array($data['difficultyStates'] ?? null) ? $data['difficultyStates'] : [];
         $obsoleteIds = is_array($data['obsoleteConceptIds'] ?? null) ? $data['obsoleteConceptIds'] : [];
+        $relations = is_array($data['relations'] ?? null) ? $data['relations'] : [];
 
         if ($concepts === [] || $contents === []) {
             throw new RuntimeException('Seed payload contains no concepts or contents.');
@@ -235,12 +238,14 @@ final class SeedImportService
             }
 
             $insConcept = $this->pdo->prepare(
-                'INSERT INTO concepts (public_id, owner_user_id, entry_type, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:public_id, NULL, :entry_type, :primary_category_id, :default_difficulty, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
+                'INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES (:public_id, NULL, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
             );
             $updConcept = $this->pdo->prepare(
                 'UPDATE concepts
                  SET entry_type = :entry_type,
+                     grammar_role = :grammar_role,
+                     is_negative = :is_negative,
                      primary_category_id = :primary_category_id,
                      default_difficulty = :default_difficulty,
                      status = :status,
@@ -275,6 +280,10 @@ final class SeedImportService
                     $entryType = 'WORD';
                 }
 
+                $rawRole = isset($c['grammarRole']) && is_string($c['grammarRole']) ? strtoupper(trim($c['grammarRole'])) : null;
+                $grammarRole = ($rawRole !== null && in_array($rawRole, self::ALLOWED_GRAMMAR_ROLES, true)) ? $rawRole : null;
+                $isNegative = !empty($c['isNegative']) ? 1 : 0;
+
                 $catPub = isset($c['categoryId']) && is_string($c['categoryId']) ? strtolower(trim($c['categoryId'])) : null;
                 $primaryCatId = ($catPub !== null && isset($catPublicToInternal[$catPub])) ? $catPublicToInternal[$catPub] : null;
                 $defaultDiff = $difficultyByConceptPub[$pubId] ?? 'EASY';
@@ -288,6 +297,8 @@ final class SeedImportService
                     $internalId = $conceptPublicToInternal[$pubId]['id'];
                     $updConcept->execute([
                         'entry_type' => $entryType,
+                        'grammar_role' => $grammarRole,
+                        'is_negative' => $isNegative,
                         'primary_category_id' => $primaryCatId,
                         'default_difficulty' => $defaultDiff,
                         'status' => $status,
@@ -301,6 +312,8 @@ final class SeedImportService
                     $insConcept->execute([
                         'public_id' => $pubId,
                         'entry_type' => $entryType,
+                        'grammar_role' => $grammarRole,
+                        'is_negative' => $isNegative,
                         'primary_category_id' => $primaryCatId,
                         'default_difficulty' => $defaultDiff,
                         'status' => $status,
@@ -392,6 +405,62 @@ final class SeedImportService
                 $seenLinks[$key] = true;
                 $insLink->execute(['concept_id' => $cid, 'category_id' => $catId]);
                 $linkCount++;
+            }
+
+            // 4b. Replace global SEED relations cleanly (preserving ADMIN & USER relations)
+            $relationsCount = 0;
+            if ($relations !== []) {
+                $this->pdo->exec("DELETE FROM concept_relations WHERE owner_user_id IS NULL AND source = 'SEED'");
+                $existingAdminEdges = [];
+                $adminEdgeStmt = $this->pdo->query("SELECT source_concept_id, target_concept_id, relation_type FROM concept_relations WHERE owner_user_id IS NULL AND source <> 'SEED'");
+                foreach ($adminEdgeStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
+                    $existingAdminEdges[$er['source_concept_id'] . ':' . $er['target_concept_id'] . ':' . $er['relation_type']] = true;
+                }
+                $insRel = $this->pdo->prepare(
+                    'INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, created_at, updated_at)
+                     VALUES (:pub, NULL, :sid, :spub, :tid, :tpub, :rtype, :bi, :conf, :src, :note, 1, :created_at, :updated_at)'
+                );
+                $seenRelKeys = [];
+                foreach ($relations as $rel) {
+                    if (!is_array($rel)) {
+                        continue;
+                    }
+                    $relPub = strtolower(trim((string) ($rel['id'] ?? '')));
+                    $srcPub = strtolower(trim((string) ($rel['sourceConceptId'] ?? '')));
+                    $tgtPub = strtolower(trim((string) ($rel['targetConceptId'] ?? '')));
+                    $rtype = strtoupper(trim((string) ($rel['relationType'] ?? '')));
+                    if (
+                        !Uuid::isValid($relPub) ||
+                        !isset($importedConceptPublicIds[$srcPub]) ||
+                        !isset($importedConceptPublicIds[$tgtPub]) ||
+                        $srcPub === $tgtPub ||
+                        !in_array($rtype, self::ALLOWED_RELATION_TYPES, true)
+                    ) {
+                        continue;
+                    }
+                    $sid = $importedConceptPublicIds[$srcPub];
+                    $tid = $importedConceptPublicIds[$tgtPub];
+                    $edgeKey = $sid . ':' . $tid . ':' . $rtype;
+                    if (isset($seenRelKeys[$edgeKey]) || isset($existingAdminEdges[$edgeKey])) {
+                        continue;
+                    }
+                    $seenRelKeys[$edgeKey] = true;
+                    $insRel->execute([
+                        'pub' => $relPub,
+                        'sid' => $sid,
+                        'spub' => $srcPub,
+                        'tid' => $tid,
+                        'tpub' => $tgtPub,
+                        'rtype' => $rtype,
+                        'bi' => !empty($rel['isBidirectional']) ? 1 : 0,
+                        'conf' => isset($rel['confidence']) ? max(0.0, min(1.0, (float) $rel['confidence'])) : 1.0,
+                        'src' => 'SEED',
+                        'note' => isset($rel['note']) && is_string($rel['note']) && $rel['note'] !== '' ? mb_substr($rel['note'], 0, 250, 'UTF-8') : null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    $relationsCount++;
+                }
             }
 
             // 5. Record obsolete concept IDs (idempotent)
@@ -488,6 +557,7 @@ final class SeedImportService
                 'conceptsImported' => $conceptCount,
                 'contentsImported' => $contentCount,
                 'conceptCategoriesImported' => $linkCount,
+                'relationsImported' => $relationsCount,
                 'obsoleteIdsRecorded' => $obsCount,
             ];
         } catch (\Throwable $e) {

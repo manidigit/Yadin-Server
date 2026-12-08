@@ -4,8 +4,10 @@ import androidx.room.TypeConverter
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.DuplicatePolicy
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.ImportItemStatus
 import com.manidigit.yadin.domain.model.QuizLevel
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState
@@ -119,4 +121,16 @@ class Converters {
     } catch (_: Exception) {
         ImportItemStatus.PENDING
     }
+
+    @TypeConverter
+    fun fromGrammarRole(value: GrammarRole?): String? = value?.name
+
+    @TypeConverter
+    fun toGrammarRole(value: String?): GrammarRole? = GrammarRole.fromString(value)
+
+    @TypeConverter
+    fun fromRelationType(value: RelationType?): String = value?.name ?: RelationType.RELATED_TO.name
+
+    @TypeConverter
+    fun toRelationType(value: String?): RelationType = RelationType.fromString(value) ?: RelationType.RELATED_TO
 }

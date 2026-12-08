@@ -213,6 +213,9 @@ interface ConceptDao {
         AND (:categoryId IS NULL OR c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
         AND (:stage IS NULL OR ls.stage = :stage)
         AND (:difficulty IS NULL OR COALESCE(ds.current, 'EASY') = :difficulty)
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
         ORDER BY c.updatedAt DESC
         LIMIT :limit OFFSET :offset
     """)
@@ -224,6 +227,10 @@ interface ConceptDao {
         direction: CardDirection,
         difficulty: String? = null,
         onlyInactive: Boolean = false,
+        onlyFocused: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0,
         limit: Int = 50,
         offset: Int = 0
     ): List<ConceptEntity>

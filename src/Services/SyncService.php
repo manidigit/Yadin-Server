@@ -39,6 +39,7 @@ final class SyncService
     private const ALLOWED_QUIZ_LEVELS = ['BEGINNER', 'NORMAL', 'PROFESSIONAL'];
     private const ALLOWED_SESSION_STATUSES = ['ACTIVE', 'COMPLETED', 'ABANDONED'];
     private const ALLOWED_ITEM_STATES = ['PENDING', 'ANSWERED', 'SKIPPED'];
+    private const ALLOWED_RELATION_TYPES = ['USED_IN', 'INFLECTED_FORM', 'SYNONYM', 'ANTONYM', 'CONTRAST', 'EXAMPLE_OF', 'RELATED_TO', 'DERIVED_FROM', 'NEGATIVE_FORM'];
     private const DEVICE_ONLY_SETTING_KEYS = ['seedImported', 'seedVersion', 'seedRevision'];
 
     public function __construct(
@@ -231,6 +232,8 @@ final class SyncService
                 $res = match ($entityType) {
                     'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
                     'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
+                    'focus_concept' => $this->applyFocusConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
@@ -1375,6 +1378,292 @@ final class SyncService
     }
 
     /**
+     * Syncs per-user Priority / Focus Pool membership for any accessible concept.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyFocusConcept(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? $entityId), 'conceptId');
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'focus_concept', $conceptPubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM user_focus_concepts WHERE user_id = :uid AND concept_id = :cid LIMIT 1'
+        );
+        $stmt->execute(['uid' => $userId, 'cid' => $conceptInternalId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
+        $isFocused = ($operation !== 'delete') && (!array_key_exists('isFocused', $payload) || !empty($payload['isFocused']));
+
+        if (!$isFocused) {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'focus_concept', $conceptPubId, 0);
+            }
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'focus_concept', $conceptPubId, $expectedVer, $this->formatFocusConcept($existing));
+            }
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existingClientUpdatedAt > 0 && $clientUpdatedAt > 0 && $clientUpdatedAt < $existingClientUpdatedAt) {
+                return $this->conflict($idx, $opId, 'focus_concept', $conceptPubId, $expectedVer, $this->formatFocusConcept($existing));
+            }
+            $newVersion = $expectedVer + 1;
+            $this->pdo->prepare(
+                'UPDATE user_focus_concepts SET deleted_at = :now, version = :ver, client_updated_at = :cuat, updated_at = :now2
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'now' => $now,
+                'ver' => $newVersion,
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
+                'now2' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+            $this->appendChangeLog($userId, 'focus_concept', $conceptPubId, 'delete', [
+                'id' => (string) $existing['public_id'],
+                'conceptId' => $conceptPubId,
+                'isFocused' => false,
+                'deleted' => true,
+                'clientUpdatedAt' => max($clientUpdatedAt, $existingClientUpdatedAt),
+                'version' => $newVersion,
+            ], $newVersion, $now);
+            return $this->applied($idx, $opId, 'focus_concept', $conceptPubId, $newVersion);
+        }
+
+        $priority = isset($payload['priority']) ? min(5, max(1, (int) $payload['priority'])) : 1;
+        $note = isset($payload['note']) && is_string($payload['note']) && trim($payload['note']) !== ''
+            ? mb_substr(trim($payload['note']), 0, 250, 'UTF-8')
+            : null;
+        $pubId = isset($payload['id']) && is_string($payload['id']) && Uuid::isValid(trim($payload['id']))
+            ? strtolower(trim($payload['id']))
+            : $conceptPubId;
+
+        if ($existing !== false) {
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'focus_concept', $conceptPubId, $expectedVer, $this->formatFocusConcept($existing));
+            }
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existingClientUpdatedAt > 0 && $clientUpdatedAt > 0 && $clientUpdatedAt < $existingClientUpdatedAt) {
+                return $this->conflict($idx, $opId, 'focus_concept', $conceptPubId, $expectedVer, $this->formatFocusConcept($existing));
+            }
+            $newVersion = $expectedVer + 1;
+            $effectivePubId = (string) $existing['public_id'];
+            $this->pdo->prepare(
+                'UPDATE user_focus_concepts
+                 SET priority = :prio, note = :note, version = :ver, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'prio' => $priority,
+                'note' => $note,
+                'ver' => $newVersion,
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $newVersion = 1;
+            $effectivePubId = $pubId;
+            $this->pdo->prepare(
+                'INSERT INTO user_focus_concepts
+                    (public_id, user_id, concept_id, concept_public_id, priority, note, version, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :prio, :note, 1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $effectivePubId,
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'prio' => $priority,
+                'note' => $note,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $effectivePubId,
+            'conceptId' => $conceptPubId,
+            'isFocused' => true,
+            'priority' => $priority,
+            'note' => $note,
+            'version' => $newVersion,
+            'clientUpdatedAt' => $clientUpdatedAt,
+        ];
+        $this->appendChangeLog($userId, 'focus_concept', $conceptPubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'focus_concept', $conceptPubId, $newVersion);
+    }
+
+    /**
+     * Syncs per-user directed or symmetric personal concept relations.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyPersonalRelation(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        $pubId = Validator::requiredUuid($entityId, 'entityId');
+
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM concept_relations WHERE public_id = :pub LIMIT 1'
+        );
+        $stmt->execute(['pub' => $pubId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing !== false && ($existing['owner_user_id'] === null || (int) $existing['owner_user_id'] !== $userId)) {
+            return $this->rejected($idx, $opId, 'personal_relation', $pubId, 'FORBIDDEN_ENTITY', 'Relation is not owned by this user.');
+        }
+
+        $clientUpdatedAt = isset($payload['clientUpdatedAt']) ? max(0, (int) $payload['clientUpdatedAt']) : 0;
+
+        if ($operation === 'delete') {
+            if ($existing === false) {
+                return $this->applied($idx, $opId, 'personal_relation', $pubId, 0);
+            }
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'personal_relation', $pubId, $expectedVer, $this->formatPersonalRelation($existing));
+            }
+            $newVersion = $expectedVer + 1;
+            $this->pdo->prepare(
+                'UPDATE concept_relations SET deleted_at = :now, version = :ver, client_updated_at = :cuat, updated_at = :now2
+                 WHERE id = :id AND owner_user_id = :uid'
+            )->execute([
+                'now' => $now,
+                'ver' => $newVersion,
+                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'now2' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+            $this->appendChangeLog($userId, 'personal_relation', $pubId, 'delete', [
+                'id' => $pubId,
+                'sourceConceptId' => (string) $existing['source_concept_public_id'],
+                'targetConceptId' => (string) $existing['target_concept_public_id'],
+                'relationType' => (string) $existing['relation_type'],
+                'deleted' => true,
+            ], $newVersion, $now);
+            return $this->applied($idx, $opId, 'personal_relation', $pubId, $newVersion);
+        }
+
+        $srcPubId = Validator::requiredUuid((string) ($payload['sourceConceptId'] ?? ''), 'payload.sourceConceptId');
+        $tgtPubId = Validator::requiredUuid((string) ($payload['targetConceptId'] ?? ''), 'payload.targetConceptId');
+        if ($srcPubId === $tgtPubId) {
+            return $this->rejected($idx, $opId, 'personal_relation', $pubId, 'VALIDATION_ERROR', 'Self-referential relation is not allowed.');
+        }
+        $relationType = Validator::requiredEnum($payload, 'relationType', self::ALLOWED_RELATION_TYPES);
+        $isBidirectional = !empty($payload['isBidirectional']) ? 1 : 0;
+        $confidence = isset($payload['confidence']) ? max(0.0, min(1.0, (float) $payload['confidence'])) : 1.0;
+        $note = isset($payload['note']) && is_string($payload['note']) && trim($payload['note']) !== ''
+            ? mb_substr(trim($payload['note']), 0, 250, 'UTF-8')
+            : null;
+
+        $srcInternalId = $this->resolveAccessibleConceptId($userId, $srcPubId);
+        $tgtInternalId = $this->resolveAccessibleConceptId($userId, $tgtPubId);
+        if ($srcInternalId === null || $tgtInternalId === null) {
+            return $this->rejected($idx, $opId, 'personal_relation', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
+        }
+
+        if ($existing === false) {
+            $edgeStmt = $this->pdo->prepare(
+                'SELECT * FROM concept_relations
+                 WHERE owner_user_id = :uid AND source_concept_id = :sid AND target_concept_id = :tid AND relation_type = :rtype
+                 LIMIT 1'
+            );
+            $edgeStmt->execute(['uid' => $userId, 'sid' => $srcInternalId, 'tid' => $tgtInternalId, 'rtype' => $relationType]);
+            $existing = $edgeStmt->fetch(PDO::FETCH_ASSOC);
+        }
+
+        if ($existing !== false) {
+            $expectedVer = (int) $existing['version'];
+            if ($baseVersion !== null && $expectedVer !== $baseVersion) {
+                return $this->conflict($idx, $opId, 'personal_relation', (string) $existing['public_id'], $expectedVer, $this->formatPersonalRelation($existing));
+            }
+            $newVersion = $expectedVer + 1;
+            $effectivePubId = (string) $existing['public_id'];
+            $this->pdo->prepare(
+                'UPDATE concept_relations
+                 SET is_bidirectional = :bi, confidence = :conf, note = :note, version = :ver, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND owner_user_id = :uid'
+            )->execute([
+                'bi' => $isBidirectional,
+                'conf' => $confidence,
+                'note' => $note,
+                'ver' => $newVersion,
+                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $newVersion = 1;
+            $effectivePubId = $pubId;
+            $this->pdo->prepare(
+                'INSERT INTO concept_relations
+                    (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
+                     relation_type, is_bidirectional, confidence, source, note, version, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :sid, :spub, :tid, :tpub, :rtype, :bi, :conf, :src, :note, 1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $effectivePubId,
+                'uid' => $userId,
+                'sid' => $srcInternalId,
+                'spub' => $srcPubId,
+                'tid' => $tgtInternalId,
+                'tpub' => $tgtPubId,
+                'rtype' => $relationType,
+                'bi' => $isBidirectional,
+                'conf' => $confidence,
+                'src' => 'USER',
+                'note' => $note,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $effectivePubId,
+            'sourceConceptId' => $srcPubId,
+            'targetConceptId' => $tgtPubId,
+            'relationType' => $relationType,
+            'isBidirectional' => $isBidirectional === 1,
+            'confidence' => $confidence,
+            'source' => 'USER',
+            'note' => $note,
+            'version' => $newVersion,
+            'clientUpdatedAt' => $clientUpdatedAt,
+        ];
+        $this->appendChangeLog($userId, 'personal_relation', $effectivePubId, 'upsert', $record, $newVersion, $now);
+
+        return $this->applied($idx, $opId, 'personal_relation', $effectivePubId, $newVersion);
+    }
+
+    /**
      * Resolves a concept UUID only if it is global (owner_user_id IS NULL) or owned by $userId.
      */
     private function resolveAccessibleConceptId(int $userId, string $conceptPubId): ?int
@@ -1567,6 +1856,43 @@ final class SyncService
             'currentPosition' => (int) $row['current_position'],
             'totalItems' => (int) $row['total_items'],
             'version' => (int) $row['version'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function formatFocusConcept(array $row): array
+    {
+        return [
+            'id' => (string) $row['public_id'],
+            'conceptId' => (string) $row['concept_public_id'],
+            'isFocused' => $row['deleted_at'] === null,
+            'priority' => (int) $row['priority'],
+            'note' => $row['note'] !== null ? (string) $row['note'] : null,
+            'version' => (int) $row['version'],
+            'clientUpdatedAt' => (int) $row['client_updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function formatPersonalRelation(array $row): array
+    {
+        return [
+            'id' => (string) $row['public_id'],
+            'sourceConceptId' => (string) $row['source_concept_public_id'],
+            'targetConceptId' => (string) $row['target_concept_public_id'],
+            'relationType' => (string) $row['relation_type'],
+            'isBidirectional' => ((int) $row['is_bidirectional']) === 1,
+            'confidence' => (float) $row['confidence'],
+            'source' => (string) $row['source'],
+            'note' => $row['note'] !== null ? (string) $row['note'] : null,
+            'version' => (int) $row['version'],
+            'clientUpdatedAt' => (int) $row['client_updated_at'],
         ];
     }
 }

@@ -43,6 +43,13 @@ final class VocabularyController
         return Response::json($this->queryService->getSnapshot($cursor, $limit));
     }
 
+    public function relations(Request $request): Response
+    {
+        $cursor = Validator::paginationCursor($request->query);
+        $limit = Validator::paginationLimit($request->query, 500, 1000);
+        return Response::json($this->queryService->getGlobalRelations($cursor, $limit));
+    }
+
     public function changes(Request $request): Response
     {
         $sinceRaw = $request->query['sinceRevision'] ?? $request->query['since_revision'] ?? '0';

@@ -85,12 +85,14 @@ interface SyncDao {
             WHEN 'personal_category' THEN 0
             WHEN 'personal_concept' THEN 1
             WHEN 'user_setting' THEN 2
-            WHEN 'review_session' THEN 3
-            WHEN 'review_session_item' THEN 4
-            WHEN 'review_history' THEN 5
-            WHEN 'learning_state' THEN 6
-            WHEN 'difficulty_state' THEN 7
-            WHEN 'achievement' THEN 8
+            WHEN 'focus_concept' THEN 3
+            WHEN 'personal_relation' THEN 4
+            WHEN 'review_session' THEN 5
+            WHEN 'review_session_item' THEN 6
+            WHEN 'review_history' THEN 7
+            WHEN 'learning_state' THEN 8
+            WHEN 'difficulty_state' THEN 9
+            WHEN 'achievement' THEN 10
             ELSE 99
         END ASC, id ASC
         LIMIT :limit

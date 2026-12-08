@@ -7,8 +7,10 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
+import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
@@ -17,13 +19,17 @@ import com.manidigit.yadin.domain.model.Content
 import com.manidigit.yadin.domain.model.DifficultyState
 import com.manidigit.yadin.domain.model.DuplicatePolicy
 import com.manidigit.yadin.domain.model.EntryType
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.LanguageConstants
 import com.manidigit.yadin.domain.model.LearningState
 import com.manidigit.yadin.domain.model.ParsedEntry
+import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.StatisticsSummary
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
+import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.WordDetail
+import com.manidigit.yadin.domain.model.isTypicallyBidirectional
 import com.manidigit.yadin.domain.model.toPersianLabel
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.time.ClockAndDayMath
@@ -46,6 +52,9 @@ class VocabularyRepository(
     private val reviewSessionDao: ReviewSessionDao,
     private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
+
+    private val focusConceptDao by lazy { database.focusConceptDao() }
+    private val conceptRelationDao by lazy { database.conceptRelationDao() }
 
     fun getDueCountFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Int> {
         val today = ClockAndDayMath.todayDayString()
@@ -111,6 +120,221 @@ class VocabularyRepository(
 
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>> {
         return conceptDao.getAllActiveConceptsFlow()
+    }
+
+    // --- Focus / Priority Pool ("مخزن واژگان مهم") ---
+
+    fun getFocusedConceptIdsFlow(): Flow<List<String>> = focusConceptDao.getFocusedConceptIdsFlow()
+
+    fun getFocusedCountFlow(): Flow<Int> = focusConceptDao.getFocusedCountFlow()
+
+    suspend fun getFocusedCount(): Int = focusConceptDao.getFocusedCount()
+
+    fun observeIsFocusedFlow(conceptId: String): Flow<Boolean> =
+        focusConceptDao.observeFocusConceptFlow(conceptId).map { it?.isFocused == true }
+
+    suspend fun toggleFocusConcept(
+        conceptId: String,
+        explicitFocused: Boolean? = null,
+        priority: Int? = null,
+        note: String? = null
+    ): Boolean = database.withTransaction {
+        val now = System.currentTimeMillis()
+        val existing = focusConceptDao.getFocusConcept(conceptId)
+        val newFocused = explicitFocused ?: !(existing?.isFocused == true)
+        val entity = FocusConceptEntity(
+            conceptId = conceptId,
+            isFocused = newFocused,
+            priority = (priority ?: existing?.priority ?: 1).coerceIn(1, 3),
+            note = note ?: existing?.note,
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+        focusConceptDao.upsertFocusConcept(entity)
+        syncOutboxRecorder?.recordFocusConcept(entity)
+        newFocused
+    }
+
+    suspend fun updateFocusMetadata(conceptId: String, priority: Int, note: String?) = database.withTransaction {
+        val now = System.currentTimeMillis()
+        val existing = focusConceptDao.getFocusConcept(conceptId)
+        val entity = FocusConceptEntity(
+            conceptId = conceptId,
+            isFocused = existing?.isFocused ?: true,
+            priority = priority.coerceIn(1, 3),
+            note = note?.trim()?.ifEmpty { null },
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+        focusConceptDao.upsertFocusConcept(entity)
+        syncOutboxRecorder?.recordFocusConcept(entity)
+    }
+
+    // --- Concept Relations ("روابط واژگانی") ---
+
+    private suspend fun hydrateRelationsForConcepts(
+        conceptIds: List<String>,
+        rawRelations: List<ConceptRelationEntity>
+    ): Map<String, List<VocabularyRelationEntry>> {
+        if (conceptIds.isEmpty() || rawRelations.isEmpty()) return emptyMap()
+        val relatedConceptIds = rawRelations
+            .flatMap { listOf(it.sourceConceptId, it.targetConceptId) }
+            .distinct()
+
+        val conceptsMap = relatedConceptIds.chunked(300)
+            .flatMap { conceptDao.getConceptsByIds(it) }
+            .associateBy { it.id }
+
+        val contentsMap = relatedConceptIds.chunked(300)
+            .flatMap { conceptDao.getContentsForConcepts(it) }
+            .groupBy { it.conceptId }
+
+        val targetSet = conceptIds.toHashSet()
+        val result = HashMap<String, MutableList<VocabularyRelationEntry>>(conceptIds.size)
+
+        for (rel in rawRelations) {
+            if (rel.sourceConceptId == rel.targetConceptId) continue
+            val endpoints = buildList {
+                if (rel.sourceConceptId in targetSet) add(rel.sourceConceptId to false)
+                if (rel.targetConceptId in targetSet) add(rel.targetConceptId to true)
+            }
+            for ((ownerId, isIncoming) in endpoints) {
+                val otherId = if (isIncoming) rel.sourceConceptId else rel.targetConceptId
+                val otherConcept = conceptsMap[otherId] ?: continue
+                if (!otherConcept.active) continue
+                val otherContents = contentsMap[otherId].orEmpty()
+                val otherSourceText = otherContents
+                    .firstOrNull { it.languageCode != LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text
+                    ?: otherContents.firstOrNull()?.text
+                    ?: continue
+                if (otherSourceText.isBlank()) continue
+                val otherTransPreview = otherContents
+                    .filter { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }
+                    .map { it.text.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .take(2)
+                    .joinToString("، ")
+                    .ifBlank { null }
+
+                result.getOrPut(ownerId) { mutableListOf() }.add(
+                    VocabularyRelationEntry(
+                        relatedSourceText = otherSourceText,
+                        relationType = rel.relationType,
+                        confidence = rel.confidence,
+                        id = rel.id,
+                        sourceConceptId = rel.sourceConceptId,
+                        targetConceptId = rel.targetConceptId,
+                        relatedTranslationPreview = otherTransPreview,
+                        isIncoming = isIncoming,
+                        isBidirectional = rel.isBidirectional,
+                        source = rel.source,
+                        note = rel.note,
+                        targetGrammarRole = otherConcept.grammarRole,
+                        targetIsNegative = otherConcept.isNegative
+                    )
+                )
+            }
+        }
+
+        return result.mapValues { (_, list) ->
+            list.distinctBy { Triple(it.id, it.isIncoming, it.relationType) }
+                .sortedWith(
+                    compareBy<VocabularyRelationEntry> { it.isIncoming }
+                        .thenByDescending { it.confidence }
+                        .thenBy { it.relatedSourceText }
+                )
+        }
+    }
+
+    suspend fun getRelationsForConcept(conceptId: String): List<VocabularyRelationEntry> {
+        val raw = conceptRelationDao.getRelationsInvolvingConcept(conceptId)
+        if (raw.isEmpty()) return emptyList()
+        return hydrateRelationsForConcepts(listOf(conceptId), raw)[conceptId].orEmpty()
+    }
+
+    fun getRelationsForConceptFlow(conceptId: String): Flow<List<VocabularyRelationEntry>> {
+        return conceptRelationDao.getRelationsInvolvingConceptFlow(conceptId).map { raw ->
+            if (raw.isEmpty()) emptyList()
+            else hydrateRelationsForConcepts(listOf(conceptId), raw)[conceptId].orEmpty()
+        }
+    }
+
+    suspend fun searchRelationCandidates(
+        query: String,
+        excludeConceptId: String,
+        limit: Int = 20
+    ): List<WordDetail> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val searchKey = TextUtilities.searchKey(trimmed)
+        val entities = conceptDao.searchConcepts(query = trimmed, searchKey = searchKey, limit = limit + 5)
+            .filter { it.id != excludeConceptId }
+            .take(limit)
+        return batchLoadWordDetails(entities)
+    }
+
+    suspend fun addUserRelation(
+        sourceConceptId: String,
+        targetConceptId: String,
+        relationType: RelationType,
+        isBidirectional: Boolean = relationType.isTypicallyBidirectional(),
+        note: String? = null
+    ): Result<String> {
+        val isEn = java.util.Locale.getDefault().language == "en"
+        if (sourceConceptId == targetConceptId) {
+            return Result.failure(
+                IllegalArgumentException(
+                    if (isEn) "A word cannot be linked to itself." else "یک واژه نمی‌تواند به خودش متصل شود."
+                )
+            )
+        }
+        return database.withTransaction {
+            val sourceExists = conceptDao.getConceptById(sourceConceptId)?.active == true
+            val targetExists = conceptDao.getConceptById(targetConceptId)?.active == true
+            if (!sourceExists || !targetExists) {
+                return@withTransaction Result.failure(
+                    IllegalArgumentException(
+                        if (isEn) "Selected word not found." else "واژه انتخاب‌شده یافت نشد."
+                    )
+                )
+            }
+            val now = System.currentTimeMillis()
+            val existing = conceptRelationDao.getRelationsInvolvingConcept(sourceConceptId)
+                .firstOrNull {
+                    it.sourceConceptId == sourceConceptId &&
+                        it.targetConceptId == targetConceptId &&
+                        it.relationType == relationType
+                }
+            val relationId = existing?.id ?: UUID.randomUUID().toString()
+            val entity = ConceptRelationEntity(
+                id = relationId,
+                sourceConceptId = sourceConceptId,
+                targetConceptId = targetConceptId,
+                relationType = relationType,
+                isBidirectional = isBidirectional,
+                confidence = 1.0,
+                source = "USER",
+                note = note?.trim()?.ifEmpty { null },
+                createdAt = existing?.createdAt ?: now,
+                updatedAt = now
+            )
+            conceptRelationDao.upsertRelation(entity)
+            syncOutboxRecorder?.recordPersonalRelationUpsert(entity)
+            Result.success(relationId)
+        }
+    }
+
+    suspend fun deleteRelation(relationId: String): Result<Unit> {
+        return database.withTransaction {
+            val existing = conceptRelationDao.getRelationById(relationId)
+                ?: return@withTransaction Result.success(Unit)
+            conceptRelationDao.deleteRelationById(relationId)
+            if (existing.source == "USER") {
+                syncOutboxRecorder?.recordPersonalRelationDelete(relationId)
+            }
+            Result.success(Unit)
+        }
     }
 
     suspend fun getWordDetail(conceptId: String): WordDetail? {
@@ -197,8 +421,13 @@ class VocabularyRepository(
             categoryId = conceptEntity.categoryId,
             active = conceptEntity.active,
             createdAt = conceptEntity.createdAt,
-            updatedAt = conceptEntity.updatedAt
+            updatedAt = conceptEntity.updatedAt,
+            grammarRole = conceptEntity.grammarRole,
+            isNegative = conceptEntity.isNegative
         )
+
+        val focusEntity = focusConceptDao.getFocusConcept(conceptId)
+        val relations = getRelationsForConcept(conceptId)
 
         return WordDetail(
             concept = domainConcept,
@@ -226,7 +455,11 @@ class VocabularyRepository(
             normalLearning = normalLearning,
             reverseLearning = reverseLearning,
             normalDifficulty = normalDiff,
-            reverseDifficulty = reverseDiff
+            reverseDifficulty = reverseDiff,
+            relations = relations,
+            isFocused = focusEntity?.isFocused == true,
+            focusPriority = focusEntity?.priority ?: 1,
+            focusNote = focusEntity?.note
         )
     }
 
@@ -237,11 +470,15 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         difficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty? = null,
         onlyInactive: Boolean = false,
+        onlyFocused: Boolean = false,
+        grammarRoles: Set<GrammarRole> = emptySet(),
+        onlyNegatives: Boolean = false,
         limit: Int = 50,
         offset: Int = 0
     ): Pair<List<WordDetail>, Boolean> {
         val trimmed = query.trim()
         val searchQuery = if (trimmed.isEmpty()) "" else TextUtilities.searchKey(trimmed)
+        val hasRoleFilter = grammarRoles.isNotEmpty()
         val entities = conceptDao.searchConceptsFiltered(
             query = trimmed,
             searchKey = searchQuery,
@@ -250,6 +487,10 @@ class VocabularyRepository(
             direction = direction,
             difficulty = difficulty?.name,
             onlyInactive = onlyInactive,
+            onlyFocused = if (onlyFocused) 1 else 0,
+            hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+            grammarRoles = if (hasRoleFilter) grammarRoles.map { it.name } else listOf(""),
+            onlyNegatives = if (onlyNegatives) 1 else 0,
             limit = limit,
             offset = offset
         )
@@ -268,6 +509,7 @@ class VocabularyRepository(
         val learningStatesMap = learningDao.getLearningStatesForConcepts(conceptIds).groupBy { it.conceptId }
         val difficultyStatesMap = learningDao.getAllDifficultyStatesForConcepts(conceptIds).groupBy { it.conceptId }
         val categoriesJoinMap = conceptDao.getCategoriesForConcepts(conceptIds).groupBy { it.conceptId }
+        val focusedIdsSet = focusConceptDao.getFocusedConceptIds().toHashSet()
 
         return entities.mapNotNull { conceptEntity ->
             val contents = contentsMap[conceptEntity.id] ?: emptyList()
@@ -350,7 +592,9 @@ class VocabularyRepository(
                 categoryId = conceptEntity.categoryId,
                 active = conceptEntity.active,
                 createdAt = conceptEntity.createdAt,
-                updatedAt = conceptEntity.updatedAt
+                updatedAt = conceptEntity.updatedAt,
+                grammarRole = conceptEntity.grammarRole,
+                isNegative = conceptEntity.isNegative
             )
 
             WordDetail(
@@ -379,7 +623,8 @@ class VocabularyRepository(
                 normalLearning = normalLearning,
                 reverseLearning = reverseLearning,
                 normalDifficulty = normalDiff,
-                reverseDifficulty = reverseDiff
+                reverseDifficulty = reverseDiff,
+                isFocused = conceptEntity.id in focusedIdsSet
             )
         }
     }
@@ -391,6 +636,9 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         difficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty? = null,
         onlyInactive: Boolean = false,
+        onlyFocused: Boolean = false,
+        grammarRoles: Set<GrammarRole> = emptySet(),
+        onlyNegatives: Boolean = false,
         limit: Int = 50,
         offset: Int = 0
     ): List<WordDetail> {
@@ -401,6 +649,9 @@ class VocabularyRepository(
             direction = direction,
             difficulty = difficulty,
             onlyInactive = onlyInactive,
+            onlyFocused = onlyFocused,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
             limit = limit,
             offset = offset
         ).first
@@ -435,14 +686,18 @@ class VocabularyRepository(
         val inactives = conceptDao.getInactiveConcepts()
         if (inactives.isEmpty()) return@withTransaction 0
         val ids = inactives.map { it.id }
-        conceptDao.deleteContentsForConcepts(ids)
-        conceptDao.deleteConceptCategoriesForConcepts(ids)
-        learningDao.deleteLearningStatesForConcepts(ids)
-        learningDao.deleteDifficultyStatesForConcepts(ids)
-        reviewSessionDao.deleteSessionItemsForConcepts(ids)
-        reviewSessionDao.deleteHistoryForConcepts(ids)
+        ids.chunked(300).forEach { chunk ->
+            conceptRelationDao.deleteRelationsForConcepts(chunk)
+            focusConceptDao.deleteFocusConceptsForConcepts(chunk)
+            conceptDao.deleteContentsForConcepts(chunk)
+            conceptDao.deleteConceptCategoriesForConcepts(chunk)
+            learningDao.deleteLearningStatesForConcepts(chunk)
+            learningDao.deleteDifficultyStatesForConcepts(chunk)
+            reviewSessionDao.deleteSessionItemsForConcepts(chunk)
+            reviewSessionDao.deleteHistoryForConcepts(chunk)
+            conceptDao.deleteConceptsPermanently(chunk)
+        }
         reviewSessionDao.deleteEmptySessions()
-        conceptDao.deleteConceptsPermanently(ids)
         inactives.size
     }
 
@@ -470,7 +725,9 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         entryType: EntryType = EntryType.WORD,
         categoryIds: List<String> = emptyList(),
-        initialDifficulty: VocabularyDifficulty = VocabularyDifficulty.EASY
+        initialDifficulty: VocabularyDifficulty = VocabularyDifficulty.EASY,
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false
     ): Result<String> {
         val isEn = java.util.Locale.getDefault().language == "en"
         val cleanSource = sourceText.trim()
@@ -539,7 +796,10 @@ class VocabularyRepository(
                         note = note,
                         direction = CardDirection.NORMAL,
                         entryType = entryType,
-                        categoryIds = categoryIds
+                        categoryIds = categoryIds,
+                        updateGrammarMeta = true,
+                        grammarRole = grammarRole,
+                        isNegative = isNegative
                     )
                     return@withTransaction if (updateRes.isSuccess) {
                         updateConceptDifficulty(existingConcept.id, initialDifficulty)
@@ -558,7 +818,9 @@ class VocabularyRepository(
                 categoryId = effectivePrimaryCategory,
                 active = true,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                grammarRole = grammarRole,
+                isNegative = isNegative
             )
 
             val contents = mutableListOf<ContentEntity>()
@@ -661,7 +923,10 @@ class VocabularyRepository(
         note: String?,
         direction: CardDirection = CardDirection.NORMAL,
         entryType: EntryType? = null,
-        categoryIds: List<String> = emptyList()
+        categoryIds: List<String> = emptyList(),
+        updateGrammarMeta: Boolean = false,
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false
     ): Result<Unit> {
         return database.withTransaction {
             val existing = conceptDao.getConceptById(conceptId)
@@ -672,14 +937,15 @@ class VocabularyRepository(
                 )
             val now = System.currentTimeMillis()
             val effectivePrimaryCategory = categoryIds.firstOrNull() ?: categoryId
-            conceptDao.updateConcept(
-                existing.copy(
-                    categoryId = effectivePrimaryCategory,
-                    entryType = entryType ?: existing.entryType,
-                    active = true,
-                    updatedAt = now
-                )
+            val updatedConceptEntity = existing.copy(
+                categoryId = effectivePrimaryCategory,
+                entryType = entryType ?: existing.entryType,
+                active = true,
+                updatedAt = now,
+                grammarRole = if (updateGrammarMeta) grammarRole else existing.grammarRole,
+                isNegative = if (updateGrammarMeta) isNegative else existing.isNegative
             )
+            conceptDao.updateConcept(updatedConceptEntity)
 
             // ISS-21 & ISS-10: Synchronize concept_categories join table
             conceptDao.deleteConceptCategories(conceptId)
@@ -766,7 +1032,9 @@ class VocabularyRepository(
                 categoryId = effectivePrimaryCategory,
                 entryType = entryType ?: existing.entryType,
                 active = true,
-                updatedAt = now
+                updatedAt = now,
+                grammarRole = if (updateGrammarMeta) grammarRole else existing.grammarRole,
+                isNegative = if (updateGrammarMeta) isNegative else existing.isNegative
             )
             syncOutboxRecorder?.recordPersonalConceptUpsert(
                 concept = updatedConcept,

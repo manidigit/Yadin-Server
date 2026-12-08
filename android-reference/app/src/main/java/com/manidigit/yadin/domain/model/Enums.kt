@@ -188,6 +188,49 @@ enum class VariantType {
     ALTERNATIVE
 }
 
+enum class GrammarRole {
+    VERB,
+    NOUN,
+    ADJECTIVE,
+    ADVERB,
+    EXPRESSION,
+    OTHER;
+
+    companion object {
+        fun fromString(value: String?): GrammarRole? = when (value?.trim()?.uppercase()) {
+            "VERB" -> VERB
+            "NOUN" -> NOUN
+            "ADJECTIVE", "ADJ" -> ADJECTIVE
+            "ADVERB", "ADV" -> ADVERB
+            "EXPRESSION", "PHRASE", "IDIOM" -> EXPRESSION
+            "OTHER" -> OTHER
+            else -> null
+        }
+    }
+}
+
+@StringRes
+fun GrammarRole.toStringRes(): Int = when (this) {
+    GrammarRole.VERB -> R.string.grammar_role_verb
+    GrammarRole.NOUN -> R.string.grammar_role_noun
+    GrammarRole.ADJECTIVE -> R.string.grammar_role_adjective
+    GrammarRole.ADVERB -> R.string.grammar_role_adverb
+    GrammarRole.EXPRESSION -> R.string.grammar_role_expression
+    GrammarRole.OTHER -> R.string.grammar_role_other
+}
+
+fun GrammarRole.toLocalizedLabel(): String {
+    val isEn = java.util.Locale.getDefault().language == "en"
+    return when (this) {
+        GrammarRole.VERB -> if (isEn) "Verb" else "فعل"
+        GrammarRole.NOUN -> if (isEn) "Noun" else "اسم"
+        GrammarRole.ADJECTIVE -> if (isEn) "Adjective" else "صفت"
+        GrammarRole.ADVERB -> if (isEn) "Adverb" else "قید"
+        GrammarRole.EXPRESSION -> if (isEn) "Expression" else "عبارت/اصطلاح"
+        GrammarRole.OTHER -> if (isEn) "Other" else "سایر"
+    }
+}
+
 enum class RelationType {
     USED_IN,
     INFLECTED_FORM,
@@ -196,7 +239,35 @@ enum class RelationType {
     CONTRAST,
     EXAMPLE_OF,
     RELATED_TO,
-    DERIVED_FROM
+    DERIVED_FROM,
+    NEGATIVE_FORM;
+
+    companion object {
+        fun fromString(value: String?): RelationType? = when (value?.trim()?.uppercase()) {
+            "USED_IN" -> USED_IN
+            "INFLECTED_FORM" -> INFLECTED_FORM
+            "SYNONYM" -> SYNONYM
+            "ANTONYM" -> ANTONYM
+            "CONTRAST" -> CONTRAST
+            "EXAMPLE_OF" -> EXAMPLE_OF
+            "RELATED_TO" -> RELATED_TO
+            "DERIVED_FROM" -> DERIVED_FROM
+            "NEGATIVE_FORM" -> NEGATIVE_FORM
+            else -> null
+        }
+    }
+}
+
+fun RelationType.isTypicallyBidirectional(): Boolean = when (this) {
+    RelationType.SYNONYM,
+    RelationType.ANTONYM,
+    RelationType.CONTRAST,
+    RelationType.RELATED_TO -> true
+    RelationType.USED_IN,
+    RelationType.INFLECTED_FORM,
+    RelationType.EXAMPLE_OF,
+    RelationType.DERIVED_FROM,
+    RelationType.NEGATIVE_FORM -> false
 }
 
 @StringRes
@@ -209,6 +280,7 @@ fun RelationType.toStringRes(): Int = when (this) {
     RelationType.EXAMPLE_OF -> R.string.relation_example_of
     RelationType.RELATED_TO -> R.string.relation_related_to
     RelationType.DERIVED_FROM -> R.string.relation_derived_from
+    RelationType.NEGATIVE_FORM -> R.string.relation_negative_form
 }
 
 fun RelationType.toPersianLabel(): String {
@@ -222,6 +294,7 @@ fun RelationType.toPersianLabel(): String {
         RelationType.EXAMPLE_OF -> if (isEn) "Example of" else "نمونه‌ای از"
         RelationType.RELATED_TO -> if (isEn) "Related to" else "مرتبط با"
         RelationType.DERIVED_FROM -> if (isEn) "Derived from" else "مشتق از"
+        RelationType.NEGATIVE_FORM -> if (isEn) "Negative form" else "شکل منفی"
     }
 }
 

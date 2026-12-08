@@ -568,6 +568,18 @@ class ReviewViewModel(
     }
 
     /**
+     * همگام‌سازی فوری وضعیت عضویت در مخزن مهم‌ها روی کارت‌های نشست فعال.
+     */
+    fun updateCardFocusState(conceptId: String, isFocused: Boolean) {
+        _sessionCards.value = _sessionCards.value.map { card ->
+            if (card.conceptId == conceptId) card.copy(isFocused = isFocused) else card
+        }
+        _quizQuestions.value = _quizQuestions.value.map { q ->
+            if (q.conceptId == conceptId) q.copy(isFocused = isFocused) else q
+        }
+    }
+
+    /**
      * پاکسازی پیام خطا پس از نمایش توسط اسنک‌بار یا دیالوگ.
      */
     fun clearErrorMessage() {

@@ -51,11 +51,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.manidigit.yadin.R
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.QuizQuestion
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.DifficultyBadge
+import com.manidigit.yadin.ui.components.FocusStarButton
+import com.manidigit.yadin.ui.components.GrammarRoleBadge
+import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.YadinCard
@@ -74,6 +78,7 @@ fun QuizScreen(
     ttsAutoPlay: Boolean = false,
     quizAutoAdvanceSeconds: Int = 0,
     onSelectOption: (Int) -> Unit,
+    onToggleFocus: (String) -> Unit = {},
     onPreviousQuestion: () -> Unit = {},
     onNextQuestion: () -> Unit,
     onGoToQuestion: (Int) -> Unit = {},
@@ -256,27 +261,40 @@ fun QuizScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (showCategory && q.categoryName != null) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.surfaceVariant)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = q.categoryName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.onSurfaceVariant
-                                )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (showCategory && q.categoryName != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colors.surfaceVariant)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = q.categoryName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
                             }
-                        } else {
-                            Spacer(modifier = Modifier.size(1.dp))
+                            q.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
+                            if (q.isNegative) {
+                                NegativeBadge()
+                            }
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            FocusStarButton(
+                                isFocused = q.isFocused,
+                                onToggle = { onToggleFocus(q.conceptId) },
+                                modifier = Modifier.testTag("quiz_focus_button")
+                            )
+
                             IconButton(
                                 onClick = { showHelpDialog = true },
                                 modifier = Modifier

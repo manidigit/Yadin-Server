@@ -7,7 +7,7 @@ use PDO;
 
 final class VocabularyQueryService
 {
-    public const BUNDLED_BASELINE_REVISION = 120;
+    public const BUNDLED_BASELINE_REVISION = 125;
 
     public function __construct(private readonly PDO $pdo) {}
 
@@ -103,7 +103,7 @@ final class VocabularyQueryService
 
         $stmt = $this->pdo->prepare(
             "SELECT
-                c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                 c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c
@@ -192,7 +192,7 @@ final class VocabularyQueryService
             $placeholders = implode(',', array_fill(0, count($conceptIdsToLoad), '?'));
             $cStmt = $this->pdo->prepare(
                 "SELECT
-                    c.id, c.public_id, c.entry_type, c.primary_category_id, c.default_difficulty,
+                    c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                     c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                     cat.public_id AS primary_category_public_id
                  FROM concepts c
@@ -290,6 +290,29 @@ final class VocabularyQueryService
             $catsByConcept[(int) $cc['concept_id']][] = (string) $cc['category_public_id'];
         }
 
+        $relStmt = $this->pdo->prepare(
+            "SELECT public_id, source_concept_id, source_concept_public_id, target_concept_public_id,
+                    relation_type, is_bidirectional, confidence, source, note
+             FROM concept_relations
+             WHERE source_concept_id IN ({$placeholders})
+               AND deleted_at IS NULL
+             ORDER BY id ASC"
+        );
+        $relStmt->execute($ids);
+        $relsBySourceConcept = [];
+        foreach ($relStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
+            $relsBySourceConcept[(int) $rel['source_concept_id']][] = [
+                'id' => (string) $rel['public_id'],
+                'sourceConceptId' => (string) $rel['source_concept_public_id'],
+                'targetConceptId' => (string) $rel['target_concept_public_id'],
+                'relationType' => (string) $rel['relation_type'],
+                'isBidirectional' => ((int) $rel['is_bidirectional']) === 1,
+                'confidence' => (float) $rel['confidence'],
+                'source' => (string) $rel['source'],
+                'note' => $rel['note'] !== null ? (string) $rel['note'] : null,
+            ];
+        }
+
         $result = [];
         foreach ($conceptRows as $row) {
             $cid = (int) $row['id'];
@@ -302,12 +325,15 @@ final class VocabularyQueryService
             $result[] = [
                 'id' => (string) $row['public_id'],
                 'entryType' => (string) $row['entry_type'],
+                'grammarRole' => isset($row['grammar_role']) && $row['grammar_role'] !== null ? (string) $row['grammar_role'] : null,
+                'isNegative' => ((int) ($row['is_negative'] ?? 0)) === 1,
                 'categoryId' => $primaryCatPub,
                 'categoryIds' => $catIds,
                 'defaultDifficulty' => (string) $row['default_difficulty'],
                 'active' => ((int) $row['active']) === 1,
                 'version' => (int) $row['version'],
                 'contents' => $contentsByConcept[$cid] ?? [],
+                'relations' => $relsBySourceConcept[$cid] ?? [],
                 'clientCreatedAt' => $row['client_created_at'] !== null ? (int) $row['client_created_at'] : null,
                 'clientUpdatedAt' => $row['client_updated_at'] !== null ? (int) $row['client_updated_at'] : null,
                 'createdAt' => str_replace(' ', 'T', (string) $row['created_at']) . 'Z',
@@ -316,5 +342,57 @@ final class VocabularyQueryService
         }
 
         return $result;
+    }
+
+    /**
+     * Paginated list of all active global relations (owner_user_id IS NULL).
+     *
+     * @return array<string, mixed>
+     */
+    public function getGlobalRelations(int $cursor, int $limit): array
+    {
+        $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
+
+        $stmt = $this->pdo->prepare(
+            'SELECT r.id, r.public_id, r.source_concept_public_id, r.target_concept_public_id,
+                    r.relation_type, r.is_bidirectional, r.confidence, r.source, r.note
+             FROM concept_relations r
+             INNER JOIN concepts sc ON sc.id = r.source_concept_id AND sc.owner_user_id IS NULL AND sc.active = 1
+             INNER JOIN concepts tc ON tc.id = r.target_concept_id AND tc.owner_user_id IS NULL AND tc.active = 1
+             WHERE r.owner_user_id IS NULL
+               AND r.deleted_at IS NULL
+               AND r.id > :cursor
+             ORDER BY r.id ASC
+             LIMIT :limit'
+        );
+        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        $items = array_map(static fn(array $r): array => [
+            'id' => (string) $r['public_id'],
+            'sourceConceptId' => (string) $r['source_concept_public_id'],
+            'targetConceptId' => (string) $r['target_concept_public_id'],
+            'relationType' => (string) $r['relation_type'],
+            'isBidirectional' => ((int) $r['is_bidirectional']) === 1,
+            'confidence' => (float) $r['confidence'],
+            'source' => (string) $r['source'],
+            'note' => $r['note'] !== null ? (string) $r['note'] : null,
+        ], $rows);
+
+        $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
+
+        return [
+            'revisionNumber' => $latestRev,
+            'items' => $items,
+            'nextCursor' => $nextCursor,
+            'hasMore' => $hasMore,
+        ];
     }
 }

@@ -9,6 +9,7 @@ import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.domain.model.AuditActionDetail
@@ -919,6 +920,9 @@ class VocabularyAuditService(
         val allLearningByConcept = withContext(Dispatchers.IO) { learningDao.getAllLearningStates().groupBy { it.conceptId } }
         val allDifficultyByConcept = withContext(Dispatchers.IO) { learningDao.getAllDifficultyStates().groupBy { it.conceptId } }
         val conceptCategoriesByConcept = withContext(Dispatchers.IO) { conceptDao.getAllConceptCategories().groupBy { it.conceptId } }
+        val focusConceptsByConcept = withContext(Dispatchers.IO) {
+            database.focusConceptDao().getAllFocusConcepts().associateBy { it.conceptId }
+        }
 
         val workingList = ArrayList<ConceptWorkingData>(totalScanned)
         var lastReportTime = 0L
@@ -997,6 +1001,7 @@ class VocabularyAuditService(
         val conceptCategoriesToInsertAll = mutableListOf<ConceptCategoryEntity>()
         val learningStatesToUpdate = mutableListOf<LearningStateEntity>()
         val difficultyStatesToUpdate = mutableListOf<DifficultyStateEntity>()
+        val focusConceptsToUpsert = mutableListOf<FocusConceptEntity>()
         val duplicateIdsToRepoint = mutableListOf<Pair<List<String>, String>>()
 
         allMergeGroups.forEach { items ->
@@ -1070,12 +1075,36 @@ class VocabularyAuditService(
 
             val now = System.currentTimeMillis()
 
+            val mergedGrammarRole = primary.concept.grammarRole
+                ?: items.firstNotNullOfOrNull { it.concept.grammarRole }
+            val mergedIsNegative = items.any { it.concept.isNegative }
+
             conceptsToUpdate.add(
                 primary.concept.copy(
                     categoryId = allCatIds.firstOrNull() ?: primary.concept.categoryId,
+                    grammarRole = mergedGrammarRole,
+                    isNegative = mergedIsNegative,
                     updatedAt = now
                 )
             )
+
+            val focusEntries = items.mapNotNull { focusConceptsByConcept[it.concept.id] }.filter { it.isFocused }
+            if (focusEntries.isNotEmpty()) {
+                val primaryFocus = focusConceptsByConcept[primary.concept.id]
+                val mergedPriority = focusEntries.maxOf { it.priority }
+                val mergedFocusNote = primaryFocus?.note?.takeIf { it.isNotBlank() }
+                    ?: focusEntries.firstNotNullOfOrNull { it.note?.takeIf { n -> n.isNotBlank() } }
+                focusConceptsToUpsert.add(
+                    FocusConceptEntity(
+                        conceptId = primary.concept.id,
+                        isFocused = true,
+                        priority = maxOf(mergedPriority, primaryFocus?.priority ?: 1),
+                        note = mergedFocusNote,
+                        createdAt = primaryFocus?.createdAt ?: now,
+                        updatedAt = now
+                    )
+                )
+            }
 
             contentsToDeleteForConcepts.add(primary.concept.id)
             val newSourceContent = ContentEntity(
@@ -1250,11 +1279,15 @@ class VocabularyAuditService(
         }
 
         // ۴. اجرای دسته‌جمعی و سریع تغییرات دیتابیس در ترنزاکشن متمرکز
+        val conceptRelationDao = database.conceptRelationDao()
+        val focusConceptDao = database.focusConceptDao()
         withContext(Dispatchers.IO) {
             database.withTransaction {
                 for ((dupIds, primaryId) in duplicateIdsToRepoint) {
                     reviewSessionDao.repointReviewHistory(dupIds, primaryId)
                     reviewSessionDao.repointReviewSessionItems(dupIds, primaryId)
+                    conceptRelationDao.repointSourceConcept(dupIds, primaryId)
+                    conceptRelationDao.repointTargetConcept(dupIds, primaryId)
                 }
 
                 if (conceptsToUpdate.isNotEmpty()) {
@@ -1288,12 +1321,22 @@ class VocabularyAuditService(
                         }
                     }
                 }
+                if (focusConceptsToUpsert.isNotEmpty()) {
+                    focusConceptDao.upsertFocusConcepts(focusConceptsToUpsert)
+                    if (syncOutboxRecorder != null) {
+                        for (fc in focusConceptsToUpsert) {
+                            syncOutboxRecorder.recordFocusConcept(fc)
+                        }
+                    }
+                }
                 if (conceptsToDeletePerm.isNotEmpty()) {
                     val toDelete = conceptsToDeletePerm.distinct()
                     toDelete.chunked(500).forEach { chunk ->
                         learningDao.deleteLearningStatesForConcepts(chunk)
                         learningDao.deleteDifficultyStatesForConcepts(chunk)
                         conceptDao.deleteConceptCategoriesForConcepts(chunk)
+                        conceptRelationDao.deleteRelationsForConcepts(chunk)
+                        focusConceptDao.deleteFocusConceptsForConcepts(chunk)
                         conceptDao.deleteConceptsPermanently(chunk)
                     }
                 }
