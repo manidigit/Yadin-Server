@@ -1504,4 +1504,104 @@ test('YadinSyncManager reconciles focus_concept and personal_relation upserts, v
   assert.equal(await mockDb.getUserRecord('personalRelations', uid, 'rel-2'), null);
 });
 
+test('Progress parity: weighted retentionScore, cumulative overdue forecastSummary, learned categoryMastery & computePerfectQuizCount', async () => {
+  const { computeDashboardStats, computePerfectQuizCount, evaluateAndQueueAchievements } = await import('../web/js/core/reviewEngine.js');
+  const { addDays, todayDayString } = await import('../web/js/domain/clock.js');
+  const today = todayDayString();
+  const yesterday = addDays(today, -1);
+  const tomorrow = addDays(today, 1);
+  const in3Days = addDays(today, 3);
+  const in6Days = addDays(today, 6);
+
+  const concepts = [
+    { id: 'c1', active: true, categoryId: 'cat-big', categoryIds: ['cat-big'], contents: [{ languageCode: 'es', text: 'uno' }, { languageCode: 'fa', text: 'یک' }] },
+    { id: 'c2', active: true, categoryId: 'cat-big', categoryIds: ['cat-big'], contents: [{ languageCode: 'es', text: 'dos' }, { languageCode: 'fa', text: 'دو' }] },
+    { id: 'c3', active: true, categoryId: 'cat-big', categoryIds: ['cat-big'], contents: [{ languageCode: 'es', text: 'tres' }, { languageCode: 'fa', text: 'سه' }] },
+    { id: 'c4', active: true, categoryId: 'cat-small', categoryIds: ['cat-small'], contents: [{ languageCode: 'es', text: 'cuatro' }, { languageCode: 'fa', text: 'چهار' }] },
+    { id: 'c5', active: true, categoryId: 'cat-small', categoryIds: ['cat-small'], contents: [{ languageCode: 'es', text: 'cinco' }, { languageCode: 'fa', text: 'پنج' }] },
+  ];
+  const categories = [
+    { id: 'cat-small', name: 'کوچک' },
+    { id: 'cat-big', name: 'بزرگ' },
+  ];
+  const learningMap = new Map([
+    // c1: LEARNED (pure Leitner, no FSRS/SM2 schedule) -> weight 100, not overdue
+    ['c1:NORMAL', { conceptId: 'c1', direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterday, nextReviewDay: null }],
+    // c2: MONTHLY overdue from yesterday -> weight 80, overdue +1
+    ['c2:NORMAL', { conceptId: 'c2', direction: 'NORMAL', stage: 'MONTHLY', lastReviewedDay: yesterday, nextReviewDay: yesterday }],
+    // c3: WEEKLY reviewed today, nextReviewDay tomorrow -> weight 60, tomorrow +1
+    ['c3:NORMAL', { conceptId: 'c3', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: today, nextReviewDay: tomorrow }],
+    // c4: DAILY practiced, nextReviewDay in 3 days -> weight 35, next3Days +1
+    ['c4:NORMAL', { conceptId: 'c4', direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: today, nextReviewDay: in3Days }],
+    // c5: unpracticed -> weight 0 (actually let's also check 6-day card not in c5)
+  ]);
+
+  const stats = computeDashboardStats({
+    concepts,
+    categories,
+    learningMap,
+    difficultyMap: new Map(),
+    historyRows: [
+      { id: 'h1', conceptId: 'c3', sessionId: 'q1', mode: 'QUIZ', isCorrect: true, reviewedDay: today, reviewedAt: Date.now(), stageBefore: 'WEEKLY' },
+    ],
+    settings: { defaultDirection: 'NORMAL' },
+  });
+
+  // Weighted retentionScore = round((100 + 80 + 60 + 35) / 5) = round(275 / 5) = 55
+  assert.equal(stats.retentionMetrics.retentionScore, 55);
+  assert.equal(stats.retentionMetrics.practicedActive, 4);
+  assert.equal(stats.retentionMetrics.totalActive, 5);
+
+  // Overdue cumulative forecast: 1 overdue (c2), +1 tomorrow (c3), +1 in 3 days (c4)
+  assert.equal(stats.upcomingForecastSummary.overdueCount, 1);
+  assert.equal(stats.upcomingForecastSummary.tomorrow, 2);
+  assert.equal(stats.upcomingForecastSummary.next3Days, 3);
+  assert.equal(stats.upcomingForecastSummary.next7Days, 3);
+  assert.notEqual(in6Days, '');
+
+  // Category mastery ordered by total DESC (cat-big has 3, cat-small has 2) and learnedPct computed strictly
+  assert.equal(stats.categoryMastery[0].id, 'cat-big');
+  assert.equal(stats.categoryMastery[0].learned, 1);
+  assert.equal(stats.categoryMastery[0].learnedPct, 33);
+  assert.equal(stats.categoryMastery[1].id, 'cat-small');
+  assert.equal(stats.categoryMastery[1].learned, 0);
+  assert.equal(stats.categoryMastery[1].learnedPct, 0);
+
+  // Perfect quiz count requires >= 5 answers, >= totalItems, all correct
+  const sessions = [
+    { id: 's-perfect', mode: 'QUIZ', status: 'COMPLETED', totalItems: 5 },
+    { id: 's-short', mode: 'QUIZ', status: 'COMPLETED', totalItems: 3 },
+    { id: 's-wrong', mode: 'QUIZ', status: 'COMPLETED', totalItems: 5 },
+  ];
+  const quizHist = [
+    ...Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, sessionId: 's-perfect', mode: 'QUIZ', isCorrect: true })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: `sh${i}`, sessionId: 's-short', mode: 'QUIZ', isCorrect: true })),
+    ...Array.from({ length: 5 }, (_, i) => ({ id: `w${i}`, sessionId: 's-wrong', mode: 'QUIZ', isCorrect: i < 4 })),
+  ];
+  assert.equal(computePerfectQuizCount(sessions, quizHist), 1);
+
+  // evaluateAndQueueAchievements preserves baseVersion and skips zero-metric records
+  const outbox = [];
+  const saved = new Map();
+  const mockDb = {
+    putUserRecord: async (_s, _u, k, rec) => saved.set(k, rec),
+    enqueueSyncOp: async (_u, op) => outbox.push(op),
+  };
+  await evaluateAndQueueAchievements({
+    db: mockDb,
+    userId: 'u1',
+    stats: { practicedCount: 250, streakDays: 0, learnedTotalCount: 0, masteredHardCount: 0 },
+    perfectQuizCount: 0,
+    existingAchievements: [{ achievementId: 'FIRST_TEN_WORDS', progress: 100, unlockedAt: null, version: 2 }],
+  });
+  const vocabOp = outbox.find((o) => o.entityId === 'FIRST_TEN_WORDS');
+  assert.ok(vocabOp);
+  assert.equal(vocabOp.baseVersion, 2);
+  assert.equal(vocabOp.payload.progress, 250);
+  assert.ok(vocabOp.payload.unlockedAt);
+  // Zero-progress unstarted categories (STREAK/RETENTION/HARD/QUIZ) do not spam outbox
+  assert.equal(outbox.some((o) => o.entityId === 'STREAK_3_DAYS'), false);
+});
+
+
 

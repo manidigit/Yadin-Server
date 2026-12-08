@@ -1291,7 +1291,7 @@ function buildRetentionDonut(retentionPct, segments) {
   wrap.appendChild(
     el('div', { className: 'donut-center' },
       el('span', { className: 'donut-pct' }, `${formatFaNumber(retentionPct)}٪`),
-      el('span', { className: 'donut-sub' }, retentionPct >= 85 ? 'پایدار' : retentionPct >= 65 ? 'در حال رشد' : 'شروع مسیر')
+      el('span', { className: 'donut-sub' }, retentionPct >= 75 ? 'عالی' : retentionPct >= 45 ? 'مناسب' : 'در حال رشد')
     )
   );
   return wrap;
@@ -1401,15 +1401,22 @@ export function renderProgressView(ctx) {
     { label: 'کلمات جدید', value: newWordsCnt, color: 'var(--warning)' },
   ];
 
+  const retentionScore = ret.retentionScore ?? ret.overallRetention ?? 0;
+  const retentionPill = retentionScore >= 75
+    ? { label: 'عالی', tone: 'tone-green' }
+    : retentionScore >= 45
+      ? { label: 'مناسب', tone: 'tone-blue' }
+      : { label: 'در حال رشد', tone: 'tone-amber' };
+
   const retentionCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
     geminiSectionHead(
       'شاخص پایداری و ماندگاری حافظه',
       'brain',
       'tone-purple',
-      el('span', { className: 'status-pill tone-green' }, ret.overallRetention >= 85 ? 'عالی' : 'در حال رشد')
+      el('span', { className: `status-pill ${retentionPill.tone}` }, retentionPill.label)
     ),
     el('div', { className: 'donut-layout' },
-      buildRetentionDonut(ret.overallRetention, donutSegments),
+      buildRetentionDonut(retentionScore, donutSegments),
       el('div', { className: 'donut-legend' },
         ...donutSegments.map((seg) =>
           el('div', { className: 'donut-legend-row' },
@@ -1422,9 +1429,9 @@ export function renderProgressView(ctx) {
         )
       )
     ),
-    el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', paddingTop: '6px', borderTop: '1px solid var(--outline)' } },
-      el('span', {}, `ماندگاری کارت‌های جوان: ${formatFaNumber(ret.youngRetention)}٪`),
-      el('span', {}, `ماندگاری کارت‌های بالغ: ${formatFaNumber(ret.matureRetention)}٪`)
+    el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', paddingTop: '6px', borderTop: '1px solid var(--outline)', flexWrap: 'wrap', gap: '6px' } },
+      el('span', {}, `واژگان فعال: ${formatFaNumber(ret.practicedActive ?? (pCounts.PRACTICED || 0))} از ${formatFaNumber(ret.totalActive ?? stats.totalConcepts)}`),
+      el('span', {}, `جوان: ${formatFaNumber(ret.youngRetention)}٪ • بالغ: ${formatFaNumber(ret.matureRetention)}٪`)
     )
   );
 
@@ -1499,14 +1506,23 @@ export function renderProgressView(ctx) {
     )
   );
 
-  // 5. Upcoming Forecast 3-Column Card (پیش‌بینی موعد مرورهای آینده)
+  // 5. Upcoming Forecast 3-Column Card (پیش‌بینی موعد مرورهای آینده - تجمیعی با معوقه‌ها)
   const forecastList = stats.upcomingForecast || [];
-  const dueTomorrow = forecastList[0]?.dueCount || 0;
-  const dueNext3 = forecastList.slice(0, 3).reduce((acc, f) => acc + (f.dueCount || 0), 0);
-  const dueNext7 = forecastList.slice(0, 7).reduce((acc, f) => acc + (f.dueCount || 0), 0);
+  const fSum = stats.upcomingForecastSummary;
+  const dueTomorrow = fSum ? fSum.tomorrow : (forecastList[0]?.dueCount || 0);
+  const dueNext3 = fSum ? fSum.next3Days : forecastList.slice(0, 3).reduce((acc, f) => acc + (f.dueCount || 0), 0);
+  const dueNext7 = fSum ? fSum.next7Days : forecastList.slice(0, 7).reduce((acc, f) => acc + (f.dueCount || 0), 0);
+  const overdueCnt = fSum?.overdueCount || 0;
 
   const forecastCard = el('div', { className: 'gemini-card' },
-    geminiSectionHead('پیش‌بینی موعد مرورهای آینده', 'calendar', 'tone-blue'),
+    geminiSectionHead(
+      'پیش‌بینی موعد مرورهای آینده',
+      'calendar',
+      'tone-blue',
+      overdueCnt > 0
+        ? el('span', { className: 'status-pill tone-amber' }, `شامل ${formatFaNumber(overdueCnt)} معوقه`)
+        : null
+    ),
     el('div', { className: 'forecast-3col' },
       el('div', { className: 'forecast-box' },
         el('span', { className: 'muted', style: { fontSize: '0.78rem', fontWeight: 700 } }, 'فردا'),
@@ -1576,7 +1592,7 @@ export function renderProgressView(ctx) {
   // 7. Study Habits (Golden Hours) & Category Mastery
   const hourBuckets = stats.studyHourBuckets || [];
   const peakBucket = hourBuckets.find((b) => b.isPeak) || null;
-  const topCategories = (stats.categoryMastery || []).slice(0, 6);
+  const topCategories = stats.categoryMastery || [];
 
   const habitsAndCategoriesGrid = el('div', { className: 'grid-2' },
     el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
@@ -1606,19 +1622,21 @@ export function renderProgressView(ctx) {
       topCategories.length === 0
         ? el('p', { className: 'muted', style: { margin: 0 } }, 'هنوز دسته‌بندی تمرین‌شده‌ای ثبت نشده است.')
         : el('div', { className: 'stack', style: { gap: '10px' } },
-            ...topCategories.map((cat) =>
-              el('div', { className: 'stack', style: { gap: '4px' } },
+            ...topCategories.map((cat) => {
+              const masteryPct = cat.learnedPct ?? 0;
+              const fillCls = masteryPct >= 75 ? 'fill-green' : masteryPct >= 40 ? 'fill-blue' : 'fill-amber';
+              return el('div', { className: 'stack', style: { gap: '4px' } },
                 el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
                   el('strong', {}, cat.name),
                   el('span', { className: 'muted', style: { fontWeight: 700 } },
-                    `${formatFaNumber(cat.practiced)} از ${formatFaNumber(cat.total)} (${formatFaNumber(cat.progressPct)}٪)`
+                    `${formatFaNumber(cat.learned)} یادگرفته از ${formatFaNumber(cat.total)} (${formatFaNumber(masteryPct)}٪)`
                   )
                 ),
                 el('div', { className: 'progress-track' },
-                  el('div', { className: 'progress-fill fill-purple', style: { width: `${cat.progressPct}%` } })
+                  el('div', { className: `progress-fill ${fillCls}`, style: { width: `${masteryPct}%` } })
                 )
-              )
-            )
+              );
+            })
           )
     )
   );

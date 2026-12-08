@@ -17,6 +17,7 @@ import {
 import {
   buildReviewSession,
   computeDashboardStats,
+  computePerfectQuizCount,
   DEFAULT_SETTINGS,
   evaluateAndQueueAchievements,
   extractConceptTexts,
@@ -372,6 +373,39 @@ async function hydrateFromLocalDb() {
   });
 }
 
+async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSessionOverride = null } = {}) {
+  const userId = state.user?.id;
+  if (!userId || !state.stats) return { newlyUnlocked: [], updated: false };
+
+  const [allSessions, pendingBefore] = await Promise.all([
+    db.getUserRecords('reviewSessions', userId),
+    db.getPendingSyncOps(userId),
+  ]);
+  const perfectQuizCount = computePerfectQuizCount(allSessions, state.historyRows, extraSessionOverride);
+  const newlyUnlocked = await evaluateAndQueueAchievements({
+    db,
+    userId,
+    stats: state.stats,
+    perfectQuizCount,
+    existingAchievements: state.achievements,
+  });
+  const [freshAchievements, pendingAfter] = await Promise.all([
+    db.getUserRecords('achievements', userId),
+    db.getPendingSyncOps(userId),
+  ]);
+  const updated = pendingAfter.length > pendingBefore.length || freshAchievements.length !== state.achievements.length;
+  state.achievements = freshAchievements;
+  state.pendingOpsCount = pendingAfter.length;
+
+  if (pushIfChanged && updated) {
+    syncManager.pushPendingOperations(userId)
+      .then(() => hydrateFromLocalDb())
+      .then(() => render())
+      .catch(() => {});
+  }
+  return { newlyUnlocked, updated };
+}
+
 const actions = {
   rerender: () => render(),
 
@@ -390,6 +424,11 @@ const actions = {
   navigate: (route) => {
     state.route = route;
     if (route === 'settings') actions.loadDevices();
+    if (route === 'progress') {
+      reconcileAchievementsFromLocalDb({ pushIfChanged: true })
+        .then(({ updated }) => { if (updated) render(); })
+        .catch(() => {});
+    }
     if (route === 'library' && state.user?.role === 'admin') actions.loadAdminDrafts(false);
     if (route === 'admin' && state.user?.role === 'admin') {
       actions.loadAdminUsers();
@@ -524,6 +563,7 @@ const actions = {
         }
       });
       await hydrateFromLocalDb();
+      await reconcileAchievementsFromLocalDb({ pushIfChanged: !result?.skipped });
       if (!result?.skipped) {
         showToast('همگام‌سازی با سرور انجام شد.', 'success');
       }
@@ -639,28 +679,9 @@ const actions = {
       await hydrateFromLocalDb();
       const total = session.results.length;
       const correct = session.results.filter((r) => r.isCorrect).length;
-      const allSessions = await db.getUserRecords('reviewSessions', state.user.id);
-      const historyBySession = new Map();
-      for (const h of state.historyRows) {
-        if (!h?.sessionId) continue;
-        if (!historyBySession.has(h.sessionId)) historyBySession.set(h.sessionId, []);
-        historyBySession.get(h.sessionId).push(h);
-      }
-      const perfectQuizCount = allSessions.filter((x) => {
-        if (x.mode !== 'QUIZ' || x.status !== 'COMPLETED') return false;
-        if (x.id === session.id) {
-          return total >= 5 && correct === total;
-        }
-        const sHist = historyBySession.get(x.id) || [];
-        return sHist.length >= 5 && sHist.every((h) => Boolean(h.isCorrect));
-      }).length;
-
-      const newlyUnlocked = await evaluateAndQueueAchievements({
-        db,
-        userId: state.user.id,
-        stats: state.stats,
-        perfectQuizCount,
-        existingAchievements: state.achievements,
+      const { newlyUnlocked } = await reconcileAchievementsFromLocalDb({
+        pushIfChanged: false,
+        extraSessionOverride: { sessionId: session.id, total, correct },
       });
 
       state.lastSessionSummary = { total, correct, newlyUnlocked };
@@ -2247,6 +2268,7 @@ const actions = {
       }
 
       await hydrateFromLocalDb();
+      await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
       render();
       showToast(
         `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری، ${formatFaNumber(restoredHistory)} تاریخچه، ${formatFaNumber(restoredFocus)} واژه مهم و ${formatFaNumber(restoredRelations)} ارتباط). در حال همگام‌سازی...`,
@@ -3198,6 +3220,7 @@ async function boot() {
         state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
       }
       await hydrateFromLocalDb();
+      await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
       if (state.user?.id) {
         const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
         for (const sess of cachedSessions) {

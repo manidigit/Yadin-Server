@@ -242,6 +242,8 @@ export function computeDashboardStats({
   const masteredHardConcepts = new Set();
   let learnedNormalCount = 0;
   let focusedCount = 0;
+  let activeConceptsCount = 0;
+  let overdueForecastCount = 0;
 
   // Fallback daily counts derived from practiced learningStates in case historyRows hasn't synced yet
   const learningDayFallbackCounts = new Map();
@@ -262,6 +264,7 @@ export function computeDashboardStats({
 
   for (const concept of concepts) {
     if (concept.active === false) continue;
+    activeConceptsCount++;
     if (focusMap && focusMap.has(concept.id)) focusedCount++;
 
     const catIds = Array.isArray(concept.categoryIds) && concept.categoryIds.length > 0
@@ -305,10 +308,14 @@ export function computeDashboardStats({
             ? ((!ls.nextReviewDay && !(ls.sm2Repetitions > 0) && !(ls.fsrsReps > 0)) || isDue(ls.nextReviewDay, today))
             : (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))
         );
+        const isScheduledEligible = stage !== 'LEARNED' || (ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0;
         if (cardIsDue) {
           dueCounts[dir]++;
           practiceCounts[dir].PRACTICED_DUE++;
-        } else if (dir === activeDir && ls.nextReviewDay && forecastMap.has(ls.nextReviewDay)) {
+          if (dir === activeDir && isScheduledEligible) {
+            overdueForecastCount++;
+          }
+        } else if (dir === activeDir && isScheduledEligible && ls.nextReviewDay && forecastMap.has(ls.nextReviewDay)) {
           forecastMap.get(ls.nextReviewDay).dueCount++;
         }
         if (stageBoxAvailable) {
@@ -483,10 +490,33 @@ export function computeDashboardStats({
       progressPct: Math.round((c.practiced / c.total) * 100),
       learnedPct: Math.round((c.learned / c.total) * 100),
     }))
-    .sort((a, b) => b.practiced - a.practiced || b.total - a.total);
+    .sort((a, b) => b.total - a.total || b.learned - a.learned);
+
+  const learnedActive = stageCounts[activeDir].LEARNED || 0;
+  const monthlyActive = stageCounts[activeDir].MONTHLY || 0;
+  const weeklyActive = stageCounts[activeDir].WEEKLY || 0;
+  const practicedActive = practiceCounts[activeDir].PRACTICED || 0;
+  const dailyPracticedActive = Math.max(0, practicedActive - learnedActive - monthlyActive - weeklyActive);
+  const retentionScore = activeConceptsCount > 0
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(
+            (learnedActive * 100 + monthlyActive * 80 + weeklyActive * 60 + dailyPracticedActive * 35) /
+              activeConceptsCount
+          )
+        )
+      )
+    : 0;
+
+  const forecastDays = Array.from(forecastMap.values());
+  const dueTomorrow = overdueForecastCount + (forecastDays[0]?.dueCount || 0);
+  const dueNext3 = overdueForecastCount + forecastDays.slice(0, 3).reduce((acc, f) => acc + (f.dueCount || 0), 0);
+  const dueNext7 = overdueForecastCount + forecastDays.slice(0, 7).reduce((acc, f) => acc + (f.dueCount || 0), 0);
 
   return {
-    totalConcepts: concepts.filter((c) => c.active !== false).length,
+    totalConcepts: activeConceptsCount,
     focusedCount,
     dueCounts,
     stageCounts,
@@ -516,13 +546,22 @@ export function computeDashboardStats({
       allTime: { total: totalReviews, correct: totalCorrect, accuracy },
     },
     retentionMetrics: {
+      retentionScore,
       overallRetention: accuracy,
       matureRetention: matureReviews > 0 ? pct(matureCorrect, matureReviews) : accuracy,
       youngRetention: youngReviews > 0 ? pct(youngCorrect, youngReviews) : accuracy,
       matureReviews,
       youngReviews,
+      practicedActive,
+      totalActive: activeConceptsCount,
     },
-    upcomingForecast: Array.from(forecastMap.values()),
+    upcomingForecast: forecastDays,
+    upcomingForecastSummary: {
+      overdueCount: overdueForecastCount,
+      tomorrow: dueTomorrow,
+      next3Days: dueNext3,
+      next7Days: dueNext7,
+    },
     studyHourBuckets,
     categoryMastery,
   };
@@ -1127,8 +1166,33 @@ export async function recordReviewAnswer({
   return { updatedLearning, updatedDifficulty, historyRecord, isFinished, isCorrect };
 }
 
+export function computePerfectQuizCount(sessions, historyRows, extraSessionOverride = null) {
+  const historyBySession = new Map();
+  for (const h of historyRows || []) {
+    if (!h?.sessionId || (h.mode && h.mode !== 'QUIZ')) continue;
+    if (!historyBySession.has(h.sessionId)) historyBySession.set(h.sessionId, []);
+    historyBySession.get(h.sessionId).push(h);
+  }
+  let count = 0;
+  for (const s of sessions || []) {
+    if (s.mode !== 'QUIZ' || s.status !== 'COMPLETED') continue;
+    if (extraSessionOverride && s.id === extraSessionOverride.sessionId) {
+      if (extraSessionOverride.total >= 5 && extraSessionOverride.correct === extraSessionOverride.total) {
+        count++;
+      }
+      continue;
+    }
+    const sHist = historyBySession.get(s.id) || [];
+    const minExpected = Math.max(5, Number(s.totalItems || 0));
+    if (sHist.length >= minExpected && sHist.every((h) => Boolean(h.isCorrect))) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /**
- * Re-evaluates achievements after a session completes and queues unlocked/updated achievements for sync.
+ * Re-evaluates achievements after a session completes or sync finishes and queues unlocked/updated achievements for sync.
  */
 export async function evaluateAndQueueAchievements({ db, userId, stats, perfectQuizCount, existingAchievements }) {
   const map = new Map((existingAchievements || []).map((a) => [a.achievementId, a]));
@@ -1148,15 +1212,17 @@ export async function evaluateAndQueueAchievements({ db, userId, stats, perfectQ
     const prev = map.get(ach.id);
     const prevProg = prev ? Number(prev.progress || 0) : 0;
     const prevUnlocked = prev?.unlockedAt ?? null;
-    const nextProg = Math.max(prevProg, metric);
+    const clampedMetric = Math.min(metric, ach.threshold);
+    const nextProg = Math.min(ach.threshold, Math.max(prevProg, clampedMetric));
     const nextUnlocked = prevUnlocked ?? (nextProg >= ach.threshold ? ts : null);
 
     if (nextProg !== prevProg || nextUnlocked !== prevUnlocked) {
+      const baseVersion = prev?.version ?? 0;
       const rec = {
         achievementId: ach.id,
         progress: nextProg,
         unlockedAt: nextUnlocked,
-        version: (prev?.version || 0) + 1,
+        version: baseVersion + 1,
       };
       await db.putUserRecord('achievements', userId, ach.id, rec);
       await db.enqueueSyncOp(userId, {
@@ -1164,6 +1230,7 @@ export async function evaluateAndQueueAchievements({ db, userId, stats, perfectQ
         entityType: 'achievement',
         entityId: ach.id,
         operation: 'upsert',
+        baseVersion,
         payload: rec,
       });
       if (!prevUnlocked && nextUnlocked) {
