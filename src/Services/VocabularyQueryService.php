@@ -345,28 +345,37 @@ final class VocabularyQueryService
     }
 
     /**
-     * Paginated list of all active global relations (owner_user_id IS NULL).
+     * Paginated list of active global relations (owner_user_id IS NULL), optionally filtered by conceptId.
      *
      * @return array<string, mixed>
      */
-    public function getGlobalRelations(int $cursor, int $limit): array
+    public function getGlobalRelations(int $cursor, int $limit, ?string $conceptId = null): array
     {
         $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
 
+        $hasConceptFilter = $conceptId !== null && trim($conceptId) !== '';
+        $where = 'WHERE r.owner_user_id IS NULL AND r.deleted_at IS NULL AND r.id > :cursor';
+        if ($hasConceptFilter) {
+            $where .= ' AND (r.source_concept_public_id = :cid OR (r.target_concept_public_id = :cid2 AND r.is_bidirectional = 1))';
+        }
+
         $stmt = $this->pdo->prepare(
-            'SELECT r.id, r.public_id, r.source_concept_public_id, r.target_concept_public_id,
+            "SELECT r.id, r.public_id, r.source_concept_public_id, r.target_concept_public_id,
                     r.relation_type, r.is_bidirectional, r.confidence, r.source, r.note
              FROM concept_relations r
              INNER JOIN concepts sc ON sc.id = r.source_concept_id AND sc.owner_user_id IS NULL AND sc.active = 1
              INNER JOIN concepts tc ON tc.id = r.target_concept_id AND tc.owner_user_id IS NULL AND tc.active = 1
-             WHERE r.owner_user_id IS NULL
-               AND r.deleted_at IS NULL
-               AND r.id > :cursor
+             {$where}
              ORDER BY r.id ASC
-             LIMIT :limit'
+             LIMIT :limit"
         );
         $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
         $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        if ($hasConceptFilter) {
+            $cid = strtolower(trim($conceptId));
+            $stmt->bindValue(':cid', $cid, PDO::PARAM_STR);
+            $stmt->bindValue(':cid2', $cid, PDO::PARAM_STR);
+        }
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 

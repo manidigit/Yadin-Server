@@ -73,7 +73,7 @@ Strictly returns published global records (`owner_user_id IS NULL AND status = '
 | `GET` | `/api/v1/vocabulary/manifest` | Public | Current global revision metadata (`revisionNumber`, `seedVersion`, `bundledBaselineRevision`, `conceptCount`, `categoriesCount`, `sha256`, `publishedAt`). |
 | `GET` | `/api/v1/vocabulary/categories` | Public | Global categories ordered by `sortOrder ASC, name ASC`. |
 | `GET` | `/api/v1/vocabulary/snapshot` | Public | Cursor-paginated global concepts with `entryType`, `grammarRole`, `isNegative`, ordered `contents` (`translationIndex`, `canonicalKey`, `note`), `categoryIds`, and outgoing `relations`. First page (`cursor=0`) also includes `categories`. |
-| `GET` | `/api/v1/vocabulary/relations` | Public | Cursor-paginated active global semantic relations (`id`, `sourceConceptId`, `targetConceptId`, `relationType`, `isBidirectional`, `confidence`, `source`, `note`). |
+| `GET` | `/api/v1/vocabulary/relations` | Public | Cursor-paginated active global semantic relations (`id`, `sourceConceptId`, `targetConceptId`, `relationType`, `isBidirectional`, `confidence`, `source`, `note`), with optional `conceptId` filter. |
 | `GET` | `/api/v1/vocabulary/changes` | Public | Incremental delta feed (`sinceRevision`, `cursor`, `limit`) including both `upsert` payloads (with `grammarRole`, `isNegative`, `relations`) and `delete` tombstones. |
 
 ### 2.5 Personal Vocabulary & Categories (Strictly User-Isolated)

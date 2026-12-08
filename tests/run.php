@@ -354,7 +354,7 @@ test('Canonical 13,307-concept seed import: SHA-256 verification, exact counts, 
     assertEquals(201, $imp1->status(), 'First canonical seed import -> 201');
     $r1 = $imp1->jsonBody();
     assertEquals(false, $r1['alreadyImported'] ?? null, 'First import alreadyImported=false');
-    assertEquals(124, $r1['seedRevision'] ?? null, 'Seed revision 124');
+    assertEquals(125, $r1['seedRevision'] ?? null, 'Seed revision 125');
     assertEquals(12, $r1['categoriesImported'] ?? null, '12 global categories');
     assertEquals(13307, $r1['conceptsImported'] ?? null, '13,307 canonical concepts');
     assertEquals(42036, $r1['contentsImported'] ?? null, '42,036 canonical contents');
@@ -388,7 +388,7 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
 
     $manifest = dispatch($router, 'GET', '/api/v1/vocabulary/manifest');
     assertEquals(200, $manifest->status(), 'Manifest returns 200');
-    assertEquals(124, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 124');
+    assertEquals(125, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 125');
     assertEquals(13307, $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
 
     $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['cursor' => '0', 'limit' => '10']);
@@ -410,10 +410,10 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
     ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
     assertEquals(409, $touchPriv->status(), 'Admin publish cannot delete a user private concept');
 
-    // Admin publishes revision 121 (1 new concept + 1 tombstone delete)
+    // Admin publishes revision 126 (1 new concept + 1 tombstone delete)
     $newGlobalUuid = Uuid::v4();
     $pub121 = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
-        'seedVersion' => 'v121_curated',
+        'seedVersion' => 'v126_curated',
         'changelogEn' => 'Added 1 term and archived 1 obsolete term',
         'upserts' => [[
             'id' => $newGlobalUuid,
@@ -428,13 +428,13 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
         'deletes' => [Uuid::v4()],
     ], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
     assertEquals(201, $pub121->status(), 'Admin publish next rev -> 201');
-    assertEquals(125, $pub121->jsonBody()['revisionNumber'] ?? null, 'Revision incremented to 125');
+    assertEquals(126, $pub121->jsonBody()['revisionNumber'] ?? null, 'Revision incremented to 126');
 
-    // Delta changes since revision 124 return both upsert (with multi-translation) and delete tombstone
-    $changes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => '124', 'limit' => '50']);
+    // Delta changes since revision 125 return both upsert (with multi-translation) and delete tombstone
+    $changes = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => '125', 'limit' => '50']);
     assertEquals(200, $changes->status(), 'Changes endpoint returns 200');
     $chItems = $changes->jsonBody()['changes'] ?? [];
-    assertEquals(2, count($chItems), '2 changes in revision 125');
+    assertEquals(2, count($chItems), '2 changes in revision 126');
     $ops = array_column($chItems, 'operation');
     assertTrue(in_array('upsert', $ops, true) && in_array('delete', $ops, true), 'Both upsert and delete tombstone present');
 });
@@ -1429,8 +1429,8 @@ test('Concept metadata (grammarRole, isNegative), global relations endpoint, foc
     ], $adminHeaders);
     assertEquals(201, $pubGlobal->status(), 'Global publish with grammarRole, isNegative, and relations -> 201');
 
-    $relsEndpoint = dispatch($router, 'GET', '/api/v1/vocabulary/relations', null, [], ['cursor' => 0, 'limit' => 500]);
-    assertEquals(200, $relsEndpoint->status(), 'GET /api/v1/vocabulary/relations -> 200');
+    $relsEndpoint = dispatch($router, 'GET', '/api/v1/vocabulary/relations', null, [], ['conceptId' => $globalNewId]);
+    assertEquals(200, $relsEndpoint->status(), 'GET /api/v1/vocabulary/relations?conceptId=... -> 200');
     $relItems = $relsEndpoint->jsonBody()['items'] ?? [];
     $foundGlobalRel = false;
     foreach ($relItems as $r) {

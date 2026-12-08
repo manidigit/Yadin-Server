@@ -47,7 +47,10 @@ final class VocabularyController
     {
         $cursor = Validator::paginationCursor($request->query);
         $limit = Validator::paginationLimit($request->query, 500, 1000);
-        return Response::json($this->queryService->getGlobalRelations($cursor, $limit));
+        $conceptId = isset($request->query['conceptId']) && is_string($request->query['conceptId']) && trim($request->query['conceptId']) !== ''
+            ? trim($request->query['conceptId'])
+            : (isset($request->query['concept_id']) && is_string($request->query['concept_id']) ? trim($request->query['concept_id']) : null);
+        return Response::json($this->queryService->getGlobalRelations($cursor, $limit, $conceptId));
     }
 
     public function changes(Request $request): Response
