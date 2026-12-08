@@ -29,6 +29,7 @@ Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3)
 - `tests/` — Automated backend integration suite (`tests/run.php`) and Android-to-Web domain algorithm parity tests (`tests/domain-algorithms.test.mjs`)
 - `docs/API_AND_DEPLOYMENT.md` — Full API specification, cPanel/phpMyAdmin migration runbook, seed import guide, and rollback checklist
 - `docs/WEB_APP.md` — Web App architecture, algorithm parity, IndexedDB isolation, keyboard shortcuts, and security controls
+- `docs/LINGUISTIC_RELATIONS_ARCHITECTURE.md` — Comprehensive linguistic relations taxonomy, cognitive word families, data sanitization pipeline, and intelligent quiz distractor engine specification
 - `android-reference/` — Unified offline-first Android client (Kotlin/Compose, Room v13, Cloud Sync, incremental vocabulary updates, canonical seed `android-reference/seed/`)
 - `.github/workflows/android.yml` — Automated Android JVM unit tests and canonical keystore-signed APK build (`ANDROID_DEBUG_KEYSTORE_BASE64`)
 
