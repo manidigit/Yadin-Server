@@ -502,7 +502,7 @@ final class AdminVocabularyDraftService
         if ($this->schemaChecked) {
             return;
         }
-        if ($this->tableExists('admin_vocabulary_drafts')) {
+        if ($this->tableExists('admin_vocabulary_drafts') && $this->tableExists('concept_relations')) {
             $this->schemaChecked = true;
             return;
         }
