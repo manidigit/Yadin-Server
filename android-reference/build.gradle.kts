@@ -37,17 +37,17 @@ tasks.register("packageRemoteSeed") {
             md.digest().joinToString("") { "%02x".format(it) }
         }
 
-        val seedRevision = (project.findProperty("seedRevision") as? String)?.toIntOrNull() ?: 124
-        val seedVersion = (project.findProperty("seedVersion") as? String)?.takeIf { it.isNotBlank() } ?: "13307_v2.5.0"
+        val seedRevision = (project.findProperty("seedRevision") as? String)?.toIntOrNull() ?: 126
+        val seedVersion = (project.findProperty("seedVersion") as? String)?.takeIf { it.isNotBlank() } ?: "13307_v3.1.0"
         val conceptCount = (project.findProperty("conceptCount") as? String)?.toIntOrNull() ?: 13307
         val updatedAt = (project.findProperty("updatedAt") as? String)?.takeIf { it.isNotBlank() }
             ?: java.time.LocalDate.now().toString()
         val downloadUrl = (project.findProperty("downloadUrl") as? String)?.takeIf { it.isNotBlank() }
             ?: "https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz"
         val changelogFa = (project.findProperty("changelogFa") as? String)?.takeIf { it.isNotBlank() }
-            ?: "نسخه کالیبره‌شده بانک واژگان آنلاین با ۱۳٬۳۰۷ واژه، ۲۸٬۷۲۹ معنی فارسی و طبقه‌بندی متوازن سطح سختی."
+            ?: "پالایش جامع نقش‌های دستوری و گسترش کامل گراف روابط واژگان (۱۳٬۳۰۷ مفهوم)."
         val changelogEn = (project.findProperty("changelogEn") as? String)?.takeIf { it.isNotBlank() }
-            ?: "Calibrated online vocabulary database with 13,307 concepts, 28,729 Persian meanings, and balanced difficulty classification."
+            ?: "Refined grammatical role classification and enriched relation graph for 13,307 concepts."
 
         fun esc(s: String): String = s
             .replace("\\", "\\\\")

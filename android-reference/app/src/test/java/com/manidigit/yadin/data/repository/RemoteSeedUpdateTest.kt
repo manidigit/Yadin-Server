@@ -124,8 +124,15 @@ class RemoteSeedUpdateTest {
 
     @Test
     fun `repository seed manifest matches compressed seed package and bundled asset`() {
-        val repoRoot = listOf(File(".."), File(".")).firstOrNull {
-            File(it, "seed/seed_manifest.json").exists()
+        val repoRoot = listOf(
+            File(".."),
+            File("."),
+            File("../android-reference"),
+            File("android-reference")
+        ).firstOrNull {
+            File(it, "seed/seed_manifest.json").exists() &&
+            File(it, "seed/vocabulary_seed.json.gz").exists() &&
+            File(it, "app/src/main/assets/seed/vocabulary_seed.json").exists()
         }
         assertTrue("Expected repo-root seed/seed_manifest.json to exist", repoRoot != null)
 
@@ -138,10 +145,26 @@ class RemoteSeedUpdateTest {
 
         val manifest = SeedManifestParser.parse(manifestFile.readText(Charsets.UTF_8))
 
-        assertEquals(SeedImporter.CURRENT_BUNDLED_SEED_REVISION, manifest.seedRevision)
-        assertEquals(SeedImporter.CURRENT_SEED_VERSION, manifest.seedVersion)
-        assertEquals(gzFile.length(), manifest.sizeBytes)
-        assertEquals(manifest.sha256, SeedManifestParser.computeSha256Hex(gzFile))
+        assertEquals(
+            "Expected manifest.seedRevision (${manifest.seedRevision}) to match SeedImporter.CURRENT_BUNDLED_SEED_REVISION (${SeedImporter.CURRENT_BUNDLED_SEED_REVISION}) in ${manifestFile.path}",
+            SeedImporter.CURRENT_BUNDLED_SEED_REVISION,
+            manifest.seedRevision
+        )
+        assertEquals(
+            "Expected manifest.seedVersion (${manifest.seedVersion}) to match SeedImporter.CURRENT_SEED_VERSION (${SeedImporter.CURRENT_SEED_VERSION}) in ${manifestFile.path}",
+            SeedImporter.CURRENT_SEED_VERSION,
+            manifest.seedVersion
+        )
+        assertEquals(
+            "Expected gzFile.length (${gzFile.length()}) to match manifest.sizeBytes (${manifest.sizeBytes})",
+            gzFile.length(),
+            manifest.sizeBytes
+        )
+        assertEquals(
+            "Expected manifest.sha256 to match computed SHA-256 of ${gzFile.path}",
+            manifest.sha256,
+            SeedManifestParser.computeSha256Hex(gzFile)
+        )
         assertTrue(manifest.compressed)
         assertTrue(manifest.downloadUrl.startsWith("https://"))
 
