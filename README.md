@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://yadin.manico.es/yadin/"><img src="https://img.shields.io/badge/WEB-Open%20Yadin-2563EB?style=for-the-badge" alt="باز کردن یادین وب"></a>
-  <a href="https://github.com/manidigit/Yadin-Server/actions/workflows/android.yml"><img src="https://img.shields.io/badge/ANDROID-2.5.4-0F766E?style=for-the-badge&logo=android&logoColor=white" alt="بیلد اندروید ۲.۵.۴"></a>
+  <a href="https://yadin.manico.es/Yadin.apk"><img src="https://img.shields.io/badge/ANDROID-Download%20APK-0F766E?style=for-the-badge&logo=android&logoColor=white" alt="دانلود مستقیم APK یادین"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/CHANGELOG-Release%20notes-6941C6?style=for-the-badge" alt="تاریخچهٔ تغییرات"></a>
 </p>
 
@@ -25,6 +25,11 @@
 <a name="screenshots"></a>
 
 ## نمای برنامه
+
+<p align="center">
+  <img src="docs/screenshots/web-home-mobile.jpg" width="360" alt="صفحهٔ خانهٔ یادین با آمار واژگان، جعبه‌های لایتنر و نوار ناوبری">
+  <br><strong>صفحهٔ خانه · نسخهٔ وب در نمای موبایل</strong>
+</p>
 
 <table>
   <tr>
@@ -44,7 +49,7 @@
 | نسخه | شروع کار |
 | --- | --- |
 | **وب** | [یادین وب](https://yadin.manico.es/yadin/) را باز کن و با حسابی که مدیر سامانه ساخته وارد شو. |
-| **اندروید** | از [صفحهٔ دانلود بیلد ۲.۵.۴](https://github.com/manidigit/Yadin-Server/actions/runs/48172645516/artifacts/16221439848) بستهٔ `yadin-android-debug-apk` را بگیر، ZIP را باز کن و `app-debug.apk` را نصب کن. دریافت Artifact مخزن خصوصی به دسترسی GitHub نیاز دارد. |
+| **اندروید** | [دانلود مستقیم APK از سایت یادین](https://yadin.manico.es/Yadin.apk). برای دسترسی به بیلد شماره‌دار، از [صفحهٔ دانلود بیلد ۲.۵.۴](https://github.com/manidigit/Yadin-Server/actions/runs/48172645516/artifacts/16221439848) بستهٔ `yadin-android-debug-apk` را بگیر، ZIP را باز کن و `app-debug.apk` را نصب کن. دریافت Artifact مخزن خصوصی به دسترسی GitHub نیاز دارد. |
 
 1. در **کتابخانه** یک واژه را جست‌وجو کن و ترجمه، تلفظ و روابط موجودش را ببین.
 2. در **مرور**، جهت زبان، نوع تمرین، دسته، سطح و تعداد کارت‌ها را انتخاب کن.
