@@ -2376,20 +2376,11 @@ export function buildWordDetailModal(ctx, concept) {
     ),
     el('div', { className: 'row-between', style: { gap: '10px' } },
       el('h2', { className: 'es-text', style: { margin: 0, fontSize: '1.6rem' } }, primaryEs),
-      el('div', { className: 'row', style: { gap: '6px' } },
-        el('button', {
-          type: 'button',
-          className: `star-icon-btn ${isFocused ? 'active' : ''}`,
-          title: isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
-          'aria-label': isFocused ? 'حذف از مخزن کلمات مهم' : 'افزودن به مخزن کلمات مهم',
-          onClick: () => actions.toggleFocusConcept(concept.id),
-        }, svgIcon(isFocused ? 'star' : 'starOutline', 20)),
-        primaryEs ? el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          onClick: () => speakSpanish(primaryEs, state.settings),
-        }, svgIcon('volume', 16), 'تلفظ') : null
-      )
+      primaryEs ? el('button', {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        onClick: () => speakSpanish(primaryEs, state.settings),
+      }, svgIcon('volume', 16), 'تلفظ') : null
     ),
     el('div', { className: 'translation-list' },
       ...faRows.map((row) =>

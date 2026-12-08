@@ -1,6 +1,6 @@
 # Yadin Server & Web App
 
-Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3), and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, Room v13, 13,307-concept canonical vocabulary seed, rev `125`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
+Multi-user PHP 8.3 + MariaDB 10.6 backend, zero-build RTL Web App (IndexedDB v3), and **Offline-First + Online Cloud Sync Android App** (`android-reference/`, Room v13, 13,307-concept canonical vocabulary seed, rev `126`) for the **Yadin** language-learning platform, deployed on cPanel shared hosting over explicit FTPS.
 
 ## Architecture Overview
 

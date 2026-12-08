@@ -182,7 +182,7 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 
 ## 6. Android & Web Client Offline-First Sync & Feature Parity (`android-reference/` & `web/`)
 
-The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v3.0.0` / rev `125`**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`, **IndexedDB v3**) shares the same domain logic, settings schema, backup format (`schemaVersion = 3`), grammatical/relation metadata, Priority Focus Pool, and two-way sync protocol.
+The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v3.1.0` / rev `126`**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`, **IndexedDB v3**) shares the same domain logic, settings schema, backup format (`schemaVersion = 3`), grammatical/relation metadata, Priority Focus Pool, and two-way sync protocol.
 
 ### 6.1 In-Place APK Update Guarantee
 - `applicationId` (`com.manidigit.yadin`) is unchanged and existing user data is preserved across upgrades.
@@ -202,6 +202,6 @@ The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository` & `CloudSyncManager`):**
   - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, `GET /api/v1/vocabulary/relations`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits, grammatical metadata, relations, and tombstones while preserving all local learning progress.
   - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
-  - On upgrade to seed revision `125` (`13307_v3.0.0`), `SeedImporter.shouldReimportForSeedUpgrade()` automatically populates `grammarRole`, `isNegative`, and baseline `SEED` `concept_relations` cleanly without overwriting `126+` online updates.
+  - On upgrade to seed revision `126` (`13307_v3.1.0`), `SeedImporter.shouldReimportForSeedUpgrade()` automatically populates refined `grammarRole`, `isNegative`, and comprehensively enriched baseline `SEED` `concept_relations` (`17,658` links across all 9 types) cleanly without overwriting `127+` online updates.
 
 

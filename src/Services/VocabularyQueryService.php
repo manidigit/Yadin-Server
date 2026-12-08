@@ -7,7 +7,7 @@ use PDO;
 
 final class VocabularyQueryService
 {
-    public const BUNDLED_BASELINE_REVISION = 125;
+    public const BUNDLED_BASELINE_REVISION = 126;
 
     public function __construct(private readonly PDO $pdo) {}
 

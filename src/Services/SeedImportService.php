@@ -134,13 +134,14 @@ final class SeedImportService
             throw new RuntimeException('Seed payload contains no concepts or contents.');
         }
 
-        // Idempotency guard: if this exact revision already exists with matching count, return cleanly without re-writing.
+        // Idempotency guard: if this exact revision and SHA-256 already exist with matching count, return cleanly without re-writing.
         $revStmt = $this->pdo->prepare('SELECT id, concept_count, snapshot_sha256 FROM vocabulary_revisions WHERE revision_number = :rev LIMIT 1');
         $revStmt->execute(['rev' => $seedRevision]);
         $existingRev = $revStmt->fetch(PDO::FETCH_ASSOC);
         if ($existingRev !== false) {
             $globalCount = (int) $this->pdo->query("SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published'")->fetchColumn();
-            if ($globalCount >= count($concepts)) {
+            $existingSha = strtolower(trim((string) ($existingRev['snapshot_sha256'] ?? '')));
+            if ($globalCount >= count($concepts) && $existingSha === strtolower($sha256)) {
                 return [
                     'alreadyImported' => true,
                     'seedRevision' => $seedRevision,
@@ -150,6 +151,7 @@ final class SeedImportService
                     'conceptsImported' => $globalCount,
                     'contentsImported' => count($contents),
                     'conceptCategoriesImported' => count($conceptCategories),
+                    'relationsImported' => count($relations),
                     'obsoleteIdsRecorded' => count($obsoleteIds),
                 ];
             }

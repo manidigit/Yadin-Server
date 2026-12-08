@@ -28,6 +28,51 @@ export class YadinSyncManager {
   }
 
   /**
+   * Downloads active global concept relations from /api/v1/vocabulary/relations
+   * and attaches outgoing relation arrays onto cached globalConcepts in IndexedDB.
+   */
+  async _syncGlobalRelations(serverRev, onProgress = null) {
+    const relsBySource = new Map();
+    let cursor = 0;
+    let hasMore = true;
+    let totalFetched = 0;
+
+    while (hasMore) {
+      const page = await this.api.vocabularyRelations(cursor, 1000);
+      const items = page?.items || [];
+      for (const rel of items) {
+        if (!rel?.sourceConceptId) continue;
+        let list = relsBySource.get(rel.sourceConceptId);
+        if (!list) {
+          list = [];
+          relsBySource.set(rel.sourceConceptId, list);
+        }
+        list.push(rel);
+      }
+      totalFetched += items.length;
+      if (onProgress) {
+        onProgress({ phase: 'global_relations', loaded: totalFetched, total: totalFetched });
+      }
+      hasMore = Boolean(page?.hasMore && page?.nextCursor);
+      cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
+    }
+
+    const allConcepts = await this.db.getAllGlobalConcepts();
+    if (allConcepts.length > 0) {
+      const updated = allConcepts.map((c) => ({
+        ...c,
+        relations: relsBySource.get(c.id) || [],
+      }));
+      const batchSize = 500;
+      for (let i = 0; i < updated.length; i += batchSize) {
+        await this.db.putGlobalConceptsBatch(updated.slice(i, i + batchSize));
+      }
+    }
+    await this.db.setMeta('global_relations_synced_rev', serverRev);
+    return totalFetched;
+  }
+
+  /**
    * Syncs global vocabulary incrementally (manifest -> resumable snapshot on first load or changes delta).
    */
   async syncGlobalVocabulary(onProgress = null) {
@@ -40,6 +85,7 @@ export class YadinSyncManager {
     if (serverRev === 0) {
       if (localRev > 0) {
         await this.db.setMeta('global_vocab_revision', 0);
+        await this.db.setMeta('global_relations_synced_rev', 0);
         await this.db.setMeta('global_snapshot_progress', null);
       }
       return {
@@ -50,14 +96,24 @@ export class YadinSyncManager {
       };
     }
 
+    const relSyncedRev = Number(await this.db.getMeta('global_relations_synced_rev', 0));
+
     if (localRev === serverRev && localRev > 0) {
       const existing = await this.db.getAllGlobalConcepts();
-      if (existing.length >= expectedCount) {
+      const hasGrammarMetadata = existing.some((c) => Boolean(c.grammarRole));
+      if (existing.length >= expectedCount && hasGrammarMetadata) {
+        if (relSyncedRev !== serverRev) {
+          await this._syncGlobalRelations(serverRev, onProgress);
+          return { revision: localRev, conceptCount: existing.length, updated: true };
+        }
         return { revision: localRev, conceptCount: existing.length, updated: false };
       }
     }
 
-    if (localRev > 0 && localRev < serverRev) {
+    // Force full snapshot refresh when crossing baseline rev 126 so all refined grammarRole & relation updates arrive
+    const needsBaselineSnapshotUpgrade = localRev > 0 && localRev < 126 && serverRev >= 126;
+
+    if (localRev > 0 && localRev < serverRev && !needsBaselineSnapshotUpgrade) {
       // Incremental delta sync via /api/v1/vocabulary/changes
       let cursor = 0;
       let hasMore = true;
@@ -83,6 +139,7 @@ export class YadinSyncManager {
       }
       const cats = await this.api.vocabularyCategories();
       if (cats?.items) await this.db.putGlobalCategories(cats.items);
+      await this._syncGlobalRelations(serverRev, onProgress);
       await this.db.setMeta('global_vocab_revision', serverRev);
       await this.db.setMeta('global_snapshot_progress', null);
       return { revision: serverRev, conceptCount: expectedCount, updated: true };
@@ -131,6 +188,7 @@ export class YadinSyncManager {
 
     await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
+    await this.db.setMeta('global_relations_synced_rev', serverRev);
     return { revision: serverRev, conceptCount: loaded, updated: true };
   }
 

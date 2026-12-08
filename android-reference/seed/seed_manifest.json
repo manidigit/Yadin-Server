@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "seedRevision": 125,
-  "seedVersion": "13307_v3.0.0",
+  "seedRevision": 126,
+  "seedVersion": "13307_v3.1.0",
   "conceptCount": 13307,
-  "updatedAt": "2026-12-07",
-  "sizeBytes": 4271942,
-  "sha256": "860e6737ff49517995e3b83fc89420cc397c81ce66a4606cb643d2f68ddf5ee0",
+  "updatedAt": "2026-12-08",
+  "sizeBytes": 4629883,
+  "sha256": "0735ba10fb2d850e4e97146dc7b2924599924071dd730d01fdd87497b34476fe",
   "compressed": true,
   "downloadUrl": "https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz",
-  "changelogFa": "افزودن شبکه ارتباطی واژگان (مترادف، متضاد، اشتقاق، صرف فعل، صورت منفی و کاربرد در جمله) به همراه دسته‌بندی فعل‌ها و عبارت‌های منفی.",
-  "changelogEn": "Added directed & symmetric vocabulary relations (synonyms, antonyms, derivations, verb inflections, negative forms, usage links) plus verb/negative classification.",
-  "relationCount": 11119
+  "changelogFa": "پالایش جامع نقش‌های دستوری (به‌ویژه صفت‌ها و قیدها) و گسترش کامل گراف روابط واژگان شامل مترادف، متضاد، هم‌ریشه/خانواده واژگانی، تشابه املایی و تلفظی، اشتقاق، صرف فعل، صورت منفی و مثال در جمله.",
+  "changelogEn": "Refined grammatical role classification and comprehensively enriched vocabulary graph with synonyms, antonyms, word families, orthographic/phonetic contrasts, derivations, inflections, negatives, and usage examples.",
+  "relationCount": 17658
 }

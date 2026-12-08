@@ -1603,5 +1603,89 @@ test('Progress parity: weighted retentionScore, cumulative overdue forecastSumma
   assert.equal(outbox.some((o) => o.entityId === 'STREAK_3_DAYS'), false);
 });
 
+test('YadinSyncManager.syncGlobalVocabulary attaches /vocabulary/relations and refreshes baseline rev 126 metadata', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+
+  const meta = new Map([
+    ['global_vocab_revision', 126],
+    ['global_relations_synced_rev', 0],
+  ]);
+  const globalConcepts = new Map([
+    ['g1', { id: 'g1', grammarRole: 'ADJECTIVE', contents: [{ languageCode: 'es', text: 'amable' }], relations: [] }],
+    ['g2', { id: 'g2', grammarRole: 'ADJECTIVE', contents: [{ languageCode: 'es', text: 'simpático' }], relations: [] }],
+  ]);
+  const globalCats = new Map();
+
+  const mockDb = {
+    getMeta: async (k, fallback = null) => (meta.has(k) ? meta.get(k) : fallback),
+    setMeta: async (k, v) => { meta.set(k, v); },
+    getAllGlobalConcepts: async () => Array.from(globalConcepts.values()),
+    putGlobalConceptsBatch: async (items) => {
+      for (const it of items) globalConcepts.set(it.id, it);
+    },
+    putGlobalCategories: async (cats) => {
+      for (const c of cats) globalCats.set(c.id, c);
+    },
+    clearGlobalConcepts: async () => { globalConcepts.clear(); globalCats.clear(); },
+  };
+
+  let snapshotCalls = 0;
+  let relationsCalls = 0;
+  const mockApi = {
+    vocabularyManifest: async () => ({ revisionNumber: 126, conceptCount: 2 }),
+    vocabularyRelations: async () => {
+      relationsCalls++;
+      return {
+        items: [{
+          id: 'r1',
+          sourceConceptId: 'g1',
+          targetConceptId: 'g2',
+          relationType: 'SYNONYM',
+          isBidirectional: true,
+        }],
+        hasMore: false,
+        nextCursor: null,
+      };
+    },
+    vocabularySnapshot: async () => {
+      snapshotCalls++;
+      return {
+        categories: [{ id: 'cat1', name: 'صفات' }],
+        items: [
+          { id: 'g1', grammarRole: 'ADJECTIVE', relations: [{ id: 'r1', sourceConceptId: 'g1', targetConceptId: 'g2', relationType: 'SYNONYM', isBidirectional: true }] },
+          { id: 'g2', grammarRole: 'ADJECTIVE', relations: [] },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      };
+    },
+  };
+
+  const mgr = new YadinSyncManager(mockApi, mockDb);
+
+  // Case 1: localRev === serverRev (126), but relations haven't been synced yet -> fetches /vocabulary/relations
+  const res1 = await mgr.syncGlobalVocabulary();
+  assert.equal(res1.updated, true);
+  assert.equal(relationsCalls, 1);
+  assert.equal(snapshotCalls, 0);
+  assert.equal(globalConcepts.get('g1').relations.length, 1);
+  assert.equal(meta.get('global_relations_synced_rev'), 126);
+
+  // Case 2: Second call is a clean no-op when rev and relations match
+  const res2 = await mgr.syncGlobalVocabulary();
+  assert.equal(res2.updated, false);
+  assert.equal(relationsCalls, 1);
+
+  // Case 3: User upgrading from rev 125 -> 126 triggers full snapshot refresh to pick up refined grammarRole & relations
+  await mockDb.setMeta('global_vocab_revision', 125);
+  await mockDb.setMeta('global_relations_synced_rev', 125);
+  const res3 = await mgr.syncGlobalVocabulary();
+  assert.equal(res3.updated, true);
+  assert.equal(snapshotCalls, 1);
+  assert.equal(meta.get('global_vocab_revision'), 126);
+  assert.equal(meta.get('global_relations_synced_rev'), 126);
+});
+
+
 
 

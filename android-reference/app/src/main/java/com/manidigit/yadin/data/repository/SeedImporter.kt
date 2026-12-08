@@ -57,8 +57,8 @@ class SeedImporter(
 ) {
 
     companion object {
-        const val CURRENT_SEED_VERSION = "13307_v3.0.0"
-        const val CURRENT_BUNDLED_SEED_REVISION = 125
+        const val CURRENT_SEED_VERSION = "13307_v3.1.0"
+        const val CURRENT_BUNDLED_SEED_REVISION = 126
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
