@@ -3,6 +3,7 @@
  * Directly uses the ported Android algorithms so behavior is identical across Android and Web.
  */
 
+import { orderRelatedReview, reviewPriority } from '../domain/relatedReview.js';
 import { calculateStreakDays, isDue, now, todayDayString, uuidV4 } from '../domain/clock.js';
 import {
   ACHIEVEMENT_CATALOG,
@@ -589,6 +590,8 @@ export function buildReviewSession({
   entryTypeFilter = 'ALL',
   difficultyFilter = 'ALL',
   limit = 20,
+  relatedReview = false,
+  relatedScores = null,
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
@@ -727,7 +730,21 @@ export function buildReviewSession({
       selectedEntries = pool.slice(0, requestedLimit).map((concept) => ({ concept, quizQuestion: null }));
     }
   } else {
-    selectedEntries = pool.slice(0, requestedLimit).map((concept) => ({ concept, quizQuestion: null }));
+    const selected = pool.slice(0, requestedLimit);
+    const byId = new Map(selected.map((concept) => [concept.id, concept]));
+    const ordered = mode === 'FLASHCARD' && relatedReview && relatedScores
+      ? orderRelatedReview(
+          selected.map((concept) => concept.id),
+          relatedScores,
+          (id) => {
+            const state = learningMap.get(`${id}:${direction}`);
+            const practiced = state?.lastReviewedDay || (state?.stage && state.stage !== 'DAILY')
+              || state?.sm2Repetitions > 0 || state?.fsrsReps > 0;
+            return practiced ? reviewPriority(state.nextReviewDay, today) : 3;
+          }
+        ).map((id) => byId.get(id))
+      : selected;
+    selectedEntries = ordered.map((concept) => ({ concept, quizQuestion: null }));
   }
 
   return {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -134,6 +135,7 @@ fun ReviewSetupScreen(
     var freePracticeFocus by remember(initialFreePracticeFocus) { mutableStateOf(initialFreePracticeFocus) }
     var selectedGrammarRoles by remember { mutableStateOf<Set<GrammarRole>>(emptySet()) }
     var onlyNegatives by remember { mutableStateOf(false) }
+    var relatedReview by remember { mutableStateOf(false) }
     var selectedMaxCards by remember(initialMaxCards) { mutableStateOf(initialMaxCards) }
 
     fun buildFilters() = ReviewFilters(
@@ -149,6 +151,7 @@ fun ReviewSetupScreen(
         grammarRoles = selectedGrammarRoles,
         onlyNegatives = onlyNegatives,
         maxCards = selectedMaxCards,
+        relatedReview = relatedReview,
         algorithm = when (selectedType) {
             ReviewType.SM2 -> SpacedRepetitionAlgorithm.SM2
             ReviewType.FSRS -> SpacedRepetitionAlgorithm.FSRS
@@ -699,6 +702,23 @@ fun ReviewSetupScreen(
                         }
                     }
                 }
+            }
+        }
+
+        if (selectedMode == ReviewMode.FLASHCARD) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.related_review_current_queue),
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = relatedReview,
+                    onCheckedChange = { relatedReview = it },
+                    modifier = Modifier.testTag("related_review_switch")
+                )
             }
         }
 

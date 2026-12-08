@@ -8,6 +8,7 @@ import { clear, el, formatFaNumber, svgIcon } from './core/dom.js';
 import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
+import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
 import { uuidV4 } from './domain/clock.js';
 import {
   canonicalKey,
@@ -96,6 +97,7 @@ const state = {
   focusMap: new Map(),
   personalRelations: [],
   relationsByConcept: new Map(),
+  learningGroupsByConcept: new Map(),
   openDetailConceptId: null,
   historyRows: [],
   achievements: [],
@@ -338,6 +340,7 @@ async function hydrateFromLocalDb() {
   state.focusMap = fMap;
   state.personalRelations = personalRelationRows || [];
   state.relationsByConcept = buildRelationsIndex(globalConcepts, personalConcepts, state.personalRelations);
+  state.learningGroupsByConcept = indexLearningGroups(globalConcepts);
 
   const lMap = new Map();
   for (const r of learningRows) lMap.set(`${r.conceptId}:${r.direction}`, r);
@@ -598,6 +601,7 @@ const actions = {
       difficultyMap: state.difficultyMap,
       focusMap: state.focusMap,
       ...state.reviewSetup,
+      relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
     });
     if (s.totalItems === 0) {
       showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
@@ -2987,6 +2991,8 @@ function resetSessionState() {
   state.focusMap = new Map();
   state.personalRelations = [];
   state.relationsByConcept = new Map();
+  state.learningGroupsByConcept = new Map();
+  state.reviewSetup.relatedReview = false;
   state.openDetailConceptId = null;
   state.historyRows = [];
   state.achievements = [];

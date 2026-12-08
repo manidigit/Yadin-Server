@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { buildReviewSession } from '../web/js/core/reviewEngine.js';
+import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
+import { LEARNING_GROUPS } from '../web/js/domain/learningGroupCatalog.js';
+import { orderRelatedReview } from '../web/js/domain/relatedReview.js';
 
 import {
   addDays,
@@ -1689,3 +1694,67 @@ test('YadinSyncManager.syncGlobalVocabulary attaches /vocabulary/relations and r
 
 
 
+
+
+test('related review preserves the queue, honors tiers and never expands from a related member', () => {
+  const edges = new Map([
+    ['a', new Map([['c', 0.9], ['e', 0.9], ['outside', 1]])],
+    ['c', new Map([['d', 1]])],
+  ]);
+  const queue = ['a', 'b', 'c', 'd', 'e'];
+  const score = (id) => edges.get(id) || new Map();
+  const priority = (id) => id === 'e' ? 1 : 0;
+  assert.deepEqual(orderRelatedReview(queue, score, priority), ['a', 'c', 'b', 'd', 'e']);
+  assert.deepEqual(orderRelatedReview(queue, score, priority, 0), queue);
+  assert.deepEqual(queue, ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('learning group memberships are bidirectional, overlap and exclude unavailable concepts', () => {
+  const pan = LEARNING_GROUPS.find((group) => group.id === 'es:pan');
+  const bakery = LEARNING_GROUPS.find((group) => group.id === 'es:bakery');
+  const ids = [...new Set([...pan.members, ...bakery.members].map((member) => member.conceptId))];
+  const index = indexLearningGroups(ids.map((id) => ({ id })));
+  const shared = bakery.members.find((member) => pan.members.some((other) => other.conceptId === member.conceptId));
+  assert.ok(shared);
+  assert.equal(index.get(shared.conceptId).filter((group) => ['es:pan', 'es:bakery'].includes(group.id)).length, 2);
+  assert.equal(indexLearningGroups([{ id: ids[0] }, ...ids.slice(1).map((id) => ({ id, active: false }))]).size, 0);
+});
+
+test('confusable direct or group neighbors cannot be promoted by a second relation', () => {
+  const rels = new Map([['a', [
+    { relatedConceptId: 'b', relationType: 'SYNONYM', confidence: 1 },
+    { relatedConceptId: 'c', relationType: 'RELATED_TO', confidence: 1 },
+  ]]]);
+  const groups = new Map([['a', [
+    { members: [{ conceptId: 'b' }], evaluation: { educationalValue: 0.85 } },
+    { members: [{ conceptId: 'c' }], evaluation: { educationalValue: 0.6, confusionRisk: 0.8 } },
+  ]]]);
+  assert.equal(relatedScores('a', rels, groups).size, 0);
+});
+
+test('web flashcard integration reorders selected cards only when enabled', (context) => {
+  context.mock.method(Math, 'random', () => 0.999);
+  const concepts = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+    id, scope: 'global', categoryId: id === 'e' ? 'other' : 'target',
+    primaryEs: id, primaryFa: 'معنی', contents: [
+      { languageCode: 'es', text: id },
+      { languageCode: 'fa', text: 'معنی' },
+    ],
+  }));
+  const options = {
+    concepts, learningMap: new Map(), difficultyMap: new Map(),
+    mode: 'FLASHCARD', categoryId: 'target', limit: 3,
+    relatedScores: (id) => id === 'a' ? new Map([['c', 1], ['d', 1], ['e', 1]]) : new Map(),
+  };
+  assert.deepEqual(buildReviewSession(options).items.map((item) => item.conceptId), ['a', 'b', 'c']);
+  assert.deepEqual(buildReviewSession({ ...options, relatedReview: true }).items.map((item) => item.conceptId), ['a', 'c', 'b']);
+});
+
+test('the published web catalog and Android bundle are in sync', () => {
+  assert.equal(new Set(LEARNING_GROUPS.map((group) => group.id)).size, LEARNING_GROUPS.length);
+  for (const { members } of LEARNING_GROUPS) {
+    assert.ok(members.length >= 2);
+    assert.equal(new Set(members.map((member) => member.conceptId)).size, members.length);
+  }
+  execFileSync(process.execPath, ['scripts/generate_learning_groups.mjs', '--check']);
+});

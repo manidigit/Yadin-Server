@@ -485,6 +485,17 @@ export function renderReviewSetupView(ctx) {
     )
   );
 
+  const relatedReviewControl = setup.mode === 'FLASHCARD'
+    ? el('label', { className: 'row gemini-card', style: { gap: '8px' } },
+        el('input', {
+          type: 'checkbox',
+          checked: !!setup.relatedReview,
+          onChange: (event) => { setup.relatedReview = event.target.checked; },
+        }),
+        'اولویت با واژه‌های مرتبط در همین صف'
+      )
+    : null;
+
   // Full-width Rounded Pill Start CTA
   const startCta = el('button', {
     type: 'button',
@@ -503,6 +514,7 @@ export function renderReviewSetupView(ctx) {
     modeCard,
     sourceCard,
     diffAndLimitCard,
+    relatedReviewControl,
     startCta
   );
 }
@@ -578,6 +590,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   const isFocused = Boolean(state.focusMap?.has(concept.id));
   const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
   const relations = state.relationsByConcept?.get(concept.id) || [];
+  const groups = state.learningGroupsByConcept?.get(concept.id) || [];
 
   const cardNode = el('div', {
     className: 'flashcard gemini-card',
@@ -658,7 +671,20 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
                   )
                 )
               )
-            : null
+            : null,
+          ...groups.map((group) => el('div', {
+              className: 'study-relations-box',
+              onClick: (event) => event.stopPropagation(),
+            },
+            el('strong', {}, group.titleFa),
+            el('p', { className: 'muted' }, group.noteFa),
+            el('div', { className: 'chips' }, ...group.members.filter((member) => member.conceptId !== concept.id)
+              .map((member) => el('button', {
+                type: 'button',
+                className: 'chip es-text',
+                onClick: () => actions.openWordDetailModal(member.concept),
+              }, extractConceptTexts(member.concept).primaryEs)))
+          ))
         )
       : el('p', { className: 'muted', style: { margin: '12px 0 0', fontSize: '0.88rem' } },
           'برای مشاهده پاسخ روی کارت ضربه بزنید یا کلید Space را بفشارید'

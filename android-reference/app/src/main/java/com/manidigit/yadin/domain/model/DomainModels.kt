@@ -114,6 +114,8 @@ data class WordDetail(
     val focusNote: String? = null
 )
 
+data class ReviewLearningGroup(val group: LearningGroup, val memberTexts: List<String>)
+
 data class ReviewCard(
     val conceptId: String,
     val direction: CardDirection,
@@ -137,7 +139,8 @@ data class ReviewCard(
     val isFocused: Boolean = false,
     val grammarRole: GrammarRole? = null,
     val isNegative: Boolean = false,
-    val relations: List<VocabularyRelationEntry> = emptyList()
+    val relations: List<VocabularyRelationEntry> = emptyList(),
+    val learningGroups: List<ReviewLearningGroup> = emptyList()
 )
 
 data class QuizQuestion(

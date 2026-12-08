@@ -849,4 +849,5 @@ libro: book</string>
     <string name="home_focus_pool_action">Study Priority</string>
     <string name="review_setup_grammar_filter_title">Grammar Role &amp; Negatives</string>
     <string name="word_focus_note_label">Focus Note</string>
+    <string name="related_review_current_queue">Prioritize related words in this queue</string>
 </resources>

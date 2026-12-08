@@ -1470,6 +1470,27 @@ private fun FlashcardBackFace(
                 )
             }
 
+            for (preview in card.learningGroups) {
+                val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+                val english = language == "en"
+                Text(
+                    text = if (english) preview.group.titleEn else preview.group.titleFa,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary
+                )
+                Text(
+                    text = preview.memberTexts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = if (english) preview.group.noteEn else preview.group.noteFa,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
             if (card.relations.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Column(

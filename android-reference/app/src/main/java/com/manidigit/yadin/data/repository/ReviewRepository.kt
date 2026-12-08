@@ -15,6 +15,8 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.domain.algorithm.DifficultyCalculator
+import com.manidigit.yadin.domain.algorithm.RelatedReview
+import com.manidigit.yadin.domain.model.LearningGroups
 import com.manidigit.yadin.domain.algorithm.FsrsAlgorithm
 import com.manidigit.yadin.domain.algorithm.FsrsRating
 import com.manidigit.yadin.domain.algorithm.FsrsState
@@ -32,6 +34,7 @@ import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.QuizOption
 import com.manidigit.yadin.domain.model.QuizQuestion
 import com.manidigit.yadin.domain.model.ReviewCard
+import com.manidigit.yadin.domain.model.ReviewLearningGroup
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewSession
 import com.manidigit.yadin.domain.model.ReviewType
@@ -80,7 +83,8 @@ data class ReviewFilters(
     val onlyFocused: Boolean = false,
     val freePracticeFocus: Boolean = false,
     val grammarRoles: Set<GrammarRole> = emptySet(),
-    val onlyNegatives: Boolean = false
+    val onlyNegatives: Boolean = false,
+    val relatedReview: Boolean = false
 )
 
 class ReviewRepository(
@@ -181,7 +185,7 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        val conceptIds = if (filters.direction == CardDirection.REVERSE) {
+        val selectedIds = if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
                 filters = filters,
                 today = today,
@@ -213,6 +217,11 @@ class ReviewRepository(
             selectAndInterleaveByCategory(rawPoolIds, filters.maxCards)
         }
 
+        val conceptIds = if (filters.direction == CardDirection.NORMAL) {
+            orderFlashcards(selectedIds, filters, today)
+        } else {
+            selectedIds
+        }
         val sessionId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
 
@@ -349,7 +358,7 @@ class ReviewRepository(
             if (freshPoolIds.isEmpty()) continue
 
             val interleavedTierIds = selectAndInterleaveByCategory(freshPoolIds, remaining)
-            for (cid in interleavedTierIds) {
+            for (cid in orderFlashcards(interleavedTierIds, filters, today)) {
                 if (seenIds.add(cid)) {
                     selectedIds.add(cid)
                 }
@@ -357,6 +366,59 @@ class ReviewRepository(
         }
 
         return selectedIds
+    }
+
+    private suspend fun orderFlashcards(
+        ids: List<String>,
+        filters: ReviewFilters,
+        today: String
+    ): List<String> {
+        if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || ids.size < 2) return ids
+        val eligible = ids.toSet()
+        val scores = mutableMapOf<String, MutableMap<String, Double>>()
+        fun addScore(from: String, to: String, score: Double) {
+            if (from == to || from !in eligible || to !in eligible || score <= 0) return
+            val neighbors = scores.getOrPut(from) { mutableMapOf() }
+            neighbors[to] = maxOf(neighbors[to] ?: 0.0, score)
+        }
+
+        val relations = database?.conceptRelationDao()?.let { dao ->
+            ids.chunked(300).flatMap { dao.getRelationsInvolvingConcepts(it) }
+        }.orEmpty()
+        val blocked = mutableMapOf<String, MutableSet<String>>()
+        fun block(from: String, to: String) {
+            blocked.getOrPut(from) { mutableSetOf() }.add(to)
+        }
+        for (relation in relations) {
+            val score = RelatedReview.relationScore(relation.relationType.name, relation.confidence)
+            if (score == 0.0) {
+                block(relation.sourceConceptId, relation.targetConceptId)
+                block(relation.targetConceptId, relation.sourceConceptId)
+            } else {
+                addScore(relation.sourceConceptId, relation.targetConceptId, score)
+                addScore(relation.targetConceptId, relation.sourceConceptId, score)
+            }
+        }
+        for (id in ids) {
+            for (group in LearningGroups.forConcept(id)) {
+                for (member in group.members) {
+                    if (group.requiresSpacing) block(id, member.conceptId)
+                    else addScore(id, member.conceptId, group.educationalValue)
+                }
+            }
+        }
+        for ((id, excluded) in blocked) scores[id]?.keys?.removeAll(excluded)
+        if (scores.values.all { it.isEmpty() }) return ids
+
+        val states = ids.chunked(300)
+            .flatMap { learningDao.getLearningStatesForConceptsByDirection(it, filters.direction) }
+            .associateBy { it.conceptId }
+        return RelatedReview.order(ids, scores, priority = { id ->
+            val state = states[id]
+            val practiced = state != null && (state.lastReviewedDay != null || state.stage != Stage.DAILY ||
+                state.sm2Repetitions > 0 || state.fsrsReps > 0)
+            if (practiced) RelatedReview.priority(state?.nextReviewDay, today) else 3
+        })
     }
 
     private suspend fun selectAndInterleaveByCategory(
@@ -540,7 +602,7 @@ class ReviewRepository(
         val itemIdsByConceptId: Map<String, String>
     )
 
-    private suspend fun loadSessionCardsInternal(sessionId: String): LoadedSessionCards = withContext(Dispatchers.IO) {
+    private suspend fun loadSessionCardsInternal(sessionId: String, includeLearningGroups: Boolean = false): LoadedSessionCards = withContext(Dispatchers.IO) {
         val items = reviewSessionDao.getItemsForSession(sessionId)
         if (items.isEmpty()) {
             return@withContext LoadedSessionCards(emptyList(), emptyMap(), emptyMap())
@@ -589,8 +651,9 @@ class ReviewRepository(
 
         val relatedConceptsMap = HashMap<String, ConceptEntity>(conceptsMap)
         val relatedContentsByConcept = HashMap<String, MutableList<ContentEntity>>(contentsByConcept)
-        val missingRelIds = rawRelations
-            .flatMap { listOf(it.sourceConceptId, it.targetConceptId) }
+        val groupsById = if (includeLearningGroups) uniqueConceptIds.associateWith(LearningGroups::forConcept) else emptyMap()
+        val groupMemberIds = groupsById.values.flatten().flatMap { group -> group.members.map { it.conceptId } }
+        val missingRelIds = (rawRelations.flatMap { listOf(it.sourceConceptId, it.targetConceptId) } + groupMemberIds)
             .distinct()
             .filter { it !in relatedConceptsMap }
         if (missingRelIds.isNotEmpty()) {
@@ -734,7 +797,20 @@ class ReviewRepository(
                     isFocused = item.conceptId in focusedIds,
                     grammarRole = concept.grammarRole,
                     isNegative = concept.isNegative,
-                    relations = cardRelations
+                    relations = cardRelations,
+                    learningGroups = groupsById[item.conceptId].orEmpty().mapNotNull { group ->
+                        val words = group.members.mapNotNull { member ->
+                            val id = member.conceptId
+                            if (id == item.conceptId || relatedConceptsMap[id]?.active != true) {
+                                null
+                            } else {
+                                relatedContentsByConcept[id]?.firstOrNull {
+                                    it.languageCode == LanguageConstants.DEFAULT_SOURCE_LANGUAGE
+                                }?.text
+                            }
+                        }
+                        if (words.isEmpty()) null else ReviewLearningGroup(group, words)
+                    }
                 )
             )
         }
@@ -759,7 +835,7 @@ class ReviewRepository(
     }
 
     suspend fun fetchCardsForSession(sessionId: String): List<ReviewCard> {
-        return loadSessionCardsInternal(sessionId).cards
+        return loadSessionCardsInternal(sessionId, includeLearningGroups = true).cards
     }
 
     private fun sampleDistinctIndices(size: Int, count: Int, rng: kotlin.random.Random): List<Int> {

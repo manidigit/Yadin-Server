@@ -849,4 +849,5 @@ libro: کتاب</string>
     <string name="home_focus_pool_action">مرور مهم‌ها</string>
     <string name="review_setup_grammar_filter_title">فیلتر دستوری و منفی‌ها</string>
     <string name="word_focus_note_label">یادداشت تمرکز</string>
+    <string name="related_review_current_queue">اولویت با واژه‌های مرتبط در همین صف</string>
 </resources>
