@@ -46,7 +46,6 @@ import com.manidigit.yadin.data.repository.ReviewFilters
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
 import com.manidigit.yadin.domain.model.EntryType
-import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.QuizLevel
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewType
@@ -133,8 +132,6 @@ fun ReviewSetupScreen(
     var selectedEntryType by remember { mutableStateOf<EntryType?>(null) }
     var onlyFocused by remember(initialOnlyFocused) { mutableStateOf(initialOnlyFocused) }
     var freePracticeFocus by remember(initialFreePracticeFocus) { mutableStateOf(initialFreePracticeFocus) }
-    var selectedGrammarRoles by remember { mutableStateOf<Set<GrammarRole>>(emptySet()) }
-    var onlyNegatives by remember { mutableStateOf(false) }
     var relatedReview by remember { mutableStateOf(false) }
     var selectedMaxCards by remember(initialMaxCards) { mutableStateOf(initialMaxCards) }
 
@@ -148,8 +145,8 @@ fun ReviewSetupScreen(
         entryTypes = if (selectedEntryType != null) setOf(selectedEntryType!!) else emptySet(),
         onlyFocused = onlyFocused,
         freePracticeFocus = onlyFocused && freePracticeFocus,
-        grammarRoles = selectedGrammarRoles,
-        onlyNegatives = onlyNegatives,
+        grammarRoles = emptySet(),
+        onlyNegatives = false,
         maxCards = selectedMaxCards,
         relatedReview = relatedReview,
         algorithm = when (selectedType) {
@@ -173,8 +170,6 @@ fun ReviewSetupScreen(
         selectedEntryType,
         onlyFocused,
         freePracticeFocus,
-        selectedGrammarRoles,
-        onlyNegatives,
         defaultAlgorithm,
         statistics?.reviewedTodayCount
     ) {
@@ -526,49 +521,6 @@ fun ReviewSetupScreen(
                                     fontSize = 11.sp
                                 )
                             }
-                        }
-
-                        // Grammar Role & Negatives Filter
-                        YadinSectionHeader(
-                            title = stringResource(R.string.review_setup_grammar_filter_title),
-                            icon = YadinIcons.filter,
-                            iconTint = colors.accentPurple
-                        )
-
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            GrammarRole.entries.forEach { role ->
-                                val selected = role in selectedGrammarRoles
-                                YadinSelectableChip(
-                                    text = stringResource(role.toStringRes()),
-                                    isSelected = selected,
-                                    accentColor = colors.accentPurple,
-                                    preserveAccentWhenUnselected = true,
-                                    highContrastSelection = true,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.testTag("review_setup_grammar_${role.name.lowercase()}"),
-                                    onClick = {
-                                        selectedGrammarRoles = if (selected) {
-                                            selectedGrammarRoles - role
-                                        } else {
-                                            selectedGrammarRoles + role
-                                        }
-                                    }
-                                )
-                            }
-                            YadinSelectableChip(
-                                text = stringResource(R.string.grammar_only_negatives_chip),
-                                isSelected = onlyNegatives,
-                                accentColor = colors.error,
-                                preserveAccentWhenUnselected = true,
-                                highContrastSelection = true,
-                                fontSize = 11.sp,
-                                modifier = Modifier.testTag("review_setup_negatives_chip"),
-                                onClick = { onlyNegatives = !onlyNegatives }
-                            )
                         }
                     }
                 }

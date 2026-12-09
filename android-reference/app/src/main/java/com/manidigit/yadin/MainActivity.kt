@@ -497,8 +497,6 @@ fun AppNavigator(
             val selectedDiff by viewModel.selectedDifficultyFilter.collectAsStateWithLifecycle()
             val onlyInactive by viewModel.showOnlyInactiveFilter.collectAsStateWithLifecycle()
             val onlyFocused by viewModel.selectedOnlyFocusedFilter.collectAsStateWithLifecycle()
-            val selectedGrammarRoles by viewModel.selectedGrammarRolesFilter.collectAsStateWithLifecycle()
-            val onlyNegatives by viewModel.selectedOnlyNegativesFilter.collectAsStateWithLifecycle()
             val focusedCount by viewModel.focusedCount.collectAsStateWithLifecycle()
             val hasMore by viewModel.hasMoreResults.collectAsStateWithLifecycle()
             val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
@@ -518,8 +516,6 @@ fun AppNavigator(
                 showOnlyInactive = onlyInactive,
                 focusedCount = focusedCount,
                 onlyFocusedFilter = onlyFocused,
-                selectedGrammarRoles = selectedGrammarRoles,
-                onlyNegativesFilter = onlyNegatives,
                 hasMoreResults = hasMore,
                 isLoadingMore = isLoadingMore,
                 appLanguageDirection = appDir,
@@ -532,8 +528,6 @@ fun AppNavigator(
                 onDifficultyFilterChange = { viewModel.onDifficultyFilterChanged(it) },
                 onInactiveFilterToggle = { viewModel.onInactiveFilterToggled(it) },
                 onFocusedFilterToggle = { viewModel.onFocusedFilterToggled(it) },
-                onGrammarRoleFilterToggle = { viewModel.onGrammarRoleFilterToggled(it) },
-                onNegativeFilterToggle = { viewModel.onNegativeFilterToggled(it) },
                 onToggleFocus = { conceptId -> viewModel.toggleFocus(conceptId) },
                 onLoadMore = { viewModel.loadNextLibraryPage() },
                 onReactivateWord = { viewModel.reactivateWord(it) },

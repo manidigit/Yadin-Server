@@ -58,8 +58,6 @@ import com.manidigit.yadin.domain.model.QuizQuestion
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.FocusStarButton
-import com.manidigit.yadin.ui.components.GrammarRoleBadge
-import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.YadinCard
@@ -278,10 +276,6 @@ fun QuizScreen(
                                         color = colors.onSurfaceVariant
                                     )
                                 }
-                            }
-                            q.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
-                            if (q.isNegative) {
-                                NegativeBadge()
                             }
                         }
 

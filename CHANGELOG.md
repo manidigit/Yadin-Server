@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (2026-12-09)
+
+- Removed grammatical role (`فعل` / `اسم` / `عبارت` / ...) and negative (`منفی` / `فقط منفی‌ها`) filters, badges, and form inputs from Flashcards, Quizzes, Review Setup, Library, Word Detail, and Add/Edit screens in both Android and Web while keeping database/sync compatibility intact.
+
 ## 2.5.4
 
 - Replaced the Android help entry with a guide to related flashcard review, queue ordering, and where links appear.

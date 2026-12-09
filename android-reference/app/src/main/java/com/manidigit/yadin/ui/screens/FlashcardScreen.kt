@@ -68,8 +68,6 @@ import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.FocusStarButton
-import com.manidigit.yadin.ui.components.GrammarRoleBadge
-import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.YadinCard
@@ -1203,10 +1201,6 @@ private fun FlashcardFrontFace(
                         )
                     }
                 }
-                card.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
-                if (card.isNegative) {
-                    NegativeBadge()
-                }
             }
 
             Row(
@@ -1363,10 +1357,6 @@ private fun FlashcardBackFace(
                                 color = colors.onSurfaceVariant
                             )
                         }
-                    }
-                    card.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
-                    if (card.isNegative) {
-                        NegativeBadge()
                     }
                 }
 

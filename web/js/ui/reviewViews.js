@@ -9,7 +9,6 @@ import {
   extractConceptTexts,
   getCardIntervalPreviews,
   getPromptAndAnswer,
-  GRAMMAR_ROLE_LABELS,
   RELATION_TYPE_LABELS,
   resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
@@ -105,10 +104,6 @@ function computeReviewSetupCounts(state) {
     if (setup.entryTypeFilter && setup.entryTypeFilter !== 'ALL') {
       if ((c.entryType || 'WORD') !== setup.entryTypeFilter) continue;
     }
-    if (setup.grammarRoleFilter && setup.grammarRoleFilter !== 'ALL') {
-      if ((c.grammarRole || null) !== setup.grammarRoleFilter) continue;
-    }
-    if (setup.onlyNegatives && !c.isNegative) continue;
     const { primaryEs, primaryFa } = extractConceptTexts(c);
     if (!primaryEs || !primaryFa) continue;
 
@@ -411,38 +406,11 @@ export function renderReviewSetupView(ctx) {
       : null
   );
 
-  const grammarRow = el('div', { className: 'filter-grid-2' },
-    el('div', { className: 'filter-select-card' },
-      el('span', { className: 'filter-select-icon' }, svgIcon('link', 20)),
-      el('div', { className: 'filter-select-body' },
-        el('label', { className: 'filter-select-label', for: 'rs-grammar' }, 'نقش دستوری'),
-        el('select', {
-          id: 'rs-grammar',
-          className: 'filter-select-native',
-          value: setup.grammarRoleFilter || 'ALL',
-          onChange: (e) => { setup.grammarRoleFilter = e.target.value; actions.rerender(); },
-        },
-          el('option', { value: 'ALL', selected: (setup.grammarRoleFilter || 'ALL') === 'ALL' }, 'همه نقش‌ها'),
-          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: setup.grammarRoleFilter === k }, lbl)
-          )
-        )
-      )
-    ),
-    el('button', {
-      type: 'button',
-      className: `chip ${setup.onlyNegatives ? 'active' : ''}`,
-      style: { minHeight: '52px', justifyContent: 'center' },
-      onClick: () => { setup.onlyNegatives = !setup.onlyNegatives; actions.rerender(); },
-    }, setup.onlyNegatives ? 'فقط فرم‌های منفی (فعال)' : 'فقط فرم‌ها و جملات منفی')
-  );
-
   const sourceCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
     sectionHeader('منبع کلمات و تکرار فاصله‌دار', 'book', 'tone-blue', algoToggleBtn),
     focusPoolControl,
     sourceTiles,
     dropdownPair,
-    grammarRow,
     scopePills
   );
 
@@ -588,7 +556,6 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
   }
 
   const isFocused = Boolean(state.focusMap?.has(concept.id));
-  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
   const relations = state.relationsByConcept?.get(concept.id) || [];
   const groups = state.learningGroupsByConcept?.get(concept.id) || [];
 
@@ -606,8 +573,6 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
     el('div', { className: 'row-between', style: { width: '100%' } },
       el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
-        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
-        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
         el('span', { className: 'badge badge-warning' }, DIFFICULTY_LABELS[ds?.currentDifficulty || concept.defaultDifficulty || 'EASY']),
         categoryName ? el('span', { className: 'badge badge-primary' }, svgIcon('folder', 14), categoryName) : null,
         concept.scope === 'personal' ? el('span', { className: 'badge badge-primary' }, 'شخصی') : null
@@ -772,14 +737,11 @@ function renderQuizBody(ctx, header, session, item, concept) {
   }
 
   const isFocused = Boolean(state.focusMap?.has(concept.id));
-  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
 
   const promptCard = el('div', { className: 'gemini-card', style: { textAlign: 'center', padding: '24px 20px' } },
     el('div', { className: 'row-between' },
       el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         el('span', { className: 'badge badge-primary' }, `سطح: ${session.quizLevel || 'BEGINNER'}`),
-        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
-        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
         categoryName ? el('span', { className: 'badge' }, svgIcon('folder', 14), categoryName) : null
       ),
       el('div', { className: 'row', style: { gap: '6px' } },

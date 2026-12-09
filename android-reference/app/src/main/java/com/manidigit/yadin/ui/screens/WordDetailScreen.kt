@@ -68,8 +68,6 @@ import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.ui.components.FocusStarButton
-import com.manidigit.yadin.ui.components.GrammarRoleBadge
-import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.YadinSelectableChip
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -263,7 +261,7 @@ fun WordDetailScreen(
                         )
                     }
 
-                    if (word.isFocused || word.concept.grammarRole != null || word.concept.isNegative || word.categories.isNotEmpty()) {
+                    if (word.isFocused || word.categories.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -291,10 +289,6 @@ fun WordDetailScreen(
                                         color = colors.warning
                                     )
                                 }
-                            }
-                            word.concept.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
-                            if (word.concept.isNegative) {
-                                NegativeBadge()
                             }
                             word.categories.forEach { cat ->
                                 Box(
@@ -840,7 +834,6 @@ private fun AddWordRelationDialog(
                                             maxLines = 1
                                         )
                                     }
-                                    candidate.concept.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
                                 }
                             }
                         }

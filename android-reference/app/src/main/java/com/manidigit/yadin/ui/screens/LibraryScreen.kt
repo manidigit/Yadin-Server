@@ -69,17 +69,13 @@ import com.manidigit.yadin.R
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.model.AuditActionType
 import com.manidigit.yadin.domain.model.Category
-import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.LibraryAuditReport
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.WordDetail
-import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.ExposedCategoryDropdown
 import com.manidigit.yadin.ui.components.FocusStarButton
-import com.manidigit.yadin.ui.components.GrammarRoleBadge
-import com.manidigit.yadin.ui.components.NegativeBadge
 import com.manidigit.yadin.ui.components.SpeakButton
 import com.manidigit.yadin.ui.components.StageBadge
 import com.manidigit.yadin.ui.components.VocabStatType
@@ -106,8 +102,6 @@ fun LibraryScreen(
     showOnlyInactive: Boolean = false,
     focusedCount: Int = 0,
     onlyFocusedFilter: Boolean = false,
-    selectedGrammarRoles: Set<GrammarRole> = emptySet(),
-    onlyNegativesFilter: Boolean = false,
     hasMoreResults: Boolean = false,
     isLoadingMore: Boolean = false,
     appLanguageDirection: com.manidigit.yadin.domain.model.CardDirection = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
@@ -117,8 +111,6 @@ fun LibraryScreen(
     onDifficultyFilterChange: (com.manidigit.yadin.domain.model.VocabularyDifficulty?) -> Unit = {},
     onInactiveFilterToggle: (Boolean) -> Unit = {},
     onFocusedFilterToggle: (Boolean) -> Unit = {},
-    onGrammarRoleFilterToggle: (GrammarRole) -> Unit = {},
-    onNegativeFilterToggle: (Boolean) -> Unit = {},
     onToggleFocus: (String) -> Unit = {},
     onLoadMore: () -> Unit = {},
     onReactivateWord: ((String) -> Unit)? = null,
@@ -338,7 +330,7 @@ fun LibraryScreen(
                     )
                 }
 
-                // Quick Focus Pool, Grammar Role & Negatives Chips
+                // Quick Focus Pool Chip
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -355,33 +347,6 @@ fun LibraryScreen(
                             fontSize = 11.sp,
                             modifier = Modifier.testTag("library_filter_focus_chip"),
                             onClick = { onFocusedFilterToggle(!onlyFocusedFilter) }
-                        )
-                    }
-                    item {
-                        YadinSelectableChip(
-                            text = stringResource(R.string.grammar_only_negatives_chip),
-                            isSelected = onlyNegativesFilter,
-                            accentColor = colors.error,
-                            preserveAccentWhenUnselected = true,
-                            highContrastSelection = true,
-                            minHeight = 34.dp,
-                            fontSize = 11.sp,
-                            modifier = Modifier.testTag("library_filter_negatives_chip"),
-                            onClick = { onNegativeFilterToggle(!onlyNegativesFilter) }
-                        )
-                    }
-                    items(GrammarRole.entries) { role ->
-                        val isSelected = role in selectedGrammarRoles
-                        YadinSelectableChip(
-                            text = stringResource(role.toStringRes()),
-                            isSelected = isSelected,
-                            accentColor = colors.accentPurple,
-                            preserveAccentWhenUnselected = true,
-                            highContrastSelection = true,
-                            minHeight = 34.dp,
-                            fontSize = 11.sp,
-                            modifier = Modifier.testTag("library_filter_grammar_${role.name.lowercase()}"),
-                            onClick = { onGrammarRoleFilterToggle(role) }
                         )
                     }
                 }
@@ -578,10 +543,6 @@ fun WordItemCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        word.concept.grammarRole?.let { GrammarRoleBadge(grammarRole = it) }
-                        if (word.concept.isNegative) {
-                            NegativeBadge()
-                        }
                         if (!word.concept.active) {
                             Text(
                                 text = stringResource(R.string.word_status_deleted),

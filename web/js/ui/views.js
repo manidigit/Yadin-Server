@@ -23,7 +23,6 @@ import {
   BIDIRECTIONAL_RELATION_TYPES,
   extractConceptTexts,
   getTieredAchievementGroups,
-  GRAMMAR_ROLE_LABELS,
   RELATION_TYPE_LABELS,
 } from '../core/reviewEngine.js';
 
@@ -630,8 +629,6 @@ export function renderHomeView(ctx) {
           state.libraryFilter.scope = 'ALL';
           state.libraryFilter.stage = 'ALL';
           state.libraryFilter.difficulty = 'ALL';
-          state.libraryFilter.grammarRole = 'ALL';
-          state.libraryFilter.onlyNegatives = false;
           state.libraryFilter.page = 1;
           actions.navigate('library');
         },
@@ -754,31 +751,13 @@ export function buildLibraryFilterModal(ctx) {
       )
     ),
     el('div', { className: 'field' },
-      el('label', {}, 'نقش دستوری'),
-      el('select', {
-        className: 'select',
-        value: f.grammarRole || 'ALL',
-        onChange: (e) => { f.grammarRole = e.target.value; f.page = 1; actions.rerender(); },
-      },
-        el('option', { value: 'ALL', selected: (f.grammarRole || 'ALL') === 'ALL' }, 'همه نقش‌های دستوری'),
-        ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
-          el('option', { value: k, selected: f.grammarRole === k }, lbl)
-        )
-      )
-    ),
-    el('div', { className: 'field' },
       el('label', {}, 'فیلترهای ویژه'),
       el('div', { className: 'chips' },
         el('button', {
           type: 'button',
           className: `chip ${f.onlyFocused ? 'active' : ''}`,
           onClick: () => { f.onlyFocused = !f.onlyFocused; f.page = 1; actions.rerender(); actions.openLibraryFilterModal(); },
-        }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` فقط کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`),
-        el('button', {
-          type: 'button',
-          className: `chip ${f.onlyNegatives ? 'active' : ''}`,
-          onClick: () => { f.onlyNegatives = !f.onlyNegatives; f.page = 1; actions.rerender(); actions.openLibraryFilterModal(); },
-        }, 'فقط فرم‌های منفی')
+        }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` فقط کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`)
       )
     ),
     el('div', { className: 'field' },
@@ -802,8 +781,6 @@ export function buildLibraryFilterModal(ctx) {
           f.categoryId = 'ALL';
           f.stage = 'ALL';
           f.entryType = 'ALL';
-          f.grammarRole = 'ALL';
-          f.onlyNegatives = false;
           f.onlyFocused = false;
           f.difficulty = 'ALL';
           f.page = 1;
@@ -991,24 +968,7 @@ export function renderLibraryView(ctx) {
       type: 'button',
       className: `chip ${f.onlyFocused ? 'active' : ''}`,
       onClick: () => { f.onlyFocused = !f.onlyFocused; f.page = 1; actions.rerender(); },
-    }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`),
-    el('button', {
-      type: 'button',
-      className: `chip ${f.onlyNegatives ? 'active' : ''}`,
-      onClick: () => { f.onlyNegatives = !f.onlyNegatives; f.page = 1; actions.rerender(); },
-    }, 'فقط فرم‌های منفی'),
-    el('select', {
-      className: 'select',
-      'aria-label': 'فیلتر نقش دستوری',
-      style: { width: 'auto', minHeight: '36px', padding: '4px 12px', fontSize: '0.8rem' },
-      value: f.grammarRole || 'ALL',
-      onChange: (e) => { f.grammarRole = e.target.value; f.page = 1; actions.rerender(); },
-    },
-      el('option', { value: 'ALL', selected: (f.grammarRole || 'ALL') === 'ALL' }, 'همه نقش‌های دستوری'),
-      ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
-        el('option', { value: k, selected: f.grammarRole === k }, lbl)
-      )
-    )
+    }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`)
   );
 
   // Mobile-only quick tools row (Batch import / New category / Admin draft)
@@ -1095,7 +1055,6 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
         : null;
       const isFocused = Boolean(state.focusMap?.has(concept.id));
       const relCount = state.relationsByConcept?.get(concept.id)?.length || 0;
-      const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
 
       return el('div', {
         className: `gemini-card word-card ${isFocused ? 'is-focused-card' : ''}`.trim(),
@@ -1146,12 +1105,10 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
               }, svgIcon('volume', 22))
             : null
         ),
-        (concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || grammarLabel || concept.isNegative || relCount > 0 || draft)
+        (concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || relCount > 0 || draft)
           ? el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
               concept.scope === 'personal' ? el('span', { className: 'status-pill tone-blue' }, 'شخصی') : null,
               concept.entryType && concept.entryType !== 'WORD' ? el('span', { className: 'badge' }, concept.entryType) : null,
-              grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
-              concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null,
               relCount > 0 ? el('span', { className: 'badge badge-primary' }, svgIcon('link', 12), `${formatFaNumber(relCount)} ارتباط`) : null,
               draft?.operation === 'upsert' ? el('span', { className: 'status-pill tone-amber' }, 'در صف ویرایش') : null,
               draft?.operation === 'delete' ? el('span', { className: 'status-pill tone-red' }, 'در صف بایگانی') : null
@@ -1189,8 +1146,6 @@ export function filterConcepts(state) {
   return state.allConcepts.filter((c) => {
     if (c.active === false) return false;
     if (f.onlyFocused && (!state.focusMap || !state.focusMap.has(c.id))) return false;
-    if (f.grammarRole && f.grammarRole !== 'ALL' && (c.grammarRole || null) !== f.grammarRole) return false;
-    if (f.onlyNegatives && !c.isNegative) return false;
     if (f.scope === 'GLOBAL' && c.scope !== 'global') return false;
     if (f.scope === 'PERSONAL' && c.scope !== 'personal') return false;
     if (f.scope === 'PRACTICED' || f.scope === 'UNPRACTICED') {
@@ -2188,7 +2143,6 @@ export function buildWordDetailModal(ctx, concept) {
   const dsR = state.difficultyMap.get(`${concept.id}:REVERSE`);
   const focusEntry = state.focusMap?.get(concept.id) || null;
   const isFocused = Boolean(focusEntry);
-  const grammarLabel = concept.grammarRole ? (GRAMMAR_ROLE_LABELS[concept.grammarRole] || concept.grammarRole) : null;
   const relations = state.relationsByConcept?.get(concept.id) || [];
 
   const focusNoteInput = el('input', {
@@ -2328,9 +2282,7 @@ export function buildWordDetailModal(ctx, concept) {
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         concept.scope === 'personal'
           ? el('span', { className: 'badge badge-primary' }, 'واژه شخصی')
-          : el('span', { className: 'badge badge-success' }, 'بانک عمومی'),
-        grammarLabel ? el('span', { className: 'status-pill tone-purple' }, grammarLabel) : null,
-        concept.isNegative ? el('span', { className: 'status-pill tone-red' }, 'منفی') : null
+          : el('span', { className: 'badge badge-success' }, 'بانک عمومی')
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
@@ -2524,8 +2476,8 @@ export function buildPersonalWordModal(ctx, editingConcept) {
       const faLines = String(fd.get('fa') || '').split('\n').map((s) => s.trim()).filter(Boolean);
       const note = String(fd.get('note') || '').trim() || null;
       const entryType = String(fd.get('entryType') || 'WORD');
-      const grammarRole = String(fd.get('grammarRole') || '') || null;
-      const isNegative = Boolean(fd.get('isNegative'));
+      const grammarRole = editingConcept?.grammarRole || null;
+      const isNegative = Boolean(editingConcept?.isNegative);
       const diff = String(fd.get('difficulty') || 'MEDIUM');
       const catId = String(fd.get('categoryId') || '') || null;
       if (!esText || faLines.length === 0) return;
@@ -2599,23 +2551,6 @@ export function buildPersonalWordModal(ctx, editingConcept) {
           ...state.categories.map((c) =>
             el('option', { value: c.id, selected: editingConcept?.categoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
           )
-        )
-      )
-    ),
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', { for: 'pw-grammar' }, 'نقش دستوری'),
-        el('select', { id: 'pw-grammar', name: 'grammarRole', className: 'select' },
-          el('option', { value: '', selected: !editingConcept?.grammarRole }, 'نامشخص'),
-          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: editingConcept?.grammarRole === k }, lbl)
-          )
-        )
-      ),
-      el('div', { className: 'field', style: { justifyContent: 'flex-end' } },
-        el('label', { className: 'toggle-check-card' },
-          el('input', { type: 'checkbox', name: 'isNegative', checked: Boolean(editingConcept?.isNegative) }),
-          el('span', {}, 'فرم یا جمله منفی است')
         )
       )
     ),
@@ -4109,8 +4044,8 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
         .map((s) => s.trim())
         .filter(Boolean);
       const entryType = String(fd.get('entryType') || 'WORD');
-      const grammarRole = String(fd.get('grammarRole') || '') || null;
-      const isNegative = Boolean(fd.get('isNegative'));
+      const grammarRole = effectiveSource?.grammarRole || null;
+      const isNegative = Boolean(effectiveSource?.isNegative);
       const diff = String(fd.get('difficulty') || 'MEDIUM');
       const catId = String(fd.get('categoryId') || '') || null;
 
@@ -4201,21 +4136,6 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
           ...Object.entries(DIFF_LABELS).map(([k, lbl]) =>
             el('option', { value: k, selected: (effectiveSource?.defaultDifficulty || 'MEDIUM') === k }, lbl)
           )
-        )
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'gw-grammar' }, 'نقش دستوری'),
-        el('select', { id: 'gw-grammar', name: 'grammarRole', className: 'select' },
-          el('option', { value: '', selected: !effectiveSource?.grammarRole }, 'نامشخص'),
-          ...Object.entries(GRAMMAR_ROLE_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: effectiveSource?.grammarRole === k }, lbl)
-          )
-        )
-      ),
-      el('div', { className: 'field', style: { justifyContent: 'flex-end' } },
-        el('label', { className: 'toggle-check-card' },
-          el('input', { type: 'checkbox', name: 'isNegative', checked: Boolean(effectiveSource?.isNegative) }),
-          el('span', {}, 'فرم یا جمله منفی است')
         )
       )
     ),
