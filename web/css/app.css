@@ -2685,6 +2685,30 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   background: rgba(96, 165, 250, 0.24);
 }
 
+.android-top-install-installed-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  min-height: 34px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+
+.android-top-install-installed-btn:hover,
+.android-top-install-installed-btn:active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
 .android-top-install-close {
   width: 32px;
   height: 32px;

@@ -410,6 +410,7 @@ async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSe
 
 const actions = {
   rerender: () => render(),
+  showToast: (msg, type = 'info') => showToast(msg, type),
 
   rerenderLibraryListOnly: () => {
     const card = document.getElementById('library-results-card');
@@ -555,14 +556,29 @@ const actions = {
       const result = await syncManager.syncAll(state.user.id, ({ phase, loaded, total }) => {
         if (phase === 'global_snapshot') {
           const pct = Math.min(95, Math.max(5, Math.round((loaded / Math.max(1, total)) * 90)));
-          state.syncProgress = {
-            label: `دریافت بانک واژگان (${formatFaNumber(loaded)} از ${formatFaNumber(total)})`,
-            pct,
-          };
-          render();
+          const label = `دریافت بانک واژگان (${formatFaNumber(loaded)} از ${formatFaNumber(total)})`;
+          state.syncProgress = { label, pct };
+          const banner = document.getElementById('global-sync-progress-banner');
+          if (banner) {
+            const lbl = banner.querySelector('.sync-progress-label');
+            const pEl = banner.querySelector('.sync-progress-pct');
+            const fill = banner.querySelector('.sync-progress-fill');
+            if (lbl) lbl.textContent = label;
+            if (pEl) pEl.textContent = `${formatFaNumber(pct)}٪`;
+            if (fill) fill.style.width = `${pct}%`;
+          }
         } else if (phase === 'personal_sync') {
-          state.syncProgress = { label: 'همگام‌سازی پیشرفت شخصی و تنظیمات...', pct: 95 };
-          render();
+          const label = 'همگام‌سازی پیشرفت شخصی و تنظیمات...';
+          state.syncProgress = { label, pct: 95 };
+          const banner = document.getElementById('global-sync-progress-banner');
+          if (banner) {
+            const lbl = banner.querySelector('.sync-progress-label');
+            const pEl = banner.querySelector('.sync-progress-pct');
+            const fill = banner.querySelector('.sync-progress-fill');
+            if (lbl) lbl.textContent = label;
+            if (pEl) pEl.textContent = `${formatFaNumber(95)}٪`;
+            if (fill) fill.style.width = '95%';
+          }
         }
       });
       await hydrateFromLocalDb();

@@ -10,8 +10,12 @@ import {
   el,
   formatFaNumber,
   formatFaWeekday,
+  getAndroidInstalledStatus,
+  isAndroidAppInstalledOrHandled,
   isAndroidBrowser,
   isAndroidPromptDismissed,
+  markAndroidAppHandled,
+  setAndroidInstalledStatus,
   speakSpanish,
   svgIcon,
 } from '../core/dom.js';
@@ -274,16 +278,18 @@ function renderSetupPanel(ctx) {
 }
 
 export function buildAndroidTopInstallPill(state, actions) {
-  if (!isAndroidBrowser() || isAndroidPromptDismissed()) {
+  const info = state.androidAppVersion;
+  const targetVersionCode = Number(info?.versionCode || 126);
+  if (!isAndroidBrowser() || isAndroidAppInstalledOrHandled(targetVersionCode)) {
     return null;
   }
-  const info = state.androidAppVersion;
   const apkUrl = (info && typeof info.apkUrl === 'string' && info.apkUrl.startsWith('https://'))
     ? info.apkUrl
     : ANDROID_APK_URL;
   const verName = info && info.versionName ? ` • v${info.versionName}` : '';
 
   return el('aside', {
+    id: 'android-top-install-pill-element',
     className: 'android-top-install-pill',
     role: 'region',
     'aria-label': 'نصب نسخه اندروید یادین',
@@ -296,23 +302,42 @@ export function buildAndroidTopInstallPill(state, actions) {
       )
     ),
     el('div', { className: 'android-top-install-actions' },
+      el('button', {
+        type: 'button',
+        className: 'android-top-install-installed-btn',
+        title: 'این نسخه روی دستگاه من نصب است',
+        'aria-label': 'این نسخه نصب است',
+        onClick: () => {
+          markAndroidAppHandled(targetVersionCode, true);
+          const banner = document.getElementById('android-top-install-pill-element');
+          if (banner) banner.remove();
+          actions.showToast?.(`نسخه ${info?.versionName || 'فعلی'} به عنوان نصب‌شده ثبت شد.`, 'success');
+          actions.rerender();
+        },
+      }, 'نصب دارم ✓'),
       el('a', {
         href: apkUrl,
         download: 'Yadin.apk',
         rel: 'noopener noreferrer',
         className: 'android-top-install-cta',
         onClick: () => {
-          dismissAndroidPrompt();
-          setTimeout(() => actions.rerender(), 250);
+          markAndroidAppHandled(targetVersionCode, true);
+          setTimeout(() => {
+            const banner = document.getElementById('android-top-install-pill-element');
+            if (banner) banner.remove();
+            actions.rerender();
+          }, 350);
         },
       }, 'نصب'),
       el('button', {
         type: 'button',
         className: 'android-top-install-close',
-        title: 'بستن',
+        title: 'بستن برای این نسخه',
         'aria-label': 'بستن پیشنهاد نصب',
         onClick: () => {
-          dismissAndroidPrompt();
+          markAndroidAppHandled(targetVersionCode, false);
+          const banner = document.getElementById('android-top-install-pill-element');
+          if (banner) banner.remove();
           actions.rerender();
         },
       }, svgIcon('close', 16))
@@ -491,13 +516,13 @@ export function renderHomeView(ctx) {
     : null;
 
   const syncProgressBanner = state.syncProgress
-    ? el('div', { className: 'sync-banner' },
+    ? el('div', { className: 'sync-banner', id: 'global-sync-progress-banner' },
         el('div', { className: 'row-between' },
-          el('strong', {}, state.syncProgress.label),
-          el('span', { className: 'badge badge-primary' }, `${formatFaNumber(state.syncProgress.pct)}٪`)
+          el('strong', { className: 'sync-progress-label' }, state.syncProgress.label),
+          el('span', { className: 'badge badge-primary sync-progress-pct' }, `${formatFaNumber(state.syncProgress.pct)}٪`)
         ),
         el('div', { className: 'progress-track' },
-          el('div', { className: 'progress-fill', style: { width: `${state.syncProgress.pct}%` } })
+          el('div', { className: 'progress-fill sync-progress-fill', style: { width: `${state.syncProgress.pct}%` } })
         )
       )
     : null;
@@ -2104,6 +2129,56 @@ export function renderSettingsView(ctx) {
         )
   );
 
+  // Card 10: Android Native App Status & Download (اپلیکیشن اندروید)
+  const appMeta = state.androidAppVersion || {};
+  const androidStatus = getAndroidInstalledStatus();
+  const currentVerCode = Number(appMeta.versionCode || 126);
+  const currentVerName = appMeta.versionName || '2.5.4';
+  const isInstalledOnDevice = Boolean(androidStatus.isInstalled || (androidStatus.handledVersionCode >= currentVerCode));
+
+  const androidAppCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
+    geminiSectionHead(
+      'اپلیکیشن اندروید یادین',
+      'android',
+      'tone-green',
+      el('span', { className: `status-pill ${isInstalledOnDevice ? 'tone-green' : 'tone-amber'}` },
+        isInstalledOnDevice ? 'نصب‌شده' : 'آماده نصب'
+      )
+    ),
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('div', {},
+        el('strong', { style: { display: 'block', fontSize: '0.92rem' } }, `نسخه ${currentVerName} (ساخت ${formatFaNumber(currentVerCode)})`),
+        el('span', { className: 'muted', style: { fontSize: '0.8rem' } },
+          isInstalledOnDevice
+            ? 'اپلیکیشن اندروید روی دستگاه شما ثبت شده و اعلان نصب در وب خاموش است.'
+            : 'می‌توانید نسخه اندروید را نصب کنید یا وضعیت را به نصب‌شده تغییر دهید.'
+        )
+      ),
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        el('button', {
+          type: 'button',
+          className: `btn ${isInstalledOnDevice ? 'btn-secondary' : 'btn-primary'} btn-sm`,
+          onClick: () => {
+            if (isInstalledOnDevice) {
+              setAndroidInstalledStatus(false);
+              actions.showToast?.('اعلان نصب مجدداً فعال شد.', 'info');
+            } else {
+              setAndroidInstalledStatus(true, currentVerCode);
+              actions.showToast?.(`نسخه ${currentVerName} به عنوان نصب‌شده ثبت شد.`, 'success');
+            }
+            actions.rerender();
+          },
+        }, isInstalledOnDevice ? 'تغییر به نصب‌نشده' : 'علامت‌گذاری به عنوان نصب‌شده ✓'),
+        el('a', {
+          href: appMeta.apkUrl || ANDROID_APK_URL,
+          download: 'Yadin.apk',
+          rel: 'noopener noreferrer',
+          className: 'btn btn-secondary btn-sm',
+        }, svgIcon('download', 16), 'دانلود مستقیم APK')
+      )
+    )
+  );
+
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
     accountSyncCard,
@@ -2114,7 +2189,8 @@ export function renderSettingsView(ctx) {
     ttsCard,
     prefsCard,
     backupCard,
-    devicesCard
+    devicesCard,
+    androidAppCard
   );
 }
 

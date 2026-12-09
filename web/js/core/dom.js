@@ -149,6 +149,8 @@ const ICON_PATHS = {
 
 export const ANDROID_APK_URL = 'https://yadin.manico.es/Yadin.apk';
 const ANDROID_PROMPT_DISMISS_KEY = 'yadin_android_apk_prompt_dismissed_v2';
+const ANDROID_HANDLED_VCODE_KEY = 'yadin_android_handled_version_code_v1';
+const ANDROID_INSTALLED_FLAG_KEY = 'yadin_android_installed_flag_v1';
 const ANDROID_PROMPT_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function isAndroidBrowser() {
@@ -166,9 +168,58 @@ export function isAndroidBrowser() {
 
 export const isMobileOrAndroidBrowser = isAndroidBrowser;
 
-export function isAndroidPromptDismissed() {
+export function getAndroidInstalledStatus() {
   try {
+    if (typeof localStorage === 'undefined') return { isInstalled: false, handledVersionCode: 0 };
+    const isInstalled = localStorage.getItem(ANDROID_INSTALLED_FLAG_KEY) === '1';
+    const handledVersionCode = Number(localStorage.getItem(ANDROID_HANDLED_VCODE_KEY) || 0);
+    return { isInstalled, handledVersionCode };
+  } catch {
+    return { isInstalled: false, handledVersionCode: 0 };
+  }
+}
+
+export function setAndroidInstalledStatus(isInstalled, versionCode = null) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (isInstalled) {
+      localStorage.setItem(ANDROID_INSTALLED_FLAG_KEY, '1');
+      if (versionCode) {
+        localStorage.setItem(ANDROID_HANDLED_VCODE_KEY, String(versionCode));
+      }
+    } else {
+      localStorage.removeItem(ANDROID_INSTALLED_FLAG_KEY);
+      localStorage.removeItem(ANDROID_HANDLED_VCODE_KEY);
+      localStorage.removeItem(ANDROID_PROMPT_DISMISS_KEY);
+    }
+  } catch {
+    // Ignore storage quota or private mode failures
+  }
+}
+
+export function isAndroidAppInstalledOrHandled(targetVersionCode = null) {
+  try {
+    if (!isAndroidBrowser()) return true;
     if (typeof localStorage === 'undefined') return false;
+
+    const { isInstalled, handledVersionCode } = getAndroidInstalledStatus();
+    const targetCode = Number(targetVersionCode || 0);
+
+    // If marked as already installed on this device:
+    // If targetCode is specified and server version is higher than handled version, allow re-notifying;
+    // otherwise if handled >= targetCode or if targetCode is 0, suppress completely!
+    if (isInstalled) {
+      if (targetCode <= 0 || handledVersionCode >= targetCode) {
+        return true;
+      }
+    }
+
+    // If dismissed/handled for this specific versionCode or higher:
+    if (targetCode > 0 && handledVersionCode >= targetCode) {
+      return true;
+    }
+
+    // Fallback: Check traditional timestamp snooze
     const raw = localStorage.getItem(ANDROID_PROMPT_DISMISS_KEY);
     if (!raw) return false;
     const ts = Number(raw);
@@ -179,14 +230,30 @@ export function isAndroidPromptDismissed() {
   }
 }
 
-export function dismissAndroidPrompt() {
+export function markAndroidAppHandled(versionCode, isInstalled = false) {
   try {
     if (typeof localStorage !== 'undefined') {
+      const code = Number(versionCode || 0);
+      if (code > 0) {
+        const cur = Number(localStorage.getItem(ANDROID_HANDLED_VCODE_KEY) || 0);
+        localStorage.setItem(ANDROID_HANDLED_VCODE_KEY, String(Math.max(cur, code)));
+      }
+      if (isInstalled) {
+        localStorage.setItem(ANDROID_INSTALLED_FLAG_KEY, '1');
+      }
       localStorage.setItem(ANDROID_PROMPT_DISMISS_KEY, String(Date.now()));
     }
   } catch {
     // Ignore storage quota or private mode failures
   }
+}
+
+export function isAndroidPromptDismissed() {
+  return isAndroidAppInstalledOrHandled();
+}
+
+export function dismissAndroidPrompt(versionCode = null) {
+  markAndroidAppHandled(versionCode, false);
 }
 
 /**
