@@ -2,6 +2,14 @@
 
 ## Unreleased (2026-12-09)
 
+- Modernized and refreshed all in-app documentation, Help guides, and About Us sections across Android and Web:
+  - Corrected vocabulary bank numbers to the actual 13,307 canonical standard Spanish words across 24 categories.
+  - Added full coverage of two-way multi-device Cloud Sync and unified Web App parity (`yadin.manico.es`).
+  - Added dedicated documentation and guide steps for Priority Focus Pool («مخزن کلمات مهم ★») and unrestricted Free Practice.
+  - Added documentation and UI feature cards for linguistic semantic relations (Root Families, Derivatives, Collocations, and Synonyms).
+  - Added documentation for Over-the-Air (OTA) automated in-app updates and version-aware installation management.
+  - Updated Tech Specs in About Yadin (`AboutScreen.kt`) with word bank counts, cloud sync status, and direct Web App action button.
+  - Added new Guide steps (Steps 7, 8, 9) in Help (`HelpScreen.kt`) and added a comprehensive About & Guide card to Web Settings (`web/js/ui/views.js`).
 - Replaced full-page DOM tearing and re-renders during global vocabulary snapshot downloads with smooth in-place progress bar updates (`updateSyncProgressUI`), eliminating page flickering and jumping during initial sync.
 - Upgraded the Android top install pill with version-aware memory (`versionCode`), adding a one-click «نصب دارم ✓» dismissal option and a Settings management card so users who already have the latest Android app installed are never repeatedly prompted.
 - Fixed a web startup white-screen crash (`ReferenceError: mobileAndroidHomeBanner is not defined` in `renderHomeView`), added a fatal render/boot fallback UI with reload/home recovery in `web/js/main.js`, and included all `web/js/domain/*.js` modules in `App::renderWebShell()` asset cache-busting (`src/App.php`).

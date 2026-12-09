@@ -2179,6 +2179,49 @@ export function renderSettingsView(ctx) {
     )
   );
 
+  // Card 11: About & Help (درباره و راهنمای یادین)
+  const aboutAndHelpCard = el('div', { className: 'gemini-card stack', style: { gap: '14px' } },
+    geminiSectionHead(
+      'درباره و شناسنامه یادین',
+      'sparkles',
+      'tone-purple',
+      el('span', { className: 'status-pill tone-blue' }, `نسخه ${currentVerName}`)
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem', lineHeight: '1.7' } },
+      'یادین یک سامانه پیشرفته، جامع و مدرن برای یادگیری واژگان زبان اسپانیایی است که بر پایه سه موتور علمی تکرار فاصله‌دار (لایتنر یادین، SuperMemo 2 و FSRS مدرن)، بانک ۱۳,۳۰۷ واژه استاندارد، شبکه روابط معنایی و ریشه‌شناسی، و همگام‌سازی ابری دوطرفه بین اندروید و وب‌اپلیکیشن طراحی شده است.'
+    ),
+    el('div', { className: 'grid-2', style: { gap: '10px' } },
+      el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '📚 بانک واژگان استاندارد'),
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, '۱۳,۳۰۷ واژه کاربردی در ۲۴ دسته موضوعی به همراه تلفظ صوتی (TTS) و روابط معنایی.')
+      ),
+      el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '🧠 الگوریتم‌های سه‌گانه SRS'),
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'امکان انتخاب آزاد میان لایتنر ۴ مرحله‌ای، SM-2 پویا، و FSRS با مدل پایداری حافظه (DSR).')
+      ),
+      el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '☁️ همگام‌سازی ابری دوطرفه'),
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'پشتیبانی از چندین دستگاه، ذخیره امن ابری پیشرفت، و هماهنگی بلادرنگ وب با اندروید.')
+      ),
+      el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '⭐ مخزن کلمات مهم'),
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'امکان نشان‌دار کردن واژگان کلیدی برای تمرین آزاد و بدون محدودیت زمانی.')
+      )
+    ),
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px', paddingTop: '4px' } },
+      el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'توسعه‌داده‌شده توسط manidigit • yadin.manico.es'),
+      el('div', { className: 'row', style: { gap: '8px' } },
+        el('a', {
+          href: 'https://github.com/manidigit/Yadin-Server',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'btn btn-secondary btn-sm',
+          style: { borderRadius: '12px' }
+        }, svgIcon('sparkles', 15), 'گیت‌هاب پروژه')
+      )
+    )
+  );
+
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
     accountSyncCard,
@@ -2190,7 +2233,8 @@ export function renderSettingsView(ctx) {
     prefsCard,
     backupCard,
     devicesCard,
-    androidAppCard
+    androidAppCard,
+    aboutAndHelpCard
   );
 }
 

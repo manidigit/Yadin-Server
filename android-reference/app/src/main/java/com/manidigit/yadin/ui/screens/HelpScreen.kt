@@ -275,6 +275,30 @@ fun HelpScreen(onBack: () -> Unit) {
             description = stringResource(R.string.help_step6_desc)
         )
 
+        HelpStepCard(
+            stepNumber = stringResource(R.string.help_step7_number),
+            icon = icons.starFilled,
+            accentColor = colors.warning,
+            title = stringResource(R.string.help_step7_title),
+            description = stringResource(R.string.help_step7_desc)
+        )
+
+        HelpStepCard(
+            stepNumber = stringResource(R.string.help_step8_number),
+            icon = icons.brandSparkle,
+            accentColor = colors.accentPurple,
+            title = stringResource(R.string.help_step8_title),
+            description = stringResource(R.string.help_step8_desc)
+        )
+
+        HelpStepCard(
+            stepNumber = stringResource(R.string.help_step9_number),
+            icon = icons.systemUpdate,
+            accentColor = colors.secondary,
+            title = stringResource(R.string.help_step9_title),
+            description = stringResource(R.string.help_step9_desc)
+        )
+
         Spacer(modifier = Modifier.height(20.dp))
     }
 }

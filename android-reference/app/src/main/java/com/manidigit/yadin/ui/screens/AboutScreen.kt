@@ -238,6 +238,18 @@ fun AboutScreen(
                     HorizontalDivider(color = colors.outline.copy(alpha = 0.2f))
 
                     TechRow(
+                        label = stringResource(R.string.about_vocab_count_label),
+                        value = stringResource(R.string.about_vocab_count_val)
+                    )
+                    HorizontalDivider(color = colors.outline.copy(alpha = 0.2f))
+
+                    TechRow(
+                        label = stringResource(R.string.about_cloud_sync_label),
+                        value = stringResource(R.string.about_cloud_sync_val)
+                    )
+                    HorizontalDivider(color = colors.outline.copy(alpha = 0.2f))
+
+                    TechRow(
                         label = stringResource(R.string.about_leitner_engine_label),
                         value = stringResource(R.string.about_tech_engine_val)
                     )
@@ -268,7 +280,7 @@ fun AboutScreen(
                 }
             }
 
-            // External Links & Actions (GitHub, WhatsApp, Share)
+            // External Links & Actions (GitHub, WhatsApp, Web App, Share)
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -309,24 +321,45 @@ fun AboutScreen(
                     )
                 }
 
-                // Share Button
-                val shareSubject = stringResource(R.string.about_share_subject)
-                val shareText = stringResource(R.string.about_share_text)
-                ActionLinkCard(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    icon = YadinIcons.share,
-                    title = stringResource(R.string.about_share_btn),
-                    subtitle = stringResource(R.string.about_share_sub),
-                    accentColor = colors.info,
-                    onClick = {
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
-                            putExtra(Intent.EXTRA_TEXT, shareText)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Web App Button
+                    ActionLinkCard(
+                        modifier = Modifier.weight(1f),
+                        icon = YadinIcons.languageDirection,
+                        title = stringResource(R.string.about_web_app_btn),
+                        subtitle = stringResource(R.string.about_web_app_sub),
+                        accentColor = colors.accentPurple,
+                        onClick = {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://yadin.manico.es")
+                            )
+                            context.startActivity(intent)
                         }
-                        context.startActivity(Intent.createChooser(shareIntent, shareSubject))
-                    }
-                )
+                    )
+
+                    // Share Button
+                    val shareSubject = stringResource(R.string.about_share_subject)
+                    val shareText = stringResource(R.string.about_share_text)
+                    ActionLinkCard(
+                        modifier = Modifier.weight(1f),
+                        icon = YadinIcons.share,
+                        title = stringResource(R.string.about_share_btn),
+                        subtitle = stringResource(R.string.about_share_sub),
+                        accentColor = colors.info,
+                        onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, shareSubject))
+                        }
+                    )
+                }
             }
 
             // Core Pillars & Features
@@ -360,12 +393,28 @@ fun AboutScreen(
                 color = colors.primary
             )
 
-            // Offline Word Bank & Backup
+            // Standard Word Bank & Backup
             AboutFeatureCard(
                 icon = YadinIcons.databaseStorage,
                 title = stringResource(R.string.about_feature4_title),
                 description = stringResource(R.string.about_feature4_desc),
                 color = colors.success
+            )
+
+            // Two-Way Cloud Sync & Web App
+            AboutFeatureCard(
+                icon = YadinIcons.brandSparkle,
+                title = stringResource(R.string.about_feature5_title),
+                description = stringResource(R.string.about_feature5_desc),
+                color = colors.accentPurple
+            )
+
+            // Focus Pool & Linguistic Semantic Relations
+            AboutFeatureCard(
+                icon = YadinIcons.starFilled,
+                title = stringResource(R.string.about_feature6_title),
+                description = stringResource(R.string.about_feature6_desc),
+                color = colors.secondary
             )
 
             // Footer & Copyright
