@@ -68,13 +68,15 @@ final class AppVersionController
 
         $updated = $this->service->updateManifest($patch);
 
-        $actor = $request->attribute('auth_user');
-        $actorId = is_array($actor) && isset($actor['id']) ? (int) $actor['id'] : null;
+        $actorUserId = $request->userId();
+        $deviceId = isset($request->auth['deviceId']) ? (int) $request->auth['deviceId'] : null;
         $this->auditLogger->log(
             'admin.app_version.updated',
-            $actorId,
-            $request->ip,
-            $request->userAgent,
+            $actorUserId,
+            $deviceId,
+            'app_version',
+            (string) $updated['versionCode'],
+            $request->remoteIp,
             [
                 'versionCode' => $updated['versionCode'],
                 'versionName' => $updated['versionName'],
