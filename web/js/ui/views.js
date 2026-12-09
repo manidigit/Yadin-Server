@@ -658,7 +658,6 @@ export function renderHomeView(ctx) {
     brandHeader,
     adminEmptySeedBanner,
     syncProgressBanner,
-    mobileAndroidHomeBanner,
     summaryCard,
     focusPoolCard,
     leitnerCard,

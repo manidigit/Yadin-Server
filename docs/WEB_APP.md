@@ -24,7 +24,7 @@ web/
 ├── css/
 │   └── app.css                 # Android GeminiTheme-aligned light/dark RTL+LTR design system (5 palettes, gradient-bordered cards, pastel tiles, mobile-first + intact desktop layout)
 └── js/
-    ├── main.js                 # App controller, routing, instant-apply settings patcher, keyboard shortcuts, sync orchestration
+    ├── main.js                 # App controller, routing, instant-apply settings patcher, keyboard shortcuts, sync orchestration, safe render/boot error fallback
     ├── domain/
     │   ├── clock.js            # Exact port of Android ClockAndDayMath.kt + UUID v4
     │   ├── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
@@ -35,11 +35,11 @@ web/
     │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation, /vocabulary/relations, /app/version
     │   ├── db.js               # IndexedDB cache (yadin_web_v3) with userId-scoped personal stores (including focusConcepts & personalRelations) & quarantine
     │   ├── dom.js              # Safe DOM builder (textContent + createElementNS; zero innerHTML), clean Persian digits, Android browser detector + 7-day snooze, SVG icon registry, Spanish TTS
-    │   ├── reviewEngine.js     # Session builder (Focus/Grammar/Polarity filters, free-practice bypass), 4-option quiz generator, answer processor, dashboard stats
+    │   ├── reviewEngine.js     # Session builder (Focus/Category/Difficulty filters, free-practice bypass), 4-option quiz generator, answer processor, dashboard stats
     │   └── sync.js             # Two-way global/personal/learning/focus/relations/settings sync & conflict reconciliation
     └── ui/
-        ├── views.js            # Login, Android-only top floating install capsule, GeminiTheme Home Dashboard (with Priority Focus card), Library (focus stars, grammar/polarity filters, word detail relations graph editor), Progress, Settings
-        ├── reviewViews.js      # GeminiTheme Review Setup (Focus Pool + Free Practice + Grammar/Negative filters, live counts), Flashcard & Quiz Study (star toggles, related concepts)
+        ├── views.js            # Login, Android-only top floating install capsule, GeminiTheme Home Dashboard (with Priority Focus card), Library (focus stars, word detail relations graph editor), Progress, Settings
+        ├── reviewViews.js      # GeminiTheme Review Setup (Focus Pool + Free Practice, live counts), Flashcard & Quiz Study (star toggles, related concepts)
         └── adminView.js        # Admin Staged Global Release Queue, Difficulty Calibration trigger, User CRUD, password reset, verified seed import, Android OTA Release Manifest Manager
 ```
 

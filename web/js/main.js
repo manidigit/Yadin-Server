@@ -3132,185 +3132,233 @@ function getRouteTitle(route) {
   }
 }
 
-function render() {
-  clear(appRoot);
-  const ctx = { state, actions };
-
-  if (typeof document !== 'undefined' && document.body) {
-    document.body.dataset.route = state.route;
-  }
-
-  if (!api.isAuthenticated() || !state.user) {
-    appRoot.appendChild(renderLoginView(ctx));
-    const installPill = buildAndroidTopInstallPill(state, actions);
-    if (installPill) appRoot.appendChild(installPill);
-    return;
-  }
-
-  const desktopNavList = getDesktopNavList();
-  const mobileNavList = NAV_ITEMS; // Strictly 5 primary tabs on mobile bottom-nav (MOB-13)
-  const activeNavId = state.route === 'study' || state.route === 'session-summary' ? 'review-setup' : state.route;
-  const isMobileViewport = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
-
-  const sidebar = el('aside', {
-    className: 'sidebar',
-    'aria-label': 'ناوبری اصلی',
-    'aria-hidden': isMobileViewport ? 'true' : 'false',
-  },
-    el('div', { className: 'sidebar-brand' },
-      el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, svgIcon('sparkles', 22)),
-      el('div', {},
-        el('strong', { style: { display: 'block', fontSize: '1.05rem' } }, 'یادین'),
-        el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'اسپانیایی ← فارسی')
-      )
-    ),
-    ...desktopNavList.map((item) =>
-      el('button', {
-        type: 'button',
-        className: `nav-item ${activeNavId === item.id ? 'active' : ''}`,
-        onClick: () => actions.navigate(item.id),
-      }, createNavIcon(item.id), el('span', {}, item.label))
-    ),
-    el('div', { className: 'sidebar-footer' },
-      el('div', { style: { fontWeight: 700, color: 'var(--text)' } }, state.user.displayName || state.user.username),
-      el('div', {}, state.user.role === 'admin' ? 'مدیر سیستم' : 'کاربر یادین')
-    )
-  );
-
-  let mainContent;
-  switch (state.route) {
-    case 'review-setup': mainContent = renderReviewSetupView(ctx); break;
-    case 'study': mainContent = renderStudySessionView(ctx); break;
-    case 'session-summary': mainContent = renderSessionSummaryView(ctx); break;
-    case 'library': mainContent = renderLibraryView(ctx); break;
-    case 'progress': mainContent = renderProgressView(ctx); break;
-    case 'settings': mainContent = renderSettingsView(ctx); break;
-    case 'admin': mainContent = state.user.role === 'admin' ? renderAdminView(ctx) : renderHomeView(ctx); break;
-    case 'home':
-    default:
-      mainContent = renderHomeView(ctx);
-      break;
-  }
-
-  const topbar = el('header', { className: 'topbar' },
-    el('h1', { className: 'topbar-title' }, getRouteTitle(state.route)),
-    el('div', { className: 'topbar-actions' },
-      state.user?.role === 'admin'
-        ? el('button', {
-            type: 'button',
-            className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm mobile-only`,
-            onClick: () => actions.navigate('admin'),
-          }, svgIcon('shield', 16), 'پنل مدیریت')
-        : null,
-      state.user?.role === 'admin' && state.adminDrafts.length > 0
-        ? el('button', {
-            type: 'button',
-            className: 'btn btn-draft-pill btn-sm',
-            onClick: () => actions.navigate('admin'),
-          }, svgIcon('cloud', 16), `${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
-        : null,
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        disabled: state.syncing,
-        onClick: () => actions.syncNow(),
-      }, svgIcon('sync', 16), state.syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی')
-    )
-  );
-
-  const bottomNav = el('nav', {
-    className: 'bottom-nav',
-    'aria-label': 'ناوبری موبایل',
-    'aria-hidden': isMobileViewport ? 'false' : 'true',
-  },
-    ...mobileNavList.map((item) =>
-      el('button', {
-        type: 'button',
-        className: `bottom-nav-btn ${activeNavId === item.id ? 'active' : ''}`,
-        onClick: () => actions.navigate(item.id),
-      },
-        el('span', { className: 'bottom-nav-pill' },
-          el('span', { className: 'bottom-nav-icon', 'aria-hidden': 'true' }, createNavIcon(item.id))
+function renderFatalErrorFallback(err, allowHomeReset = false) {
+  try {
+    console.error('[Yadin] Render/boot error:', err);
+    clear(appRoot);
+    const card = el('div', { className: 'auth-page' },
+      el('div', { className: 'auth-card stack', style: { gap: '12px', textAlign: 'center' } },
+        el('div', { className: 'brand-badge', style: { margin: '0 auto' }, 'aria-hidden': 'true' }, 'Y'),
+        el('h2', { style: { margin: 0, fontSize: '1.1rem' } }, 'خطا در بارگذاری رابط کاربری'),
+        el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem' } },
+          'هنگام نمایش این بخش مشکلی رخ داد. لطفاً صفحه را دوباره بارگذاری کنید.'
         ),
-        el('span', {}, item.label)
+        el('div', { className: 'row', style: { justifyContent: 'center', gap: '8px', flexWrap: 'wrap' } },
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary',
+            onClick: () => window.location.reload(),
+          }, 'بارگذاری مجدد صفحه'),
+          allowHomeReset && state.route !== 'home'
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary',
+                onClick: () => {
+                  state.route = 'home';
+                  render();
+                },
+              }, 'بازگشت به خانه')
+            : null
+        )
       )
-    )
-  );
+    );
+    appRoot.appendChild(card);
+  } catch {
+    // Last-resort no-op if DOM itself is unavailable
+  }
+}
 
-  const layout = el('div', { className: `layout ${state.route === 'study' ? 'is-study-route' : ''}`.trim() },
-    sidebar,
-    el('div', { className: 'main-area' },
-      topbar,
-      el('main', { className: 'content' }, mainContent)
-    ),
-    bottomNav
-  );
+function render() {
+  try {
+    const ctx = { state, actions };
 
-  appRoot.appendChild(layout);
-  if (state.route !== 'study') {
-    const installPill = buildAndroidTopInstallPill(state, actions);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.dataset.route = state.route;
+    }
+
+    if (!api.isAuthenticated() || !state.user) {
+      const loginNode = renderLoginView(ctx);
+      const installPill = buildAndroidTopInstallPill(state, actions);
+      clear(appRoot);
+      appRoot.appendChild(loginNode);
+      if (installPill) appRoot.appendChild(installPill);
+      return;
+    }
+
+    const desktopNavList = getDesktopNavList();
+    const mobileNavList = NAV_ITEMS; // Strictly 5 primary tabs on mobile bottom-nav (MOB-13)
+    const activeNavId = state.route === 'study' || state.route === 'session-summary' ? 'review-setup' : state.route;
+    const isMobileViewport = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+
+    const sidebar = el('aside', {
+      className: 'sidebar',
+      'aria-label': 'ناوبری اصلی',
+      'aria-hidden': isMobileViewport ? 'true' : 'false',
+    },
+      el('div', { className: 'sidebar-brand' },
+        el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, svgIcon('sparkles', 22)),
+        el('div', {},
+          el('strong', { style: { display: 'block', fontSize: '1.05rem' } }, 'یادین'),
+          el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'اسپانیایی ← فارسی')
+        )
+      ),
+      ...desktopNavList.map((item) =>
+        el('button', {
+          type: 'button',
+          className: `nav-item ${activeNavId === item.id ? 'active' : ''}`,
+          onClick: () => actions.navigate(item.id),
+        }, createNavIcon(item.id), el('span', {}, item.label))
+      ),
+      el('div', { className: 'sidebar-footer' },
+        el('div', { style: { fontWeight: 700, color: 'var(--text)' } }, state.user.displayName || state.user.username),
+        el('div', {}, state.user.role === 'admin' ? 'مدیر سیستم' : 'کاربر یادین')
+      )
+    );
+
+    let mainContent;
+    switch (state.route) {
+      case 'review-setup': mainContent = renderReviewSetupView(ctx); break;
+      case 'study': mainContent = renderStudySessionView(ctx); break;
+      case 'session-summary': mainContent = renderSessionSummaryView(ctx); break;
+      case 'library': mainContent = renderLibraryView(ctx); break;
+      case 'progress': mainContent = renderProgressView(ctx); break;
+      case 'settings': mainContent = renderSettingsView(ctx); break;
+      case 'admin': mainContent = state.user.role === 'admin' ? renderAdminView(ctx) : renderHomeView(ctx); break;
+      case 'home':
+      default:
+        mainContent = renderHomeView(ctx);
+        break;
+    }
+
+    const topbar = el('header', { className: 'topbar' },
+      el('h1', { className: 'topbar-title' }, getRouteTitle(state.route)),
+      el('div', { className: 'topbar-actions' },
+        state.user?.role === 'admin'
+          ? el('button', {
+              type: 'button',
+              className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm mobile-only`,
+              onClick: () => actions.navigate('admin'),
+            }, svgIcon('shield', 16), 'پنل مدیریت')
+          : null,
+        state.user?.role === 'admin' && state.adminDrafts.length > 0
+          ? el('button', {
+              type: 'button',
+              className: 'btn btn-draft-pill btn-sm',
+              onClick: () => actions.navigate('admin'),
+            }, svgIcon('cloud', 16), `${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
+          : null,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          disabled: state.syncing,
+          onClick: () => actions.syncNow(),
+        }, svgIcon('sync', 16), state.syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی')
+      )
+    );
+
+    const bottomNav = el('nav', {
+      className: 'bottom-nav',
+      'aria-label': 'ناوبری موبایل',
+      'aria-hidden': isMobileViewport ? 'false' : 'true',
+    },
+      ...mobileNavList.map((item) =>
+        el('button', {
+          type: 'button',
+          className: `bottom-nav-btn ${activeNavId === item.id ? 'active' : ''}`,
+          onClick: () => actions.navigate(item.id),
+        },
+          el('span', { className: 'bottom-nav-pill' },
+            el('span', { className: 'bottom-nav-icon', 'aria-hidden': 'true' }, createNavIcon(item.id))
+          ),
+          el('span', {}, item.label)
+        )
+      )
+    );
+
+    const layout = el('div', { className: `layout ${state.route === 'study' ? 'is-study-route' : ''}`.trim() },
+      sidebar,
+      el('div', { className: 'main-area' },
+        topbar,
+        el('main', { className: 'content' }, mainContent)
+      ),
+      bottomNav
+    );
+
+    const installPill = state.route !== 'study' ? buildAndroidTopInstallPill(state, actions) : null;
+    clear(appRoot);
+    appRoot.appendChild(layout);
     if (installPill) appRoot.appendChild(installPill);
+  } catch (err) {
+    renderFatalErrorFallback(err, api.isAuthenticated() && Boolean(state.user));
   }
 }
 
 // Bootstrap application on page load
 async function boot() {
-  applyTheme('SYSTEM');
-  actions.loadAndroidAppVersion();
-  if (api.isAuthenticated()) {
-    try {
-      const meRes = await api.me();
-      if (meRes?.user) {
-        state.user = meRes.user;
-        state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
-      }
-      await hydrateFromLocalDb();
-      await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
-      if (state.user?.id) {
-        const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
-        for (const sess of cachedSessions) {
-          if (sess && sess.status === 'ACTIVE') {
-            const abandoned = {
-              ...sess,
-              status: 'ABANDONED',
-              endedAt: sess.endedAt || Date.now(),
-              version: sess.version ?? 0,
-            };
-            await db.putUserRecord('reviewSessions', state.user.id, sess.id, abandoned);
-            await db.enqueueSyncOp(state.user.id, {
-              operationId: uuidV4(),
-              entityType: 'review_session',
-              entityId: sess.id,
-              operation: 'upsert',
-              baseVersion: sess.version ?? 0,
-              payload: abandoned,
-            });
+  try {
+    applyTheme('SYSTEM');
+    actions.loadAndroidAppVersion();
+    if (api.isAuthenticated()) {
+      try {
+        const meRes = await api.me();
+        if (meRes?.user) {
+          state.user = meRes.user;
+          state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
+        }
+        await hydrateFromLocalDb();
+        await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
+        if (state.user?.id) {
+          const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
+          for (const sess of cachedSessions) {
+            if (sess && sess.status === 'ACTIVE') {
+              const abandoned = {
+                ...sess,
+                status: 'ABANDONED',
+                endedAt: sess.endedAt || Date.now(),
+                version: sess.version ?? 0,
+              };
+              await db.putUserRecord('reviewSessions', state.user.id, sess.id, abandoned);
+              await db.enqueueSyncOp(state.user.id, {
+                operationId: uuidV4(),
+                entityType: 'review_session',
+                entityId: sess.id,
+                operation: 'upsert',
+                baseVersion: sess.version ?? 0,
+                payload: abandoned,
+              });
+            }
+          }
+        }
+        render();
+        actions.syncNow();
+        if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
+        return;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          api.clearSession();
+          resetSessionState();
+        } else {
+          // Offline start with cached data if network unavailable
+          try {
+            await hydrateFromLocalDb();
+          } catch {
+            // Keep clean fallback state if local DB hydration fails
           }
         }
       }
-      render();
-      actions.syncNow();
-      if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
-      return;
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        api.clearSession();
-        resetSessionState();
-      } else {
-        // Offline start with cached data if network unavailable
-        await hydrateFromLocalDb();
+    }
+    try {
+      state.setupStatus = await api.adminSetupStatus();
+      if (state.setupStatus?.setupRequired && !state.setupStatus?.adminExists && state.setupStatus?.bootstrapEnabled) {
+        state.setupMode = true;
       }
+    } catch {
+      state.setupStatus = null;
     }
+    render();
+  } catch (err) {
+    renderFatalErrorFallback(err, false);
   }
-  try {
-    state.setupStatus = await api.adminSetupStatus();
-    if (state.setupStatus?.setupRequired && !state.setupStatus?.adminExists && state.setupStatus?.bootstrapEnabled) {
-      state.setupMode = true;
-    }
-  } catch {
-    state.setupStatus = null;
-  }
-  render();
 }
 
 boot();
