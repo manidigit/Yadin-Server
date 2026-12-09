@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f7ff; color: #17243b; font-family: Tahoma, system-ui, sans-serif; line-height: 1.85; }
+header { background: white; border-block-end: 1px solid #d5e0f0; }
+nav, main, footer { width: min(100% - 2rem, 48rem); margin-inline: auto; }
+nav { display: flex; justify-content: space-between; align-items: center; padding-block: .8rem; }
+a { color: #174ca6; text-underline-offset: .18em; }
+a:focus-visible, summary:focus-visible { outline: 3px solid #174ca6; outline-offset: 3px; }
+.brand { font-size: 1.4rem; font-weight: bold; text-decoration: none; }
+main { margin-block: clamp(2rem, 8vw, 5rem) 2rem; }
+h1, h2 { line-height: 1.5; margin-block: 0 .75rem; }
+h1 { font-size: clamp(1.75rem, 5vw, 3rem); }
+h2 { font-size: 1.35rem; }
+.intro { font-size: 1.1rem; }
+.button { display: inline-block; background: #174ca6; color: white; padding: .6rem 1rem; border-radius: .6rem; text-decoration: none; }
+section { margin-block: 2rem; }
+details, .example, .lessons li { background: white; border: 1px solid #d5e0f0; border-radius: .75rem; padding: .7rem 1rem; margin-block: .55rem; }
+summary { cursor: pointer; font-weight: bold; }
+.example p, details p { margin-block: .35rem; }
+.lessons { list-style: none; padding: 0; }
+[lang="es"] { font-family: system-ui, sans-serif; }
+footer { border-block-start: 1px solid #d5e0f0; padding-block: 1rem 2rem; }

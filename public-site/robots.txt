@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://yadin.manico.es/sitemap.xml
