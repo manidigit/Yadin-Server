@@ -315,6 +315,35 @@ button, input, select, textarea {
   gap: 16px;
 }
 
+.boot-screen {
+  padding: 24px;
+  text-align: center;
+}
+
+.boot-screen h1,
+.boot-screen h2,
+.boot-screen p,
+.boot-screen ul {
+  margin: 0;
+}
+
+.boot-screen p {
+  max-width: 40rem;
+}
+
+.boot-screen section ul {
+  padding: 0;
+  list-style: none;
+}
+
+.boot-screen section li {
+  margin-block: 0.35rem;
+}
+
+.boot-screen section a {
+  text-decoration: underline;
+}
+
 .boot-logo {
   width: 68px;
   height: 68px;
