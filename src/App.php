@@ -5,6 +5,7 @@ namespace Yadin;
 
 use PDO;
 use Yadin\Controllers\AdminUsersController;
+use Yadin\Controllers\AppVersionController;
 use Yadin\Controllers\AuthController;
 use Yadin\Controllers\PersonalVocabularyController;
 use Yadin\Controllers\SettingsController;
@@ -22,6 +23,7 @@ use Yadin\Security\AuditLogger;
 use Yadin\Security\RateLimiter;
 use Yadin\Services\AdminSetupService;
 use Yadin\Services\AdminVocabularyDraftService;
+use Yadin\Services\AppVersionService;
 use Yadin\Services\AuthService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
@@ -83,11 +85,13 @@ final class App
             $settingsService = new SettingsService($pdo);
             $syncService = new SyncService($pdo, $personalVocab);
 
+            $appVersionService = new AppVersionService();
             $services['container'] = [
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
                 'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService),
+                'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
                 'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab),
                 'settingsController' => new SettingsController($settingsService),
@@ -169,6 +173,18 @@ final class App
         });
 
         // -----------------------------------------------------------------
+        // Android APK OTA version manifest (public read, DB-independent)
+        // -----------------------------------------------------------------
+        $router->get('/api/v1/app/version', static function (): Response {
+            $svc = new AppVersionService();
+            return Response::json(
+                $svc->getLatestManifest(),
+                200,
+                ['Cache-Control' => 'no-cache, must-revalidate']
+            );
+        });
+
+        // -----------------------------------------------------------------
         // Global vocabulary (read-only for clients; published global only)
         // -----------------------------------------------------------------
         $router->get('/api/v1/vocabulary/manifest', static fn(Request $r): Response => $getContainer()['vocabController']->manifest($r));
@@ -210,6 +226,7 @@ final class App
         $router->delete('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->clearDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 60, 60, 120)]));
         $router->delete('/api/v1/admin/vocabulary/drafts/{publicId}', static fn(Request $r): Response => $getContainer()['vocabController']->removeDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
         $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
+        $router->put('/api/v1/admin/app/version', static fn(Request $r): Response => $getContainer()['appVersionController']->update($r), array_merge($adminChain, [$rateLimitMw('admin_app_version', 30, 300, 300)]));
 
         // -----------------------------------------------------------------
         // Personal vocabulary & personal categories (strictly user-isolated)

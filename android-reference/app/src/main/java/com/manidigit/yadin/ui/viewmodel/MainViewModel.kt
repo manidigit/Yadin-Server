@@ -2,7 +2,9 @@ package com.manidigit.yadin.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
 import java.io.File
 import androidx.lifecycle.AndroidViewModel
@@ -14,10 +16,12 @@ import com.manidigit.yadin.data.remote.CloudAccountSession
 import com.manidigit.yadin.data.remote.CloudApiClient
 import com.manidigit.yadin.data.remote.CloudAuthStore
 import com.manidigit.yadin.data.remote.CloudSyncState
+import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.data.repository.BackupExportFormat
 import com.manidigit.yadin.data.repository.BackupOptions
 import com.manidigit.yadin.data.repository.BackupRepository
 import com.manidigit.yadin.data.repository.BackupType
+import com.manidigit.yadin.data.repository.RemoteAppUpdateRepository
 import com.manidigit.yadin.data.repository.RemoteSeedUpdateRepository
 import com.manidigit.yadin.data.repository.ReviewFilters
 import com.manidigit.yadin.data.repository.ReviewRepository
@@ -145,6 +149,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         cloudSyncManager = cloudSyncManager
     )
 
+    private val remoteAppUpdateRepo = RemoteAppUpdateRepository(
+        context = application,
+        authStore = cloudAuthStore
+    )
+
     // --- زیر-ویومدل‌های تفکیک‌شده طبق اصول SOLID (ISS-27) ---
     val reviewVm = ReviewViewModel(reviewRepo, viewModelScope, application)
     val libraryVm = LibraryViewModel(vocabularyRepo, viewModelScope, application)
@@ -156,6 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         externalScope = viewModelScope,
         seedImporter = seedImporter,
         remoteSeedUpdateRepo = remoteSeedUpdateRepo,
+        remoteAppUpdateRepo = remoteAppUpdateRepo,
         cloudAuthStore = cloudAuthStore,
         cloudApiClient = cloudApiClient,
         cloudSyncManager = cloudSyncManager
@@ -282,6 +292,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val cloudSyncState: StateFlow<CloudSyncState> get() = settingsVm.cloudSyncState
     val pendingSyncCount: StateFlow<Int> get() = settingsVm.pendingSyncCount
     val lastSyncedAt: StateFlow<String?> get() = settingsVm.lastSyncedAt
+    val appUpdateState: StateFlow<AppUpdateState> get() = settingsVm.appUpdateState
+    val showAppUpdateSheet: StateFlow<Boolean> get() = settingsVm.showAppUpdateSheet
 
     init {
         initializeDatabase()
@@ -313,6 +325,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsVm.refreshInstalledSeedInfo()
             loadRecentWords()
             triggerSilentCloudSync()
+            remoteAppUpdateRepo.cleanupStaleApks(BuildConfig.VERSION_CODE)
+            settingsVm.checkForAppUpdate(silent = true)
             viewModelScope.launch {
                 settingsVm.appLanguageDirection.collect { dir ->
                     statisticsVm.syncDirection(dir)
@@ -731,4 +745,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun logoutFromCloud() = settingsVm.logoutFromCloud()
 
     fun dismissCloudSyncState() = settingsVm.dismissCloudSyncState()
+
+    // ==========================================
+    // متدهای به‌روزرسانی خودکار نسخه اندروید (OTA)
+    // ==========================================
+    fun checkForAppUpdate(silent: Boolean = false) = settingsVm.checkForAppUpdate(silent)
+    fun openAppUpdateSheet() = settingsVm.openAppUpdateSheet()
+    fun dismissAppUpdateSheet() = settingsVm.dismissAppUpdateSheet()
+    fun startOrInstallAppUpdate(onLaunchIntent: (Intent) -> Unit) = settingsVm.startOrInstallAppUpdate(onLaunchIntent)
+    fun cancelAppDownload() = settingsVm.cancelAppDownload()
+    fun openUnknownSourcesSettings(onLaunchIntent: (Intent) -> Unit) = settingsVm.openUnknownSourcesSettings(onLaunchIntent)
+    fun onAppResumed(onLaunchIntent: (Intent) -> Unit) = settingsVm.onAppResumed(onLaunchIntent)
 }

@@ -27,6 +27,7 @@ import {
   resolveEffectiveAlgorithm,
 } from './core/reviewEngine.js';
 import {
+  buildAndroidTopInstallPill,
   buildBatchImportModal,
   buildDifficultyCalibrationModal,
   buildGlobalWordModal,
@@ -87,6 +88,8 @@ const state = {
   syncProgress: null,
   globalRevision: 0,
   pendingOpsCount: 0,
+  androidAppVersion: null,
+  androidAppVersionBusy: false,
 
   categories: [],
   globalConcepts: [],
@@ -436,6 +439,7 @@ const actions = {
     if (route === 'admin' && state.user?.role === 'admin') {
       actions.loadAdminUsers();
       actions.loadAdminDrafts(false);
+      actions.loadAndroidAppVersion();
     }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2983,6 +2987,33 @@ const actions = {
       render();
     }
   },
+
+  loadAndroidAppVersion: async () => {
+    try {
+      const info = await api.appVersion();
+      if (info && typeof info === 'object') {
+        state.androidAppVersion = info;
+        render();
+      }
+    } catch {
+      // Non-critical metadata fetch; silently keep default fallback
+    }
+  },
+
+  adminSaveAppVersion: async (payload) => {
+    state.androidAppVersionBusy = true;
+    render();
+    try {
+      const updated = await api.adminUpdateAppVersion(payload);
+      state.androidAppVersion = updated;
+      showToast(`نسخه ${updated?.versionName || payload.versionName} اندروید با موفقیت ثبت و منتشر شد.`, 'success');
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در ثبت نسخه جدید اندروید', 'error');
+    } finally {
+      state.androidAppVersionBusy = false;
+      render();
+    }
+  },
 };
 
 function resetSessionState() {
@@ -3115,6 +3146,8 @@ function render() {
 
   if (!api.isAuthenticated() || !state.user) {
     appRoot.appendChild(renderLoginView(ctx));
+    const installPill = buildAndroidTopInstallPill(state, actions);
+    if (installPill) appRoot.appendChild(installPill);
     return;
   }
 
@@ -3218,11 +3251,16 @@ function render() {
   );
 
   appRoot.appendChild(layout);
+  if (state.route !== 'study') {
+    const installPill = buildAndroidTopInstallPill(state, actions);
+    if (installPill) appRoot.appendChild(installPill);
+  }
 }
 
 // Bootstrap application on page load
 async function boot() {
   applyTheme('SYSTEM');
+  actions.loadAndroidAppVersion();
   if (api.isAuthenticated()) {
     try {
       const meRes = await api.me();

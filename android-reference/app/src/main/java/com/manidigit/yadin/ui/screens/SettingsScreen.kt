@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.remote.CloudAccountSession
 import com.manidigit.yadin.data.remote.CloudSyncState
+import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedManifestParser
 import com.manidigit.yadin.data.repository.SeedUpdateState
@@ -53,12 +54,14 @@ import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.model.toSubtitleRes
 import com.manidigit.yadin.domain.model.toTitleRes
+import com.manidigit.yadin.ui.components.AppUpdateSettingsBadge
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.components.YadinScreenHeader
 import com.manidigit.yadin.ui.components.YadinSectionHeader
 import com.manidigit.yadin.ui.components.YadinSelectableChip
 import com.manidigit.yadin.ui.components.getDifficultyIcon
 import com.manidigit.yadin.ui.components.getReviewModeIcon
+import com.manidigit.yadin.ui.components.hasActionableUpdate
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 import com.manidigit.yadin.ui.theme.YadinIcons
@@ -86,6 +89,7 @@ fun SettingsScreen(
     installedSeedVersion: String = SeedImporter.CURRENT_SEED_VERSION,
     installedSeedRevision: Int = SeedImporter.CURRENT_BUNDLED_SEED_REVISION,
     seedUpdateState: SeedUpdateState = SeedUpdateState.Idle,
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
     cloudAccount: CloudAccountSession? = null,
     cloudSyncState: CloudSyncState = CloudSyncState.Idle,
     pendingSyncCount: Int = 0,
@@ -1022,6 +1026,9 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_about_desc),
                 icon = YadinIcons.aboutInfo,
                 iconTint = colors.primary,
+                trailingContent = if (appUpdateState.hasActionableUpdate()) {
+                    { AppUpdateSettingsBadge(state = appUpdateState) }
+                } else null,
                 modifier = Modifier.padding(14.dp)
             )
         }

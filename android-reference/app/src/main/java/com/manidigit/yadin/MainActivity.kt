@@ -1,17 +1,21 @@
 package com.manidigit.yadin
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,17 +24,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.domain.model.ReviewType
+import com.manidigit.yadin.ui.components.AppUpdateBottomSheet
+import com.manidigit.yadin.ui.components.hasActionableUpdate
 import com.manidigit.yadin.ui.screens.AboutScreen
 import com.manidigit.yadin.ui.screens.AddEditWordScreen
 import com.manidigit.yadin.ui.screens.BackupScreen
@@ -127,7 +140,24 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val isAuditing by viewModel.isAuditing.collectAsStateWithLifecycle()
                     val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
+                    val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+                    val showAppUpdateSheet by viewModel.showAppUpdateSheet.collectAsStateWithLifecycle()
                     val isBottomBarEnabled = !isAuditing && !isImporting
+
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                viewModel.onAppResumed { intent ->
+                                    runCatching { this@MainActivity.startActivity(intent) }
+                                }
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose {
+                            lifecycleOwner.lifecycle.removeObserver(observer)
+                        }
+                    }
 
                     val shouldShowBottomBar = screen is Screen.Home ||
                             screen is Screen.ReviewSetup ||
@@ -144,14 +174,42 @@ class MainActivity : ComponentActivity() {
                                 YadinBottomBar(
                                     currentScreen = screen,
                                     enabled = isBottomBarEnabled,
+                                    hasAppUpdateBadge = appUpdateState.hasActionableUpdate(),
                                     onNavigate = { target -> viewModel.navigateTo(target) }
                                 )
                             }
                         }
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {
-                            AppNavigator(viewModel = viewModel, screen = screen)
+                            AppNavigator(
+                                viewModel = viewModel,
+                                screen = screen,
+                                appUpdateState = appUpdateState,
+                                onLaunchIntent = { intent ->
+                                    runCatching { this@MainActivity.startActivity(intent) }
+                                }
+                            )
                         }
+                    }
+
+                    if (showAppUpdateSheet) {
+                        AppUpdateBottomSheet(
+                            state = appUpdateState,
+                            uiLanguage = uiLanguage,
+                            onDownloadOrInstall = {
+                                viewModel.startOrInstallAppUpdate { intent ->
+                                    runCatching { this@MainActivity.startActivity(intent) }
+                                }
+                            },
+                            onCancelDownload = { viewModel.cancelAppDownload() },
+                            onOpenPermissionSettings = {
+                                viewModel.openUnknownSourcesSettings { intent ->
+                                    runCatching { this@MainActivity.startActivity(intent) }
+                                }
+                            },
+                            onRetryCheck = { viewModel.checkForAppUpdate(silent = false) },
+                            onDismiss = { viewModel.dismissAppUpdateSheet() }
+                        )
                     }
                 }
             }
@@ -168,6 +226,7 @@ class MainActivity : ComponentActivity() {
 fun YadinBottomBar(
     currentScreen: Screen,
     enabled: Boolean = true,
+    hasAppUpdateBadge: Boolean = false,
     onNavigate: (Screen) -> Unit
 ) {
     val colors = LocalYadinColors.current
@@ -201,11 +260,28 @@ fun YadinBottomBar(
                 enabled = enabled,
                 onClick = { if (enabled) onNavigate(targetScreen) },
                 icon = {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    if (targetScreen is Screen.Settings && hasAppUpdateBadge) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary)
+                                    .border(1.dp, colors.surface, CircleShape)
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 },
                 label = {
                     Text(
@@ -227,7 +303,12 @@ fun YadinBottomBar(
 }
 
 @Composable
-fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
+fun AppNavigator(
+    viewModel: MainViewModel,
+    screen: Screen,
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    onLaunchIntent: (Intent) -> Unit = {}
+) {
     // BackHandler for sub-screens (جلسات مرور و آزمون دارای دیالوگ تأیید خروج اختصاصی درون‌صفحه‌ای هستند)
     if (screen !is Screen.Home && screen !is Screen.Splash && screen !is Screen.Flashcard && screen !is Screen.Quiz) {
         BackHandler {
@@ -260,6 +341,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 difficultyCounts = difficultyCounts,
                 activePair = activePair,
                 focusedCount = focusedCount,
+                appUpdateState = appUpdateState,
                 onOpenReviewSetup = { type ->
                     viewModel.navigateTo(Screen.ReviewSetup(type))
                 },
@@ -279,7 +361,8 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                             initialFreePracticeFocus = true
                         )
                     )
-                }
+                },
+                onOpenAppUpdate = { viewModel.openAppUpdateSheet() }
             )
         }
 
@@ -715,6 +798,7 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
                 installedSeedVersion = installedSeedVersion,
                 installedSeedRevision = installedSeedRevision,
                 seedUpdateState = seedUpdateState,
+                appUpdateState = appUpdateState,
                 cloudAccount = cloudAccount,
                 cloudSyncState = cloudSyncState,
                 pendingSyncCount = pendingSyncCount,
@@ -795,9 +879,15 @@ fun AppNavigator(viewModel: MainViewModel, screen: Screen) {
         }
 
         is Screen.About -> {
-            AboutScreen(onBack = {
-                if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.Home)
-            })
+            AboutScreen(
+                appUpdateState = appUpdateState,
+                onCheckAppUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                onOpenAppUpdateSheet = { viewModel.openAppUpdateSheet() },
+                onStartOrInstallAppUpdate = { viewModel.startOrInstallAppUpdate(onLaunchIntent) },
+                onBack = {
+                    if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.Home)
+                }
+            )
         }
     }
 }

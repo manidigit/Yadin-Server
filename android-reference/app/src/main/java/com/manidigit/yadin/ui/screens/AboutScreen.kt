@@ -3,6 +3,7 @@ package com.manidigit.yadin.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,17 +18,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,12 +40,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.components.YadinScreenHeader
 import com.manidigit.yadin.ui.components.YadinSectionHeader
@@ -50,7 +58,13 @@ import com.manidigit.yadin.ui.theme.YadinIcons
 import com.manidigit.yadin.ui.util.formatDigits
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    onCheckAppUpdate: () -> Unit = {},
+    onOpenAppUpdateSheet: () -> Unit = {},
+    onStartOrInstallAppUpdate: () -> Unit = {},
+    onBack: () -> Unit
+) {
     BackHandler { onBack() }
 
     val colors = LocalYadinColors.current
@@ -185,6 +199,16 @@ fun AboutScreen(onBack: () -> Unit) {
                     )
                 }
             }
+
+            // Interactive OTA Update Status & Check Card
+            AboutAppUpdateCard(
+                currentVersionName = currentVersionName,
+                currentVersionCode = currentVersionCode,
+                state = appUpdateState,
+                onCheckAppUpdate = onCheckAppUpdate,
+                onOpenAppUpdateSheet = onOpenAppUpdateSheet,
+                onStartOrInstallAppUpdate = onStartOrInstallAppUpdate
+            )
 
             // Technical Specs Card
             YadinCard(
@@ -383,6 +407,196 @@ fun AboutScreen(onBack: () -> Unit) {
             )
         ) {
             Text(stringResource(R.string.action_back), fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun AboutAppUpdateCard(
+    currentVersionName: String,
+    currentVersionCode: String,
+    state: AppUpdateState,
+    onCheckAppUpdate: () -> Unit,
+    onOpenAppUpdateSheet: () -> Unit,
+    onStartOrInstallAppUpdate: () -> Unit
+) {
+    val colors = LocalYadinColors.current
+    val dimensions = LocalYadinDimensions.current
+
+    val accent = when (state) {
+        is AppUpdateState.ReadyToInstall,
+        is AppUpdateState.UpToDate -> colors.success
+        is AppUpdateState.PermissionRequired -> colors.warning
+        is AppUpdateState.Available -> if (state.isMandatoryEffective) colors.warning else colors.primary
+        is AppUpdateState.Error -> colors.error
+        else -> colors.primary
+    }
+
+    val titleText = when (state) {
+        is AppUpdateState.Available -> if (state.isMandatoryEffective) {
+            stringResource(R.string.app_update_home_mandatory_title, state.info.versionName)
+        } else {
+            stringResource(R.string.app_update_home_available_title, state.info.versionName)
+        }
+        is AppUpdateState.Downloading -> {
+            val pct = (state.progress * 100f).toInt().coerceIn(0, 100)
+            stringResource(R.string.app_update_home_downloading_title, state.info.versionName, pct.formatDigits())
+        }
+        is AppUpdateState.Verifying -> stringResource(R.string.app_update_home_verifying_title)
+        is AppUpdateState.ReadyToInstall -> stringResource(R.string.app_update_home_ready_title, state.info.versionName)
+        is AppUpdateState.PermissionRequired -> stringResource(R.string.app_update_home_permission_title, state.info.versionName)
+        is AppUpdateState.Checking -> stringResource(R.string.app_update_checking)
+        is AppUpdateState.UpToDate -> stringResource(R.string.app_update_up_to_date)
+        is AppUpdateState.Error -> state.message
+        AppUpdateState.Idle -> stringResource(
+            R.string.about_version_build,
+            currentVersionName,
+            currentVersionCode.formatDigits()
+        )
+    }
+
+    val subtitleText = when (state) {
+        is AppUpdateState.Available -> stringResource(R.string.app_update_about_row_sub_available, state.info.versionName)
+        is AppUpdateState.ReadyToInstall -> stringResource(R.string.app_update_about_row_sub_ready)
+        is AppUpdateState.Downloading -> stringResource(R.string.app_update_home_action_view)
+        is AppUpdateState.Verifying -> stringResource(R.string.app_update_verifying_desc)
+        is AppUpdateState.PermissionRequired -> stringResource(R.string.app_update_permission_title)
+        is AppUpdateState.Error -> stringResource(R.string.app_update_btn_retry)
+        is AppUpdateState.UpToDate -> stringResource(R.string.app_update_about_row_sub_check)
+        is AppUpdateState.Checking -> stringResource(R.string.about_version_build, currentVersionName, currentVersionCode.formatDigits())
+        AppUpdateState.Idle -> stringResource(R.string.app_update_about_row_sub_check)
+    }
+
+    val cardClickAction: () -> Unit = when (state) {
+        is AppUpdateState.Available,
+        is AppUpdateState.Downloading,
+        is AppUpdateState.Verifying,
+        is AppUpdateState.PermissionRequired -> onOpenAppUpdateSheet
+        is AppUpdateState.ReadyToInstall -> onStartOrInstallAppUpdate
+        is AppUpdateState.Error -> if (state.info != null) onOpenAppUpdateSheet else onCheckAppUpdate
+        is AppUpdateState.Checking -> ({})
+        is AppUpdateState.UpToDate,
+        AppUpdateState.Idle -> onCheckAppUpdate
+    }
+
+    val cardShape = RoundedCornerShape(dimensions.cornerMedium)
+    YadinCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("about_check_update_card"),
+        shape = cardShape,
+        backgroundColor = colors.surface,
+        borderStroke = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        onClick = if (state is AppUpdateState.Checking) null else cardClickAction
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(accent.copy(alpha = 0.06f))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (state is AppUpdateState.Checking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = accent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = when (state) {
+                                is AppUpdateState.ReadyToInstall,
+                                is AppUpdateState.UpToDate -> YadinIcons.statusSuccess
+                                is AppUpdateState.PermissionRequired -> YadinIcons.statusWarning
+                                is AppUpdateState.Error -> YadinIcons.statusError
+                                else -> YadinIcons.systemUpdate
+                            },
+                            contentDescription = titleText,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val pillLabel = when (state) {
+                    is AppUpdateState.ReadyToInstall -> stringResource(R.string.app_update_home_action_install)
+                    is AppUpdateState.Available,
+                    is AppUpdateState.PermissionRequired,
+                    is AppUpdateState.Downloading -> stringResource(R.string.app_update_home_action_view)
+                    is AppUpdateState.Error -> stringResource(R.string.app_update_btn_retry)
+                    else -> null
+                }
+                if (pillLabel != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = pillLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onPrimary
+                        )
+                    }
+                }
+            }
+
+            if (state is AppUpdateState.Downloading) {
+                LinearProgressIndicator(
+                    progress = { state.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = accent,
+                    trackColor = accent.copy(alpha = 0.18f)
+                )
+            } else if (state is AppUpdateState.Verifying) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = accent,
+                    trackColor = accent.copy(alpha = 0.18f)
+                )
+            }
         }
     }
 }

@@ -1618,5 +1618,143 @@ test('Concept metadata (grammarRole, isNegative), global relations endpoint, foc
     assertEquals(0, count($bobPull), 'Bob sync pull stays completely isolated');
 });
 
+test('Android OTA AppVersion endpoint & service: public read, admin-only publish, validation, auto APK hash/size', function (): void {
+    $tmpRoot = sys_get_temp_dir() . '/yadin_app_ver_test_' . bin2hex(random_bytes(4));
+    $tmpStorage = $tmpRoot . '/storage';
+    mkdir($tmpStorage, 0700, true);
+
+    $pdo = TestDatabase::createPdo();
+    $bootstrapToken = str_repeat('b1c2d3e4', 8);
+    putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+    $_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
+    $prevEnvStorage = $_ENV['STORAGE_PATH'] ?? null;
+    $prevGetEnvStorage = getenv('STORAGE_PATH');
+    $_ENV['STORAGE_PATH'] = $tmpStorage;
+    putenv('STORAGE_PATH=' . $tmpStorage);
+
+    try {
+        $router = App::createRouter(static fn(): PDO => $pdo, ['https://yadin.manico.es']);
+
+        // Bootstrap admin & create member
+        dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+            'username' => 'admin',
+            'email' => 'admin@yadin.test',
+            'displayName' => 'Admin',
+            'password' => 'StrongAdminPass!2026',
+        ], ['X-Bootstrap-Token' => $bootstrapToken]);
+
+        $adminAccess = dispatch($router, 'POST', '/api/v1/auth/login', [
+            'email' => 'admin@yadin.test',
+            'password' => 'StrongAdminPass!2026',
+            'deviceUuid' => Uuid::v4(),
+            'platform' => 'web',
+        ])->jsonBody()['accessToken'];
+
+        dispatch($router, 'POST', '/api/v1/admin/users', [
+            'username' => 'member1',
+            'email' => 'member1@yadin.test',
+            'displayName' => 'Member',
+            'password' => 'MemberSecretPass123!',
+            'role' => 'member',
+        ], ['Authorization' => 'Bearer ' . $adminAccess]);
+
+        $memberAccess = dispatch($router, 'POST', '/api/v1/auth/login', [
+            'email' => 'member1@yadin.test',
+            'password' => 'MemberSecretPass123!',
+            'deviceUuid' => Uuid::v4(),
+            'platform' => 'android',
+        ])->jsonBody()['accessToken'];
+
+        // 1. Public GET /api/v1/app/version works without auth (even when DB is unreachable)
+        $brokenRouter = App::createRouter(static function (): PDO {
+            throw new RuntimeException('DB offline');
+        }, ['https://yadin.manico.es']);
+        $pubGet = dispatch($brokenRouter, 'GET', '/api/v1/app/version');
+        assertEquals(200, $pubGet->status(), 'GET /api/v1/app/version returns 200 without DB or auth');
+        assertEquals('com.manidigit.yadin', $pubGet->jsonBody()['packageId'] ?? null, 'Default packageId matches Android');
+        assertTrue(($pubGet->jsonBody()['versionCode'] ?? 0) >= 126, 'Default versionCode >= 126');
+
+        // 2. Member cannot update app version manifest -> 403
+        $forbidden = dispatch($router, 'PUT', '/api/v1/admin/app/version', [
+            'versionCode' => 127,
+            'versionName' => '2.6.0',
+            'apkUrl' => 'https://yadin.manico.es/Yadin.apk',
+        ], ['Authorization' => 'Bearer ' . $memberAccess]);
+        assertEquals(403, $forbidden->status(), 'Non-admin cannot publish app version');
+
+        // 3. Reject non-HTTPS apkUrl and invalid SHA-256
+        $badUrl = dispatch($router, 'PUT', '/api/v1/admin/app/version', [
+            'versionCode' => 127,
+            'versionName' => '2.6.0',
+            'apkUrl' => 'http://yadin.manico.es/Yadin.apk',
+        ], ['Authorization' => 'Bearer ' . $adminAccess]);
+        assertEquals(422, $badUrl->status(), 'HTTP apkUrl rejected with 422');
+
+        $badSha = dispatch($router, 'PUT', '/api/v1/admin/app/version', [
+            'versionCode' => 127,
+            'versionName' => '2.6.0',
+            'apkUrl' => 'https://yadin.manico.es/Yadin.apk',
+            'sha256' => 'not-64-hex',
+        ], ['Authorization' => 'Bearer ' . $adminAccess]);
+        assertEquals(422, $badSha->status(), 'Invalid sha256 rejected with 422');
+
+        // 4. Admin publishes valid release manifest and it persists across reads
+        $validSha = str_repeat('a1b2c3d4', 8);
+        $pubOk = dispatch($router, 'PUT', '/api/v1/admin/app/version', [
+            'versionCode' => 128,
+            'versionName' => '2.6.1',
+            'minSupportedVersionCode' => 126,
+            'mandatory' => true,
+            'apkUrl' => 'https://yadin.manico.es/Yadin.apk',
+            'sha256' => strtoupper($validSha),
+            'sizeBytes' => 19500000,
+            'releaseNotesFa' => 'نسخه آزمایشی ۲.۶.۱',
+            'releaseNotesEn' => 'Release 2.6.1',
+        ], ['Authorization' => 'Bearer ' . $adminAccess]);
+        assertEquals(200, $pubOk->status(), 'Admin app version publish -> 200');
+        assertEquals(128, $pubOk->jsonBody()['versionCode'] ?? null, 'versionCode updated');
+        assertEquals('2.6.1', $pubOk->jsonBody()['versionName'] ?? null, 'versionName updated');
+        assertEquals(true, $pubOk->jsonBody()['mandatory'] ?? null, 'mandatory flag persisted');
+        assertEquals($validSha, $pubOk->jsonBody()['sha256'] ?? null, 'sha256 normalized lowercase');
+
+        $afterGet = dispatch($router, 'GET', '/api/v1/app/version');
+        assertEquals(200, $afterGet->status(), 'Public GET reflects updated version');
+        assertEquals(128, $afterGet->jsonBody()['versionCode'] ?? null, 'Persisted versionCode served');
+
+        // 5. Service auto-computes sizeBytes and sha256 from local Yadin.apk when omitted
+        $fakeApk = $tmpRoot . '/Yadin.apk';
+        $apkBytes = "PK\x03\x04fake-apk-payload-for-hash-check";
+        file_put_contents($fakeApk, $apkBytes);
+        $expectedApkSha = hash('sha256', $apkBytes);
+
+        $svc = new \Yadin\Services\AppVersionService($tmpRoot, $tmpStorage);
+        $auto = $svc->updateManifest([
+            'versionCode' => 129,
+            'versionName' => '2.6.2',
+            'apkUrl' => 'https://yadin.manico.es/Yadin.apk',
+            'sha256' => '',
+            'sizeBytes' => 0,
+        ]);
+        assertEquals(strlen($apkBytes), $auto['sizeBytes'], 'Auto-computed APK sizeBytes from local disk');
+        assertEquals($expectedApkSha, $auto['sha256'], 'Auto-computed APK sha256 from local disk');
+    } finally {
+        if ($prevEnvStorage === null) {
+            unset($_ENV['STORAGE_PATH']);
+        } else {
+            $_ENV['STORAGE_PATH'] = $prevEnvStorage;
+        }
+        if ($prevGetEnvStorage === false) {
+            putenv('STORAGE_PATH');
+        } else {
+            putenv('STORAGE_PATH=' . $prevGetEnvStorage);
+        }
+        @unlink($tmpStorage . '/app/version.json');
+        @rmdir($tmpStorage . '/app');
+        @rmdir($tmpStorage);
+        @unlink($tmpRoot . '/Yadin.apk');
+        @rmdir($tmpRoot);
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

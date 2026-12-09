@@ -148,20 +148,32 @@ const ICON_PATHS = {
 };
 
 export const ANDROID_APK_URL = 'https://yadin.manico.es/Yadin.apk';
-const ANDROID_PROMPT_DISMISS_KEY = 'yadin_android_apk_prompt_dismissed_v1';
+const ANDROID_PROMPT_DISMISS_KEY = 'yadin_android_apk_prompt_dismissed_v2';
+const ANDROID_PROMPT_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function isMobileOrAndroidBrowser() {
+export function isAndroidBrowser() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
-  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) {
-    return true;
-  }
-  return Boolean(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
+  if (!/\bAndroid\b/i.test(ua)) return false;
+  if (/iPhone|iPad|iPod|Windows Phone/i.test(ua)) return false;
+  const isStandalone = Boolean(
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    navigator.standalone ||
+    (typeof document !== 'undefined' && document.referrer && document.referrer.startsWith('android-app://'))
+  );
+  return !isStandalone;
 }
+
+export const isMobileOrAndroidBrowser = isAndroidBrowser;
 
 export function isAndroidPromptDismissed() {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(ANDROID_PROMPT_DISMISS_KEY) === '1';
+    if (typeof localStorage === 'undefined') return false;
+    const raw = localStorage.getItem(ANDROID_PROMPT_DISMISS_KEY);
+    if (!raw) return false;
+    const ts = Number(raw);
+    if (!Number.isFinite(ts) || ts <= 0) return raw === '1';
+    return (Date.now() - ts) < ANDROID_PROMPT_SNOOZE_MS;
   } catch {
     return false;
   }
@@ -170,7 +182,7 @@ export function isAndroidPromptDismissed() {
 export function dismissAndroidPrompt() {
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(ANDROID_PROMPT_DISMISS_KEY, '1');
+      localStorage.setItem(ANDROID_PROMPT_DISMISS_KEY, String(Date.now()));
     }
   } catch {
     // Ignore storage quota or private mode failures

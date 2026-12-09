@@ -276,5 +276,111 @@ export function renderAdminView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, stagingCard, usersCard, createUserForm, seedCard);
+  // ---------------------------------------------------------------------------
+  // 4. Android App OTA Release Manifest
+  // ---------------------------------------------------------------------------
+  const appMeta = state.androidAppVersion || {};
+  const otaCard = el('form', {
+    className: 'card stack',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await actions.adminSaveAppVersion({
+        versionCode: Number(fd.get('versionCode') || 0),
+        versionName: String(fd.get('versionName') || '').trim(),
+        minSupportedVersionCode: Number(fd.get('minSupportedVersionCode') || 1),
+        apkUrl: String(fd.get('apkUrl') || '').trim(),
+        releaseNotesFa: String(fd.get('releaseNotesFa') || '').trim(),
+        mandatory: fd.get('mandatory') === 'on',
+      });
+    },
+  },
+    el('div', { className: 'row-between' },
+      el('h3', { className: 'card-title', style: { margin: 0 } }, 'مدیریت انتشار نسخه اندروید (OTA)'),
+      el('span', { className: 'badge badge-primary' },
+        appMeta.versionName ? `نسخه فعلی: ${appMeta.versionName} (${formatFaNumber(appMeta.versionCode)})` : 'آماده تنظیم'
+      )
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem' } },
+      'فایل Yadin.apk جدید را روی هاست قرار دهید و شماره نسخه را اینجا ثبت کنید تا گوشی‌های کاربران به‌صورت خودکار آپدیت شوند. اندازه و امضای SHA-256 فایل به‌صورت خودکار محاسبه می‌شوند.'
+    ),
+    el('div', { className: 'grid-3' },
+      el('div', { className: 'field' },
+        el('label', { for: 'ota-vcode' }, 'کد نسخه (versionCode)'),
+        el('input', {
+          id: 'ota-vcode',
+          name: 'versionCode',
+          type: 'number',
+          min: 1,
+          className: 'input es-text',
+          required: true,
+          value: String(appMeta.versionCode || 126),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'ota-vname' }, 'نام نسخه (versionName)'),
+        el('input', {
+          id: 'ota-vname',
+          name: 'versionName',
+          className: 'input es-text',
+          required: true,
+          value: String(appMeta.versionName || '2.5.4'),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'ota-mincode' }, 'حداقل کد نسخه مجاز'),
+        el('input', {
+          id: 'ota-mincode',
+          name: 'minSupportedVersionCode',
+          type: 'number',
+          min: 1,
+          className: 'input es-text',
+          value: String(appMeta.minSupportedVersionCode || 1),
+        })
+      )
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'ota-url' }, 'آدرس مستقیم فایل APK (HTTPS)'),
+      el('input', {
+        id: 'ota-url',
+        name: 'apkUrl',
+        type: 'url',
+        className: 'input es-text',
+        required: true,
+        value: String(appMeta.apkUrl || 'https://yadin.manico.es/Yadin.apk'),
+      })
+    ),
+    el('div', { className: 'field' },
+      el('label', { for: 'ota-notes' }, 'توضیح تغییرات نسخه (فارسی)'),
+      el('input', {
+        id: 'ota-notes',
+        name: 'releaseNotesFa',
+        className: 'input',
+        value: String(appMeta.releaseNotesFa || ''),
+        placeholder: 'مثلاً: بهبود سرعت، واژگان جدید و رفع اشکالات...',
+      })
+    ),
+    el('label', { className: 'checkbox-row' },
+      el('input', {
+        type: 'checkbox',
+        name: 'mandatory',
+        checked: Boolean(appMeta.mandatory),
+      }),
+      'به‌روزرسانی اجباری باشد (کاربر تا زمان آپدیت نتواند پیام را ببندد)'
+    ),
+    el('div', { className: 'row-between' },
+      el('button', {
+        type: 'submit',
+        className: 'btn btn-primary',
+        disabled: Boolean(state.androidAppVersionBusy),
+      }, state.androidAppVersionBusy ? 'در حال ثبت نسخه...' : 'ثبت و انتشار نسخه اندروید'),
+      appMeta.sizeBytes > 0
+        ? el('span', { className: 'muted', style: { fontSize: '0.8rem' } },
+            `حجم فایل شناسایی‌شده: ${(Number(appMeta.sizeBytes) / (1024 * 1024)).toFixed(2)} MB`
+          )
+        : null
+    )
+  );
+
+  return el('div', { className: 'stack' }, stagingCard, usersCard, createUserForm, seedCard, otaCard);
 }

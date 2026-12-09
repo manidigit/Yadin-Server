@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "platform": "android",
+  "packageId": "com.manidigit.yadin",
+  "versionCode": 126,
+  "versionName": "2.5.4",
+  "minSupportedVersionCode": 1,
+  "mandatory": false,
+  "apkUrl": "https://yadin.manico.es/Yadin.apk",
+  "sha256": "",
+  "sizeBytes": 0,
+  "publishedAt": "2026-12-09T00:00:00Z",
+  "releaseNotesFa": "پشتیبانی از به‌روزرسانی خودکار درون‌برنامه‌ای، مرور واژگان مرتبط در فلش‌کارت‌ها و بهبود پایداری همگام‌سازی.",
+  "releaseNotesEn": "Added seamless in-app OTA updates, related-word review support in flashcards, and improved sync reliability."
+}

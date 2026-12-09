@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Translate
@@ -396,6 +397,7 @@ open class YadinIconSet {
     open val uiLanguage: ImageVector = Icons.Default.Language
     open val purgeTrash: ImageVector = Icons.Default.DeleteForever
     open val aboutInfo: ImageVector = Icons.Default.Info
+    open val systemUpdate: ImageVector = Icons.Default.SystemUpdate
     open val helpGuide: ImageVector = Icons.AutoMirrored.Filled.HelpOutline
     open val developerCode: ImageVector = Icons.Default.Code
     open val contactSupport: ImageVector = Icons.AutoMirrored.Filled.Chat
@@ -566,6 +568,7 @@ object YadinIcons : YadinIconSet() {
     override val uiLanguage: ImageVector get() = activeDelegate.uiLanguage
     override val purgeTrash: ImageVector get() = activeDelegate.purgeTrash
     override val aboutInfo: ImageVector get() = activeDelegate.aboutInfo
+    override val systemUpdate: ImageVector get() = activeDelegate.systemUpdate
     override val helpGuide: ImageVector get() = activeDelegate.helpGuide
     override val developerCode: ImageVector get() = activeDelegate.developerCode
     override val contactSupport: ImageVector get() = activeDelegate.contactSupport

@@ -29,10 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.StatisticsSummary
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
+import com.manidigit.yadin.ui.components.AppUpdateTopPill
 import com.manidigit.yadin.ui.components.DifficultyCounterRow
 import com.manidigit.yadin.ui.components.StreakChip
 import com.manidigit.yadin.ui.components.VocabStatType
@@ -43,6 +45,7 @@ import com.manidigit.yadin.ui.components.getStageColor
 import com.manidigit.yadin.ui.components.getStageIcon
 import com.manidigit.yadin.ui.components.getVocabStatColor
 import com.manidigit.yadin.ui.components.getVocabStatIcon
+import com.manidigit.yadin.ui.components.hasActionableUpdate
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 import com.manidigit.yadin.ui.theme.YadinIcons
@@ -60,9 +63,11 @@ fun HomeScreen(
     difficultyCounts: Map<VocabularyDifficulty, Int>,
     activePair: String,
     focusedCount: Int = 0,
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onOpenReviewSetup: (ReviewType) -> Unit,
     onDifficultyFilterClick: (VocabularyDifficulty) -> Unit,
-    onOpenFocusReview: () -> Unit = {}
+    onOpenFocusReview: () -> Unit = {},
+    onOpenAppUpdate: () -> Unit = {}
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -129,6 +134,15 @@ fun HomeScreen(
                 StreakChip(
                     streakDays = statistics.currentStreakDays,
                     hasReviewedToday = statistics.reviewedTodayCount > 0
+                )
+            }
+        }
+
+        if (appUpdateState.hasActionableUpdate()) {
+            item(key = "app_update_top_pill") {
+                AppUpdateTopPill(
+                    state = appUpdateState,
+                    onClick = onOpenAppUpdate
                 )
             }
         }

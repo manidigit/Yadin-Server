@@ -32,6 +32,7 @@ Write endpoints (`POST`, `PUT`, `PATCH`) require `Content-Type: application/json
 |---|---|---|---|
 | `GET` | `/api/v1/health` | Public | Liveness check (database-independent, returns HTTP `200`). |
 | `GET` | `/api/v1/ready` | Public | Readiness check (`SELECT 1` + migration status: `up_to_date` or `pending`). Returns `200` when DB is reachable, `503` otherwise. |
+| `GET` | `/api/v1/app/version` | Public | Database-independent Android APK release manifest (`versionCode`, `versionName`, `minSupportedVersionCode`, `mandatory`, `apkUrl`, `sha256`, `sizeBytes`, `publishedAt`, `releaseNotesFa`, `releaseNotesEn`). Automatically computes `sizeBytes` and `sha256` from local `Yadin.apk` when present on disk. |
 
 ### 2.2 Authentication & Devices
 Public self-registration is intentionally disabled; accounts are created by an administrator.
@@ -64,6 +65,7 @@ Public self-registration is intentionally disabled; accounts are created by an a
 | `DELETE` | `/api/v1/admin/vocabulary/drafts` | Admin | Clears the entire pending admin draft queue. |
 | `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (`revisionNumber + 1`), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
 | `POST` | `/api/v1/admin/vocabulary/import-seed` | Admin | Imports the SHA-256 verified canonical seed from trusted server storage (`<STORAGE_PATH>/seed/` or `storage/seed/` or `android-reference/seed/`). Idempotent and safe against private user data. |
+| `PUT` | `/api/v1/admin/app/version` | Admin | Publishes/updates the self-hosted Android APK release manifest (`versionCode`, `versionName`, `minSupportedVersionCode`, `mandatory`, `apkUrl`, optional `sha256`/`sizeBytes` auto-computed from `Yadin.apk`, `releaseNotesFa`/`En`) persisted to `<STORAGE_PATH>/app/version.json`. |
 
 ### 2.4 Global Vocabulary (Read-Only)
 Strictly returns published global records (`owner_user_id IS NULL AND status = 'published' AND active = 1`). Draft, archived, and private user concepts are never exposed.
@@ -204,4 +206,15 @@ The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v
   - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
   - On upgrade to seed revision `126` (`13307_v3.1.0`), `SeedImporter.shouldReimportForSeedUpgrade()` automatically populates refined `grammarRole`, `isNegative`, and comprehensively enriched baseline `SEED` `concept_relations` (`17,658` links across all 9 types) cleanly without overwriting `127+` online updates.
 
-
+### 6.3 Self-Hosted Android OTA Release & Auto-Update Workflow (Zero-SSH cPanel)
+Yadin distributes and updates its Android APK directly from `https://yadin.manico.es/` without requiring users to visit GitHub:
+- **Server Manifest (`AppVersionService` & `AppVersionController`):**
+  - `GET /api/v1/app/version` serves the active release manifest (database-independent, `Cache-Control: no-cache, must-revalidate`) resolved from `<STORAGE_PATH>/app/version.json`, `downloads/version.json`, or `app-version.json` (preferring the newest modified file on implicit lookup) and safely auto-computes `sizeBytes` and `sha256` whenever a matching `.apk` file is found on disk (`Yadin.apk` in app root, `downloads/`, or parent `public_html/`).
+  - `PUT /api/v1/admin/app/version` (Admin-only, HTTPS-enforced `apkUrl`, 64-hex `sha256` validation, atomic write to `<STORAGE_PATH>/app/version.json` outside CI overwrite scope) allows publishing a new release straight from the Web **Admin Panel -> مدیریت انتشار نسخه اندروید (OTA)** card.
+- **Zero-SSH cPanel Release Steps:**
+  1. Upload the newly signed `Yadin.apk` (signed with the canonical project keystore) to `public_html/Yadin.apk` (or `downloads/Yadin.apk`) via cPanel File Manager or FTPS.
+  2. Open Yadin Web as an administrator -> **Admin Panel** -> **مدیریت انتشار نسخه اندروید (OTA)**, enter the new `versionCode` (strictly greater than the previous build), `versionName`, optional `minSupportedVersionCode`, `mandatory` flag, and Persian release notes, then submit (`PUT /api/v1/admin/app/version`). Size and SHA-256 are computed automatically from the uploaded APK. *(Alternatively, update `downloads/version.json` directly.)*
+- **Android Client OTA Engine (`RemoteAppUpdateRepository`, `SettingsViewModel`, `AppUpdateComponents`):**
+  - Silently checks `GET /api/v1/app/version` once database initialization finishes (`MainViewModel.initializeDatabase()`), cleaning up older cached APKs (`cleanupStaleApks`) and verifying cached files by length and SHA-256 (`getCachedApkIfValid`).
+  - Surfaces a non-intrusive `AppUpdateTopPill` on `HomeScreen`, a subtle dot badge on the Settings bottom-navigation icon, an `AppUpdateSettingsBadge` on Settings' **درباره یادین** entry, an interactive status/check card in `AboutScreen`, and a Material 3 `AppUpdateBottomSheet` (`Downloading` progress, `Verifying`, `PermissionRequired` Unknown Sources guidance with automatic `ON_RESUME` installer continuation, `ReadyToInstall`, and non-dismissible `mandatory` / `< minSupportedVersionCode` enforcement).
+  - Enforces HTTPS-only APK downloads, streaming progress updates, `PK` ZIP/APK header magic check, SHA-256 digest verification, and `FileProvider` (`cache-path="apk_updates/"`) installation intent via `REQUEST_INSTALL_PACKAGES` — preserving all Room data and study progress in-place.
