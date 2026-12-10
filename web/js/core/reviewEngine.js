@@ -582,8 +582,8 @@ function oppositeReviewTier(normal) {
   return normal?.lastReviewedDay ? 2 : 3;
 }
 
-export function reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements = []) {
-  if (onlyFocused || freePracticeFocus || practiceFilter === 'PRACTICED'
+export function reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements) {
+  if (!Array.isArray(achievements) || onlyFocused || freePracticeFocus || practiceFilter === 'PRACTICED'
       || !['DAILY', 'RANDOM', 'FSRS', 'SM2'].includes(reviewType)) return null;
   const unlocked = new Set(achievements.filter((item) => item.unlockedAt != null)
     .map((item) => item.achievementId));
@@ -647,7 +647,7 @@ export function buildReviewSession({
   limit = 20,
   relatedReview = false,
   relatedScores = null,
-  achievements = [],
+  achievements,
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
