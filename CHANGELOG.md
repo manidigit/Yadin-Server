@@ -2,6 +2,8 @@
 
 ## Unreleased (2026-12-10)
 
+- Strip stray Markdown boundary stars and double underscores during web headword normalization, library audit and global vocabulary draft/publication validation. Recompute canonical keys when content changes; retain existing identifiers. Added regression cases. Existing records require an audit and publication.
+
 - Fixed public vocabulary release numbering and carried forward online changes hidden by the bundled Android revision 126 on the next publish.
 
 - **Web Library, Batch Import & Smart Audit Android Parity:**

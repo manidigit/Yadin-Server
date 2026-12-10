@@ -407,11 +407,12 @@ final class VocabularyPublisherService
             if ($lang === '' || strlen($lang) > 12) {
                 throw new ApiException('VALIDATION_ERROR', "Invalid languageCode at upsert {$idx}.{$cIdx}.", 422);
             }
-            $text = trim((string) ($ct['text'] ?? ''));
+            $rawText = trim((string) ($ct['text'] ?? ''));
+            $text = trim(preg_replace('/^(?:\*+|_{2,})\s*|\s*(?:\*+|_{2,})$/u', '', $rawText) ?? $rawText);
             if ($text === '' || mb_strlen($text, 'UTF-8') > 4000) {
                 throw new ApiException('VALIDATION_ERROR', "Invalid content text at upsert {$idx}.{$cIdx}.", 422);
             }
-            $canonical = isset($ct['canonicalKey']) && is_string($ct['canonicalKey']) && trim($ct['canonicalKey']) !== ''
+            $canonical = $text === $rawText && isset($ct['canonicalKey']) && is_string($ct['canonicalKey']) && trim($ct['canonicalKey']) !== ''
                 ? trim($ct['canonicalKey'])
                 : TextNormalizer::canonicalKey($text);
             $note = isset($ct['note']) && is_string($ct['note']) && trim($ct['note']) !== '' ? trim($ct['note']) : null;

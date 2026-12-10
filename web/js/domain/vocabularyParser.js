@@ -418,7 +418,7 @@ export function splitTranslations(text) {
 }
 
 export function normalizeSpanishPunctuation(input) {
-  let text = String(input || '').trim();
+  let text = String(input || '').trim().replace(/^(?:\*+|_{2,})\s*|\s*(?:\*+|_{2,})$/g, '').trim();
   const isLatin = !isRtlText(text) && hasLatin(text);
 
   if (isLatin && text.startsWith('!') && text.length > 1) {

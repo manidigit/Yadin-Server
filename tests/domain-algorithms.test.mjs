@@ -2106,3 +2106,11 @@ test('YadinSyncManager._applyPulledChange preserves personal_concept Trash tombs
   assert.equal(trashed.version, 3);
 });
 
+
+
+test('Markdown boundary decorations are removed from Spanish headwords and audit', () => {
+  for (const [raw, expected] of [['**Servomotor**', 'Servomotor'], ['Placas de hielo**', 'Placas de hielo'], ['__Casa__', 'Casa'], ['**¿Cómo estás?**', '¿Cómo estás?'], ['El / La', 'El / La']]) {
+    assert.equal(normalizeSpanishPunctuation(raw), expected);
+    assert.equal(cleanAndExtractWord(raw).cleanSourceText, expected);
+  }
+});
