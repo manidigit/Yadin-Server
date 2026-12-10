@@ -353,7 +353,8 @@ export function renderReviewSetupView(ctx) {
     )
   );
 
-  const scopePills = state.personalConcepts.length > 0
+  const hasActivePersonal = (state.personalConcepts || []).some((c) => c.active !== false);
+  const scopePills = hasActivePersonal
     ? el('div', { className: 'seg-row-3' },
         ...[
           { id: 'ALL', label: 'همه منابع' },

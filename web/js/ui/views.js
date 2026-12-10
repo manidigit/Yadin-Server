@@ -21,6 +21,16 @@ import {
 } from '../core/dom.js';
 import { TIER_META } from '../domain/algorithms.js';
 import { canonicalKey, parseVocabularyText } from '../domain/vocabularyParser.js';
+import { readVocabularyFile } from '../domain/fileReaders.js';
+import {
+  analyzeSpanishHeadword,
+  isSpanishMasculineFemininePair,
+  isSpanishPhrasePluralOf,
+  normalizeForSearch,
+  spanishGenderPartnerCandidateKeys,
+  spanishSingularCandidateKeys,
+} from '../domain/spanishMorphology.js';
+import { extractSecondTextToNote } from '../domain/fieldValidation.js';
 import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
 import { analyzeGlobalDifficultyCalibration } from '../domain/vocabularyDifficultyAudit.js';
 import {
@@ -732,7 +742,8 @@ export function buildLibraryFilterModal(ctx) {
         el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط بانک عمومی'),
         el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط واژگان شخصی من'),
         el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط واژگان تمرین‌شده'),
-        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده')
+        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده'),
+        el('option', { value: 'INACTIVE', selected: f.scope === 'INACTIVE' }, 'سطل زباله / حذف‌شده‌ها')
       )
     ),
     el('div', { className: 'field' },
@@ -832,7 +843,9 @@ export function renderLibraryView(ctx) {
   const start = (f.page - 1) * pageSize;
   const slice = filtered.slice(start, start + pageSize);
 
+  const totalActiveCount = state.allConcepts.filter((c) => c.active !== false).length;
   const personalActiveCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false).length;
+  const trashCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active === false).length;
 
   // Header matching Android LibraryScreen
   const header = el('div', { className: 'screen-head' },
@@ -844,9 +857,11 @@ export function renderLibraryView(ctx) {
         onClick: () => actions.navigate('home'),
       }, svgIcon('arrowRight', 22)),
       el('div', {},
-        el('h2', { className: 'screen-head-title' }, 'کتابخانه کلمات'),
+        el('h2', { className: 'screen-head-title' }, f.scope === 'INACTIVE' ? 'سطل زباله واژگان شخصی' : 'کتابخانه کلمات'),
         el('div', { className: 'screen-head-sub' },
-          `${formatFaNumber(filtered.length)} واژه از ${formatFaNumber(state.allConcepts.length)}`
+          f.scope === 'INACTIVE'
+            ? `${formatFaNumber(filtered.length)} واژه حذف‌شده از ${formatFaNumber(trashCount)}`
+            : `${formatFaNumber(filtered.length)} واژه از ${formatFaNumber(totalActiveCount)}`
         )
       )
     ),
@@ -872,8 +887,8 @@ export function renderLibraryView(ctx) {
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm desktop-only',
-        onClick: () => actions.openNewCategoryModal(),
-      }, svgIcon('plus', 16), 'دسته‌بندی شخصی'),
+        onClick: () => actions.openCategoryManagerModal(),
+      }, svgIcon('category', 16), 'مدیریت دسته‌ها'),
       state.user?.role === 'admin'
         ? el('button', {
             type: 'button',
@@ -903,7 +918,7 @@ export function renderLibraryView(ctx) {
       type: 'search',
       className: 'search-pill-input',
       value: f.query,
-      placeholder: 'جستجو در واژه‌ها، ترجمه و یادداشت...',
+      placeholder: 'جستجو در واژه‌ها، ترجمه و یادداشت (بدون نیاز به اعراب اسپانیایی یا نیم‌فاصله)...',
       onInput: (e) => {
         f.query = e.target.value;
         f.page = 1;
@@ -928,7 +943,8 @@ export function renderLibraryView(ctx) {
           el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'بانک عمومی'),
           el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'واژگان شخصی من'),
           el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'تمرین‌شده‌ها'),
-          el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'تمرین‌نشده‌ها')
+          el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'تمرین‌نشده‌ها'),
+          el('option', { value: 'INACTIVE', selected: f.scope === 'INACTIVE' }, `سطل زباله${trashCount > 0 ? ` (${formatFaNumber(trashCount)})` : ''}`)
         )
       )
     ),
@@ -978,7 +994,7 @@ export function renderLibraryView(ctx) {
           value: f.categoryId,
           onChange: (e) => { f.categoryId = e.target.value; f.page = 1; actions.rerender(); },
         },
-          el('option', { value: 'ALL', selected: f.categoryId === 'ALL' }, 'همه دسته‌ها (عمومی)'),
+          el('option', { value: 'ALL', selected: f.categoryId === 'ALL' }, 'همه دسته‌ها (عمومی + شخصی)'),
           ...state.categories.map((c) =>
             el('option', { value: c.id, selected: f.categoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
           )
@@ -992,10 +1008,32 @@ export function renderLibraryView(ctx) {
       type: 'button',
       className: `chip ${f.onlyFocused ? 'active' : ''}`,
       onClick: () => { f.onlyFocused = !f.onlyFocused; f.page = 1; actions.rerender(); },
-    }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`)
+    }, svgIcon(f.onlyFocused ? 'star' : 'starOutline', 15), ` کلمات مهم (${formatFaNumber(state.focusMap?.size || 0)})`),
+    el('select', {
+      id: 'lib-f-entrytype-desktop',
+      className: 'chip desktop-entry-type-select',
+      'aria-label': 'فیلتر نوع مدخل',
+      value: f.entryType || 'ALL',
+      onChange: (e) => { f.entryType = e.target.value; f.page = 1; actions.rerender(); },
+    },
+      ...LIB_ENTRY_TYPES.map((et) =>
+        el('option', { value: et.id, selected: (f.entryType || 'ALL') === et.id }, et.label)
+      )
+    ),
+    (trashCount > 0 || f.scope === 'INACTIVE')
+      ? el('button', {
+          type: 'button',
+          className: `chip ${f.scope === 'INACTIVE' ? 'active' : ''}`,
+          onClick: () => {
+            f.scope = f.scope === 'INACTIVE' ? 'ALL' : 'INACTIVE';
+            f.page = 1;
+            actions.rerender();
+          },
+        }, `🗑 سطل زباله (${formatFaNumber(trashCount)})`)
+      : null
   );
 
-  // Mobile-only quick tools row (Batch import / New category / Admin draft)
+  // Mobile-only quick tools row (Batch import / Category manager / Admin draft)
   const mobileQuickTools = el('div', { className: 'row mobile-only', style: { gap: '8px', flexWrap: 'wrap' } },
     el('button', {
       type: 'button',
@@ -1007,8 +1045,8 @@ export function renderLibraryView(ctx) {
       type: 'button',
       className: 'chip',
       style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-      onClick: () => actions.openNewCategoryModal(),
-    }, svgIcon('plus', 15), 'دسته جدید'),
+      onClick: () => actions.openCategoryManagerModal(),
+    }, svgIcon('category', 15), 'مدیریت دسته‌ها'),
     state.user?.role === 'admin'
       ? el('button', {
           type: 'button',
@@ -1055,18 +1093,22 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
   const dir = state.settings?.defaultDirection || 'NORMAL';
+  const activeCount = state.allConcepts.filter((c) => c.active !== false).length;
 
   if (slice.length === 0) {
     return el('div', { className: 'gemini-card empty-state' },
-      state.allConcepts.length === 0
-        ? 'هنوز واژه‌ای در حافظه محلی نیست. دکمه همگام‌سازی را بزنید یا یک واژه شخصی اضافه کنید.'
-        : 'هیچ واژه‌ای با این فیلتر یافت نشد.'
+      f.scope === 'INACTIVE'
+        ? 'سطل زباله خالی است؛ واژه‌های شخصی حذف‌شده اینجا نگهداری می‌شوند و قابل بازیابی هستند.'
+        : (activeCount === 0
+            ? 'هنوز واژه‌ای در حافظه محلی نیست. دکمه همگام‌سازی را بزنید یا یک واژه شخصی اضافه کنید.'
+            : 'هیچ واژه‌ای با این فیلتر یافت نشد.')
     );
   }
 
   return el('div', { className: 'word-cards-list' },
     ...slice.map((concept) => {
-      const { primaryEs, combinedFa } = extractConceptTexts(concept);
+      const { primaryEs, combinedFa, faRows } = extractConceptTexts(concept);
+      const firstNote = faRows.map((r) => String(r.note || '').trim()).find(Boolean) || '';
       const ls = state.learningMap.get(`${concept.id}:${dir}`);
       const ds = state.difficultyMap.get(`${concept.id}:${dir}`);
       const diffKey = ds?.currentDifficulty || concept.defaultDifficulty || 'EASY';
@@ -1079,16 +1121,36 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
         : null;
       const isFocused = Boolean(state.focusMap?.has(concept.id));
       const relCount = state.relationsByConcept?.get(concept.id)?.length || 0;
+      const isInactivePersonal = concept.scope === 'personal' && concept.active === false;
+      const isReverse = dir === 'REVERSE';
+
+      const speakBtn = primaryEs && state.settings.ttsEnabled !== false
+        ? el('button', {
+            type: 'button',
+            className: 'speak-icon-btn',
+            title: 'تلفظ اسپانیایی',
+            'aria-label': 'تلفظ اسپانیایی',
+            onClick: (e) => {
+              e.stopPropagation();
+              speakSpanish(primaryEs, state.settings);
+            },
+          }, svgIcon('volume', 22))
+        : null;
 
       return el('div', {
         className: `gemini-card word-card ${isFocused ? 'is-focused-card' : ''}`.trim(),
         onClick: () => actions.openWordDetailModal(concept),
       },
         el('div', { className: 'word-card-top' },
-          el('div', { className: 'word-card-es-wrap' },
-            el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0 } }, '🇪🇸'),
-            el('span', { className: 'word-card-es' }, primaryEs || '—')
-          ),
+          isReverse
+            ? el('div', { className: 'word-card-fa-wrap', style: { flex: 1, minWidth: 0 } },
+                el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0, marginTop: '2px' } }, '🇮🇷'),
+                el('div', { className: 'word-fa-blue' }, combinedFa || '—')
+              )
+            : el('div', { className: 'word-card-es-wrap' },
+                el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0 } }, '🇪🇸'),
+                el('span', { className: 'word-card-es' }, primaryEs || '—')
+              ),
           el('div', { className: 'word-card-pills' },
             el('span', { className: `status-pill ${stageMeta.tone}` },
               svgIcon(stageMeta.icon, 13),
@@ -1112,30 +1174,41 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
           )
         ),
         el('div', { className: 'word-card-bottom' },
-          el('div', { className: 'word-card-fa-wrap' },
-            el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0, marginTop: '2px' } }, '🇮🇷'),
-            el('div', { className: 'word-fa-blue' }, combinedFa || '—')
-          ),
-          primaryEs && state.settings.ttsEnabled !== false
-            ? el('button', {
-                type: 'button',
-                className: 'speak-icon-btn',
-                title: 'تلفظ اسپانیایی',
-                'aria-label': 'تلفظ اسپانیایی',
-                onClick: (e) => {
-                  e.stopPropagation();
-                  speakSpanish(primaryEs, state.settings);
-                },
-              }, svgIcon('volume', 22))
-            : null
+          isReverse
+            ? el('div', { className: 'word-card-es-wrap' },
+                el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0 } }, '🇪🇸'),
+                el('span', { className: 'word-card-es', style: { color: 'var(--primary)' } }, primaryEs || '—')
+              )
+            : el('div', { className: 'word-card-fa-wrap' },
+                el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0, marginTop: '2px' } }, '🇮🇷'),
+                el('div', { className: 'word-fa-blue' }, combinedFa || '—')
+              ),
+          speakBtn
         ),
-        (concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || relCount > 0 || draft)
-          ? el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-              concept.scope === 'personal' ? el('span', { className: 'status-pill tone-blue' }, 'شخصی') : null,
-              concept.entryType && concept.entryType !== 'WORD' ? el('span', { className: 'badge' }, concept.entryType) : null,
-              relCount > 0 ? el('span', { className: 'badge badge-primary' }, svgIcon('link', 12), `${formatFaNumber(relCount)} ارتباط`) : null,
-              draft?.operation === 'upsert' ? el('span', { className: 'status-pill tone-amber' }, 'در صف ویرایش') : null,
-              draft?.operation === 'delete' ? el('span', { className: 'status-pill tone-red' }, 'در صف بایگانی') : null
+        firstNote
+          ? el('div', { className: 'word-card-note muted' }, firstNote.replace(/\n+/g, ' • '))
+          : null,
+        (isInactivePersonal || concept.scope === 'personal' || (concept.entryType && concept.entryType !== 'WORD') || relCount > 0 || draft)
+          ? el('div', { className: 'row-between', style: { gap: '6px', flexWrap: 'wrap' } },
+              el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+                isInactivePersonal ? el('span', { className: 'status-pill tone-red' }, 'حذف‌شده (سطل زباله)') : null,
+                concept.scope === 'personal' ? el('span', { className: 'status-pill tone-blue' }, 'شخصی') : null,
+                concept.entryType && concept.entryType !== 'WORD' ? el('span', { className: 'badge' }, concept.entryType) : null,
+                relCount > 0 ? el('span', { className: 'badge badge-primary' }, svgIcon('link', 12), `${formatFaNumber(relCount)} ارتباط`) : null,
+                draft?.operation === 'upsert' ? el('span', { className: 'status-pill tone-amber' }, 'در صف ویرایش') : null,
+                draft?.operation === 'delete' ? el('span', { className: 'status-pill tone-red' }, 'در صف بایگانی') : null
+              ),
+              isInactivePersonal
+                ? el('button', {
+                    type: 'button',
+                    className: 'btn btn-secondary btn-sm',
+                    style: { minHeight: '32px', padding: '4px 12px', fontSize: '0.78rem' },
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      actions.reactivatePersonalWord(concept);
+                    },
+                  }, 'بازیابی واژه ♻️')
+                : null
             )
           : null
       );
@@ -1162,13 +1235,35 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   );
 }
 
+function getConceptUpdatedTimestamp(c) {
+  if (!c) return 0;
+  const cu = Number(c.clientUpdatedAt || 0);
+  if (cu > 0) return cu;
+  if (c.updatedAt) {
+    const parsed = Date.parse(c.updatedAt);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const cc = Number(c.clientCreatedAt || 0);
+  if (cc > 0) return cc;
+  if (c.createdAt) {
+    const parsed = Date.parse(c.createdAt);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
 export function filterConcepts(state) {
   const f = state.libraryFilter;
-  const q = (f.query || '').trim().toLowerCase();
+  const qNorm = normalizeForSearch(f.query || '');
   const dir = state.settings?.defaultDirection || 'NORMAL';
+  const showTrash = f.scope === 'INACTIVE';
 
-  return state.allConcepts.filter((c) => {
-    if (c.active === false) return false;
+  const matchedList = state.allConcepts.filter((c) => {
+    if (showTrash) {
+      if (c.scope !== 'personal' || c.active !== false) return false;
+    } else {
+      if (c.active === false) return false;
+    }
     if (f.onlyFocused && (!state.focusMap || !state.focusMap.has(c.id))) return false;
     if (f.scope === 'GLOBAL' && c.scope !== 'global') return false;
     if (f.scope === 'PERSONAL' && c.scope !== 'personal') return false;
@@ -1195,17 +1290,23 @@ export function filterConcepts(state) {
       const eff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
       if (eff !== f.difficulty) return false;
     }
-    if (q) {
+    if (qNorm) {
       const contents = Array.isArray(c.contents) ? c.contents : [];
       const matched = contents.some((ct) =>
-        String(ct.text || '').toLowerCase().includes(q)
-        || String(ct.canonicalKey || '').toLowerCase().includes(q)
-        || String(ct.note || '').toLowerCase().includes(q)
+        normalizeForSearch(ct.text || '').includes(qNorm)
+        || normalizeForSearch(ct.canonicalKey || '').includes(qNorm)
+        || normalizeForSearch(ct.note || '').includes(qNorm)
       );
       if (!matched) return false;
     }
     return true;
   });
+
+  // Android parity: order recently updated/created personal entries first while preserving stable order otherwise
+  return matchedList
+    .map((item, idx) => ({ item, idx, ts: getConceptUpdatedTimestamp(item) }))
+    .sort((a, b) => (b.ts - a.ts) || (a.idx - b.idx))
+    .map((w) => w.item);
 }
 
 // =============================================================================
@@ -2189,20 +2290,32 @@ export function renderSettingsView(ctx) {
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
       el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۲. تفاوت ۳ موتور تکرار فاصله‌دار (یادین، SM-2، FSRS)'),
-      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block', whiteSpace: 'pre-line' } },
         '• یادین (لایتنر): ۴ مرحله ثابت (روزانه ۱ روز، هفتگی ۷ روز، ماهانه ۳۰ روز، یادگرفته)؛ با هر پاسخ غلط به روزانه بازمی‌گردد.\n• SM-2: زمان‌بندی پویا با ضریب آسانی (EF) اختصاصی و ۴ درجه کیفیت پاسخ.\n• FSRS مدرن: مدل سه‌مؤلفه‌ای حافظه (پایداری، دشواری و احتمال بازیابی) با نرخ ماندگاری قابل تنظیم (۸۵٪ تا ۹۵٪).'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
-      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۳. مخزن کلمات مهم (★) و روابط معنایی'),
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۳. کتابخانه، سطل زباله و مدیریت دسته‌بندی‌های شخصی'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'واژگان دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. در جزئیات هر واژه و پشت فلش‌کارت نیز پیوندهای هم‌خانواده، مشتقات و هم‌آیی‌ها نمایش داده می‌شوند.'
+        'جستجو در کتابخانه بدون نیاز به اعراب اسپانیایی (آکسان/تیلده) یا نیم‌فاصله فارسی کار می‌کند. با فیلتر «سطل زباله» می‌توانید واژگان شخصی حذف‌شده را مشاهده و با یک کلیک بازیابی کنید. در پنجره «مدیریت دسته‌ها» نیز امکان ساخت، تغییر نام و حذف دسته‌های شخصی وجود دارد.'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
-      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۴. همگام‌سازی ابری و به‌روزرسانی خودکار اندروید (OTA)'),
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۴. ورود گروهی هوشمند (متن و فایل‌های اکسل، CSV، JSON و TXT)'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'پیشرفت شما در وب و اپلیکیشن اندروید به‌طور دوطرفه و ایمن همگام‌سازی می‌شود. همچنین اپلیکیشن اندروید نسخه‌های جدید قرارگرفته روی سرور را به‌طور خودکار شناسایی و با راستی‌آزمایی SHA-256 نصب می‌کند.'
+        'می‌توانید واژگان را با چسباندن متن یا آپلود فایل‌های TXT، CSV، TSV، JSON و XLSX وارد کنید؛ دسته‌های موجود در فایل به‌طور خودکار ساخته می‌شوند. پیش از ثبت نهایی، موارد مشکوک در صفحه «بازبینی دستی» (همراه با دکمه انتقال متن دوم به یادداشت) به شما نمایش داده می‌شوند و سیاست‌های ادغام، رد، جایگزینی یا ثبت جداگانه برای تکراری‌ها در دسترس است.'
+      )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۵. پالایش و ادغام هوشمند کتابخانه'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'ابزار «پالایش و ادغام» به‌صورت خودکار علائم اسپانیایی (¿/¡)، نیم‌فاصله فارسی و جفت‌های تکراری (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) را شناسایی کرده و هنگام ادغام، بالاترین پیشرفت لایتنر/SM-2/FSRS، بیشترین سطح سختی، ستاره‌های مخزن مهم و ارتباط‌های معنایی واژگان را بدون از دست رفتن اطلاعات ترکیب می‌کند.'
+      )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۶. مخزن کلمات مهم (★)، روابط معنایی و همگام‌سازی OTA'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'واژگان دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. تمام تغییرات کتابخانه، دسته‌ها، سطل زباله و پیشرفت شما بین وب و اندروید دوطرفه همگام‌سازی می‌شوند.'
       )
     )
   );
@@ -2573,17 +2686,33 @@ export function buildWordDetailModal(ctx, concept) {
       )
     ),
     concept.scope === 'personal'
-      ? el('div', { className: 'row' },
-          el('button', {
-            type: 'button',
-            className: 'btn btn-primary',
-            onClick: () => actions.openPersonalWordModal(concept),
-          }, 'ویرایش واژه'),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-danger',
-            onClick: () => actions.deletePersonalWord(concept),
-          }, 'حذف واژه')
+      ? el('div', { className: 'stack', style: { gap: '8px' } },
+          concept.active === false
+            ? el('div', { className: 'alert-warning' },
+                'این واژه در سطل زباله قرار دارد و در جلسات مرور عادی شرکت داده نمی‌شود.'
+              )
+            : null,
+          el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+            concept.active === false
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-primary',
+                  onClick: () => actions.reactivatePersonalWord(concept),
+                }, 'بازیابی واژه ♻️')
+              : null,
+            el('button', {
+              type: 'button',
+              className: concept.active === false ? 'btn btn-secondary' : 'btn btn-primary',
+              onClick: () => actions.openPersonalWordModal(concept),
+            }, 'ویرایش واژه'),
+            concept.active !== false
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-danger',
+                  onClick: () => actions.deletePersonalWord(concept),
+                }, 'انتقال به سطل زباله')
+              : null
+          )
         )
       : state.user?.role === 'admin'
         ? (() => {
@@ -2730,21 +2859,241 @@ const ENTRY_TYPE_LABELS = {
 
 const DUPLICATE_POLICY_LABELS_GLOBAL = {
   MERGE: 'ادغام معانی جدید با واژه موجود در بانک عمومی / صف انتظار (پیش‌فرض)',
+  REPLACE: 'جایگزینی کامل با اطلاعات جدید در صف انتظار',
   SKIP: 'رد کردن واژگان موجود در بانک عمومی یا صف انتظار',
   SEPARATE: 'ثبت به‌عنوان مدخل عمومی جداگانه در صف انتظار',
 };
 
 const DUPLICATE_POLICY_LABELS_PERSONAL = {
   MERGE: 'ادغام معانی جدید با واژه شخصی موجود (پیش‌فرض)',
+  REPLACE: 'جایگزینی کامل واژه شخصی موجود با ورودی جدید',
   SKIP: 'رد کردن واژگان موجود در کتابخانه',
   SEPARATE: 'ثبت به‌عنوان مدخل جداگانه',
 };
 
+function buildHeadwordLookupIndex(concepts) {
+  const byCanon = new Map();
+  const byAccent = new Map();
+
+  for (const item of concepts || []) {
+    const es = item.es;
+    if (!es) continue;
+    const ck = canonicalKey(es);
+    const an = analyzeSpanishHeadword(es);
+    if (ck && !byCanon.has(ck)) byCanon.set(ck, item);
+    if (an.accentInsensitiveKey) {
+      if (!byAccent.has(an.accentInsensitiveKey)) byAccent.set(an.accentInsensitiveKey, []);
+      byAccent.get(an.accentInsensitiveKey).push({ ...item, analysis: an });
+    }
+  }
+
+  return {
+    findMatch(sourceText) {
+      const ck = canonicalKey(sourceText);
+      if (ck && byCanon.has(ck)) return { item: byCanon.get(ck), tier: 'exact' };
+
+      const an = analyzeSpanishHeadword(sourceText);
+      if (!an.accentInsensitiveKey) return null;
+
+      const accentMatches = byAccent.get(an.accentInsensitiveKey);
+      if (accentMatches && accentMatches.length > 0) {
+        return { item: accentMatches[0], tier: 'accent' };
+      }
+
+      // 3. Plural -> Singular
+      for (const sKey of spanishSingularCandidateKeys(an)) {
+        const cands = byAccent.get(sKey) || [];
+        const match = cands.find((cand) => isSpanishPhrasePluralOf(an, cand.analysis));
+        if (match) return { item: match, tier: 'plural' };
+      }
+
+      // 4. Masc <-> Fem partner
+      for (const gKey of spanishGenderPartnerCandidateKeys(an)) {
+        const cands = byAccent.get(gKey) || [];
+        const match = cands.find((cand) => isSpanishMasculineFemininePair(an, cand.analysis));
+        if (match) return { item: match, tier: 'gender' };
+      }
+
+      return null;
+    },
+  };
+}
+
 /**
- * Batch Import Modal (Android VocabularyParser parity):
- * - For Admin users: defaults to staging entries into the server-side Pending Global Release Queue
- *   (`admin_vocabulary_drafts`) with an optional toggle to Personal Library.
- * - For non-admin users: saves entries to Personal Library.
+ * Personal Category Manager Modal (Android parity: create, rename, delete personal categories).
+ */
+export function buildCategoryManagerModal(ctx) {
+  const { state, actions } = ctx;
+  let editingId = null;
+  let editingName = '';
+  let busy = false;
+
+  const host = el('div', { className: 'modal-card stack' });
+
+  function countWordsInCategory(catId) {
+    let cnt = 0;
+    for (const c of state.allConcepts || []) {
+      if (c.active === false) continue;
+      const ids = Array.isArray(c.categoryIds) ? c.categoryIds : [];
+      if (c.categoryId === catId || ids.includes(catId)) cnt++;
+    }
+    return cnt;
+  }
+
+  function renderBody() {
+    clear(host);
+    const personalCats = (state.categories || []).filter((c) => c.scope === 'personal');
+    const newInput = el('input', {
+      type: 'text',
+      id: 'new-cat-mgr-input',
+      className: 'input',
+      placeholder: 'نام دسته‌بندی شخصی جدید (مثلاً اصطلاحات سفر)...',
+      disabled: busy,
+    });
+
+    const createForm = el('form', {
+      className: 'row',
+      style: { gap: '8px', alignItems: 'stretch' },
+      onSubmit: async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        const val = String(newInput.value || '').trim();
+        if (!val) return;
+        busy = true;
+        renderBody();
+        try {
+          await actions.createPersonalCategoryInline(val);
+        } finally {
+          busy = false;
+          if (host.isConnected) renderBody();
+        }
+      },
+    },
+      el('div', { style: { flex: '1 1 200px' } }, newInput),
+      el('button', {
+        type: 'submit',
+        className: 'btn btn-primary btn-sm',
+        disabled: busy,
+        style: { minHeight: '44px' },
+      }, svgIcon('plus', 16), 'افزودن')
+    );
+
+    const listEl = personalCats.length === 0
+      ? el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
+          'هنوز دسته‌بندی شخصی نساخته‌اید. از کادر بالا یک دسته‌بندی جدید اضافه کنید.'
+        )
+      : el('div', { className: 'stack', style: { gap: '8px', maxHeight: '320px', overflowY: 'auto' } },
+          ...personalCats.map((cat) => {
+            const wordCount = countWordsInCategory(cat.id);
+            const isEditing = editingId === cat.id;
+
+            if (isEditing) {
+              const editInput = el('input', {
+                type: 'text',
+                className: 'input',
+                value: editingName,
+                disabled: busy,
+                onInput: (e) => { editingName = e.target.value; },
+              });
+              return el('div', { className: 'cat-manager-row' },
+                el('div', { style: { flex: '1 1 180px' } }, editInput),
+                el('div', { className: 'row', style: { gap: '6px' } },
+                  el('button', {
+                    type: 'button',
+                    className: 'btn btn-primary btn-sm',
+                    disabled: busy,
+                    onClick: async () => {
+                      const clean = String(editingName || '').trim();
+                      if (!clean) return;
+                      busy = true;
+                      renderBody();
+                      try {
+                        await actions.renamePersonalCategory(cat.id, clean);
+                        editingId = null;
+                      } finally {
+                        busy = false;
+                        if (host.isConnected) renderBody();
+                      }
+                    },
+                  }, 'ذخیره'),
+                  el('button', {
+                    type: 'button',
+                    className: 'btn btn-ghost btn-sm',
+                    disabled: busy,
+                    onClick: () => { editingId = null; renderBody(); },
+                  }, 'لغو')
+                )
+              );
+            }
+
+            return el('div', { className: 'cat-manager-row' },
+              el('div', { style: { minWidth: 0, flex: 1 } },
+                el('strong', { style: { display: 'block', fontSize: '0.92rem' } }, cat.name),
+                el('span', { className: 'muted', style: { fontSize: '0.76rem' } },
+                  `${formatFaNumber(wordCount)} واژه`
+                )
+              ),
+              el('div', { className: 'row', style: { gap: '6px', flexShrink: 0 } },
+                el('button', {
+                  type: 'button',
+                  className: 'btn btn-secondary btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    editingId = cat.id;
+                    editingName = cat.name;
+                    renderBody();
+                  },
+                }, 'ویرایش نام'),
+                el('button', {
+                  type: 'button',
+                  className: 'btn btn-danger btn-sm',
+                  disabled: busy,
+                  onClick: async () => {
+                    if (!window.confirm(`دسته‌بندی «${cat.name}» حذف شود؟ (واژگان داخل آن حفظ می‌شوند و فقط از این دسته جدا خواهند شد)`)) {
+                      return;
+                    }
+                    busy = true;
+                    renderBody();
+                    try {
+                      await actions.deletePersonalCategory(cat.id);
+                    } finally {
+                      busy = false;
+                      if (host.isConnected) renderBody();
+                    }
+                  },
+                }, 'حذف')
+              )
+            );
+          })
+        );
+
+    host.appendChild(
+      el('div', { className: 'row-between' },
+        el('h3', { style: { margin: 0 } }, 'مدیریت دسته‌بندی‌های شخصی'),
+        el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
+      )
+    );
+    host.appendChild(
+      el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
+        'دسته‌بندی‌های شخصی شما با نسخه اندروید نیز همگام‌سازی می‌شوند. هنگام حذف یک دسته، واژگان شما حذف نخواهند شد.'
+      )
+    );
+    host.appendChild(createForm);
+    host.appendChild(listEl);
+  }
+
+  renderBody();
+  return host;
+}
+
+/**
+ * Batch Import Modal (Android BatchImportScreen + FileReaders + FieldValidationEngine parity):
+ * - Supports pasting text OR importing files (.txt, .csv, .tsv, .json, .xlsx)
+ * - Inline Personal Category creation
+ * - 4 duplicate policies: MERGE, REPLACE, SKIP, SEPARATE (with 4-tier smart duplicate lookup)
+ * - Interactive Manual Review step for flagged entries (confidence < 0.90 or possibleCorrection or empty trans)
+ *   with "انتقال متن دوم به یادداشت" (extractSecondTextToNote)
+ * - Progress bar + Structured Post-Import Summary Card.
  */
 export function buildBatchImportModal(ctx, options = {}) {
   const { state, actions } = ctx;
@@ -2753,346 +3102,794 @@ export function buildBatchImportModal(ctx, options = {}) {
     ? (options?.defaultTarget === 'PERSONAL' ? 'PERSONAL' : 'GLOBAL_QUEUE')
     : 'PERSONAL';
 
-  // Build quick lookup maps for existing concepts (personal vs global vs staged drafts)
-  const personalKeys = new Set();
-  const globalKeys = new Set();
-  const stagedKeys = new Set();
+  // Build 4-tier lookup indexes for existing concepts
+  const personalLookupItems = [];
+  const globalLookupItems = [];
+  const stagedLookupItems = [];
   for (const c of state.allConcepts) {
     if (c?.active === false) continue;
     const { primaryEs } = extractConceptTexts(c);
-    const key = canonicalKey(primaryEs);
-    if (!key) continue;
-    if (c.scope === 'personal') personalKeys.add(key);
-    else globalKeys.add(key);
+    if (!primaryEs) continue;
+    if (c.scope === 'personal') personalLookupItems.push({ es: primaryEs, concept: c });
+    else globalLookupItems.push({ es: primaryEs, concept: c });
   }
   if (isAdmin && Array.isArray(state.adminDrafts)) {
     for (const d of state.adminDrafts) {
       if (d?.operation !== 'upsert' || !d.payload) continue;
       const { primaryEs } = extractConceptTexts(d.payload);
-      const key = canonicalKey(primaryEs);
-      if (key) stagedKeys.add(key);
+      if (primaryEs) stagedLookupItems.push({ es: primaryEs, concept: d.payload });
     }
   }
+  const personalIndex = buildHeadwordLookupIndex(personalLookupItems);
+  const globalIndex = buildHeadwordLookupIndex(globalLookupItems);
+  const stagedIndex = buildHeadwordLookupIndex(stagedLookupItems);
 
-  const titleEl = el('h3', { style: { margin: 0 } }, '');
-  const hintEl = el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } }, '');
-
-  const targetSelect = isAdmin
-    ? el('select', { id: 'bi-target', name: 'target', className: 'select' },
-        el('option', { value: 'GLOBAL_QUEUE', selected: initialTarget === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار بانک عمومی (پیش‌فرض مدیر)'),
-        el('option', { value: 'PERSONAL', selected: initialTarget === 'PERSONAL' }, 'واژگان شخصی من')
-      )
-    : null;
-
-  const getCurrentTarget = () => (isAdmin ? (targetSelect?.value || initialTarget) : 'PERSONAL');
-
-  const textarea = el('textarea', {
-    id: 'bi-lines',
-    name: 'rawLines',
-    className: 'textarea',
-    style: { minHeight: '160px' },
-    required: true,
-    placeholder:
-      'el desempleo\nبیکاری\nعدم اشتغال یا نداشتن کار\n\naprovechar - بهره بردن، غنیمت شمردن\nlograr: دست یافتن، موفق شدن',
-  });
-
-  const typeSelect = el('select', { id: 'bi-type', name: 'entryType', className: 'select' },
-    el('option', { value: 'AUTO', selected: true }, 'تشخیص خودکار (مطابق اندروید)'),
-    ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
-      el('option', { value: k }, lbl)
-    )
-  );
-
-  const catSelect = el('select', { id: 'bi-cat', name: 'categoryId', className: 'select' });
-  const policySelect = el('select', { id: 'bi-policy', name: 'duplicatePolicy', className: 'select' });
-  const previewContainer = el('div', { className: 'stack' });
-  const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, '');
-
+  let viewMode = 'INPUT'; // 'INPUT' | 'REVIEW' | 'RESULT'
+  let targetValue = initialTarget;
+  let rawTextValue = '';
+  let selectedEntryType = 'AUTO';
+  let selectedDifficulty = 'MEDIUM';
+  let selectedCategoryId = '';
+  let selectedPolicy = 'MERGE';
+  let uploadedFileMeta = null; // { name, parsedResult, serializedText }
+  let reviewItems = []; // { id, entry, sourceText, translationText, noteText, approved, reason, confidence }
+  let autoReadyEntries = [];
+  let importResultSummary = null;
   let isSubmitting = false;
 
-  const syncTargetDependentControls = () => {
-    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
-    titleEl.textContent = isGlobal
-      ? 'ورود گروهی به صف انتظار انتشار عمومی 📋'
-      : 'ورود گروهی واژگان شخصی 📋';
-    hintEl.textContent = isGlobal
-      ? 'واژگان واردشده با قواعد پارسر اندروید (چندخطی یا تک‌خطی) تحلیل و در «صف انتظار انتشار نسخه جدید بانک عمومی» ثبت می‌شوند تا پس از بازبینی توسط شما برای همه کاربران منتشر شوند.'
-      : 'پشتیبانی کامل از قواعد نسخه اندروید: می‌توانید واژه‌ها را به صورت چندخطی (خط اول اسپانیایی و خطوط بعدی معانی فارسی با یک خط خالی بین بلوک‌ها) یا تک‌خطی با جداکننده‌های -، :، =، ->، Tab و یادداشت توضیحی وارد کنید.';
+  const rootCard = el('div', { className: 'modal-card stack', style: { maxWidth: '720px' } });
 
-    // Refresh categories dropdown: global-only for GLOBAL_QUEUE, all for PERSONAL
-    const prevCat = catSelect.value;
-    clear(catSelect);
-    catSelect.appendChild(el('option', { value: '' }, 'بدون دسته‌بندی'));
-    const allowedCats = isGlobal
-      ? state.categories.filter((c) => c.scope !== 'personal')
-      : state.categories;
-    for (const c of allowedCats) {
-      catSelect.appendChild(
-        el(
-          'option',
-          { value: c.id, selected: prevCat === c.id },
-          c.scope === 'personal' ? `${c.name} (شخصی)` : c.name
-        )
-      );
+  function getActiveParsedResult() {
+    if (uploadedFileMeta && rawTextValue === uploadedFileMeta.serializedText) {
+      return uploadedFileMeta.parsedResult;
     }
-
-    // Refresh duplicate policy labels for the active target
-    const prevPolicy = policySelect.value || 'MERGE';
-    clear(policySelect);
-    const labels = isGlobal ? DUPLICATE_POLICY_LABELS_GLOBAL : DUPLICATE_POLICY_LABELS_PERSONAL;
-    for (const [k, lbl] of Object.entries(labels)) {
-      policySelect.appendChild(
-        el('option', { value: k, selected: prevPolicy === k }, lbl)
-      );
-    }
-  };
-
-  const getSubmitIdleLabel = (count = 0) => {
-    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
-    if (count > 0) {
-      return isGlobal
-        ? `ارسال به صف انتظار انتشار (${formatFaNumber(count)} واژه) 📥`
-        : `ثبت در واژگان شخصی (${formatFaNumber(count)} واژه) 📥`;
-    }
-    return isGlobal ? 'ارسال به صف انتظار انتشار 📥' : 'ثبت در واژگان شخصی 📥';
-  };
-
-  const updatePreview = () => {
-    clear(previewContainer);
-    const raw = textarea.value.trim();
-    if (!raw) {
-      if (!isSubmitting) submitBtn.textContent = getSubmitIdleLabel(0);
-      return;
-    }
-
-    const parsed = parseVocabularyText(raw);
-    const validEntries = parsed.entries.filter(
-      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
-    );
-    const missingCount = parsed.entries.length - validEntries.length;
-    const selectedType = typeSelect.value;
-    const isGlobal = getCurrentTarget() === 'GLOBAL_QUEUE';
-
-    let stagedDupCount = 0;
-    let personalDupCount = 0;
-    let globalDupCount = 0;
-    for (const entry of validEntries) {
-      const k = canonicalKey(entry.sourceText);
-      if (isGlobal && stagedKeys.has(k)) stagedDupCount++;
-      else if (!isGlobal && personalKeys.has(k)) personalDupCount++;
-      else if (globalKeys.has(k)) globalDupCount++;
-      else if (isGlobal && personalKeys.has(k)) personalDupCount++;
-    }
-
-    if (!isSubmitting) {
-      submitBtn.textContent = getSubmitIdleLabel(validEntries.length);
-    }
-
-    // Summary row
-    const summaryBadges = [
-      el('span', { className: validEntries.length > 0 ? 'badge badge-success' : 'badge badge-danger' },
-        `${formatFaNumber(validEntries.length)} واژه آماده ثبت`
-      ),
-    ];
-    if (missingCount > 0) {
-      summaryBadges.push(
-        el('span', { className: 'badge badge-danger' }, `${formatFaNumber(missingCount)} بدون ترجمه`)
-      );
-    }
-    if (stagedDupCount > 0) {
-      summaryBadges.push(
-        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(stagedDupCount)} در صف انتظار`)
-      );
-    }
-    if (globalDupCount > 0) {
-      summaryBadges.push(
-        el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در عمومی`)
-      );
-    }
-    if (personalDupCount > 0 && !isGlobal) {
-      summaryBadges.push(
-        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(personalDupCount)} موجود در شخصی`)
-      );
-    }
-    if (parsed.warnings.length > 0) {
-      summaryBadges.push(
-        el('span', { className: 'badge badge-warning' }, `${formatFaNumber(parsed.warnings.length)} هشدار`)
-      );
-    }
-
-    previewContainer.appendChild(
-      el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...summaryBadges)
-    );
-
-    // Warnings list
-    if (parsed.warnings.length > 0) {
-      const shownWarnings = parsed.warnings.slice(0, 8);
-      previewContainer.appendChild(
-        el('div', { className: 'alert-warning stack', style: { gap: '4px', fontSize: '0.8rem' } },
-          el('strong', {}, 'هشدارهای تحلیل متن:'),
-          ...shownWarnings.map((w) =>
-            el('div', {}, `خط ${formatFaNumber(w.lineNumber)}: ${w.message}`)
-          ),
-          parsed.warnings.length > shownWarnings.length
-            ? el('div', { className: 'muted' }, `و ${formatFaNumber(parsed.warnings.length - shownWarnings.length)} هشدار دیگر...`)
-            : null
-        )
-      );
-    }
-
-    // Extracted entries preview list
-    if (parsed.entries.length > 0) {
-      const shownEntries = parsed.entries.slice(0, 40);
-      previewContainer.appendChild(
-        el('div', {
-          className: 'stack',
-          style: { maxHeight: '220px', overflowY: 'auto', gap: '8px', padding: '2px' },
-        },
-          ...shownEntries.map((entry) => {
-            const k = canonicalKey(entry.sourceText);
-            const inStaged = isGlobal && stagedKeys.has(k);
-            const inGlobal = !inStaged && globalKeys.has(k);
-            const inPersonal = !isGlobal && personalKeys.has(k);
-            const resolvedType = selectedType === 'AUTO' ? (entry.entryType || 'WORD') : selectedType;
-            const hasTranslations = Array.isArray(entry.translations) && entry.translations.length > 0;
-
-            return el('div', { className: 'stat-tile stack', style: { gap: '4px', textAlign: 'right' } },
-              el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
-                el('span', { className: 'es-text', style: { fontWeight: 700 } }, entry.sourceText),
-                el('div', { className: 'row', style: { gap: '4px', flexWrap: 'wrap' } },
-                  el('span', { className: 'badge badge-primary' }, resolvedType),
-                  !hasTranslations ? el('span', { className: 'badge badge-danger' }, 'بدون ترجمه') : null,
-                  inStaged ? el('span', { className: 'badge badge-warning' }, 'در صف انتظار') : null,
-                  inGlobal ? el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, 'موجود در عمومی') : null,
-                  inPersonal ? el('span', { className: 'badge badge-warning' }, 'موجود در شخصی') : null
-                )
-              ),
-              hasTranslations
-                ? el('div', { style: { fontSize: '0.84rem', lineHeight: 1.6 } },
-                    entry.translations.join('  •  ')
-                  )
-                : el('div', { className: 'muted', style: { fontSize: '0.8rem' } }, 'ترجمه فارسی ندارد و ثبت نخواهد شد.'),
-              entry.note
-                ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `یادداشت: ${entry.note}`)
-                : null
-            );
-          }),
-          parsed.entries.length > shownEntries.length
-            ? el('div', { className: 'muted', style: { fontSize: '0.8rem', textAlign: 'center' } },
-                `نمایش ${formatFaNumber(shownEntries.length)} مورد اول از ${formatFaNumber(parsed.entries.length)} مدخل شناسایی‌شده`
-              )
-            : null
-        )
-      );
-    }
-  };
-
-  syncTargetDependentControls();
-  submitBtn.textContent = getSubmitIdleLabel(0);
-
-  let previewTimer = null;
-  const schedulePreview = () => {
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
-      previewTimer = null;
-      updatePreview();
-    }, 180);
-  };
-
-  textarea.addEventListener('input', schedulePreview);
-  typeSelect.addEventListener('change', updatePreview);
-  if (targetSelect) {
-    targetSelect.addEventListener('change', () => {
-      syncTargetDependentControls();
-      updatePreview();
-    });
+    return parseVocabularyText(rawTextValue);
   }
 
-  return el('form', {
-    className: 'modal-card stack',
-    onSubmit: async (e) => {
-      e.preventDefault();
-      if (isSubmitting) return;
-      const fd = new FormData(e.target);
-      const rawText = String(fd.get('rawLines') || '').trim();
-      const entryType = String(fd.get('entryType') || 'AUTO');
-      const difficulty = String(fd.get('difficulty') || 'MEDIUM');
-      const categoryId = String(fd.get('categoryId') || '') || null;
-      const duplicatePolicy = String(fd.get('duplicatePolicy') || 'MERGE');
-      const target = getCurrentTarget();
-      if (!rawText) return;
+  function formatEntriesAsPreviewText(entries) {
+    return (entries || []).map((e) => {
+      const tr = (e.translations || []).join('، ');
+      const line = tr ? `${e.sourceText} - ${tr}` : e.sourceText;
+      const catTag = e.categoryNames?.length ? ` [${e.categoryNames.join('، ')}]` : '';
+      return `${line}${catTag}`;
+    }).join('\n');
+  }
 
-      isSubmitting = true;
-      submitBtn.disabled = true;
-      submitBtn.textContent = target === 'GLOBAL_QUEUE'
-        ? 'در حال ارسال به صف انتظار...'
-        : 'در حال ذخیره واژگان...';
+  function needsManualReview(entry) {
+    if (!entry) return false;
+    if (!Array.isArray(entry.translations) || entry.translations.length === 0) return true;
+    if (entry.possibleCorrection != null) return true;
+    if (Number(entry.confidence ?? 1.0) < 0.90) return true;
+    return false;
+  }
 
-      try {
-        await actions.batchImportWords({
-          rawText,
-          entryType,
-          difficulty,
-          categoryId,
-          duplicatePolicy,
-          target,
-          onProgress: (done, total) => {
-            submitBtn.textContent = `در حال ارسال به صف انتظار (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
+  async function executeFinalImport(finalEntries, progressHooks = {}) {
+    isSubmitting = true;
+    if (progressHooks.onStatus) progressHooks.onStatus(0, finalEntries.length);
+
+    try {
+      const result = await actions.batchImportWords({
+        rawText: rawTextValue,
+        entries: finalEntries,
+        entryType: selectedEntryType,
+        difficulty: selectedDifficulty,
+        categoryId: selectedCategoryId || null,
+        duplicatePolicy: selectedPolicy,
+        target: targetValue,
+        stayOpenForSummary: true,
+        onProgress: (done, total) => {
+          if (progressHooks.onStatus) progressHooks.onStatus(done, total);
+        },
+      });
+      if (result && result.ok) {
+        importResultSummary = result;
+        viewMode = 'RESULT';
+      }
+    } finally {
+      isSubmitting = false;
+      if (rootCard.isConnected) renderModal();
+    }
+  }
+
+  function renderInputView() {
+    const isGlobal = targetValue === 'GLOBAL_QUEUE';
+    let inlineCatOpen = false;
+    let inlineCatBusy = false;
+
+    const titleEl = el('h3', { style: { margin: 0 } },
+      isGlobal ? 'ورود گروهی به صف انتظار انتشار عمومی 📋' : 'ورود گروهی واژگان شخصی 📋'
+    );
+
+    const fileInput = el('input', {
+      type: 'file',
+      accept: '.txt,.csv,.tsv,.json,.xlsx,text/plain,text/csv,text/tab-separated-values,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      style: { display: 'none' },
+      onChange: async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const isXlsx = file.name.toLowerCase().endsWith('.xlsx');
+          const data = isXlsx ? await file.arrayBuffer() : await file.text();
+          const parsedRes = await readVocabularyFile(file.name, data);
+          if ((!parsedRes.entries || parsedRes.entries.length === 0) && Array.isArray(parsedRes.warnings) && parsedRes.warnings.length > 0) {
+            actions.showToast?.(parsedRes.warnings[0].message || 'مدخلی در فایل یافت نشد.', 'error');
+            return;
+          }
+          const serialized = formatEntriesAsPreviewText(parsedRes.entries);
+          uploadedFileMeta = {
+            name: file.name,
+            parsedResult: parsedRes,
+            serializedText: serialized,
+          };
+          rawTextValue = serialized;
+          textarea.value = serialized;
+          updatePreview();
+          actions.showToast?.(`فایل «${file.name}» خوانده شد (${formatFaNumber(parsedRes.entries.length)} مدخل).`, 'success');
+        } catch (err) {
+          actions.showToast?.(err?.message || 'خطا در خواندن فایل انتخاب‌شده', 'error');
+        }
+      },
+    });
+
+    const textarea = el('textarea', {
+      id: 'bi-lines',
+      name: 'rawLines',
+      className: 'textarea',
+      style: { minHeight: '150px' },
+      value: rawTextValue,
+      placeholder:
+        'el desempleo\nبیکاری\nعدم اشتغال یا نداشتن کار\n\naprovechar - بهره بردن، غنیمت شمردن\nlograr: دست یافتن، موفق شدن',
+    });
+
+    const catSelect = el('select', {
+      id: 'bi-cat',
+      name: 'categoryId',
+      className: 'select',
+      onChange: (e) => { selectedCategoryId = e.target.value; },
+    },
+      el('option', { value: '', selected: !selectedCategoryId }, 'بدون دسته‌بندی (یا از فایل)'),
+      ...(isGlobal ? state.categories.filter((c) => c.scope !== 'personal') : state.categories).map((c) =>
+        el('option', { value: c.id, selected: selectedCategoryId === c.id }, c.scope === 'personal' ? `${c.name} (شخصی)` : c.name)
+      )
+    );
+
+    const inlineCatBox = el('div', { className: 'batch-inline-cat', style: { display: 'none' } });
+    const inlineCatInput = el('input', {
+      type: 'text',
+      className: 'input',
+      placeholder: 'نام دسته‌بندی شخصی جدید...',
+    });
+    const inlineCatSaveBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary btn-sm',
+      onClick: async () => {
+        const name = String(inlineCatInput.value || '').trim();
+        if (!name || inlineCatBusy) return;
+        inlineCatBusy = true;
+        inlineCatSaveBtn.disabled = true;
+        try {
+          const created = await actions.createPersonalCategoryInline(name);
+          if (created?.id) {
+            selectedCategoryId = created.id;
+            inlineCatOpen = false;
+            renderModal();
+          }
+        } finally {
+          inlineCatBusy = false;
+          inlineCatSaveBtn.disabled = false;
+        }
+      },
+    }, 'ایجاد و انتخاب');
+
+    inlineCatBox.appendChild(inlineCatInput);
+    inlineCatBox.appendChild(inlineCatSaveBtn);
+
+    const policyLabels = isGlobal ? DUPLICATE_POLICY_LABELS_GLOBAL : DUPLICATE_POLICY_LABELS_PERSONAL;
+    const policySelect = el('select', {
+      id: 'bi-policy',
+      name: 'duplicatePolicy',
+      className: 'select',
+      onChange: (e) => { selectedPolicy = e.target.value; updatePreview(); },
+    },
+      ...Object.entries(policyLabels).map(([k, lbl]) =>
+        el('option', { value: k, selected: selectedPolicy === k }, lbl)
+      )
+    );
+
+    const typeSelect = el('select', {
+      id: 'bi-type',
+      name: 'entryType',
+      className: 'select',
+      onChange: (e) => { selectedEntryType = e.target.value; updatePreview(); },
+    },
+      el('option', { value: 'AUTO', selected: selectedEntryType === 'AUTO' }, 'تشخیص خودکار (مطابق اندروید)'),
+      ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
+        el('option', { value: k, selected: selectedEntryType === k }, lbl)
+      )
+    );
+
+    const diffSelect = el('select', {
+      id: 'bi-diff',
+      name: 'difficulty',
+      className: 'select',
+      onChange: (e) => { selectedDifficulty = e.target.value; },
+    },
+      ...Object.entries(DIFF_LABELS).map(([k, lbl]) =>
+        el('option', { value: k, selected: selectedDifficulty === k }, lbl)
+      )
+    );
+
+    const previewContainer = el('div', { className: 'stack' });
+    const progressWrap = el('div', { className: 'batch-progress-box', style: { display: 'none' } });
+    const progressTextEl = el('div', { style: { fontSize: '0.84rem', fontWeight: 700, color: 'var(--primary)' } }, '');
+    const progressFillEl = el('div', { className: 'progress-fill', style: { width: '0%' } });
+    progressWrap.appendChild(progressTextEl);
+    progressWrap.appendChild(el('div', { className: 'progress-track' }, progressFillEl));
+
+    const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, '');
+
+    const updatePreview = () => {
+      clear(previewContainer);
+      const raw = String(rawTextValue || '').trim();
+      if (!raw) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isGlobal ? 'ارسال به صف انتظار انتشار 📥' : 'بررسی و ثبت در واژگان شخصی 📥';
+        return;
+      }
+
+      const parsed = getActiveParsedResult();
+      const validEntries = parsed.entries.filter(
+        (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+      );
+      const missingCount = parsed.entries.length - validEntries.length;
+      const flaggedCount = parsed.entries.filter(needsManualReview).length;
+
+      let stagedDupCount = 0;
+      let personalDupCount = 0;
+      let globalDupCount = 0;
+
+      for (const entry of validEntries) {
+        const sMatch = isGlobal ? stagedIndex.findMatch(entry.sourceText) : null;
+        const pMatch = personalIndex.findMatch(entry.sourceText);
+        const gMatch = globalIndex.findMatch(entry.sourceText);
+        if (sMatch) stagedDupCount++;
+        else if (!isGlobal && pMatch) personalDupCount++;
+        if (gMatch && (!sMatch || !isGlobal)) globalDupCount++;
+      }
+
+      if (!isSubmitting) {
+        if (flaggedCount > 0) {
+          submitBtn.textContent = `بررسی ${formatFaNumber(flaggedCount)} مورد مشکوک و ادامه (${formatFaNumber(parsed.entries.length)} مدخل)`;
+        } else {
+          submitBtn.textContent = isGlobal
+            ? `ارسال به صف انتظار انتشار (${formatFaNumber(validEntries.length)} واژه) 📥`
+            : `ثبت در واژگان شخصی (${formatFaNumber(validEntries.length)} واژه) 📥`;
+        }
+      }
+
+      const summaryBadges = [
+        el('span', { className: validEntries.length > 0 ? 'badge badge-success' : 'badge badge-danger' },
+          `${formatFaNumber(validEntries.length)} واژه آماده ثبت`
+        ),
+      ];
+      if (flaggedCount > 0) {
+        summaryBadges.push(
+          el('span', { className: 'badge badge-warning' }, `${formatFaNumber(flaggedCount)} نیازمند بازبینی دستی`)
+        );
+      }
+      if (missingCount > 0) {
+        summaryBadges.push(
+          el('span', { className: 'badge badge-danger' }, `${formatFaNumber(missingCount)} بدون ترجمه`)
+        );
+      }
+      if (stagedDupCount > 0) {
+        summaryBadges.push(
+          el('span', { className: 'badge badge-warning' }, `${formatFaNumber(stagedDupCount)} در صف انتظار`)
+        );
+      }
+      if (globalDupCount > 0) {
+        summaryBadges.push(
+          el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در بانک عمومی`)
+        );
+      }
+      if (personalDupCount > 0 && !isGlobal) {
+        summaryBadges.push(
+          el('span', { className: 'badge badge-warning' }, `${formatFaNumber(personalDupCount)} موجود در شخصی`)
+        );
+      }
+      if (parsed.warnings.length > 0) {
+        summaryBadges.push(
+          el('span', { className: 'badge badge-warning' }, `${formatFaNumber(parsed.warnings.length)} هشدار`)
+        );
+      }
+
+      previewContainer.appendChild(
+        el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...summaryBadges)
+      );
+
+      if (parsed.warnings.length > 0) {
+        const shownWarnings = parsed.warnings.slice(0, 8);
+        previewContainer.appendChild(
+          el('div', { className: 'alert-warning stack', style: { gap: '4px', fontSize: '0.8rem' } },
+            el('strong', {}, 'هشدارهای تحلیل متن/فایل:'),
+            ...shownWarnings.map((w) =>
+              el('div', {}, `سطر ${formatFaNumber(w.lineNumber || 0)}: ${w.message}`)
+            ),
+            parsed.warnings.length > shownWarnings.length
+              ? el('div', { className: 'muted' }, `و ${formatFaNumber(parsed.warnings.length - shownWarnings.length)} هشدار دیگر...`)
+              : null
+          )
+        );
+      }
+
+      if (parsed.entries.length > 0) {
+        const shownEntries = parsed.entries.slice(0, 40);
+        previewContainer.appendChild(
+          el('div', {
+            className: 'stack',
+            style: { maxHeight: '210px', overflowY: 'auto', gap: '8px', padding: '2px' },
+          },
+            ...shownEntries.map((entry) => {
+              const sMatch = isGlobal ? stagedIndex.findMatch(entry.sourceText) : null;
+              const pMatch = !isGlobal ? personalIndex.findMatch(entry.sourceText) : null;
+              const gMatch = globalIndex.findMatch(entry.sourceText);
+              const resolvedType = selectedEntryType === 'AUTO' ? (entry.entryType || 'WORD') : selectedEntryType;
+              const hasTranslations = Array.isArray(entry.translations) && entry.translations.length > 0;
+              const flagged = needsManualReview(entry);
+
+              return el('div', { className: 'stat-tile stack', style: { gap: '4px', textAlign: 'right' } },
+                el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+                  el('span', { className: 'es-text', style: { fontWeight: 700 } }, entry.sourceText),
+                  el('div', { className: 'row', style: { gap: '4px', flexWrap: 'wrap' } },
+                    el('span', { className: 'badge badge-primary' }, resolvedType),
+                    flagged ? el('span', { className: 'badge badge-warning' }, 'نیازمند بازبینی') : null,
+                    !hasTranslations ? el('span', { className: 'badge badge-danger' }, 'بدون ترجمه') : null,
+                    sMatch ? el('span', { className: 'badge badge-warning' }, 'در صف انتظار') : null,
+                    gMatch ? el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, 'موجود در عمومی') : null,
+                    pMatch ? el('span', { className: 'badge badge-warning' }, 'موجود در شخصی') : null,
+                    ...(entry.categoryNames || []).map((cn) => el('span', { className: 'badge' }, cn))
+                  )
+                ),
+                hasTranslations
+                  ? el('div', { style: { fontSize: '0.84rem', lineHeight: 1.6 } }, entry.translations.join('  •  '))
+                  : el('div', { className: 'muted', style: { fontSize: '0.8rem' } }, 'ترجمه فارسی ندارد و در گام بعد می‌توانید اضافه کنید.'),
+                entry.note
+                  ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `یادداشت: ${entry.note}`)
+                  : null
+              );
+            }),
+            parsed.entries.length > shownEntries.length
+              ? el('div', { className: 'muted', style: { fontSize: '0.8rem', textAlign: 'center' } },
+                  `نمایش ${formatFaNumber(shownEntries.length)} مورد اول از ${formatFaNumber(parsed.entries.length)} مدخل شناسایی‌شده`
+                )
+              : null
+          )
+        );
+      }
+    };
+
+    let previewTimer = null;
+    textarea.addEventListener('input', () => {
+      rawTextValue = textarea.value;
+      if (previewTimer) clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => {
+        previewTimer = null;
+        updatePreview();
+      }, 180);
+    });
+
+    updatePreview();
+
+    const form = el('form', {
+      className: 'stack',
+      onSubmit: async (e) => {
+        e.preventDefault();
+        if (isSubmitting) return;
+        rawTextValue = textarea.value;
+        if (!String(rawTextValue || '').trim()) return;
+
+        const parsed = getActiveParsedResult();
+        if (parsed.entries.length === 0) {
+          actions.showToast?.('هیچ مدخلی برای ثبت یافت نشد.', 'error');
+          return;
+        }
+
+        const flagged = [];
+        const cleanAuto = [];
+        parsed.entries.forEach((entry, idx) => {
+          if (needsManualReview(entry)) {
+            flagged.push({
+              id: `rev_${idx}`,
+              entry,
+              sourceText: entry.possibleCorrection || entry.sourceText || '',
+              translationText: (entry.translations || []).join('، '),
+              noteText: entry.note || '',
+              approved: Array.isArray(entry.translations) && entry.translations.length > 0,
+              reason: !entry.translations?.length
+                ? 'بدون ترجمه فارسی — لطفاً ترجمه را وارد کنید یا رد نمایید.'
+                : 'ساختار یا املای مدخل نیازمند اطمینان شماست.',
+              confidence: Number(entry.confidence ?? 0.7),
+            });
+          } else {
+            cleanAuto.push(entry);
+          }
+        });
+
+        if (flagged.length > 0) {
+          reviewItems = flagged;
+          autoReadyEntries = cleanAuto;
+          viewMode = 'REVIEW';
+          renderModal();
+          return;
+        }
+
+        const validEntries = cleanAuto.filter(
+          (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+        );
+        if (validEntries.length === 0) {
+          actions.showToast?.('هیچ واژه معتبری همراه با ترجمه فارسی شناسایی نشد.', 'error');
+          return;
+        }
+
+        progressWrap.style.display = 'flex';
+        submitBtn.disabled = true;
+        await executeFinalImport(validEntries, {
+          onStatus: (done, total) => {
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            progressTextEl.textContent = targetValue === 'GLOBAL_QUEUE'
+              ? `در حال ارسال به صف انتظار انتشار (${formatFaNumber(done)} از ${formatFaNumber(total)})...`
+              : `در حال ثبت در کتابخانه شخصی (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
+            progressFillEl.style.width = `${pct}%`;
           },
         });
-      } finally {
-        isSubmitting = false;
-        submitBtn.disabled = false;
-        updatePreview();
-      }
+      },
     },
-  },
-    el('div', { className: 'row-between' },
-      titleEl,
-      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
-    ),
-    hintEl,
-    targetSelect
-      ? el('div', { className: 'field' },
-          el('label', { for: 'bi-target' }, 'مقصد واردسازی'),
-          targetSelect
-        )
-      : null,
-    el('div', { className: 'field' },
-      el('label', { for: 'bi-lines' }, 'فهرست واژگان *'),
-      textarea
-    ),
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', { for: 'bi-type' }, 'نوع مدخل'),
-        typeSelect
+      el('div', { className: 'row-between' },
+        titleEl,
+        el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
       ),
-      el('div', { className: 'field' },
-        el('label', { for: 'bi-diff' }, 'دشواری پیش‌فرض'),
-        el('select', { id: 'bi-diff', name: 'difficulty', className: 'select' },
-          ...Object.entries(DIFF_LABELS).map(([k, lbl]) =>
-            el('option', { value: k, selected: k === 'MEDIUM' }, lbl)
+      el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } },
+        isGlobal
+          ? 'واژگان واردشده با قواعد پارسر اندروید و موتور اعتبارسنجی تحلیل شده و در «صف انتظار انتشار نسخه جدید بانک عمومی» ثبت می‌شوند.'
+          : 'پشتیبانی کامل از ورود متنی (چندخطی یا تک‌خطی) و فایل‌های TXT / CSV / TSV / JSON / XLSX (مشابه نسخه اندروید).'
+      ),
+      isAdmin
+        ? el('div', { className: 'field', style: { marginBottom: 0 } },
+            el('label', { for: 'bi-target' }, 'مقصد واردسازی'),
+            el('select', {
+              id: 'bi-target',
+              name: 'target',
+              className: 'select',
+              onChange: (e) => {
+                targetValue = e.target.value;
+                renderModal();
+              },
+            },
+              el('option', { value: 'GLOBAL_QUEUE', selected: targetValue === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار بانک عمومی (پیش‌فرض مدیر)'),
+              el('option', { value: 'PERSONAL', selected: targetValue === 'PERSONAL' }, 'واژگان شخصی من')
+            )
           )
+        : null,
+      el('div', { className: 'batch-file-bar' },
+        fileInput,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => fileInput.click(),
+        }, svgIcon('upload', 16), 'انتخاب فایل (TXT / CSV / TSV / JSON / XLSX)'),
+        uploadedFileMeta
+          ? el('div', { className: 'row', style: { gap: '6px' } },
+              el('span', { className: 'badge badge-primary' }, uploadedFileMeta.name),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm',
+                onClick: () => {
+                  uploadedFileMeta = null;
+                  rawTextValue = '';
+                  textarea.value = '';
+                  renderModal();
+                },
+              }, 'پاک کردن')
+            )
+          : el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'یا متن فهرست را در کادر زیر بچسبانید:')
+      ),
+      el('div', { className: 'field', style: { marginBottom: 0 } },
+        el('label', { for: 'bi-lines' }, 'فهرست واژگان *'),
+        textarea
+      ),
+      el('div', { className: 'grid-2' },
+        el('div', { className: 'field', style: { marginBottom: 0 } },
+          el('label', { for: 'bi-type' }, 'نوع مدخل'),
+          typeSelect
+        ),
+        el('div', { className: 'field', style: { marginBottom: 0 } },
+          el('label', { for: 'bi-diff' }, 'دشواری پیش‌فرض'),
+          diffSelect
+        )
+      ),
+      el('div', { className: 'grid-2' },
+        el('div', { className: 'field', style: { marginBottom: 0 } },
+          el('div', { className: 'row-between' },
+            el('label', { for: 'bi-cat' }, 'دسته‌بندی'),
+            !isGlobal
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-ghost btn-sm',
+                  style: { minHeight: '26px', padding: '2px 8px', fontSize: '0.76rem' },
+                  onClick: () => {
+                    inlineCatOpen = !inlineCatOpen;
+                    inlineCatBox.style.display = inlineCatOpen ? 'flex' : 'none';
+                    if (inlineCatOpen) inlineCatInput.focus();
+                  },
+                }, '+ دسته جدید')
+              : null
+          ),
+          catSelect,
+          inlineCatBox
+        ),
+        el('div', { className: 'field', style: { marginBottom: 0 } },
+          el('label', { for: 'bi-policy' }, 'رفتار با واژگان تکراری'),
+          policySelect
+        )
+      ),
+      previewContainer,
+      progressWrap,
+      el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+        submitBtn,
+        el('button', { type: 'button', className: 'btn btn-secondary', onClick: updatePreview }, 'پیش‌نمایش استخراج 👁'),
+        el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => actions.closeModal() }, 'انصراف')
+      )
+    );
+
+    rootCard.appendChild(form);
+  }
+
+  function renderReviewView() {
+    const progressWrap = el('div', { className: 'batch-progress-box', style: { display: 'none' } });
+    const progressTextEl = el('div', { style: { fontSize: '0.84rem', fontWeight: 700, color: 'var(--primary)' } }, '');
+    const progressFillEl = el('div', { className: 'progress-fill', style: { width: '0%' } });
+    progressWrap.appendChild(progressTextEl);
+    progressWrap.appendChild(el('div', { className: 'progress-track' }, progressFillEl));
+
+    const confirmBtn = el('button', { type: 'button', className: 'btn btn-primary' }, '');
+
+    function syncConfirmLabel() {
+      const approvedFlagged = reviewItems.filter((it) => it.approved && String(it.translationText || '').trim()).length;
+      const totalFinal = autoReadyEntries.length + approvedFlagged;
+      confirmBtn.disabled = isSubmitting || totalFinal === 0;
+      confirmBtn.textContent = isSubmitting
+        ? 'در حال ثبت نهایی...'
+        : `تأیید و ثبت نهایی (${formatFaNumber(totalFinal)} واژه)`;
+    }
+
+    const cardsWrap = el('div', { className: 'stack', style: { maxHeight: '360px', overflowY: 'auto', gap: '10px' } },
+      ...reviewItems.map((it) => {
+        const confPct = Math.round(Number(it.confidence || 0.7) * 100);
+        const card = el('div', { className: `batch-review-card ${it.approved ? 'is-approved' : 'is-skipped'}` });
+
+        const wordInput = el('input', {
+          type: 'text',
+          className: 'input es-text',
+          dir: 'ltr',
+          value: it.sourceText,
+          onInput: (e) => { it.sourceText = e.target.value; },
+        });
+        const transInput = el('input', {
+          type: 'text',
+          className: 'input',
+          dir: 'rtl',
+          value: it.translationText,
+          placeholder: 'ترجمه‌های فارسی (با ویرگول جدا کنید)...',
+          onInput: (e) => {
+            it.translationText = e.target.value;
+            if (String(it.translationText || '').trim()) it.approved = true;
+            syncConfirmLabel();
+          },
+        });
+        const noteInput = el('input', {
+          type: 'text',
+          className: 'input',
+          dir: 'rtl',
+          value: it.noteText,
+          placeholder: 'یادداشت (اختیاری)...',
+          onInput: (e) => { it.noteText = e.target.value; },
+        });
+
+        const approveBtn = el('button', {
+          type: 'button',
+          className: `btn btn-sm ${it.approved ? 'btn-primary' : 'btn-secondary'}`,
+          onClick: () => {
+            if (!String(transInput.value || '').trim()) {
+              transInput.focus();
+              actions.showToast?.('برای تأیید، حداقل یک ترجمه فارسی وارد کنید.', 'error');
+              return;
+            }
+            it.approved = true;
+            renderModal();
+          },
+        }, 'تأیید برای ثبت ✓');
+
+        const skipBtn = el('button', {
+          type: 'button',
+          className: `btn btn-sm ${!it.approved ? 'btn-danger' : 'btn-ghost'}`,
+          onClick: () => {
+            it.approved = false;
+            renderModal();
+          },
+        }, 'رد کردن');
+
+        const moveToNoteBtn = el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => {
+            const res = extractSecondTextToNote({
+              word: wordInput.value,
+              translation: transInput.value,
+              note: noteInput.value,
+              originalWord: it.entry?.sourceText || '',
+            });
+            it.sourceText = res.newWord;
+            it.translationText = res.newTranslation;
+            it.noteText = res.newNote;
+            wordInput.value = res.newWord;
+            transInput.value = res.newTranslation;
+            noteInput.value = res.newNote;
+            syncConfirmLabel();
+          },
+        }, 'انتقال متن دوم به یادداشت');
+
+        card.appendChild(
+          el('div', { className: 'row-between', style: { gap: '6px', flexWrap: 'wrap' } },
+            el('div', { className: 'row', style: { gap: '6px' } },
+              el('span', { className: 'badge badge-warning' }, `اطمینان ${formatFaNumber(confPct)}٪`),
+              el('span', { className: `badge ${it.approved ? 'badge-success' : 'badge-muted'}` }, it.approved ? 'تأیید‌شده' : 'ردشده')
+            ),
+            el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, it.reason)
+          )
+        );
+        card.appendChild(
+          el('div', { className: 'grid-2', style: { gap: '8px' } },
+            el('div', {}, el('span', { className: 'audit-field-label' }, 'واژه اسپانیایی'), wordInput),
+            el('div', {}, el('span', { className: 'audit-field-label' }, 'ترجمه‌های فارسی'), transInput)
+          )
+        );
+        card.appendChild(
+          el('div', {}, el('span', { className: 'audit-field-label' }, 'یادداشت'), noteInput)
+        );
+        card.appendChild(
+          el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+            approveBtn,
+            moveToNoteBtn,
+            skipBtn
+          )
+        );
+        return card;
+      })
+    );
+
+    syncConfirmLabel();
+    confirmBtn.addEventListener('click', async () => {
+      if (isSubmitting) return;
+      const reviewedEntries = reviewItems
+        .filter((it) => it.approved && String(it.sourceText || '').trim() && String(it.translationText || '').trim())
+        .map((it) => {
+          const transList = String(it.translationText || '')
+            .split(/[،,;؛\n]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          return {
+            ...it.entry,
+            sourceText: String(it.sourceText || '').trim(),
+            translations: transList,
+            note: String(it.noteText || '').trim() || null,
+          };
+        });
+      const finalEntries = [...autoReadyEntries, ...reviewedEntries].filter(
+        (e) => e.sourceText && Array.isArray(e.translations) && e.translations.length > 0
+      );
+      if (finalEntries.length === 0) return;
+
+      progressWrap.style.display = 'flex';
+      await executeFinalImport(finalEntries, {
+        onStatus: (done, total) => {
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          progressTextEl.textContent = `در حال ثبت نهایی (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
+          progressFillEl.style.width = `${pct}%`;
+        },
+      });
+    });
+
+    rootCard.appendChild(
+      el('div', { className: 'row-between' },
+        el('h3', { style: { margin: 0 } }, 'بازبینی دستی موارد نیازمند بررسی 🔍'),
+        el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => { viewMode = 'INPUT'; renderModal(); } }, 'بازگشت به متن')
+      )
+    );
+    rootCard.appendChild(
+      el('div', { className: 'alert-warning' },
+        `${formatFaNumber(autoReadyEntries.length)} واژه سالم آماده ثبت خودکار هستند و ${formatFaNumber(reviewItems.length)} مورد زیر پیش از ثبت نیاز به بررسی یا تکمیل شما دارند.`
+      )
+    );
+    rootCard.appendChild(cardsWrap);
+    rootCard.appendChild(progressWrap);
+    rootCard.appendChild(
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        confirmBtn,
+        el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { viewMode = 'INPUT'; renderModal(); } }, 'ویرایش متن'),
+        el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => actions.closeModal() }, 'انصراف')
+      )
+    );
+  }
+
+  function renderResultView() {
+    const res = importResultSummary || {};
+    rootCard.appendChild(
+      el('div', { className: 'row-between' },
+        el('h3', { style: { margin: 0 } }, 'نتیجه ورود گروهی واژگان ✅'),
+        el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
+      )
+    );
+    rootCard.appendChild(
+      el('div', { className: 'batch-summary-grid' },
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'stat-value', style: { color: 'var(--success)' } }, formatFaNumber(res.added || 0)),
+          el('div', { className: 'stat-label' }, 'واژه جدید افزوده‌شده')
+        ),
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'stat-value', style: { color: 'var(--primary)' } }, formatFaNumber(res.updated || 0)),
+          el('div', { className: 'stat-label' }, 'ادغام یا جایگزینی')
+        ),
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'stat-value', style: { color: 'var(--text-muted)' } }, formatFaNumber(res.skipped || 0)),
+          el('div', { className: 'stat-label' }, 'مورد ردشده')
         )
       )
-    ),
-    el('div', { className: 'grid-2' },
-      el('div', { className: 'field' },
-        el('label', { for: 'bi-cat' }, 'دسته‌بندی'),
-        catSelect
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'bi-policy' }, 'رفتار با واژگان تکراری'),
-        policySelect
+    );
+    rootCard.appendChild(
+      el('div', { className: 'surface-card stack', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)', gap: '4px', fontSize: '0.84rem' } },
+        el('div', {}, `دسته‌بندی مقصد: ${res.categoryName || 'بدون دسته‌بندی'}`),
+        el('div', {}, `دشواری پیش‌فرض: ${DIFF_LABELS[res.difficulty] || res.difficulty || 'متوسط'}`),
+        (res.createdCategories?.length > 0)
+          ? el('div', { style: { color: 'var(--primary)', fontWeight: 600 } },
+              `دسته‌های شخصی خودکار ساخته‌شده: ${res.createdCategories.join('، ')}`
+            )
+          : null
       )
-    ),
-    previewContainer,
-    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
-      submitBtn,
-      el('button', { type: 'button', className: 'btn btn-secondary', onClick: updatePreview }, 'پیش‌نمایش استخراج 👁'),
-      el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => actions.closeModal() }, 'انصراف')
-    )
-  );
+    );
+    rootCard.appendChild(
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary',
+          onClick: () => { actions.closeModal(); actions.rerender(); },
+        }, 'تأیید و مشاهده در کتابخانه'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            uploadedFileMeta = null;
+            rawTextValue = '';
+            reviewItems = [];
+            autoReadyEntries = [];
+            importResultSummary = null;
+            viewMode = 'INPUT';
+            renderModal();
+          },
+        }, 'ورود بسته جدید')
+      )
+    );
+  }
+
+  function renderModal() {
+    clear(rootCard);
+    if (viewMode === 'REVIEW') renderReviewView();
+    else if (viewMode === 'RESULT') renderResultView();
+    else renderInputView();
+  }
+
+  renderModal();
+  return rootCard;
 }
 
 /**
@@ -3158,8 +3955,12 @@ export function buildLibraryAuditModal(ctx) {
   }
 
   function getDismissedSet() {
-    const raw = String(state.settings?.audit_dismissed_concept_ids || '');
-    return new Set(raw.split(',').map((s) => s.trim()).filter(Boolean));
+    const rawIds = String(state.settings?.audit_dismissed_concept_ids || '');
+    const rawSigs = String(state.settings?.audit_dismissed_signatures || '');
+    return new Set([
+      ...rawIds.split(',').map((s) => s.trim()).filter(Boolean),
+      ...rawSigs.split(',').map((s) => s.trim()).filter(Boolean),
+    ]);
   }
 
   function computeApplyLabel(plan) {
@@ -3343,10 +4144,43 @@ export function buildLibraryAuditModal(ctx) {
       },
     }, 'بازگردانی');
 
+    const moveToNoteBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-sm btn-secondary',
+      disabled: isApplying,
+      onClick: () => {
+        const res = extractSecondTextToNote({
+          word: wordInput.value,
+          translation: transInput.value,
+          note: noteInput.value,
+          originalWord: item.originalWord || '',
+          mergeTargetWord: item.partnerWord || '',
+          mergeTargetTranslation: item.partnerTranslation || '',
+        });
+        item.suggestedWord = res.newWord;
+        item.suggestedTranslation = res.newTranslation;
+        item.suggestedNote = res.newNote;
+        wordInput.value = res.newWord;
+        transInput.value = res.newTranslation;
+        noteInput.value = res.newNote;
+        if (!isDup && String(res.newTranslation || '').trim()) {
+          item.userDecision = 'MOVE_TO_NOTE';
+          updateCardState();
+          syncLiveCounters();
+        }
+      },
+    }, 'انتقال متن دوم به یادداشت');
+
+    const confPct = Math.round(Number(item.confidence ?? 0.7) * 100);
+    const kindLabel = isDup
+      ? 'ادغام مشکوک'
+      : (item.kind === 'FIELD_VALIDATION' ? 'پیشنهاد اعتبارسنجی' : 'نیازمند اصلاح');
+
     const cardNode = el('div', { className: 'audit-review-card' },
       el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '6px' } },
         el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-          el('span', { className: `badge ${isDup ? 'badge-warning' : 'badge-danger'}` }, isDup ? 'ادغام مشکوک' : 'نیازمند اصلاح'),
+          el('span', { className: `badge ${isDup ? 'badge-warning' : 'badge-danger'}` }, kindLabel),
+          el('span', { className: 'badge badge-muted' }, `اطمینان ${formatFaNumber(confPct)}٪`),
           decisionBadge
         ),
         el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, item.reason)
@@ -3385,6 +4219,7 @@ export function buildLibraryAuditModal(ctx) {
       ),
       el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         primaryActionBtn,
+        moveToNoteBtn,
         dismissBtn,
         resetBtn
       )
@@ -3398,8 +4233,8 @@ export function buildLibraryAuditModal(ctx) {
         decisionBadge.textContent = 'تأیید ادغام';
         decisionBadge.className = 'badge badge-success';
         cardNode.classList.add('is-resolved');
-      } else if (dec === 'EDITED') {
-        decisionBadge.textContent = 'اصلاح دستی ثبت شد';
+      } else if (dec === 'EDITED' || dec === 'MOVE_TO_NOTE') {
+        decisionBadge.textContent = dec === 'MOVE_TO_NOTE' ? 'انتقال به یادداشت ثبت شد' : 'اصلاح دستی ثبت شد';
         decisionBadge.className = 'badge badge-success';
         cardNode.classList.add('is-resolved');
       } else if (dec === 'KEEP_ORIGINAL_DISMISS') {
@@ -3411,7 +4246,7 @@ export function buildLibraryAuditModal(ctx) {
         decisionBadge.className = 'badge badge-warning';
       }
 
-      const primaryActive = (isDup && dec === 'APPROVE_MERGE') || (!isDup && dec === 'EDITED');
+      const primaryActive = (isDup && dec === 'APPROVE_MERGE') || (!isDup && (dec === 'EDITED' || dec === 'MOVE_TO_NOTE'));
       primaryActionBtn.className = `btn btn-sm ${primaryActive ? 'btn-primary' : 'btn-secondary'}`;
       dismissBtn.className = `btn btn-sm ${dec === 'KEEP_ORIGINAL_DISMISS' ? 'btn-danger' : 'btn-ghost'}`;
       resetBtn.style.display = dec !== 'PENDING' ? 'inline-flex' : 'none';
@@ -3420,6 +4255,7 @@ export function buildLibraryAuditModal(ctx) {
       transInput.disabled = isApplying;
       noteInput.disabled = isApplying;
       primaryActionBtn.disabled = isApplying;
+      moveToNoteBtn.disabled = isApplying;
       dismissBtn.disabled = isApplying;
       resetBtn.disabled = isApplying;
     }
@@ -3447,9 +4283,13 @@ export function buildLibraryAuditModal(ctx) {
     setTimeout(() => {
       try {
         const targets = buildTargetConcepts(selectedScope);
+        const globalForOverlap = selectedScope === 'PERSONAL'
+          ? (state.allConcepts || []).filter((c) => c.scope !== 'personal' && c.active !== false)
+          : [];
         const scanResult = scanVocabularyForAudit(targets, {
           learningMap: state.learningMap,
           dismissedIds: getDismissedSet(),
+          globalConceptsForOverlap: globalForOverlap,
         });
         report = scanResult;
         reviewItems = (scanResult.reviewItems || []).map((item) => ({ ...item }));
@@ -3658,6 +4498,22 @@ export function buildLibraryAuditModal(ctx) {
       className: 'stack',
       style: { gap: '10px', display: activeTab === 'SUMMARY' ? 'flex' : 'none' },
     });
+
+    if (selectedScope === 'PERSONAL' && Array.isArray(report.globalOverlaps) && report.globalOverlaps.length > 0) {
+      summaryPanel.appendChild(
+        el('div', {
+          className: 'audit-action-card',
+          style: { padding: '10px 12px', gap: '4px', borderColor: 'var(--primary)' },
+        },
+          el('strong', { style: { fontSize: '0.84rem', color: 'var(--primary)' } },
+            `هم‌پوشانی اطلاعاتی با بانک عمومی (${formatFaNumber(report.globalOverlaps.length)} واژه)`
+          ),
+          el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
+            `نمونه: ${report.globalOverlaps.slice(0, 6).map((o) => o.sourceText).join('، ')}${report.globalOverlaps.length > 6 ? ' ...' : ''} — واژگان شخصی شما به‌صورت خودکار حذف نمی‌شوند.`
+          )
+        )
+      );
+    }
 
     const summaryReviewBannerText = el('span', { style: { fontSize: '0.84rem', fontWeight: 600 } }, '');
     if (reviewItems.length > 0) {

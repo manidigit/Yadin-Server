@@ -28,20 +28,43 @@ import {
   splitPairDetailed,
   splitTranslations,
 } from './vocabularyParser.js';
+import {
+  analyzeSpanishHeadword,
+  formatPluralFormNote,
+  isFalseSpanishGenderPair,
+  isOrderedMascFemPair,
+  isSpanishMasculineFemininePair,
+  isSpanishPhrasePluralOf,
+  isSpanishWordPluralOf,
+  mergeNotesWithPluralSupport,
+  spanishGenderPartnerCandidateKeys,
+  spanishSingularCandidateKeys,
+  stripSpanishAccents,
+} from './spanishMorphology.js';
+import {
+  ReviewAction,
+  extractSecondTextToNote,
+  validateVocabularyRecord,
+} from './fieldValidation.js';
+
+export {
+  analyzeSpanishHeadword,
+  isFalseSpanishGenderPair,
+  isSpanishPhrasePluralOf,
+  isSpanishMasculineFemininePair,
+  isSpanishWordPluralOf,
+  extractSecondTextToNote,
+};
 
 const REGEX_PAREN_BRACKET = /^(.*?)\s*[(\[（]([^)\]）]+)[)\]）]\s*$/;
 const REGEX_NUM_PREFIX = /^\s*[0-9۰-۹٠-٩]+\s*(?:[.)\-]|:|[-—])\s*/;
 const REGEX_BULLET_PREFIX = /^[-—*•#»«➜→\s]+/;
-const REGEX_SURROUNDING_SPANISH_PUNCT = /^[¿¡"'«»“”.,;:!?\-\s]+|[¿¡"'«»“”.,;:!?\-\s]+$/g;
-const REGEX_TRAILING_PAREN_EXTRACT = /^(.*?)\s*\(([^()]+)\)\s*$/;
-const REGEX_INLINE_PUNCT_FOR_KEY = /[¿¡?!.,;:"'«»“”()[\]{}]/g;
-const REGEX_DIACRITICS = /[\u0300-\u036f]/g;
 const REGEX_WHITESPACE = /\s+/g;
 const REGEX_PAREN_BLOCK = /[(\[（«][^)\]）»]*[)\]）»]/g;
 const REGEX_PERSIAN_NON_ALNUM = /[\u200C\u200F\u200E\s\-_،,.;؛:!؟?()[\]«»"'/\\]+/g;
 const REGEX_ARABIC_DIACRITICS = /[\u064B-\u065F\u0670]/g;
 const REGEX_EZAFE_HEH_YEH = /ه[\u200C\s]*ی(?=\s|$)/g;
-const REGEX_LEADING_ARTICLE = /^(el\s*\/\s*la|la\s*\/\s*el|los\s*\/\s*las|las\s*\/\s*los|un\s*\/\s*una|el|la|los|las|un|una|unos|unas)\s+(.+)$/i;
+const REGEX_DIACRITICS = /[\u0300-\u036f]/g;
 
 const STRICT_POS_TAGS = new Set([
   'n', 'n.', 'noun', 'v', 'v.', 'verb', 'vt', 'vi', 'vr', 'v.t.', 'v.i.',
@@ -128,8 +151,25 @@ const STAGE_RANK = {
   DAILY: 1,
 };
 
-function stripSpanishAccents(text) {
-  return String(text || '').normalize('NFD').replace(REGEX_DIACRITICS, '');
+function stableTextHash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}
+
+export function conceptAuditSignature(conceptId, word) {
+  const norm = cleanText(word || '').toLowerCase();
+  return `${conceptId}:${stableTextHash(norm)}`;
+}
+
+export function isAuditItemDismissed(conceptId, word, dismissedSet) {
+  if (!(dismissedSet instanceof Set) || dismissedSet.size === 0) return false;
+  if (dismissedSet.has(conceptId)) return true;
+  if (dismissedSet.has(conceptAuditSignature(conceptId, word))) return true;
+  return false;
 }
 
 function persianDedupeKey(text) {
@@ -314,171 +354,6 @@ export function cleanAndExtractWord(originalSource) {
   };
 }
 
-function extractArticleAndCore(text) {
-  const m = String(text || '').trim().match(REGEX_LEADING_ARTICLE);
-  if (!m) {
-    return { articlePrefix: null, gender: 'NONE', isDefinite: false, coreText: String(text || '').trim() };
-  }
-  const rawArt = m[1].toLowerCase().replace(/\s+/g, '');
-  const core = m[2].trim();
-  if (!core) {
-    return { articlePrefix: null, gender: 'NONE', isDefinite: false, coreText: String(text || '').trim() };
-  }
-
-  switch (rawArt) {
-    case 'el': return { articlePrefix: 'El', gender: 'MASCULINE', isDefinite: true, coreText: core };
-    case 'los': return { articlePrefix: 'Los', gender: 'MASCULINE', isDefinite: true, coreText: core };
-    case 'la': return { articlePrefix: 'La', gender: 'FEMININE', isDefinite: true, coreText: core };
-    case 'las': return { articlePrefix: 'Las', gender: 'FEMININE', isDefinite: true, coreText: core };
-    case 'el/la':
-    case 'la/el': return { articlePrefix: 'El/La', gender: 'BOTH', isDefinite: true, coreText: core };
-    case 'los/las':
-    case 'las/los': return { articlePrefix: 'Los/Las', gender: 'BOTH', isDefinite: true, coreText: core };
-    case 'un': return { articlePrefix: 'Un', gender: 'MASCULINE', isDefinite: false, coreText: core };
-    case 'unos': return { articlePrefix: 'Unos', gender: 'MASCULINE', isDefinite: false, coreText: core };
-    case 'una': return { articlePrefix: 'Una', gender: 'FEMININE', isDefinite: false, coreText: core };
-    case 'unas': return { articlePrefix: 'Unas', gender: 'FEMININE', isDefinite: false, coreText: core };
-    case 'un/una': return { articlePrefix: 'Un/Una', gender: 'BOTH', isDefinite: false, coreText: core };
-    default: return { articlePrefix: null, gender: 'NONE', isDefinite: false, coreText: String(text || '').trim() };
-  }
-}
-
-export function analyzeSpanishHeadword(rawText) {
-  const cleaned = cleanText(rawText);
-  if (!cleaned) {
-    return {
-      originalText: '',
-      articlePrefix: null,
-      isDefiniteArticle: false,
-      gender: 'NONE',
-      coreText: '',
-      dedupeKey: '',
-      accentInsensitiveKey: '',
-      trailingParenNote: null,
-      slashVariantKeys: [],
-      isSlashDualForm: false,
-      hasEllipsis: false,
-      hasExclamation: false,
-      hasQuestion: false,
-    };
-  }
-
-  const hasEllipsis = cleaned.includes('...') || cleaned.includes('…');
-  const hasExclamation = cleaned.startsWith('¡') || cleaned.endsWith('!');
-  const hasQuestion = cleaned.startsWith('¿') || cleaned.endsWith('?');
-
-  const punctStripped = cleaned.replace(REGEX_SURROUNDING_SPANISH_PUNCT, '').trim() || cleaned;
-
-  let workingText = punctStripped;
-  let trailingParenNote = null;
-  let articlePrefix = null;
-  let gender = 'NONE';
-  let isDefinite = false;
-
-  const parenMatch = workingText.match(REGEX_TRAILING_PAREN_EXTRACT);
-  if (parenMatch) {
-    const beforeParen = parenMatch[1].trim();
-    const insideParen = parenMatch[2].trim();
-    if (beforeParen && insideParen) {
-      const insideLower = insideParen.toLowerCase();
-      if (insideLower === 'el' || insideLower === 'los') {
-        workingText = beforeParen;
-        articlePrefix = insideLower === 'el' ? 'El' : 'Los';
-        gender = 'MASCULINE';
-        isDefinite = true;
-      } else if (insideLower === 'la' || insideLower === 'las') {
-        workingText = beforeParen;
-        articlePrefix = insideLower === 'la' ? 'La' : 'Las';
-        gender = 'FEMININE';
-        isDefinite = true;
-      } else if (insideLower === 'el/la' || insideLower === 'el / la' || insideLower === 'la/el') {
-        workingText = beforeParen;
-        articlePrefix = 'El/La';
-        gender = 'BOTH';
-        isDefinite = true;
-      } else {
-        workingText = beforeParen;
-        trailingParenNote = insideParen;
-      }
-    }
-  }
-
-  let coreText = workingText;
-  let slashVariantKeys = [];
-  let isSlashDualForm = false;
-
-  const extracted = extractArticleAndCore(workingText);
-  if (extracted.articlePrefix) {
-    articlePrefix = extracted.articlePrefix;
-    gender = extracted.gender;
-    isDefinite = extracted.isDefinite;
-    coreText = extracted.coreText;
-  }
-
-  if (workingText.includes('/')) {
-    const slashParts = workingText.split('/')
-      .map((p) => p.trim().replace(REGEX_SURROUNDING_SPANISH_PUNCT, '').trim())
-      .filter(Boolean);
-    if (slashParts.length === 2) {
-      const firstPart = slashParts[0];
-      const secondRaw = slashParts[1];
-      let expandedSecond = secondRaw;
-      if (secondRaw.toLowerCase() === 'a' && firstPart.toLowerCase().endsWith('o')) {
-        expandedSecond = firstPart.slice(0, -1) + 'a';
-      } else if (secondRaw.toLowerCase() === 'as' && firstPart.toLowerCase().endsWith('os')) {
-        expandedSecond = firstPart.slice(0, -2) + 'as';
-      } else if (secondRaw.toLowerCase() === 'o' && firstPart.toLowerCase().endsWith('a')) {
-        expandedSecond = firstPart.slice(0, -1) + 'o';
-      } else if (secondRaw.toLowerCase() === 'os' && firstPart.toLowerCase().endsWith('as')) {
-        expandedSecond = firstPart.slice(0, -2) + 'os';
-      }
-      const partAnalyses = [firstPart, expandedSecond].map((p) => extractArticleAndCore(p));
-      const variantCores = partAnalyses.map((p) => p.coreText);
-      const variantKeys = Array.from(new Set(
-        variantCores
-          .map((c) => c.toLowerCase().replace(REGEX_INLINE_PUNCT_FOR_KEY, ' ').replace(REGEX_WHITESPACE, ' ').trim())
-          .filter(Boolean)
-      ));
-
-      if (variantKeys.length === 1 && partAnalyses.some((p) => p.articlePrefix)) {
-        coreText = variantCores[0];
-        articlePrefix = 'El/La';
-        gender = 'BOTH';
-        isDefinite = true;
-        isSlashDualForm = true;
-        slashVariantKeys = variantKeys;
-      } else if (variantKeys.length === 2) {
-        isSlashDualForm = true;
-        slashVariantKeys = variantKeys;
-        if (partAnalyses.every((p) => p.articlePrefix)) {
-          gender = 'BOTH';
-          isDefinite = partAnalyses.some((p) => p.isDefinite);
-        }
-      }
-    }
-  }
-
-  const rawDedupe = coreText.toLowerCase().replace(REGEX_INLINE_PUNCT_FOR_KEY, ' ').replace(REGEX_WHITESPACE, ' ').trim();
-  const dedupeKey = rawDedupe || canonicalKey(cleaned);
-  const accentInsensitiveKey = stripSpanishAccents(dedupeKey).replace(REGEX_WHITESPACE, ' ').trim();
-
-  return {
-    originalText: cleaned,
-    articlePrefix,
-    isDefiniteArticle: isDefinite,
-    gender,
-    coreText,
-    dedupeKey,
-    accentInsensitiveKey,
-    trailingParenNote,
-    slashVariantKeys,
-    isSlashDualForm,
-    hasEllipsis,
-    hasExclamation,
-    hasQuestion,
-  };
-}
-
 export function hasPersianTranslationOverlap(transA, transB) {
   const atomicA = splitTranslations((transA || []).join('، '));
   const atomicB = splitTranslations((transB || []).join('، '));
@@ -521,169 +396,6 @@ export function hasPersianTranslationOverlap(transA, transB) {
     if (shared >= 2 || (minTokens >= 2 && shared / minTokens >= 0.5)) return true;
   }
   return false;
-}
-
-export function isSpanishWordPluralOf(pluralToken, singularToken) {
-  const p = stripSpanishAccents(String(pluralToken || '').trim().toLowerCase());
-  const s = stripSpanishAccents(String(singularToken || '').trim().toLowerCase());
-  if (s.length < 3 || p.length < 4 || p === s) return false;
-  if (SPANISH_FALSE_PLURAL_PAIRS.has(`${s}|${p}`)) return false;
-  if (s.endsWith('z')) return p === `${s.slice(0, -1)}ces`;
-  if ('aeiou'.includes(s[s.length - 1])) return p === `${s}s`;
-  if ('rlndjsxy'.includes(s[s.length - 1])) return p === `${s}es`;
-  return false;
-}
-
-export function isSpanishPhrasePluralOf(pluralAnalysis, singularAnalysis, pluralPersianTranslations = []) {
-  if (pluralAnalysis.hasExclamation || pluralAnalysis.hasQuestion || pluralAnalysis.hasEllipsis) return false;
-  if (singularAnalysis.hasExclamation || singularAnalysis.hasQuestion || singularAnalysis.hasEllipsis) return false;
-  if (pluralAnalysis.isSlashDualForm) return false;
-  if (/[.?!¿¡]/.test(pluralAnalysis.coreText) || /[.?!¿¡]/.test(singularAnalysis.coreText)) return false;
-
-  const pWords = pluralAnalysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  if (pWords.length < 1 || pWords.length > 5 || SUBJECT_PRONOUN_PREFIXES.has(pWords[0])) return false;
-
-  if (pWords.length === 1 && pluralPersianTranslations.length > 0) {
-    const hasSecondPerson = pluralPersianTranslations.some((tr) => {
-      const c = cleanText(tr);
-      return c.startsWith('تو ') || c.includes(' تو ');
-    });
-    if (hasSecondPerson) return false;
-  }
-
-  if (singularAnalysis.isSlashDualForm) {
-    if (pWords.length !== 1) return false;
-    return singularAnalysis.slashVariantKeys.some((vk) => {
-      const vClean = stripSpanishAccents(vk.trim());
-      return !vClean.includes(' ') && isSpanishWordPluralOf(pWords[0], vClean);
-    });
-  }
-
-  const sWords = singularAnalysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  if (pWords.length !== sWords.length || SUBJECT_PRONOUN_PREFIXES.has(sWords[0])) return false;
-  if (!isSpanishWordPluralOf(pWords[0], sWords[0])) return false;
-  for (let i = 1; i < pWords.length; i++) {
-    if (pWords[i] !== sWords[i] && !isSpanishWordPluralOf(pWords[i], sWords[i])) return false;
-  }
-  return true;
-}
-
-function singularCandidatesForWord(word) {
-  const w = stripSpanishAccents(String(word || '').trim().toLowerCase());
-  if (w.length < 4) return [];
-  const res = [];
-  if (w.length >= 5 && w.endsWith('ces')) res.push(`${w.slice(0, -3)}z`);
-  if (w.length >= 5 && w.endsWith('es') && 'rlndjsxy'.includes(w[w.length - 3])) res.push(w.slice(0, -2));
-  if (w.length >= 4 && w.endsWith('s') && 'aeiou'.includes(w[w.length - 2])) res.push(w.slice(0, -1));
-  return Array.from(new Set(res));
-}
-
-function spanishSingularCandidateKeys(analysis) {
-  if (analysis.hasExclamation || analysis.hasQuestion || analysis.hasEllipsis || analysis.isSlashDualForm) return [];
-  if (/[.?!¿¡]/.test(analysis.coreText)) return [];
-  const words = analysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  if (words.length < 1 || words.length > 5 || SUBJECT_PRONOUN_PREFIXES.has(words[0])) return [];
-  const firstSings = singularCandidatesForWord(words[0]);
-  if (firstSings.length === 0) return [];
-  if (words.length === 1) return firstSings;
-
-  let partials = firstSings;
-  for (let i = 1; i < words.length; i++) {
-    const opts = Array.from(new Set([words[i], ...singularCandidatesForWord(words[i])]));
-    const next = [];
-    for (const p of partials) {
-      for (const o of opts) next.push(`${p} ${o}`);
-    }
-    partials = next;
-  }
-  return Array.from(new Set(partials));
-}
-
-export function isFalseSpanishGenderPair(wordA, wordB) {
-  const a = stripSpanishAccents(String(wordA || '').trim().toLowerCase());
-  const b = stripSpanishAccents(String(wordB || '').trim().toLowerCase());
-  return SPANISH_FALSE_GENDER_PAIRS.has(`${a}|${b}`) || SPANISH_FALSE_GENDER_PAIRS.has(`${b}|${a}`);
-}
-
-function neutralizePersianGenderTerms(text) {
-  let normalized = cleanText(text);
-  const withoutQualifiers = normalized.replace(PERSIAN_GENDER_QUALIFIER_REGEX, ' ').trim();
-  if (withoutQualifiers) normalized = withoutQualifiers;
-  for (const [mascTerm, femTerm] of PERSIAN_GENDER_REPLACEMENTS) {
-    normalized = normalized.split(femTerm).join(mascTerm);
-  }
-  return normalized;
-}
-
-function isLikelyConjugatedPersianVerb(translations) {
-  if (!translations || translations.length === 0) return false;
-  const markers = ['می‌کند', 'می کند', 'می‌آورد', 'می آورد', 'می‌خواهم', 'می خواهم', 'ببخشید', 'بیاور'];
-  return translations.some((tr) => {
-    const c = cleanText(tr);
-    return markers.some((m) => c.includes(m));
-  });
-}
-
-function isSpanishWordMasculineOfFeminine(mascToken, femToken) {
-  const m = stripSpanishAccents(String(mascToken || '').trim().toLowerCase());
-  const f = stripSpanishAccents(String(femToken || '').trim().toLowerCase());
-  if (m.length < 3 || f.length < 3 || m === f) return false;
-  if (m.includes(' ') || f.includes(' ') || m.includes('/') || f.includes('/')) return false;
-  if (isFalseSpanishGenderPair(m, f)) return false;
-  if (m.endsWith('o')) return f === `${m.slice(0, -1)}a`;
-  if (m.endsWith('or')) return f === `${m}a`;
-  if (m.length >= 4 && (m.endsWith('on') || m.endsWith('es') || m.endsWith('an') || m.endsWith('in'))) {
-    return f === `${m}a`;
-  }
-  return false;
-}
-
-function isOrderedMascFemPair(mascAnalysis, femAnalysis, mascTrans = [], femTrans = []) {
-  if (mascAnalysis.hasExclamation || mascAnalysis.hasQuestion || mascAnalysis.hasEllipsis) return false;
-  if (femAnalysis.hasExclamation || femAnalysis.hasQuestion || femAnalysis.hasEllipsis) return false;
-  if (mascAnalysis.isSlashDualForm || femAnalysis.isSlashDualForm) return false;
-  if (/[.?!¿¡]/.test(mascAnalysis.coreText) || /[.?!¿¡]/.test(femAnalysis.coreText)) return false;
-  if (mascAnalysis.gender === 'FEMININE' || femAnalysis.gender === 'MASCULINE') return false;
-
-  const mWords = mascAnalysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  const fWords = femAnalysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  if (mWords.length !== 1 || fWords.length !== 1) return false;
-  if (!isSpanishWordMasculineOfFeminine(mWords[0], fWords[0])) return false;
-
-  if (mascTrans.length > 0 && femTrans.length > 0) {
-    if (isLikelyConjugatedPersianVerb(mascTrans) !== isLikelyConjugatedPersianVerb(femTrans)) return false;
-    if (hasPersianTranslationOverlap(mascTrans, femTrans)) return true;
-    const neutM = mascTrans.map(neutralizePersianGenderTerms);
-    const neutF = femTrans.map(neutralizePersianGenderTerms);
-    return hasPersianTranslationOverlap(neutM, neutF);
-  }
-  return true;
-}
-
-export function isSpanishMasculineFemininePair(a, b, transA = [], transB = []) {
-  return isOrderedMascFemPair(a, b, transA, transB) || isOrderedMascFemPair(b, a, transB, transA);
-}
-
-function spanishGenderPartnerCandidateKeys(analysis) {
-  if (analysis.hasExclamation || analysis.hasQuestion || analysis.hasEllipsis || analysis.isSlashDualForm) return [];
-  if (/[.?!¿¡]/.test(analysis.coreText)) return [];
-  const words = analysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
-  if (words.length !== 1) return [];
-  const w = words[0];
-  if (w.length < 3) return [];
-
-  const res = [];
-  if (w.endsWith('o')) res.push(`${w.slice(0, -1)}a`);
-  else if (w.endsWith('a')) {
-    res.push(`${w.slice(0, -1)}o`);
-    const stem = w.slice(0, -1);
-    if (stem.endsWith('or') || (stem.length >= 4 && (stem.endsWith('on') || stem.endsWith('es') || stem.endsWith('an') || stem.endsWith('in')))) {
-      res.push(stem);
-    }
-  } else if (w.endsWith('or') || (w.length >= 4 && (w.endsWith('on') || w.endsWith('es') || w.endsWith('an') || w.endsWith('in')))) {
-    res.push(`${w}a`);
-  }
-  return Array.from(new Set(res));
 }
 
 function levenshtein(a, b) {
@@ -1078,12 +790,15 @@ function partitionDuplicateGroups(workingList) {
  * Step 1: Safe Pre-Scan without modifying any database records.
  *
  * @param {Array<object>} concepts Active concepts in the chosen scope (personal OR global)
- * @param {{ learningMap?: Map<string, object>, dismissedIds?: Set<string> }} [options]
+ * @param {{ learningMap?: Map<string, object>, dismissedIds?: Set<string>, globalConceptsForOverlap?: Array<object> }} [options]
  */
 export function scanVocabularyForAudit(concepts, options = {}) {
   const activeConcepts = (concepts || []).filter((c) => c && c.active !== false);
   const learningMap = options.learningMap instanceof Map ? options.learningMap : new Map();
-  const dismissedIds = options.dismissedIds instanceof Set ? options.dismissedIds : new Set();
+  const dismissedIds = new Set([
+    ...(options.dismissedIds instanceof Set || Array.isArray(options.dismissedIds) ? options.dismissedIds : []),
+    ...(options.dismissedSignatures instanceof Set || Array.isArray(options.dismissedSignatures) ? options.dismissedSignatures : []),
+  ]);
 
   if (activeConcepts.length === 0) {
     return {
@@ -1091,6 +806,7 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       mergedGroups: [],
       cleanedSingles: [],
       reviewItems: [],
+      globalOverlaps: [],
       mergedCount: 0,
       cleanedCount: 0,
       totalRemaining: 0,
@@ -1106,6 +822,7 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       || learningMap.get(`${concept.id}:REVERSE`)
       || null;
     const allPersian = [...parts.allFaTexts, ...cleaned.extractedTranslations].filter(Boolean);
+    const validation = validateVocabularyRecord(parts.primaryEs, parts.allFaTexts, parts.existingNotes[0] || null);
 
     return {
       concept,
@@ -1114,6 +831,7 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       spanishAnalysis,
       learningState,
       allPersian,
+      validation,
     };
   });
 
@@ -1152,9 +870,11 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       ? mergedTranslations
       : Array.from(new Set(normalizedTrans));
 
-    const noteChunks = [];
+    let mergedNote = null;
     for (const it of items) {
-      noteChunks.push(...it.parts.existingNotes, ...it.cleaned.extractedNotes);
+      for (const n of [...it.parts.existingNotes, ...it.cleaned.extractedNotes]) {
+        mergedNote = mergeNotesWithPluralSupport(mergedNote, n);
+      }
     }
     for (const pItem of pluralItems) {
       const pSrc = pItem.cleaned.cleanSourceText || pItem.parts.primaryEs;
@@ -1162,19 +882,20 @@ export function scanVocabularyForAudit(concepts, options = {}) {
         const pTrans = pItem.allPersian
           .map((t) => normalizePersianTranslation(t, pSrc))
           .filter(Boolean);
-        noteChunks.push(
-          pTrans.length > 0 ? `حالت جمع: ${pSrc} (${pTrans.join('، ')})` : `حالت جمع: ${pSrc}`
-        );
+        mergedNote = mergeNotesWithPluralSupport(mergedNote, formatPluralFormNote(pSrc, pTrans));
       }
     }
     for (const it of sourceTransPool) {
       const parenNote = it.spanishAnalysis.trailingParenNote;
       if (parenNote && !preferredSourceText.toLowerCase().includes(parenNote.toLowerCase())) {
-        noteChunks.push(`توضیح واژه: ${parenNote}`);
+        mergedNote = mergeNotesWithPluralSupport(mergedNote, `توضیح واژه: ${parenNote}`);
       }
     }
-    const mergedNote = mergeNoteChunks(noteChunks);
     const mergedCategoryIds = Array.from(new Set(items.flatMap((it) => it.parts.catIds)));
+    const mergedGrammarRole = primary.concept.grammarRole
+      || items.map((it) => it.concept.grammarRole).find(Boolean)
+      || null;
+    const mergedIsNegative = items.some((it) => Boolean(it.concept.isNegative));
 
     mergedCount += duplicates.length;
     mergedGroups.push({
@@ -1184,6 +905,8 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       mergedTranslations: finalTranslations,
       mergedNote,
       mergedCategoryIds,
+      mergedGrammarRole,
+      mergedIsNegative,
       reason: group.reason,
     });
 
@@ -1195,20 +918,59 @@ export function scanVocabularyForAudit(concepts, options = {}) {
     });
   }
 
-  // Deterministic cleaning on non-merged single items
+  // Deterministic cleaning & FieldValidation manual review queue
   const cleanedSingles = [];
   const reviewItems = [];
-  const suspiciousConceptIds = new Set();
+  const queuedConceptIds = new Set();
 
+  // 1. FieldValidationEngine conservative queue for non-merged singles
+  for (const item of singleItems) {
+    const val = item.validation;
+    if (val.action === ReviewAction.MANUAL_REVIEW || val.confidence < 0.98) {
+      if (!isAuditItemDismissed(item.concept.id, item.parts.primaryEs, dismissedIds)) {
+        const isMissingTrans = item.parts.allFaTexts.length === 0 && item.cleaned.extractedTranslations.length === 0;
+        const cleanNormTrans = item.parts.allFaTexts
+          .map((t) => normalizePersianTranslation(t, item.cleaned.cleanSourceText))
+          .filter(Boolean);
+        reviewItems.push({
+          id: `${isMissingTrans ? 'empty' : 'val'}:${item.concept.id}`,
+          kind: isMissingTrans ? 'MANUAL_CLEAN' : 'FIELD_VALIDATION',
+          conceptId: item.concept.id,
+          partnerConceptId: null,
+          primaryConcept: item.concept,
+          partnerConcept: null,
+          originalWord: item.parts.primaryEs,
+          originalTranslation: item.parts.allFaTexts.join('، '),
+          partnerWord: '',
+          partnerTranslation: '',
+          suggestedWord: val.suggestedWord || item.cleaned.cleanSourceText || item.parts.primaryEs,
+          suggestedTranslation: val.suggestedTranslation || cleanNormTrans.join('، '),
+          suggestedNote: val.suggestedNote || mergeNoteChunks(item.parts.existingNotes) || '',
+          reason: val.reason,
+          confidence: val.confidence,
+          signature: conceptAuditSignature(item.concept.id, item.parts.primaryEs),
+          userDecision: 'PENDING',
+        });
+        queuedConceptIds.add(item.concept.id);
+      }
+    }
+  }
+
+  // 2. Suspicious near-spelling / gender conflict duplicate queue
   for (const sGroup of suspiciousGroups) {
     if (sGroup.items.length < 2) continue;
     const [a, b] = sGroup.items;
-    if (dismissedIds.has(a.concept.id) && dismissedIds.has(b.concept.id)) continue;
-    suspiciousConceptIds.add(a.concept.id);
-    suspiciousConceptIds.add(b.concept.id);
-
+    if (
+      isAuditItemDismissed(a.concept.id, a.parts.primaryEs, dismissedIds)
+      && isAuditItemDismissed(b.concept.id, b.parts.primaryEs, dismissedIds)
+    ) {
+      continue;
+    }
     const primary = selectPrimaryConcept(sGroup.items);
     const secondary = sGroup.items.find((x) => x.concept.id !== primary.concept.id) || b;
+    queuedConceptIds.add(primary.concept.id);
+    queuedConceptIds.add(secondary.concept.id);
+
     const combinedTrans = deduplicatePersianTranslations([
       ...primary.allPersian,
       ...secondary.allPersian,
@@ -1229,11 +991,17 @@ export function scanVocabularyForAudit(concepts, options = {}) {
       suggestedTranslation: combinedTrans.join('، '),
       suggestedNote: mergeNoteChunks([...primary.parts.existingNotes, ...secondary.parts.existingNotes]) || '',
       reason: sGroup.reason,
+      confidence: 0.65,
+      signature: conceptAuditSignature(primary.concept.id, primary.parts.primaryEs),
+      partnerSignature: conceptAuditSignature(secondary.concept.id, secondary.parts.primaryEs),
       userDecision: 'PENDING',
     });
   }
 
+  // 3. Safe deterministic cleanups on non-merged, non-review singles
   for (const item of singleItems) {
+    if (queuedConceptIds.has(item.concept.id)) continue;
+
     const origSource = item.parts.primaryEs;
     const cleanSource = item.cleaned.cleanSourceText;
     const origFa = item.parts.allFaTexts;
@@ -1246,8 +1014,7 @@ export function scanVocabularyForAudit(concepts, options = {}) {
     const sourceChanged = cleanSource !== origSource.trim();
     const hasNewNotes = item.cleaned.extractedNotes.length > 0;
 
-    // Missing Persian translation -> manual review item (unless dismissed)
-    if (finalFa.length === 0 && !dismissedIds.has(item.concept.id) && !suspiciousConceptIds.has(item.concept.id)) {
+    if (finalFa.length === 0 && !isAuditItemDismissed(item.concept.id, origSource, dismissedIds)) {
       reviewItems.push({
         id: `empty:${item.concept.id}`,
         kind: 'MANUAL_CLEAN',
@@ -1263,6 +1030,8 @@ export function scanVocabularyForAudit(concepts, options = {}) {
         suggestedTranslation: '',
         suggestedNote: mergeNoteChunks([...item.parts.existingNotes, ...item.cleaned.extractedNotes]) || '',
         reason: 'این واژه بدون ترجمه فارسی است و نیاز به بررسی دستی دارد.',
+        confidence: 0.4,
+        signature: conceptAuditSignature(item.concept.id, origSource),
         userDecision: 'PENDING',
       });
       continue;
@@ -1293,11 +1062,39 @@ export function scanVocabularyForAudit(concepts, options = {}) {
     }
   }
 
+  // 4. Optional informational overlap detection against global catalog
+  const globalOverlaps = [];
+  if (Array.isArray(options.globalConceptsForOverlap) && options.globalConceptsForOverlap.length > 0) {
+    const globalByDedupe = new Map();
+    for (const gc of options.globalConceptsForOverlap) {
+      if (!gc || gc.active === false) continue;
+      const gParts = extractConceptParts(gc);
+      const gAnalysis = analyzeSpanishHeadword(gParts.primaryEs);
+      if (gAnalysis.dedupeKey && !globalByDedupe.has(gAnalysis.dedupeKey)) {
+        globalByDedupe.set(gAnalysis.dedupeKey, { concept: gc, sourceText: gParts.primaryEs });
+      }
+    }
+    for (const item of workingList) {
+      if (item.concept.scope === 'global') continue;
+      const dk = item.spanishAnalysis.dedupeKey;
+      const match = dk ? globalByDedupe.get(dk) : null;
+      if (match) {
+        globalOverlaps.push({
+          conceptId: item.concept.id,
+          sourceText: item.parts.primaryEs,
+          globalConceptId: match.concept.id,
+          globalSourceText: match.sourceText,
+        });
+      }
+    }
+  }
+
   return {
     totalScanned: activeConcepts.length,
     mergedGroups,
     cleanedSingles,
     reviewItems,
+    globalOverlaps,
     mergedCount,
     cleanedCount: cleanedSingles.length,
     totalRemaining: activeConcepts.length - mergedCount,
@@ -1310,6 +1107,8 @@ function buildUpdatedConceptPayload(baseConcept, {
   translations,
   note,
   categoryIds,
+  grammarRole,
+  isNegative,
 }) {
   const parts = extractConceptParts(baseConcept);
   const finalEsRows = parts.esRows.length > 0
@@ -1356,8 +1155,8 @@ function buildUpdatedConceptPayload(baseConcept, {
     id: baseConcept.id,
     entryType: baseConcept.entryType || 'WORD',
     defaultDifficulty: baseConcept.defaultDifficulty || 'MEDIUM',
-    grammarRole: baseConcept.grammarRole || null,
-    isNegative: Boolean(baseConcept.isNegative),
+    grammarRole: grammarRole !== undefined ? grammarRole : (baseConcept.grammarRole || null),
+    isNegative: isNegative !== undefined ? Boolean(isNegative) : Boolean(baseConcept.isNegative),
     categoryId: finalCatIds[0] || baseConcept.categoryId || null,
     categoryIds: finalCatIds,
     contents: [...finalEsRows, ...finalFaRows, ...finalOtherRows],
@@ -1372,6 +1171,7 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
   const updates = new Map();
   const deletes = new Map();
   const dismissedIds = new Set();
+  const dismissedSignatures = new Set();
 
   // 1. Deterministic duplicate merges
   for (const grp of (scanReport?.mergedGroups || [])) {
@@ -1381,6 +1181,8 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
       translations: grp.mergedTranslations,
       note: grp.mergedNote,
       categoryIds: grp.mergedCategoryIds,
+      grammarRole: grp.mergedGrammarRole ?? primary.grammarRole ?? null,
+      isNegative: grp.mergedIsNegative ?? Boolean(primary.isNegative),
     });
     updates.set(primary.id, {
       conceptId: primary.id,
@@ -1388,6 +1190,7 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
       payload,
       description: `ادغام در «${grp.preferredSourceText}»`,
       mergedFromIds: grp.duplicates.map((d) => d.concept.id),
+      sourceItems: [grp.primary, ...grp.duplicates],
     });
     for (const dup of grp.duplicates) {
       deletes.set(dup.concept.id, {
@@ -1422,11 +1225,20 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
     if (!item || item.userDecision === 'PENDING') continue;
     if (item.userDecision === 'KEEP_ORIGINAL_DISMISS') {
       dismissedIds.add(item.conceptId);
-      if (item.partnerConceptId) dismissedIds.add(item.partnerConceptId);
+      dismissedSignatures.add(conceptAuditSignature(item.conceptId, item.originalWord));
+      if (item.partnerConceptId) {
+        dismissedIds.add(item.partnerConceptId);
+        dismissedSignatures.add(conceptAuditSignature(item.partnerConceptId, item.partnerWord || ''));
+      }
       continue;
     }
 
-    if (item.kind === 'SUSPICIOUS_DUPLICATE' && item.userDecision === 'APPROVE_MERGE' && item.primaryConcept && item.partnerConcept) {
+    if (
+      item.kind === 'SUSPICIOUS_DUPLICATE'
+      && (item.userDecision === 'APPROVE_MERGE' || item.userDecision === 'MERGE_WITH_TARGET')
+      && item.primaryConcept
+      && item.partnerConcept
+    ) {
       const mergedTranslations = deduplicatePersianTranslations(
         splitTranslations(item.suggestedTranslation || '')
           .map((t) => normalizePersianTranslation(t, item.suggestedWord))
@@ -1442,6 +1254,8 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
         translations: mergedTranslations,
         note: cleanText(item.suggestedNote || '') || null,
         categoryIds: combinedCatIds,
+        grammarRole: item.primaryConcept.grammarRole || item.partnerConcept.grammarRole || null,
+        isNegative: Boolean(item.primaryConcept.isNegative) || Boolean(item.partnerConcept.isNegative),
       });
       updates.set(item.primaryConcept.id, {
         conceptId: item.primaryConcept.id,
@@ -1456,7 +1270,8 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
         mergedIntoId: item.primaryConcept.id,
         description: `حذف تکراری «${item.partnerWord}» پس از ادغام دستی`,
       });
-    } else if (item.userDecision === 'EDITED' && item.primaryConcept) {
+      dismissedSignatures.add(conceptAuditSignature(item.primaryConcept.id, payload.contents[0].text));
+    } else if ((item.userDecision === 'EDITED' || item.userDecision === 'MOVE_TO_NOTE') && item.primaryConcept) {
       const cleanTrans = deduplicatePersianTranslations(
         splitTranslations(item.suggestedTranslation || '')
           .map((t) => normalizePersianTranslation(t, item.suggestedWord))
@@ -1474,9 +1289,10 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
         conceptId: item.primaryConcept.id,
         originalConcept: item.primaryConcept,
         payload,
-        description: `اصلاح دستی «${payload.contents[0].text}»`,
+        description: `${item.userDecision === 'MOVE_TO_NOTE' ? 'انتقال به یادداشت' : 'اصلاح دستی'} «${payload.contents[0].text}»`,
         mergedFromIds: [],
       });
+      dismissedSignatures.add(conceptAuditSignature(item.primaryConcept.id, payload.contents[0].text));
     }
   }
 
@@ -1484,5 +1300,6 @@ export function buildAuditExecutionPlan(scanReport, resolvedReviewItems = []) {
     updates: Array.from(updates.values()),
     deletes: Array.from(deletes.values()),
     dismissedIds: Array.from(dismissedIds),
+    dismissedSignatures: Array.from(dismissedSignatures),
   };
 }

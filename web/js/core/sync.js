@@ -231,10 +231,14 @@ export class YadinSyncManager {
     let hasMore = true;
     const allPersonal = [];
     while (hasMore) {
-      const page = await this.api.listPersonalVocabulary({ cursor, limit: 200, includeDeleted: false });
+      const page = await this.api.listPersonalVocabulary({ cursor, limit: 200, includeDeleted: true });
       const items = page?.items || [];
       for (const it of items) {
-        allPersonal.push({ ...it, scope: 'personal' });
+        allPersonal.push({
+          ...it,
+          active: it.active !== false,
+          scope: 'personal',
+        });
       }
       hasMore = Boolean(page?.hasMore && page?.nextCursor);
       cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
@@ -567,11 +571,12 @@ export class YadinSyncManager {
       }
 
       case 'personal_concept': {
-        if (!entityId || sourceOp?.operation === 'delete') break;
+        if (!entityId) break;
         const existing = await this.db.getUserRecord('personalConcepts', userId, entityId);
         if (existing) {
           await this.db.putUserRecord('personalConcepts', userId, entityId, {
             ...existing,
+            active: sourceOp?.operation === 'delete' ? false : (existing.active !== false),
             version: newVersion,
           });
         }
@@ -811,11 +816,29 @@ export class YadinSyncManager {
         break;
 
       case 'personal_concept':
-        if (op === 'delete' || p.deleted) {
-          await this.db.deleteUserRecord('personalConcepts', userId, ch.entityId);
+        if (p.id && Array.isArray(p.contents)) {
+          await this.db.putUserRecord('personalConcepts', userId, p.id, {
+            ...p,
+            active: p.active !== false && !p.deleted,
+            scope: 'personal',
+            version: ch.version || p.version || 1,
+          });
+        } else if (op === 'delete' || p.deleted) {
+          const cid = p.id || ch.entityId;
+          const existing = cid ? await this.db.getUserRecord('personalConcepts', userId, cid) : null;
+          if (existing) {
+            await this.db.putUserRecord('personalConcepts', userId, cid, {
+              ...existing,
+              active: false,
+              version: ch.version || p.version || existing.version || 1,
+            });
+          } else if (cid) {
+            await this.db.deleteUserRecord('personalConcepts', userId, cid);
+          }
         } else if (p.id) {
           await this.db.putUserRecord('personalConcepts', userId, p.id, {
             ...p,
+            active: p.active !== false,
             scope: 'personal',
             version: ch.version || p.version || 1,
           });

@@ -2897,4 +2897,96 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   text-align: start;
 }
 
+/* Library, Category Manager & Multi-stage Batch Import Parity */
+.word-card-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-start: 2px;
+}
 
+.desktop-entry-type-select {
+  appearance: none;
+  padding-inline: 14px;
+  max-width: 190px;
+}
+
+.badge-muted {
+  background: var(--surface-var);
+  color: var(--text-muted);
+}
+
+.cat-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--outline);
+  background: var(--surface-variant, var(--surface));
+}
+
+.batch-file-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--outline);
+  background: var(--surface-variant, var(--bg));
+}
+
+.batch-inline-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.batch-progress-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--outline);
+  background: var(--surface-variant, var(--bg));
+}
+
+.batch-review-card {
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-inline-start: 4px solid var(--warning);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.batch-review-card.is-approved {
+  border-inline-start-color: var(--success);
+}
+
+.batch-review-card.is-skipped {
+  border-inline-start-color: var(--outline);
+  opacity: 0.72;
+}
+
+.batch-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .batch-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -16,6 +16,16 @@ import {
   parseVocabularyText,
 } from './domain/vocabularyParser.js';
 import {
+  analyzeSpanishHeadword,
+  formatPluralFormNote,
+  isSpanishMasculineFemininePair,
+  isSpanishPhrasePluralOf,
+  mergeNotesWithPluralSupport,
+  selectPreferredSpanishHeadwordFromStrings,
+  spanishGenderPartnerCandidateKeys,
+  spanishSingularCandidateKeys,
+} from './domain/spanishMorphology.js';
+import {
   buildReviewSession,
   computeDashboardStats,
   computePerfectQuizCount,
@@ -29,6 +39,7 @@ import {
 import {
   buildAndroidTopInstallPill,
   buildBatchImportModal,
+  buildCategoryManagerModal,
   buildDifficultyCalibrationModal,
   buildGlobalWordModal,
   buildLibraryAuditModal,
@@ -787,6 +798,10 @@ const actions = {
     openModal(buildLibraryFilterModal({ state, actions }));
   },
 
+  openCategoryManagerModal: () => {
+    openModal(buildCategoryManagerModal({ state, actions }));
+  },
+
   openGlobalWordModal: (conceptOrDraft) => {
     if (state.user?.role !== 'admin') return;
     openModal(buildGlobalWordModal({ state, actions }, conceptOrDraft));
@@ -1184,23 +1199,31 @@ const actions = {
     const updates = Array.isArray(plan.updates) ? plan.updates : [];
     const deletes = Array.isArray(plan.deletes) ? plan.deletes : [];
     const dismissedIds = Array.isArray(plan.dismissedIds) ? plan.dismissedIds : [];
+    const dismissedSignatures = Array.isArray(plan.dismissedSignatures) ? plan.dismissedSignatures : [];
 
-    // Persist dismissed manual-review IDs
-    if (dismissedIds.length > 0) {
-      const prevRaw = String(state.settings?.audit_dismissed_concept_ids || '');
-      const mergedSet = new Set(prevRaw.split(',').map((s) => s.trim()).filter(Boolean));
-      for (const id of dismissedIds) mergedSet.add(id);
-      await actions.updateSettingPatch(
-        { audit_dismissed_concept_ids: Array.from(mergedSet).join(',') },
-        { silent: true }
-      );
+    // Persist dismissed manual-review IDs & content signatures (Android parity)
+    if (dismissedIds.length > 0 || dismissedSignatures.length > 0) {
+      const settingsPatch = {};
+      if (dismissedIds.length > 0) {
+        const prevRaw = String(state.settings?.audit_dismissed_concept_ids || '');
+        const mergedSet = new Set(prevRaw.split(',').map((s) => s.trim()).filter(Boolean));
+        for (const id of dismissedIds) mergedSet.add(id);
+        settingsPatch.audit_dismissed_concept_ids = Array.from(mergedSet).join(',');
+      }
+      if (dismissedSignatures.length > 0) {
+        const prevSigRaw = String(state.settings?.audit_dismissed_signatures || '');
+        const mergedSigSet = new Set(prevSigRaw.split(',').map((s) => s.trim()).filter(Boolean));
+        for (const sig of dismissedSignatures) mergedSigSet.add(sig);
+        settingsPatch.audit_dismissed_signatures = Array.from(mergedSigSet).join(',');
+      }
+      await actions.updateSettingPatch(settingsPatch, { silent: true });
     }
 
     const totalOps = updates.length + deletes.length;
     if (totalOps === 0) {
       closeModal();
       showToast(
-        dismissedIds.length > 0
+        (dismissedIds.length > 0 || dismissedSignatures.length > 0)
           ? 'موارد انتخاب‌شده برای بازبینی آینده نادیده گرفته شدند.'
           : 'تغییری برای اعمال وجود نداشت.',
         'info'
@@ -1277,9 +1300,12 @@ const actions = {
 
     // PERSONAL scope: apply directly to IndexedDB + enqueue two-way sync ops
     const STAGE_ORDER = { LEARNED: 4, MONTHLY: 3, WEEKLY: 2, DAILY: 1 };
+    const DIFF_ORDER = { EASY: 0, MEDIUM: 1, HARD: 2, VERY_HARD: 3 };
     let done = 0;
     let updatedCount = 0;
     let deletedCount = 0;
+    const allMergedAwayIds = new Set();
+    const repointMap = new Map(); // mergedDupId -> primaryConceptId
 
     for (const upd of updates) {
       done++;
@@ -1315,8 +1341,16 @@ const actions = {
       });
       updatedCount++;
 
-      // Preserve highest Leitner learning progress from merged duplicate concepts
+      // Preserve highest Leitner/difficulty progress + Focus pool + relations from merged duplicate concepts
       if (Array.isArray(upd.mergedFromIds) && upd.mergedFromIds.length > 0) {
+        for (const dupId of upd.mergedFromIds) {
+          if (dupId && dupId !== upd.conceptId) {
+            allMergedAwayIds.add(dupId);
+            repointMap.set(dupId, upd.conceptId);
+          }
+        }
+
+        // 1. LearningState merge (PER DIRECTION)
         for (const dir of ['NORMAL', 'REVERSE']) {
           const primKey = `${upd.conceptId}:${dir}`;
           let bestLs = await db.getUserRecord('learningStates', userId, primKey);
@@ -1351,15 +1385,180 @@ const actions = {
             });
           }
         }
+
+        // 2. DifficultyState merge (max ordinal difficulty + hasReachedVeryHard)
+        for (const dir of ['NORMAL', 'REVERSE']) {
+          const primKey = `${upd.conceptId}:${dir}`;
+          const primDs = await db.getUserRecord('difficultyStates', userId, primKey);
+          const candidates = [];
+          if (primDs) candidates.push(primDs);
+          for (const dupId of upd.mergedFromIds) {
+            const dupDs = await db.getUserRecord('difficultyStates', userId, `${dupId}:${dir}`);
+            if (dupDs) candidates.push(dupDs);
+          }
+          if (candidates.length > 0) {
+            let bestDiff = primDs?.currentDifficulty || 'MEDIUM';
+            let bestOrd = DIFF_ORDER[bestDiff] ?? -1;
+            let reachedVeryHard = Boolean(primDs?.hasReachedVeryHard);
+            for (const cDs of candidates) {
+              const ord = DIFF_ORDER[cDs.currentDifficulty] ?? 1;
+              if (ord > bestOrd) {
+                bestOrd = ord;
+                bestDiff = cDs.currentDifficulty;
+              }
+              if (cDs.hasReachedVeryHard) reachedVeryHard = true;
+            }
+            const changed = !primDs
+              || primDs.currentDifficulty !== bestDiff
+              || Boolean(primDs.hasReachedVeryHard) !== reachedVeryHard;
+            if (changed) {
+              const mergedDs = {
+                ...(primDs || {}),
+                id: primDs?.id || uuidV4(),
+                conceptId: upd.conceptId,
+                direction: dir,
+                currentDifficulty: bestDiff,
+                hasReachedVeryHard: reachedVeryHard,
+                version: Number(primDs?.version || 1),
+                clientUpdatedAt: nowTs,
+              };
+              await db.putUserRecord('difficultyStates', userId, primKey, mergedDs);
+              await db.enqueueSyncOp(userId, {
+                operationId: uuidV4(),
+                entityType: 'difficulty_state',
+                entityId: mergedDs.id,
+                operation: 'upsert',
+                baseVersion: primDs?.version ?? null,
+                payload: mergedDs,
+              });
+            }
+          }
+        }
+
+        // 3. FocusConcept merge (preserve focus flag, highest priority, merged notes)
+        const primFocus = await db.getUserRecord('focusConcepts', userId, upd.conceptId);
+        const allActiveFocus = [];
+        if (primFocus && primFocus.isFocused !== false) allActiveFocus.push(primFocus);
+        for (const dupId of upd.mergedFromIds) {
+          const dupFocus = await db.getUserRecord('focusConcepts', userId, dupId);
+          if (dupFocus) {
+            if (dupFocus.isFocused !== false) allActiveFocus.push(dupFocus);
+            await db.deleteUserRecord('focusConcepts', userId, dupId);
+            await db.enqueueSyncOp(userId, {
+              operationId: uuidV4(),
+              entityType: 'focus_concept',
+              entityId: dupId,
+              operation: 'delete',
+              baseVersion: dupFocus.version ?? null,
+              payload: { conceptId: dupId, isFocused: false, deleted: true, clientUpdatedAt: nowTs },
+            });
+          }
+        }
+        if (allActiveFocus.length > 0) {
+          const maxPriority = Math.max(1, Math.min(5, ...allActiveFocus.map((f) => Number(f.priority || 1))));
+          let mergedFocusNote = null;
+          for (const f of allActiveFocus) {
+            if (f.note) {
+              mergedFocusNote = mergeNotesWithPluralSupport(mergedFocusNote, String(f.note));
+            }
+          }
+          const focusNeedsWrite = !primFocus
+            || primFocus.isFocused === false
+            || Number(primFocus.priority || 1) !== maxPriority
+            || (primFocus.note || null) !== (mergedFocusNote || null);
+          if (focusNeedsWrite) {
+            const nextFocus = {
+              id: primFocus?.id || upd.conceptId,
+              conceptId: upd.conceptId,
+              isFocused: true,
+              priority: maxPriority,
+              note: mergedFocusNote || null,
+              clientUpdatedAt: nowTs,
+              version: Number(primFocus?.version || 1),
+            };
+            await db.putUserRecord('focusConcepts', userId, upd.conceptId, nextFocus);
+            await db.enqueueSyncOp(userId, {
+              operationId: uuidV4(),
+              entityType: 'focus_concept',
+              entityId: upd.conceptId,
+              operation: 'upsert',
+              baseVersion: primFocus?.version ?? null,
+              payload: nextFocus,
+            });
+          }
+        }
       }
     }
 
+    // 4. Repoint & deduplicate PersonalRelations referencing any merged duplicate concepts
+    if (repointMap.size > 0) {
+      const nowTs = Date.now();
+      const relRows = await db.getUserRecords('personalRelations', userId);
+      const normKey = (src, dst, relType, isBi) => {
+        if (isBi) {
+          const [a, b] = [src, dst].sort();
+          return `${a}|${b}|${relType}|1`;
+        }
+        return `${src}|${dst}|${relType}|0`;
+      };
+      const seenRelKeys = new Set();
+      for (const rel of relRows) {
+        if (!allMergedAwayIds.has(rel.sourceConceptId) && !allMergedAwayIds.has(rel.targetConceptId)) {
+          seenRelKeys.add(normKey(rel.sourceConceptId, rel.targetConceptId, rel.relationType, Boolean(rel.isBidirectional)));
+        }
+      }
+      for (const rel of relRows) {
+        const srcChanged = repointMap.has(rel.sourceConceptId);
+        const dstChanged = repointMap.has(rel.targetConceptId);
+        if (!srcChanged && !dstChanged) continue;
+        const nextSrc = srcChanged ? repointMap.get(rel.sourceConceptId) : rel.sourceConceptId;
+        const nextDst = dstChanged ? repointMap.get(rel.targetConceptId) : rel.targetConceptId;
+        const k = normKey(nextSrc, nextDst, rel.relationType, Boolean(rel.isBidirectional));
+        if (nextSrc === nextDst || seenRelKeys.has(k)) {
+          await db.deleteUserRecord('personalRelations', userId, rel.id);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_relation',
+            entityId: rel.id,
+            operation: 'delete',
+            baseVersion: rel.version ?? null,
+            payload: { id: rel.id, deleted: true, clientUpdatedAt: nowTs },
+          });
+        } else {
+          seenRelKeys.add(k);
+          const updatedRel = {
+            ...rel,
+            sourceConceptId: nextSrc,
+            targetConceptId: nextDst,
+            clientUpdatedAt: nowTs,
+          };
+          await db.putUserRecord('personalRelations', userId, rel.id, updatedRel);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_relation',
+            entityId: rel.id,
+            operation: 'upsert',
+            baseVersion: rel.version ?? null,
+            payload: updatedRel,
+          });
+        }
+      }
+    }
+
+    // Soft-delete merged duplicates in IDB so they stay recoverable in Trash (Android parity)
     for (const del of deletes) {
       done++;
       if (typeof onProgress === 'function') onProgress(done, totalOps);
       const existing = await db.getUserRecord('personalConcepts', userId, del.conceptId);
       if (!existing) continue;
-      await db.deleteUserRecord('personalConcepts', userId, del.conceptId);
+      const nowTs = Date.now();
+      const trashedRecord = {
+        ...existing,
+        active: false,
+        status: 'archived',
+        clientUpdatedAt: nowTs,
+      };
+      await db.putUserRecord('personalConcepts', userId, del.conceptId, trashedRecord);
       await db.enqueueSyncOp(userId, {
         operationId: uuidV4(),
         entityType: 'personal_concept',
@@ -1375,7 +1574,7 @@ const actions = {
     closeModal();
     const parts = [];
     if (updatedCount > 0) parts.push(`${formatFaNumber(updatedCount)} واژه پالایش/به‌روزرسانی شد`);
-    if (deletedCount > 0) parts.push(`${formatFaNumber(deletedCount)} واژه تکراری ادغام و حذف شد`);
+    if (deletedCount > 0) parts.push(`${formatFaNumber(deletedCount)} واژه تکراری ادغام و به سطل زباله منتقل شد`);
     showToast(`${parts.join(' و ')}.`, 'success');
     render();
     syncManager.pushPendingOperations(userId)
@@ -1396,18 +1595,20 @@ const actions = {
   },
 
   batchImportGlobalDrafts: async ({
-    rawText,
+    rawText = '',
+    entries = null,
     entryType = 'AUTO',
     difficulty = 'MEDIUM',
     categoryId = null,
     duplicatePolicy = 'MERGE',
+    stayOpenForSummary = false,
     onProgress = null,
   }) => {
-    if (state.user?.role !== 'admin') return;
+    if (state.user?.role !== 'admin') return { ok: false, added: 0, updated: 0, skipped: 0 };
 
-    const parsed = parseVocabularyText(rawText);
-    const validEntries = parsed.entries.filter(
-      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+    const rawEntries = Array.isArray(entries) ? entries : parseVocabularyText(rawText).entries;
+    const validEntries = rawEntries.filter(
+      (entry) => entry?.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
     );
 
     if (validEntries.length === 0) {
@@ -1415,40 +1616,101 @@ const actions = {
         'هیچ واژه معتبری همراه با ترجمه فارسی شناسایی نشد. می‌توانید از فرمت چندخطی یا «اسپانیایی - ترجمه فارسی» استفاده کنید.',
         'error'
       );
-      return;
+      return { ok: false, added: 0, updated: 0, skipped: 0 };
     }
 
-    const policy = ['MERGE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
+    const policy = ['MERGE', 'REPLACE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
       ? String(duplicatePolicy).toUpperCase()
       : 'MERGE';
 
-    // Ensure only a valid global category UUID is sent to AdminVocabularyDraftService
     const globalCatObj = categoryId
       ? state.categories.find((c) => c.id === categoryId && c.scope !== 'personal') || null
       : null;
     const safeCategoryId = globalCatObj?.id || null;
+    const globalCatSet = new Set(
+      state.categories.filter((c) => c.scope !== 'personal').map((c) => c.id)
+    );
 
-    // Build lookup map of existing global concepts + currently staged upsert drafts
-    const globalByKey = new Map();
+    // Build 4-tier smart headword lookup index for existing global concepts + currently staged drafts
+    const byKey = new Map();
+    const byCoreKey = new Map();
+    const byAccentKey = new Map();
+    const bySingularCandKey = new Map();
+
+    const addMapList = (map, k, item) => {
+      if (!k) return;
+      if (!map.has(k)) map.set(k, []);
+      const list = map.get(k);
+      if (!list.includes(item)) list.push(item);
+    };
+
+    const indexItem = (concept, isExistingGlobal) => {
+      const { primaryEs, allFaTexts } = extractConceptTexts(concept);
+      const cKey = canonicalKey(primaryEs);
+      const an = analyzeSpanishHeadword(primaryEs);
+      if (!cKey && !an.accentInsensitiveKey) return;
+      const item = {
+        concept,
+        isExistingGlobal,
+        primaryEs,
+        analysis: an,
+        translations: allFaTexts,
+      };
+      if (cKey) byKey.set(cKey, item);
+      addMapList(byCoreKey, an.dedupeKey, item);
+      addMapList(byAccentKey, an.accentInsensitiveKey, item);
+      for (const sk of an.slashVariantKeys) addMapList(byAccentKey, sk, item);
+      for (const candSing of spanishSingularCandidateKeys(an)) {
+        addMapList(bySingularCandKey, candSing, item);
+      }
+    };
+
     for (const c of state.allConcepts) {
       if (c?.scope === 'personal' || c?.active === false) continue;
-      const { primaryEs } = extractConceptTexts(c);
-      const key = canonicalKey(primaryEs);
-      if (key && !globalByKey.has(key)) {
-        globalByKey.set(key, { concept: c, isExistingGlobal: true });
-      }
+      indexItem(c, true);
     }
     for (const d of (state.adminDrafts || [])) {
       if (d?.operation !== 'upsert' || !d.payload) continue;
-      const { primaryEs } = extractConceptTexts(d.payload);
-      const key = canonicalKey(primaryEs);
-      if (key) {
-        globalByKey.set(key, {
-          concept: d.payload,
-          isExistingGlobal: Boolean(d.isExistingGlobal),
-        });
-      }
+      indexItem(d.payload, Boolean(d.isExistingGlobal));
     }
+
+    const findGlobalMatch = (sourceText, translations) => {
+      const cKey = canonicalKey(sourceText);
+      if (cKey && byKey.has(cKey)) {
+        return { item: byKey.get(cKey), relation: 'EXACT' };
+      }
+      const an = analyzeSpanishHeadword(sourceText);
+      const coreHits = byCoreKey.get(an.dedupeKey) || [];
+      if (coreHits.length > 0) return { item: coreHits[0], relation: 'EXACT' };
+      const accHits = byAccentKey.get(an.accentInsensitiveKey) || [];
+      if (accHits.length > 0) return { item: accHits[0], relation: 'EXACT' };
+      for (const sk of an.slashVariantKeys) {
+        const sHits = byAccentKey.get(sk) || [];
+        if (sHits.length > 0) return { item: sHits[0], relation: 'EXACT' };
+      }
+      // Tier 3: Plural/Singular matching
+      for (const singKey of spanishSingularCandidateKeys(an)) {
+        for (const cand of (byAccentKey.get(singKey) || [])) {
+          if (isSpanishPhrasePluralOf(an, cand.analysis, translations)) {
+            return { item: cand, relation: 'PLURAL_OF_EXISTING' };
+          }
+        }
+      }
+      for (const cand of (bySingularCandKey.get(an.accentInsensitiveKey) || [])) {
+        if (isSpanishPhrasePluralOf(cand.analysis, an, cand.translations)) {
+          return { item: cand, relation: 'SINGULAR_OF_EXISTING' };
+        }
+      }
+      // Tier 4: Masculine/Feminine partner
+      for (const gk of spanishGenderPartnerCandidateKeys(an)) {
+        for (const cand of (byAccentKey.get(gk) || [])) {
+          if (isSpanishMasculineFemininePair(an, cand.analysis, translations, cand.translations)) {
+            return { item: cand, relation: 'GENDER_PARTNER' };
+          }
+        }
+      }
+      return null;
+    };
 
     const pendingDrafts = new Map();
     let skipped = 0;
@@ -1464,14 +1726,53 @@ const actions = {
         continue;
       }
 
-      if (policy === 'SKIP' && globalByKey.has(cKey)) {
+      const match = findGlobalMatch(entry.sourceText, cleanTranslations);
+
+      if (policy === 'SKIP' && match) {
         skipped++;
         continue;
       }
 
-      if (policy === 'MERGE' && globalByKey.has(cKey)) {
-        const match = globalByKey.get(cKey);
-        const target = match.concept;
+      if (policy === 'REPLACE' && match) {
+        const target = match.item.concept;
+        const existingCatIds = (Array.isArray(target.categoryIds)
+          ? [...target.categoryIds]
+          : (target.categoryId ? [target.categoryId] : []))
+          .filter((cid) => globalCatSet.has(cid));
+        if (safeCategoryId && !existingCatIds.includes(safeCategoryId)) {
+          existingCatIds.push(safeCategoryId);
+        }
+        const replacedContents = [
+          { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
+          ...cleanTranslations.map((t, idx) => ({
+            languageCode: 'fa',
+            contentType: 'translation',
+            text: t,
+            note: idx === 0 ? (entry.note || null) : null,
+            translationIndex: idx,
+          })),
+        ];
+        const conceptPayload = {
+          id: target.id,
+          entryType: (!entryType || entryType === 'AUTO') ? (entry.entryType || target.entryType || 'WORD') : entryType,
+          defaultDifficulty: difficulty || target.defaultDifficulty || 'MEDIUM',
+          grammarRole: entry.grammarRole !== undefined ? entry.grammarRole : (target.grammarRole || null),
+          isNegative: entry.isNegative !== undefined ? Boolean(entry.isNegative) : Boolean(target.isNegative),
+          categoryId: existingCatIds[0] || null,
+          categoryIds: existingCatIds,
+          contents: replacedContents,
+        };
+        indexItem(conceptPayload, match.item.isExistingGlobal);
+        pendingDrafts.set(conceptPayload.id, {
+          payload: conceptPayload,
+          isNew: !match.item.isExistingGlobal,
+          kind: 'REPLACE',
+        });
+        continue;
+      }
+
+      if (policy === 'MERGE' && match) {
+        const target = match.item.concept;
         const existingContents = Array.isArray(target.contents) ? target.contents : [];
         const esRows = existingContents
           .filter((ct) => ct.languageCode === 'es')
@@ -1484,9 +1785,15 @@ const actions = {
           .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
           .map((ct) => ({ ...ct }));
 
-        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
         let changed = false;
+        const preferredEs = selectPreferredSpanishHeadwordFromStrings([match.item.primaryEs, entry.sourceText]);
+        if (preferredEs && preferredEs !== match.item.primaryEs) {
+          if (esRows.length > 0) esRows[0].text = preferredEs;
+          else esRows.push({ languageCode: 'es', contentType: 'term', text: preferredEs, translationIndex: 0 });
+          changed = true;
+        }
 
+        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
         for (const tr of cleanTranslations) {
           const trKey = canonicalKey(tr);
           if (trKey && !existingFaKeys.has(trKey)) {
@@ -1502,20 +1809,25 @@ const actions = {
           }
         }
 
-        if (entry.note && faRows.length > 0) {
-          const currentNote = String(faRows[0].note || '').trim();
-          if (!currentNote) {
-            faRows[0].note = entry.note;
-            changed = true;
-          } else if (!currentNote.includes(entry.note)) {
-            faRows[0].note = `${currentNote}\n${entry.note}`;
+        const pluralNote = match.relation === 'PLURAL_OF_EXISTING'
+          ? formatPluralFormNote(entry.sourceText, cleanTranslations)
+          : (match.relation === 'SINGULAR_OF_EXISTING'
+            ? formatPluralFormNote(match.item.primaryEs, match.item.translations)
+            : null);
+        const combinedIncomingNote = mergeNotesWithPluralSupport(entry.note || null, pluralNote);
+        if (combinedIncomingNote && faRows.length > 0) {
+          const currentNote = String(faRows[0].note || '').trim() || null;
+          const mergedNote = mergeNotesWithPluralSupport(currentNote, combinedIncomingNote);
+          if (mergedNote && mergedNote !== currentNote) {
+            faRows[0].note = mergedNote;
             changed = true;
           }
         }
 
-        const existingCatIds = Array.isArray(target.categoryIds)
+        const existingCatIds = (Array.isArray(target.categoryIds)
           ? [...target.categoryIds]
-          : (target.categoryId ? [target.categoryId] : []);
+          : (target.categoryId ? [target.categoryId] : []))
+          .filter((cid) => globalCatSet.has(cid));
         if (safeCategoryId && !existingCatIds.includes(safeCategoryId)) {
           existingCatIds.push(safeCategoryId);
           changed = true;
@@ -1559,27 +1871,28 @@ const actions = {
           id: target.id,
           entryType: target.entryType || resolvedEntryType,
           defaultDifficulty: target.defaultDifficulty || difficulty || 'MEDIUM',
-          grammarRole: target.grammarRole || null,
-          isNegative: Boolean(target.isNegative),
+          grammarRole: target.grammarRole || entry.grammarRole || null,
+          isNegative: Boolean(target.isNegative || entry.isNegative),
           categoryId: existingCatIds[0] || target.categoryId || null,
           categoryIds: existingCatIds,
           contents: [...finalEsRows, ...normalizedFaRows, ...normalizedOtherRows],
         };
 
-        globalByKey.set(cKey, { concept: conceptPayload, isExistingGlobal: match.isExistingGlobal });
+        indexItem(conceptPayload, match.item.isExistingGlobal);
         const existingPending = pendingDrafts.get(conceptPayload.id);
         if (existingPending) {
           existingPending.payload = conceptPayload;
         } else {
           pendingDrafts.set(conceptPayload.id, {
             payload: conceptPayload,
-            isNew: !match.isExistingGlobal,
+            isNew: !match.item.isExistingGlobal,
+            kind: 'MERGE',
           });
         }
         continue;
       }
 
-      // Brand-new global concept draft (MERGE miss, SKIP miss, or SEPARATE)
+      // Brand-new global concept draft (MERGE/REPLACE miss, SKIP miss, or SEPARATE)
       const conceptId = uuidV4();
       const contents = [
         { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
@@ -1603,20 +1916,32 @@ const actions = {
         contents,
       };
 
-      if (policy === 'MERGE' || policy === 'SKIP') {
-        globalByKey.set(cKey, { concept: conceptPayload, isExistingGlobal: false });
+      if (policy !== 'SEPARATE') {
+        indexItem(conceptPayload, false);
       }
       pendingDrafts.set(conceptId, {
         payload: conceptPayload,
         isNew: true,
+        kind: 'ADD',
       });
     }
 
     const itemsToStage = Array.from(pendingDrafts.values());
     if (itemsToStage.length === 0) {
+      if (stayOpenForSummary) {
+        return {
+          ok: true,
+          added: 0,
+          updated: 0,
+          skipped,
+          categoryName: globalCatObj?.name || 'عمومی',
+          difficulty: difficulty || 'MEDIUM',
+          createdCategories: [],
+        };
+      }
       closeModal();
       showToast('همه واژگان ورودی از قبل در بانک عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
-      return;
+      return { ok: true, added: 0, updated: 0, skipped, createdCategories: [] };
     }
 
     let added = 0;
@@ -1656,31 +1981,45 @@ const actions = {
         'error'
       );
       render();
-      return;
+      return { ok: false, added, updated: merged, skipped, createdCategories: [] };
     }
 
-    closeModal();
-    const parts = [];
-    if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید در صف انتظار انتشار ثبت شد`);
-    if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه عمومی برای ویرایش به صف انتظار اضافه شد`);
-    if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
-    const queueTotal = lastTotalCount ?? state.adminDrafts.length;
-    showToast(`${parts.join('، ')} (کل صف: ${formatFaNumber(queueTotal)} تغییر).`, 'success');
+    if (!stayOpenForSummary) {
+      closeModal();
+      const parts = [];
+      if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید در صف انتظار انتشار ثبت شد`);
+      if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه عمومی برای ویرایش به صف انتظار اضافه شد`);
+      if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
+      const queueTotal = lastTotalCount ?? state.adminDrafts.length;
+      showToast(`${parts.join('، ')} (کل صف: ${formatFaNumber(queueTotal)} تغییر).`, 'success');
+    }
     render();
+    return {
+      ok: true,
+      added,
+      updated: merged,
+      skipped,
+      categoryName: globalCatObj?.name || 'عمومی',
+      difficulty: difficulty || 'MEDIUM',
+      createdCategories: [],
+    };
   },
 
   batchImportPersonalWords: async ({
-    rawText,
+    rawText = '',
+    entries = null,
     entryType = 'AUTO',
     difficulty = 'MEDIUM',
     categoryId = null,
     duplicatePolicy = 'MERGE',
+    stayOpenForSummary = false,
+    onProgress = null,
   }) => {
-    if (!state.user?.id) return;
+    if (!state.user?.id) return { ok: false, added: 0, updated: 0, skipped: 0 };
     const userId = state.user.id;
-    const parsed = parseVocabularyText(rawText);
-    const validEntries = parsed.entries.filter(
-      (entry) => entry.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
+    const rawEntries = Array.isArray(entries) ? entries : parseVocabularyText(rawText).entries;
+    const validEntries = rawEntries.filter(
+      (entry) => entry?.sourceText && Array.isArray(entry.translations) && entry.translations.length > 0
     );
 
     if (validEntries.length === 0) {
@@ -1688,37 +2027,138 @@ const actions = {
         'هیچ واژه معتبری همراه با ترجمه فارسی شناسایی نشد. می‌توانید از فرمت چندخطی یا «اسپانیایی - ترجمه فارسی» استفاده کنید.',
         'error'
       );
-      return;
+      return { ok: false, added: 0, updated: 0, skipped: 0 };
     }
 
-    const policy = ['MERGE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
+    const policy = ['MERGE', 'REPLACE', 'SKIP', 'SEPARATE'].includes(String(duplicatePolicy || '').toUpperCase())
       ? String(duplicatePolicy).toUpperCase()
       : 'MERGE';
 
     const catObj = state.categories.find((c) => c.id === categoryId) || null;
     const catName = catObj?.name || null;
 
-    // Build canonical Spanish lookup maps for duplicate detection / merging
-    const existingPersonalRows = await db.getUserRecords('personalConcepts', userId);
-    const personalByKey = new Map();
-    for (const c of existingPersonalRows) {
-      if (c?.active === false) continue;
-      const { primaryEs } = extractConceptTexts(c);
-      const key = canonicalKey(primaryEs);
-      if (key && !personalByKey.has(key)) {
-        personalByKey.set(key, c);
+    // Build category name lookup + auto-creation support for file/bracket categories
+    const catById = new Map(state.categories.map((c) => [c.id, c]));
+    const catByNameLower = new Map();
+    for (const c of state.categories) {
+      const k = String(c.name || '').trim().toLowerCase();
+      if (!k) continue;
+      if (!catByNameLower.has(k) || c.scope === 'personal') {
+        catByNameLower.set(k, c);
       }
     }
+    const createdCategories = [];
+    const resolveOrCreateCategoryIds = async (entryCatNames) => {
+      const resolvedIds = [];
+      if (categoryId) resolvedIds.push(categoryId);
+      for (const rawName of (Array.isArray(entryCatNames) ? entryCatNames : [])) {
+        const clean = String(rawName || '').trim();
+        if (!clean) continue;
+        const lower = clean.toLowerCase();
+        let cat = catByNameLower.get(lower);
+        if (!cat) {
+          const newCatId = uuidV4();
+          cat = {
+            id: newCatId,
+            name: clean,
+            sortOrder: 100,
+            isDefault: false,
+            scope: 'personal',
+            version: 1,
+            clientUpdatedAt: Date.now(),
+          };
+          await db.putUserRecord('personalCategories', userId, newCatId, cat);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_category',
+            entityId: newCatId,
+            operation: 'upsert',
+            baseVersion: 0,
+            payload: cat,
+          });
+          catById.set(newCatId, cat);
+          catByNameLower.set(lower, cat);
+          createdCategories.push(clean);
+        }
+        if (cat?.id && !resolvedIds.includes(cat.id)) {
+          resolvedIds.push(cat.id);
+        }
+      }
+      return resolvedIds;
+    };
 
-    const anyByKey = new Set();
+    // Build 4-tier smart headword lookup index for personal and combined active concepts
+    const makeIndex = () => {
+      const byKey = new Map();
+      const byCoreKey = new Map();
+      const byAccentKey = new Map();
+      const bySingularCandKey = new Map();
+      const pushList = (map, k, item) => {
+        if (!k) return;
+        if (!map.has(k)) map.set(k, []);
+        const list = map.get(k);
+        if (!list.includes(item)) list.push(item);
+      };
+      const addConcept = (c) => {
+        const { primaryEs, allFaTexts } = extractConceptTexts(c);
+        const cKey = canonicalKey(primaryEs);
+        const an = analyzeSpanishHeadword(primaryEs);
+        if (!cKey && !an.accentInsensitiveKey) return;
+        const item = { concept: c, primaryEs, analysis: an, translations: allFaTexts };
+        if (cKey) byKey.set(cKey, item);
+        pushList(byCoreKey, an.dedupeKey, item);
+        pushList(byAccentKey, an.accentInsensitiveKey, item);
+        for (const sk of an.slashVariantKeys) pushList(byAccentKey, sk, item);
+        for (const cs of spanishSingularCandidateKeys(an)) pushList(bySingularCandKey, cs, item);
+      };
+      const findMatch = (sourceText, translations) => {
+        const cKey = canonicalKey(sourceText);
+        if (cKey && byKey.has(cKey)) return { item: byKey.get(cKey), relation: 'EXACT' };
+        const an = analyzeSpanishHeadword(sourceText);
+        const coreHits = byCoreKey.get(an.dedupeKey) || [];
+        if (coreHits.length > 0) return { item: coreHits[0], relation: 'EXACT' };
+        const accHits = byAccentKey.get(an.accentInsensitiveKey) || [];
+        if (accHits.length > 0) return { item: accHits[0], relation: 'EXACT' };
+        for (const sk of an.slashVariantKeys) {
+          const sHits = byAccentKey.get(sk) || [];
+          if (sHits.length > 0) return { item: sHits[0], relation: 'EXACT' };
+        }
+        for (const singKey of spanishSingularCandidateKeys(an)) {
+          for (const cand of (byAccentKey.get(singKey) || [])) {
+            if (isSpanishPhrasePluralOf(an, cand.analysis, translations)) {
+              return { item: cand, relation: 'PLURAL_OF_EXISTING' };
+            }
+          }
+        }
+        for (const cand of (bySingularCandKey.get(an.accentInsensitiveKey) || [])) {
+          if (isSpanishPhrasePluralOf(cand.analysis, an, cand.translations)) {
+            return { item: cand, relation: 'SINGULAR_OF_EXISTING' };
+          }
+        }
+        for (const gk of spanishGenderPartnerCandidateKeys(an)) {
+          for (const cand of (byAccentKey.get(gk) || [])) {
+            if (isSpanishMasculineFemininePair(an, cand.analysis, translations, cand.translations)) {
+              return { item: cand, relation: 'GENDER_PARTNER' };
+            }
+          }
+        }
+        return null;
+      };
+      return { addConcept, findMatch };
+    };
+
+    const existingPersonalRows = await db.getUserRecords('personalConcepts', userId);
+    const personalIndex = makeIndex();
+    const anyIndex = makeIndex();
+
     for (const c of state.allConcepts) {
-      if (c?.active === false) continue;
-      const { primaryEs } = extractConceptTexts(c);
-      const key = canonicalKey(primaryEs);
-      if (key) anyByKey.add(key);
+      if (c?.active === false || c?.scope === 'personal') continue;
+      anyIndex.addConcept(c);
     }
-    for (const key of personalByKey.keys()) {
-      anyByKey.add(key);
+    for (const c of existingPersonalRows) {
+      if (!c || c.active === false) continue;
+      personalIndex.addConcept(c);
+      anyIndex.addConcept(c);
     }
 
     // Track final writes per conceptId so repeated entries in the same batch coalesce cleanly
@@ -1736,13 +2176,58 @@ const actions = {
         continue;
       }
 
-      if (policy === 'SKIP' && anyByKey.has(cKey)) {
+      const entryCatIds = await resolveOrCreateCategoryIds(entry.categoryNames);
+      const entryCatNames = entryCatIds.map((cid) => catById.get(cid)?.name).filter(Boolean);
+
+      if (policy === 'SKIP' && anyIndex.findMatch(entry.sourceText, cleanTranslations)) {
         skipped++;
         continue;
       }
 
-      if (policy === 'MERGE' && personalByKey.has(cKey)) {
-        const target = personalByKey.get(cKey);
+      const personalMatch = personalIndex.findMatch(entry.sourceText, cleanTranslations);
+
+      if (policy === 'REPLACE' && personalMatch) {
+        const target = personalMatch.item.concept;
+        const targetCats = entryCatIds.length > 0
+          ? entryCatIds
+          : (Array.isArray(target.categoryIds) ? [...target.categoryIds] : (target.categoryId ? [target.categoryId] : []));
+        const targetCatNames = targetCats.map((cid) => catById.get(cid)?.name).filter(Boolean);
+        const now = Date.now();
+        const replacedContents = [
+          { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
+          ...cleanTranslations.map((t, idx) => ({
+            languageCode: 'fa',
+            contentType: 'translation',
+            text: t,
+            note: idx === 0 ? (entry.note || null) : null,
+            translationIndex: idx,
+          })),
+        ];
+        const updatedConcept = {
+          ...target,
+          entryType: (!entryType || entryType === 'AUTO') ? (entry.entryType || target.entryType || 'WORD') : entryType,
+          defaultDifficulty: difficulty || target.defaultDifficulty || 'MEDIUM',
+          grammarRole: entry.grammarRole !== undefined ? entry.grammarRole : (target.grammarRole || null),
+          isNegative: entry.isNegative !== undefined ? Boolean(entry.isNegative) : Boolean(target.isNegative),
+          categoryId: targetCats[0] || null,
+          categoryIds: targetCats,
+          categoryName: targetCatNames[0] || null,
+          categoryNames: targetCatNames,
+          contents: replacedContents,
+          clientUpdatedAt: now,
+        };
+        personalIndex.addConcept(updatedConcept);
+        anyIndex.addConcept(updatedConcept);
+        pendingWrites.set(updatedConcept.id, {
+          record: updatedConcept,
+          baseVersion: target.version ?? null,
+          isNew: false,
+        });
+        continue;
+      }
+
+      if (policy === 'MERGE' && personalMatch) {
+        const target = personalMatch.item.concept;
         const existingContents = Array.isArray(target.contents) ? target.contents : [];
         const esRows = existingContents
           .filter((ct) => ct.languageCode === 'es')
@@ -1755,9 +2240,15 @@ const actions = {
           .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
           .map((ct) => ({ ...ct }));
 
-        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
         let changed = false;
+        const preferredEs = selectPreferredSpanishHeadwordFromStrings([personalMatch.item.primaryEs, entry.sourceText]);
+        if (preferredEs && preferredEs !== personalMatch.item.primaryEs) {
+          if (esRows.length > 0) esRows[0].text = preferredEs;
+          else esRows.push({ languageCode: 'es', contentType: 'term', text: preferredEs, translationIndex: 0 });
+          changed = true;
+        }
 
+        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
         for (const tr of cleanTranslations) {
           const trKey = canonicalKey(tr);
           if (trKey && !existingFaKeys.has(trKey)) {
@@ -1773,13 +2264,17 @@ const actions = {
           }
         }
 
-        if (entry.note && faRows.length > 0) {
-          const currentNote = String(faRows[0].note || '').trim();
-          if (!currentNote) {
-            faRows[0].note = entry.note;
-            changed = true;
-          } else if (!currentNote.includes(entry.note)) {
-            faRows[0].note = `${currentNote}\n${entry.note}`;
+        const pluralNote = personalMatch.relation === 'PLURAL_OF_EXISTING'
+          ? formatPluralFormNote(entry.sourceText, cleanTranslations)
+          : (personalMatch.relation === 'SINGULAR_OF_EXISTING'
+            ? formatPluralFormNote(personalMatch.item.primaryEs, personalMatch.item.translations)
+            : null);
+        const combinedIncomingNote = mergeNotesWithPluralSupport(entry.note || null, pluralNote);
+        if (combinedIncomingNote && faRows.length > 0) {
+          const currentNote = String(faRows[0].note || '').trim() || null;
+          const mergedNote = mergeNotesWithPluralSupport(currentNote, combinedIncomingNote);
+          if (mergedNote && mergedNote !== currentNote) {
+            faRows[0].note = mergedNote;
             changed = true;
           }
         }
@@ -1787,16 +2282,11 @@ const actions = {
         const existingCatIds = Array.isArray(target.categoryIds)
           ? [...target.categoryIds]
           : (target.categoryId ? [target.categoryId] : []);
-        const existingCatNames = Array.isArray(target.categoryNames)
-          ? [...target.categoryNames]
-          : (target.categoryName ? [target.categoryName] : []);
-
-        if (categoryId && !existingCatIds.includes(categoryId)) {
-          existingCatIds.push(categoryId);
-          if (catName && !existingCatNames.includes(catName)) {
-            existingCatNames.push(catName);
+        for (const cid of entryCatIds) {
+          if (cid && !existingCatIds.includes(cid)) {
+            existingCatIds.push(cid);
+            changed = true;
           }
-          changed = true;
         }
 
         if (!changed) {
@@ -1804,6 +2294,7 @@ const actions = {
           continue;
         }
 
+        const normalizedCatNames = existingCatIds.map((cid) => catById.get(cid)?.name).filter(Boolean);
         const normalizedFaRows = faRows.map((r, idx) => ({ ...r, translationIndex: idx }));
         const finalEsRows = esRows.length > 0
           ? esRows
@@ -1812,15 +2303,18 @@ const actions = {
         const now = Date.now();
         const updatedConcept = {
           ...target,
+          grammarRole: target.grammarRole || entry.grammarRole || null,
+          isNegative: Boolean(target.isNegative || entry.isNegative),
           categoryId: existingCatIds[0] || target.categoryId || null,
           categoryIds: existingCatIds,
-          categoryName: existingCatNames[0] || target.categoryName || null,
-          categoryNames: existingCatNames,
+          categoryName: normalizedCatNames[0] || target.categoryName || null,
+          categoryNames: normalizedCatNames,
           contents: [...finalEsRows, ...normalizedFaRows, ...otherRows],
           clientUpdatedAt: now,
         };
 
-        personalByKey.set(cKey, updatedConcept);
+        personalIndex.addConcept(updatedConcept);
+        anyIndex.addConcept(updatedConcept);
         const existingWrite = pendingWrites.get(updatedConcept.id);
         if (existingWrite) {
           existingWrite.record = updatedConcept;
@@ -1834,7 +2328,7 @@ const actions = {
         continue;
       }
 
-      // Create new personal concept (MERGE miss, SKIP miss, or SEPARATE)
+      // Create new personal concept (MERGE/REPLACE miss, SKIP miss, or SEPARATE)
       const conceptId = uuidV4();
       const contents = [
         { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
@@ -1852,10 +2346,12 @@ const actions = {
         scope: 'personal',
         entryType: resolvedEntryType,
         defaultDifficulty: difficulty || 'MEDIUM',
-        categoryId: categoryId || null,
-        categoryIds: categoryId ? [categoryId] : [],
-        categoryName: catName,
-        categoryNames: catName ? [catName] : [],
+        grammarRole: entry.grammarRole || null,
+        isNegative: Boolean(entry.isNegative),
+        categoryId: entryCatIds[0] || null,
+        categoryIds: entryCatIds,
+        categoryName: entryCatNames[0] || null,
+        categoryNames: entryCatNames,
         active: true,
         version: 1,
         contents,
@@ -1863,9 +2359,9 @@ const actions = {
         clientUpdatedAt: now,
       };
 
-      anyByKey.add(cKey);
-      if (policy === 'MERGE') {
-        personalByKey.set(cKey, localConcept);
+      anyIndex.addConcept(localConcept);
+      if (policy !== 'SEPARATE') {
+        personalIndex.addConcept(localConcept);
       }
       pendingWrites.set(conceptId, {
         record: localConcept,
@@ -1876,7 +2372,11 @@ const actions = {
 
     let added = 0;
     let merged = 0;
+    let done = 0;
+    const totalWrites = pendingWrites.size;
     for (const [conceptId, write] of pendingWrites.entries()) {
+      done++;
+      if (typeof onProgress === 'function') onProgress(done, totalWrites);
       await db.putUserRecord('personalConcepts', userId, conceptId, write.record);
       await db.enqueueSyncOp(userId, {
         operationId: uuidV4(),
@@ -1891,25 +2391,37 @@ const actions = {
     }
 
     await hydrateFromLocalDb();
-    closeModal();
-
-    if (added === 0 && merged === 0) {
-      showToast('همه واژگان ورودی از قبل در کتابخانه موجود بودند و تغییری اعمال نشد.', 'info');
-    } else {
-      const parts = [];
-      if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید افزوده شد`);
-      if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه موجود به‌روزرسانی شد`);
-      if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
-      showToast(`${parts.join('، ')}.`, 'success');
+    if (!stayOpenForSummary) {
+      closeModal();
+      if (added === 0 && merged === 0) {
+        showToast('همه واژگان ورودی از قبل در کتابخانه موجود بودند و تغییری اعمال نشد.', 'info');
+      } else {
+        const parts = [];
+        if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید افزوده شد`);
+        if (merged > 0) parts.push(`${formatFaNumber(merged)} واژه موجود به‌روزرسانی شد`);
+        if (skipped > 0) parts.push(`${formatFaNumber(skipped)} مورد تکراری رد شد`);
+        if (createdCategories.length > 0) parts.push(`${formatFaNumber(createdCategories.length)} دسته جدید ساخته شد`);
+        showToast(`${parts.join('، ')}.`, 'success');
+      }
     }
 
     render();
-    if (added > 0 || merged > 0) {
+    if (added > 0 || merged > 0 || createdCategories.length > 0) {
       syncManager.pushPendingOperations(userId)
         .then(() => hydrateFromLocalDb())
         .then(() => render())
         .catch(() => {});
     }
+
+    return {
+      ok: true,
+      added,
+      updated: merged,
+      skipped,
+      categoryName: catName || (createdCategories.length > 0 ? `${formatFaNumber(createdCategories.length)} دسته جدید` : 'بدون دسته‌بندی'),
+      difficulty: difficulty || 'MEDIUM',
+      createdCategories,
+    };
   },
 
   exportFullJsonBackup: async () => {
@@ -2423,12 +2935,19 @@ const actions = {
 
   deletePersonalWord: async (concept) => {
     if (!concept?.id || !state.user?.id) return;
-    if (!window.confirm('این واژه شخصی حذف شود؟')) return;
+    if (!window.confirm('این واژه شخصی به سطل زباله منتقل شود؟')) return;
     const userId = state.user.id;
     try {
       const existing = await db.getUserRecord('personalConcepts', userId, concept.id);
       const baseVer = existing?.version ?? concept.version ?? null;
-      await db.deleteUserRecord('personalConcepts', userId, concept.id);
+      const nowTs = Date.now();
+      const trashed = {
+        ...(existing || concept),
+        active: false,
+        status: 'archived',
+        clientUpdatedAt: nowTs,
+      };
+      await db.putUserRecord('personalConcepts', userId, concept.id, trashed);
       await db.enqueueSyncOp(userId, {
         operationId: uuidV4(),
         entityType: 'personal_concept',
@@ -2439,7 +2958,7 @@ const actions = {
       });
       await hydrateFromLocalDb();
       closeModal();
-      showToast('واژه شخصی حذف شد.', 'success');
+      showToast('واژه به سطل زباله منتقل شد (از فیلتر سطل زباله قابل بازیابی است).', 'success');
       render();
 
       syncManager.pushPendingOperations(userId)
@@ -2447,7 +2966,48 @@ const actions = {
         .then(() => render())
         .catch(() => {});
     } catch (e) {
-      showToast(e instanceof ApiError ? e.message : 'خطا در حذف واژه', 'error');
+      showToast(e instanceof ApiError ? e.message : 'خطا در انتقال واژه به سطل زباله', 'error');
+    }
+  },
+
+  reactivatePersonalWord: async (concept) => {
+    if (!concept?.id || !state.user?.id) return;
+    const userId = state.user.id;
+    try {
+      const existing = await db.getUserRecord('personalConcepts', userId, concept.id);
+      const baseRec = existing || concept;
+      const baseVer = existing?.version ?? concept.version ?? null;
+      const restored = {
+        ...baseRec,
+        active: true,
+        status: 'active',
+        clientUpdatedAt: Date.now(),
+      };
+      await db.putUserRecord('personalConcepts', userId, concept.id, restored);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_concept',
+        entityId: concept.id,
+        operation: 'upsert',
+        baseVersion: baseVer,
+        payload: restored,
+      });
+      await hydrateFromLocalDb();
+      if (state.openDetailConceptId === concept.id && modalRoot.classList.contains('open')) {
+        const refreshedConcept = state.allConcepts.find((c) => c.id === concept.id);
+        if (refreshedConcept) {
+          openModal(buildWordDetailModal({ state, actions }, refreshedConcept));
+        }
+      }
+      showToast('واژه شخصی با موفقیت بازیابی شد.', 'success');
+      render();
+
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در بازیابی واژه', 'error');
     }
   },
 
@@ -2625,56 +3185,168 @@ const actions = {
   },
 
   openNewCategoryModal: () => {
-    const form = el('form', {
-      className: 'modal-card stack',
-      onSubmit: async (e) => {
-        e.preventDefault();
-        const name = String(new FormData(e.target).get('name') || '').trim();
-        if (!name || !state.user?.id) return;
-        const userId = state.user.id;
-        try {
-          const catId = uuidV4();
-          const rec = {
-            id: catId,
-            name,
-            sortOrder: 100,
-            isDefault: false,
-            scope: 'personal',
-            version: 1,
-          };
-          await db.putUserRecord('personalCategories', userId, catId, rec);
-          await db.enqueueSyncOp(userId, {
-            operationId: uuidV4(),
-            entityType: 'personal_category',
-            entityId: catId,
-            operation: 'upsert',
-            baseVersion: 0,
-            payload: rec,
-          });
-          await hydrateFromLocalDb();
-          closeModal();
-          showToast('دسته‌بندی شخصی ایجاد شد.', 'success');
-          render();
-          syncManager.pushPendingOperations(userId)
-            .then(() => hydrateFromLocalDb())
-            .then(() => render())
-            .catch(() => {});
-        } catch (err) {
-          showToast(err instanceof ApiError ? err.message : 'خطا در ایجاد دسته‌بندی', 'error');
-        }
-      },
-    },
-      el('div', { className: 'row-between' },
-        el('h3', { style: { margin: 0 } }, 'ایجاد دسته‌بندی شخصی'),
-        el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: closeModal }, 'بستن')
-      ),
-      el('div', { className: 'field' },
-        el('label', { for: 'cat-name' }, 'نام دسته‌بندی'),
-        el('input', { id: 'cat-name', name: 'name', className: 'input', required: true, placeholder: 'مثلاً اصطلاحات سفر' })
-      ),
-      el('button', { type: 'submit', className: 'btn btn-primary' }, 'ایجاد دسته‌بندی')
+    actions.openCategoryManagerModal();
+  },
+
+  createPersonalCategoryInline: async (rawName, { silentToast = false } = {}) => {
+    const cleanName = String(rawName || '').trim();
+    if (!cleanName || !state.user?.id) return null;
+    const userId = state.user.id;
+
+    const existingPersonal = state.categories.find(
+      (c) => c.scope === 'personal' && String(c.name || '').trim().toLowerCase() === cleanName.toLowerCase()
     );
-    openModal(form);
+    if (existingPersonal) {
+      if (!silentToast) showToast('این دسته‌بندی از قبل وجود دارد و انتخاب شد.', 'info');
+      return existingPersonal;
+    }
+
+    try {
+      const catId = uuidV4();
+      const rec = {
+        id: catId,
+        name: cleanName,
+        sortOrder: 100,
+        isDefault: false,
+        scope: 'personal',
+        version: 1,
+        clientUpdatedAt: Date.now(),
+      };
+      await db.putUserRecord('personalCategories', userId, catId, rec);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_category',
+        entityId: catId,
+        operation: 'upsert',
+        baseVersion: 0,
+        payload: rec,
+      });
+      await hydrateFromLocalDb();
+      if (!silentToast) showToast('دسته‌بندی شخصی ایجاد شد.', 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+      return rec;
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'خطا در ایجاد دسته‌بندی', 'error');
+      return null;
+    }
+  },
+
+  renamePersonalCategory: async (catId, rawNewName) => {
+    const cleanName = String(rawNewName || '').trim();
+    if (!catId || !cleanName || !state.user?.id) return false;
+    const userId = state.user.id;
+
+    const duplicate = state.categories.find(
+      (c) => c.scope === 'personal' && c.id !== catId && String(c.name || '').trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (duplicate) {
+      showToast('دسته‌بندی دیگری با همین نام وجود دارد.', 'error');
+      return false;
+    }
+
+    try {
+      const existing = await db.getUserRecord('personalCategories', userId, catId);
+      if (!existing) {
+        showToast('دسته‌بندی مورد نظر یافت نشد.', 'error');
+        return false;
+      }
+      const nowTs = Date.now();
+      const updated = {
+        ...existing,
+        name: cleanName,
+        clientUpdatedAt: nowTs,
+      };
+      await db.putUserRecord('personalCategories', userId, catId, updated);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_category',
+        entityId: catId,
+        operation: 'upsert',
+        baseVersion: existing.version ?? 1,
+        payload: updated,
+      });
+
+      // Refresh denormalized category names on personal concepts locally
+      const catNameMap = new Map(state.categories.map((c) => [c.id, c.id === catId ? cleanName : c.name]));
+      const personalRows = await db.getUserRecords('personalConcepts', userId);
+      for (const pc of personalRows) {
+        const ids = Array.isArray(pc.categoryIds) ? pc.categoryIds : (pc.categoryId ? [pc.categoryId] : []);
+        if (pc.categoryId === catId || ids.includes(catId)) {
+          const names = ids.map((id) => catNameMap.get(id)).filter(Boolean);
+          await db.putUserRecord('personalConcepts', userId, pc.id, {
+            ...pc,
+            categoryName: names[0] || null,
+            categoryNames: names,
+          });
+        }
+      }
+
+      await hydrateFromLocalDb();
+      showToast('نام دسته‌بندی با موفقیت تغییر یافت.', 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+      return true;
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'خطا در تغییر نام دسته‌بندی', 'error');
+      return false;
+    }
+  },
+
+  deletePersonalCategory: async (catId) => {
+    if (!catId || !state.user?.id) return false;
+    const userId = state.user.id;
+    try {
+      const existing = await db.getUserRecord('personalCategories', userId, catId);
+      await db.deleteUserRecord('personalCategories', userId, catId);
+      await db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'personal_category',
+        entityId: catId,
+        operation: 'delete',
+        baseVersion: existing?.version ?? null,
+        payload: { id: catId, deleted: true },
+      });
+
+      // Unlink deleted category from local personal concepts (server handles DB unlinking on delete op)
+      const catNameMap = new Map(state.categories.filter((c) => c.id !== catId).map((c) => [c.id, c.name]));
+      const personalRows = await db.getUserRecords('personalConcepts', userId);
+      for (const pc of personalRows) {
+        const ids = Array.isArray(pc.categoryIds) ? pc.categoryIds : (pc.categoryId ? [pc.categoryId] : []);
+        if (pc.categoryId === catId || ids.includes(catId)) {
+          const nextIds = ids.filter((id) => id !== catId);
+          const nextNames = nextIds.map((id) => catNameMap.get(id)).filter(Boolean);
+          await db.putUserRecord('personalConcepts', userId, pc.id, {
+            ...pc,
+            categoryId: nextIds[0] || null,
+            categoryIds: nextIds,
+            categoryName: nextNames[0] || null,
+            categoryNames: nextNames,
+          });
+        }
+      }
+
+      if (state.libraryFilter.categoryId === catId) state.libraryFilter.categoryId = 'ALL';
+      if (state.reviewSetup.categoryId === catId) state.reviewSetup.categoryId = 'ALL';
+
+      await hydrateFromLocalDb();
+      showToast('دسته‌بندی شخصی حذف شد.', 'success');
+      render();
+      syncManager.pushPendingOperations(userId)
+        .then(() => hydrateFromLocalDb())
+        .then(() => render())
+        .catch(() => {});
+      return true;
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'خطا در حذف دسته‌بندی', 'error');
+      return false;
+    }
   },
 
   saveSettings: async (newSettings) => {

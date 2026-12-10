@@ -13,6 +13,22 @@
  *   Spanish inverted punctuation normalization, and automatic WORD / PHRASE / SENTENCE classification.
  */
 
+import {
+  analyzeSpanishHeadword,
+  formatMasculineFeminineSlashHeadword,
+  formatPluralFormNote,
+  isSpanishMasculineFemininePair,
+  isSpanishPhrasePluralOf,
+  mergeNotesWithPluralSupport,
+  normalizeForSearch,
+  selectPreferredSpanishHeadwordFromStrings,
+  spanishGenderPartnerCandidateKeys,
+  spanishSingularCandidateKeys,
+} from './spanishMorphology.js';
+import { ReviewAction, validateVocabularyRecord } from './fieldValidation.js';
+
+export { normalizeForSearch };
+
 const REGEX_WHITESPACE = /\s+/g;
 const REGEX_MULTI_ZWNJ = /\u200C+/g;
 const REGEX_SEPARATOR = /^[-—_=*•]{3,}$/;
@@ -797,23 +813,173 @@ export function classifyEntry(source) {
   return 'PHRASE';
 }
 
+export function formatEnrichedParsedNote(entry) {
+  const parts = [];
+  if (entry?.note && String(entry.note).trim()) parts.push(String(entry.note).trim());
+  if (entry?.grammarNotes && String(entry.grammarNotes).trim()) {
+    parts.push(`نکته گرامری: ${String(entry.grammarNotes).trim()}`);
+  }
+  if (Array.isArray(entry?.variants) && entry.variants.length > 0) {
+    const vTexts = entry.variants.map((v) => v.sourceText).filter(Boolean).join(' / ');
+    if (vTexts && !(entry?.note || '').includes(vTexts)) {
+      parts.push(`حالت دیگر: ${vTexts}`);
+    }
+  }
+  return parts.length > 0 ? parts.join('\n') : null;
+}
+
+/**
+ * Auto-merges singular+plural and masculine/feminine pairs within a single batch (Android VocabularyParser.kt parity).
+ */
+export function mergeSingularPluralParsedEntries(entries) {
+  if (!Array.isArray(entries) || entries.length <= 1) return entries || [];
+  const analyses = entries.map((e) => analyzeSpanishHeadword(e.sourceText));
+  const byAccentKey = new Map();
+  analyses.forEach((analysis, idx) => {
+    if (analysis.accentInsensitiveKey) {
+      if (!byAccentKey.has(analysis.accentInsensitiveKey)) byAccentKey.set(analysis.accentInsensitiveKey, []);
+      byAccentKey.get(analysis.accentInsensitiveKey).push(idx);
+    }
+  });
+
+  const pluralToSingularIdx = new Map();
+  for (let i = 0; i < entries.length; i++) {
+    const pluralEntry = entries[i];
+    if (pluralEntry.confidence < 0.90 || pluralEntry.possibleCorrection != null || !pluralEntry.translations?.length) {
+      continue;
+    }
+    const pluralAnalysis = analyses[i];
+    const singKeys = spanishSingularCandidateKeys(pluralAnalysis);
+    if (singKeys.length === 0) continue;
+
+    let matchedSingIdx = null;
+    for (const key of singKeys) {
+      for (const sIdx of (byAccentKey.get(key) || [])) {
+        if (
+          sIdx !== i
+          && entries[sIdx].confidence >= 0.90
+          && entries[sIdx].possibleCorrection == null
+          && isSpanishPhrasePluralOf(pluralAnalysis, analyses[sIdx], pluralEntry.translations)
+        ) {
+          matchedSingIdx = sIdx;
+          break;
+        }
+      }
+      if (matchedSingIdx !== null) break;
+    }
+    if (matchedSingIdx !== null) {
+      pluralToSingularIdx.set(i, matchedSingIdx);
+    }
+  }
+
+  let afterSingularPlural;
+  if (pluralToSingularIdx.size === 0) {
+    afterSingularPlural = entries;
+  } else {
+    const singularToPlurals = new Map();
+    for (const [pIdx, sIdx] of pluralToSingularIdx.entries()) {
+      if (!singularToPlurals.has(sIdx)) singularToPlurals.set(sIdx, []);
+      singularToPlurals.get(sIdx).push(pIdx);
+    }
+    afterSingularPlural = [];
+    for (let i = 0; i < entries.length; i++) {
+      if (pluralToSingularIdx.has(i)) continue;
+      const entry = entries[i];
+      const attachedPlurals = singularToPlurals.get(i);
+      if (!attachedPlurals || attachedPlurals.length === 0) {
+        afterSingularPlural.push(entry);
+      } else {
+        const allForms = [entry.sourceText, ...attachedPlurals.map((pIdx) => entries[pIdx].sourceText)];
+        const preferredHeadword = selectPreferredSpanishHeadwordFromStrings(allForms) || entry.sourceText;
+        let combinedNote = entry.note || null;
+        for (const pIdx of attachedPlurals) {
+          const pEntry = entries[pIdx];
+          const pluralLine = formatPluralFormNote(pEntry.sourceText, pEntry.translations);
+          combinedNote = mergeNotesWithPluralSupport(combinedNote, pluralLine);
+          if (pEntry.note) {
+            combinedNote = mergeNotesWithPluralSupport(combinedNote, pEntry.note);
+          }
+        }
+        const finalTranslations = entry.translations.length > 0
+          ? entry.translations
+          : Array.from(new Set(attachedPlurals.flatMap((pIdx) => entries[pIdx].translations)));
+        afterSingularPlural.push({
+          ...entry,
+          sourceText: preferredHeadword,
+          translations: finalTranslations,
+          note: combinedNote,
+        });
+      }
+    }
+  }
+
+  if (afterSingularPlural.length <= 1) return afterSingularPlural;
+  const genderAnalyses = afterSingularPlural.map((e) => analyzeSpanishHeadword(e.sourceText));
+  const genderByAccentKey = new Map();
+  genderAnalyses.forEach((analysis, idx) => {
+    if (analysis.accentInsensitiveKey) {
+      if (!genderByAccentKey.has(analysis.accentInsensitiveKey)) genderByAccentKey.set(analysis.accentInsensitiveKey, []);
+      genderByAccentKey.get(analysis.accentInsensitiveKey).push(idx);
+    }
+  });
+
+  const consumedGenderIndices = new Set();
+  const finalMerged = [];
+  for (let i = 0; i < afterSingularPlural.length; i++) {
+    if (consumedGenderIndices.has(i)) continue;
+    const entry = afterSingularPlural[i];
+    if (entry.confidence < 0.90 || entry.possibleCorrection != null || !entry.translations?.length) {
+      finalMerged.push(entry);
+      continue;
+    }
+    const analysis = genderAnalyses[i];
+    const partnerKeys = spanishGenderPartnerCandidateKeys(analysis);
+    let partnerIdx = null;
+    for (const key of partnerKeys) {
+      for (const pIdx of (genderByAccentKey.get(key) || [])) {
+        if (
+          pIdx > i
+          && !consumedGenderIndices.has(pIdx)
+          && afterSingularPlural[pIdx].confidence >= 0.90
+          && afterSingularPlural[pIdx].possibleCorrection == null
+          && isSpanishMasculineFemininePair(
+            analysis,
+            genderAnalyses[pIdx],
+            entry.translations,
+            afterSingularPlural[pIdx].translations
+          )
+        ) {
+          partnerIdx = pIdx;
+          break;
+        }
+      }
+      if (partnerIdx !== null) break;
+    }
+
+    if (partnerIdx === null) {
+      finalMerged.push(entry);
+    } else {
+      consumedGenderIndices.add(partnerIdx);
+      const partnerEntry = afterSingularPlural[partnerIdx];
+      const slashHeadword = formatMasculineFeminineSlashHeadword(entry.sourceText, partnerEntry.sourceText);
+      const combinedTrans = deduplicatePersianTranslations([...entry.translations, ...partnerEntry.translations]);
+      const finalTrans = combinedTrans.length > 0
+        ? combinedTrans
+        : Array.from(new Set([...entry.translations, ...partnerEntry.translations]));
+      const combinedNote = mergeNotesWithPluralSupport(entry.note, partnerEntry.note);
+      finalMerged.push({
+        ...entry,
+        sourceText: slashHeadword,
+        translations: finalTrans,
+        note: combinedNote,
+      });
+    }
+  }
+  return finalMerged;
+}
+
 /**
  * Parses raw multi-line or inline vocabulary text using Android VocabularyParser.kt rules.
- *
- * @param {string} rawText
- * @returns {{
- *   entries: Array<{
- *     sourceText: string,
- *     translations: string[],
- *     note: string|null,
- *     entryType: 'WORD'|'PHRASE'|'SENTENCE',
- *     confidence: number,
- *     lineNumber: number,
- *     breakdowns: Array<{ sourcePart: string, translationPart: string }>,
- *     variants: Array<{ sourceText: string }>
- *   }>,
- *   warnings: Array<{ type: string, lineNumber: number, rawText: string, message: string }>
- * }}
  */
 export function parseVocabularyText(rawText) {
   if (!rawText || !String(rawText).trim()) {
@@ -833,8 +999,12 @@ export function parseVocabularyText(rawText) {
   let currentSource = null;
   let currentTranslations = [];
   let currentNotes = [];
+  let currentGrammarNotes = [];
   let currentBreakdowns = [];
   let currentVariants = [];
+  let currentRelations = [];
+  let currentRawLines = [];
+  let currentEvidence = [];
   let currentLineNumber = 1;
   let currentConfidence = 1.0;
 
@@ -847,7 +1017,8 @@ export function parseVocabularyText(rawText) {
         ? deduplicatePersianTranslations(currentTranslations.flatMap((t) => splitTranslations(t)))
         : [];
 
-      if (flatTrans.length === 0) {
+      const isOrphanEmptyTrans = flatTrans.length === 0;
+      if (isOrphanEmptyTrans) {
         warnings.push({
           type: 'ORPHAN_SOURCE',
           lineNumber: currentLineNumber,
@@ -857,45 +1028,99 @@ export function parseVocabularyText(rawText) {
         currentConfidence = Math.min(currentConfidence, 0.4);
       }
 
-      const finalSource = normalizeSpanishPunctuation(src);
+      const baseNoteParts = [...currentNotes];
+      if (currentBreakdowns.length > 0) {
+        baseNoteParts.push(...currentBreakdowns.map((b) => `${b.sourcePart}: ${b.translationPart}`));
+      }
+      if (currentVariants.length > 0) {
+        baseNoteParts.push(`حالت دیگر: ${currentVariants.map((v) => v.sourceText).join(' / ')}`);
+      }
+      const noteCombined = baseNoteParts.length > 0 ? baseNoteParts.join('\n') : null;
+
+      // Conservative triage via FieldValidationEngine (Android parity)
+      const validation = validateVocabularyRecord(src, flatTrans, noteCombined);
+      let rawFinalSource = src;
+      let rawFinalTranslations = flatTrans;
+      let finalNote = noteCombined;
+      let finalConfidence = Math.max(0, Math.min(1, currentConfidence));
+      let possibleCorrection = null;
+
+      if (validation.action === ReviewAction.KEEP) {
+        rawFinalSource = src;
+        rawFinalTranslations = flatTrans;
+        finalNote = noteCombined;
+      } else if (
+        validation.action === ReviewAction.MOVE_TO_NOTE
+        || validation.action === ReviewAction.SUGGEST_CORRECTION
+      ) {
+        if (validation.confidence >= 0.98) {
+          rawFinalSource = validation.suggestedWord || src;
+          rawFinalTranslations = validation.suggestedTranslation
+            ? splitTranslations(validation.suggestedTranslation)
+            : flatTrans;
+          finalNote = validation.suggestedNote || noteCombined;
+          finalConfidence = validation.confidence;
+          currentEvidence.push(validation.reason);
+        } else {
+          finalConfidence = validation.confidence;
+          possibleCorrection = validation.suggestedWord || src;
+          warnings.push({
+            type: 'MIXED_SCRIPT_CONFUSION',
+            lineNumber: currentLineNumber,
+            rawText: src,
+            message: validation.reason,
+          });
+        }
+      } else if (validation.action === ReviewAction.MANUAL_REVIEW) {
+        finalNote = validation.suggestedNote || noteCombined;
+        finalConfidence = validation.confidence;
+        possibleCorrection = validation.suggestedWord || src;
+        if (!isOrphanEmptyTrans) {
+          warnings.push({
+            type: 'MIXED_SCRIPT_CONFUSION',
+            lineNumber: currentLineNumber,
+            rawText: src,
+            message: `${validation.reason} (نیازمند بازبینی دستی قبل از ذخیره)`,
+          });
+        }
+      }
+
+      const finalSource = normalizeSpanishPunctuation(rawFinalSource);
       const finalTranslations = Array.from(
         new Set(
-          flatTrans
+          rawFinalTranslations
             .map((t) => normalizePersianTranslation(t, finalSource))
             .filter(Boolean)
         )
       );
 
-      const noteParts = [...currentNotes];
-      if (currentBreakdowns.length > 0) {
-        noteParts.push(
-          ...currentBreakdowns.map((b) => `${b.sourcePart}: ${b.translationPart}`)
-        );
-      }
-      if (currentVariants.length > 0) {
-        noteParts.push(
-          `حالت دیگر: ${currentVariants.map((v) => v.sourceText).join(' / ')}`
-        );
-      }
-      const finalNote = noteParts.length > 0 ? noteParts.join('\n') : null;
-
       entries.push({
         sourceText: finalSource,
         translations: finalTranslations,
         note: finalNote,
+        grammarNotes: currentGrammarNotes.length > 0 ? currentGrammarNotes.join('\n') : null,
+        categoryNames: [],
         entryType: classifyEntry(finalSource),
-        confidence: Math.max(0, Math.min(1, currentConfidence)),
+        confidence: Math.max(0, Math.min(1, finalConfidence)),
         lineNumber: currentLineNumber,
+        rawLines: [...currentRawLines],
+        evidence: Array.from(new Set(currentEvidence)),
         breakdowns: [...currentBreakdowns],
         variants: [...currentVariants],
+        relations: [...currentRelations],
+        possibleCorrection,
       });
     }
 
     currentSource = null;
     currentTranslations = [];
     currentNotes = [];
+    currentGrammarNotes = [];
     currentBreakdowns = [];
     currentVariants = [];
+    currentRelations = [];
+    currentRawLines = [];
+    currentEvidence = [];
     currentConfidence = 1.0;
   };
 
@@ -914,6 +1139,7 @@ export function parseVocabularyText(rawText) {
         flushEntry();
         break;
       case 'BREAKDOWN': {
+        currentRawLines.push(trimmed);
         const content = stripMarker(trimmed);
         const pair = splitPairDetailed(content);
         if (pair) {
@@ -923,20 +1149,28 @@ export function parseVocabularyText(rawText) {
         }
         break;
       }
+      case 'GRAMMAR_NOTE': {
+        currentRawLines.push(trimmed);
+        const content = stripMarker(trimmed);
+        if (content) currentNotes.push(content);
+        break;
+      }
       case 'NOTE':
-      case 'GRAMMAR_NOTE':
       case 'RELATION':
       case 'DERIVATIVE': {
+        currentRawLines.push(trimmed);
         const content = stripMarker(trimmed);
         if (content) currentNotes.push(content);
         break;
       }
       case 'VARIANT': {
+        currentRawLines.push(trimmed);
         const content = stripMarker(trimmed);
         if (content) currentVariants.push({ sourceText: content });
         break;
       }
       case 'ENTRY_HEADER': {
+        currentRawLines.push(trimmed);
         const stripped = stripNumbering(trimmed);
         const detailedPair = splitPairDetailed(stripped);
         if (detailedPair) {
@@ -960,12 +1194,15 @@ export function parseVocabularyText(rawText) {
             flushEntry();
             currentLineNumber = lineNum;
             currentSource = detailedPair.first;
+            currentRawLines.push(trimmed);
             const extracted = extractParentheticalNote(detailedPair.second);
             currentTranslations.push(extracted.text);
             if (extracted.note) currentNotes.push(extracted.note);
             currentConfidence = detailedPair.baseConfidence;
+            currentEvidence.push(`${detailedPair.delimiterType}Delimiter`);
             if (isNumbered(trimmed)) {
               currentConfidence = Math.min(1.0, currentConfidence + 0.05);
+              currentEvidence.push('numbered');
             }
           }
         } else if (currentSource === null) {
@@ -986,11 +1223,13 @@ export function parseVocabularyText(rawText) {
           flushEntry();
           currentLineNumber = lineNum;
           currentSource = stripped;
+          currentRawLines.push(trimmed);
           currentConfidence = isNumbered(trimmed) ? 0.9 : 0.85;
         }
         break;
       }
       case 'TRANSLATION': {
+        currentRawLines.push(trimmed);
         const extracted = extractParentheticalNote(trimmed);
         if (currentSource !== null) {
           currentTranslations.push(extracted.text);
@@ -1005,6 +1244,7 @@ export function parseVocabularyText(rawText) {
       case 'UNKNOWN':
       default: {
         if (currentSource !== null) {
+          currentRawLines.push(trimmed);
           currentNotes.push(trimmed);
         } else {
           warnings.push({
@@ -1030,5 +1270,6 @@ export function parseVocabularyText(rawText) {
     });
   }
 
-  return { entries, warnings };
+  const mergedEntries = mergeSingularPluralParsedEntries(entries);
+  return { entries: mergedEntries, warnings };
 }

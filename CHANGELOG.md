@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (2026-12-10)
+
+- **Web Library, Batch Import & Smart Audit Android Parity:**
+  - **Library (`کتابخانه`):** Added diacritic/ZWNJ-insensitive search (`normalizeForSearch`), updated-timestamp descending sort, `INACTIVE` Soft-Delete Trash («سطل زباله») with one-click Restore («بازیابی واژه ♻️») and full two-way sync tombstone preservation, `REVERSE` card display orientation + 1-line note preview, desktop `entryType` filter selector, and a full **Personal Category Manager** modal (create, rename, delete with automatic local/cloud unlinking).
+  - **Batch Import (`ورود گروهی`):** Ported `FieldValidationEngine` and `FileReaders` (`.txt`, `.csv`, `.tsv`, `.json`, `.xlsx` via browser `DecompressionStream` ZIP parser with Android full-backup rejection). Added a three-stage **Input → Manual Review → Result Summary** workflow (including confidence scores, inline editing, «انتقال متن دوم به یادداشت», inline `+ دسته جدید` creator, auto-creation of file categories, 4-tier plural/gender/accent duplicate matching, `REPLACE` policy, and live progress bars).
+  - **Smart Audit & Merge (`پالایش و ادغام`):** Added `FieldValidation` record triage into the manual review queue, content-signature dismissal (`audit_dismissed_signatures`), cross-bank `PERSONAL` ↔ `GLOBAL` overlap banners, full `DifficultyState`, `FocusConcept`, and `PersonalRelations` preservation/repointing on merge, and soft-delete Trash retention for merged duplicates.
+  - **Documentation & Guide:** Updated the Web in-app Help & Guide card (`web/js/ui/views.js`) with step-by-step instructions covering Smart Search, Trash recovery, Category Manager, File/Manual Review Batch Import, and Smart Audit.
+
 ## 2.5.5 (2026-12-10)
 
 - **Zero-Touch Android OTA & Automatic CI Versioning:**

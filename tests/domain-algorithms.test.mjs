@@ -1,10 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import { buildReviewSession } from '../web/js/core/reviewEngine.js';
 import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
 import { LEARNING_GROUPS } from '../web/js/domain/learningGroupCatalog.js';
 import { orderRelatedReview } from '../web/js/domain/relatedReview.js';
+import {
+  normalizeForSearch,
+} from '../web/js/domain/spanishMorphology.js';
+import {
+  ReviewAction,
+  extractSecondTextToNote,
+  isStrictGrammarPosTag,
+  validateVocabularyRecord,
+} from '../web/js/domain/fieldValidation.js';
+import {
+  readCsvVocabulary,
+  readJsonVocabulary,
+  readVocabularyFile,
+  readXlsxVocabulary,
+} from '../web/js/domain/fileReaders.js';
 
 import {
   addDays,
@@ -1758,3 +1774,335 @@ test('the published web catalog and Android bundle are in sync', () => {
   }
   execFileSync(process.execPath, ['scripts/generate_learning_groups.mjs', '--check']);
 });
+
+// =============================================================================
+// 17. FieldValidationEngine (Android FieldValidationEngine.kt parity)
+// =============================================================================
+test('FieldValidationEngine: strict POS tag vs lexical parens, swapped script, multiline, quotes, and extractSecondTextToNote', () => {
+  // Clean record -> KEEP
+  const cleanRes = validateVocabularyRecord('El libro', ['کتاب'], null);
+  assert.equal(cleanRes.action, ReviewAction.KEEP);
+  assert.equal(cleanRes.confidence, 1.0);
+
+  // Strict POS tag inside parens -> MOVE_TO_NOTE
+  assert.equal(isStrictGrammarPosTag('sust.'), true);
+  assert.equal(isStrictGrammarPosTag('Las chanclas'), false);
+  const posRes = validateVocabularyRecord('caminar (v.)', ['راه رفتن'], null);
+  assert.equal(posRes.action, ReviewAction.MOVE_TO_NOTE);
+  assert.equal(posRes.suggestedWord, 'caminar');
+  assert.match(posRes.suggestedNote || '', /v\./);
+
+  // Lexical plural/alternative in parens like "El chancla (Las chanclas)" stays KEEP
+  const lexRes = validateVocabularyRecord('El chancla (Las chanclas)', ['دمپایی'], null);
+  assert.equal(lexRes.action, ReviewAction.KEEP);
+
+  // Surrounding quotes / numbering -> SUGGEST_CORRECTION
+  const numRes = validateVocabularyRecord('12. "la mesa"', ['میز'], null);
+  assert.equal(numRes.action, ReviewAction.SUGGEST_CORRECTION);
+  assert.equal(numRes.suggestedWord, 'la mesa');
+
+  // Multiline separate concepts -> MANUAL_REVIEW (confidence <= 0.70)
+  const multiRes = validateVocabularyRecord('el perro\nel gato', ['سگ'], null);
+  assert.equal(multiRes.action, ReviewAction.MANUAL_REVIEW);
+  assert.ok(multiRes.confidence <= 0.70);
+
+  // Swapped script (Persian in word field + Latin in translation) -> MANUAL_REVIEW
+  const swapRes = validateVocabularyRecord('کتاب', ['el libro'], null);
+  assert.equal(swapRes.action, ReviewAction.MANUAL_REVIEW);
+  assert.equal(swapRes.suggestedWord, 'el libro');
+
+  // extractSecondTextToNote helper splits paren / newline / Persian suffix cleanly into note
+  const extracted = extractSecondTextToNote({
+    word: 'el coche (auto)',
+    translation: 'ماشین',
+    note: '',
+    originalWord: 'el coche (auto)',
+  });
+  assert.equal(extracted.newWord, 'el coche');
+  assert.equal(extracted.newTranslation, 'ماشین');
+  assert.equal(extracted.newNote, 'auto');
+});
+
+// =============================================================================
+// 18. normalizeForSearch & Smart Library Search Parity
+// =============================================================================
+test('normalizeForSearch handles Spanish diacritics and Persian ZWNJ/Yeh/Kaf/Alef variants', () => {
+  assert.equal(normalizeForSearch('¡Adiós!'), '¡adios!');
+  assert.equal(normalizeForSearch('Árbol'), normalizeForSearch('arbol'));
+  assert.equal(normalizeForSearch('آبی و می‌روم'), normalizeForSearch('ابي و ميروم'));
+});
+
+// =============================================================================
+// 19. FileReaders (.csv, .tsv, .json, .xlsx) Parity
+// =============================================================================
+function buildTestZipBuffer(entries) {
+  const crcTable = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[i] = c >>> 0;
+  }
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const { name, content } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const rawBuf = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+    const compBuf = zlib.deflateRawSync(rawBuf);
+    const crc = crc32(rawBuf);
+
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(compBuf.length, 18);
+    local.writeUInt32LE(rawBuf.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    nameBuf.copy(local, 30);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compBuf.length, 20);
+    central.writeUInt32LE(rawBuf.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+
+    localParts.push(local, compBuf);
+    centralParts.push(central);
+    offset += local.length + compBuf.length;
+  }
+
+  const centralBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralBuf, eocd]);
+}
+
+test('FileReaders readCsvVocabulary, readJsonVocabulary, and readXlsxVocabulary handle headers, quotes, categories, backup rejection, and ZIP/XLSX', async () => {
+  // CSV with UTF-8 BOM, headers, quoted newline note, category column, and divider/summary row
+  const csvSample =
+    '\uFEFFword,translation,note,category\n'
+    + '"la casa","خانه، منزل","مثال:\nEs grande","مکان‌ها"\n'
+    + 'el perro,سگ,,حیوانات\n'
+    + '=== خروجی جامع ===\n';
+  const csvRes = readCsvVocabulary(csvSample);
+  assert.equal(csvRes.entries.length, 2);
+  assert.equal(csvRes.entries[0].sourceText, 'la casa');
+  assert.deepEqual(csvRes.entries[0].translations, ['خانه', 'منزل']);
+  assert.match(csvRes.entries[0].note || '', /Es grande/);
+  assert.deepEqual(csvRes.entries[0].categoryNames, ['مکان‌ها']);
+  assert.equal(csvRes.entries[1].sourceText, 'el perro');
+
+  // Semicolon CSV & TSV
+  const semiRes = readCsvVocabulary('واژه;ترجمه;یادداشت;دسته‌بندی\nel gato;گربه;;حیوانات\n');
+  assert.equal(semiRes.entries.length, 1);
+  assert.equal(semiRes.entries[0].sourceText, 'el gato');
+  assert.deepEqual(semiRes.entries[0].categoryNames, ['حیوانات']);
+
+  const tsvRes = readCsvVocabulary('اسپانیایی\tفارسی\nagua\tآب\n');
+  assert.equal(tsvRes.entries.length, 1);
+  assert.equal(tsvRes.entries[0].sourceText, 'agua');
+  assert.deepEqual(tsvRes.entries[0].translations, ['آب']);
+
+  // JSON wrapper + Android full backup warning detection
+  const jsonRes = readJsonVocabulary(JSON.stringify({
+    entries: [
+      { word: 'tiempo', translations: ['زمان', 'هوا'], categoryNames: ['طبیعت'], entryType: 'WORD' },
+    ],
+  }));
+  assert.equal(jsonRes.entries.length, 1);
+  assert.deepEqual(jsonRes.entries[0].categoryNames, ['طبیعت']);
+
+  const backupRes = readJsonVocabulary(JSON.stringify({
+    backupType: 'YADIN_FULL_BACKUP',
+    schemaVersion: 11,
+    personalConcepts: [],
+  }));
+  assert.equal(backupRes.entries.length, 0);
+  assert.ok(backupRes.warnings.some((w) => w.type === 'CONFLICT' && /پشتیبان/.test(w.message)));
+
+  // Real in-memory XLSX ZIP package
+  const sharedStringsXml = '<?xml version="1.0" encoding="UTF-8"?>'
+    + '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="6" uniqueCount="6">'
+    + '<si><t>اسپانیایی</t></si>'
+    + '<si><t>فارسی</t></si>'
+    + '<si><t>دسته‌بندی</t></si>'
+    + '<si><t>el libro</t></si>'
+    + '<si><t>کتاب</t></si>'
+    + '<si><t>آموزش</t></si>'
+    + '</sst>';
+  const sheet1Xml = '<?xml version="1.0" encoding="UTF-8"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+    + '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>'
+    + '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2" t="s"><v>4</v></c><c r="C2" t="s"><v>5</v></c></row>'
+    + '</sheetData></worksheet>';
+  const xlsxBuf = buildTestZipBuffer([
+    { name: 'xl/sharedStrings.xml', content: sharedStringsXml },
+    { name: 'xl/worksheets/sheet1.xml', content: sheet1Xml },
+  ]);
+  const xlsxRes = await readVocabularyFile('vocab.xlsx', xlsxBuf.buffer.slice(xlsxBuf.byteOffset, xlsxBuf.byteOffset + xlsxBuf.byteLength));
+  assert.equal(xlsxRes.entries.length, 1);
+  assert.equal(xlsxRes.entries[0].sourceText, 'el libro');
+  assert.deepEqual(xlsxRes.entries[0].translations, ['کتاب']);
+  assert.deepEqual(xlsxRes.entries[0].categoryNames, ['آموزش']);
+  assert.equal(typeof readXlsxVocabulary, 'function');
+});
+
+// =============================================================================
+// 20. VocabularyAudit Parity: FieldValidation Triage, Signatures, Metadata Merge & Global Overlaps
+// =============================================================================
+test('VocabularyAudit handles FieldValidation manual review items, dismissedSignatures, grammarRole merge, and globalOverlaps', () => {
+  const concepts = [
+    {
+      id: 'p-1',
+      scope: 'personal',
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      grammarRole: 'NOUN',
+      isNegative: false,
+      categoryIds: [],
+      contents: [
+        { languageCode: 'es', text: 'El gato', translationIndex: 0 },
+        { languageCode: 'fa', text: 'گربه', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'p-2',
+      scope: 'personal',
+      entryType: 'WORD',
+      defaultDifficulty: 'MEDIUM',
+      grammarRole: null,
+      isNegative: true,
+      categoryIds: [],
+      contents: [
+        { languageCode: 'es', text: 'gato', translationIndex: 0 },
+        { languageCode: 'fa', text: 'گربه خانگی', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'p-fv',
+      scope: 'personal',
+      entryType: 'WORD',
+      defaultDifficulty: 'MEDIUM',
+      categoryIds: [],
+      contents: [
+        { languageCode: 'es', text: 'سلام', translationIndex: 0 },
+        { languageCode: 'fa', text: 'hola', translationIndex: 0 },
+      ],
+    },
+  ];
+  const globalConcepts = [
+    {
+      id: 'g-1',
+      scope: 'global',
+      active: true,
+      contents: [
+        { languageCode: 'es', text: 'El gato', translationIndex: 0 },
+        { languageCode: 'fa', text: 'گربه', translationIndex: 0 },
+      ],
+    },
+  ];
+
+  const report1 = scanVocabularyForAudit(concepts, { globalConceptsForOverlap: globalConcepts });
+  const mergedGroup = report1.mergedGroups.find((g) => g.primary.concept.id === 'p-1' || g.primary.concept.id === 'p-2');
+  assert.ok(mergedGroup, 'Expected El gato and gato to merge');
+  assert.equal(mergedGroup.mergedGrammarRole, 'NOUN');
+  assert.equal(mergedGroup.mergedIsNegative, true);
+  assert.ok(report1.globalOverlaps.length >= 1, 'Expected overlap with global El gato');
+
+  const fvItem = report1.reviewItems.find((r) => r.conceptId === 'p-fv');
+  assert.ok(fvItem, 'Expected swapped script item p-fv in reviewItems');
+  assert.ok(fvItem.signature && fvItem.signature.startsWith('p-fv:'));
+
+  // Dismiss via content signature: hidden when signature matches, reappears if content changes
+  const dismissedPlan = buildAuditExecutionPlan(
+    report1,
+    report1.reviewItems.map((r) => ({ ...r, userDecision: 'KEEP_ORIGINAL_DISMISS' }))
+  );
+  assert.ok(dismissedPlan.dismissedSignatures.includes(fvItem.signature));
+
+  const reportDismissed = scanVocabularyForAudit(concepts, {
+    dismissedSignatures: new Set(dismissedPlan.dismissedSignatures),
+  });
+  assert.equal(
+    reportDismissed.reviewItems.some((r) => r.conceptId === 'p-fv'),
+    false,
+    'Dismissed signature should suppress identical manual review item'
+  );
+});
+
+// =============================================================================
+// 21. Sync Trash Preservation (active: false Tombstone Support)
+// =============================================================================
+test('YadinSyncManager._applyPulledChange preserves personal_concept Trash tombstones (active: false)', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+  const stores = new Map();
+  const getStoreMap = (storeName, userId) => {
+    const k = `${storeName}:${userId}`;
+    if (!stores.has(k)) stores.set(k, new Map());
+    return stores.get(k);
+  };
+  const mockDb = {
+    getUserRecord: async (s, u, k) => getStoreMap(s, u).get(k) || null,
+    putUserRecord: async (s, u, k, d) => { getStoreMap(s, u).set(k, d); },
+    deleteUserRecord: async (s, u, k) => { getStoreMap(s, u).delete(k); },
+  };
+  const mgr = new YadinSyncManager({}, mockDb);
+  const uid = 'u-trash';
+
+  await mockDb.putUserRecord('personalConcepts', uid, 'pc-1', {
+    id: 'pc-1',
+    scope: 'personal',
+    active: true,
+    version: 2,
+    contents: [{ languageCode: 'es', text: 'adiós' }],
+  });
+
+  // Pulled delete change should keep soft-deleted record in IDB with active: false for Trash restore
+  await mgr._applyPulledChange(uid, {
+    entityType: 'personal_concept',
+    entityId: 'pc-1',
+    operation: 'delete',
+    version: 3,
+    payload: null,
+  });
+
+  const trashed = await mockDb.getUserRecord('personalConcepts', uid, 'pc-1');
+  assert.ok(trashed, 'Deleted personal concept must remain in IDB as inactive tombstone');
+  assert.equal(trashed.active, false);
+  assert.equal(trashed.version, 3);
+});
+
