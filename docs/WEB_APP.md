@@ -18,7 +18,7 @@ No Node.js build pipeline or runtime is required on the cPanel server: all brows
 
 ```text
 web/
-├── index.html                  # RTL Persian shell (zero inline scripts)
+├── index.html                  # RTL Persian app shell with a brief loading state
 ├── favicon.svg                 # Vector app icon
 ├── manifest.webmanifest        # Installable PWA manifest
 ├── css/
