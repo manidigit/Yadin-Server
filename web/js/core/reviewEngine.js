@@ -3,6 +3,7 @@
  * Directly uses the ported Android algorithms so behavior is identical across Android and Web.
  */
 
+import { pilotStage } from '../domain/priorityPilot.js';
 import { orderRelatedReview, reviewPriority } from '../domain/relatedReview.js';
 import { calculateStreakDays, isDue, now, todayDayString, uuidV4 } from '../domain/clock.js';
 import {
@@ -571,6 +572,60 @@ export function computeDashboardStats({
 /**
  * Builds a review session queue matching Android's review types and filters.
  */
+const isPracticed = (state) => Boolean(state && (
+  state.lastReviewedDay || (state.stage && state.stage !== 'DAILY')
+  || state.sm2Repetitions > 0 || state.fsrsReps > 0
+));
+
+function oppositeReviewTier(normal) {
+  if (normal?.stage === 'LEARNED') return 1;
+  return normal?.lastReviewedDay ? 2 : 3;
+}
+
+export function reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements = []) {
+  if (onlyFocused || freePracticeFocus || practiceFilter === 'PRACTICED'
+      || !['DAILY', 'RANDOM', 'FSRS', 'SM2'].includes(reviewType)) return null;
+  const unlocked = new Set(achievements.filter((item) => item.unlockedAt != null)
+    .map((item) => item.achievementId));
+  return Math.min(20, unlocked.size + 1);
+}
+
+export function matchesReviewPilot(id, learningMap, direction, unlockedStage) {
+  return unlockedStage === null
+    || isPracticed(learningMap.get(`${id}:${direction}`))
+    || (direction === 'REVERSE' && oppositeReviewTier(learningMap.get(`${id}:NORMAL`)) !== 3)
+    || pilotStage(id, unlockedStage) !== null;
+}
+
+function prioritizeReviewPool(pool, learningMap, direction, unlockedStage, usePilot) {
+  const normalLearned = [];
+  const normalPracticed = [];
+  const practiced = [];
+  const freshByStage = new Map();
+
+  for (const concept of pool) {
+    const oppositeTier = direction === 'REVERSE'
+      ? oppositeReviewTier(learningMap.get(`${concept.id}:NORMAL`)) : 3;
+    if (oppositeTier === 1) {
+      normalLearned.push(concept);
+    } else if (oppositeTier === 2) {
+      normalPracticed.push(concept);
+    } else if (!usePilot || isPracticed(learningMap.get(`${concept.id}:${direction}`))) {
+      practiced.push(concept);
+    } else {
+      const stage = pilotStage(concept.id, unlockedStage);
+      if (stage === null) continue;
+      if (!freshByStage.has(stage)) freshByStage.set(stage, []);
+      freshByStage.get(stage).push(concept);
+    }
+  }
+
+  return [
+    ...normalLearned, ...normalPracticed, ...practiced,
+    ...Array.from(freshByStage.keys()).sort((a, b) => a - b).flatMap((stage) => freshByStage.get(stage)),
+  ];
+}
+
 export function buildReviewSession({
   concepts,
   learningMap,
@@ -592,6 +647,7 @@ export function buildReviewSession({
   limit = 20,
   relatedReview = false,
   relatedScores = null,
+  achievements = [],
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
@@ -702,6 +758,11 @@ export function buildReviewSession({
       return !ls?.nextReviewDay || isDue(ls.nextReviewDay, today);
     });
     shuffleInPlace(pool);
+  }
+
+  const unlockedStage = reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements);
+  if (unlockedStage !== null || direction === 'REVERSE') {
+    pool = prioritizeReviewPool(pool, learningMap, direction, unlockedStage, unlockedStage !== null);
   }
 
   const requestedLimit = Math.max(1, Math.min(100, Number(limit) || 20));

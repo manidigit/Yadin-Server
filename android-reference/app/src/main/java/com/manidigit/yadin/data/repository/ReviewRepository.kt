@@ -15,6 +15,7 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.domain.algorithm.DifficultyCalculator
+import com.manidigit.yadin.domain.algorithm.PriorityPilot
 import com.manidigit.yadin.domain.algorithm.RelatedReview
 import com.manidigit.yadin.domain.model.LearningGroups
 import com.manidigit.yadin.domain.algorithm.FsrsAlgorithm
@@ -121,6 +122,14 @@ class ReviewRepository(
         return expanded.toList()
     }
 
+    private suspend fun pilotStagesFor(filters: ReviewFilters): List<List<String>> {
+        if (filters.onlyFocused || filters.freePracticeFocus ||
+            filters.practiceFilter.name == "PRACTICED" ||
+            filters.reviewType.name !in setOf("DAILY", "RANDOM", "FSRS", "SM2")
+        ) return emptyList()
+        return PriorityPilot.openStages(achievementDao.getAllAchievements().count { it.unlockedAt != null })
+    }
+
     suspend fun countCandidates(filters: ReviewFilters): Int {
         val today = ClockAndDayMath.todayDayString()
         val expandedTypes = expandEntryTypes(filters.entryTypes)
@@ -128,6 +137,7 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
+        val pilotIds = pilotStagesFor(filters).flatten()
         return learningDao.countFilteredCandidates(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -143,7 +153,9 @@ class ReviewRepository(
             freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
             hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
             grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
-            onlyNegatives = if (filters.onlyNegatives) 1 else 0
+            onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+            pilotEnabled = if (pilotIds.isEmpty()) 0 else 1,
+            pilotIds = pilotIds.ifEmpty { listOf("") }
         )
     }
 
@@ -153,6 +165,7 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
+        val pilotIds = pilotStagesFor(filters).flatten()
         val list = learningDao.getFilteredDifficultyBreakdown(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -166,7 +179,9 @@ class ReviewRepository(
             freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
             hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
             grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
-            onlyNegatives = if (filters.onlyNegatives) 1 else 0
+            onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+            pilotEnabled = if (pilotIds.isEmpty()) 0 else 1,
+            pilotIds = pilotIds.ifEmpty { listOf("") }
         )
         val map = list.associate { it.current to it.count }.toMutableMap()
         VocabularyDifficulty.entries.forEach { diff ->
@@ -185,6 +200,7 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
+        val pilotStages = pilotStagesFor(filters)
         val selectedIds = if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
                 filters = filters,
@@ -192,29 +208,32 @@ class ReviewRepository(
                 hasDiffFilter = hasDiffFilter,
                 hasCatFilter = hasCatFilter,
                 hasTypeFilter = hasTypeFilter,
-                expandedTypes = expandedTypes
+                expandedTypes = expandedTypes,
+                pilotStages = pilotStages
             )
         } else {
-            val candidatePoolLimit = (filters.maxCards * 4).coerceIn(filters.maxCards, 400)
-            val rawPoolIds = learningDao.getFilteredCandidateConceptIds(
-                direction = filters.direction,
-                reviewType = filters.reviewType.name,
-                todayDayString = today,
-                hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
-                difficulties = if (hasDiffFilter) filters.difficulties.map { it.name } else listOf(""),
-                hasCategoryFilter = if (hasCatFilter) 1 else 0,
-                categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
-                limit = candidatePoolLimit,
-                hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
-                entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
-                practiceFilter = filters.practiceFilter.name,
-                onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
-                freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
-                hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
-                grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
-                onlyNegatives = if (filters.onlyNegatives) 1 else 0
-            )
-            selectAndInterleaveByCategory(rawPoolIds, filters.maxCards)
+            selectPilotCandidates(filters.maxCards, pilotStages) { limit, bucket, ids ->
+                learningDao.getFilteredCandidateConceptIds(
+                    direction = filters.direction,
+                    reviewType = filters.reviewType.name,
+                    todayDayString = today,
+                    hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
+                    difficulties = if (hasDiffFilter) filters.difficulties.map { it.name } else listOf(""),
+                    hasCategoryFilter = if (hasCatFilter) 1 else 0,
+                    categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
+                    limit = limit,
+                    hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
+                    entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
+                    practiceFilter = filters.practiceFilter.name,
+                    onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                    freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                    hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                    grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
+                    onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+                    pilotBucket = bucket,
+                    pilotIds = ids
+                )
+            }
         }
 
         val conceptIds = if (filters.direction == CardDirection.NORMAL) {
@@ -309,7 +328,8 @@ class ReviewRepository(
         hasDiffFilter: Boolean,
         hasCatFilter: Boolean,
         hasTypeFilter: Boolean,
-        expandedTypes: List<String>
+        expandedTypes: List<String>,
+        pilotStages: List<List<String>>
     ): List<String> {
         if (filters.maxCards <= 0) return emptyList()
 
@@ -331,33 +351,31 @@ class ReviewRepository(
             val remaining = filters.maxCards - selectedIds.size
             if (remaining <= 0) break
 
-            val tierPoolLimit = (remaining * 4).coerceIn(remaining, 400)
-            val rawTierPoolIds = learningDao.getFilteredCandidateConceptIdsByOppositeTier(
-                direction = CardDirection.REVERSE,
-                oppositeDirection = CardDirection.NORMAL,
-                priorityTier = tier,
-                reviewType = filters.reviewType.name,
-                todayDayString = today,
-                hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
-                difficulties = difficultiesArg,
-                hasCategoryFilter = if (hasCatFilter) 1 else 0,
-                categoryIds = categoriesArg,
-                limit = tierPoolLimit,
-                hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
-                entryTypes = entryTypesArg,
-                practiceFilter = filters.practiceFilter.name,
-                onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
-                freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
-                hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
-                grammarRoles = grammarRolesArg,
-                onlyNegatives = if (filters.onlyNegatives) 1 else 0
-            )
-            if (rawTierPoolIds.isEmpty()) continue
-
-            val freshPoolIds = rawTierPoolIds.filter { it !in seenIds }
-            if (freshPoolIds.isEmpty()) continue
-
-            val interleavedTierIds = selectAndInterleaveByCategory(freshPoolIds, remaining)
+            val stages = if (tier == REVERSE_PRIORITY_TIER_NEW) pilotStages else emptyList()
+            val interleavedTierIds = selectPilotCandidates(remaining, stages) { limit, bucket, ids ->
+                learningDao.getFilteredCandidateConceptIdsByOppositeTier(
+                    direction = CardDirection.REVERSE,
+                    oppositeDirection = CardDirection.NORMAL,
+                    priorityTier = tier,
+                    reviewType = filters.reviewType.name,
+                    todayDayString = today,
+                    hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
+                    difficulties = difficultiesArg,
+                    hasCategoryFilter = if (hasCatFilter) 1 else 0,
+                    categoryIds = categoriesArg,
+                    limit = limit,
+                    hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
+                    entryTypes = entryTypesArg,
+                    practiceFilter = filters.practiceFilter.name,
+                    onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                    freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                    hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                    grammarRoles = grammarRolesArg,
+                    onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+                    pilotBucket = bucket,
+                    pilotIds = ids
+                )
+            }
             for (cid in orderFlashcards(interleavedTierIds, filters, today)) {
                 if (seenIds.add(cid)) {
                     selectedIds.add(cid)
@@ -366,6 +384,27 @@ class ReviewRepository(
         }
 
         return selectedIds
+    }
+
+    private suspend fun selectPilotCandidates(
+        maxCards: Int,
+        stages: List<List<String>>,
+        fetch: suspend (limit: Int, bucket: Int, ids: List<String>) -> List<String>
+    ): List<String> {
+        if (maxCards <= 0) return emptyList()
+        val candidateLimit = (maxCards * 4).coerceIn(maxCards, 400)
+        val practiced = selectAndInterleaveByCategory(
+            fetch(candidateLimit, if (stages.isEmpty()) 0 else 1, listOf("")),
+            maxCards
+        )
+        val selected = practiced.toMutableList()
+        for (stageIds in stages) {
+            val remaining = maxCards - selected.size
+            if (remaining <= 0) break
+            val limit = (remaining * 4).coerceIn(remaining, 400)
+            selected += selectAndInterleaveByCategory(fetch(limit, 2, stageIds), remaining)
+        }
+        return selected
     }
 
     private suspend fun orderFlashcards(

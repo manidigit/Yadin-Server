@@ -628,6 +628,7 @@ const actions = {
       difficultyMap: state.difficultyMap,
       focusMap: state.focusMap,
       ...state.reviewSetup,
+      achievements: state.achievements,
       relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
     });
     if (s.totalItems === 0) {
