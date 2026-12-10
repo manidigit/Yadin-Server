@@ -2,6 +2,8 @@
 
 ## Unreleased (2026-12-10)
 
+- Admin release queue: move changelog and publish controls above the list, constrain the list to a responsive internal scroll region, show separate new/edit/archive counts, and keep clear-all below the list. Publication behavior and existing 120-row preview limit are unchanged.
+
 - Strip stray Markdown boundary stars and double underscores during web headword normalization, library audit and global vocabulary draft/publication validation. Recompute canonical keys when content changes; retain existing identifiers. Added regression cases. Existing records require an audit and publication.
 
 - Fixed public vocabulary release numbering and carried forward online changes hidden by the bundled Android revision 126 on the next publish.

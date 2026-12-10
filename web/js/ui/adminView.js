@@ -12,7 +12,8 @@ export function renderAdminView(ctx) {
   const drafts = state.adminDrafts || [];
   const currentRev = Number(state.adminDraftMeta?.currentRevision ?? state.globalRevision ?? 0);
   const nextRev = Number(state.adminDraftMeta?.nextRevision ?? (currentRev + 1));
-  const upsertCount = drafts.filter((d) => d.operation !== 'delete').length;
+  const newCount = drafts.filter((d) => d.operation !== 'delete' && !d.isExistingGlobal).length;
+  const editCount = drafts.filter((d) => d.operation !== 'delete' && d.isExistingGlobal).length;
   const deleteCount = drafts.filter((d) => d.operation === 'delete').length;
 
   // ---------------------------------------------------------------------------
@@ -38,20 +39,15 @@ export function renderAdminView(ctx) {
             placeholder: `مثلاً: اصلاح ترجمه و افزودن ${formatFaNumber(drafts.length)} واژه عمومی`,
           })
         ),
-        el('div', { className: 'row-between' },
+        el('div', { className: 'row', style: { flexWrap: 'wrap' } },
           el('button', {
             type: 'submit',
             className: 'btn btn-primary',
             disabled: state.adminPublishBusy,
           }, state.adminPublishBusy
             ? 'در حال انتشار نسخه جدید...'
-            : `انتشار نسخه جدید برای همه کاربران (نسخه ${formatFaNumber(nextRev)} — ${formatFaNumber(drafts.length)} تغییر)`),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-danger btn-sm',
-            disabled: state.adminPublishBusy,
-            onClick: () => actions.adminClearDrafts(),
-          }, 'پاک‌سازی کل صف پیش‌نویس')
+            : `انتشار نسخه جدید برای همه کاربران (نسخه ${formatFaNumber(nextRev)} — ${formatFaNumber(drafts.length)} تغییر)`)
+
         )
       )
     : null;
@@ -63,7 +59,7 @@ export function renderAdminView(ctx) {
           `صف انتشار نسخه جدید بانک عمومی (${formatFaNumber(drafts.length)} تغییر آماده)`
         ),
         el('div', { className: 'muted', style: { fontSize: '0.84rem', marginTop: '4px' } },
-          `نسخه فعلی منتشرشده: نسخه ${formatFaNumber(currentRev)} • ویرایش/افزودن: ${formatFaNumber(upsertCount)} • بایگانی: ${formatFaNumber(deleteCount)}`
+          `نسخه فعلی منتشرشده: نسخه ${formatFaNumber(currentRev)} • واژه جدید: ${formatFaNumber(newCount)} • ویرایش: ${formatFaNumber(editCount)} • بایگانی: ${formatFaNumber(deleteCount)}`
         )
       ),
       el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
@@ -98,11 +94,12 @@ export function renderAdminView(ctx) {
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.88rem' } },
       'تغییراتی که از کتابخانه (ویرایش یا بایگانی واژگان عمومی و ورود گروهی) یا از اینجا (افزودن تکی یا گروهی واژه) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
     ),
+    releaseForm,
     drafts.length === 0
       ? el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
           'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در بانک عمومی» را بزنید، یا از دکمه‌های بالا به‌صورت تکی یا گروهی واژه جدید به صف اضافه کنید.'
         )
-      : el('div', { className: 'table-wrap' },
+      : el('div', { className: 'table-wrap', role: 'region', 'aria-label': 'فهرست تغییرات آماده انتشار', tabindex: '0', style: { maxHeight: 'min(420px, 50vh)', overflow: 'auto', overscrollBehavior: 'contain' } },
           el('table', { className: 'data-table' },
             el('thead', {},
               el('tr', {},
@@ -156,7 +153,14 @@ export function renderAdminView(ctx) {
             )
           )
         ),
-    releaseForm
+    drafts.length > 0 ? el('div', { className: 'row' },
+          el('button', {
+            type: 'button',
+            className: 'btn btn-danger btn-sm',
+            disabled: state.adminPublishBusy,
+            onClick: () => actions.adminClearDrafts(),
+          }, 'پاک‌سازی کل صف پیش‌نویس')
+    ) : null
   );
 
   // ---------------------------------------------------------------------------
