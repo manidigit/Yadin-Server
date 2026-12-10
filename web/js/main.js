@@ -3542,6 +3542,7 @@ const actions = {
         upsertCount: Number(res?.upsertCount ?? 0),
         deleteCount: Number(res?.deleteCount ?? 0),
         currentRevision: Number(res?.currentRevision ?? state.globalRevision ?? 0),
+        nextRevision: res?.nextRevision,
       };
     } catch (e) {
       if (showErrors) {

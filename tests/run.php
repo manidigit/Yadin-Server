@@ -400,6 +400,52 @@ test('Official relations-only import restores missing links and keeps vocabulary
     assertEquals(0, $second->jsonBody()['relationsImported'], 'No duplicate links');
 });
 
+test('Vocabulary publication recovers pre-baseline changes without rewriting concepts', function (): void {
+    $db = TestDatabase::createPdo();
+    $db->prepare("INSERT INTO users (id, public_id, username, password_hash, display_name, role) VALUES (1, ?, 'tester', 'unused', 'Tester', 'admin')")
+        ->execute([Uuid::v4()]);
+    $publisher = new \Yadin\Services\VocabularyPublisherService(
+        $db,
+        $query = new \Yadin\Services\VocabularyQueryService($db),
+        new \Yadin\Security\AuditLogger($db)
+    );
+    $legacy = Uuid::v4();
+    $archived = Uuid::v4();
+    $edited = Uuid::v4();
+    $fresh = Uuid::v4();
+    $makeConcept = static fn(string $id, string $term): array => [
+        'id' => $id,
+        'entryType' => 'WORD',
+        'contents' => [
+            ['languageCode' => 'es', 'text' => $term, 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'text' => 'آزمایش', 'translationIndex' => 0],
+        ],
+    ];
+    $publisher->publishRevision(1, ['upserts' => [
+        $makeConcept($legacy, 'prueba'),
+        $makeConcept($archived, 'archivo'),
+        $makeConcept($edited, 'anterior'),
+    ]], '127.0.0.1');
+    $db->exec('UPDATE vocabulary_revisions SET revision_number = 125');
+    $db->prepare("UPDATE concepts SET status = 'archived', active = 0 WHERE public_id = :id")
+        ->execute(['id' => $archived]);
+    $result = $publisher->publishRevision(1, ['upserts' => [
+        $makeConcept($edited, 'actual'),
+        $makeConcept($fresh, 'nuevo'),
+    ]], '127.0.0.1');
+    assertEquals(127, $result['revisionNumber'], 'Release must exceed the bundled 126 even when server is at 125');
+    $changes = $query->getChanges(126, 0, 20)['changes'];
+    $byId = array_column($changes, null, 'conceptId');
+    assertEquals(4, count($changes), 'Two new entries and two recovered entries with no duplicate ID');
+    assertEquals('upsert', $byId[$legacy]['operation'], 'Old public word is recovered');
+    assertEquals(1, $byId[$legacy]['concept']['version'], 'Recovery does not rewrite the public word');
+    assertEquals('delete', $byId[$archived]['operation'], 'Old archived word stays archived');
+    assertEquals('actual', $byId[$edited]['concept']['contents'][0]['text'], 'Current batch wins over historical payload');
+    assertEquals('upsert', $byId[$fresh]['operation'], 'New batch word is available to Android');
+    $publisher->publishRevision(1, ['upserts' => [$makeConcept($fresh, 'nuevo')]], '127.0.0.1');
+    assertEquals(1, count($query->getChanges(127, 0, 20)['changes']), 'Later publish does not replay recovered IDs');
+});
+
 test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombstones, no private/draft leak', function () use ($router, $pdo, &$state): void {
     // Insert a draft global concept directly to ensure it never leaks
     $draftUuid = Uuid::v4();

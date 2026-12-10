@@ -63,11 +63,13 @@ Public self-registration is intentionally disabled; accounts are created by an a
 | `PUT` | `/api/v1/admin/vocabulary/drafts/batch` | Admin | Atomically validates and stages up to 500 global `upsert` drafts (`concepts` array) in a single transaction without incrementing `revisionNumber`. Rolls back cleanly (`409`) if any concept belongs to a private user. |
 | `DELETE` | `/api/v1/admin/vocabulary/drafts/{publicId}` | Admin | Discards a single staged draft without modifying published vocabulary. |
 | `DELETE` | `/api/v1/admin/vocabulary/drafts` | Admin | Clears the entire pending admin draft queue. |
-| `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (`revisionNumber + 1`), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
+| `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (one above both the server revision and bundled Android baseline), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
 | `POST` | `/api/v1/admin/vocabulary/import-seed` | Admin | Imports the SHA-256 verified canonical seed from trusted server storage (`<STORAGE_PATH>/seed/` or `storage/seed/` or `android-reference/seed/`). Idempotent and safe against private user data. |
 | `PUT` | `/api/v1/admin/app/version` | Admin | Publishes/updates the self-hosted Android APK release manifest (`versionCode`, `versionName`, `minSupportedVersionCode`, `mandatory`, `apkUrl`, optional `sha256`/`sizeBytes` auto-computed from `Yadin.apk`, `releaseNotesFa`/`En`) persisted to `<STORAGE_PATH>/app/version.json`. |
 
 ### 2.4 Global Vocabulary (Read-Only)
+The first subsequent publish also carries forward missing journal entries from online releases at or below revision 126. It uses current public concept state, carries forward archives as tombstones, and skips IDs already covered by a later delta. Recovery and the new batch commit together. Android installations at revision 126 receive the result through their existing incremental updater.
+
 Strictly returns published global records (`owner_user_id IS NULL AND status = 'published' AND active = 1`). Draft, archived, and private user concepts are never exposed.
 
 | Method | Path | Auth | Description |

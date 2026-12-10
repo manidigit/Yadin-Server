@@ -23,6 +23,11 @@ final class VocabularyPublisherService
         private readonly AuditLogger $auditLogger
     ) {}
 
+    public static function nextRevisionNumber(int $currentRevision): int
+    {
+        return max($currentRevision, VocabularyQueryService::BUNDLED_BASELINE_REVISION) + 1;
+    }
+
     /**
      * Atomically validates and publishes a new global vocabulary revision.
      * Supports category upserts, concept upserts (with multiple ordered contents), and tombstone deletes.
@@ -121,7 +126,7 @@ final class VocabularyPublisherService
 
             // 2. Allocate next revision number
             $maxRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
-            $nextRevision = $maxRev + 1;
+            $nextRevision = self::nextRevisionNumber($maxRev);
             $effectiveVersion = ($seedVersion !== null && $seedVersion !== '') ? $seedVersion : ('rev_' . $nextRevision);
 
             $this->pdo->prepare(
@@ -284,6 +289,8 @@ final class VocabularyPublisherService
                 $this->writeChange($revisionId, $conceptInternalId, $delPubId, 'delete', null, $now);
                 $journaled[$delPubId] = 'delete';
             }
+
+            $this->recoverLegacyChanges($revisionId, $now);
 
             // 5. Update concept_count on vocabulary_revisions
             $publishedCount = (int) $this->pdo->query(
@@ -520,6 +527,45 @@ final class VocabularyPublisherService
                 'now' => $now,
                 'now2' => $now,
             ]);
+        }
+    }
+
+    /**
+     * Carry forward online changes hidden by the bundled revision 126.
+     * Read current public state and write only the delta journal, preserving stable concept IDs.
+     */
+    private function recoverLegacyChanges(int $revisionId, string $now): void
+    {
+        $collisionRevision = 126;
+        $stmt = $this->pdo->prepare(
+            "SELECT DISTINCT old_change.concept_public_id, c.id, c.status, c.active
+             FROM vocabulary_changes old_change
+             JOIN vocabulary_revisions old_revision ON old_revision.id = old_change.revision_id
+             LEFT JOIN concepts c ON c.public_id = old_change.concept_public_id
+             WHERE old_revision.revision_number <= :legacy_max
+               AND old_revision.snapshot_sha256 IS NULL
+               AND c.owner_user_id IS NULL
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM vocabulary_changes newer_change
+                   JOIN vocabulary_revisions newer_revision ON newer_revision.id = newer_change.revision_id
+                   WHERE newer_change.concept_public_id = old_change.concept_public_id
+                     AND newer_revision.revision_number > :client_baseline
+               )"
+        );
+        $stmt->execute(['legacy_max' => $collisionRevision, 'client_baseline' => $collisionRevision]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $row) {
+            $id = $row['id'] === null ? null : (int) $row['id'];
+            $isPublished = $id !== null && $row['status'] === 'published' && (int) $row['active'] === 1;
+            $this->writeChange(
+                $revisionId,
+                $id,
+                (string) $row['concept_public_id'],
+                $isPublished ? 'upsert' : 'delete',
+                $isPublished ? $this->loadSingleGlobalConcept($id) : null,
+                $now
+            );
         }
     }
 

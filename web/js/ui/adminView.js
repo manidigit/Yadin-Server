@@ -11,7 +11,7 @@ export function renderAdminView(ctx) {
   const users = state.adminUsers || [];
   const drafts = state.adminDrafts || [];
   const currentRev = Number(state.adminDraftMeta?.currentRevision ?? state.globalRevision ?? 0);
-  const nextRev = currentRev + 1;
+  const nextRev = Number(state.adminDraftMeta?.nextRevision ?? (currentRev + 1));
   const upsertCount = drafts.filter((d) => d.operation !== 'delete').length;
   const deleteCount = drafts.filter((d) => d.operation === 'delete').length;
 

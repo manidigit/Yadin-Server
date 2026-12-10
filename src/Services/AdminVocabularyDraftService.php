@@ -12,7 +12,7 @@ use Yadin\Support\Uuid;
 /**
  * Manages server-side admin staging drafts for global vocabulary edits, additions,
  * and archives so admins can accumulate many changes across devices and release them
- * manually as a single atomic global revision (revisionNumber + 1).
+ * manually as a single atomic global revision above the bundled Android baseline.
  */
 final class AdminVocabularyDraftService
 {
@@ -95,6 +95,7 @@ final class AdminVocabularyDraftService
             'upsertCount' => $upsertCount,
             'deleteCount' => $deleteCount,
             'currentRevision' => $currentRev,
+            'nextRevision' => VocabularyPublisherService::nextRevisionNumber($currentRev),
         ];
     }
 
@@ -413,7 +414,7 @@ final class AdminVocabularyDraftService
     }
 
     /**
-     * Publishes all currently staged drafts as ONE single global vocabulary revision (revisionNumber + 1),
+     * Publishes all currently staged drafts as one global vocabulary revision above the bundled Android baseline,
      * then removes the published drafts from the staging table.
      *
      * @param array<string, mixed> $options
@@ -433,13 +434,15 @@ final class AdminVocabularyDraftService
 
         $upserts = [];
         $deletes = [];
-        /** @var list<array{id: int, updated_at: string}> $draftSnapshots */
+        /** @var list<array{id: int, updated_at: string, operation: string, payload_hex: string}> $draftSnapshots */
         $draftSnapshots = [];
 
         foreach ($rows as $row) {
             $draftSnapshots[] = [
                 'id' => (int) $row['id'],
-                'updated_at' => (string) ($row['updated_at'] ?? ''),
+                'updated_at' => (string) $row['updated_at'],
+                'operation' => (string) $row['operation'],
+                'payload_hex' => strtoupper(bin2hex((string) $row['payload_json'])),
             ];
             $op = (string) $row['operation'];
             if ($op === 'delete') {
@@ -477,16 +480,15 @@ final class AdminVocabularyDraftService
             2000
         );
 
-        // Delete strictly the published draft snapshots (matching id AND updated_at) so any concurrently edited draft survives safely
+        // Compare content too so a draft edited in the same second survives the publish.
         if ($draftSnapshots !== []) {
             $delStmt = $this->pdo->prepare(
-                'DELETE FROM admin_vocabulary_drafts WHERE id = :id AND updated_at = :updated_at'
+                "DELETE FROM admin_vocabulary_drafts
+                 WHERE id = :id AND updated_at = :updated_at AND operation = :operation
+                   AND COALESCE(HEX(payload_json), '') = :payload_hex"
             );
             foreach ($draftSnapshots as $snap) {
-                $delStmt->execute([
-                    'id' => $snap['id'],
-                    'updated_at' => $snap['updated_at'],
-                ]);
+                $delStmt->execute($snap);
             }
         }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased (2026-12-10)
 
+- Fixed public vocabulary release numbering and carried forward online changes hidden by the bundled Android revision 126 on the next publish.
+
 - **Web Library, Batch Import & Smart Audit Android Parity:**
   - **Library (`کتابخانه`):** Added diacritic/ZWNJ-insensitive search (`normalizeForSearch`), updated-timestamp descending sort, `INACTIVE` Soft-Delete Trash («سطل زباله») with one-click Restore («بازیابی واژه ♻️») and full two-way sync tombstone preservation, `REVERSE` card display orientation + 1-line note preview, desktop `entryType` filter selector, and a full **Personal Category Manager** modal (create, rename, delete with automatic local/cloud unlinking).
   - **Batch Import (`ورود گروهی`):** Ported `FieldValidationEngine` and `FileReaders` (`.txt`, `.csv`, `.tsv`, `.json`, `.xlsx` via browser `DecompressionStream` ZIP parser with Android full-backup rejection). Added a three-stage **Input → Manual Review → Result Summary** workflow (including confidence scores, inline editing, «انتقال متن دوم به یادداشت», inline `+ دسته جدید` creator, auto-creation of file categories, 4-tier plural/gender/accent duplicate matching, `REPLACE` policy, and live progress bars).
