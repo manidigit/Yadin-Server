@@ -83,6 +83,9 @@ jobs:
           rm -rf deploy
           mkdir -p deploy/storage/seed
           cp -a index.php .htaccess bootstrap database src vendor web deploy/
+          if [ -d downloads ]; then
+            cp -a downloads deploy/
+          fi
           if [ -f android-reference/seed/seed_manifest.json ] && [ -f android-reference/seed/vocabulary_seed.json.gz ]; then
             cp -a android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz deploy/storage/seed/
           fi

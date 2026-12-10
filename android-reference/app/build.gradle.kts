@@ -45,8 +45,12 @@ android {
         applicationId = "com.manidigit.yadin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 126
-        versionName = "2.5.4"
+        val ciVersionCode = (project.findProperty("yadinVersionCode") as String?)?.toIntOrNull()
+            ?: System.getenv("YADIN_VERSION_CODE")?.toIntOrNull()
+        val ciVersionName = (project.findProperty("yadinVersionName") as String?)?.takeIf { it.isNotBlank() }
+            ?: System.getenv("YADIN_VERSION_NAME")?.takeIf { it.isNotBlank() }
+        versionCode = maxOf(127, ciVersionCode ?: 127)
+        versionName = ciVersionName ?: "2.5.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

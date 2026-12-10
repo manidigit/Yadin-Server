@@ -302,7 +302,7 @@ export function renderAdminView(ctx) {
       )
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem' } },
-      'فایل Yadin.apk جدید را روی هاست قرار دهید و شماره نسخه را اینجا ثبت کنید تا گوشی‌های کاربران به‌صورت خودکار آپدیت شوند. اندازه و امضای SHA-256 فایل به‌صورت خودکار محاسبه می‌شوند.'
+      'فایل Yadin.apk جدید را روی هاست قرار دهید تا شماره نسخه (versionCode / versionName)، حجم و امضای SHA-256 به‌صورت خودکار از داخل APK خوانده شوند. در صورت نیاز به افزودن یادداشت انتشار یا اجباری‌کردن آپدیت، می‌توانید این فرم را نیز ثبت کنید.'
     ),
     el('div', { className: 'grid-3' },
       el('div', { className: 'field' },
@@ -314,7 +314,7 @@ export function renderAdminView(ctx) {
           min: 1,
           className: 'input es-text',
           required: true,
-          value: String(appMeta.versionCode || 126),
+          value: String(appMeta.versionCode || 127),
         })
       ),
       el('div', { className: 'field' },
@@ -324,7 +324,7 @@ export function renderAdminView(ctx) {
           name: 'versionName',
           className: 'input es-text',
           required: true,
-          value: String(appMeta.versionName || '2.5.4'),
+          value: String(appMeta.versionName || '2.5.5'),
         })
       ),
       el('div', { className: 'field' },

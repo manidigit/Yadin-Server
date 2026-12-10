@@ -1737,6 +1737,98 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
         ]);
         assertEquals(strlen($apkBytes), $auto['sizeBytes'], 'Auto-computed APK sizeBytes from local disk');
         assertEquals($expectedApkSha, $auto['sha256'], 'Auto-computed APK sha256 from local disk');
+
+        // 6. Automatic AXML parsing reads versionCode, versionName, sizeBytes & sha256 straight from uploaded Yadin.apk
+        $buildAxmlManifest = static function (string $pkg, int $vCode, string $vName): string {
+            $strings = ['android', 'versionCode', 'versionName', 'package', 'manifest', $pkg, $vName];
+            $poolBody = '';
+            $offsets = [];
+            $curOffset = 0;
+            foreach ($strings as $s) {
+                $offsets[] = $curOffset;
+                $utf16 = mb_convert_encoding($s, 'UTF-16LE', 'UTF-8');
+                $charLen = (int) (strlen($utf16) / 2);
+                $entry = pack('v', $charLen) . $utf16 . "\x00\x00";
+                $poolBody .= $entry;
+                $curOffset += strlen($entry);
+            }
+            while ((strlen($poolBody) % 4) !== 0) {
+                $poolBody .= "\x00";
+            }
+            $stringCount = count($strings);
+            $stringsStart = 28 + ($stringCount * 4);
+            $poolChunkSize = $stringsStart + strlen($poolBody);
+            $poolChunk = pack('vvVVVVVV', 0x0001, 28, $poolChunkSize, $stringCount, 0, 0, $stringsStart, 0);
+            foreach ($offsets as $off) {
+                $poolChunk .= pack('V', $off);
+            }
+            $poolChunk .= $poolBody;
+
+            // Resource ID map matching indices: [0='android', 1='versionCode', 2='versionName', 3='package']
+            $resIds = [0, 0x0101021b, 0x0101021c, 0];
+            $resMapChunk = pack('vvV', 0x0180, 8, 8 + (count($resIds) * 4));
+            foreach ($resIds as $rid) {
+                $resMapChunk .= pack('V', $rid);
+            }
+
+            // StartElement <manifest package="..." android:versionCode="..." android:versionName="...">
+            $attrs = '';
+            // attr 0: versionCode (INT_DEC 0x10)
+            $attrs .= pack('VVVvCCV', 0, 1, 0xFFFFFFFF, 8, 0, 0x10, $vCode);
+            // attr 1: versionName (STRING 0x03 -> idx 6)
+            $attrs .= pack('VVVvCCV', 0, 2, 6, 8, 0, 0x03, 6);
+            // attr 2: package (STRING 0x03 -> idx 5)
+            $attrs .= pack('VVVvCCV', 0xFFFFFFFF, 3, 5, 8, 0, 0x03, 5);
+
+            // 16-byte ResXMLTree_node + 20-byte ResXMLTree_attrExt (13 fields)
+            $elemChunkSize = 16 + 20 + strlen($attrs);
+            $elemChunk = pack('vvVVVVVvvvvvv', 0x0102, 16, $elemChunkSize, 1, 0xFFFFFFFF, 0xFFFFFFFF, 4, 20, 20, 3, 0, 0, 0) . $attrs;
+
+            $inner = $poolChunk . $resMapChunk . $elemChunk;
+            return pack('vvV', 0x0003, 8, 8 + strlen($inner)) . $inner;
+        };
+
+        $createTestApk = static function (string $targetZip, string $manifestBytes): void {
+            if (class_exists(ZipArchive::class)) {
+                $zip = new ZipArchive();
+                if ($zip->open($targetZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+                    $zip->addFromString('AndroidManifest.xml', $manifestBytes);
+                    $zip->close();
+                    return;
+                }
+            }
+            // Minimal stored ZIP fallback
+            $name = 'AndroidManifest.xml';
+            $crc = crc32($manifestBytes) & 0xFFFFFFFF;
+            $len = strlen($manifestBytes);
+            $lfh = "\x50\x4b\x03\x04" . pack('vvvvvVVVvv', 20, 0, 0, 0, 0, $crc, $len, $len, strlen($name), 0) . $name;
+            $cdOffset = strlen($lfh) + $len;
+            $cd = "\x50\x4b\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 0, 0, 0, $crc, $len, $len, strlen($name), 0, 0, 0, 0, 0, 0) . $name;
+            $eocd = "\x50\x4b\x05\x06" . pack('vvvvVVv', 0, 0, 1, 1, strlen($cd), $cdOffset, 0);
+            file_put_contents($targetZip, $lfh . $manifestBytes . $cd . $eocd);
+        };
+
+        $axml145 = $buildAxmlManifest('com.manidigit.yadin', 145, '2.5.5.18');
+        $createTestApk($fakeApk, $axml145);
+        touch($fakeApk, time() + 10);
+        clearstatcache(true, $fakeApk);
+
+        $detected = $svc->getLatestManifest();
+        assertEquals(145, $detected['versionCode'] ?? null, 'Auto-detected versionCode 145 from Yadin.apk');
+        assertEquals('2.5.5.18', $detected['versionName'] ?? null, 'Auto-detected versionName from Yadin.apk');
+        assertEquals(filesize($fakeApk), $detected['sizeBytes'] ?? null, 'Auto-refreshed APK sizeBytes');
+        assertEquals(hash_file('sha256', $fakeApk), $detected['sha256'] ?? null, 'Auto-refreshed APK sha256');
+
+        // Replace APK with newer build 146 -> cache invalidates and updates immediately
+        $axml146 = $buildAxmlManifest('com.manidigit.yadin', 146, '2.5.5.19');
+        $createTestApk($fakeApk, $axml146);
+        touch($fakeApk, time() + 20);
+        clearstatcache(true, $fakeApk);
+
+        $detectedNext = $svc->getLatestManifest();
+        assertEquals(146, $detectedNext['versionCode'] ?? null, 'Auto-detected bumped versionCode 146 after APK replacement');
+        assertEquals('2.5.5.19', $detectedNext['versionName'] ?? null, 'Auto-detected bumped versionName after APK replacement');
+        assertEquals(hash_file('sha256', $fakeApk), $detectedNext['sha256'] ?? null, 'Auto-refreshed sha256 after APK replacement');
     } finally {
         if ($prevEnvStorage === null) {
             unset($_ENV['STORAGE_PATH']);
@@ -1749,6 +1841,7 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
             putenv('STORAGE_PATH=' . $prevGetEnvStorage);
         }
         @unlink($tmpStorage . '/app/version.json');
+        @unlink($tmpStorage . '/app/apk_meta_cache.json');
         @rmdir($tmpStorage . '/app');
         @rmdir($tmpStorage);
         @unlink($tmpRoot . '/Yadin.apk');

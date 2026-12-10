@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.5 (2026-12-10)
+
+- **Zero-Touch Android OTA & Automatic CI Versioning:**
+  - Upgraded `AppVersionService` (`src/Services/AppVersionService.php`) to automatically parse `AndroidManifest.xml` (binary AXML via `ZipArchive` with a pure-PHP ZIP fallback) directly from the uploaded `Yadin.apk` on disk, automatically keeping `versionCode`, `versionName`, `sizeBytes`, `sha256`, and `publishedAt` live whenever a new APK is uploaded—without manual Admin Panel edits.
+  - Added `<STORAGE_PATH>/app/apk_meta_cache.json` file-stat caching so unchanged APKs do not get re-hashed on every request while any replaced/updated APK immediately invalidates and refreshes metadata.
+  - Updated `android-reference/app/build.gradle.kts` (`versionCode` baseline `127`, `versionName` `2.5.5`) and `.github/workflows/android.yml` to assign monotonically increasing CI `versionCode = 127 + github.run_number` (`2.5.5.<run_number>`) automatically on every GitHub Actions build.
+  - Included `downloads/` in `.github/workflows/deploy.yml` deployment sync.
+- **Completed Persian Strings, Web Guide & Documentation Sync:**
+  - Synchronized `android-reference/app/src/main/res/values-fa/strings.xml` with the refreshed About Yadin (13,307 canonical words, Cloud Sync, Web App, Focus Pool, Semantic Relations) and 9-step Help Guide strings so Persian-locale devices display all updated guides.
+  - Added an interactive step-by-step Quick Start & SRS/Sync/Focus Pool/OTA guide toggle inside Web Settings (`web/js/ui/views.js`) and updated `android-reference/README.md`, `android-reference/docs/RELEASE_ROUTINE_CHECKLIST.md`, `android-reference/docs/Yadin-Specification1-1.md`, and `docs/API_AND_DEPLOYMENT.md`.
+
 ## Unreleased (2026-12-09)
 
 - Modernized and refreshed all in-app documentation, Help guides, and About Us sections across Android and Web:

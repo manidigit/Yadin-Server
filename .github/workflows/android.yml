@@ -75,7 +75,13 @@ jobs:
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1|SHA256"
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          AUTO_VERSION_CODE=$((127 + ${GITHUB_RUN_NUMBER:-0}))
+          AUTO_VERSION_NAME="2.5.5.${GITHUB_RUN_NUMBER:-0}"
+          echo "Building APK with versionCode=${AUTO_VERSION_CODE}, versionName=${AUTO_VERSION_NAME}"
+          ./gradlew assembleDebug -PyadinVersionCode="${AUTO_VERSION_CODE}" -PyadinVersionName="${AUTO_VERSION_NAME}" --no-daemon --stacktrace
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

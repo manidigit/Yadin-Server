@@ -279,7 +279,7 @@ function renderSetupPanel(ctx) {
 
 export function buildAndroidTopInstallPill(state, actions) {
   const info = state.androidAppVersion;
-  const targetVersionCode = Number(info?.versionCode || 126);
+  const targetVersionCode = Number(info?.versionCode || 127);
   if (!isAndroidBrowser() || isAndroidAppInstalledOrHandled(targetVersionCode)) {
     return null;
   }
@@ -2132,8 +2132,8 @@ export function renderSettingsView(ctx) {
   // Card 10: Android Native App Status & Download (اپلیکیشن اندروید)
   const appMeta = state.androidAppVersion || {};
   const androidStatus = getAndroidInstalledStatus();
-  const currentVerCode = Number(appMeta.versionCode || 126);
-  const currentVerName = appMeta.versionName || '2.5.4';
+  const currentVerCode = Number(appMeta.versionCode || 127);
+  const currentVerName = appMeta.versionName || '2.5.5';
   const isInstalledOnDevice = Boolean(androidStatus.isInstalled || (androidStatus.handledVersionCode >= currentVerCode));
 
   const androidAppCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
@@ -2179,10 +2179,48 @@ export function renderSettingsView(ctx) {
     )
   );
 
-  // Card 11: About & Help (درباره و راهنمای یادین)
+  // Card 11: About & Help (درباره و راهنمای جامع یادین)
+  const webGuideWrap = el('div', { className: 'stack', style: { display: 'none', gap: '10px', paddingTop: '6px' } },
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۱. شروع سریع در ۳ گام'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'در تنظیمات، جهت مطالعه (اسپانیایی ↔ فارسی) و موتور مرور (یادین، SM-2 یا FSRS) را انتخاب کنید؛ سپس از تب «مرور» حالت فلش‌کارت یا آزمون ۴ گزینه‌ای و سقف کلمات جلسه را مشخص کرده و تمرین را شروع کنید.'
+      )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۲. تفاوت ۳ موتور تکرار فاصله‌دار (یادین، SM-2، FSRS)'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        '• یادین (لایتنر): ۴ مرحله ثابت (روزانه ۱ روز، هفتگی ۷ روز، ماهانه ۳۰ روز، یادگرفته)؛ با هر پاسخ غلط به روزانه بازمی‌گردد.\n• SM-2: زمان‌بندی پویا با ضریب آسانی (EF) اختصاصی و ۴ درجه کیفیت پاسخ.\n• FSRS مدرن: مدل سه‌مؤلفه‌ای حافظه (پایداری، دشواری و احتمال بازیابی) با نرخ ماندگاری قابل تنظیم (۸۵٪ تا ۹۵٪).'
+      )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۳. مخزن کلمات مهم (★) و روابط معنایی'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'واژگان دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. در جزئیات هر واژه و پشت فلش‌کارت نیز پیوندهای هم‌خانواده، مشتقات و هم‌آیی‌ها نمایش داده می‌شوند.'
+      )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۴. همگام‌سازی ابری و به‌روزرسانی خودکار اندروید (OTA)'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'پیشرفت شما در وب و اپلیکیشن اندروید به‌طور دوطرفه و ایمن همگام‌سازی می‌شود. همچنین اپلیکیشن اندروید نسخه‌های جدید قرارگرفته روی سرور را به‌طور خودکار شناسایی و با راستی‌آزمایی SHA-256 نصب می‌کند.'
+      )
+    )
+  );
+  let guideOpen = false;
+  const toggleGuideBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-secondary btn-sm',
+    style: { borderRadius: '12px' },
+    onClick: () => {
+      guideOpen = !guideOpen;
+      webGuideWrap.style.display = guideOpen ? 'flex' : 'none';
+      toggleGuideBtn.textContent = guideOpen ? 'بستن راهنمای جامع' : 'مشاهده راهنمای جامع یادین';
+    },
+  }, 'مشاهده راهنمای جامع یادین');
+
   const aboutAndHelpCard = el('div', { className: 'gemini-card stack', style: { gap: '14px' } },
     geminiSectionHead(
-      'درباره و شناسنامه یادین',
+      'درباره و راهنمای جامع یادین',
       'sparkles',
       'tone-purple',
       el('span', { className: 'status-pill tone-blue' }, `نسخه ${currentVerName}`)
@@ -2208,9 +2246,11 @@ export function renderSettingsView(ctx) {
         el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'امکان نشان‌دار کردن واژگان کلیدی برای تمرین آزاد و بدون محدودیت زمانی.')
       )
     ),
+    webGuideWrap,
     el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px', paddingTop: '4px' } },
       el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'توسعه‌داده‌شده توسط manidigit • yadin.manico.es'),
-      el('div', { className: 'row', style: { gap: '8px' } },
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        toggleGuideBtn,
         el('a', {
           href: 'https://github.com/manidigit/Yadin-Server',
           target: '_blank',

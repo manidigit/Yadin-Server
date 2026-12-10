@@ -16,9 +16,9 @@
 - [x] تست و صحت‌سنجی چیدمان‌های Jetpack Compose (عدم وجود تداخل `weight` و اسکرول‌های درون‌هم‌افتاده).
 
 ### ۲. به‌روزرسانی شماره نسخه برنامه (App Versioning)
-- [x] افزایش و بروزرسانی مقادیر در `build.gradle.kts`:
-  - `versionCode`: افزایش عدد صحیح به میزان ۱ واحد (۱۲۱).
-  - `versionName`: به روزرسانی به نسخه معنایی جدید (2.4.0).
+- [x] حفظ هم‌ترازی مقادیر پایه در `build.gradle.kts` (`127` / `2.5.5`) و `downloads/version.json` / `AppVersionService.php`:
+  - `versionCode`: در بیلدهای گیت‌هاب اکشنز (`.github/workflows/android.yml`) به‌صورت خودکار با فرمول `127 + github.run_number` افزایش می‌یابد تا هر APK جدید کد نسخه یکتا و بالاتر داشته باشد.
+  - `versionName`: در بیلدهای CI به‌صورت `2.5.5.<run_number>` تنظیم می‌شود؛ سرور (`AppVersionService.php`) نیز با آپلود `Yadin.apk` به‌طور خودکار `versionCode`، `versionName`، حجم و `sha256` را مستقیم از APK استخراج می‌کند.
 
 ### ۳. همگام‌سازی بسته آنلاین بانک واژگان (در صورت تغییر `vocabulary_seed.json`)
 - [x] اجرای `gradle packageRemoteSeed` با افزایش `seedRevision` جهت به‌روزرسانی هم‌زمان `seed/vocabulary_seed.json.gz` و `seed/seed_manifest.json` و تأیید با تست واحد `RemoteSeedUpdateTest`.
