@@ -1,5 +1,7 @@
 # Staged vocabulary selection pilot
 
+For the design and data files, current behavior, and the reported Web quiz discrepancy, see the [review handoff](learning-priority/README.md).
+
 The pilot uses 512 concept IDs from published vocabulary revision 135. The same catalog is bundled in Web and Android. Its four groups contain 236, 188, 69 and 19 concepts. The catalog depends on the published concept IDs being present in a client's vocabulary snapshot.
 
 ## Session selection
