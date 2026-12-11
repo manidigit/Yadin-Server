@@ -2,6 +2,16 @@
 
 تمام تغییرات مهم، اصلاحات باگ‌ها و قابلیت‌های جدید اضافه شده به برنامه یادین در این سند ثبت می‌شوند.
 
+### حذف دیتابیس ایستا از گیت‌هاب، دریافت زنده از سرور هنگام بیلد و مستندسازی کامل ۲۰ مرحله — ۲۰۲۶-۱۲-۱۱
+
+- **حذف فایل‌های دیتابیس بذر از گیت و تولید خودکار از سرور زنده (`scripts/sync_live_seed.py`):**
+  - فایل‌های ایستای دیتابیس بذر (`vocabulary_seed.json`، `vocabulary_seed.json.gz`، `seed_manifest.json` و `seed_meta.json`) از ردگیری گیت خارج (`.gitignore` و `android-reference/.gitignore`) و گردش‌کار قدیمی `.github/workflows/sync-android-seed.yml` حذف شد تا ناهماهنگی نسخه میان گیت‌هاب و سرور زنده رخ ندهد.
+  - اسکریپت `scripts/sync_live_seed.py` برای دریافت زنده نسخهٔ جاری از `https://yadin.manico.es/yadin/api/v1` ایجاد و به `.github/workflows/android.yml`، `android-reference/build.gradle.kts` و `android-reference/app/build.gradle.kts` متصل شد تا پیش از تست و بیلد اندروید (و همچنین هر بار نبود فایل یا اجرای `-PrefreshLiveSeed=true`)، فایل بذر آفلاین و مقادیر `BuildConfig.BUNDLED_SEED_REVISION` / `BUNDLED_SEED_VERSION` / `BUNDLED_SEED_CONCEPT_COUNT` به‌صورت خودکار ساخته شوند (`SeedImporter.kt`).
+  - تست‌های بک‌اند (`tests/run.php`) مستقل از دیتابیس گیت با فیکسچر موقت بازنویسی و تست‌های اندروید (`RemoteSeedUpdateTest.kt` و `VocabularyAuditServiceTest.kt`) با اعتبارسنجی پویا به‌روزرسانی شدند.
+- **توضیح کامل سطح و محتوای هر ۲۰ مرحله در مستندات و راهنمای درون‌برنامه‌ای وب و اندروید:**
+  - شرح دقیق ۴ فاز استاندارد (`A1` تا `C2`) و تمام ۲۰ مرحله (`۱` تا `۲۰`) شامل سطح، نوع واژگان، زمان‌ها و وجه افعال، ساختارهای گرامری و جنس عبارت‌ها/جملات در `README.md`، `android-reference/README.md`، `docs/LEARNING_PRIORITY_PILOT.md`، `docs/WEB_APP.md` و `docs/API_AND_DEPLOYMENT.md` ثبت شد.
+  - بخش بازشوندهٔ «جزئیات ۲۰ سطح آموزشی (مراحل ۱ تا ۲۰)» به راهنمای درون‌برنامه‌ای وب (`web/js/ui/views.js`) و کارت بازشوندهٔ `HelpScreen.kt` اندروید (همراه با رشته‌های فارسی و انگلیسی در `values/`، `values-fa/` و `values-en/`) اضافه گردید.
+
 ### اجرای کامل اولویت‌بندی ۲۰ مرحله‌ای روی کل دیتابیس (۱۳,۴۵۹ مدخل) — ۲۰۲۶-۱۲-۱۱
 
 - **پوشش ۱۰۰ درصدی دیتابیس زنده (نسخهٔ ۱۳۵) در ۲۰ مرحله (`PriorityPilot.kt` و `ReviewRepository.kt`):**

@@ -152,11 +152,11 @@ If any issue occurs during migration:
 ## 4. First-Admin Setup Wizard & Canonical Seed Import
 
 ### Recommended Path (Zero-CLI Web Setup Wizard)
-1. Ensure `ADMIN_BOOTSTRAP_TOKEN` (>=32-char random secret) is configured in GitHub Secrets and push to `main`. `.github/workflows/deploy.yml` automatically deploys the code, `.env`, and verified canonical seed files into `.htaccess`-protected `storage/seed/`.
+1. Ensure `ADMIN_BOOTSTRAP_TOKEN` (>=32-char random secret) is configured in GitHub Secrets and push to `main`. `.github/workflows/deploy.yml` automatically deploys the code and `.env` (and copies verified seed files to `.htaccess`-protected `storage/seed/` only if placed in `android-reference/seed/` locally).
 2. Open `https://yadin.manico.es/yadin/` in your browser. When no administrator exists yet, the **Initial Setup Wizard** opens automatically.
 3. Enter your `ADMIN_BOOTSTRAP_TOKEN`, verify username/email, use the built-in browser-local **Generate Strong Password & Copy** button, and click **Run Setup & Create Admin**.
    - Calls `POST /api/v1/admin/setup`, applies pending migrations (`001`–`003`) non-destructively, creates the first admin, and permanently locks the endpoint (`409`).
-4. Click **Sign in directly**, then click the one-click **Import 13,307-Word Seed** banner on the dashboard (calls `POST /api/v1/admin/vocabulary/import-seed` against `storage/seed/` with SHA-256 verification).
+4. Click **Sign in directly**, then click the one-click **Import Seed** banner on the dashboard if bootstrapping a fresh host from `storage/seed/` (calls `POST /api/v1/admin/vocabulary/import-seed` with SHA-256 verification).
 5. Remove `ADMIN_BOOTSTRAP_TOKEN` from GitHub Secrets after setup is complete.
 
 ### CLI / `curl` Alternative
@@ -177,8 +177,8 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 ## 5. CI/CD Deployment (GitHub Actions + Explicit FTPS)
 
 `.github/workflows/deploy.yml`:
-- Runs `composer validate`, `php -l` across all `.php` files, `php tests/run.php`, `node --check`, and `node --test tests/domain-algorithms.test.mjs` on every push.
-- Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `downloads/`, `src/`, `vendor/`, `web/`, `.htaccess`-protected `storage/seed/` (canonical seed manifest + gzipped package), and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
+- Runs `composer validate`, `php -l` across all `.php` files, `php tests/run.php` (self-contained with a temporary SHA-256 seed fixture under `sys_get_temp_dir()`), `node --check`, and `node --test tests/domain-algorithms.test.mjs` on every push.
+- Deploys `index.php`, `.htaccess`, `bootstrap/`, `database/`, `downloads/`, `src/`, `vendor/`, `web/`, and runtime `.env` over explicit FTPS (`ssl:verify-certificate true`, `ftp:ssl-force true`, `ftp:ssl-protect-data true`).
 - Probes `/yadin/`, `/api/v1/health`, `/api/v1/ready`, and `/api/v1/admin/setup/status` post-deploy and fails if `/yadin/`, `/health`, or `/ready` do not return HTTP `200`.
 - Does **not** automatically alter the production database on push.
 
@@ -186,12 +186,12 @@ curl -X POST "https://yadin.manico.es/yadin/api/v1/admin/setup" \
 
 ## 6. Android & Web Client Offline-First Sync & Feature Parity (`android-reference/` & `web/`)
 
-The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v3.1.0` / rev `126`**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. The Web client (`web/`, **IndexedDB v3**) shares the same domain logic, settings schema, backup format (`schemaVersion = 3`), relation metadata, Priority Focus Pool, and two-way sync protocol.
+The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed generated dynamically at build time from the live server into `BuildConfig.BUNDLED_SEED_*` & `assets/seed/seed_meta.json`, e.g., **`rev_135` / rev `135`**) lives in `android-reference/` and connects directly to `https://yadin.manico.es/yadin/api/v1` while remaining 100% functional offline. Static vocabulary database files are intentionally excluded from Git tracking so APKs never ship stale snapshots. The Web client (`web/`, **IndexedDB v3**) shares the same domain logic, 20-stage priority curriculum (`priorityPilot.js`), settings schema, backup format (`schemaVersion = 3`), relation metadata, Priority Focus Pool, and two-way sync protocol.
 
 ### 6.1 In-Place APK Update Guarantee
 - `applicationId` (`com.manidigit.yadin`) is unchanged and existing user data is preserved across upgrades.
 - Room upgrades non-destructively from **v11 → v12 → v13** (`MIGRATION_11_12` adds `sync_outbox` and `sync_metadata`; `MIGRATION_12_13` adds `concept_relations`, `focus_concepts`, and difficulty `updatedAt`) without modifying or deleting existing user tables or study progress.
-- APK signing in `/.github/workflows/android.yml` uses the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
+- APK signing in `/.github/workflows/android.yml` first runs `python3 scripts/sync_live_seed.py` against `https://yadin.manico.es/yadin/api/v1` to bundle the latest published vocabulary offline, and signs with the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
 - `.github/workflows/android.yml` automatically passes monotonically increasing `-PyadinVersionCode=$((127 + github.run_number))` and `-PyadinVersionName="2.5.5.${github.run_number}"` so every CI build has a strictly newer `versionCode` without manual Gradle edits.
 
 ### 6.2 Client Sync & Security Architecture
@@ -207,7 +207,7 @@ The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed **`13307_v
 - **Incremental Global Vocabulary Updates (`RemoteSeedUpdateRepository` & `CloudSyncManager`):**
   - Uses `GET /api/v1/vocabulary/manifest`, `GET /api/v1/vocabulary/categories`, `GET /api/v1/vocabulary/relations`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (no login required) to apply only newly published global vocabulary edits, relations, and tombstones while preserving all local learning progress.
   - When incremental delta upserts update `ConceptEntity.defaultDifficulty`, `CloudSyncManager.resolveCalibratedDifficultyUpdate()` monotonically upgrades unpracticed `DifficultyStateEntity` rows (`consecutiveCorrect == 0 && consecutiveWrong == 0 && !hasReachedVeryHard && serverDefault.ordinal > localCurrent.ordinal`) for both `NORMAL` and `REVERSE` directions without ever downgrading existing difficulties or touching practiced cards.
-  - On upgrade to seed revision `126` (`13307_v3.1.0`), `SeedImporter.shouldReimportForSeedUpgrade()` automatically populates comprehensively enriched baseline `SEED` `concept_relations` (`17,658` links across all 9 types) cleanly without overwriting `127+` online updates.
+  - Incremental seed updates cleanly pull only server revisions newer than the APK's bundled `seedRevision` (`135+`) while preserving legacy upgrades from `126` and keeping all `SEED`/`ADMIN` `concept_relations` synchronized.
 
 ### 6.3 Self-Hosted Android OTA Release & Auto-Update Workflow (Zero-Touch APK Inspection)
 Yadin distributes and updates its Android APK directly from `https://yadin.manico.es/` without requiring users to visit GitHub or admins to manually edit version numbers after uploading:

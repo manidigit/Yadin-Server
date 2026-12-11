@@ -708,7 +708,7 @@ fun SettingsScreen(
             )
         }
 
-        // Online Vocabulary Database Update Card (GitHub Static Seed)
+        // Online Vocabulary Database Update Card (Live Yadin Server)
         YadinCard(
             modifier = Modifier
                 .fillMaxWidth()

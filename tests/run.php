@@ -335,7 +335,7 @@ test('Auth & token security: login, hashed storage, rotation, reuse revocation, 
     $state['bobAccess'] = $bLogin['accessToken'];
 });
 
-test('Canonical 13,307-concept seed import: SHA-256 verification, exact counts, multi-translation order, idempotency', function () use ($router, $pdo, &$state): void {
+test('Canonical seed import: SHA-256 verification, exact counts, multi-translation order, idempotency', function () use ($router, $pdo, &$state): void {
     // Pre-create a private concept for Alice to prove seed import NEVER touches private user words
     $prePriv = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
         'entryType' => 'WORD',
@@ -349,22 +349,157 @@ test('Canonical 13,307-concept seed import: SHA-256 verification, exact counts, 
     assertEquals(201, $prePriv->status(), 'Create private concept before seed import');
     $state['alicePrivateId'] = $prePriv->jsonBody()['concept']['id'];
 
-    // Run real canonical seed import via admin API (reads android-reference/seed/seed_manifest.json + vocabulary_seed.json.gz)
+    // Create a self-contained, SHA-256-verified seed fixture under a temporary STORAGE_PATH
+    // so CI backend tests never rely on static vocabulary blobs in Git.
+    $tmpStorageRoot = sys_get_temp_dir() . '/yadin_seed_fixture_' . bin2hex(random_bytes(4));
+    $tmpSeedDir = $tmpStorageRoot . '/seed';
+    mkdir($tmpSeedDir, 0700, true);
+    $state['seedFixtureRoot'] = $tmpStorageRoot;
+    $state['prevStoragePathEnv'] = getenv('STORAGE_PATH');
+    $state['prevStoragePath$_ENV'] = $_ENV['STORAGE_PATH'] ?? null;
+    $state['prevStoragePath$_SERVER'] = $_SERVER['STORAGE_PATH'] ?? null;
+    putenv('STORAGE_PATH=' . $tmpStorageRoot);
+    $_ENV['STORAGE_PATH'] = $tmpStorageRoot;
+    $_SERVER['STORAGE_PATH'] = $tmpStorageRoot;
+
+    register_shutdown_function(static function () use ($tmpStorageRoot): void {
+        @unlink($tmpStorageRoot . '/seed/seed_manifest.json');
+        @unlink($tmpStorageRoot . '/seed/vocabulary_seed.json.gz');
+        @rmdir($tmpStorageRoot . '/seed');
+        @rmdir($tmpStorageRoot);
+    });
+
+    $categories = [];
+    for ($i = 0; $i < 12; $i++) {
+        $categories[] = [
+            'id' => Uuid::v4(),
+            'name' => 'دسته نمونه ' . ($i + 1),
+            'sortOrder' => $i,
+            'isDefault' => $i === 0,
+        ];
+    }
+
+    $concepts = [];
+    $contents = [];
+    $conceptCategories = [];
+    $difficultyStates = [];
+    for ($i = 0; $i < 15; $i++) {
+        $cid = Uuid::v4();
+        $catId = $categories[$i % 12]['id'];
+        $concepts[] = [
+            'id' => $cid,
+            'categoryId' => $catId,
+            'entryType' => $i === 0 ? 'PHRASE' : 'WORD',
+            'active' => true,
+            'createdAt' => 1764000000000 + $i,
+            'updatedAt' => 1764000000000 + $i,
+            'grammarRole' => $i === 0 ? 'EXPRESSION' : 'NOUN',
+            'isNegative' => false,
+        ];
+        $contents[] = [
+            'id' => Uuid::v4(),
+            'conceptId' => $cid,
+            'languageCode' => 'es',
+            'text' => 'término_' . ($i + 1),
+            'canonicalKey' => 'termino_' . ($i + 1),
+            'note' => $i === 0 ? 'نکته دستوری' : null,
+            'translationIndex' => 0,
+        ];
+        $faMeaningsCount = $i === 0 ? 3 : 1;
+        for ($t = 0; $t < $faMeaningsCount; $t++) {
+            $contents[] = [
+                'id' => Uuid::v4(),
+                'conceptId' => $cid,
+                'languageCode' => 'fa',
+                'text' => 'معنی ' . ($i + 1) . '_' . ($t + 1),
+                'canonicalKey' => 'معنی ' . ($i + 1) . '_' . ($t + 1),
+                'note' => null,
+                'translationIndex' => $t,
+            ];
+        }
+        $conceptCategories[] = ['conceptId' => $cid, 'categoryId' => $catId];
+        $diff = $i % 2 === 0 ? 'EASY' : 'MEDIUM';
+        foreach (['NORMAL', 'REVERSE'] as $dir) {
+            $difficultyStates[] = [
+                'id' => Uuid::v4(),
+                'conceptId' => $cid,
+                'direction' => $dir,
+                'current' => $diff,
+                'consecutiveCorrect' => 0,
+                'consecutiveWrong' => 0,
+                'hasReachedVeryHard' => false,
+            ];
+        }
+    }
+
+    $relations = [
+        [
+            'id' => Uuid::v4(),
+            'sourceConceptId' => $concepts[0]['id'],
+            'targetConceptId' => $concepts[1]['id'],
+            'relationType' => 'RELATED_TO',
+            'isBidirectional' => true,
+            'confidence' => 0.95,
+            'source' => 'SEED',
+            'note' => 'ارتباط آزمایشی اول',
+        ],
+        [
+            'id' => Uuid::v4(),
+            'sourceConceptId' => $concepts[2]['id'],
+            'targetConceptId' => $concepts[3]['id'],
+            'relationType' => 'SYNONYM',
+            'isBidirectional' => true,
+            'confidence' => 0.90,
+            'source' => 'SEED',
+            'note' => null,
+        ],
+    ];
+    $obsoleteIds = [Uuid::v4(), Uuid::v4()];
+
+    $seedPayload = [
+        'schemaVersion' => 1,
+        'seedVersion' => '126_test_fixture',
+        'data' => [
+            'categories' => $categories,
+            'concepts' => $concepts,
+            'contents' => $contents,
+            'conceptCategories' => $conceptCategories,
+            'difficultyStates' => $difficultyStates,
+            'relations' => $relations,
+            'obsoleteConceptIds' => $obsoleteIds,
+        ],
+    ];
+    $gzBytes = gzencode(json_encode($seedPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 6);
+    assertTrue(is_string($gzBytes), 'Compress temporary test seed JSON');
+    $pkgPath = $tmpSeedDir . '/vocabulary_seed.json.gz';
+    file_put_contents($pkgPath, $gzBytes);
+    $sha = hash_file('sha256', $pkgPath);
+    file_put_contents($tmpSeedDir . '/seed_manifest.json', json_encode([
+        'schemaVersion' => 1,
+        'seedRevision' => 126,
+        'seedVersion' => '126_test_fixture',
+        'conceptCount' => count($concepts),
+        'compressed' => true,
+        'sha256' => $sha,
+        'changelogEn' => 'Temporary CI fixture seed',
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $state['expectedSeedConcepts'] = count($concepts);
+
     $imp1 = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], ['Authorization' => 'Bearer ' . $state['adminAccess']]);
     assertEquals(201, $imp1->status(), 'First canonical seed import -> 201');
     $r1 = $imp1->jsonBody();
     assertEquals(false, $r1['alreadyImported'] ?? null, 'First import alreadyImported=false');
     assertEquals(126, $r1['seedRevision'] ?? null, 'Seed revision 126');
     assertEquals(12, $r1['categoriesImported'] ?? null, '12 global categories');
-    assertEquals(13307, $r1['conceptsImported'] ?? null, '13,307 canonical concepts');
-    assertEquals(42036, $r1['contentsImported'] ?? null, '42,036 canonical contents');
-    assertEquals(12196, $r1['conceptCategoriesImported'] ?? null, '12,196 concept-category links');
-    assertTrue(($r1['relationsImported'] ?? 0) >= 15000, 'Enriched seed relations imported (>= 15,000)');
-    assertEquals(222, $r1['obsoleteIdsRecorded'] ?? null, '222 obsolete IDs');
+    assertEquals(15, $r1['conceptsImported'] ?? null, '15 canonical fixture concepts');
+    assertEquals(32, $r1['contentsImported'] ?? null, '32 canonical fixture contents');
+    assertEquals(15, $r1['conceptCategoriesImported'] ?? null, '15 concept-category links');
+    assertEquals(2, $r1['relationsImported'] ?? null, '2 seed relations imported');
+    assertEquals(2, $r1['obsoleteIdsRecorded'] ?? null, '2 obsolete IDs');
 
     // Verify exact DB counts
     $faCount = (int) $pdo->query("SELECT COUNT(*) FROM contents cnt INNER JOIN concepts c ON c.id = cnt.concept_id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa'")->fetchColumn();
-    assertEquals(28729, $faCount, '28,729 global Persian translations preserved');
+    assertEquals(17, $faCount, '17 global Persian translations preserved');
 
     // Verify multi-translation concept ordering preserved (>1 fa row)
     $multiId = (string) $pdo->query("SELECT c.public_id FROM concepts c INNER JOIN contents cnt ON cnt.concept_id = c.id WHERE c.owner_user_id IS NULL AND cnt.language_code = 'fa' GROUP BY c.id HAVING COUNT(*) >= 3 LIMIT 1")->fetchColumn();
@@ -398,6 +533,24 @@ test('Official relations-only import restores missing links and keeps vocabulary
     $second = dispatch($router, 'POST', '/api/v1/admin/vocabulary/import-seed', [], $headers, $query);
     assertEquals(200, $second->status(), 'Safe to retry');
     assertEquals(0, $second->jsonBody()['relationsImported'], 'No duplicate links');
+
+    // Restore STORAGE_PATH env after seed fixture tests complete
+    $prevEnv = $state['prevStoragePathEnv'] ?? false;
+    if ($prevEnv === false) {
+        putenv('STORAGE_PATH');
+    } else {
+        putenv('STORAGE_PATH=' . $prevEnv);
+    }
+    if ($state['prevStoragePath$_ENV'] === null) {
+        unset($_ENV['STORAGE_PATH']);
+    } else {
+        $_ENV['STORAGE_PATH'] = $state['prevStoragePath$_ENV'];
+    }
+    if ($state['prevStoragePath$_SERVER'] === null) {
+        unset($_SERVER['STORAGE_PATH']);
+    } else {
+        $_SERVER['STORAGE_PATH'] = $state['prevStoragePath$_SERVER'];
+    }
 });
 
 test('Vocabulary publication recovers pre-baseline changes without rewriting concepts', function (): void {
@@ -455,7 +608,7 @@ test('Global vocabulary API & admin publish: manifest, snapshot, changes, tombst
     $manifest = dispatch($router, 'GET', '/api/v1/vocabulary/manifest');
     assertEquals(200, $manifest->status(), 'Manifest returns 200');
     assertEquals(126, $manifest->jsonBody()['revisionNumber'] ?? null, 'Manifest revision 126');
-    assertEquals(13307, $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
+    assertEquals($state['expectedSeedConcepts'], $manifest->jsonBody()['conceptCount'] ?? null, 'Manifest excludes private & draft concepts');
 
     $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['cursor' => '0', 'limit' => '10']);
     assertEquals(200, $snap->status(), 'Snapshot returns 200');

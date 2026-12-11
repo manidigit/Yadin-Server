@@ -4,13 +4,34 @@ plugins {
     alias(libs.plugins.ksp) apply false
 }
 
+tasks.register("syncLiveSeed") {
+    group = "yadin"
+    description = "Fetches the latest published vocabulary database from https://yadin.manico.es/yadin/api/v1 into assets/seed/ and seed/."
+
+    doLast {
+        val repoRoot = rootDir.parentFile
+        val scriptFile = File(repoRoot, "scripts/sync_live_seed.py")
+        require(scriptFile.exists()) { "Live seed sync script not found: ${scriptFile.absolutePath}" }
+
+        val process = ProcessBuilder("python3", scriptFile.absolutePath, "--root", repoRoot.absolutePath)
+            .directory(repoRoot)
+            .inheritIO()
+            .start()
+        val exitCode = process.waitFor()
+        if (exitCode != 0) {
+            throw GradleException("scripts/sync_live_seed.py failed with exit code $exitCode")
+        }
+    }
+}
+
 tasks.register("packageRemoteSeed") {
     group = "yadin"
-    description = "Compresses app/src/main/assets/seed/vocabulary_seed.json into seed/vocabulary_seed.json.gz and updates seed/seed_manifest.json."
+    description = "Compresses app/src/main/assets/seed/vocabulary_seed.json into seed/vocabulary_seed.json.gz and updates seed/seed_manifest.json using seed_meta.json."
 
     doLast {
         val sourceFile = file("app/src/main/assets/seed/vocabulary_seed.json")
         require(sourceFile.exists()) { "Source seed file not found: ${sourceFile.absolutePath}" }
+        val metaFile = file("app/src/main/assets/seed/seed_meta.json")
 
         val seedDir = file("seed")
         if (!seedDir.exists()) seedDir.mkdirs()
@@ -18,7 +39,6 @@ tasks.register("packageRemoteSeed") {
         val gzFile = File(seedDir, "vocabulary_seed.json.gz")
         val manifestFile = File(seedDir, "seed_manifest.json")
 
-        // Deterministic GZIP compression
         sourceFile.inputStream().buffered().use { input ->
             java.util.zip.GZIPOutputStream(gzFile.outputStream().buffered()).use { gzipOut ->
                 input.copyTo(gzipOut, bufferSize = 32 * 1024)
@@ -37,17 +57,23 @@ tasks.register("packageRemoteSeed") {
             md.digest().joinToString("") { "%02x".format(it) }
         }
 
-        val seedRevision = (project.findProperty("seedRevision") as? String)?.toIntOrNull() ?: 126
-        val seedVersion = (project.findProperty("seedVersion") as? String)?.takeIf { it.isNotBlank() } ?: "13307_v3.1.0"
-        val conceptCount = (project.findProperty("conceptCount") as? String)?.toIntOrNull() ?: 13307
+        val metaText = if (metaFile.exists()) metaFile.readText(Charsets.UTF_8) else ""
+        fun metaInt(key: String): Int? = Regex("\"$key\"\\s*:\\s*(\\d+)").find(metaText)?.groupValues?.get(1)?.toIntOrNull()
+        fun metaStr(key: String): String? = Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(metaText)?.groupValues?.get(1)
+
+        val seedRevision = (project.findProperty("seedRevision") as? String)?.toIntOrNull() ?: metaInt("seedRevision") ?: 135
+        val seedVersion = (project.findProperty("seedVersion") as? String)?.takeIf { it.isNotBlank() } ?: metaStr("seedVersion") ?: "rev_$seedRevision"
+        val conceptCount = (project.findProperty("conceptCount") as? String)?.toIntOrNull() ?: metaInt("conceptCount") ?: 13459
+        val relationCount = (project.findProperty("relationCount") as? String)?.toIntOrNull() ?: metaInt("relationCount") ?: 17584
         val updatedAt = (project.findProperty("updatedAt") as? String)?.takeIf { it.isNotBlank() }
+            ?: metaStr("updatedAt")
             ?: java.time.LocalDate.now().toString()
         val downloadUrl = (project.findProperty("downloadUrl") as? String)?.takeIf { it.isNotBlank() }
-            ?: "https://raw.githubusercontent.com/manidigit/Yadin-Server/main/android-reference/seed/vocabulary_seed.json.gz"
+            ?: "https://yadin.manico.es/yadin/api/v1/vocabulary/snapshot"
         val changelogFa = (project.findProperty("changelogFa") as? String)?.takeIf { it.isNotBlank() }
-            ?: "پالایش جامع نقش‌های دستوری و گسترش کامل گراف روابط واژگان (۱۳٬۳۰۷ مفهوم)."
+            ?: "همگام‌سازی خودکار بانک واژگان از سرور یادین (بازبینی $seedRevision)."
         val changelogEn = (project.findProperty("changelogEn") as? String)?.takeIf { it.isNotBlank() }
-            ?: "Refined grammatical role classification and enriched relation graph for 13,307 concepts."
+            ?: "Live vocabulary database synced from Yadin server (revision $seedRevision)."
 
         fun esc(s: String): String = s
             .replace("\\", "\\\\")
@@ -66,10 +92,11 @@ tasks.register("packageRemoteSeed") {
             appendLine("  \"compressed\": true,")
             appendLine("  \"downloadUrl\": \"${esc(downloadUrl)}\",")
             appendLine("  \"changelogFa\": \"${esc(changelogFa)}\",")
-            appendLine("  \"changelogEn\": \"${esc(changelogEn)}\"")
+            appendLine("  \"changelogEn\": \"${esc(changelogEn)}\",")
+            appendLine("  \"relationCount\": $relationCount")
             appendLine("}")
         }
         manifestFile.writeText(manifestJson, Charsets.UTF_8)
-        logger.lifecycle("Generated ${gzFile.path} (${gzFile.length()} bytes) and ${manifestFile.path} (sha256=$sha256)")
+        logger.lifecycle("Generated ${gzFile.path} (${gzFile.length()} bytes) and ${manifestFile.path} (rev=$seedRevision, sha256=$sha256)")
     }
 }

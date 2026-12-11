@@ -1,12 +1,17 @@
-# Canonical vocabulary seed
+# Live Vocabulary Seed Sync (No Static Database in Git)
 
-The canonical compressed seed is packaged from `app/src/main/assets/seed/vocabulary_seed.json` by `gradle packageRemoteSeed` and verified by `.github/workflows/sync-android-seed.yml`. The manifest is mirrored here as `seed_manifest.json`.
+Yadin no longer commits static `vocabulary_seed.json`, `vocabulary_seed.json.gz`, or `seed_manifest.json` database blobs to GitHub, ensuring builds can never drift out of sync with the live server.
 
-Expected:
-- Version: `13307_v2.5.0`
-- Revision: `124`
-- Concepts: `13307`
-- Compressed bytes: `3917372`
-- SHA-256: `0964acbecdecf38959940b01d17da008ca1162401c5761f5a18b4caae1b6f244`
+Instead, every Android CI build (`.github/workflows/android.yml`) and Gradle build automatically generates the seed directly from the live production server (`https://yadin.manico.es/yadin/api/v1`) using:
 
-Do not edit or regenerate the package. Verify the checksum before import.
+```bash
+python3 scripts/sync_live_seed.py
+# or from android-reference/:
+./gradlew syncLiveSeed
+```
+
+Generated artifacts (all gitignored):
+- `android-reference/app/src/main/assets/seed/vocabulary_seed.json`
+- `android-reference/app/src/main/assets/seed/seed_meta.json`
+- `android-reference/seed/vocabulary_seed.json.gz`
+- `android-reference/seed/seed_manifest.json`

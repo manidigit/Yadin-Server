@@ -151,7 +151,7 @@ class SettingsViewModel(
     /** لیست فایل‌های پشتیبان و خروجی ذخیره‌شده در پوشه backups برنامه */
     val internalBackups: StateFlow<List<File>> = _internalBackups.asStateFlow()
 
-    // --- وضعیت به‌روزرسانی آنلاین بانک واژگان از گیت‌هاب ---
+    // --- وضعیت به‌روزرسانی آنلاین دیتابیس کلمات از سرور زنده یادین ---
     private val _installedSeedVersion = MutableStateFlow(SeedImporter.CURRENT_SEED_VERSION)
     val installedSeedVersion: StateFlow<String> = _installedSeedVersion.asStateFlow()
 
@@ -643,7 +643,7 @@ class SettingsViewModel(
     }
 
     // ==========================================
-    // به‌روزرسانی آنلاین بانک واژگان از مخزن گیت‌هاب
+    // به‌روزرسانی آنلاین دیتابیس کلمات از سرور زنده یادین
     // ==========================================
 
     fun refreshInstalledSeedInfo() {

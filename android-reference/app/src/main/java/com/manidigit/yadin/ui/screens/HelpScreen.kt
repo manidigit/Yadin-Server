@@ -1,7 +1,9 @@
 package com.manidigit.yadin.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,22 +12,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -194,6 +205,96 @@ fun HelpScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.help_queue_item5_title),
                     description = stringResource(R.string.help_queue_item5_desc)
                 )
+            }
+        }
+
+        // ۳.۵ راهنمای تفصیلی ۲۰ سطح آموزشی (مراحل ۱ تا ۲۰)
+        var stagesExpanded by rememberSaveable { mutableStateOf(false) }
+        val stagesToggleLabel = stringResource(
+            if (stagesExpanded) R.string.help_20_stages_collapse else R.string.help_20_stages_expand
+        )
+        YadinCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("help_20_stages_card"),
+            backgroundColor = colors.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                YadinSectionHeader(
+                    title = stringResource(R.string.help_20_stages_header_title),
+                    subtitle = stringResource(R.string.help_20_stages_header_subtitle),
+                    icon = icons.leitnerBox,
+                    iconTint = colors.primary
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.primary.copy(alpha = 0.08f))
+                        .border(1.dp, colors.primary.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                        .clickable { stagesExpanded = !stagesExpanded }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("help_20_stages_toggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stagesToggleLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (stagesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = stagesToggleLabel,
+                        tint = colors.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = stagesExpanded) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HelpAlgorithmDetailBox(
+                            icon = icons.leitnerBox,
+                            accentColor = colors.success,
+                            badgeText = stringResource(R.string.help_20_stages_phase1_badge),
+                            title = stringResource(R.string.help_20_stages_phase1_title),
+                            description = stringResource(R.string.help_20_stages_phase1_body)
+                        )
+                        HelpAlgorithmDetailBox(
+                            icon = icons.dueSchedule,
+                            accentColor = colors.primary,
+                            badgeText = stringResource(R.string.help_20_stages_phase2_badge),
+                            title = stringResource(R.string.help_20_stages_phase2_title),
+                            description = stringResource(R.string.help_20_stages_phase2_body)
+                        )
+                        HelpAlgorithmDetailBox(
+                            icon = icons.brandSparkle,
+                            accentColor = colors.accentPurple,
+                            badgeText = stringResource(R.string.help_20_stages_phase3_badge),
+                            title = stringResource(R.string.help_20_stages_phase3_title),
+                            description = stringResource(R.string.help_20_stages_phase3_body)
+                        )
+                        HelpAlgorithmDetailBox(
+                            icon = icons.navLibrary,
+                            accentColor = colors.warning,
+                            badgeText = stringResource(R.string.help_20_stages_phase4_badge),
+                            title = stringResource(R.string.help_20_stages_phase4_title),
+                            description = stringResource(R.string.help_20_stages_phase4_body)
+                        )
+                    }
+                }
             }
         }
 

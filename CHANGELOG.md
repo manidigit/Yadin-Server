@@ -2,6 +2,12 @@
 
 ## Unreleased (2026-12-11)
 
+- **Live-Server Seed Sync (Removed Static Seed DB from Git) & Full 20-Stage Documentation:**
+  - Removed stale static vocabulary seed blobs (`vocabulary_seed.json`, `vocabulary_seed.json.gz`, `seed_manifest.json`, `seed_meta.json`) from Git tracking via `.gitignore` and `android-reference/.gitignore`, and deleted `.github/workflows/sync-android-seed.yml` so GitHub/Android builds never drift from the live database.
+  - Added `scripts/sync_live_seed.py` and wired automatic build-time live-server seed generation (`https://yadin.manico.es/yadin/api/v1`) into `.github/workflows/android.yml`, `android-reference/build.gradle.kts`, `android-reference/app/build.gradle.kts` (`BuildConfig.BUNDLED_SEED_REVISION` / `VERSION` / `CONCEPT_COUNT`), and `SeedImporter.kt`.
+  - Replaced static Git seed fixture dependencies in `tests/run.php` with a self-contained runtime temporary fixture, and aligned `RemoteSeedUpdateTest.kt` / `VocabularyAuditServiceTest.kt` with dynamic `seed_meta.json` validation.
+  - Added complete level-by-level descriptions of all **4 CEFR phases and all 20 learning stages (`1`–`20`)**—covering CEFR range, word types, verb tenses/forms, grammar structures, and phrases—across `README.md`, `android-reference/README.md`, `docs/LEARNING_PRIORITY_PILOT.md`, `docs/WEB_APP.md`, `docs/API_AND_DEPLOYMENT.md`, Web In-App Help (`web/js/ui/views.js`), and Android In-App Help (`HelpScreen.kt` + localized `strings.xml` in `values/`, `values-fa/`, `values-en/`).
+
 - **Full 20-Stage Database Priority Rollout (13,459 Concepts — Web & Android):**
   - Replaced the 512-word 4-stage pilot with the complete **20-stage Spanish-first learning progression** (`docs/20_STAGE_SPANISH_LEARNING_ROADMAP.md`) covering **all 13,459 unique concepts** from live vocabulary revision `135` (`scripts/classify_20_stages.py`, exported to `docs/learning-priority/priority-matches-20-stages.csv`).
   - Applied topic-agnostic survival & two-pass ceiling classification so essential phrases across categories (e.g., transport, medical symptoms, daily expressions) appear in Stages 1–3 while complex idioms, proverbs, and technical terms cascade cleanly through Stages 16–20.

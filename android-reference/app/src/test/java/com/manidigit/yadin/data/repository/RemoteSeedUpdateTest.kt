@@ -139,12 +139,27 @@ class RemoteSeedUpdateTest {
         val manifestFile = File(repoRoot!!, "seed/seed_manifest.json")
         val gzFile = File(repoRoot, "seed/vocabulary_seed.json.gz")
         val bundledSeedFile = File(repoRoot, "app/src/main/assets/seed/vocabulary_seed.json")
+        val bundledMetaFile = File(repoRoot, "app/src/main/assets/seed/seed_meta.json")
 
         assertTrue("Expected seed/vocabulary_seed.json.gz to exist", gzFile.exists())
         assertTrue("Expected bundled vocabulary_seed.json to exist", bundledSeedFile.exists())
+        assertTrue("Expected bundled seed_meta.json to exist", bundledMetaFile.exists())
 
         val manifest = SeedManifestParser.parse(manifestFile.readText(Charsets.UTF_8))
+        val metaFields = SeedManifestParser.parseFlatJsonObject(bundledMetaFile.readText(Charsets.UTF_8))
+        val metaRevision = (metaFields["seedRevision"] as? Number)?.toInt()
+        val metaVersion = (metaFields["seedVersion"] as? String)?.trim()
 
+        assertEquals(
+            "Expected seed_meta.json seedRevision to match SeedImporter.CURRENT_BUNDLED_SEED_REVISION",
+            SeedImporter.CURRENT_BUNDLED_SEED_REVISION,
+            metaRevision
+        )
+        assertEquals(
+            "Expected seed_meta.json seedVersion to match SeedImporter.CURRENT_SEED_VERSION",
+            SeedImporter.CURRENT_SEED_VERSION,
+            metaVersion
+        )
         assertEquals(
             "Expected manifest.seedRevision (${manifest.seedRevision}) to match SeedImporter.CURRENT_BUNDLED_SEED_REVISION (${SeedImporter.CURRENT_BUNDLED_SEED_REVISION}) in ${manifestFile.path}",
             SeedImporter.CURRENT_BUNDLED_SEED_REVISION,
@@ -260,11 +275,11 @@ class RemoteSeedUpdateTest {
                 installedRevision = 124
             )
         )
-        // Old APK saved rev matching current revision before v3.0.0 metadata existed: must reimport once
+        // Mismatched version on current revision must reimport once
         assertTrue(
             SeedImporter.shouldReimportForSeedUpgrade(
-                totalCount = 13304,
-                installedVersion = "rev_${SeedImporter.CURRENT_BUNDLED_SEED_REVISION}",
+                totalCount = 13459,
+                installedVersion = "legacy_uncalibrated_${SeedImporter.CURRENT_BUNDLED_SEED_REVISION}",
                 installedRevision = SeedImporter.CURRENT_BUNDLED_SEED_REVISION
             )
         )

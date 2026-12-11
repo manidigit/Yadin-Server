@@ -3,6 +3,7 @@ package com.manidigit.yadin.data.repository
 import android.content.Context
 import android.util.JsonReader
 import androidx.room.withTransaction
+import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.local.dao.AchievementDao
 import com.manidigit.yadin.data.local.dao.ConceptDao
@@ -57,8 +58,8 @@ class SeedImporter(
 ) {
 
     companion object {
-        const val CURRENT_SEED_VERSION = "13307_v3.1.0"
-        const val CURRENT_BUNDLED_SEED_REVISION = 126
+        val CURRENT_SEED_VERSION: String = BuildConfig.BUNDLED_SEED_VERSION
+        val CURRENT_BUNDLED_SEED_REVISION: Int = BuildConfig.BUNDLED_SEED_REVISION
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
@@ -188,13 +189,30 @@ class SeedImporter(
         }
     }
 
+    private fun readBundledSeedMeta(): Pair<String, Int> {
+        return try {
+            context.assets.open("seed/seed_meta.json").use { metaStream ->
+                val raw = metaStream.bufferedReader(Charsets.UTF_8).readText()
+                val obj = JSONObject(raw)
+                val rev = obj.optInt("seedRevision", CURRENT_BUNDLED_SEED_REVISION)
+                    .takeIf { it > 0 } ?: CURRENT_BUNDLED_SEED_REVISION
+                val ver = obj.optString("seedVersion", "").trim()
+                    .ifBlank { CURRENT_SEED_VERSION }
+                ver to rev
+            }
+        } catch (_: Exception) {
+            CURRENT_SEED_VERSION to CURRENT_BUNDLED_SEED_REVISION
+        }
+    }
+
     suspend fun importSeedIfNeeded(onProgress: (Float, String) -> Unit) = withContext(Dispatchers.IO) {
+        val (targetVersion, targetRevision) = readBundledSeedMeta()
         val result = try {
             context.assets.open("seed/vocabulary_seed.json").use { assetStream ->
                 importSeedFromStream(
                     inputStream = assetStream,
-                    targetSeedVersion = CURRENT_SEED_VERSION,
-                    targetSeedRevision = CURRENT_BUNDLED_SEED_REVISION,
+                    targetSeedVersion = targetVersion,
+                    targetSeedRevision = targetRevision,
                     onProgress = onProgress
                 )
             }
@@ -209,7 +227,7 @@ class SeedImporter(
 
     /**
      * همگام‌سازی ایمن و بدون تخریب پیشرفت مطالعه از هر جریان ورودی JSON بذر
-     * (چه فایل داخلی assets و چه فایل دانلودشده از مخزن گیت‌هاب).
+     * (چه فایل داخلی assets ساخته‌شده از سرور زنده و چه به‌روزرسانی آنلاین دریافت‌شده از سرور یادین).
      *
      * تمامی رکوردهای پیشرفت (learning_states)، تاریخچه مرور، نشست‌ها و واژگان شخصی کاربر
      * حفظ شده و در پایان نسخه و شماره بازبینی جدید در جدول settings ثبت می‌گردد.

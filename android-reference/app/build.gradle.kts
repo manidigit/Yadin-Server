@@ -37,6 +37,37 @@ ensureKeystoreExists(appKeystoreFile)
 val userHomeKeystore = File(System.getProperty("user.home"), ".android/debug.keystore")
 ensureKeystoreExists(userHomeKeystore)
 
+val seedAssetFile = file("src/main/assets/seed/vocabulary_seed.json")
+val seedMetaFile = file("src/main/assets/seed/seed_meta.json")
+val seedPkgFile = rootProject.file("seed/vocabulary_seed.json.gz")
+val seedManifestFile = rootProject.file("seed/seed_manifest.json")
+val refreshLiveSeed = (project.findProperty("refreshLiveSeed") as? String)?.toBoolean() == true
+
+if (refreshLiveSeed || !seedAssetFile.exists() || !seedMetaFile.exists() || !seedPkgFile.exists() || !seedManifestFile.exists()) {
+    val repoRoot = rootProject.projectDir.parentFile
+    val syncScript = File(repoRoot, "scripts/sync_live_seed.py")
+    if (syncScript.exists()) {
+        try {
+            logger.lifecycle("Vocabulary seed artifacts missing or refresh requested; syncing live DB from yadin.manico.es...")
+            val proc = ProcessBuilder("python3", syncScript.absolutePath, "--root", repoRoot.absolutePath)
+                .directory(repoRoot)
+                .inheritIO()
+                .start()
+            val code = proc.waitFor()
+            if (code != 0) {
+                logger.warn("scripts/sync_live_seed.py exited with code $code; using fallback BuildConfig seed metadata if available.")
+            }
+        } catch (e: Exception) {
+            logger.warn("Could not run scripts/sync_live_seed.py: ${e.message}")
+        }
+    }
+}
+
+val seedMetaRaw = if (seedMetaFile.exists()) seedMetaFile.readText(Charsets.UTF_8) else ""
+val bundledSeedRevision = Regex("\"seedRevision\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 135
+val bundledSeedVersion = Regex("\"seedVersion\"\\s*:\\s*\"([^\"]+)\"").find(seedMetaRaw)?.groupValues?.get(1) ?: "rev_$bundledSeedRevision"
+val bundledSeedConceptCount = Regex("\"conceptCount\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 13459
+
 android {
     namespace = "com.manidigit.yadin"
     compileSdk = 34
@@ -51,6 +82,10 @@ android {
             ?: System.getenv("YADIN_VERSION_NAME")?.takeIf { it.isNotBlank() }
         versionCode = maxOf(127, ciVersionCode ?: 127)
         versionName = ciVersionName ?: "2.5.5"
+
+        buildConfigField("int", "BUNDLED_SEED_REVISION", bundledSeedRevision.toString())
+        buildConfigField("String", "BUNDLED_SEED_VERSION", "\"${bundledSeedVersion.replace("\"", "\\\"")}\"")
+        buildConfigField("int", "BUNDLED_SEED_CONCEPT_COUNT", bundledSeedConceptCount.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
