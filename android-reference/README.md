@@ -1,13 +1,13 @@
-# Yadin Android Client (Offline-First + Cloud Sync)
+# اپلیکیشن یادین نسخهٔ اندروید (Yadin Android)
 
-This folder contains the unified Android application (`com.manidigit.yadin`, **v2.5.5 / versionCode 127+** with automatic CI run numbering, Room **v13**) inside the `manidigit/Yadin-Server` monorepo.
+این بخش شامل برنامهٔ اندروید یادین (`com.manidigit/yadin`، **نسخهٔ ۲.۵.۵ / کد ساخت ۱۲۷+**) با بانک بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ واژه و اصطلاح کاربردی، مسیر آموزشی ۲۰ مرحله‌ای، و کارکرد کاملاً آفلاین همراه با همگام‌سازی ابری اختیاری است.
 
-## In-app Guide & About Screen
+## راهنما و درباره برنامه درون اپلیکیشن
 
-- Open **Settings → راهنما و آموزش جامع یادین** for the full 9-part guide covering Quick Start, the 3 SRS engines (`Yadin`, `SM-2`, `FSRS`), smart queue ordering, related flashcard review, dynamic difficulty, Focus Pool («مخزن کلمات مهم ★»), bidirectional Cloud Sync (`yadin.manico.es`), and automated OTA updates.
-- Open **Settings → درباره یادین** for canonical specifications (13,307 standard Spanish words across 24 categories), direct Web App / GitHub / WhatsApp links, and the interactive OTA update status card.
+- **تنظیمات ← راهنما و آموزش جامع یادین:** راهنمای گام‌به‌گام کاربری شامل شروع سریع، مقایسهٔ ۳ موتور تکرار فاصله‌دار (`یادین لایتنر`، `SM-2` و `FSRS`)، مسیر یادگیری ۲۰ مرحله‌ای، تفاوت اولویت‌بندی با فیلترها، مرور کلمات مرتبط، سطح سختی پویا، مخزن کلمات مهم (★)، و همگام‌سازی ابری با وب (`yadin.manico.es`).
+- **تنظیمات ← درباره یادین:** شناسنامه و ویژگی‌های برنامه، بانک گستردهٔ بیش از ۱۳٬۰۰۰ واژه، دسترسی مستقیم به وب‌اپلیکیشن، گیت‌هاب و سیستم به‌روزرسانی خودکار درون‌برنامه‌ای (OTA).
 
-## Key Capabilities
+## ویژگی‌های کلیدی برنامه
 
 1. **100% Offline-First Core:** All study/review sessions (Leitner, SM-2, FSRS), Flashcards, Quiz, Library, Progress Statistics, Achievements, TTS, and local Backup/Restore operate directly on the on-device Room SQLite database without requiring internet connectivity.
 2. **Non-Destructive Upgrade (`Room v11 → v12 → v13`):** `MIGRATION_11_12` adds `sync_outbox` and `sync_metadata`, and `MIGRATION_12_13` adds `concept_relations`, `focus_concepts`, and `updatedAt` difficulty tracking without dropping or altering any existing user vocabulary, learning progress, review history, or settings. Combined with preserved `applicationId` (`com.manidigit.yadin`) and canonical APK signing, existing users upgrade directly in-place without uninstalling or losing data.

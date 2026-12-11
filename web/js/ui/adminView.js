@@ -212,7 +212,7 @@ export function renderAdminView(ctx) {
 
   const usersCard = el('div', { className: 'card stack' },
     el('div', { className: 'row-between' },
-      el('h3', { className: 'card-title', style: { margin: 0 } }, `کاربران سامانه (${formatFaNumber(users.length)})`),
+      el('h3', { className: 'card-title', style: { margin: 0 } }, `کاربران برنامه (${formatFaNumber(users.length)})`),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.loadAdminUsers() }, 'بروزرسانی لیست')
     ),
     users.length === 0

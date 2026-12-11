@@ -383,9 +383,9 @@ export function renderLoginView(ctx) {
         className: 'stat-tile',
         style: { marginBottom: '16px', gap: '10px', borderColor: 'var(--primary)' },
       },
-        el('strong', {}, 'اولین اجرای سامانه یادین'),
+        el('strong', {}, 'اولین اجرای برنامهٔ یادین'),
         el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } },
-          'هنوز حساب مدیری در دیتابیس ساخته نشده است. بدون نیاز به phpMyAdmin یا ترمینال، از اینجا سامانه را یک‌بار راه‌اندازی کنید.'
+          'هنوز حساب مدیری در دیتابیس ساخته نشده است. بدون نیاز به phpMyAdmin یا ترمینال، از اینجا پایگاه داده برنامه را یک‌بار راه‌اندازی کنید.'
         ),
         el('button', {
           type: 'button',
@@ -450,13 +450,13 @@ export function renderLoginView(ctx) {
         el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, 'Y'),
         el('div', {},
           el('h1', { className: 'brand-title' }, 'یادین | Yadin'),
-          el('p', { className: 'brand-subtitle' }, 'سامانه یادگیری هوشمند اسپانیایی-فارسی با همگام‌سازی ابری')
+          el('p', { className: 'brand-subtitle' }, 'برنامهٔ یادگیری هوشمند اسپانیایی-فارسی با همگام‌سازی ابری')
         )
       ),
       setupPrompt,
       form,
       el('p', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '18px', textAlign: 'center' } },
-        'حساب‌های کاربری توسط مدیر سامانه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
+        'حساب‌های کاربری توسط مدیر برنامه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
       )
     )
   );
@@ -2317,6 +2317,12 @@ export function renderSettingsView(ctx) {
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
         'واژگان دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. تمام تغییرات کتابخانه، دسته‌ها، سطل زباله و پیشرفت شما بین وب و اندروید دوطرفه همگام‌سازی می‌شوند.'
       )
+    ),
+    el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
+      el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۷. مسیر ۲۰ مرحله‌ای و تفاوت «اولویت مرحله‌ای» با «فیلتر کردن»'),
+      el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
+        'بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ لغت، اصطلاح و جمله در یک مسیر آموزشی ۲۰ مرحله‌ای مرتب شده‌اند تا افراد مبتدی از لغات پایه شروع کنند و سردرگم نشوند. این مراحل قفل اجباری ندارند و اگر در مرحله‌ای کلمه نباشد سیستم خودکار از مرحله بعد می‌آورد. همچنین اولویت فقط ترتیب را منظم می‌کند؛ زبان‌آموزان متوسط یا پیشرفته که نمی‌خواهند از صفر شروع کنند، می‌توانند از فیلترهای بالای صفحه مرور یا کتابخانه استفاده کنند تا فقط روی موضوع، سطح سختی یا جملات دلخواه تمرکز کنند.'
+      )
     )
   );
   let guideOpen = false;
@@ -2339,12 +2345,12 @@ export function renderSettingsView(ctx) {
       el('span', { className: 'status-pill tone-blue' }, `نسخه ${currentVerName}`)
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem', lineHeight: '1.7' } },
-      'یادین یک سامانه پیشرفته، جامع و مدرن برای یادگیری واژگان زبان اسپانیایی است که بر پایه سه موتور علمی تکرار فاصله‌دار (لایتنر یادین، SuperMemo 2 و FSRS مدرن)، بانک ۱۳,۳۰۷ واژه استاندارد، شبکه روابط معنایی و ریشه‌شناسی، و همگام‌سازی ابری دوطرفه بین اندروید و وب‌اپلیکیشن طراحی شده است.'
+      'یادین یک اپلیکیشن و برنامهٔ پیشرفته، جامع و کاربردی برای یادگیری واژگان، اصطلاحات و جملات زبان اسپانیایی است که بر پایه سه موتور علمی تکرار فاصله‌دار (لایتنر یادین، SuperMemo 2 و FSRS مدرن)، بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ واژه در مسیر آموزشی ۲۰ مرحله‌ای، شبکه روابط معنایی و ریشه‌شناسی، و همگام‌سازی ابری دوطرفه بین اندروید و وب‌اپلیکیشن طراحی شده است.'
     ),
     el('div', { className: 'grid-2', style: { gap: '10px' } },
       el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
-        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '📚 بانک واژگان استاندارد'),
-        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, '۱۳,۳۰۷ واژه کاربردی در ۲۴ دسته موضوعی به همراه تلفظ صوتی (TTS) و روابط معنایی.')
+        el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '📚 بیش از ۱۳٬۰۰۰ واژه و اصطلاح'),
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ واژه، اصطلاح و جمله در ۲۴ دسته موضوعی و مسیر ۲۰ مرحله‌ای به همراه تلفظ صوتی (TTS).')
       ),
       el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
         el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '🧠 الگوریتم‌های سه‌گانه SRS'),

@@ -3817,7 +3817,7 @@ function getRouteTitle(route) {
     case 'library': return 'کتابخانه واژگان';
     case 'progress': return 'آمار و دستاوردها';
     case 'settings': return 'تنظیمات و دستگاه‌ها';
-    case 'admin': return 'پنل مدیریت سامانه';
+    case 'admin': return 'پنل مدیریت برنامه';
     default: return 'یادین';
   }
 }

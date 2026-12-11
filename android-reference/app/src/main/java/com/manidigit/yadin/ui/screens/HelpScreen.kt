@@ -188,6 +188,12 @@ fun HelpScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.help_queue_item4_title),
                     description = stringResource(R.string.help_queue_item4_desc)
                 )
+                HelpQuickStepRow(
+                    icon = icons.filter,
+                    accentColor = colors.secondary,
+                    title = stringResource(R.string.help_queue_item5_title),
+                    description = stringResource(R.string.help_queue_item5_desc)
+                )
             }
         }
 
