@@ -452,20 +452,33 @@ class ReviewRepository(
             }
         }
 
-        // 1. Due/practiced cards within staged curriculum (Stage 1 -> 2 -> 3 -> 4)
-        for (stageIds in stages) {
-            val remaining = maxCards - selected.size
-            if (remaining <= 0) break
-            val limit = (remaining * 4).coerceIn(remaining, 400)
-            appendFiltered(fetch(limit, 1, stageIds), remaining)
+        suspend fun fetchStageChunked(bucket: Int, stageIds: List<String>, remaining: Int): List<String> {
+            if (stageIds.isEmpty() || remaining <= 0) return emptyList()
+            val perQueryLimit = (remaining * 4).coerceIn(remaining, 400)
+            if (stageIds.size <= 250) {
+                return fetch(perQueryLimit, bucket, stageIds)
+            }
+            val collected = ArrayList<String>(perQueryLimit)
+            for (chunk in stageIds.shuffled().chunked(250)) {
+                val needed = perQueryLimit - collected.size
+                if (needed <= 0) break
+                collected.addAll(fetch(needed, bucket, chunk))
+            }
+            return collected
         }
 
-        // 2. Fresh cards within staged curriculum (Stage 1 -> 2 -> 3 -> 4)
+        // 1. Due/practiced cards within staged curriculum (Stage 1 -> 2 -> ... -> 20)
         for (stageIds in stages) {
             val remaining = maxCards - selected.size
             if (remaining <= 0) break
-            val limit = (remaining * 4).coerceIn(remaining, 400)
-            appendFiltered(fetch(limit, 2, stageIds), remaining)
+            appendFiltered(fetchStageChunked(1, stageIds, remaining), remaining)
+        }
+
+        // 2. Fresh cards within staged curriculum (Stage 1 -> 2 -> ... -> 20)
+        for (stageIds in stages) {
+            val remaining = maxCards - selected.size
+            if (remaining <= 0) break
+            appendFiltered(fetchStageChunked(2, stageIds, remaining), remaining)
         }
 
         // 3. Waterfall fallback: due/practiced cards outside staged catalog
@@ -548,7 +561,7 @@ class ReviewRepository(
         }
         if (candidateIds.isEmpty()) return baseSelected
 
-        val eligibleSet = candidateIds.chunked(400)
+        val eligibleSet = candidateIds.chunked(250)
             .flatMap { fetchEligibleInIds(it) }
             .toHashSet()
         if (eligibleSet.isEmpty()) return baseSelected

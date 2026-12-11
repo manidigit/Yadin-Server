@@ -2,10 +2,17 @@
 
 ## Unreleased (2026-12-11)
 
+- **Full 20-Stage Database Priority Rollout (13,459 Concepts — Web & Android):**
+  - Replaced the 512-word 4-stage pilot with the complete **20-stage Spanish-first learning progression** (`docs/20_STAGE_SPANISH_LEARNING_ROADMAP.md`) covering **all 13,459 unique concepts** from live vocabulary revision `135` (`scripts/classify_20_stages.py`, exported to `docs/learning-priority/priority-matches-20-stages.csv`).
+  - Applied topic-agnostic survival & two-pass ceiling classification so essential phrases across categories (e.g., transport, medical symptoms, daily expressions) appear in Stages 1–3 while complex idioms, proverbs, and technical terms cascade cleanly through Stages 16–20.
+  - Updated `web/js/domain/priorityPilot.js` (`MAX_PILOT_STAGE = 20`, `TOTAL_STAGED_CONCEPTS = 13459`) and `src/App.php` asset cache-busting so browsers pick up the updated catalog immediately.
+  - Updated `PriorityPilot.kt` (split into 20 lazy `<= 700`-UUID string builders to stay within JVM bytecode/literal limits) and `ReviewRepository.kt` (`shuffled().chunked(250)` in `selectPilotCandidates` and `chunked(250)` in `promoteRelatedWithTolerance`) to stay safely under SQLite's 999 bind-variable limit across large stages (up to 2,230 items in Stage 11).
+  - Updated regression suites (`tests/domain-algorithms.test.mjs`, `ReviewQueueLogicTest.kt`) and documentation (`docs/LEARNING_PRIORITY_PILOT.md`, `docs/learning-priority/README.md`).
+
 - **Lock-Free Waterfall Learning Priority & 2-Stage Related Tolerance (Web & Android):**
-  - Replaced achievement-gated stage locking with a continuous **waterfall priority** (`Stage 1 -> Stage 2 -> Stage 3 -> Stage 4 -> unclassified catalog`) in `web/js/core/reviewEngine.js`, `web/js/domain/priorityPilot.js`, `PriorityPilot.kt`, `LearningDao.kt`, and `ReviewRepository.kt` so sessions always fill up to the requested limit without blocking or truncating categories/new accounts.
-  - Fixed the Review Setup UI count contradiction (`web/js/ui/reviewViews.js`, `LearningDao.kt`) where difficulty cards and the start button showed only Stage 1 (`236`) while source cards showed all `13,459` words; full eligible counts are now preserved while priority strictly governs sampling order.
-  - Prevented out-of-table practiced cards from hijacking Stage 1–4 words in `NORMAL` automatic sessions (`FSRS`, `SM2`, `DAILY`, `RANDOM`), while keeping explicit `PRACTICED` and Focus modes untouched and preserving `REVERSE` tier hierarchy (`NORMAL LEARNED > NORMAL PRACTICED > Waterfall NEW`).
+  - Replaced achievement-gated stage locking with a continuous **waterfall priority** (`Stage 1 -> Stage 2 -> ... -> Stage 20 -> unclassified catalog`) in `web/js/core/reviewEngine.js`, `web/js/domain/priorityPilot.js`, `PriorityPilot.kt`, `LearningDao.kt`, and `ReviewRepository.kt` so sessions always fill up to the requested limit without blocking or truncating categories/new accounts.
+  - Fixed the Review Setup UI count contradiction (`web/js/ui/reviewViews.js`, `LearningDao.kt`) where difficulty cards and the start button showed only Stage 1 while source cards showed all `13,459` words; full eligible counts are now preserved while priority strictly governs sampling order.
+  - Prevented out-of-table practiced cards from hijacking staged words in `NORMAL` automatic sessions (`FSRS`, `SM2`, `DAILY`, `RANDOM`), while keeping explicit `PRACTICED` and Focus modes untouched and preserving `REVERSE` tier hierarchy (`NORMAL LEARNED > NORMAL PRACTICED > Waterfall NEW`).
   - Added **+2 stage tolerance** (`RELATED_STAGE_TOLERANCE = 2`) for flashcard `relatedReview` so eligible related words up to two stages ahead can be paired immediately after a staged anchor without pulling in higher-stage difficult entries or violating future SRS schedules (`nextReviewDay > today`, which remain visible on the card back).
 
 ## Unreleased (2026-12-10)

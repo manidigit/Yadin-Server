@@ -2120,8 +2120,11 @@ test('Markdown boundary decorations are removed from Spanish headwords and audit
 // =============================================================================
 test('buildReviewSession applies lock-free waterfall stage priority without achievement gating or out-of-table hijack', async () => {
   const { matchesReviewPilot } = await import('../web/js/core/reviewEngine.js');
-  const { pilotStage } = await import('../web/js/domain/priorityPilot.js');
+  const { pilotStage, MAX_PILOT_STAGE, TOTAL_STAGED_CONCEPTS } = await import('../web/js/domain/priorityPilot.js');
   const { todayDayString, addDays } = await import('../web/js/domain/clock.js');
+
+  assert.equal(MAX_PILOT_STAGE, 20);
+  assert.equal(TOTAL_STAGED_CONCEPTS, 13459);
 
   const today = todayDayString();
   const yesterday = addDays(today, -1);
@@ -2139,35 +2142,41 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     ],
   });
 
-  // Real IDs from priorityPilot.js stages 1, 2, 3, 4 + unclassified (La caída, Oído, el hecho)
-  const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086';
-  const s1b = 'cf6b8292-0d00-4b06-85b0-6f5831332329';
-  const s2a = '71fb6872-6795-493a-a396-a8e41578d2db';
-  const s3a = '755c2f57-0bf5-4b32-a77e-74b4fd327866';
-  const s4a = 'e11ef31c-a6d9-4527-b308-19ece082db39';
-  const outCaida = '6944ab72-722d-52d5-a5ff-a1be8474d844';
-  const outOido = '64571de6-dc98-4247-9701-63044c283d0a';
-  const outHecho = '126505a0-59fd-41a2-95ea-c326762484c3';
+  // Real IDs from priorityPilot.js stages 1, 2, 3, 4, 20 + unclassified personal IDs
+  const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086'; // hola (Stage 1)
+  const s1b = 'cf6b8292-0d00-4b06-85b0-6f5831332329'; // Adiós (Stage 1)
+  const s2a = '71fb6872-6795-493a-a396-a8e41578d2db'; // Pasar (Stage 2)
+  const s3a = 'c01da3c2-64d0-49b1-bf16-9d8da5178f99'; // Cabeza (Stage 3)
+  const s4a = 'ac7332ab-328c-4c6a-bb28-c52ad63c9719'; // España (Stage 4)
+  const s20a = 'af64dd93-5eb9-4acf-9268-d0b7b8b42f7f'; // Disco intervertebral (Stage 20)
+  const outPersonal1 = 'personal-unclassified-1';
+  const outPersonal2 = 'personal-unclassified-2';
+  const outPersonal3 = 'personal-unclassified-3';
 
   assert.equal(pilotStage(s1a), 1);
   assert.equal(pilotStage(s2a), 2);
   assert.equal(pilotStage(s3a), 3);
   assert.equal(pilotStage(s4a), 4);
-  assert.equal(pilotStage(outCaida), null);
+  assert.equal(pilotStage('6944ab72-722d-52d5-a5ff-a1be8474d844'), 12); // La caída
+  assert.equal(pilotStage('64571de6-dc98-4247-9701-63044c283d0a'), 3); // Oído
+  assert.equal(pilotStage('126505a0-59fd-41a2-95ea-c326762484c3'), 10); // el hecho
+  assert.equal(pilotStage(s20a), 20);
+  assert.equal(pilotStage(outPersonal1), null);
   assert.equal(matchesReviewPilot(), true);
 
   const concepts = [
-    makeConcept(outCaida, 'La caída', 'سقوط'),
-    makeConcept(outOido, 'Oído', 'گوش'),
-    makeConcept(outHecho, 'el hecho', 'واقعیت'),
-    makeConcept(s4a, 'cuatro', 'چهارم'),
-    makeConcept(s3a, 'tres', 'سوم'),
-    makeConcept(s2a, 'dos', 'دوم'),
-    makeConcept(s1a, 'uno', 'اول'),
-    makeConcept(s1b, 'hola', 'سلام'),
+    makeConcept(outPersonal1, 'Mi nota uno', 'یادداشت یک'),
+    makeConcept(outPersonal2, 'Mi nota dos', 'یادداشت دو'),
+    makeConcept(outPersonal3, 'Mi nota tres', 'یادداشت سه'),
+    makeConcept(s20a, 'Disco intervertebral', 'دیسک بین‌مهره‌ای'),
+    makeConcept(s4a, 'España', 'اسپانیا'),
+    makeConcept(s3a, 'Cabeza', 'سر'),
+    makeConcept(s2a, 'Pasar', 'گذراندن'),
+    makeConcept(s1a, 'hola', 'سلام'),
+    makeConcept(s1b, 'Adiós', 'خداحافظ'),
   ];
 
-  // 1. Fresh account (0 achievements, empty learningMap): waterfall flows 1 -> 2 -> 3 -> 4 -> unclassified without locking
+  // 1. Fresh account (0 achievements, empty learningMap): waterfall flows 1 -> 2 -> 3 -> 4 -> ... -> 20 -> unclassified without locking
   const freshFlash = buildReviewSession({
     concepts,
     learningMap: new Map(),
@@ -2175,21 +2184,22 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     reviewType: 'FSRS',
     mode: 'FLASHCARD',
     direction: 'NORMAL',
-    limit: 8,
+    limit: 9,
     achievements: [],
   });
   const freshIds = freshFlash.items.map((i) => i.conceptId);
-  assert.equal(freshIds.length, 8);
+  assert.equal(freshIds.length, 9);
   assert.deepEqual(new Set(freshIds.slice(0, 2)), new Set([s1a, s1b]));
   assert.equal(freshIds[2], s2a);
   assert.equal(freshIds[3], s3a);
   assert.equal(freshIds[4], s4a);
-  assert.deepEqual(new Set(freshIds.slice(5)), new Set([outCaida, outOido, outHecho]));
+  assert.equal(freshIds[5], s20a);
+  assert.deepEqual(new Set(freshIds.slice(6)), new Set([outPersonal1, outPersonal2, outPersonal3]));
 
-  // 2. Out-of-table practiced due cards do NOT hijack Stage 1..4 in NORMAL FSRS/QUIZ; they appear as fallback or in PRACTICED
+  // 2. Out-of-table practiced due cards do NOT hijack Stage 1..20 in NORMAL FSRS/QUIZ; they appear as fallback or in PRACTICED
   const dueMap = new Map([
-    [`${outCaida}:NORMAL`, { conceptId: outCaida, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
-    [`${outOido}:NORMAL`, { conceptId: outOido, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
+    [`${outPersonal1}:NORMAL`, { conceptId: outPersonal1, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
+    [`${outPersonal2}:NORMAL`, { conceptId: outPersonal2, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
   ]);
   const quizSession = buildReviewSession({
     concepts,
@@ -2198,14 +2208,15 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     reviewType: 'FSRS',
     mode: 'QUIZ',
     direction: 'NORMAL',
-    limit: 5,
+    limit: 6,
     achievements: [],
   });
   const quizIds = quizSession.items.map((i) => i.conceptId);
-  assert.equal(quizIds.length, 5);
-  assert.equal(quizIds.includes(outCaida), false);
-  assert.equal(quizIds.includes(outOido), false);
+  assert.equal(quizIds.length, 6);
+  assert.equal(quizIds.includes(outPersonal1), false);
+  assert.equal(quizIds.includes(outPersonal2), false);
   assert.deepEqual(new Set(quizIds.slice(0, 2)), new Set([s1a, s1b]));
+  assert.equal(quizIds[5], s20a);
 
   const practicedOnly = buildReviewSession({
     concepts,
@@ -2218,12 +2229,12 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     limit: 5,
     achievements: [],
   });
-  assert.deepEqual(new Set(practicedOnly.items.map((i) => i.conceptId)), new Set([outCaida, outOido]));
+  assert.deepEqual(new Set(practicedOnly.items.map((i) => i.conceptId)), new Set([outPersonal1, outPersonal2]));
 
-  // 3. REVERSE direction preserves Tier 1 (NORMAL LEARNED) > Tier 2 (NORMAL PRACTICED) > Tier 3 (Waterfall 1 -> 2 -> 3 -> 4 -> unclassified)
+  // 3. REVERSE direction preserves Tier 1 (NORMAL LEARNED) > Tier 2 (NORMAL PRACTICED) > Tier 3 (Waterfall 1 -> ... -> 20 -> unclassified)
   const reverseMap = new Map([
-    [`${outHecho}:NORMAL`, { conceptId: outHecho, direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterday, nextReviewDay: null }],
-    [`${outOido}:NORMAL`, { conceptId: outOido, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: today }],
+    [`${outPersonal3}:NORMAL`, { conceptId: outPersonal3, direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterday, nextReviewDay: null }],
+    [`${outPersonal2}:NORMAL`, { conceptId: outPersonal2, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: today }],
   ]);
   const reverseSess = buildReviewSession({
     concepts,
@@ -2232,20 +2243,21 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     reviewType: 'FSRS',
     mode: 'FLASHCARD',
     direction: 'REVERSE',
-    limit: 8,
+    limit: 9,
     achievements: [],
   });
   const revIds = reverseSess.items.map((i) => i.conceptId);
-  assert.equal(revIds[0], outHecho);
-  assert.equal(revIds[1], outOido);
+  assert.equal(revIds[0], outPersonal3);
+  assert.equal(revIds[1], outPersonal2);
   assert.deepEqual(new Set(revIds.slice(2, 4)), new Set([s1a, s1b]));
   assert.equal(revIds[4], s2a);
   assert.equal(revIds[5], s3a);
   assert.equal(revIds[6], s4a);
-  assert.equal(revIds[7], outCaida);
+  assert.equal(revIds[7], s20a);
+  assert.equal(revIds[8], outPersonal1);
 
   // 4. Related review with 2-stage tolerance:
-  //    Stage 1 anchor promotes Stage 2 & Stage 3 (<= 1 + 2), does NOT promote Stage 4 (> 1 + 2) or future-scheduled (30d) cards
+  //    Stage 1 anchor promotes Stage 2 & Stage 3 (<= 1 + 2), does NOT promote Stage 4 (> 1 + 2), unclassified, or future-scheduled (30d) cards
   const s1c = 'cf60159e-4f52-4517-8e3c-c873c44add0a';
   const s2b = '65bb7694-d68b-4cb0-8a1d-983092791854'; // Stage 2, scheduled 30 days in future
   const toleranceConcepts = [
@@ -2256,7 +2268,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     makeConcept(s2b, 'cinco', 'پنج'),
     makeConcept(s3a, 'seis', 'شش'),
     makeConcept(s4a, 'siete', 'هفت'),
-    makeConcept(outCaida, 'caida', 'سقوط'),
+    makeConcept(outPersonal1, 'nota', 'یادداشت'),
   ];
   const toleranceMap = new Map([
     [`${s2b}:NORMAL`, { conceptId: s2b, direction: 'NORMAL', stage: 'MONTHLY', lastReviewedDay: yesterday, nextReviewDay: future30d, fsrsReps: 3 }],
@@ -2271,7 +2283,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     limit: 5,
     relatedReview: true,
     relatedScores: (id) => (id === s1a || id === s1b || id === s1c)
-      ? new Map([[s2a, 0.9], [s2b, 0.95], [s3a, 0.85], [s4a, 0.99], [outCaida, 0.99]])
+      ? new Map([[s2a, 0.9], [s2b, 0.95], [s3a, 0.85], [s4a, 0.99], [outPersonal1, 0.99]])
       : new Map(),
     achievements: [],
   });
@@ -2280,7 +2292,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(relIds.includes(s2a), true, 'Stage 2 (+1) related word must be promoted');
   assert.equal(relIds.includes(s3a), true, 'Stage 3 (+2) related word must be promoted');
   assert.equal(relIds.includes(s4a), false, 'Stage 4 (+3) exceeds 2-stage tolerance and must NOT be promoted');
-  assert.equal(relIds.includes(outCaida), false, 'Unclassified word must NOT be promoted');
+  assert.equal(relIds.includes(outPersonal1), false, 'Unclassified word must NOT be promoted');
   assert.equal(relIds.includes(s2b), false, 'Future-scheduled (30d) related word must NOT be pulled into session');
 });
 

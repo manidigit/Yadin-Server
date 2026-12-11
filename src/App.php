@@ -317,6 +317,7 @@ final class App
             '/web/js/domain/fileReaders.js',
             '/web/js/domain/learningGroupCatalog.js',
             '/web/js/domain/learningGroups.js',
+            '/web/js/domain/priorityPilot.js',
             '/web/js/domain/quizAndAchievements.js',
             '/web/js/domain/relatedReview.js',
             '/web/js/domain/spanishMorphology.js',

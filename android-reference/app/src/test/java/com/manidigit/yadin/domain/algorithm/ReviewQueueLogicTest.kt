@@ -224,4 +224,21 @@ class ReviewQueueLogicTest {
         assertEquals("t3_1", selected[3])
         assertTrue(ReviewRepository.selectPrioritizedInterleavedTiers(listOf(tier1), 0).isEmpty())
     }
+
+    @Test
+    fun `PriorityPilot covers all 20 stages and 13459 revision 135 concepts without duplicates`() {
+        val stages = PriorityPilot.allStages
+        assertEquals(20, stages.size)
+        val flattened = stages.flatten()
+        assertEquals(13459, flattened.size)
+        assertEquals(13459, PriorityPilot.allConceptIds.size)
+        assertEquals(1, PriorityPilot.stageOf("411923f7-38a2-47ea-bbeb-aa101e76a086")) // hola
+        assertEquals(2, PriorityPilot.stageOf("71fb6872-6795-493a-a396-a8e41578d2db")) // Pasar
+        assertEquals(3, PriorityPilot.stageOf("ec18249c-01b0-4d6d-9909-b0430a28cdf8")) // Me duele la cabeza
+        assertEquals(4, PriorityPilot.stageOf("ac7332ab-328c-4c6a-bb28-c52ad63c9719")) // España
+        assertEquals(9, PriorityPilot.stageOf("eb2ecc8e-a905-4324-87e3-005bbda7b93f")) // He cogido un resfriado
+        assertEquals(20, PriorityPilot.stageOf("af64dd93-5eb9-4acf-9268-d0b7b8b42f7f")) // Disco intervertebral
+        assertEquals(null, PriorityPilot.stageOf("personal-unclassified-id"))
+        assertEquals(20, PriorityPilot.openStages().size)
+    }
 }
