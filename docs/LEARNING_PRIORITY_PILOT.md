@@ -6,15 +6,12 @@ The pilot uses 512 concept IDs from published vocabulary revision 135. The same 
 
 ## Session selection
 
-- The unlocked stage is the number of earned achievements plus one, capped at 20. The pilot has vocabulary for stages 1 through 4. Every earlier stage remains available.
-- Existing filters and scheduling eligibility apply first. In the automatic sources that can include new items (Daily, Random, FSRS and SM-2), practiced items are considered before introducing new ones. The pilot uses its catalog for new items. A shortfall produces a shorter session.
-- Reverse review first draws from concepts learned in the normal direction, then from concepts practiced in the normal direction. The remaining selection applies the pilot to new items. Previous practice and scheduling are evaluated in the appropriate direction.
-- The stage buckets are sampled in ascending order. Web shuffles eligible items. Android keeps random sampling before the candidate limit and retains category interleaving within a bucket.
-- Flashcards and quizzes share target selection. Quiz distractors, flashcard relation ordering, focus drills and the existing four-option fallback follow their current rules.
-- The rest of the vocabulary will need stage assignments before a full rollout. Publishing this pilot on the production branch would affect all users in the applicable review sources.
+- **Lock-free waterfall progression:** All priority stages (`1 -> 2 -> 3 -> 4`) are open without achievement locks. In automatic sources (`DAILY`, `RANDOM`, `FSRS`, `SM2` when not `PRACTICED`-only or Focus-only), the engine prioritizes staged due cards (`1..4`), then staged fresh cards (`1 -> 2 -> 3 -> 4`), and waterfalls seamlessly into out-of-table practiced/fresh vocabulary whenever staged capacity runs out so sessions always reach the requested limit.
+- **Unrestricted Review Setup counts:** Review Setup source totals, difficulty breakdowns, and start-button candidate counts reflect all eligible concepts in the active filters rather than truncating to Stage 1 (`236`).
+- **Reverse direction hierarchy:** Reverse review (`Persian -> Spanish`) preserves `NORMAL LEARNED > NORMAL PRACTICED > NEW`, applying the staged waterfall (`1 -> 2 -> 3 -> 4 -> unclassified`) inside the `NEW` tier without conflicting with learned/practiced priorities.
+- **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Cards scheduled for future dates (`nextReviewDay > today`) are never pulled out of SRS scheduling and remain visible on the back of the card for comparison.
+- Flashcards and quizzes share target priority ordering. Explicit `PRACTICED`, Focus, Category, Difficulty, and EntryType filters honor user choices directly.
 
 ## Verification
 
-Run the Web session builder for a fresh account and for an account with an unlocked achievement. Check both modes and both directions, including a reverse session with learned and practiced normal-direction items. Verify that future-scheduled cards stay out and that unclassified new cards do not fill a shortage in the pilot.
-
-On Android, the SQLite query checks cover the candidate tiers, practiced and new buckets, stage IDs, scheduling, focus and counts. Finish with the full Gradle build and an Android session against the published vocabulary so the catalog IDs and Room integration are exercised together.
+Run `node --test tests/domain-algorithms.test.mjs` (covering fresh-account waterfall flow, out-of-table practiced non-hijack in Quiz/Flashcard, Reverse tier ordering, and +2 stage related tolerance with 30-day SRS protection) and `gradle -p android-reference :app:testDebugUnitTest` to verify Kotlin/Room parity.

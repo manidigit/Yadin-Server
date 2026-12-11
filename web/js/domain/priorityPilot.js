@@ -524,7 +524,9 @@ const stages = [
 
 const stageById = new Map(stages.flatMap((ids, index) => ids.map((id) => [id, index + 1])));
 
-export function pilotStage(id, unlockedStage) {
+export const MAX_PILOT_STAGE = stages.length;
+
+export function pilotStage(id, unlockedStage = Infinity) {
   const stage = stageById.get(id);
   return stage && stage <= unlockedStage ? stage : null;
 }

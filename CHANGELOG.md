@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (2026-12-11)
+
+- **Lock-Free Waterfall Learning Priority & 2-Stage Related Tolerance (Web & Android):**
+  - Replaced achievement-gated stage locking with a continuous **waterfall priority** (`Stage 1 -> Stage 2 -> Stage 3 -> Stage 4 -> unclassified catalog`) in `web/js/core/reviewEngine.js`, `web/js/domain/priorityPilot.js`, `PriorityPilot.kt`, `LearningDao.kt`, and `ReviewRepository.kt` so sessions always fill up to the requested limit without blocking or truncating categories/new accounts.
+  - Fixed the Review Setup UI count contradiction (`web/js/ui/reviewViews.js`, `LearningDao.kt`) where difficulty cards and the start button showed only Stage 1 (`236`) while source cards showed all `13,459` words; full eligible counts are now preserved while priority strictly governs sampling order.
+  - Prevented out-of-table practiced cards from hijacking Stage 1–4 words in `NORMAL` automatic sessions (`FSRS`, `SM2`, `DAILY`, `RANDOM`), while keeping explicit `PRACTICED` and Focus modes untouched and preserving `REVERSE` tier hierarchy (`NORMAL LEARNED > NORMAL PRACTICED > Waterfall NEW`).
+  - Added **+2 stage tolerance** (`RELATED_STAGE_TOLERANCE = 2`) for flashcard `relatedReview` so eligible related words up to two stages ahead can be paired immediately after a staged anchor without pulling in higher-stage difficult entries or violating future SRS schedules (`nextReviewDay > today`, which remain visible on the card back).
+
 ## Unreleased (2026-12-10)
 
 - Admin release queue: move changelog and publish controls above the list, constrain the list to a responsive internal scroll region, show separate new/edit/archive counts, and keep clear-all below the list. Publication behavior and existing 120-row preview limit are unchanged.

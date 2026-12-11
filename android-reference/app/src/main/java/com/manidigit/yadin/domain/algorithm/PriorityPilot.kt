@@ -525,6 +525,23 @@ internal object PriorityPilot {
         )
     )
 
-    fun openStages(unlockedCount: Int): List<List<String>> =
-        stages.take((unlockedCount + 1).coerceIn(1, stages.size))
+    val allStages: List<List<String>>
+        get() = stages
+
+    val allConceptIds: Set<String> by lazy {
+        stages.flatten().toHashSet()
+    }
+
+    private val stageById: Map<String, Int> by lazy {
+        buildMap {
+            stages.forEachIndexed { index, ids ->
+                val stage = index + 1
+                ids.forEach { put(it, stage) }
+            }
+        }
+    }
+
+    fun stageOf(conceptId: String): Int? = stageById[conceptId]
+
+    fun openStages(@Suppress("UNUSED_PARAMETER") unlockedCount: Int = stages.size): List<List<String>> = stages
 }

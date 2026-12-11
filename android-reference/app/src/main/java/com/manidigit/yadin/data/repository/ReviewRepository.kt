@@ -122,12 +122,12 @@ class ReviewRepository(
         return expanded.toList()
     }
 
-    private suspend fun pilotStagesFor(filters: ReviewFilters): List<List<String>> {
+    private fun pilotStagesFor(filters: ReviewFilters): List<List<String>> {
         if (filters.onlyFocused || filters.freePracticeFocus ||
             filters.practiceFilter.name == "PRACTICED" ||
             filters.reviewType.name !in setOf("DAILY", "RANDOM", "FSRS", "SM2")
         ) return emptyList()
-        return PriorityPilot.openStages(achievementDao.getAllAchievements().count { it.unlockedAt != null })
+        return PriorityPilot.allStages
     }
 
     suspend fun countCandidates(filters: ReviewFilters): Int {
@@ -137,7 +137,6 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        val pilotIds = pilotStagesFor(filters).flatten()
         return learningDao.countFilteredCandidates(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -154,8 +153,8 @@ class ReviewRepository(
             hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
             grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
             onlyNegatives = if (filters.onlyNegatives) 1 else 0,
-            pilotEnabled = if (pilotIds.isEmpty()) 0 else 1,
-            pilotIds = pilotIds.ifEmpty { listOf("") }
+            pilotEnabled = 0,
+            pilotIds = listOf("")
         )
     }
 
@@ -165,7 +164,6 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        val pilotIds = pilotStagesFor(filters).flatten()
         val list = learningDao.getFilteredDifficultyBreakdown(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
@@ -180,8 +178,8 @@ class ReviewRepository(
             hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
             grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
             onlyNegatives = if (filters.onlyNegatives) 1 else 0,
-            pilotEnabled = if (pilotIds.isEmpty()) 0 else 1,
-            pilotIds = pilotIds.ifEmpty { listOf("") }
+            pilotEnabled = 0,
+            pilotIds = listOf("")
         )
         val map = list.associate { it.current to it.count }.toMutableMap()
         VocabularyDifficulty.entries.forEach { diff ->
@@ -212,7 +210,7 @@ class ReviewRepository(
                 pilotStages = pilotStages
             )
         } else {
-            selectPilotCandidates(filters.maxCards, pilotStages) { limit, bucket, ids ->
+            val normalSelected = selectPilotCandidates(filters.maxCards, pilotStages) { limit, bucket, ids ->
                 learningDao.getFilteredCandidateConceptIds(
                     direction = filters.direction,
                     reviewType = filters.reviewType.name,
@@ -232,6 +230,28 @@ class ReviewRepository(
                     onlyNegatives = if (filters.onlyNegatives) 1 else 0,
                     pilotBucket = bucket,
                     pilotIds = ids
+                )
+            }
+            promoteRelatedWithTolerance(normalSelected, filters.maxCards, filters) { candidateIds ->
+                learningDao.getFilteredCandidateConceptIds(
+                    direction = filters.direction,
+                    reviewType = filters.reviewType.name,
+                    todayDayString = today,
+                    hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
+                    difficulties = if (hasDiffFilter) filters.difficulties.map { it.name } else listOf(""),
+                    hasCategoryFilter = if (hasCatFilter) 1 else 0,
+                    categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
+                    limit = candidateIds.size,
+                    hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
+                    entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
+                    practiceFilter = filters.practiceFilter.name,
+                    onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                    freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                    hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                    grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
+                    onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+                    pilotBucket = 5,
+                    pilotIds = candidateIds
                 )
             }
         }
@@ -376,7 +396,31 @@ class ReviewRepository(
                     pilotIds = ids
                 )
             }
-            for (cid in orderFlashcards(interleavedTierIds, filters, today)) {
+            val promotedTierIds = promoteRelatedWithTolerance(interleavedTierIds, remaining, filters) { candidateIds ->
+                learningDao.getFilteredCandidateConceptIdsByOppositeTier(
+                    direction = CardDirection.REVERSE,
+                    oppositeDirection = CardDirection.NORMAL,
+                    priorityTier = tier,
+                    reviewType = filters.reviewType.name,
+                    todayDayString = today,
+                    hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
+                    difficulties = difficultiesArg,
+                    hasCategoryFilter = if (hasCatFilter) 1 else 0,
+                    categoryIds = categoriesArg,
+                    limit = candidateIds.size,
+                    hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
+                    entryTypes = entryTypesArg,
+                    practiceFilter = filters.practiceFilter.name,
+                    onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
+                    freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
+                    hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
+                    grammarRoles = grammarRolesArg,
+                    onlyNegatives = if (filters.onlyNegatives) 1 else 0,
+                    pilotBucket = 5,
+                    pilotIds = candidateIds
+                )
+            }
+            for (cid in orderFlashcards(promotedTierIds, filters, today)) {
                 if (seenIds.add(cid)) {
                     selectedIds.add(cid)
                 }
@@ -393,18 +437,152 @@ class ReviewRepository(
     ): List<String> {
         if (maxCards <= 0) return emptyList()
         val candidateLimit = (maxCards * 4).coerceIn(maxCards, 400)
-        val practiced = selectAndInterleaveByCategory(
-            fetch(candidateLimit, if (stages.isEmpty()) 0 else 1, listOf("")),
-            maxCards
-        )
-        val selected = practiced.toMutableList()
+        if (stages.isEmpty()) {
+            return selectAndInterleaveByCategory(fetch(candidateLimit, 0, listOf("")), maxCards)
+        }
+
+        val selected = mutableListOf<String>()
+        val seen = HashSet<String>(maxCards)
+
+        suspend fun appendFiltered(rawIds: List<String>, maxToAdd: Int) {
+            if (rawIds.isEmpty() || maxToAdd <= 0) return
+            val picked = selectAndInterleaveByCategory(rawIds.filter { it !in seen }, maxToAdd)
+            for (id in picked) {
+                if (seen.add(id)) selected.add(id)
+            }
+        }
+
+        // 1. Due/practiced cards within staged curriculum (Stage 1 -> 2 -> 3 -> 4)
         for (stageIds in stages) {
             val remaining = maxCards - selected.size
             if (remaining <= 0) break
             val limit = (remaining * 4).coerceIn(remaining, 400)
-            selected += selectAndInterleaveByCategory(fetch(limit, 2, stageIds), remaining)
+            appendFiltered(fetch(limit, 1, stageIds), remaining)
         }
+
+        // 2. Fresh cards within staged curriculum (Stage 1 -> 2 -> 3 -> 4)
+        for (stageIds in stages) {
+            val remaining = maxCards - selected.size
+            if (remaining <= 0) break
+            val limit = (remaining * 4).coerceIn(remaining, 400)
+            appendFiltered(fetch(limit, 2, stageIds), remaining)
+        }
+
+        // 3. Waterfall fallback: due/practiced cards outside staged catalog
+        if (selected.size < maxCards) {
+            val remaining = maxCards - selected.size
+            val fallbackDue = fetch(400, 3, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
+            appendFiltered(fallbackDue, remaining)
+        }
+
+        // 4. Waterfall fallback: fresh cards outside staged catalog
+        if (selected.size < maxCards) {
+            val remaining = maxCards - selected.size
+            val fallbackFresh = fetch(400, 4, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
+            appendFiltered(fallbackFresh, remaining)
+        }
+
         return selected
+    }
+
+    private suspend fun promoteRelatedWithTolerance(
+        baseSelected: List<String>,
+        maxCards: Int,
+        filters: ReviewFilters,
+        fetchEligibleInIds: suspend (List<String>) -> List<String>
+    ): List<String> {
+        if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || baseSelected.isEmpty() || maxCards <= 0) {
+            return baseSelected
+        }
+        val stagedAnchors = baseSelected.filter { PriorityPilot.stageOf(it) != null }
+        if (stagedAnchors.isEmpty()) return baseSelected
+
+        val scoresByAnchor = mutableMapOf<String, MutableMap<String, Double>>()
+        val blockedByAnchor = mutableMapOf<String, MutableSet<String>>()
+        fun addScore(from: String, to: String, score: Double) {
+            if (from == to || score <= 0.0) return
+            val map = scoresByAnchor.getOrPut(from) { mutableMapOf() }
+            map[to] = maxOf(map[to] ?: 0.0, score)
+        }
+        fun block(from: String, to: String) {
+            blockedByAnchor.getOrPut(from) { mutableSetOf() }.add(to)
+        }
+
+        val relations = database?.conceptRelationDao()?.let { dao ->
+            stagedAnchors.chunked(300).flatMap { dao.getRelationsInvolvingConcepts(it) }
+        }.orEmpty()
+        for (relation in relations) {
+            val score = RelatedReview.relationScore(relation.relationType.name, relation.confidence)
+            if (score == 0.0) {
+                block(relation.sourceConceptId, relation.targetConceptId)
+                block(relation.targetConceptId, relation.sourceConceptId)
+            } else {
+                addScore(relation.sourceConceptId, relation.targetConceptId, score)
+                addScore(relation.targetConceptId, relation.sourceConceptId, score)
+            }
+        }
+        for (anchorId in stagedAnchors) {
+            for (group in LearningGroups.forConcept(anchorId)) {
+                for (member in group.members) {
+                    if (group.requiresSpacing) block(anchorId, member.conceptId)
+                    else addScore(anchorId, member.conceptId, group.educationalValue)
+                }
+            }
+        }
+        for ((anchorId, blocked) in blockedByAnchor) {
+            scoresByAnchor[anchorId]?.keys?.removeAll(blocked)
+        }
+
+        val baseSet = baseSelected.toHashSet()
+        val candidateIds = LinkedHashSet<String>()
+        for (anchorId in stagedAnchors) {
+            val anchorStage = PriorityPilot.stageOf(anchorId) ?: continue
+            val map = scoresByAnchor[anchorId] ?: continue
+            for ((relId, score) in map) {
+                if (score <= 0.0 || relId in baseSet) continue
+                val relStage = PriorityPilot.stageOf(relId) ?: continue
+                if (relStage <= anchorStage + RELATED_STAGE_TOLERANCE) {
+                    candidateIds.add(relId)
+                }
+            }
+        }
+        if (candidateIds.isEmpty()) return baseSelected
+
+        val eligibleSet = candidateIds.chunked(400)
+            .flatMap { fetchEligibleInIds(it) }
+            .toHashSet()
+        if (eligibleSet.isEmpty()) return baseSelected
+
+        val result = ArrayList<String>(maxCards)
+        val used = HashSet<String>(maxCards)
+        for (anchorId in baseSelected) {
+            if (result.size >= maxCards) break
+            if (used.add(anchorId)) result.add(anchorId)
+            if (result.size >= maxCards) break
+
+            val anchorStage = PriorityPilot.stageOf(anchorId) ?: continue
+            val map = scoresByAnchor[anchorId] ?: continue
+            val promotable = map.entries
+                .asSequence()
+                .filter { (relId, score) ->
+                    if (score <= 0.0 || relId in used || relId !in eligibleSet) return@filter false
+                    val relStage = PriorityPilot.stageOf(relId) ?: return@filter false
+                    relStage <= anchorStage + RELATED_STAGE_TOLERANCE
+                }
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, Double>> { it.value }
+                        .thenBy { PriorityPilot.stageOf(it.key) ?: Int.MAX_VALUE }
+                )
+                .take(minOf(3, maxCards - result.size))
+                .map { it.key }
+                .toList()
+
+            for (relId in promotable) {
+                if (result.size >= maxCards) break
+                if (used.add(relId)) result.add(relId)
+            }
+        }
+        return result
     }
 
     private suspend fun orderFlashcards(
@@ -516,6 +694,9 @@ class ReviewRepository(
     )
 
     companion object {
+        /** حداکثر تلرانس مرحله‌ای برای افزودن واژگان مرتبط در مرور فلش‌کارت. */
+        const val RELATED_STAGE_TOLERANCE = 2
+
         /** اولویت ۱ در جهت معکوس: واژگان یادگرفته‌شده در جهت عادی (`NORMAL.stage == LEARNED`). */
         const val REVERSE_PRIORITY_TIER_LEARNED = 1
 

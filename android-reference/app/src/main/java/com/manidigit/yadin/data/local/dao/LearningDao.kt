@@ -238,8 +238,11 @@ interface LearningDao {
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
         AND (
             :pilotBucket = 0 OR
-            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds))
+            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
+            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
+            (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 4 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
         )
         ORDER BY RANDOM()
         LIMIT :limit
@@ -302,8 +305,11 @@ interface LearningDao {
         )
         AND (
             :pilotBucket = 0 OR
-            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds))
+            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
+            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
+            (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 4 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
         )
         ORDER BY RANDOM()
         LIMIT :limit
@@ -360,14 +366,7 @@ interface LearningDao {
         AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (:pilotEnabled = 0 OR ls.conceptId IN (:pilotIds)
-            OR ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0
-            OR (:direction = 'REVERSE' AND EXISTS (
-                SELECT 1 FROM learning_states normal
-                WHERE normal.conceptId = ls.conceptId AND normal.direction = 'NORMAL'
-                AND (normal.stage = 'LEARNED' OR normal.lastReviewedDay IS NOT NULL)
-            ))
-        )
+        AND (:pilotEnabled = 0 OR :pilotEnabled = 1 OR ls.conceptId IN (:pilotIds))
     """)
     suspend fun countFilteredCandidates(
         direction: CardDirection,
@@ -418,14 +417,7 @@ interface LearningDao {
         AND (:onlyNegatives = 0 OR c.isNegative = 1)
         AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
         AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (:pilotEnabled = 0 OR ls.conceptId IN (:pilotIds)
-            OR ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0
-            OR (:direction = 'REVERSE' AND EXISTS (
-                SELECT 1 FROM learning_states normal
-                WHERE normal.conceptId = ls.conceptId AND normal.direction = 'NORMAL'
-                AND (normal.stage = 'LEARNED' OR normal.lastReviewedDay IS NOT NULL)
-            ))
-        )
+        AND (:pilotEnabled = 0 OR :pilotEnabled = 1 OR ls.conceptId IN (:pilotIds))
         GROUP BY COALESCE(ds.current, 'EASY')
     """)
     suspend fun getFilteredDifficultyBreakdown(

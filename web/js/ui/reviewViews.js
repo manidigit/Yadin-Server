@@ -6,7 +6,7 @@ import { el, formatDaysFa, formatFaNumber, speakSpanish, svgIcon } from '../core
 import { isDue, todayDayString } from '../domain/clock.js';
 import {
   buildQuizQuestion,
-  matchesReviewPilot, reviewPilotStage, extractConceptTexts,
+  extractConceptTexts,
   getCardIntervalPreviews,
   getPromptAndAnswer,
   RELATION_TYPE_LABELS,
@@ -74,7 +74,6 @@ function computeReviewSetupCounts(state) {
   const activeDiffs = getActiveDiffSet(setup.difficultyFilter);
   const reviewType = setup.reviewType || 'FSRS';
   const practiceFilter = setup.practiceFilter || 'ALL';
-  const unlockedStage = reviewPilotStage({ ...setup, reviewType, practiceFilter }, state.achievements);
   const isAdaptive = reviewType === 'FSRS' || reviewType === 'SM2';
   const isLeitner = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(reviewType);
 
@@ -166,7 +165,7 @@ function computeReviewSetupCounts(state) {
     if (setup.grammarRoleFilter && setup.grammarRoleFilter !== 'ALL'
         && (c.grammarRole || null) !== setup.grammarRoleFilter) matchesSource = false;
     if (setup.onlyNegatives && !c.isNegative) matchesSource = false;
-    if (matchesSource && matchesReviewPilot(c.id, state.learningMap, dir, unlockedStage)) {
+    if (matchesSource) {
       const ds = state.difficultyMap.get(`${c.id}:${dir}`);
       const effDiff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
       if (byDiff[effDiff] !== undefined) byDiff[effDiff]++;
