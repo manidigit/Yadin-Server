@@ -1,5 +1,17 @@
 # Changelog
 
+## Android 2.7 (220) — 2026-12-12
+
+<!-- android:220:2.7:fa -->
+رفع خطای شروع برنامه هنگام بررسی اتصال اینترنت. اگر اندروید اجازه بررسی شبکه را ندهد، یادین در حالت آفلاین شروع می‌شود.
+<!-- /android -->
+
+<!-- android:220:2.7:en -->
+Handle restricted network access during startup and continue offline when Android denies the network status check.
+<!-- /android -->
+
+The subscription coordinator checks connectivity during construction and on network loss. Declare ACCESS_NETWORK_STATE and fall back to offline on SecurityException. No schema or history changes. Android CI checks cold start and relaunch on API 34 using scripts/android_startup.sh. Live vocabulary downloads retry transient 404 responses up to four attempts and still fail on persistent errors.
+
 ## Web — 2026-12-12
 
 - رفع خطای جاوااسکریپت و ارور هنگام کلیک روی تب مرور (Review) در نسخهٔ وب با تکمیل پارامترهای اشتراک، سهمیه روزانه و وضعیت انباشت در نمایشگر تنظیمات مرور (`computeReviewSetupCounts`).

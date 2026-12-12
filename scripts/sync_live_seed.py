@@ -53,7 +53,10 @@ def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
                 raw = resp.read().decode("utf-8")
                 return json.loads(raw)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as err:
-            if isinstance(err, urllib.error.HTTPError) and err.code < 500 and err.code not in (408, 429):
+            if isinstance(err, urllib.error.HTTPError) and err.code < 500 and err.code not in (404, 408, 429):
+                raise
+            # Production may briefly return 404 during a simultaneous deployment.
+            if isinstance(err, urllib.error.HTTPError) and err.code == 404 and attempt >= 4:
                 raise
             last_err = err
             if attempt < retries:

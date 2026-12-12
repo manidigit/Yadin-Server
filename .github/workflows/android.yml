@@ -6,12 +6,14 @@ on:
     paths:
       - "android-reference/**"
       - "scripts/sync_live_seed.py"
+      - "scripts/android_startup.sh"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [ "main", "master" ]
     paths:
       - "android-reference/**"
       - "scripts/sync_live_seed.py"
+      - "scripts/android_startup.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -101,3 +103,31 @@ jobs:
           name: yadin-android-debug-apk
           path: android-reference/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  startup:
+    name: Android startup smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: yadin-android-debug-apk
+          path: candidate
+      - name: Fetch signed 2.6 baseline for one-time regression comparison
+        if: github.run_number == 40
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: yadin-android-debug-apk
+          run-id: 48980915676
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Enable emulator acceleration
+        run: sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+      - name: Start app on Android 14
+        run: bash scripts/android_startup.sh

@@ -84,10 +84,15 @@ class SubscriptionCoordinator(
     private var isSyncingTimeZone = false
 
     private fun checkOnlineNow(): Boolean {
-        val cm = connectivityManager ?: return true
-        val activeNet = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(activeNet) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val cm = connectivityManager ?: return false
+        return try {
+            val activeNet = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(activeNet) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: SecurityException) {
+            // Network visibility can be restricted at startup or after onLost.
+            false
+        }
     }
 
     init {
