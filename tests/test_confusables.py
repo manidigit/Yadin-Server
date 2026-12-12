@@ -21,6 +21,7 @@ class ContrastTests(unittest.TestCase):
             rows = {r['concept_id']: r for r in csv.DictReader(f)}
         edges, report = reference(rows)
         self.assertTrue({'cuarto ↔ cuatro', 'pero ↔ perro', 'preciso ↔ precio'} <= set(edges.values()))
+        self.assertIn(('ambiguous', 'peso', 'piso'), report)
         self.assertTrue(all(a < b for a,b in edges))
         db = sqlite3.connect(':memory:')
         db.executescript("""

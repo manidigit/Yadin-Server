@@ -14,8 +14,8 @@ matched,casa,cosa
 matched,cama,caja
 matched,calle,llave
 matched,mesa,misa
-matched,peso,piso
-matched,piso,paso
+ambiguous,peso,piso
+ambiguous,piso,paso
 matched,pelo,palo
 matched,pelo,pero
 matched,mano,mono

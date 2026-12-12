@@ -76,6 +76,11 @@ def index(rows):
 def reference(rows):
     exact, aliases = index(rows)
     def lookup(w):
+        # A cleaned bare form can now collide with an established article form.
+        # Do not silently prefer the recently cleaned ID for these pending pairs.
+        if any(rows[cid]['spanish_text'].lower() == w for cid in exact.get(w, set())) and any(ARTICLE.sub('', norm(rows[cid]['spanish_text'])) == w
+                              for cid in aliases.get(w, set()) - exact[w]):
+            return exact.get(w, set()) | aliases.get(w, set())
         return exact.get(w) or aliases.get(w, set())
     edges, report = {}, []
     section = 0
