@@ -2661,3 +2661,33 @@ test('Clean only field edges after language separation', () => {
   for (const tr of ['* کشمش','**کشمش**','• کشمش','- کشمش','کشمش /']) assert.equal(normalizePersianTranslation(tr), 'کشمش');
   for (const tr of ['۲ * ۳','۱/۲','کشمش (اسم - انگور خشک‌شده)']) assert.equal(normalizePersianTranslation(tr), tr);
 });
+
+// Admin confirmations are constructed before the transport is called.
+test('Unlimited to timed plan shows the effective days, including custom durations', async () => {
+  const { subscriptionConfirmation } = await import('../web/js/ui/adminView.js');
+  const sub = { plan: 'unlimited', status: 'UNLIMITED' };
+  const change = { action:'set_plan', plan:'1m' };
+  assert.match(subscriptionConfirmation(sub, change), /نامحدود.*۳۰/);
+  assert.match(subscriptionConfirmation(sub, {...change,days:12}), /۱۲/);
+  assert.equal(subscriptionConfirmation(sub, {action:'extend_days'}), '');
+  for (const action of ['expire_now','make_free']) assert.ok(subscriptionConfirmation(sub,{action}));
+});
+
+test('Warm startup reuses hydrated vocabulary without re-reading all local records', async () => {
+  const { YadinSyncManager } = await import('../web/js/core/sync.js');
+  const meta = {global_vocab_revision:136,global_relations_synced_rev:136,global_relations_synced_count:1};
+  const db = {getMeta: async key=>meta[key], getAllGlobalConcepts:async()=>assert.fail('duplicate read')};
+  const api = {vocabularyManifest:async()=>({revisionNumber:136,conceptCount:2,relationsCount:1})};
+  const manager = new YadinSyncManager(api,db);
+  const cached = {revision:136,concepts:[{id:1,grammarRole:'NOUN'},{id:2}]};
+  assert.equal((await manager.syncGlobalVocabulary(null,cached)).updated,false);
+  meta.global_complete_snapshot_rev=136;
+  cached.concepts[0].grammarRole=null;
+  assert.equal((await manager.syncGlobalVocabulary(null,cached)).updated,false);
+  let downloads=0;
+  api.vocabularySnapshot=async()=>{ downloads++;return {items:[{id:1},{id:2}]}; };
+  db.setMeta=async(k,v)=>{meta[k]=v;};
+  db.putGlobalConceptsBatch=async()=>{};
+  await manager.syncGlobalVocabulary(null,{revision:136,concepts:[]});
+  assert.equal(downloads,1);
+});

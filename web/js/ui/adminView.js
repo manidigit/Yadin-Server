@@ -10,7 +10,6 @@ import { clear, el, formatFaNumber } from '../core/dom.js';
 import { uuidV4 } from '../domain/clock.js';
 import {
   DEFAULT_POLICY,
-  PLAN_META,
   STATUS_META,
   formatFaUtcDate,
   getPlanLabel,
@@ -29,7 +28,7 @@ const SUBSCRIPTION_FILTER_OPTIONS = [
 ];
 
 const SUBSCRIPTION_ACTION_LABELS = {
-  set_plan: 'تغییر یا تنظیم پلن زمان‌دار',
+  set_plan: 'تغییر به اشتراک مدت‌دار',
   extend_days: 'تمدید زمانی (+ روز)',
   gift_days: 'هدیه روز به کاربر',
   set_started_at: 'اصلاح شروع اعتبار (پایان ثابت)',
@@ -37,7 +36,7 @@ const SUBSCRIPTION_ACTION_LABELS = {
   pause: 'تعلیق موقت اشتراک',
   resume: 'ادامه از حالت تعلیق',
   make_unlimited: 'تبدیل به اشتراک نامحدود',
-  make_free: 'تبدیل به پلن پایه (رایگان)',
+  make_free: 'تغییر به اشتراک رایگان',
   expire_now: 'انقضای فوری اشتراک',
 };
 
@@ -410,7 +409,7 @@ export function renderAdminView(ctx) {
         )
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'au-plan' }, 'پلن اشتراک اولیه'),
+        el('label', { for: 'au-plan' }, 'اشتراک اولیه'),
         el('select', { id: 'au-plan', name: 'subscriptionPlan', className: 'select' },
           el('option', { value: 'trial', selected: true }, `آزمایشی (${formatFaNumber(policy.trialDays)} روز)`),
           el('option', { value: '1m' }, 'یک‌ماهه (۳۰ روز)'),
@@ -527,9 +526,9 @@ export function renderAdminView(ctx) {
   // 4. Canonical Seed Import
   // ---------------------------------------------------------------------------
   const seedCard = el('div', { className: 'card stack' },
-    el('h3', { className: 'card-title' }, 'ورود بسته رسمی ۱۳٬۳۰۷ واژگانی (Canonical Seed)'),
+    el('h3', { className: 'card-title' }, 'افزودن کلمات به کتابخانه'),
     el('p', { className: 'muted', style: { margin: 0 } },
-      'این عملیات بسته تأییدشده با SHA-256 را از مسیر امن سرور به‌صورت Idempotent وارد می‌کند و هیچ واژه شخصی یا پیشرفت کاربری را تغییر نمی‌دهد.'
+      'این گزینه برای افزودن فهرست اولیهٔ کلمات به سرور است. کلمات شخصی و پیشرفت کاربران تغییر نمی‌کنند.'
     ),
     el('div', {},
       el('button', {
@@ -684,16 +683,53 @@ export function renderAdminView(ctx) {
 /**
  * Modal for atomic, idempotent subscription management + audit history viewer.
  */
+// The server still enforces the acknowledgement. It is never inferred on retry.
+export function subscriptionConfirmation(sub, payload, policy) {
+  const unlimited = sub.plan === 'unlimited' || sub.status === 'UNLIMITED';
+  const from = unlimited ? 'از نامحدود ' : '';
+  switch (payload.action) {
+    case 'set_plan': {
+      const days = payload.days ?? getPlanLabel(payload.plan, policy).days;
+      return 'اشتراک این کاربر ' + from + 'به ' + formatFaNumber(days)
+        + ' روز از امروز تغییر می‌کند. اعتبار قبلی جایگزین می‌شود. ادامه می‌دهید؟';
+    }
+    case 'set_expires_at':
+      return 'پایان اشتراک این کاربر ' + from + 'به ' + new Date(payload.expiresAt).toLocaleString('fa-IR')
+        + ' تغییر می‌کند. ممکن است اعتبار فعلی کمتر شود. ادامه می‌دهید؟';
+    case 'expire_now': return 'اشتراک این کاربر همین حالا پایان یابد؟';
+    case 'make_free': return 'اشتراک این کاربر رایگان شود؟ اعتبار قبلی از بین می‌رود.';
+    default: return '';
+  }
+}
+
+function confirmSubscription(message) {
+  if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return Promise.resolve(window.confirm(message));
+  return new Promise(resolve => {
+    const dialog = el('dialog', {dir:'rtl',className:'card',style:{
+      width:'min(92vw,420px)',margin:'auto',color:'inherit',padding:'22px',border:'none',
+    },'aria-label':'تأیید تغییر اشتراک'},
+      el('p', {style:{lineHeight:'2'}}, message),
+      el('form',{method:'dialog',className:'row-between'},
+        el('button',{className:'btn btn-secondary',value:'cancel',autofocus:true},'انصراف'),
+        el('button',{className:'btn btn-primary',value:'accept'},'تأیید تغییر')));
+    dialog.addEventListener('close',()=>{
+      dialog.remove();
+      resolve(dialog.returnValue==='accept');
+    },{once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 export function buildAdminSubscriptionModal(ctx, initialUser) {
   const { state, actions } = ctx;
   let user = initialUser;
   let selectedAction = 'extend_days';
-  let selectedPlan = user?.subscription?.plan && PLAN_META[user.subscription.plan] ? user.subscription.plan : '1m';
-  let daysValue = '30';
+  let selectedPlan = ['trial','1m','3m','6m','12m'].includes(user.subscription?.plan) ? user.subscription.plan : '1m';
+  let daysValue = String(getPlanLabel(selectedPlan, state.adminSubscriptionPolicy || DEFAULT_POLICY).days || 30);
   let expiresAtLocalValue = '';
   let reasonValue = '';
   let noteValue = user?.subscriptionNote || '';
-  let confirmDowngrade = false;
   let busy = false;
   let idempotencyKey = uuidV4();
   let historyItems = null;
@@ -724,7 +760,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
     if (busy) return;
     const reason = String(overridePayload?.reason ?? reasonValue ?? '').trim();
     if (!reason) {
-      actions.showToast?.('وارد کردن دلیل تغییر (برای ثبت در تاریخچه ممیزی) الزامی است.', 'error');
+      actions.showToast?.('دلیل تغییر اشتراک را بنویسید.', 'error');
       return;
     }
 
@@ -735,13 +771,13 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
       idempotencyKey,
       reason,
       note: String(noteValue || '').trim() || null,
-      confirmDowngrade: Boolean(overridePayload?.confirmDowngrade ?? confirmDowngrade),
+      confirmDowngrade: false,
     };
 
     if (actionToRun === 'set_plan') {
       const p = overridePayload?.plan || selectedPlan;
       if (!['trial', '1m', '3m', '6m', '12m'].includes(p)) {
-        actions.showToast?.('برای تغییر پلن، یک پلن زمان‌دار انتخاب کنید.', 'error');
+        actions.showToast?.('یک اشتراک مدت‌دار انتخاب کنید.', 'error');
         return;
       }
       payload.plan = p;
@@ -773,18 +809,22 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         return;
       }
       const effect = start ? ' • مدت کل به روز ' + ((endMs - parsed.getTime()) / 86400000).toFixed(1) : '';
-      if (!window.confirm(parsed.toLocaleString('fa-IR') + ' • UTC ' + parsed.toISOString() + effect)) return;
+      if (start && !window.confirm(parsed.toLocaleString('fa-IR') + ' • UTC ' + parsed.toISOString() + effect)) return;
       payload[start ? 'startedAt' : 'expiresAt'] = parsed.toISOString();
     }
 
     busy = true;
-    renderModal();
     try {
+      const message = subscriptionConfirmation(user.subscription || {}, payload, state.adminSubscriptionPolicy || DEFAULT_POLICY);
+      if (message) {
+        if (!await confirmSubscription(message) || !root.isConnected) return;
+        payload.confirmDowngrade = true;
+      }
+      renderModal();
       const updatedUser = await actions.adminMutateSubscription(user.id, payload);
       if (updatedUser) {
         user = updatedUser;
         noteValue = updatedUser.subscriptionNote || '';
-        confirmDowngrade = false;
         resetIdempotencyKey();
         await refreshHistory();
       }
@@ -883,6 +923,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         value: selectedAction,
         onChange: (e) => {
           selectedAction = e.target.value;
+          if (selectedAction === 'set_plan') daysValue = String(getPlanLabel(selectedPlan, policy).days || 30);
           expiresAtLocalValue = '';
           resetIdempotencyKey();
           renderModal();
@@ -897,7 +938,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
 
     const planField = selectedAction === 'set_plan'
       ? el('div', { className: 'field' },
-          el('label', { for: 'sub-plan' }, 'انتخاب پلن'),
+          el('label', { for: 'sub-plan' }, 'نوع اشتراک'),
           el('select', {
             id: 'sub-plan',
             className: 'select',
@@ -955,21 +996,6 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         )
       : null;
 
-    const needsDowngradeAck = ['set_plan', 'set_expires_at', 'expire_now', 'make_free'].includes(selectedAction);
-    const downgradeCheckbox = needsDowngradeAck
-      ? el('label', { className: 'checkbox-row' },
-          el('input', {
-            type: 'checkbox',
-            checked: confirmDowngrade,
-            onChange: (e) => {
-              confirmDowngrade = e.target.checked;
-              resetIdempotencyKey();
-            },
-          }),
-          'تأیید صریح کاهش اعتبار، کوتاه‌کردن تاریخ پایان یا تبدیل به رایگان'
-        )
-      : null;
-
     const form = el('form', {
       className: 'stack',
       onSubmit: async (e) => {
@@ -984,7 +1010,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         expiresField
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'sub-reason' }, 'دلیل تغییر (الزامی — ثبت در ممیزی) *'),
+        el('label', { for: 'sub-reason' }, 'دلیل تغییر اشتراک *'),
         el('input', {
           id: 'sub-reason',
           className: 'input',
@@ -1010,7 +1036,6 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
           },
         })
       ),
-      downgradeCheckbox,
       el('button', {
         type: 'submit',
         className: 'btn btn-primary',

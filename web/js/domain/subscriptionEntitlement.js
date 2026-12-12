@@ -25,7 +25,7 @@ export const PLAN_META = Object.freeze({
   '3m': { code: '3m', label: 'اشتراک سه‌ماهه', defaultDays: 90 },
   '6m': { code: '6m', label: 'اشتراک شش‌ماهه', defaultDays: 180 },
   '12m': { code: '12m', label: 'اشتراک یک‌ساله', defaultDays: 365 },
-  free: { code: 'free', label: 'پلن رایگان (پایه)', defaultDays: 0 },
+  free: { code: 'free', label: 'اشتراک رایگان', defaultDays: 0 },
   unlimited: { code: 'unlimited', label: 'نامحدود (ویژه)', defaultDays: null },
 });
 

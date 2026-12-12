@@ -76,7 +76,7 @@ export class YadinSyncManager {
   /**
    * Syncs global vocabulary incrementally (manifest -> resumable snapshot on first load or changes delta).
    */
-  async syncGlobalVocabulary(onProgress = null) {
+  async syncGlobalVocabulary(onProgress = null, cache = null) {
     const manifest = await this.api.vocabularyManifest();
     const serverRev = Number(manifest?.revisionNumber || 0);
     const localRev = Number(await this.db.getMeta('global_vocab_revision', 0));
@@ -101,9 +101,13 @@ export class YadinSyncManager {
     const relSyncedRev = Number(await this.db.getMeta('global_relations_synced_rev', 0));
 
     if (localRev === serverRev && localRev > 0) {
-      const existing = await this.db.getAllGlobalConcepts();
-      const hasGrammarMetadata = existing.some((c) => Boolean(c.grammarRole));
-      if (existing.length >= expectedCount && hasGrammarMetadata) {
+      // Reuse the records just read at startup. A new revision always goes through IndexedDB.
+      const existing = cache?.revision === localRev && Array.isArray(cache.concepts)
+        ? cache.concepts : await this.db.getAllGlobalConcepts();
+      // Some valid libraries have no grammar tags. Only require the legacy upgrade once.
+      const verified = Number(await this.db.getMeta('global_complete_snapshot_rev', 0)) === localRev;
+      const hasGrammarMetadata = verified || existing.some((c) => Boolean(c.grammarRole));
+      if (existing.length >= expectedCount && (hasGrammarMetadata || expectedCount === 0)) {
         const cachedCount = await this.db.getMeta('global_relations_synced_count', null);
         if (relSyncedRev !== serverRev || (Number.isInteger(expectedRelationsCount) && cachedCount !== expectedRelationsCount)) {
           await this._syncGlobalRelations(serverRev, onProgress);
@@ -191,6 +195,7 @@ export class YadinSyncManager {
 
     await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
+    if (loaded >= expectedCount) await this.db.setMeta('global_complete_snapshot_rev', serverRev);
     await this.db.setMeta('global_relations_synced_count', Number.isInteger(expectedRelationsCount) ? expectedRelationsCount : null);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
     return { revision: serverRev, conceptCount: loaded, updated: true };
@@ -896,7 +901,7 @@ export class YadinSyncManager {
   /**
    * Executes full two-way sync for an authenticated user with per-stage fault isolation (AUD-12).
    */
-  async syncAll(userId, onProgress = null) {
+  async syncAll(userId, onProgress = null, cache = null) {
     if (this._syncing) return { skipped: true };
     this._syncing = true;
 
@@ -909,7 +914,7 @@ export class YadinSyncManager {
 
     try {
       try {
-        globalResult = await this.syncGlobalVocabulary(onProgress);
+        globalResult = await this.syncGlobalVocabulary(onProgress, cache);
         completedStages++;
       } catch (e) {
         stageErrors.push({ stage: 'global_vocabulary', message: e?.message || String(e) });

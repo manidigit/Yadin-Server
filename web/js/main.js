@@ -74,6 +74,7 @@ const syncManager = new YadinSyncManager(api, db);
 let quizAutoAdvanceTimer = null;
 let hasHydratedReviewSetup = false;
 let lastMeRefreshMs = 0;
+let loadingLocalSession = api.isAuthenticated();
 
 function clearQuizTimer() {
   if (quizAutoAdvanceTimer) {
@@ -234,6 +235,11 @@ function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations
     if (c?.id) conceptById.set(c.id, c);
   }
 
+  const textCache = new Map();
+  function textsFor(concept) {
+    if (!textCache.has(concept)) textCache.set(concept, extractConceptTexts(concept));
+    return textCache.get(concept);
+  }
   const relMap = new Map();
   const seenPerConcept = new Map();
 
@@ -257,8 +263,8 @@ function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations
     const dstConcept = conceptById.get(rel.targetConceptId) || null;
     if ((srcConcept && srcConcept.active === false) || (dstConcept && dstConcept.active === false)) return;
 
-    const srcTexts = srcConcept ? extractConceptTexts(srcConcept) : { primaryEs: '', combinedFa: '' };
-    const dstTexts = dstConcept ? extractConceptTexts(dstConcept) : { primaryEs: '', combinedFa: '' };
+    const srcTexts = srcConcept ? textsFor(srcConcept) : { primaryEs: '', combinedFa: '' };
+    const dstTexts = dstConcept ? textsFor(dstConcept) : { primaryEs: '', combinedFa: '' };
     const isBi = Boolean(rel.isBidirectional);
     const sourceTag = rel.source || defaultSource || 'SEED';
 
@@ -381,7 +387,7 @@ async function syncInitialBrowserTimeZoneIfMissing() {
   }
 }
 
-async function hydrateFromLocalDb() {
+async function hydrateFromLocalDb(reuseLibrary = false) {
   const userId = state.user?.id;
   if (!userId) return;
 
@@ -402,7 +408,7 @@ async function hydrateFromLocalDb() {
     savedTzState,
   ] = await Promise.all([
     db.getAllGlobalCategories(),
-    db.getAllGlobalConcepts(),
+    reuseLibrary ? state.globalConcepts : db.getAllGlobalConcepts(),
     db.getUserRecords('personalCategories', userId),
     db.getUserRecords('personalConcepts', userId),
     db.getUserRecords('focusConcepts', userId),
@@ -417,6 +423,8 @@ async function hydrateFromLocalDb() {
     db.getMeta(getQuotaTzMetaKey(userId), null),
   ]);
 
+  if (state.user?.id !== userId) return;
+  if (reuseLibrary && Number(globalRev) !== state.globalRevision) return hydrateFromLocalDb();
   state.globalRevision = Number(globalRev || 0);
   state.pendingOpsCount = pendingOps.length;
   state.quotaTzState = savedTzState || null;
@@ -434,7 +442,7 @@ async function hydrateFromLocalDb() {
   state.focusMap = fMap;
   state.personalRelations = personalRelationRows || [];
   state.relationsByConcept = buildRelationsIndex(globalConcepts, personalConcepts, state.personalRelations);
-  state.learningGroupsByConcept = indexLearningGroups(globalConcepts);
+  if (!reuseLibrary) state.learningGroupsByConcept = indexLearningGroups(globalConcepts);
 
   const lMap = new Map();
   for (const r of learningRows) lMap.set(`${r.conceptId}:${r.direction}`, r);
@@ -472,12 +480,12 @@ async function hydrateFromLocalDb() {
   computeEntitlementFromState();
 }
 
-async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSessionOverride = null } = {}) {
+async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSessionOverride = null, sessions = null } = {}) {
   const userId = state.user?.id;
   if (!userId || !state.stats) return { newlyUnlocked: [], updated: false };
 
   const [allSessions, pendingBefore] = await Promise.all([
-    db.getUserRecords('reviewSessions', userId),
+    sessions ?? db.getUserRecords('reviewSessions', userId),
     db.getPendingSyncOps(userId),
   ]);
   const perfectQuizCount = computePerfectQuizCount(allSessions, state.historyRows, extraSessionOverride);
@@ -681,7 +689,7 @@ const actions = {
       render();
       showToast('ورود با موفقیت انجام شد.', 'success');
       syncInitialBrowserTimeZoneIfMissing();
-      await actions.syncNow();
+      void actions.syncNow({ startup: true });
       if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
     } catch (e) {
       state.loginError = e instanceof ApiError ? e.message : 'ورود ناموفق بود.';
@@ -706,14 +714,19 @@ const actions = {
     render();
   },
 
-  syncNow: async () => {
+  syncNow: async ({ startup = false } = {}) => {
     if (!state.user?.id || state.syncing) return;
+    const owner = state.user.id;
+    const cache = startup ? {revision:state.globalRevision, concepts:state.globalConcepts} : null;
+    const quiet = startup && state.allConcepts.length > 0;
     state.syncing = true;
-    state.syncProgress = { label: 'در حال بررسی و همگام‌سازی...', pct: 10 };
+    state.initialLoadFailed = false;
+    state.libraryChecked = false;
+    state.syncProgress = quiet ? null : { label: 'در حال بررسی و همگام‌سازی...', pct: 10 };
     render();
     try {
-      // Refresh authoritative server subscription state when connected
-      try {
+      // Login and boot already verified the session.
+      if (!startup) try {
         const meRes = await api.me();
         lastMeRefreshMs = Date.now();
         if (meRes?.user) {
@@ -728,9 +741,10 @@ const actions = {
       }
 
       const result = await syncManager.syncAll(state.user.id, ({ phase, loaded, total }) => {
+        if (state.user?.id !== owner || quiet) return;
         if (phase === 'global_snapshot') {
           const pct = Math.min(95, Math.max(5, Math.round((loaded / Math.max(1, total)) * 90)));
-          const label = `دریافت بانک واژگان (${formatFaNumber(loaded)} از ${formatFaNumber(total)})`;
+          const label = `دریافت کلمات (${formatFaNumber(loaded)} از ${formatFaNumber(total)})`;
           state.syncProgress = { label, pct };
           const banner = document.getElementById('global-sync-progress-banner');
           if (banner) {
@@ -754,13 +768,20 @@ const actions = {
             if (fill) fill.style.width = '95%';
           }
         }
-      });
-      await hydrateFromLocalDb();
+      }, cache);
+      if (state.user?.id !== owner) return;
+      const sameLibrary = cache && !result?.global?.updated && result?.global?.revision === cache.revision
+        && !result?.partialErrors?.some(e => e.stage === 'global_vocabulary');
+      await hydrateFromLocalDb(Boolean(sameLibrary));
+      state.initialLoadFailed = !state.globalRevision && !state.allConcepts.length
+        && (result?.skipped || result?.partialErrors?.some(e=>e.stage==='global_vocabulary'));
+      state.libraryChecked = !state.initialLoadFailed;
       await reconcileAchievementsFromLocalDb({ pushIfChanged: !result?.skipped });
-      if (!result?.skipped) {
+      if (!quiet && !state.initialLoadFailed && !result?.skipped && !result?.partialErrors?.length) {
         showToast('همگام‌سازی با سرور انجام شد.', 'success');
       }
     } catch (e) {
+      state.initialLoadFailed = !state.globalRevision && !state.allConcepts.length;
       showToast(e instanceof ApiError ? e.message : 'خطا در همگام‌سازی با سرور', 'error');
     } finally {
       state.syncing = false;
@@ -1397,7 +1418,7 @@ const actions = {
 
     closeModal();
     if (added === 0 && merged === 0 && deletedPersonalCount === 0) {
-      showToast('همه واژگان انتخاب‌شده از قبل در بانک عمومی یا صف انتظار موجود بودند.', 'info');
+      showToast('همه واژگان انتخاب‌شده از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند.', 'info');
     } else {
       const parts = [];
       if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید به صف انتظار اضافه شد`);
@@ -2169,7 +2190,7 @@ const actions = {
         };
       }
       closeModal();
-      showToast('همه واژگان ورودی از قبل در بانک عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
+      showToast('همه واژگان ورودی از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
       return { ok: true, added: 0, updated: 0, skipped, createdCategories: [] };
     }
 
@@ -3802,7 +3823,15 @@ const actions = {
       actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all').catch(() => {});
       return updatedUser;
     } catch (e) {
-      showToast(e instanceof ApiError ? e.message : 'خطا در به‌روزرسانی اشتراک کاربر', 'error');
+      const messages = {
+        DOWNGRADE_CONFIRMATION_REQUIRED: 'تغییر اعتبار تأیید نشد. اشتراک را دوباره بررسی کنید.',
+        INVALID_SUBSCRIPTION_STATE: 'این تغییر برای وضعیت فعلی اشتراک امکان‌پذیر نیست.',
+        ADMIN_SUBSCRIPTION_PROTECTED: 'اشتراک مدیر فعال همیشه نامحدود است.',
+        VALIDATION_ERROR: 'تاریخ، مدت و دلیل تغییر اشتراک را بررسی کنید.',
+      };
+      showToast(messages[e?.code] || (e?.status === 409
+        ? 'اشتراک تغییر کرده است. اطلاعات کاربر را دوباره دریافت کنید.'
+        : 'تغییر اشتراک انجام نشد. دوباره تلاش کنید.'), 'error');
       return null;
     }
   },
@@ -3949,7 +3978,7 @@ const actions = {
   adminPublishAllDrafts: async (changelogFa = '') => {
     const count = state.adminDrafts.length;
     if (count === 0 || state.adminPublishBusy) return;
-    if (!window.confirm(`همه ${formatFaNumber(count)} تغییر موجود در صف به‌صورت یکجا به‌عنوان یک نسخه جدید بانک عمومی برای همه کاربران منتشر شود؟`)) {
+    if (!window.confirm(`همه ${formatFaNumber(count)} تغییر موجود در صف به‌صورت یکجا به‌عنوان یک نسخه جدید کتابخانهٔ عمومی برای همه کاربران منتشر شود؟`)) {
       return;
     }
     state.adminPublishBusy = true;
@@ -3959,13 +3988,13 @@ const actions = {
         changelogFa: changelogFa || undefined,
       });
       showToast(
-        `نسخه ${formatFaNumber(res?.revisionNumber)} بانک عمومی با موفقیت منتشر شد (${formatFaNumber(res?.upsertedCount)} ویرایش/افزودن، ${formatFaNumber(res?.deletedCount)} بایگانی).`,
+        `نسخه ${formatFaNumber(res?.revisionNumber)} کتابخانهٔ عمومی با موفقیت منتشر شد (${formatFaNumber(res?.upsertedCount)} ویرایش/افزودن، ${formatFaNumber(res?.deletedCount)} بایگانی).`,
         'success'
       );
       await actions.loadAdminDrafts(false);
       await actions.syncNow();
     } catch (e) {
-      showToast(e instanceof ApiError ? e.message : 'خطا در انتشار نسخه جدید بانک عمومی', 'error');
+      showToast(e instanceof ApiError ? e.message : 'خطا در انتشار نسخه جدید کتابخانهٔ عمومی', 'error');
     } finally {
       state.adminPublishBusy = false;
       render();
@@ -3975,7 +4004,7 @@ const actions = {
   adminPublishConcept: async (payload) => {
     try {
       const res = await api.adminPublishVocabulary(payload);
-      showToast(`نسخه ${formatFaNumber(res?.revisionNumber)} بانک عمومی منتشر شد.`, 'success');
+      showToast(`نسخه ${formatFaNumber(res?.revisionNumber)} کتابخانهٔ عمومی منتشر شد.`, 'success');
       await actions.syncNow();
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در انتشار نسخه عمومی', 'error');
@@ -3984,7 +4013,7 @@ const actions = {
 
   adminImportSeed: async (relationsOnly = false) => {
     const message = relationsOnly
-      ? 'روابط موجود در بستهٔ رسمی به واژه‌های بانک عمومی اضافه شوند؟'
+      ? 'روابط موجود در بستهٔ رسمی به واژه‌های کتابخانهٔ عمومی اضافه شوند؟'
       : 'بستهٔ رسمی وارد شود؟ این گزینه می‌تواند متن، دسته‌بندی و دشواری واژه‌های عمومی موجود را جایگزین کند.';
     if (!window.confirm(message)) return;
     state.adminSeedBusy = true;
@@ -4001,7 +4030,7 @@ const actions = {
       );
       await actions.syncNow();
     } catch (e) {
-      showToast(e instanceof ApiError ? e.message : 'خطا در ورود Seed رسمی', 'error');
+      showToast(e instanceof ApiError ? e.message : 'خطا در افزودن کلمات', 'error');
     } finally {
       state.adminSeedBusy = false;
       render();
@@ -4037,6 +4066,9 @@ const actions = {
 };
 
 function resetSessionState() {
+  loadingLocalSession = false;
+  state.initialLoadFailed = false;
+  state.libraryChecked = false;
   state.user = null;
   state.currentDeviceId = null;
   state.subscriptionEntitlement = null;
@@ -4203,6 +4235,7 @@ function renderFatalErrorFallback(err, allowHomeReset = false) {
 }
 
 function render() {
+  if (loadingLocalSession) return;
   try {
     const ctx = { state, actions };
 
@@ -4334,17 +4367,26 @@ async function boot() {
     actions.loadAndroidAppVersion();
     if (api.isAuthenticated()) {
       try {
-        const meRes = await api.me();
+        const cachedId = state.user?.id;
+        const [meRes, , sessions] = await Promise.all([
+          api.me(), hydrateFromLocalDb(),
+          cachedId ? db.getUserRecords('reviewSessions', cachedId) : [],
+        ]);
         lastMeRefreshMs = Date.now();
         if (meRes?.user) {
           state.user = meRes.user;
           state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
         }
-        await hydrateFromLocalDb();
+        if (!cachedId || cachedId !== state.user?.id) await hydrateFromLocalDb();
+        computeEntitlementFromState();
+        const owner = state.user?.id;
+        const cachedSessions = owner === cachedId ? sessions : owner ? await db.getUserRecords('reviewSessions', owner) : [];
+        loadingLocalSession = false;
+        render();
         syncInitialBrowserTimeZoneIfMissing();
-        await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
-        if (state.user?.id) {
-          const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
+        if (owner) {
+          await reconcileAchievementsFromLocalDb({ pushIfChanged: false, sessions: cachedSessions });
+          if (owner !== state.user?.id) return;
           for (const sess of cachedSessions) {
             if (sess && sess.status === 'ACTIVE') {
               const abandoned = {
@@ -4353,8 +4395,8 @@ async function boot() {
                 endedAt: sess.endedAt || Date.now(),
                 version: sess.version ?? 0,
               };
-              await db.putUserRecord('reviewSessions', state.user.id, sess.id, abandoned);
-              await db.enqueueSyncOp(state.user.id, {
+              await db.putUserRecord('reviewSessions', owner, sess.id, abandoned);
+              await db.enqueueSyncOp(owner, {
                 operationId: uuidV4(),
                 entityType: 'review_session',
                 entityId: sess.id,
@@ -4365,8 +4407,8 @@ async function boot() {
             }
           }
         }
-        render();
-        actions.syncNow();
+        if (owner !== state.user?.id) return;
+        void actions.syncNow({ startup: true });
         if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
         return;
       } catch (e) {
@@ -4382,6 +4424,12 @@ async function boot() {
           }
         }
       }
+    }
+    loadingLocalSession = false;
+    if (api.isAuthenticated() && state.user?.id) {
+      state.initialLoadFailed = !state.globalRevision && !state.allConcepts.length;
+      render();
+      return;
     }
     try {
       state.setupStatus = await api.adminSetupStatus();

@@ -511,25 +511,6 @@ export function renderHomeView(ctx) {
     )
   );
 
-  const adminEmptySeedBanner = (user?.role === 'admin' && state.globalConcepts.length === 0 && !state.syncing)
-    ? el('div', { className: 'gemini-card' },
-        el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '12px' } },
-          el('div', {},
-            el('strong', {}, 'بانک ۱۳۳۰۷ واژگانی آماده واردسازی است'),
-            el('p', { className: 'muted', style: { margin: '4px 0 0', fontSize: '0.84rem' } },
-              'فایل‌های استاندارد نسخه اندروید روی سرور آماده‌اند؛ با یک کلیک وارد دیتابیس می‌شوند.'
-            )
-          ),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-primary',
-            disabled: state.adminSeedBusy,
-            onClick: () => actions.adminImportSeed(),
-          }, svgIcon('download', 18), state.adminSeedBusy ? 'در حال واردسازی...' : 'واردسازی بانک واژگان')
-        )
-      )
-    : null;
-
   const syncProgressBanner = state.syncProgress
     ? el('div', { className: 'sync-banner', id: 'global-sync-progress-banner' },
         el('div', { className: 'row-between' },
@@ -541,6 +522,14 @@ export function renderHomeView(ctx) {
         )
       )
     : null;
+
+  // A local database still being populated is not an empty library.
+  if (!state.libraryChecked && !state.allConcepts?.length && !state.globalRevision) {
+    return el('div', {className:'stack'}, brandHeader, syncProgressBanner ||
+      el('div',{className:'card stack',role:'status'},
+        state.initialLoadFailed ? 'دریافت کلمات کامل نشد. اتصال اینترنت را بررسی کنید.' : 'در حال آماده‌سازی کتابخانه…',
+        state.initialLoadFailed ? el('button',{className:'btn btn-secondary',onClick:()=>actions.syncNow()},'تلاش دوباره') : null));
+  }
 
   const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
   const homeQuota = getRemainingDailyQuota(entitlement, state.historyRows);
@@ -722,7 +711,6 @@ export function renderHomeView(ctx) {
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
     brandHeader,
-    adminEmptySeedBanner,
     syncProgressBanner,
     homeSubBanner,
     summaryCard,
@@ -745,7 +733,7 @@ function statTile(val, label, color) {
 // =============================================================================
 
 const LIB_ENTRY_TYPES = [
-  { id: 'ALL', label: 'همه انواع مدخل' },
+  { id: 'ALL', label: 'همه انواع کلمه' },
   { id: 'WORD', label: 'واژه (WORD)' },
   { id: 'PHRASE', label: 'عبارت (PHRASE)' },
   { id: 'IDIOM', label: 'اصطلاح (IDIOM)' },
@@ -771,7 +759,7 @@ export function buildLibraryFilterModal(ctx) {
         onChange: (e) => { f.scope = e.target.value; f.page = 1; actions.rerender(); },
       },
         el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'همه منابع (عمومی + شخصی)'),
-        el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط بانک عمومی'),
+        el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط کتابخانهٔ عمومی'),
         el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط واژگان شخصی من'),
         el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط واژگان تمرین‌شده'),
         el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده'),
@@ -806,7 +794,7 @@ export function buildLibraryFilterModal(ctx) {
       )
     ),
     el('div', { className: 'field' },
-      el('label', {}, 'نوع مدخل'),
+      el('label', {}, 'نوع کلمه'),
       el('select', {
         className: 'select',
         value: f.entryType || 'ALL',
@@ -972,7 +960,7 @@ export function renderLibraryView(ctx) {
           onChange: (e) => { f.scope = e.target.value; f.page = 1; actions.rerender(); },
         },
           el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'کلمات فعال'),
-          el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'بانک عمومی'),
+          el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'کتابخانهٔ عمومی'),
           el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'واژگان شخصی من'),
           el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'تمرین‌شده‌ها'),
           el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'تمرین‌نشده‌ها'),
@@ -1044,7 +1032,7 @@ export function renderLibraryView(ctx) {
     el('select', {
       id: 'lib-f-entrytype-desktop',
       className: 'chip desktop-entry-type-select',
-      'aria-label': 'فیلتر نوع مدخل',
+      'aria-label': 'فیلتر نوع کلمه',
       value: f.entryType || 'ALL',
       onChange: (e) => { f.entryType = e.target.value; f.page = 1; actions.rerender(); },
     },
@@ -1898,7 +1886,7 @@ export function renderSettingsView(ctx) {
         el('div', {},
           el('strong', { style: { display: 'block', fontSize: '0.96rem' } }, state.user?.displayName || state.user?.username || 'کاربر یادین'),
           el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
-            `${state.user?.email || state.user?.username || ''} • نسخه بانک: ${formatFaNumber(state.globalRevision)}`
+            `${state.user?.email || state.user?.username || ''} • نسخهٔ کتابخانه: ${formatFaNumber(state.globalRevision)}`
           )
         )
       )
@@ -2752,7 +2740,7 @@ export function buildWordDetailModal(ctx, concept) {
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         concept.scope === 'personal'
           ? el('span', { className: 'badge badge-primary' }, 'واژه شخصی')
-          : el('span', { className: 'badge badge-success' }, 'بانک عمومی')
+          : el('span', { className: 'badge badge-success' }, 'کتابخانهٔ عمومی')
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
@@ -2935,12 +2923,12 @@ export function buildWordDetailModal(ctx, concept) {
                   type: 'button',
                   className: 'btn btn-primary',
                   onClick: () => actions.openGlobalWordModal(concept),
-                }, draft?.operation === 'upsert' ? 'ادامه ویرایش پیش‌نویس' : 'ویرایش در بانک عمومی'),
+                }, draft?.operation === 'upsert' ? 'ادامه ویرایش پیش‌نویس' : 'ویرایش در کتابخانهٔ عمومی'),
                 el('button', {
                   type: 'button',
                   className: 'btn btn-danger',
                   onClick: () => actions.adminStageGlobalDelete(concept),
-                }, 'بایگانی از بانک عمومی')
+                }, 'بایگانی از کتابخانهٔ عمومی')
               )
             );
           })()
@@ -3015,7 +3003,7 @@ export function buildPersonalWordModal(ctx, editingConcept) {
     ),
     el('div', { className: 'grid-3' },
       el('div', { className: 'field' },
-        el('label', { for: 'pw-type' }, 'نوع مدخل'),
+        el('label', { for: 'pw-type' }, 'نوع کلمه'),
         el('select', { id: 'pw-type', name: 'entryType', className: 'select' },
           ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
             el('option', { value: k, selected: (editingConcept?.entryType || 'WORD') === k }, lbl)
@@ -3056,17 +3044,17 @@ const ENTRY_TYPE_LABELS = {
 };
 
 const DUPLICATE_POLICY_LABELS_GLOBAL = {
-  MERGE: 'ادغام معانی جدید با واژه موجود در بانک عمومی / صف انتظار (پیش‌فرض)',
+  MERGE: 'ادغام معانی جدید با واژه موجود در کتابخانهٔ عمومی / صف انتظار (پیش‌فرض)',
   REPLACE: 'جایگزینی کامل با اطلاعات جدید در صف انتظار',
-  SKIP: 'رد کردن واژگان موجود در بانک عمومی یا صف انتظار',
-  SEPARATE: 'ثبت به‌عنوان مدخل عمومی جداگانه در صف انتظار',
+  SKIP: 'رد کردن واژگان موجود در کتابخانهٔ عمومی یا صف انتظار',
+  SEPARATE: 'ثبت به‌عنوان کلمه عمومی جداگانه در صف انتظار',
 };
 
 const DUPLICATE_POLICY_LABELS_PERSONAL = {
   MERGE: 'ادغام معانی جدید با واژه شخصی موجود (پیش‌فرض)',
   REPLACE: 'جایگزینی کامل واژه شخصی موجود با ورودی جدید',
   SKIP: 'رد کردن واژگان موجود در کتابخانه',
-  SEPARATE: 'ثبت به‌عنوان مدخل جداگانه',
+  SEPARATE: 'ثبت به‌عنوان کلمه جداگانه',
 };
 
 function buildHeadwordLookupIndex(concepts) {
@@ -3411,7 +3399,7 @@ export function buildBatchImportModal(ctx, options = {}) {
           const data = isXlsx ? await file.arrayBuffer() : await file.text();
           const parsedRes = await readVocabularyFile(file.name, data);
           if ((!parsedRes.entries || parsedRes.entries.length === 0) && Array.isArray(parsedRes.warnings) && parsedRes.warnings.length > 0) {
-            actions.showToast?.(parsedRes.warnings[0].message || 'مدخلی در فایل یافت نشد.', 'error');
+            actions.showToast?.(parsedRes.warnings[0].message || 'کلمه‌ای در فایل یافت نشد.', 'error');
             return;
           }
           const serialized = formatEntriesAsPreviewText(parsedRes.entries);
@@ -3423,7 +3411,7 @@ export function buildBatchImportModal(ctx, options = {}) {
           rawTextValue = serialized;
           textarea.value = serialized;
           updatePreview();
-          actions.showToast?.(`فایل «${file.name}» خوانده شد (${formatFaNumber(parsedRes.entries.length)} مدخل).`, 'success');
+          actions.showToast?.(`فایل «${file.name}» خوانده شد (${formatFaNumber(parsedRes.entries.length)} کلمه).`, 'success');
         } catch (err) {
           actions.showToast?.(err?.message || 'خطا در خواندن فایل انتخاب‌شده', 'error');
         }
@@ -3558,7 +3546,7 @@ export function buildBatchImportModal(ctx, options = {}) {
 
       if (!isSubmitting) {
         if (flaggedCount > 0) {
-          submitBtn.textContent = `بررسی ${formatFaNumber(flaggedCount)} مورد مشکوک و ادامه (${formatFaNumber(parsed.entries.length)} مدخل)`;
+          submitBtn.textContent = `بررسی ${formatFaNumber(flaggedCount)} مورد مشکوک و ادامه (${formatFaNumber(parsed.entries.length)} کلمه)`;
         } else {
           submitBtn.textContent = isGlobal
             ? `ارسال به صف انتظار انتشار (${formatFaNumber(validEntries.length)} واژه) 📥`
@@ -3588,7 +3576,7 @@ export function buildBatchImportModal(ctx, options = {}) {
       }
       if (globalDupCount > 0) {
         summaryBadges.push(
-          el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در بانک عمومی`)
+          el('span', { className: isGlobal ? 'badge badge-warning' : 'badge badge-primary' }, `${formatFaNumber(globalDupCount)} موجود در کتابخانهٔ عمومی`)
         );
       }
       if (personalDupCount > 0 && !isGlobal) {
@@ -3659,7 +3647,7 @@ export function buildBatchImportModal(ctx, options = {}) {
             }),
             parsed.entries.length > shownEntries.length
               ? el('div', { className: 'muted', style: { fontSize: '0.8rem', textAlign: 'center' } },
-                  `نمایش ${formatFaNumber(shownEntries.length)} مورد اول از ${formatFaNumber(parsed.entries.length)} مدخل شناسایی‌شده`
+                  `نمایش ${formatFaNumber(shownEntries.length)} مورد اول از ${formatFaNumber(parsed.entries.length)} کلمه شناسایی‌شده`
                 )
               : null
           )
@@ -3689,7 +3677,7 @@ export function buildBatchImportModal(ctx, options = {}) {
 
         const parsed = getActiveParsedResult();
         if (parsed.entries.length === 0) {
-          actions.showToast?.('هیچ مدخلی برای ثبت یافت نشد.', 'error');
+          actions.showToast?.('هیچ کلمه‌ای برای ثبت یافت نشد.', 'error');
           return;
         }
 
@@ -3706,7 +3694,7 @@ export function buildBatchImportModal(ctx, options = {}) {
               approved: Array.isArray(entry.translations) && entry.translations.length > 0,
               reason: !entry.translations?.length
                 ? 'بدون ترجمه فارسی — لطفاً ترجمه را وارد کنید یا رد نمایید.'
-                : 'ساختار یا املای مدخل نیازمند اطمینان شماست.',
+                : 'ساختار یا املای کلمه نیازمند اطمینان شماست.',
               confidence: Number(entry.confidence ?? 0.7),
             });
           } else {
@@ -3749,12 +3737,12 @@ export function buildBatchImportModal(ctx, options = {}) {
       ),
       el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } },
         isGlobal
-          ? 'واژگان واردشده با قواعد پارسر اندروید و موتور اعتبارسنجی تحلیل شده و در «صف انتظار انتشار نسخه جدید بانک عمومی» ثبت می‌شوند.'
+          ? 'واژگان واردشده با قواعد پارسر اندروید و موتور اعتبارسنجی تحلیل شده و در «صف انتظار انتشار نسخه جدید کتابخانهٔ عمومی» ثبت می‌شوند.'
           : 'پشتیبانی کامل از ورود متنی (چندخطی یا تک‌خطی) و فایل‌های TXT / CSV / TSV / JSON / XLSX (مشابه نسخه اندروید).'
       ),
       isAdmin
         ? el('div', { className: 'field', style: { marginBottom: 0 } },
-            el('label', { for: 'bi-target' }, 'مقصد واردسازی'),
+            el('label', { for: 'bi-target' }, 'محل افزودن کلمات'),
             el('select', {
               id: 'bi-target',
               name: 'target',
@@ -3764,7 +3752,7 @@ export function buildBatchImportModal(ctx, options = {}) {
                 renderModal();
               },
             },
-              el('option', { value: 'GLOBAL_QUEUE', selected: targetValue === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار بانک عمومی (پیش‌فرض مدیر)'),
+              el('option', { value: 'GLOBAL_QUEUE', selected: targetValue === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار کتابخانهٔ عمومی (پیش‌فرض مدیر)'),
               el('option', { value: 'PERSONAL', selected: targetValue === 'PERSONAL' }, 'واژگان شخصی من')
             )
           )
@@ -3798,7 +3786,7 @@ export function buildBatchImportModal(ctx, options = {}) {
       ),
       el('div', { className: 'grid-2' },
         el('div', { className: 'field', style: { marginBottom: 0 } },
-          el('label', { for: 'bi-type' }, 'نوع مدخل'),
+          el('label', { for: 'bi-type' }, 'نوع کلمه'),
           typeSelect
         ),
         el('div', { className: 'field', style: { marginBottom: 0 } },
@@ -4385,7 +4373,7 @@ export function buildLibraryAuditModal(ctx) {
       ),
       el('div', { className: 'audit-compare-box' },
         el('div', { className: 'audit-compare-row' },
-          el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, isDup ? 'مدخل اول' : 'مدخل فعلی'),
+          el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, isDup ? 'کلمه اول' : 'کلمه فعلی'),
           el('strong', { className: 'es-text', dir: 'ltr' }, item.originalWord || '—'),
           item.originalTranslation
             ? el('span', { className: 'muted', dir: 'rtl' }, `← ${item.originalTranslation}`)
@@ -4567,7 +4555,7 @@ export function buildLibraryAuditModal(ctx) {
           renderAll();
         },
       },
-        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, 'بانک عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
+        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, 'کتابخانهٔ عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
         el('option', { value: 'PERSONAL', selected: selectedScope === 'PERSONAL' }, `کتابخانه شخصی من (${formatFaNumber(personalCount)} واژه) — اعمال مستقیم`)
       );
 
@@ -4619,7 +4607,7 @@ export function buildLibraryAuditModal(ctx) {
       bodyHost.appendChild(
         el('div', { className: 'audit-action-card', style: { padding: '14px', gap: '8px' } },
           el('div', { className: 'row-between' },
-            el('strong', {}, selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن بانک عمومی (با لحاظ صف انتظار فعلی)' : 'آماده اسکن کتابخانه شخصی'),
+            el('strong', {}, selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن کتابخانهٔ عمومی (با لحاظ صف انتظار فعلی)' : 'آماده اسکن کتابخانه شخصی'),
             el('span', { className: 'badge badge-primary' }, `${formatFaNumber(targetList.length)} واژه فعال`)
           ),
           el('div', { className: 'muted', style: { fontSize: '0.84rem', lineHeight: 1.7 } },
@@ -4627,7 +4615,7 @@ export function buildLibraryAuditModal(ctx) {
           ),
           selectedScope === 'GLOBAL_QUEUE'
             ? el('div', { style: { fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 } },
-                'در حالت بانک عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
+                'در حالت کتابخانهٔ عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
               )
             : null
         )
@@ -4704,7 +4692,7 @@ export function buildLibraryAuditModal(ctx) {
           style: { padding: '10px 12px', gap: '4px', borderColor: 'var(--primary)' },
         },
           el('strong', { style: { fontSize: '0.84rem', color: 'var(--primary)' } },
-            `هم‌پوشانی اطلاعاتی با بانک عمومی (${formatFaNumber(report.globalOverlaps.length)} واژه)`
+            `هم‌پوشانی اطلاعاتی با کتابخانهٔ عمومی (${formatFaNumber(report.globalOverlaps.length)} واژه)`
           ),
           el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
             `نمونه: ${report.globalOverlaps.slice(0, 6).map((o) => o.sourceText).join('، ')}${report.globalOverlaps.length > 6 ? ' ...' : ''} — واژگان شخصی شما به‌صورت خودکار حذف نمی‌شوند.`
@@ -5152,7 +5140,7 @@ export function buildPromotePersonalToGlobalModal(ctx) {
           onChange: (e) => { duplicatePolicy = e.target.value; },
         },
           el('option', { value: 'MERGE', selected: true }, 'ادغام ترجمه‌ها در واژه عمومی هم‌نام (پیشنهادی)'),
-          el('option', { value: 'SKIP' }, 'رد کردن واژه‌های موجود در بانک عمومی'),
+          el('option', { value: 'SKIP' }, 'رد کردن واژه‌های موجود در کتابخانهٔ عمومی'),
           el('option', { value: 'SEPARATE' }, 'ثبت به‌عنوان واژه جدید جداگانه در صف')
         )
       )
@@ -5315,11 +5303,11 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
     },
   },
     el('div', { className: 'row-between' },
-      el('h3', { style: { margin: 0 } }, isEdit ? 'ویرایش واژه در بانک عمومی (پیش‌نویس)' : 'افزودن واژه جدید به صف بانک عمومی'),
+      el('h3', { style: { margin: 0 } }, isEdit ? 'ویرایش واژه در کتابخانهٔ عمومی (پیش‌نویس)' : 'افزودن واژه جدید به صف کتابخانهٔ عمومی'),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'انصراف')
     ),
     el('div', { className: 'alert-warning' },
-      'این تغییر در «صف پیش‌نویس سرور» ذخیره می‌شود و تا زمانی که در پنل مدیریت دکمه «انتشار نسخه جدید» را نزنید، نسخه بانک عمومی کاربران تغییر نمی‌کند.'
+      'این تغییر در «صف پیش‌نویس سرور» ذخیره می‌شود و تا زمانی که در پنل مدیریت دکمه «انتشار نسخه جدید» را نزنید، نسخه کتابخانهٔ عمومی کاربران تغییر نمی‌کند.'
     ),
     el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
@@ -5336,7 +5324,7 @@ export function buildGlobalWordModal(ctx, sourceConcept) {
         )
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'gw-type' }, 'نوع مدخل'),
+        el('label', { for: 'gw-type' }, 'نوع کلمه'),
         el('select', { id: 'gw-type', name: 'entryType', className: 'select' },
           ...Object.entries(ENTRY_TYPE_LABELS).map(([k, lbl]) =>
             el('option', { value: k, selected: (effectiveSource?.entryType || 'WORD') === k }, lbl)
