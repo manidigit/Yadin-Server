@@ -20,10 +20,18 @@ def norm(s):
 
 
 def sound(s, dialect=False):
-    key = re.sub('(?<!c)h', '', s).replace('v', 'b')
+    """Orthographic approximation for candidate ranking only, not IPA."""
+    key = norm(s).replace('v', 'b')
+    # Preserve ch and the pronounced vowel in güe/güi.
+    key = re.sub(r'g(?=[eiéí])', 'j', key)
+    key = re.sub(r'gu(?=[eiéí])', 'g', key)
+    key = re.sub(r'qu(?=[eiéí])', 'k', key)
+    key = re.sub(r'c(?![heiéí])', 'k', key)
+    key = re.sub(r'(?<!c)h', '', key)
     if dialect:
-        key = re.sub('c(?=[ei])|z', 's', key.replace('ll', 'y'))
-    return key
+        key = re.sub('c(?=[eiéí])|z', 's', key.replace('ll', 'y'))
+    # Both Spain's distinción and seseo merge soft c with z.
+    return re.sub(r'c(?=[eiéí])', 'z', key)
 
 
 def candidates(words):

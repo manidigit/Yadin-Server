@@ -1,0 +1,124 @@
+old,a,b,a_matches,b_matches,decision
+missing,ahora,ahorra,ahora,,absent
+missing,cielo,celo,el cielo,,absent
+ambiguous,peso,piso,El peso,/ Piso | El piso,multiple
+ambiguous,piso,paso,/ Piso | El piso,El paso,multiple
+ambiguous,cama,cara,la cama,Caro / cara | la cara,multiple
+ambiguous,cara,carta,Caro / cara | la cara,la carta,multiple
+missing,carta,corta,la carta,,absent
+missing,gente,gerente,la gente,,absent
+missing,bolsillo,bolígrafo,el bolsillo,,absent
+missing,cero,cerro,el cero,,absent
+missing,esperar,expirar,Esperar,,absent
+missing,cerrar,serrar,Cerrar,,absent
+missing,despedirse,despertarse,,Despertar / Despertarse,absent
+missing,el suelo,la suela,El suelo,,absent
+missing,el manzano,la manzana,,la manzana,absent
+missing,el capital,la capital,,,absent
+missing,el cura,la cura,,,absent
+missing,el cometa,la cometa,,,absent
+missing,el cólera,la cólera,,,absent
+missing,el frente,la frente,,,absent
+missing,el orden,la orden,,,absent
+missing,el pendiente,la pendiente,,,absent
+missing,el guía,la guía,,,absent
+missing,el corte,la corte,,,absent
+missing,el editorial,la editorial,,,absent
+missing,el radio,la radio,,,absent
+missing,el parte,la parte,,La parte,absent
+missing,el policía,la policía,,La policía,absent
+missing,el margen,la margen,El margen,,absent
+missing,el banco,la banca,El banco,,absent
+missing,el río,la ría,el río,,absent
+ambiguous,hora,ora,Hora / Minuto / Segundo | La hora,ora,multiple
+missing,hecho,echo,el hecho,,absent
+missing,habría,abría,,,absent
+missing,hasta,asta,hasta,,absent
+missing,bello,vello,bello / bella,,absent
+missing,tuvo,tubo,,El tubo,absent
+missing,bienes,vienes,los bienes,,absent
+missing,vasto,basto,vasto/a,,absent
+missing,grabar,gravar,grabar,,absent
+missing,revelar,rebelar,revelar,,absent
+missing,sabia,savia,sabio / sabia,,absent
+missing,hierba,hierva,la hierba,,absent
+missing,deshecho,desecho,,,absent
+missing,huso,uso,,El uso,absent
+missing,coser,cocer,coser,,absent
+missing,vaso,bazo,Vaso / | el vaso,,absent
+missing,vez,ves,la vez,,absent
+missing,siento,ciento,,cien / ciento,absent
+missing,calló,cayó,,,absent
+missing,pollo,poyo,el pollo,,absent
+missing,haya,halla,,,absent
+missing,rayar,rallar,rayar,,absent
+missing,arroyo,arrollo,el arroyo,,absent
+missing,el,él,El / la | El / la colega | El / la escolar | El / la pirata | El / la profesional,Él / ella,multiple
+missing,tu,tú,Tu / Tus,,absent
+missing,mi,mí,Mi / Mis | mi,,absent
+missing,te,té,,El té,absent
+missing,de,dé,de,,absent
+missing,mas,más,,Más,absent
+missing,cuanto,cuánto,,cuánto / cuánta | ¿Cuánto?,absent
+missing,esta,está,Este / Esta,,absent
+missing,estas,estás,,,absent
+missing,este,esté,Este / Esta,,absent
+missing,mama,mamá,,la mamá,absent
+missing,hablo,habló,,,absent
+missing,compro,compró,,,absent
+missing,trabajo,trabajó,el trabajo,,absent
+missing,paso,pasó,El paso,,absent
+missing,llego,llegó,,,absent
+missing,tomo,tomó,el tomo,,absent
+missing,pago,pagó,el pago,,absent
+missing,cambio,cambió,el cambio,,absent
+missing,canto,cantó,el canto,,absent
+missing,miro,miró,,,absent
+missing,cocino,cocinó,,,absent
+missing,quedar,quedarse,quedar,,absent
+missing,hacer,hacerse,Hacer,,absent
+missing,poner,ponerse,Poner,,absent
+missing,conocer,encontrarse,Conocer,,absent
+missing,prestar,pedir prestado,prestar,,absent
+missing,recordar,acordarse de,Recordar,,absent
+missing,necesitar,hacer falta,Necesitar,,absent
+missing,romper,romperse,romper,,absent
+missing,dormir,dormirse,dormir,,absent
+ambiguous,a,en,(a) la derecha | (a) la izquierda | Agresivo/a | Automático/a | Brusco/a,en,multiple
+missing,entre,dentro de,entre,,absent
+missing,sobre,encima de,Sobre,,absent
+missing,va a ser,va a hacer,,,absent
+missing,me voy,voy,,,absent
+missing,me quedo,quedo,,,absent
+missing,se cayó,se calló,,,absent
+missing,para mí,para mi,,,absent
+missing,de más,demás,,demás,absent
+missing,a parte,aparte,,aparte,absent
+missing,también,tan bien,también,,absent
+missing,tampoco,tan poco,tampoco,,absent
+missing,a bordo,abordo,,,absent
+missing,sin fin,sinfín,,,absent
+missing,con que,con qué,,,absent
+missing,adonde,a dónde,adonde / adónde,,absent
+missing,soy,estoy,,,absent
+missing,iba,había,,había,absent
+missing,hago,hay,,Hay,absent
+missing,tengo,vengo,tengo,,absent
+missing,pongo,salgo,,,absent
+missing,quiero,puedo,,Puedo,absent
+missing,sé,soy,Sé,,absent
+missing,supe,pude,,,absent
+missing,tuve,tuve que,,,absent
+missing,vine,vi,,,absent
+missing,vio,dio,,,absent
+missing,dijo,dejó,,,absent
+missing,trajo,trabajó,,,absent
+missing,quiso,hizo,,,absent
+missing,hubo,tuvo,hubo,,absent
+ambiguous,ha,a,ha,(a) la derecha | (a) la izquierda | Agresivo/a | Automático/a | Brusco/a,multiple
+missing,alquiler,arrendamiento,el alquiler,,absent
+missing,farmacia,droguería,la farmacia,,absent
+missing,embargar,embarcar,,embarcar,absent
+missing,constipado,estreñido,,,absent
+missing,carpeta,alfombra,,Alfombra,absent
+missing,delito,deleite,El delito,,absent
