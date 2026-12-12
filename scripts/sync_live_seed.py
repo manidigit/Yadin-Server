@@ -37,7 +37,7 @@ def clean_seed_field(text: str) -> str:
     return clean if any(c.isalpha() for c in clean) else original
 
 
-def fetch_json(url: str, retries: int = 4, timeout: int = 30) -> Any:
+def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         req = urllib.request.Request(
@@ -53,9 +53,11 @@ def fetch_json(url: str, retries: int = 4, timeout: int = 30) -> Any:
                 raw = resp.read().decode("utf-8")
                 return json.loads(raw)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as err:
+            if isinstance(err, urllib.error.HTTPError) and err.code < 500 and err.code not in (408, 429):
+                raise
             last_err = err
             if attempt < retries:
-                time.sleep(min(2.0 * attempt, 6.0))
+                time.sleep(min(3.0 * attempt, 15.0))
     raise RuntimeError(f"Failed to fetch {url}: {last_err}")
 
 

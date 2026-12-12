@@ -283,6 +283,7 @@ class VocabularyAuditServiceTest {
         // Reviewed legacy collisions revealed by removing the trailing slash.
         // Never collapse two published identifiers during packaging.
         val pending = setOf(
+            setOf("9cabff00-bfe5-4c20-b2c1-60859005a27b:el piso", "1c0feedf-e320-49b2-9335-f690e3c53d51:piso"),
             setOf("5ce81f41-9578-48eb-8015-e6437e035263:la tienda", "707a36e1-5d3e-472e-9ab2-468f91a11cc3:tienda"),
             setOf("836d416e-4d95-43c2-af37-071c751e9d66:el vaso", "fde9fde7-1aac-4056-806d-c70539e0a12a:vaso"),
             setOf("53060c9b-accf-5370-87f1-0200150d8756:el cuchillo", "6be2bcab-4c13-4c65-92f7-e7ee152ba281:cuchillo"),

@@ -18,7 +18,7 @@ changes = []
 for r in rows:
     cid, old, name, kind, diff, category = r
     if kind == 'WORD':
-        r[2] = name.rstrip(' /') or name
+        r[2] = name.strip(' /') or name
         tokens = tokenize_words(strip_leading_article(r[2].lower()))
         if len(tokens) == 1:
             lex[tokens[0]] = min(int(old), lex.get(tokens[0], 20))
