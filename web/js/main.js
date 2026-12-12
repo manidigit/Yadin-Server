@@ -214,6 +214,9 @@ function openModal(contentNode) {
 }
 
 function closeModal() {
+  const panel = modalRoot.firstElementChild;
+  if (panel?.canLeave && !panel.canLeave()) return;
+  panel?.restoreFocus?.();
   state.openDetailConceptId = null;
   modalRoot.classList.remove('open');
   modalRoot.setAttribute('aria-hidden', 'true');
@@ -3702,8 +3705,19 @@ const actions = {
   loadAdminUsers: async (subscriptionFilter = state.adminUsersSubscriptionFilter || 'all') => {
     const cleanFilter = String(subscriptionFilter || 'all');
     state.adminUsersSubscriptionFilter = cleanFilter;
+    const request = Symbol();
+    state.adminRequest = request;
     try {
-      const res = await api.adminListUsers(0, 200, cleanFilter);
+      let res;
+      try {
+        res = await api.adminDirectory({ ...state.adminQuery, subscriptionFilter: cleanFilter });
+      } catch (error) {
+        if (error.code !== 'MIGRATION_REQUIRED') throw error;
+        res = await api.adminListUsers(0, 200, cleanFilter);
+      }
+      if (state.adminRequest !== request || state.user?.role !== 'admin') return;
+      state.adminDirectory = res?.summary ? res : null;
+      if (state.adminDirectory) state.adminQuery = { ...state.adminQuery, page: res.page };
       state.adminUsers = res?.items || [];
       render();
     } catch (e) {
@@ -3803,6 +3817,7 @@ const actions = {
       await api.adminCreateUser(payload);
       showToast('کاربر جدید با موفقیت ایجاد شد.', 'success');
       await actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all');
+      return true;
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در ایجاد کاربر', 'error');
     }
@@ -4042,6 +4057,7 @@ function resetSessionState() {
   state.achievements = [];
   state.devices = [];
   state.adminUsers = [];
+  state.adminRequest = state.adminDirectory = state.adminQuery = state.adminPanels = state.adminTab = null;
   state.adminUsersSubscriptionFilter = 'all';
   state.adminSubscriptionPolicy = null;
   state.adminSubscriptionPolicyBusy = false;
@@ -4241,7 +4257,7 @@ function render() {
       case 'library': mainContent = renderLibraryView(ctx); break;
       case 'progress': mainContent = renderProgressView(ctx); break;
       case 'settings': mainContent = renderSettingsView(ctx); break;
-      case 'admin': mainContent = state.user.role === 'admin' ? renderAdminView(ctx) : renderHomeView(ctx); break;
+      case 'admin': mainContent = state.user.role === 'admin' ? renderAdminView({ ...ctx, api, openModal }) : renderHomeView(ctx); break;
       case 'home':
       default:
         mainContent = renderHomeView(ctx);
@@ -4262,7 +4278,7 @@ function render() {
           ? el('button', {
               type: 'button',
               className: 'btn btn-draft-pill btn-sm',
-              onClick: () => actions.navigate('admin'),
+              onClick: () => { state.adminTab='content'; state.adminPanels={...state.adminPanels,queue:true}; actions.navigate('admin'); },
             }, svgIcon('cloud', 16), `${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
           : null,
         el('button', {

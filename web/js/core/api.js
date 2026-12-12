@@ -383,6 +383,11 @@ export class YadinApiClient {
     if (subscriptionFilter && subscriptionFilter !== 'all') query.subscriptionFilter = subscriptionFilter;
     return this.request('GET', '/admin/users', { query });
   }
+  adminDirectory(filters) {
+    return filters.q
+      ? this.request('POST', '/admin/users/search', {body:{...filters, limit:50}})
+      : this.request('GET', '/admin/users', {query:{...filters, mode:'directory', limit:50}});
+  }
   adminCreateUser(payload) { return this.request('POST', '/admin/users', { body: payload }); }
   adminUpdateUser(id, payload) { return this.request('PATCH', `/admin/users/${encodeURIComponent(id)}`, { body: payload }); }
   adminResetPassword(id, password) { return this.request('POST', `/admin/users/${encodeURIComponent(id)}/reset-password`, { body: { password } }); }

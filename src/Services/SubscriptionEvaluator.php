@@ -158,10 +158,10 @@ final class SubscriptionEvaluator
     /**
      * @return array<string, mixed>
      */
-    public function getPolicyForTimeZone(?string $timeZone, ?int $nowTs = null): array
+    public function getPolicyForTimeZone(?string $timeZone, ?int $nowTs = null, ?array $policy = null): array
     {
         $nowTs ??= time();
-        $policy = $this->getPolicy();
+        $policy ??= $this->getPolicy();
         $tz = self::normalizeTimeZone($timeZone) ?? 'UTC';
         $todayDay = self::quotaDayForTimestamp($nowTs, $tz);
 
@@ -195,13 +195,13 @@ final class SubscriptionEvaluator
      * @param array<string, mixed> $userRow
      * @return array<string, mixed>
      */
-    public function evaluateUserRow(array $userRow, ?int $nowTs = null): array
+    public function evaluateUserRow(array $userRow, ?int $nowTs = null, ?array $policy = null): array
     {
         $nowTs ??= time();
         $rawTimeZone = isset($userRow['time_zone']) ? trim((string) $userRow['time_zone']) : '';
         $validTimeZone = self::normalizeTimeZone($rawTimeZone !== '' ? $rawTimeZone : null);
         $evalTimeZone = $validTimeZone ?? 'UTC';
-        $policy = $this->getPolicyForTimeZone($evalTimeZone, $nowTs);
+        $policy = $this->getPolicyForTimeZone($evalTimeZone, $nowTs, $policy);
 
         if (!$this->isSchemaReady()) {
             return [

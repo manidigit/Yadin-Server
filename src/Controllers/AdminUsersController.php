@@ -125,7 +125,7 @@ final class AdminUsersController
         $subscriptionNote = Validator::optionalString($body, 'subscriptionNote', 500);
         $timeZone = Validator::optionalString($body, 'timeZone', 64);
 
-        $user = $this->userService->createUser(
+        $create = fn() => $this->userService->createUser(
             $actorId,
             $username,
             $email,
@@ -139,6 +139,9 @@ final class AdminUsersController
             $timeZone
         );
 
+        $user = array_key_exists('profile', $body)
+            ? $this->userService->adminTransaction($actorId, fn() => $this->userService->createProfile($create(), $body['profile']))
+            : $create();
         return Response::json(['user' => $user], 201);
     }
 
@@ -152,6 +155,9 @@ final class AdminUsersController
                 ? trim($request->query['subscriptionStatus'])
                 : null);
 
+        if (($request->query['mode'] ?? '') === 'directory') {
+            return Response::json($this->userService->directory($request->query, $limit));
+        }
         $result = $this->userService->listUsers($cursor, $limit, $subscriptionFilter);
         return Response::json($result);
     }
@@ -192,6 +198,22 @@ final class AdminUsersController
         $status = isset($body['status']) ? Validator::requiredEnum($body, 'status', ['active', 'disabled'], false) : null;
         $role = isset($body['role']) ? Validator::requiredEnum($body, 'role', ['admin', 'member'], false) : null;
 
+        if ($this->userService->profilesReady()) {
+            foreach (['displayName'=>$displayName,'status'=>$status,'role'=>$role] as $key=>$value) {
+                if (!array_key_exists($key,$body)) continue;
+                if ($value === null) throw new ApiException('VALIDATION_ERROR','Missing '.$key,422);
+                $body[$key] = $value;
+            }
+            if (!array_intersect(['displayName','role','status','profile','username','email'],array_keys($body))) {
+                throw new ApiException('VALIDATION_ERROR','Empty update.',422);
+            }
+            $updated = $this->userService->adminTransaction($actorId,
+                fn() => $this->userService->editAccount($actorId,$targetId,$body,$request->remoteIp));
+            return Response::json(['user'=>$updated]);
+        }
+        if (array_intersect(['profile','username','email','expectedProfileVersion'],array_keys($body))) {
+            throw new ApiException('MIGRATION_REQUIRED','Admin profiles not ready.',503);
+        }
         if ($displayName === null && $status === null && $role === null) {
             throw new ApiException('VALIDATION_ERROR', 'At least one updatable field is required.', 422);
         }
@@ -206,6 +228,37 @@ final class AdminUsersController
         );
 
         return Response::json(['user' => $updated]);
+    }
+
+    // Keep search terms (email/phone) out of web server URL logs.
+    public function searchDirectory(Request $request): Response
+    {
+        $body = $request->json(4096);
+        return Response::json($this->userService->directory($body, Validator::paginationLimit($body,50,200)));
+    }
+
+    public function details(Request $request): Response
+    {
+        return Response::json(['user'=>$this->userService->profileDetails((string)$request->param('id'))]);
+    }
+
+    public function devices(Request $request): Response
+    {
+        return Response::json(['items'=>$this->userService->adminDevices((string)$request->param('id'))]);
+    }
+
+    public function revokeDevice(Request $request): Response
+    {
+        $device = (string)$request->param('deviceId');
+        if (!ctype_digit($device)) throw new ApiException('NOT_FOUND','Invalid device.',404);
+        $this->userService->removeDevice($request->userId(),(string)$request->param('id'),(int)$device,$request->remoteIp);
+        return Response::empty(204);
+    }
+
+    public function learning(Request $request): Response
+    {
+        return Response::json($this->userService->learningSummary((string)$request->param('id'),
+            Validator::optionalString($request->query,'direction',10) ?? 'NORMAL'));
     }
 
     public function resetPassword(Request $request): Response

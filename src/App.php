@@ -220,6 +220,11 @@ final class App
         $router->post('/api/v1/admin/migrations/apply', static fn(Request $r): Response => $getContainer()['adminUsersController']->applyMigrations($r), $adminChain);
         $router->post('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->create($r), $adminChain);
         $router->get('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->list($r), $adminChain);
+        $router->post('/api/v1/admin/users/search', static fn(Request $r): Response => $getContainer()['adminUsersController']->searchDirectory($r), $adminChain);
+        $router->get('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->details($r), $adminChain);
+        $router->get('/api/v1/admin/users/{id}/devices', static fn(Request $r): Response => $getContainer()['adminUsersController']->devices($r), $adminChain);
+        $router->delete('/api/v1/admin/users/{id}/devices/{deviceId}', static fn(Request $r): Response => $getContainer()['adminUsersController']->revokeDevice($r), $adminChain);
+        $router->get('/api/v1/admin/users/{id}/learning-summary', static fn(Request $r): Response => $getContainer()['adminUsersController']->learning($r), $adminChain);
         $router->patch('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->put('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->post('/api/v1/admin/users/{id}/reset-password', static fn(Request $r): Response => $getContainer()['adminUsersController']->resetPassword($r), $adminChain);

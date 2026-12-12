@@ -18,6 +18,7 @@ final class SubscriptionAdminService
         'extend_days',
         'gift_days',
         'set_expires_at',
+        'set_started_at',
         'pause',
         'resume',
         'expire_now',
@@ -68,6 +69,7 @@ final class SubscriptionAdminService
         $days = null;
         $targetPlan = null;
         $targetExpiresTs = null;
+        $start = null;
         $targetTimeZone = null;
 
         if ($action === 'set_plan') {
@@ -92,6 +94,11 @@ final class SubscriptionAdminService
                     false
                 ));
             }
+        } elseif ($action === 'set_started_at') {
+            $raw = Validator::requiredString($body,'startedAt',10,64);
+            $start = SubscriptionEvaluator::parseUtcTimestamp($raw);
+            if ($start === null || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/D',$raw)
+                || gmdate('Y-m-d\TH:i:s',$start) !== substr($raw,0,19)) throw new ApiException('VALIDATION_ERROR','Invalid UTC start.',422);
         } elseif ($action === 'set_expires_at') {
             $expiresRaw = Validator::requiredString($body, 'expiresAt', 10, 64);
             $targetExpiresTs = SubscriptionEvaluator::parseUtcTimestamp($expiresRaw);
@@ -129,6 +136,7 @@ final class SubscriptionAdminService
                 'days' => $days,
                 'plan' => $targetPlan,
                 'expiresAt' => $targetExpiresTs,
+                ...($action === 'set_started_at' ? ['startedAt'=>$start] : []),
                 'timeZone' => $targetTimeZone,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)
         );
@@ -198,7 +206,7 @@ final class SubscriptionAdminService
             $newNote = $hasNote ? $note : ($userRow['subscription_note'] !== null ? (string) $userRow['subscription_note'] : null);
             $newTimeZone = $userRow['time_zone'] !== null ? (string) $userRow['time_zone'] : null;
 
-            if ($isActiveAdmin && in_array($action, ['set_plan', 'extend_days', 'gift_days', 'set_expires_at', 'pause', 'resume', 'expire_now', 'make_free'], true)) {
+            if ($isActiveAdmin && in_array($action, ['set_plan', 'extend_days', 'gift_days', 'set_expires_at', 'set_started_at', 'pause', 'resume', 'expire_now', 'make_free'], true)) {
                 throw new ApiException(
                     'ADMIN_SUBSCRIPTION_PROTECTED',
                     'Active administrator accounts always retain unlimited access.',
@@ -284,6 +292,13 @@ final class SubscriptionAdminService
                     }
                     break;
 
+                case 'set_started_at':
+                    if (!in_array($currentPlan, SubscriptionEvaluator::TIMED_PLANS, true) || $currentPausedTs !== null
+                        || $start === null || $start > $nowTs || $currentExpiresTs === null || $start >= $currentExpiresTs) {
+                        throw new ApiException('INVALID_SUBSCRIPTION_STATE','Start must be in the past and before expiry on an unpaused timed plan.',422);
+                    }
+                    $newStartedAt = gmdate('Y-m-d H:i:s', $start);
+                    break;
                 case 'set_expires_at':
                     assert($targetExpiresTs !== null);
                     if ($currentPlan === SubscriptionEvaluator::PLAN_UNLIMITED || ($currentEffectiveExpiresTs !== null && $targetExpiresTs < $currentEffectiveExpiresTs)) {
@@ -431,6 +446,7 @@ final class SubscriptionAdminService
                 'before' => [
                     'plan' => $beforeEval['plan'],
                     'status' => $beforeEval['status'],
+                    'startedAt' => $beforeEval['startedAt'],
                     'expiresAt' => $beforeEval['expiresAt'],
                     'pausedAt' => $beforeEval['pausedAt'],
                     'pausedRemainingSeconds' => $beforeEval['pausedRemainingSeconds'],
@@ -439,6 +455,7 @@ final class SubscriptionAdminService
                 'after' => [
                     'plan' => $afterEval['plan'],
                     'status' => $afterEval['status'],
+                    'startedAt' => $afterEval['startedAt'],
                     'expiresAt' => $afterEval['expiresAt'],
                     'pausedAt' => $afterEval['pausedAt'],
                     'pausedRemainingSeconds' => $afterEval['pausedRemainingSeconds'],

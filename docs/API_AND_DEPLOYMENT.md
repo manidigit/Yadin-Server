@@ -192,7 +192,7 @@ The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed generated 
 - `applicationId` (`com.manidigit.yadin`) is unchanged and existing user data is preserved across upgrades.
 - Room upgrades non-destructively from **v11 → v12 → v13** (`MIGRATION_11_12` adds `sync_outbox` and `sync_metadata`; `MIGRATION_12_13` adds `concept_relations`, `focus_concepts`, and difficulty `updatedAt`) without modifying or deleting existing user tables or study progress.
 - APK signing in `/.github/workflows/android.yml` first runs `python3 scripts/sync_live_seed.py` against `https://yadin.manico.es/yadin/api/v1` to bundle the latest published vocabulary offline, and signs with the canonical keystore stored exclusively in the `ANDROID_DEBUG_KEYSTORE_BASE64` GitHub Actions secret (never committed to Git). The workflow validates the decoded keystore via `keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey` and fails fast if missing or corrupted, preventing signature-mismatched APKs.
-- `.github/workflows/android.yml` automatically passes monotonically increasing `-PyadinVersionCode=$((127 + github.run_number))` and `-PyadinVersionName="2.5.5.${github.run_number}"` so every CI build has a strictly newer `versionCode` without manual Gradle edits.
+- Android CI passes `versionCode = 127 + github.run_number`. Gradle and CI read the two-part display name from `android-reference/version-name.txt`. Advance the minor digit once per release, carrying 2.9 to 3.0. Check the installed and published codes before distributing a new APK.
 
 ### 6.2 Client Sync & Security Architecture
 - **Encrypted Token Storage (`CloudAuthStore`):** Access and refresh tokens are encrypted using an Android Keystore `AES/GCM/NoPadding` (256-bit) key before being written to private `SharedPreferences`.
@@ -222,3 +222,14 @@ Yadin distributes and updates its Android APK directly from `https://yadin.manic
   - Silently checks `GET /api/v1/app/version` once database initialization finishes (`MainViewModel.initializeDatabase()`), cleaning up older cached APKs (`cleanupStaleApks`) and verifying cached files by length and SHA-256 (`getCachedApkIfValid`).
   - Surfaces a non-intrusive `AppUpdateTopPill` on `HomeScreen`, a subtle dot badge on the Settings bottom-navigation icon, an `AppUpdateSettingsBadge` on Settings' **درباره یادین** entry, an interactive status/check card in `AboutScreen`, and a Material 3 `AppUpdateBottomSheet` (`Downloading` progress, `Verifying`, `PermissionRequired` Unknown Sources guidance with automatic `ON_RESUME` installer continuation, `ReadyToInstall`, and non-dismissible `mandatory` / `< minSupportedVersionCode` enforcement).
   - Enforces HTTPS-only APK downloads, streaming progress updates, `PK` ZIP/APK header magic check, SHA-256 digest verification, and `FileProvider` (`cache-path="apk_updates/"`) installation intent via `REQUEST_INSTALL_PACKAGES` — preserving all Room data and study progress in-place.
+
+## Web administration, migration 009
+
+The redesigned directory becomes available after 009. Before applying it, verify a restorable backup, the current migration ledger, MariaDB compatibility and that no unrelated migrations are pending. Apply through the existing authenticated migration control only after release approval. A push whose head message contains `[hold deploy]` runs validation without deploying that push. Later normal pushes and manual deploys include these changes. Coordinate them with release approval.
+
+All paths below are under /api/v1/admin with existing administrator middleware.
+
+- GET /users?mode=directory&page=1&limit=50 returns items, summary, page, limit, filteredTotal and asOf. For search use POST /users/search with q, status, role, subscriptionFilter, sort, order, page and limit as JSON. Do not log request bodies. The old cursor contract remains available.
+- GET /users/{id} returns user with profile and profileVersion. POST /users accepts profile. PATCH /users/{id} accepts a partial profile, email and username with expectedProfileVersion. Use null to clear optional values. A stale write returns 409. GET /users/{id}/devices and DELETE /users/{id}/devices/{deviceId} are scoped to the target account.
+- GET /users/{id}/learning-summary?direction=NORMAL or REVERSE is read-only. Last activity uses epoch milliseconds. Other timestamps in the summary are ISO 8601 UTC. POST /users/{id}/subscription accepts set_started_at with startedAt in UTC, reason, idempotencyKey and expectedVersion. This only corrects a start date and never extends expiration.
+- Run `php tests/admin-directory.php` in addition to the baseline suite. Production verification and rollout remain separate from implementation.

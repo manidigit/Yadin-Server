@@ -29,7 +29,9 @@ jobs:
       - name: PHP syntax check
         run: find . -path './vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Run automated backend test suite
-        run: php tests/run.php
+        run: |
+          php tests/run.php
+          php tests/admin-directory.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,7 +43,7 @@ jobs:
   deploy:
     needs: validate
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[hold deploy]')
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2

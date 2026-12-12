@@ -1,5 +1,9 @@
 # Changelog
 
+## در انتظار انتشار — پنل مدیریت وب
+
+دو تب مدیریت، پروفایل اختیاری کاربران، کنترل تداخل ویرایش، نشست‌ها، آمار آموزشی و اصلاح تاریخ شروع اعتبار. نیازمند مهاجرت ۰۰۹. راهنما در docs/ADMIN_PANEL_REDESIGN.md است.
+
 ## Unreleased (2026-12-11)
 
 - **Live-Server Seed Sync (Removed Static Seed DB from Git) & Full 20-Stage Documentation:**

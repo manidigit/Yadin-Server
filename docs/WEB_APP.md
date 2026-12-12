@@ -142,3 +142,9 @@ node --test tests/domain-algorithms.test.mjs
 3. Probes `https://yadin.manico.es/yadin/`, `/yadin/api/v1/health`, and `/yadin/api/v1/ready` to confirm HTTP 200.
 
 > **Important:** Production database migrations (`002`–`005`) are never run automatically on push. Ensure a full MariaDB backup is taken and migrations are applied manually before enabling live multi-user traffic.
+
+## پنل مدیریت پس از مهاجرت ۰۰۹
+
+«کاربران و اشتراک‌ها» آمار کل، ایجاد حساب، جست‌وجو در همهٔ صفحات، ویرایش پروفایل و سیاست عمومی را نشان می‌دهد. برای مشاهدهٔ آمار همگام‌شده یا لغو یک دستگاه، «ویرایش کاربر» را باز کنید. بازنشانی رمز و تغییر اشتراک مستقل‌اند. پیش از ورود به این دو بخش، تغییرات فرم را ذخیره کنید. تاریخ ورودی اشتراک به وقت دستگاه است و پیش از ثبت زمان UTC هم نمایش داده می‌شود. در تعارض ویرایش، ابتدا اطلاعات واردشده را بررسی و سپس بازخوانی کنید.
+
+«محتوا و انتشار» صف، ابزارهای واژگان، انتشار اندروید، ورود بسته و نگهداری سرور را در بخش‌های بازشونده نگه می‌دارد. میان‌بر بالای صفحه مستقیماً صف را باز می‌کند. پیش از مهاجرت ۰۰۹ پنل قبلی برای اجرای مهاجرت باقی می‌ماند.

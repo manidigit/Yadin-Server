@@ -334,7 +334,8 @@ final class TokenService
     public function revokeAllUserSessions(int $userId): void
     {
         $now = gmdate('Y-m-d H:i:s');
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) $this->pdo->beginTransaction();
         try {
             $this->pdo->prepare('UPDATE access_tokens SET revoked_at = :now WHERE user_id = :uid AND revoked_at IS NULL')
                 ->execute(['now' => $now, 'uid' => $userId]);
@@ -342,9 +343,9 @@ final class TokenService
                 ->execute(['now' => $now, 'uid' => $userId]);
             $this->pdo->prepare('UPDATE devices SET revoked_at = :now WHERE user_id = :uid AND revoked_at IS NULL')
                 ->execute(['now' => $now, 'uid' => $userId]);
-            $this->pdo->commit();
+            if ($ownsTransaction) $this->pdo->commit();
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;

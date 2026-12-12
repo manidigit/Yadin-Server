@@ -10,6 +10,7 @@ use Yadin\Support\Uuid;
 
 final class UserService
 {
+    use AdminDirectory;
     private readonly SubscriptionEvaluator $evaluator;
 
     public function __construct(
@@ -42,11 +43,12 @@ final class UserService
         $normEmail = $email !== null && trim($email) !== '' ? strtolower(trim($email)) : null;
 
         $dup = $this->pdo->prepare(
-            'SELECT id FROM users WHERE username = :username' . ($normEmail !== null ? ' OR email = :email' : '') . ' LIMIT 1'
+            'SELECT id FROM users WHERE username = :username OR email = :login' . ($normEmail !== null ? ' OR email = :email OR username = :mailLogin' : '') . ' LIMIT 1'
         );
-        $params = ['username' => $normUser];
+        $params = ['username' => $normUser, 'login' => $normUser];
         if ($normEmail !== null) {
             $params['email'] = $normEmail;
+            $params['mailLogin'] = $normEmail;
         }
         $dup->execute($params);
         if ($dup->fetchColumn() !== false) {
@@ -301,7 +303,7 @@ final class UserService
             'id' => $targetId,
         ]);
 
-        if ($newStatus === 'disabled') {
+        if ($newStatus === 'disabled' || $newRole !== $target['role']) {
             $this->tokenService->revokeAllUserSessions($targetId);
         }
 
@@ -355,9 +357,9 @@ final class UserService
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
-    public function formatAdminUserRow(array $row, ?int $nowTs = null): array
+    public function formatAdminUserRow(array $row, ?int $nowTs = null, ?array $policy = null): array
     {
-        $subscription = $this->evaluator->evaluateUserRow($row, $nowTs);
+        $subscription = $this->evaluator->evaluateUserRow($row, $nowTs, $policy);
         return [
             'id' => (string) $row['public_id'],
             'username' => (string) $row['username'],

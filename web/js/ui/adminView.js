@@ -1,3 +1,4 @@
+import { adminTabs, profileInputs, profileChanges } from './adminDirectory.js';
 /**
  * Administrator panel view (rendered strictly when user.role === 'admin').
  * Supports server-side staged vocabulary release queue (batch edit/add/archive -> single revision),
@@ -31,6 +32,7 @@ const SUBSCRIPTION_ACTION_LABELS = {
   set_plan: 'تغییر یا تنظیم پلن زمان‌دار',
   extend_days: 'تمدید زمانی (+ روز)',
   gift_days: 'هدیه روز به کاربر',
+  set_started_at: 'اصلاح شروع اعتبار (پایان ثابت)',
   set_expires_at: 'تعیین تاریخ دقیق انقضا (UTC)',
   pause: 'تعلیق موقت اشتراک',
   resume: 'ادامه از حالت تعلیق',
@@ -225,6 +227,17 @@ export function renderAdminView(ctx) {
     ? `تغییر سقف از روز ${policy.dailyCapEffectiveFromDay} (UTC) به ${formatFaNumber(policy.dailyFreeCap)} پاسخ در روز اعمال می‌شود (سقف جاری: ${formatFaNumber(policy.effectiveDailyFreeCap ?? policy.previousDailyFreeCap)}).`
     : null;
 
+  const migration = state.adminMigrationPending
+      ? el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '10px' } },
+          el('span', {}, 'به‌روزرسانی ساختار پایگاه داده در انتظار اجراست.'),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            disabled: Boolean(state.adminMigrationBusy),
+            onClick: () => actions.adminApplyMigrations(),
+          }, state.adminMigrationBusy ? 'در حال اجرا...' : 'اجرای مهاجرت دیتابیس')
+        )
+      : null;
   const policyCard = el('form', {
     className: 'card stack',
     id: 'admin-subscription-policy-card',
@@ -252,17 +265,7 @@ export function renderAdminView(ctx) {
         policy.enforcementEnabled ? 'محدودیت‌ها فعال' : 'حالت آزاد (محدودیت خاموش)'
       )
     ),
-    state.adminMigrationPending
-      ? el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '10px' } },
-          el('span', {}, 'ساختار دیتابیس اشتراک (مهاجرت ۰۰۶) هنوز روی سرور اجرا نشده است.'),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-primary btn-sm',
-            disabled: Boolean(state.adminMigrationBusy),
-            onClick: () => actions.adminApplyMigrations(),
-          }, state.adminMigrationBusy ? 'در حال اجرا...' : 'اجرای مهاجرت دیتابیس')
-        )
-      : null,
+    state.adminDirectory ? null : migration,
     pendingCapNote ? el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } }, pendingCapNote) : null,
     el('label', { className: 'checkbox-row' },
       el('input', {
@@ -377,8 +380,8 @@ export function renderAdminView(ctx) {
       };
       if (rawDays !== '') payload.subscriptionDays = Number(rawDays);
       if (rawNote !== '') payload.subscriptionNote = rawNote;
-      await actions.adminCreateUser(payload);
-      e.target.reset();
+      if (state.adminDirectory) payload.profile = profileChanges(fd);
+      if (await actions.adminCreateUser(payload)) e.target.reset();
     },
   },
     el('h3', { className: 'card-title' }, 'افزودن کاربر جدید'),
@@ -423,15 +426,16 @@ export function renderAdminView(ctx) {
         el('input', { id: 'au-days', name: 'subscriptionDays', type: 'number', min: 1, max: 36500, className: 'input es-text', placeholder: 'مثلاً 45' })
       ),
       el('div', { className: 'field' },
-        el('label', { for: 'au-subnote' }, 'یادداشت خصوصی مدیر (اختیاری)'),
+        el('label', { for: 'au-subnote' }, 'یادداشت اشتراک (اختیاری)'),
         el('input', { id: 'au-subnote', name: 'subscriptionNote', className: 'input', maxlength: 500, placeholder: 'مثلاً شماره پیگیری یا توضیح هدیه' })
       )
     ),
-    el('button', { type: 'submit', className: 'btn btn-primary' }, 'ایجاد حساب کاربری')
+    state.adminDirectory ? profileInputs() : null,
+        el('button', { type: 'submit', className: 'btn btn-primary' }, 'ایجاد حساب کاربری')
   );
 
   const curFilter = state.adminUsersSubscriptionFilter || 'all';
-  const usersCard = el('div', { className: 'card stack' },
+  const usersCard = state.adminDirectory ? null : el('div', { className: 'card stack' },
     el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
       el('h3', { className: 'card-title', style: { margin: 0 } }, `کاربران برنامه (${formatFaNumber(users.length)})`),
       el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
@@ -591,7 +595,7 @@ export function renderAdminView(ctx) {
           name: 'versionName',
           className: 'input es-text',
           required: true,
-          value: String(appMeta.versionName || '2.5.5'),
+          value: String(appMeta.versionName || ''),
         })
       ),
       el('div', { className: 'field' },
@@ -649,6 +653,10 @@ export function renderAdminView(ctx) {
     )
   );
 
+  if (state.adminDirectory) {
+    return adminTabs(ctx, { stagingCard, policyCard, createUserForm, seedCard, otaCard, migration, policy },
+      SUBSCRIPTION_FILTER_OPTIONS, formatDurationSummary);
+  }
   return el('div', { className: 'stack' },
     stagingCard,
     policyCard,
@@ -734,9 +742,9 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         return;
       }
       payload.days = Math.trunc(d);
-    } else if (actionToRun === 'set_expires_at') {
+    } else if (['set_expires_at','set_started_at'].includes(actionToRun)) {
       if (!expiresAtLocalValue) {
-        actions.showToast?.('تاریخ و ساعت دقیق انقضا را مشخص کنید.', 'error');
+        actions.showToast?.('تاریخ و ساعت را مشخص کنید.', 'error');
         return;
       }
       const parsed = new Date(expiresAtLocalValue);
@@ -744,7 +752,15 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         actions.showToast?.('فرمت تاریخ انتخاب‌شده معتبر نیست.', 'error');
         return;
       }
-      payload.expiresAt = parsed.toISOString();
+      const start = actionToRun === 'set_started_at';
+      const endMs = Date.parse(user.subscription?.expiresAt);
+      if (start && (parsed.getTime() > Date.now() || !Number.isFinite(endMs) || parsed.getTime() >= endMs)) {
+        actions.showToast('شروع باید حداکثر اکنون و پیش از پایان اعتبار باشد.', 'error');
+        return;
+      }
+      const effect = start ? ' • مدت کل به روز ' + ((endMs - parsed.getTime()) / 86400000).toFixed(1) : '';
+      if (!window.confirm(parsed.toLocaleString('fa-IR') + ' • UTC ' + parsed.toISOString() + effect)) return;
+      payload[start ? 'startedAt' : 'expiresAt'] = parsed.toISOString();
     }
 
     busy = true;
@@ -853,11 +869,13 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         value: selectedAction,
         onChange: (e) => {
           selectedAction = e.target.value;
+          expiresAtLocalValue = '';
           resetIdempotencyKey();
           renderModal();
         },
       },
-        ...Object.entries(SUBSCRIPTION_ACTION_LABELS).map(([k, lbl]) =>
+        ...Object.entries(SUBSCRIPTION_ACTION_LABELS)
+          .filter(([k])=>k!=='set_started_at' || (state.adminDirectory && sub.expiresAt && !isUnlimited && sub.status!=='PAUSED')).map(([k, lbl]) =>
           el('option', { value: k, selected: selectedAction === k }, lbl)
         )
       )
@@ -907,9 +925,9 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         )
       : null;
 
-    const expiresField = selectedAction === 'set_expires_at'
+    const expiresField = ['set_expires_at','set_started_at'].includes(selectedAction)
       ? el('div', { className: 'field' },
-          el('label', { for: 'sub-exp' }, 'تاریخ و ساعت دقیق پایان اعتبار *'),
+          el('label', { for: 'sub-exp' }, selectedAction==='set_started_at'?'شروع به وقت دستگاه *':'پایان به وقت دستگاه *'),
           el('input', {
             id: 'sub-exp',
             type: 'datetime-local',

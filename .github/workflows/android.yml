@@ -90,9 +90,10 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           AUTO_VERSION_CODE=$((127 + ${GITHUB_RUN_NUMBER:-0}))
-          AUTO_VERSION_NAME="2.5.5.${GITHUB_RUN_NUMBER:-0}"
+          AUTO_VERSION_NAME="$(cat version-name.txt)"
+          [[ "$AUTO_VERSION_NAME" =~ ^[1-9][0-9]*\.[0-9]$ ]] || exit 1
           echo "Building APK with versionCode=${AUTO_VERSION_CODE}, versionName=${AUTO_VERSION_NAME}"
-          ./gradlew assembleDebug -PyadinVersionCode="${AUTO_VERSION_CODE}" -PyadinVersionName="${AUTO_VERSION_NAME}" --no-daemon --stacktrace
+          ./gradlew assembleDebug -PyadinVersionCode="${AUTO_VERSION_CODE}" --no-daemon --stacktrace
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

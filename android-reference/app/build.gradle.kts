@@ -78,10 +78,13 @@ android {
         targetSdk = 34
         val ciVersionCode = (project.findProperty("yadinVersionCode") as String?)?.toIntOrNull()
             ?: System.getenv("YADIN_VERSION_CODE")?.toIntOrNull()
-        val ciVersionName = (project.findProperty("yadinVersionName") as String?)?.takeIf { it.isNotBlank() }
+        val releaseName = rootProject.file("version-name.txt").readText().trim()
+        require(Regex("[1-9][0-9]*[.][0-9]").matches(releaseName)) {
+            "Use major.minor with one minor digit, e.g. 2.9 then 3.0"
+        }
             ?: System.getenv("YADIN_VERSION_NAME")?.takeIf { it.isNotBlank() }
         versionCode = maxOf(127, ciVersionCode ?: 127)
-        versionName = ciVersionName ?: "2.5.5"
+        versionName = releaseName
 
         buildConfigField("int", "BUNDLED_SEED_REVISION", bundledSeedRevision.toString())
         buildConfigField("String", "BUNDLED_SEED_VERSION", "\"${bundledSeedVersion.replace("\"", "\\\"")}\"")
