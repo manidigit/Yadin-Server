@@ -99,6 +99,8 @@ final class AppVersionService
 
             if (is_int($parsedCode) && $parsedCode >= 1 && $packageMatches) {
                 if ($parsedCode > (int) $merged['versionCode'] || $apkNewerThanManifest) {
+                    // A redeployed baseline may be newer on disk than the actual APK.
+                    $differentBuild = $parsedCode !== (int)$merged['versionCode'];
                     $merged['versionCode'] = $parsedCode;
                     if (is_string($parsedName) && $parsedName !== '') {
                         $merged['versionName'] = $parsedName;
@@ -106,7 +108,7 @@ final class AppVersionService
                     if ((int) $merged['minSupportedVersionCode'] > $parsedCode) {
                         $merged['minSupportedVersionCode'] = $parsedCode;
                     }
-                    if ($apkMtime > 0 && $apkNewerThanManifest) {
+                    if ($apkMtime > 0 && ($differentBuild || $apkNewerThanManifest)) {
                         $merged['publishedAt'] = gmdate('Y-m-d\TH:i:s\Z', $apkMtime);
                     }
                 }

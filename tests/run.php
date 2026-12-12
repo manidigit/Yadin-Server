@@ -2018,7 +2018,8 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
 
         $axml145 = $buildAxmlManifest('com.manidigit.yadin', 145, '2.5.5.18');
         $createTestApk($fakeApk, $axml145);
-        touch($fakeApk, time() + 10);
+        $olderApkTime = time() - 300;
+        touch($fakeApk, $olderApkTime);
         clearstatcache(true, $fakeApk);
 
         if (!is_dir($tmpRoot . '/downloads')) mkdir($tmpRoot . '/downloads', 0755, true);
@@ -2026,6 +2027,7 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
             '145:2.5.5.18'=>['releaseNotesFa'=>'specific 145']
         ]));
         $detected = $svc->getLatestManifest();
+        assertEquals(gmdate('Y-m-d\\TH:i:s\\Z', $olderApkTime), $detected['publishedAt'], 'New build ignores timestamp of redeployed baseline');
         assertEquals('specific 145', $detected['releaseNotesFa'], 'APK metadata selects matching notes');
         $svc->updateManifest(['releaseNotesFa'=>'custom 145']);
         assertEquals('custom 145', $svc->getLatestManifest()['releaseNotesFa'], 'Manual override wins');
