@@ -17,6 +17,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.util.TimeZone
 import javax.net.ssl.SSLException
 
 /**
@@ -64,7 +65,8 @@ class CloudApiClient(
                 "password" to password,
                 "deviceUuid" to deviceUuid,
                 "deviceName" to buildDeviceName(),
-                "platform" to "android"
+                "platform" to "android",
+                "timeZone" to TimeZone.getDefault().id
             )
         )
         val response = executeRawRequest(
@@ -83,8 +85,14 @@ class CloudApiClient(
             ?: throw CloudApiException(500, "MALFORMED_RESPONSE", "Missing refreshToken in login response.")
         val userObj = map.obj("user")
             ?: throw CloudApiException(500, "MALFORMED_RESPONSE", "Missing user profile in login response.")
-        val user = CloudJsonCodec.parseUser(userObj)
-        authStore.saveSession(user = user, accessToken = accessToken, refreshToken = refreshToken)
+        val baseUser = CloudJsonCodec.parseUser(userObj)
+        val topSub = map.obj("subscription")?.let { CloudJsonCodec.parseSubscriptionSnapshot(it) }
+        val user = if (baseUser.subscription == null && topSub != null) baseUser.copy(subscription = topSub) else baseUser
+        val saved = authStore.saveSession(user = user, accessToken = accessToken, refreshToken = refreshToken)
+        map.obj("policy")?.let { authStore.saveAppPolicy(CloudJsonCodec.parseSubscriptionPolicy(it)) }
+        val serverNow = user.subscription?.serverNow ?: map.str("serverNow") ?: map.str("serverTime")
+        authStore.recordVerifiedServerTime(serverNow, userId = user.id)
+        saved
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
@@ -109,8 +117,31 @@ class CloudApiClient(
         val body = executeAuthenticated("GET", "/me", null)
         val map = SimpleJson.parseObject(body)
         val userObj = map.obj("user") ?: map
-        val user = CloudJsonCodec.parseUser(userObj)
+        val baseUser = CloudJsonCodec.parseUser(userObj)
+        val topSub = map.obj("subscription")?.let { CloudJsonCodec.parseSubscriptionSnapshot(it) }
+        val user = if (baseUser.subscription == null && topSub != null) baseUser.copy(subscription = topSub) else baseUser
         authStore.updateUser(user)
+        map.obj("policy")?.let { authStore.saveAppPolicy(CloudJsonCodec.parseSubscriptionPolicy(it)) }
+        val serverNow = user.subscription?.serverNow ?: map.str("serverNow") ?: map.str("serverTime")
+        authStore.recordVerifiedServerTime(serverNow, userId = user.id)
+        user
+    }
+
+    suspend fun updateTimeZone(timeZone: String): CloudUser = withContext(Dispatchers.IO) {
+        val payload = SimpleJson.stringify(mapOf("timeZone" to timeZone))
+        val body = executeAuthenticated("PUT", "/me/timezone", payload)
+        val map = SimpleJson.parseObject(body)
+        val userObj = map.obj("user") ?: map
+        val baseUser = CloudJsonCodec.parseUser(userObj)
+        val topSub = map.obj("subscription")?.let { CloudJsonCodec.parseSubscriptionSnapshot(it) }
+        val user = if (baseUser.subscription == null && topSub != null) {
+            baseUser.copy(subscription = topSub, timeZone = map.str("timeZone") ?: baseUser.timeZone)
+        } else {
+            baseUser
+        }
+        authStore.updateUser(user)
+        val serverNow = user.subscription?.serverNow ?: map.str("serverNow") ?: map.str("serverTime")
+        authStore.recordVerifiedServerTime(serverNow, userId = user.id)
         user
     }
 
@@ -123,14 +154,18 @@ class CloudApiClient(
         withContext(Dispatchers.IO) {
             val payload = CloudJsonCodec.serializePushRequest(operations)
             val body = executeAuthenticated("POST", "/sync/push", payload)
-            CloudJsonCodec.parseSyncPushResponse(body)
+            val parsed = CloudJsonCodec.parseSyncPushResponse(body)
+            authStore.recordVerifiedServerTime(parsed.serverTime)
+            parsed
         }
 
     suspend fun pullSyncChanges(cursor: Long, limit: Int = 200): SyncPullResponse =
         withContext(Dispatchers.IO) {
             val path = "/sync/pull?cursor=${cursor.coerceAtLeast(0L)}&limit=${limit.coerceIn(1, 200)}"
             val body = executeAuthenticated("GET", path, null)
-            CloudJsonCodec.parseSyncPullResponse(body)
+            val parsed = CloudJsonCodec.parseSyncPullResponse(body)
+            authStore.recordVerifiedServerTime(parsed.serverTime)
+            parsed
         }
 
     suspend fun fetchPersonalVocabulary(cursor: String? = null, limit: Int = 200): ServerPersonalVocabPage =
@@ -241,6 +276,9 @@ class CloudApiClient(
             val newRefresh = map.str("refreshToken")?.takeIf { it.isNotBlank() }
                 ?: throw CloudApiException(401, "REFRESH_FAILED", "Invalid refresh response.")
             authStore.updateTokens(newAccess, newRefresh)
+            map.obj("user")?.let { authStore.updateUser(CloudJsonCodec.parseUser(it)) }
+            val serverNow = map.str("serverNow") ?: map.str("serverTime")
+            authStore.recordVerifiedServerTime(serverNow, userId = latest.user.id)
             newAccess
         }
     }

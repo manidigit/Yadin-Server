@@ -10,11 +10,16 @@ use Yadin\Support\Uuid;
 
 final class UserService
 {
+    private readonly SubscriptionEvaluator $evaluator;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly TokenService $tokenService,
-        private readonly AuditLogger $auditLogger
-    ) {}
+        private readonly AuditLogger $auditLogger,
+        ?SubscriptionEvaluator $evaluator = null
+    ) {
+        $this->evaluator = $evaluator ?? new SubscriptionEvaluator($pdo);
+    }
 
     /**
      * @return array<string, mixed>
@@ -26,7 +31,12 @@ final class UserService
         string $password,
         string $displayName,
         string $role,
-        string $ipAddress
+        string $ipAddress,
+        ?string $subscriptionPlan = null,
+        ?int $subscriptionDays = null,
+        ?string $subscriptionNote = null,
+        ?string $timeZone = null,
+        ?int $nowTs = null
     ): array {
         $normUser = strtolower(trim($username));
         $normEmail = $email !== null && trim($email) !== '' ? strtolower(trim($email)) : null;
@@ -44,23 +54,92 @@ final class UserService
         }
 
         $publicId = Uuid::v4();
-        $now = gmdate('Y-m-d H:i:s');
+        $nowTs ??= time();
+        $now = gmdate('Y-m-d H:i:s', $nowTs);
+        $schemaReady = $this->evaluator->isSchemaReady();
 
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO users (public_id, username, email, password_hash, display_name, role, status, created_at, updated_at)
-             VALUES (:public_id, :username, :email, :password_hash, :display_name, :role, :status, :created_at, :updated_at)'
-        );
-        $stmt->execute([
-            'public_id' => $publicId,
-            'username' => $normUser,
-            'email' => $normEmail,
-            'password_hash' => AuthService::hashPassword($password),
-            'display_name' => trim($displayName),
-            'role' => $role,
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        $normalizedTz = null;
+        if ($timeZone !== null && trim($timeZone) !== '') {
+            $normalizedTz = SubscriptionEvaluator::normalizeTimeZone($timeZone);
+            if ($normalizedTz === null) {
+                throw new ApiException('VALIDATION_ERROR', 'timeZone must be a valid IANA time zone identifier.', 422, ['field' => 'timeZone']);
+            }
+        }
+
+        $resolvedPlan = SubscriptionEvaluator::PLAN_UNLIMITED;
+        $startedAt = $now;
+        $expiresAt = null;
+        $cleanNote = $subscriptionNote !== null && trim($subscriptionNote) !== '' ? trim($subscriptionNote) : null;
+
+        if ($schemaReady) {
+            if ($role === 'admin') {
+                $resolvedPlan = SubscriptionEvaluator::PLAN_UNLIMITED;
+                $expiresAt = null;
+            } else {
+                $resolvedPlan = $subscriptionPlan !== null && trim($subscriptionPlan) !== ''
+                    ? strtolower(trim($subscriptionPlan))
+                    : SubscriptionEvaluator::PLAN_TRIAL;
+
+                if (!in_array($resolvedPlan, SubscriptionEvaluator::ALLOWED_PLANS, true)) {
+                    throw new ApiException('VALIDATION_ERROR', 'Invalid subscriptionPlan.', 422, ['field' => 'subscriptionPlan']);
+                }
+
+                if ($resolvedPlan === SubscriptionEvaluator::PLAN_FREE || $resolvedPlan === SubscriptionEvaluator::PLAN_UNLIMITED) {
+                    $expiresAt = null;
+                } else {
+                    $days = $subscriptionDays ?? $this->evaluator->defaultDaysForPlan($resolvedPlan) ?? 7;
+                    if ($days < 1 || $days > 36500) {
+                        throw new ApiException('VALIDATION_ERROR', 'subscriptionDays must be between 1 and 36500.', 422, ['field' => 'subscriptionDays']);
+                    }
+                    $expiresAt = gmdate('Y-m-d H:i:s', $nowTs + ($days * SubscriptionEvaluator::SECONDS_PER_DAY));
+                }
+            }
+
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO users (
+                    public_id, username, email, password_hash, display_name, role, status,
+                    subscription_plan, subscription_started_at, subscription_expires_at,
+                    subscription_paused_at, subscription_paused_remaining_seconds,
+                    subscription_note, subscription_version, time_zone, created_at, updated_at
+                 ) VALUES (
+                    :public_id, :username, :email, :password_hash, :display_name, :role, :status,
+                    :sub_plan, :sub_started, :sub_expires, NULL, NULL,
+                    :sub_note, 1, :tz, :created_at, :updated_at
+                 )'
+            );
+            $stmt->execute([
+                'public_id' => $publicId,
+                'username' => $normUser,
+                'email' => $normEmail,
+                'password_hash' => AuthService::hashPassword($password),
+                'display_name' => trim($displayName),
+                'role' => $role,
+                'status' => 'active',
+                'sub_plan' => $resolvedPlan,
+                'sub_started' => $startedAt,
+                'sub_expires' => $expiresAt,
+                'sub_note' => $cleanNote,
+                'tz' => $normalizedTz,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO users (public_id, username, email, password_hash, display_name, role, status, created_at, updated_at)
+                 VALUES (:public_id, :username, :email, :password_hash, :display_name, :role, :status, :created_at, :updated_at)'
+            );
+            $stmt->execute([
+                'public_id' => $publicId,
+                'username' => $normUser,
+                'email' => $normEmail,
+                'password_hash' => AuthService::hashPassword($password),
+                'display_name' => trim($displayName),
+                'role' => $role,
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
         $newId = (int) $this->pdo->lastInsertId();
 
         $this->auditLogger->log(
@@ -70,10 +149,11 @@ final class UserService
             'user',
             $publicId,
             $ipAddress,
-            ['role' => $role]
+            ['role' => $role, 'subscriptionPlan' => $resolvedPlan]
         );
 
-        return $this->formatUserRow([
+        $createdRow = $this->findUserByIdOrPublicId((string) $newId);
+        return $this->formatAdminUserRow($createdRow ?? [
             'id' => $newId,
             'public_id' => $publicId,
             'username' => $normUser,
@@ -81,42 +161,94 @@ final class UserService
             'display_name' => trim($displayName),
             'role' => $role,
             'status' => 'active',
+            'subscription_plan' => $resolvedPlan,
+            'subscription_started_at' => $startedAt,
+            'subscription_expires_at' => $expiresAt,
+            'subscription_paused_at' => null,
+            'subscription_paused_remaining_seconds' => null,
+            'subscription_note' => $cleanNote,
+            'subscription_version' => 1,
+            'time_zone' => $normalizedTz,
             'last_login_at' => null,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ], $nowTs);
     }
 
     /**
      * @return array{items: list<array<string, mixed>>, nextCursor: ?string, total: int}
      */
-    public function listUsers(int $cursor, int $limit): array
+    public function listUsers(int $cursor, int $limit, ?string $subscriptionFilter = null, ?int $nowTs = null): array
     {
-        $total = (int) $this->pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-        $stmt = $this->pdo->prepare(
-            'SELECT id, public_id, username, email, display_name, role, status, last_login_at, created_at, updated_at
-             FROM users
-             WHERE id > :cursor
-             ORDER BY id ASC
-             LIMIT :limit'
-        );
-        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
-        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
-        $stmt->execute();
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $nowTs ??= time();
+        $filter = $subscriptionFilter !== null ? strtoupper(trim($subscriptionFilter)) : '';
 
-        $hasMore = count($rows) > $limit;
-        if ($hasMore) {
-            array_pop($rows);
+        if ($filter === '' || $filter === 'ALL') {
+            $total = (int) $this->pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+            $stmt = $this->pdo->prepare(
+                'SELECT *
+                 FROM users
+                 WHERE id > :cursor
+                 ORDER BY id ASC
+                 LIMIT :limit'
+            );
+            $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+            $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $hasMore = count($rows) > $limit;
+            if ($hasMore) {
+                array_pop($rows);
+            }
+
+            $items = array_map(fn(array $r): array => $this->formatAdminUserRow($r, $nowTs), $rows);
+            $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
+
+            return [
+                'items' => $items,
+                'nextCursor' => $nextCursor,
+                'total' => $total,
+            ];
         }
 
-        $items = array_map(fn(array $r): array => $this->formatUserRow($r), $rows);
-        $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
+        // Evaluate all users matching cursor so UTC threshold filters (e.g. EXPIRING_SOON) match evaluator exactly
+        $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id > :cursor ORDER BY id ASC');
+        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->execute();
+        $allAfterCursor = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $matchedItems = [];
+        $matchedIds = [];
+        foreach ($allAfterCursor as $row) {
+            $formatted = $this->formatAdminUserRow($row, $nowTs);
+            $subStatus = strtoupper((string) ($formatted['subscription']['status'] ?? ''));
+            $matches = match ($filter) {
+                'EXPIRING_SOON' => $subStatus === 'EXPIRING_SOON',
+                'EXPIRED' => $subStatus === 'EXPIRED',
+                'PAUSED' => $subStatus === 'PAUSED',
+                'FREE' => $subStatus === 'FREE',
+                'UNLIMITED' => $subStatus === 'UNLIMITED',
+                'ACTIVE' => in_array($subStatus, ['ACTIVE', 'EXPIRING_SOON'], true),
+                'INVALID' => $subStatus === 'INVALID',
+                'BASIC' => in_array($subStatus, ['FREE', 'EXPIRED', 'PAUSED', 'INVALID'], true),
+                default => true,
+            };
+            if ($matches) {
+                $matchedItems[] = $formatted;
+                $matchedIds[] = (int) $row['id'];
+            }
+        }
+
+        $totalMatched = count($matchedItems);
+        $pageItems = array_slice($matchedItems, 0, $limit);
+        $hasMore = $totalMatched > $limit;
+        $nextCursor = ($hasMore && $pageItems !== []) ? (string) $matchedIds[count($pageItems) - 1] : null;
 
         return [
-            'items' => $items,
+            'items' => $pageItems,
             'nextCursor' => $nextCursor,
-            'total' => $total,
+            'total' => $totalMatched,
         ];
     }
 
@@ -184,7 +316,7 @@ final class UserService
         );
 
         $updated = $this->findUserByIdOrPublicId((string) $target['public_id']);
-        return $this->formatUserRow($updated ?? $target);
+        return $this->formatAdminUserRow($updated ?? $target);
     }
 
     public function resetPassword(
@@ -220,6 +352,31 @@ final class UserService
     }
 
     /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public function formatAdminUserRow(array $row, ?int $nowTs = null): array
+    {
+        $subscription = $this->evaluator->evaluateUserRow($row, $nowTs);
+        return [
+            'id' => (string) $row['public_id'],
+            'username' => (string) $row['username'],
+            'email' => $row['email'] !== null ? (string) $row['email'] : null,
+            'displayName' => (string) $row['display_name'],
+            'role' => (string) $row['role'],
+            'status' => (string) $row['status'],
+            'subscription' => $subscription,
+            'subscriptionNote' => isset($row['subscription_note']) && $row['subscription_note'] !== null
+                ? (string) $row['subscription_note']
+                : null,
+            'subscriptionVersion' => max(1, (int) ($row['subscription_version'] ?? 1)),
+            'lastLoginAt' => $row['last_login_at'] !== null ? str_replace(' ', 'T', (string) $row['last_login_at']) . 'Z' : null,
+            'createdAt' => str_replace(' ', 'T', (string) $row['created_at']) . 'Z',
+            'updatedAt' => str_replace(' ', 'T', (string) $row['updated_at']) . 'Z',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function findUserByIdOrPublicId(string $identifier): ?array
@@ -236,24 +393,5 @@ final class UserService
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row === false ? null : $row;
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     * @return array<string, mixed>
-     */
-    private function formatUserRow(array $row): array
-    {
-        return [
-            'id' => (string) $row['public_id'],
-            'username' => (string) $row['username'],
-            'email' => $row['email'] !== null ? (string) $row['email'] : null,
-            'displayName' => (string) $row['display_name'],
-            'role' => (string) $row['role'],
-            'status' => (string) $row['status'],
-            'lastLoginAt' => $row['last_login_at'] !== null ? str_replace(' ', 'T', (string) $row['last_login_at']) . 'Z' : null,
-            'createdAt' => str_replace(' ', 'T', (string) $row['created_at']) . 'Z',
-            'updatedAt' => str_replace(' ', 'T', (string) $row['updated_at']) . 'Z',
-        ];
     }
 }

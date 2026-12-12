@@ -61,13 +61,19 @@ import {
   renderSessionSummaryView,
   renderStudySessionView,
 } from './ui/reviewViews.js';
-import { renderAdminView } from './ui/adminView.js';
+import { buildAdminSubscriptionModal, renderAdminView } from './ui/adminView.js';
+import {
+  evaluateWebEntitlement,
+  getRemainingDailyQuota,
+  normalizeTimeZone,
+} from './domain/subscriptionEntitlement.js';
 
 const api = new YadinApiClient();
 const db = new YadinLocalDb();
 const syncManager = new YadinSyncManager(api, db);
 let quizAutoAdvanceTimer = null;
 let hasHydratedReviewSetup = false;
+let lastMeRefreshMs = 0;
 
 function clearQuizTimer() {
   if (quizAutoAdvanceTimer) {
@@ -160,12 +166,21 @@ const state = {
 
   devices: [],
   adminUsers: [],
+  adminUsersSubscriptionFilter: 'all',
+  adminSubscriptionPolicy: null,
+  adminSubscriptionPolicyBusy: false,
+  adminMigrationPending: false,
+  adminMigrationBusy: false,
   adminSeedBusy: false,
   adminDrafts: [],
   adminDraftsMap: new Map(),
   adminDraftMeta: null,
   adminDraftsBusy: false,
   adminPublishBusy: false,
+
+  subscriptionEntitlement: null,
+  quotaTzState: null,
+  subscriptionRefreshing: false,
 };
 
 const appRoot = document.getElementById('app');
@@ -300,6 +315,69 @@ function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations
   return relMap;
 }
 
+function getBrowserTimeZone() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz ? normalizeTimeZone(tz) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getQuotaTzMetaKey(userId) {
+  return `quota_tz_state_${userId}`;
+}
+
+function sameTzState(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.activeTimeZone === b.activeTimeZone &&
+    a.pendingTimeZone === b.pendingTimeZone &&
+    a.holdUntilDayInActive === b.holdUntilDayInActive
+  );
+}
+
+function computeEntitlementFromState() {
+  if (!state.user) {
+    state.subscriptionEntitlement = null;
+    return null;
+  }
+  const anchors = api.getVerificationAnchors();
+  const ent = evaluateWebEntitlement(state.user, {
+    lastVerifiedServerMs: anchors.lastVerifiedServerMs,
+    lastVerifiedClientMs: anchors.lastVerifiedClientMs,
+    savedTzState: state.quotaTzState,
+    policyOverride: state.user?.subscription?.policy || state.adminSubscriptionPolicy || null,
+  });
+  state.subscriptionEntitlement = ent;
+  if (ent?.nextTzState && !sameTzState(state.quotaTzState, ent.nextTzState)) {
+    state.quotaTzState = ent.nextTzState;
+    if (state.user?.id) {
+      db.setMeta(getQuotaTzMetaKey(state.user.id), ent.nextTzState).catch(() => {});
+    }
+  }
+  return ent;
+}
+
+async function syncInitialBrowserTimeZoneIfMissing() {
+  const user = state.user;
+  if (!user?.id || !user.subscription) return;
+  if (user.subscription.timeZone) return;
+  const browserTz = getBrowserTimeZone();
+  if (!browserTz) return;
+  try {
+    const res = await api.updateTimeZone(browserTz);
+    if (res?.user) {
+      state.user = res.user;
+      computeEntitlementFromState();
+      render();
+    }
+  } catch {
+    // Non-critical; keep UTC fallback cleanly
+  }
+}
+
 async function hydrateFromLocalDb() {
   const userId = state.user?.id;
   if (!userId) return;
@@ -318,6 +396,7 @@ async function hydrateFromLocalDb() {
     settingRows,
     pendingOps,
     globalRev,
+    savedTzState,
   ] = await Promise.all([
     db.getAllGlobalCategories(),
     db.getAllGlobalConcepts(),
@@ -332,10 +411,12 @@ async function hydrateFromLocalDb() {
     db.getUserRecords('settings', userId),
     db.getPendingSyncOps(userId),
     db.getMeta('global_vocab_revision', 0),
+    db.getMeta(getQuotaTzMetaKey(userId), null),
   ]);
 
   state.globalRevision = Number(globalRev || 0);
   state.pendingOpsCount = pendingOps.length;
+  state.quotaTzState = savedTzState || null;
   state.categories = [...globalCats, ...personalCats];
   state.globalConcepts = globalConcepts;
   state.personalConcepts = personalConcepts;
@@ -384,6 +465,8 @@ async function hydrateFromLocalDb() {
     settings: state.settings,
     focusMap: state.focusMap,
   });
+
+  computeEntitlementFromState();
 }
 
 async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSessionOverride = null } = {}) {
@@ -435,9 +518,68 @@ const actions = {
     card.appendChild(renderLibraryRows({ state, actions }, slice, filtered.length, page, totalPages));
   },
 
+  getCurrentEntitlement: () => computeEntitlementFromState(),
+
+  refreshSubscriptionStatus: async ({ silent = false } = {}) => {
+    if (!api.isAuthenticated() || !state.user?.id) return null;
+    if (!silent) {
+      state.subscriptionRefreshing = true;
+      render();
+    }
+    try {
+      const res = await api.me();
+      lastMeRefreshMs = Date.now();
+      if (res?.user) {
+        state.user = res.user;
+        state.currentDeviceId = res.device?.id || state.currentDeviceId;
+      }
+      const ent = computeEntitlementFromState();
+      if (!silent) {
+        showToast('وضعیت اشتراک به‌روزرسانی شد.', 'success');
+      }
+      return ent;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        api.clearSession();
+        resetSessionState();
+      } else if (!silent) {
+        showToast(e instanceof ApiError ? e.message : 'بررسی وضعیت اشتراک ناموفق بود.', 'error');
+      }
+      return computeEntitlementFromState();
+    } finally {
+      if (!silent) state.subscriptionRefreshing = false;
+      render();
+    }
+  },
+
+  syncAccountTimeZone: async (timeZone) => {
+    const cleanTz = normalizeTimeZone(timeZone);
+    if (!api.isAuthenticated() || !state.user?.id) return;
+    try {
+      const res = await api.updateTimeZone(cleanTz);
+      lastMeRefreshMs = Date.now();
+      if (res?.user) {
+        state.user = res.user;
+      }
+      computeEntitlementFromState();
+      showToast(`منطقه زمانی حساب به ${cleanTz} تغییر یافت.`, 'success');
+      render();
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در ثبت منطقه زمانی', 'error');
+    }
+  },
+
   navigate: (route) => {
     state.route = route;
-    if (route === 'settings') actions.loadDevices();
+    if (route === 'settings') {
+      actions.loadDevices();
+      if (Date.now() - lastMeRefreshMs > 10_000) {
+        actions.refreshSubscriptionStatus({ silent: true });
+      }
+    }
+    if (route === 'review-setup' && Date.now() - lastMeRefreshMs > 15_000) {
+      actions.refreshSubscriptionStatus({ silent: true });
+    }
     if (route === 'progress') {
       reconcileAchievementsFromLocalDb({ pushIfChanged: true })
         .then(({ updated }) => { if (updated) render(); })
@@ -445,7 +587,8 @@ const actions = {
     }
     if (route === 'library' && state.user?.role === 'admin') actions.loadAdminDrafts(false);
     if (route === 'admin' && state.user?.role === 'admin') {
-      actions.loadAdminUsers();
+      actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all');
+      actions.loadAdminSubscriptionPolicy();
       actions.loadAdminDrafts(false);
       actions.loadAndroidAppVersion();
     }
@@ -527,12 +670,14 @@ const actions = {
     render();
     try {
       const res = await api.login(identifier, password, remember);
+      lastMeRefreshMs = Date.now();
       state.user = res.user;
       state.currentDeviceId = res.device?.id || null;
       state.route = 'home';
       await hydrateFromLocalDb();
       render();
       showToast('ورود با موفقیت انجام شد.', 'success');
+      syncInitialBrowserTimeZoneIfMissing();
       await actions.syncNow();
       if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
     } catch (e) {
@@ -564,6 +709,21 @@ const actions = {
     state.syncProgress = { label: 'در حال بررسی و همگام‌سازی...', pct: 10 };
     render();
     try {
+      // Refresh authoritative server subscription state when connected
+      try {
+        const meRes = await api.me();
+        lastMeRefreshMs = Date.now();
+        if (meRes?.user) {
+          state.user = meRes.user;
+          state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
+          computeEntitlementFromState();
+        }
+      } catch (meErr) {
+        if (meErr instanceof ApiError && meErr.status === 401) {
+          throw meErr;
+        }
+      }
+
       const result = await syncManager.syncAll(state.user.id, ({ phase, loaded, total }) => {
         if (phase === 'global_snapshot') {
           const pct = Math.min(95, Math.max(5, Math.round((loaded / Math.max(1, total)) * 90)));
@@ -622,6 +782,7 @@ const actions = {
   },
 
   startSession: () => {
+    const entitlement = computeEntitlementFromState();
     const s = buildReviewSession({
       concepts: state.allConcepts,
       learningMap: state.learningMap,
@@ -630,9 +791,19 @@ const actions = {
       ...state.reviewSetup,
       achievements: state.achievements,
       relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
+      entitlement,
+      historyRows: state.historyRows,
     });
     if (s.totalItems === 0) {
-      showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
+      if (s.stopReason === 'DAILY_QUOTA_REACHED') {
+        const capNum = formatFaNumber(entitlement?.entitlements?.maxDailyReviews ?? 20);
+        showToast(`سقف ${capNum} پاسخ روزانه حالت پایه تکمیل شده است.`, 'error');
+      } else if (s.stopReason === 'STAGE_LOCKED_NO_NEW') {
+        const maxStage = formatFaNumber(entitlement?.entitlements?.maxNewPublicStage ?? 3);
+        showToast(`واژگان عمومی تازه بالای مرحله ${maxStage} نیازمند اشتراک فعال هستند.`, 'error');
+      } else {
+        showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
+      }
       return;
     }
     if (s.quizFallback) {
@@ -684,6 +855,13 @@ const actions = {
     const item = session.items[session.currentPosition];
     if (!item) return;
 
+    // Preserve card-display entitlement/quotaDay snapshot so mid-card expiry allows completing this single card atomically
+    const fallbackEnt = computeEntitlementFromState();
+    const itemQuotaDay = item.displayedQuotaDay || fallbackEnt?.quotaDay || session.quotaDay || null;
+    const itemTier = item.displayedEntitlementTier
+      || (fallbackEnt ? (fallbackEnt.isFullAccess === false ? 'BASIC' : 'FULL') : session.entitlementTier)
+      || null;
+
     const concept = item.concept;
     const key = `${concept.id}:${session.direction}`;
     const res = await recordReviewAnswer({
@@ -697,6 +875,8 @@ const actions = {
       existingDifficulty: state.difficultyMap.get(key) || null,
       settings: state.settings,
       quizMeta,
+      quotaDay: itemQuotaDay,
+      entitlementTier: itemTier,
     });
 
     state.learningMap.set(key, res.updatedLearning);
@@ -707,7 +887,46 @@ const actions = {
     state.studyCardRevealed = false;
     state.currentQuizQuestion = null;
 
-    if (res.isFinished) {
+    const freshEnt = computeEntitlementFromState();
+    const freshQuota = getRemainingDailyQuota(freshEnt, state.historyRows);
+    const quotaExhaustedMidSession = !res.isFinished
+      && freshEnt
+      && freshEnt.isFullAccess === false
+      && Number.isFinite(freshQuota.remaining)
+      && freshQuota.remaining <= 0;
+
+    if (quotaExhaustedMidSession) {
+      const endTs = Date.now();
+      session.status = 'COMPLETED';
+      session.endedAt = endTs;
+      const existingSess = await db.getUserRecord('reviewSessions', state.user.id, session.id);
+      const completedRecord = {
+        ...(existingSess || {
+          id: session.id,
+          startedAt: session.startedAt,
+          reviewType: session.reviewType,
+          mode: session.mode,
+          direction: session.direction,
+          quizLevel: session.quizLevel,
+          totalItems: session.totalItems,
+          version: session.version ?? 0,
+        }),
+        status: 'COMPLETED',
+        endedAt: endTs,
+        currentPosition: session.currentPosition,
+      };
+      await db.putUserRecord('reviewSessions', state.user.id, session.id, completedRecord);
+      await db.enqueueSyncOp(state.user.id, {
+        operationId: uuidV4(),
+        entityType: 'review_session',
+        entityId: session.id,
+        operation: 'upsert',
+        baseVersion: existingSess?.version ?? session.version ?? 0,
+        payload: completedRecord,
+      });
+    }
+
+    if (res.isFinished || quotaExhaustedMidSession) {
       await hydrateFromLocalDb();
       const total = session.results.length;
       const correct = session.results.filter((r) => r.isCorrect).length;
@@ -716,7 +935,13 @@ const actions = {
         extraSessionOverride: { sessionId: session.id, total, correct },
       });
 
-      state.lastSessionSummary = { total, correct, newlyUnlocked };
+      state.lastSessionSummary = {
+        total,
+        correct,
+        newlyUnlocked,
+        endedEarlyReason: quotaExhaustedMidSession ? 'DAILY_QUOTA_REACHED' : null,
+        dailyCap: quotaExhaustedMidSession ? freshQuota.limit : null,
+      };
       state.activeSession = null;
       state.route = 'session-summary';
       await hydrateFromLocalDb();
@@ -2017,6 +2242,11 @@ const actions = {
     onProgress = null,
   }) => {
     if (!state.user?.id) return { ok: false, added: 0, updated: 0, skipped: 0 };
+    const entitlement = computeEntitlementFromState();
+    if (entitlement && entitlement.entitlements?.canBatchImport === false) {
+      showToast('ورود گروهی واژگان نیازمند اشتراک فعال است.', 'error');
+      return { ok: false, added: 0, updated: 0, skipped: 0 };
+    }
     const userId = state.user.id;
     const rawEntries = Array.isArray(entries) ? entries : parseVocabularyText(rawText).entries;
     const validEntries = rawEntries.filter(
@@ -3469,9 +3699,11 @@ const actions = {
   },
 
   // ---- Admin Actions ----
-  loadAdminUsers: async () => {
+  loadAdminUsers: async (subscriptionFilter = state.adminUsersSubscriptionFilter || 'all') => {
+    const cleanFilter = String(subscriptionFilter || 'all');
+    state.adminUsersSubscriptionFilter = cleanFilter;
     try {
-      const res = await api.adminListUsers(0, 200);
+      const res = await api.adminListUsers(0, 200, cleanFilter);
       state.adminUsers = res?.items || [];
       render();
     } catch (e) {
@@ -3479,11 +3711,98 @@ const actions = {
     }
   },
 
+  loadAdminSubscriptionPolicy: async () => {
+    if (state.user?.role !== 'admin') return;
+    try {
+      const [policyRes, setupRes] = await Promise.all([
+        api.adminGetSubscriptionPolicy().catch(() => null),
+        api.adminSetupStatus().catch(() => null),
+      ]);
+      if (policyRes?.policy) {
+        state.adminSubscriptionPolicy = policyRes.policy;
+      }
+      state.adminMigrationPending = Boolean(setupRes && setupRes.migrationsReady === false);
+      render();
+    } catch {
+      // Keep default policy fallback cleanly
+    }
+  },
+
+  adminUpdateSubscriptionPolicy: async (payload) => {
+    if (state.user?.role !== 'admin') return;
+    state.adminSubscriptionPolicyBusy = true;
+    render();
+    try {
+      const res = await api.adminUpdateSubscriptionPolicy(payload);
+      if (res?.policy) {
+        state.adminSubscriptionPolicy = res.policy;
+      }
+      await actions.refreshSubscriptionStatus({ silent: true });
+      showToast('تنظیمات اشتراک ذخیره شد.', 'success');
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در ذخیره تنظیمات اشتراک', 'error');
+    } finally {
+      state.adminSubscriptionPolicyBusy = false;
+      render();
+    }
+  },
+
+  adminApplyMigrations: async () => {
+    if (state.user?.role !== 'admin' || state.adminMigrationBusy) return;
+    state.adminMigrationBusy = true;
+    render();
+    try {
+      const res = await api.adminApplyMigrations();
+      state.adminMigrationPending = Boolean(res && res.ready === false);
+      showToast('مهاجرت دیتابیس با موفقیت اجرا شد.', 'success');
+      await Promise.all([
+        actions.refreshSubscriptionStatus({ silent: true }),
+        actions.loadAdminSubscriptionPolicy(),
+        actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all'),
+      ]);
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در اجرای مهاجرت دیتابیس', 'error');
+    } finally {
+      state.adminMigrationBusy = false;
+      render();
+    }
+  },
+
+  openAdminSubscriptionModal: (user) => {
+    if (state.user?.role !== 'admin' || !user) return;
+    openModal(buildAdminSubscriptionModal({ state, actions }, user));
+  },
+
+  adminMutateSubscription: async (userId, payload) => {
+    if (state.user?.role !== 'admin' || !userId) return null;
+    try {
+      const res = await api.adminMutateSubscription(userId, payload);
+      const updatedUser = res?.user || null;
+      if (updatedUser) {
+        state.adminUsers = (state.adminUsers || []).map((u) => (u.id === updatedUser.id ? updatedUser : u));
+        if (state.user?.id === updatedUser.id) {
+          await actions.refreshSubscriptionStatus({ silent: true });
+        }
+      }
+      showToast('تغییر اشتراک با موفقیت ثبت شد.', 'success');
+      actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all').catch(() => {});
+      return updatedUser;
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'خطا در به‌روزرسانی اشتراک کاربر', 'error');
+      return null;
+    }
+  },
+
+  loadAdminUserSubscriptionHistory: async (userId) => {
+    const res = await api.adminSubscriptionHistory(userId, 50);
+    return res?.items || [];
+  },
+
   adminCreateUser: async (payload) => {
     try {
       await api.adminCreateUser(payload);
       showToast('کاربر جدید با موفقیت ایجاد شد.', 'success');
-      await actions.loadAdminUsers();
+      await actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all');
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در ایجاد کاربر', 'error');
     }
@@ -3494,7 +3813,7 @@ const actions = {
     try {
       await api.adminUpdateUser(u.id, { status: nextStatus });
       showToast(`وضعیت کاربر به ${nextStatus === 'active' ? 'فعال' : 'غیرفعال'} تغییر کرد.`, 'success');
-      await actions.loadAdminUsers();
+      await actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all');
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : 'خطا در تغییر وضعیت کاربر', 'error');
     }
@@ -3705,6 +4024,9 @@ const actions = {
 function resetSessionState() {
   state.user = null;
   state.currentDeviceId = null;
+  state.subscriptionEntitlement = null;
+  state.quotaTzState = null;
+  state.subscriptionRefreshing = false;
   state.activeSession = null;
   state.personalConcepts = [];
   state.allConcepts = [];
@@ -3720,10 +4042,16 @@ function resetSessionState() {
   state.achievements = [];
   state.devices = [];
   state.adminUsers = [];
+  state.adminUsersSubscriptionFilter = 'all';
+  state.adminSubscriptionPolicy = null;
+  state.adminSubscriptionPolicyBusy = false;
+  state.adminMigrationPending = false;
+  state.adminMigrationBusy = false;
   state.adminDrafts = [];
   state.adminDraftsMap = new Map();
   state.adminDraftMeta = null;
   hasHydratedReviewSetup = false;
+  lastMeRefreshMs = 0;
   state.route = 'home';
 }
 
@@ -3991,11 +4319,13 @@ async function boot() {
     if (api.isAuthenticated()) {
       try {
         const meRes = await api.me();
+        lastMeRefreshMs = Date.now();
         if (meRes?.user) {
           state.user = meRes.user;
           state.currentDeviceId = meRes.device?.id || state.currentDeviceId;
         }
         await hydrateFromLocalDb();
+        syncInitialBrowserTimeZoneIfMissing();
         await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
         if (state.user?.id) {
           const cachedSessions = await db.getUserRecords('reviewSessions', state.user.id);
@@ -4049,6 +4379,23 @@ async function boot() {
   } catch (err) {
     renderFatalErrorFallback(err, false);
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    if (api.isAuthenticated() && state.user?.id) {
+      actions.refreshSubscriptionStatus({ silent: true });
+    }
+  });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && api.isAuthenticated() && state.user?.id) {
+      if (Date.now() - lastMeRefreshMs > 5_000) {
+        actions.refreshSubscriptionStatus({ silent: true });
+      }
+    }
+  });
 }
 
 boot();

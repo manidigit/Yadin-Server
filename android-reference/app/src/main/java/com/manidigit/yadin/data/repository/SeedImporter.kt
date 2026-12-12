@@ -336,7 +336,7 @@ class SeedImporter(
                                 if (id.isNotEmpty()) {
                                     val eType = try { EntryType.valueOf(entryTypeStr) } catch (_: Exception) { EntryType.WORD }
                                     val gRole = GrammarRole.fromString(grammarRoleStr)
-                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg))
+                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg, scope = "global"))
                                 }
                             }
                             reader.endArray()
@@ -721,13 +721,15 @@ class SeedImporter(
                     if (newCatId != existing.categoryId ||
                         existing.entryType != seedConcept.entryType ||
                         existing.grammarRole != seedConcept.grammarRole ||
-                        existing.isNegative != seedConcept.isNegative
+                        existing.isNegative != seedConcept.isNegative ||
+                        existing.scope != "global"
                     ) {
                         existing.copy(
                             categoryId = newCatId,
                             entryType = seedConcept.entryType,
                             grammarRole = seedConcept.grammarRole,
-                            isNegative = seedConcept.isNegative
+                            isNegative = seedConcept.isNegative,
+                            scope = "global"
                         )
                     } else {
                         null

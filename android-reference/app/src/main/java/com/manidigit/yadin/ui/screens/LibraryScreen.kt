@@ -120,6 +120,7 @@ fun LibraryScreen(
     onSelectWord: (String) -> Unit,
     onAddWord: () -> Unit,
     onBatchImport: () -> Unit = {},
+    canBatchImport: Boolean = true,
     isAuditing: Boolean = false,
     auditProgress: Float = 0f,
     auditReport: LibraryAuditReport? = null,
@@ -444,7 +445,8 @@ fun LibraryScreen(
                 onAddBatch = {
                     showAddOptionsDialog = false
                     onBatchImport()
-                }
+                },
+                canBatchImport = canBatchImport
             )
         }
 
@@ -622,7 +624,8 @@ fun WordItemCard(
 fun AddWordChoiceDialog(
     onDismiss: () -> Unit,
     onAddSingle: () -> Unit,
-    onAddBatch: () -> Unit
+    onAddBatch: () -> Unit,
+    canBatchImport: Boolean = true
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -703,11 +706,20 @@ fun AddWordChoiceDialog(
                 }
 
                 // Batch Import Option
+                val batchContainerBg = if (canBatchImport) colors.surface else colors.surfaceVariant.copy(alpha = 0.5f)
+                val batchIconBg = if (canBatchImport) colors.success.copy(alpha = 0.15f) else colors.onSurfaceVariant.copy(alpha = 0.15f)
+                val batchIconTint = if (canBatchImport) colors.success else colors.onSurfaceVariant
+
                 YadinCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(dimensions.cornerMedium))
-                        .clickable { onAddBatch() }
+                        .clickable {
+                            if (canBatchImport) {
+                                onAddBatch()
+                            }
+                        },
+                    backgroundColor = batchContainerBg
                 ) {
                     Row(
                         modifier = Modifier
@@ -720,25 +732,49 @@ fun AddWordChoiceDialog(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(colors.success.copy(alpha = 0.15f)),
+                                .background(batchIconBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = YadinIcons.batchImport,
+                                imageVector = if (canBatchImport) YadinIcons.batchImport else YadinIcons.brandSparkle,
                                 contentDescription = null,
-                                tint = colors.success,
+                                tint = batchIconTint,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.library_add_batch_title),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (canBatchImport) colors.onSurface else colors.onSurfaceVariant
+                                )
+                                if (!canBatchImport) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(colors.warning.copy(alpha = 0.16f))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.sub_batch_import_badge_locked),
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.warning
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = stringResource(R.string.library_add_batch_title),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.library_add_batch_desc),
+                                text = if (canBatchImport) {
+                                    stringResource(R.string.library_add_batch_desc)
+                                } else {
+                                    stringResource(R.string.sub_batch_import_locked_msg)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                                 fontSize = 11.sp

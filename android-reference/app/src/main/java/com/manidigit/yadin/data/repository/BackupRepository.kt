@@ -20,6 +20,7 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.domain.algorithm.PriorityPilot
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -216,6 +217,7 @@ class BackupRepository(
                 jsonWriter.name("active").value(c.active)
                 jsonWriter.name("grammarRole").value(c.grammarRole?.name)
                 jsonWriter.name("isNegative").value(c.isNegative)
+                jsonWriter.name("scope").value(c.scope)
                 jsonWriter.name("createdAt").value(c.createdAt)
                 jsonWriter.name("updatedAt").value(c.updatedAt)
                 jsonWriter.endObject()
@@ -339,6 +341,12 @@ class BackupRepository(
                 }
                 if (h.correctIndex != null) {
                     jsonWriter.name("correctIndex").value(h.correctIndex.toLong())
+                }
+                if (!h.quotaDay.isNullOrBlank()) {
+                    jsonWriter.name("quotaDay").value(h.quotaDay)
+                }
+                if (!h.entitlementTier.isNullOrBlank()) {
+                    jsonWriter.name("entitlementTier").value(h.entitlementTier)
                 }
                 jsonWriter.endObject()
             }
@@ -1001,6 +1009,9 @@ class BackupRepository(
                     val entryType = runCatching { EntryType.valueOf(entryTypeStr) }.getOrDefault(EntryType.WORD)
                     val grammarRoleStr = if (co.has("grammarRole") && !co.isNull("grammarRole")) co.optString("grammarRole", "") else ""
                     val grammarRole = GrammarRole.fromString(grammarRoleStr)
+                    val scope = co.optString("scope", "")
+                        .takeIf { it == "global" || it == "personal" }
+                        ?: if (cid in PriorityPilot.allConceptIds) "global" else "personal"
                     incomingConcepts.add(
                         ConceptEntity(
                             id = cid,
@@ -1010,7 +1021,8 @@ class BackupRepository(
                             createdAt = co.optLong("createdAt", System.currentTimeMillis()),
                             updatedAt = co.optLong("updatedAt", System.currentTimeMillis()),
                             grammarRole = grammarRole,
-                            isNegative = co.optBoolean("isNegative", false)
+                            isNegative = co.optBoolean("isNegative", false),
+                            scope = scope
                         )
                     )
                 }
@@ -1168,7 +1180,13 @@ class BackupRepository(
                             quizLevel = ql,
                             optionsJson = optJson,
                             selectedIndex = if (o.has("selectedIndex")) o.getInt("selectedIndex") else null,
-                            correctIndex = if (o.has("correctIndex")) o.getInt("correctIndex") else null
+                            correctIndex = if (o.has("correctIndex")) o.getInt("correctIndex") else null,
+                            quotaDay = if (o.has("quotaDay") && !o.isNull("quotaDay")) {
+                                o.optString("quotaDay", "").takeIf { it.isNotBlank() }
+                            } else null,
+                            entitlementTier = if (o.has("entitlementTier") && !o.isNull("entitlementTier")) {
+                                o.optString("entitlementTier", "").takeIf { it.isNotBlank() }
+                            } else null
                         )
                     )
                 }

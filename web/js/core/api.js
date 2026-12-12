@@ -85,6 +85,23 @@ export class YadinApiClient {
     return this.session?.device || null;
   }
 
+  getVerificationAnchors() {
+    return {
+      lastVerifiedServerMs: this.session?.lastVerifiedServerNow || this.session?.user?.subscription?.serverNow || null,
+      lastVerifiedClientMs: Number.isFinite(Number(this.session?.lastVerifiedClientMs))
+        ? Number(this.session.lastVerifiedClientMs)
+        : null,
+    };
+  }
+
+  _wasRememberedInLocalStorage() {
+    try {
+      return Boolean(localStorage.getItem(SESSION_KEY));
+    } catch {
+      return true;
+    }
+  }
+
   _loadSession() {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
@@ -209,13 +226,16 @@ export class YadinApiClient {
           retryOn401: false,
         });
         if (res && res.accessToken && res.refreshToken) {
+          const nextUser = res.user || this.session.user;
           this._saveSession({
             ...this.session,
             accessToken: res.accessToken,
             refreshToken: res.refreshToken,
             accessExpiresAt: res.accessExpiresAt || null,
-            user: res.user || this.session.user,
+            user: nextUser,
             device: res.device || this.session.device,
+            lastVerifiedServerNow: nextUser?.subscription?.serverNow || this.session.lastVerifiedServerNow || null,
+            lastVerifiedClientMs: Date.now(),
           }, wasInLocal);
           return true;
         }
@@ -239,12 +259,17 @@ export class YadinApiClient {
 
   // ---- Auth ----
   async login(identifier, password, remember = true) {
+    let browserTz = null;
+    try {
+      browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {}
     const body = {
       password,
       deviceUuid: getOrCreateDeviceUuid(),
       deviceName: getBrowserDeviceName(),
       platform: 'web',
     };
+    if (browserTz) body.timeZone = browserTz;
     if (identifier.includes('@')) body.email = identifier.trim();
     else body.username = identifier.trim();
 
@@ -255,6 +280,8 @@ export class YadinApiClient {
       accessExpiresAt: res.accessExpiresAt || null,
       user: res.user,
       device: res.device,
+      lastVerifiedServerNow: res.user?.subscription?.serverNow || null,
+      lastVerifiedClientMs: Date.now(),
     }, remember);
     return res;
   }
@@ -275,7 +302,33 @@ export class YadinApiClient {
     }
   }
 
-  me() { return this.request('GET', '/auth/me'); }
+  async me() {
+    const res = await this.request('GET', '/auth/me');
+    if (res?.user && this.session) {
+      this._saveSession({
+        ...this.session,
+        user: res.user,
+        device: res.device || this.session.device,
+        lastVerifiedServerNow: res.user?.subscription?.serverNow || this.session.lastVerifiedServerNow || null,
+        lastVerifiedClientMs: Date.now(),
+      }, this._wasRememberedInLocalStorage());
+    }
+    return res;
+  }
+
+  async updateTimeZone(timeZone) {
+    const res = await this.request('PUT', '/me/timezone', { body: { timeZone } });
+    if (res?.user && this.session) {
+      this._saveSession({
+        ...this.session,
+        user: res.user,
+        lastVerifiedServerNow: res.user?.subscription?.serverNow || this.session.lastVerifiedServerNow || null,
+        lastVerifiedClientMs: Date.now(),
+      }, this._wasRememberedInLocalStorage());
+    }
+    return res;
+  }
+
   devices() { return this.request('GET', '/auth/devices'); }
   revokeDevice(deviceId) { return this.request('DELETE', `/auth/devices/${encodeURIComponent(deviceId)}`); }
 
@@ -299,6 +352,7 @@ export class YadinApiClient {
     return this.request('GET', '/me/vocabulary', { query: { cursor, limit, q, includeDeleted: includeDeleted ? '1' : '0' } });
   }
   createPersonalConcept(payload) { return this.request('POST', '/me/vocabulary', { body: payload }); }
+  batchImportPersonalVocabulary(items) { return this.request('POST', '/me/vocabulary/import', { body: { items } }); }
   updatePersonalConcept(publicId, payload) { return this.request('PATCH', `/me/vocabulary/${encodeURIComponent(publicId)}`, { body: payload }); }
   deletePersonalConcept(publicId) { return this.request('DELETE', `/me/vocabulary/${encodeURIComponent(publicId)}`); }
   listMyCategories() { return this.request('GET', '/me/categories'); }
@@ -323,10 +377,23 @@ export class YadinApiClient {
       headers: { 'X-Bootstrap-Token': String(bootstrapToken || '').trim() },
     });
   }
-  adminListUsers(cursor = 0, limit = 100) { return this.request('GET', '/admin/users', { query: { cursor, limit } }); }
+  adminApplyMigrations() { return this.request('POST', '/admin/migrations/apply', { body: {} }); }
+  adminListUsers(cursor = 0, limit = 100, subscriptionFilter = null) {
+    const query = { cursor, limit };
+    if (subscriptionFilter && subscriptionFilter !== 'all') query.subscriptionFilter = subscriptionFilter;
+    return this.request('GET', '/admin/users', { query });
+  }
   adminCreateUser(payload) { return this.request('POST', '/admin/users', { body: payload }); }
   adminUpdateUser(id, payload) { return this.request('PATCH', `/admin/users/${encodeURIComponent(id)}`, { body: payload }); }
   adminResetPassword(id, password) { return this.request('POST', `/admin/users/${encodeURIComponent(id)}/reset-password`, { body: { password } }); }
+  adminMutateSubscription(id, payload) {
+    return this.request('POST', `/admin/users/${encodeURIComponent(id)}/subscription`, { body: payload });
+  }
+  adminSubscriptionHistory(id, limit = 50) {
+    return this.request('GET', `/admin/users/${encodeURIComponent(id)}/subscription/history`, { query: { limit } });
+  }
+  adminGetSubscriptionPolicy() { return this.request('GET', '/admin/subscription/policy'); }
+  adminUpdateSubscriptionPolicy(payload) { return this.request('PUT', '/admin/subscription/policy', { body: payload }); }
   adminPublishVocabulary(payload) { return this.request('POST', '/admin/vocabulary/publish', { body: payload }); }
   adminListVocabularyDrafts() { return this.request('GET', '/admin/vocabulary/drafts'); }
   adminStageVocabularyDraft(payload) { return this.request('PUT', '/admin/vocabulary/drafts', { body: payload }); }

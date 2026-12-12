@@ -1,13 +1,22 @@
 package com.manidigit.yadin.data.remote
 
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.manidigit.yadin.domain.subscription.OfflineClockAnchor
+import com.manidigit.yadin.domain.subscription.QuotaTimeZoneState
+import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
+import com.manidigit.yadin.domain.subscription.SubscriptionPolicy
+import com.manidigit.yadin.domain.subscription.SubscriptionSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.KeyStore
+import java.util.TimeZone
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -44,15 +53,44 @@ class CloudAuthStore(context: Context) {
         private const val KEY_DISPLAY_NAME = "display_name"
         private const val KEY_ROLE = "role"
         private const val KEY_STATUS = "status"
+        private const val KEY_TIME_ZONE = "user_time_zone"
+        private const val KEY_SUBSCRIPTION_JSON = "user_subscription_json"
+        private const val KEY_APP_POLICY_JSON = "app_subscription_policy_json"
+        private const val KEY_CLOCK_ANCHOR_PREFIX = "clock_anchor_"
+        private const val KEY_QUOTA_TZ_PREFIX = "quota_tz_state_"
+        private const val KEY_GUEST_TZ = "guest_initial_time_zone"
     }
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _session = MutableStateFlow<CloudAccountSession?>(loadSessionInternal())
     val sessionFlow: StateFlow<CloudAccountSession?> = _session.asStateFlow()
 
+    private val _appPolicy = MutableStateFlow<SubscriptionPolicy?>(loadAppPolicyInternal())
+    val appPolicyFlow: StateFlow<SubscriptionPolicy?> = _appPolicy.asStateFlow()
+
+    private val _clockAnchor = MutableStateFlow<OfflineClockAnchor?>(
+        _session.value?.user?.id?.let { loadClockAnchorInternal(it) }
+    )
+    val clockAnchorFlow: StateFlow<OfflineClockAnchor?> = _clockAnchor.asStateFlow()
+
+    private val _quotaTzState = MutableStateFlow<QuotaTimeZoneState?>(
+        _session.value?.user?.id?.let { loadQuotaTzStateInternal(it) }
+    )
+    val quotaTzStateFlow: StateFlow<QuotaTimeZoneState?> = _quotaTzState.asStateFlow()
+
     val currentSession: CloudAccountSession?
         get() = _session.value
+
+    val currentAppPolicy: SubscriptionPolicy?
+        get() = _appPolicy.value
+
+    val currentClockAnchor: OfflineClockAnchor?
+        get() = _clockAnchor.value
+
+    val currentQuotaTzState: QuotaTimeZoneState?
+        get() = _quotaTzState.value
 
     fun getOrCreateDeviceUuid(): String {
         val existing = prefs.getString(KEY_DEVICE_UUID, null)?.trim()
@@ -60,6 +98,14 @@ class CloudAuthStore(context: Context) {
         val created = UUID.randomUUID().toString()
         prefs.edit().putString(KEY_DEVICE_UUID, created).apply()
         return created
+    }
+
+    fun getOrInitGuestTimeZone(): String {
+        val existing = prefs.getString(KEY_GUEST_TZ, null)?.trim()
+        if (!existing.isNullOrEmpty()) return SubscriptionEntitlement.normalizeTimeZone(existing)
+        val systemTz = SubscriptionEntitlement.normalizeTimeZone(TimeZone.getDefault().id)
+        prefs.edit().putString(KEY_GUEST_TZ, systemTz).apply()
+        return systemTz
     }
 
     fun getApiBaseUrl(): String {
@@ -82,11 +128,17 @@ class CloudAuthStore(context: Context) {
         } else {
             DEFAULT_API_BASE_URL
         }
+        val previousUserId = prefs.getString(KEY_USER_ID, null)?.trim()
+        val switchingUser = !previousUserId.isNullOrBlank() && previousUserId != user.id
+
         val deviceUuid = getOrCreateDeviceUuid()
         val encAccess = encryptToken(accessToken)
         val encRefresh = encryptToken(refreshToken)
+        val subJson = user.subscription?.let {
+            SimpleJson.stringify(CloudJsonCodec.serializeSubscriptionSnapshot(it))
+        }
 
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_BASE_URL, safeBase)
             .putString(KEY_ACCESS_TOKEN_ENC, encAccess)
             .putString(KEY_REFRESH_TOKEN_ENC, encRefresh)
@@ -96,7 +148,26 @@ class CloudAuthStore(context: Context) {
             .putString(KEY_DISPLAY_NAME, user.displayName)
             .putString(KEY_ROLE, user.role)
             .putString(KEY_STATUS, user.status)
-            .apply()
+
+        if (user.timeZone != null) {
+            editor.putString(KEY_TIME_ZONE, user.timeZone)
+        } else {
+            editor.remove(KEY_TIME_ZONE)
+        }
+
+        if (subJson != null) {
+            editor.putString(KEY_SUBSCRIPTION_JSON, subJson)
+        } else {
+            editor.remove(KEY_SUBSCRIPTION_JSON)
+        }
+
+        if (switchingUser) {
+            editor.remove("$KEY_CLOCK_ANCHOR_PREFIX$previousUserId")
+            editor.remove("$KEY_QUOTA_TZ_PREFIX$previousUserId")
+        }
+        editor.apply()
+
+        user.subscription?.policy?.let { saveAppPolicy(it) }
 
         val updated = CloudAccountSession(
             user = user,
@@ -106,6 +177,8 @@ class CloudAuthStore(context: Context) {
             baseUrl = safeBase
         )
         _session.value = updated
+        _clockAnchor.value = loadClockAnchorInternal(user.id)
+        _quotaTzState.value = loadQuotaTzStateInternal(user.id)
         return updated
     }
 
@@ -122,19 +195,110 @@ class CloudAuthStore(context: Context) {
 
     fun updateUser(user: CloudUser) {
         val cur = _session.value ?: return
-        prefs.edit()
-            .putString(KEY_USER_ID, user.id)
-            .putString(KEY_USERNAME, user.username)
-            .putString(KEY_EMAIL, user.email)
-            .putString(KEY_DISPLAY_NAME, user.displayName)
-            .putString(KEY_ROLE, user.role)
-            .putString(KEY_STATUS, user.status)
-            .apply()
-        _session.value = cur.copy(user = user)
+        val mergedSubscription = user.subscription ?: cur.user.subscription
+        val mergedTimeZone = user.timeZone ?: cur.user.timeZone
+        val mergedUser = user.copy(
+            timeZone = mergedTimeZone,
+            subscription = mergedSubscription
+        )
+        val subJson = mergedSubscription?.let {
+            SimpleJson.stringify(CloudJsonCodec.serializeSubscriptionSnapshot(it))
+        }
+
+        val editor = prefs.edit()
+            .putString(KEY_USER_ID, mergedUser.id)
+            .putString(KEY_USERNAME, mergedUser.username)
+            .putString(KEY_EMAIL, mergedUser.email)
+            .putString(KEY_DISPLAY_NAME, mergedUser.displayName)
+            .putString(KEY_ROLE, mergedUser.role)
+            .putString(KEY_STATUS, mergedUser.status)
+        if (mergedTimeZone != null) {
+            editor.putString(KEY_TIME_ZONE, mergedTimeZone)
+        } else {
+            editor.remove(KEY_TIME_ZONE)
+        }
+        if (subJson != null) {
+            editor.putString(KEY_SUBSCRIPTION_JSON, subJson)
+        } else {
+            editor.remove(KEY_SUBSCRIPTION_JSON)
+        }
+        editor.apply()
+
+        mergedSubscription?.policy?.let { saveAppPolicy(it) }
+        _session.value = cur.copy(user = mergedUser)
+    }
+
+    fun saveAppPolicy(policy: SubscriptionPolicy?) {
+        if (policy == null) return
+        val normalized = policy.normalized(policy.enforcementEnabled)
+        val json = SimpleJson.stringify(CloudJsonCodec.serializeSubscriptionPolicy(normalized))
+        prefs.edit().putString(KEY_APP_POLICY_JSON, json).apply()
+        _appPolicy.value = normalized
+    }
+
+    fun saveQuotaTimeZoneState(state: QuotaTimeZoneState?, userId: String? = _session.value?.user?.id) {
+        if (state == null || userId.isNullOrBlank()) return
+        val map = linkedMapOf<String, Any?>(
+            "activeTimeZone" to state.activeTimeZone,
+            "pendingTimeZone" to state.pendingTimeZone,
+            "holdUntilDayInActive" to state.holdUntilDayInActive
+        )
+        prefs.edit().putString("$KEY_QUOTA_TZ_PREFIX$userId", SimpleJson.stringify(map)).apply()
+        if (_session.value?.user?.id == userId) {
+            _quotaTzState.value = state
+        }
+    }
+
+    fun recordVerifiedServerTime(
+        serverIso: String?,
+        userId: String? = _session.value?.user?.id,
+        elapsedNowMs: Long = readElapsedRealtimeMs(),
+        wallNowMs: Long = System.currentTimeMillis(),
+        bootCount: Int? = readBootCount()
+    ) {
+        val serverMs = SubscriptionEntitlement.parseUtcIsoMs(serverIso) ?: return
+        if (userId.isNullOrBlank()) return
+        val anchor = OfflineClockAnchor(
+            lastVerifiedServerMs = serverMs,
+            lastVerifiedElapsedMs = elapsedNowMs,
+            lastVerifiedBootCount = bootCount,
+            lastVerifiedClientMs = wallNowMs
+        )
+        val map = linkedMapOf<String, Any?>(
+            "serverMs" to anchor.lastVerifiedServerMs,
+            "elapsedMs" to anchor.lastVerifiedElapsedMs,
+            "bootCount" to anchor.lastVerifiedBootCount,
+            "clientMs" to anchor.lastVerifiedClientMs
+        )
+        prefs.edit().putString("$KEY_CLOCK_ANCHOR_PREFIX$userId", SimpleJson.stringify(map)).apply()
+        if (_session.value?.user?.id == userId) {
+            _clockAnchor.value = anchor
+        }
+    }
+
+    fun readBootCount(): Int? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT)
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun readElapsedRealtimeMs(): Long {
+        return try {
+            SystemClock.elapsedRealtime()
+        } catch (_: Exception) {
+            0L
+        }
     }
 
     fun clearSession() {
-        prefs.edit()
+        val prevUserId = prefs.getString(KEY_USER_ID, null)?.trim()
+        val editor = prefs.edit()
             .remove(KEY_ACCESS_TOKEN_ENC)
             .remove(KEY_REFRESH_TOKEN_ENC)
             .remove(KEY_USER_ID)
@@ -143,8 +307,16 @@ class CloudAuthStore(context: Context) {
             .remove(KEY_DISPLAY_NAME)
             .remove(KEY_ROLE)
             .remove(KEY_STATUS)
-            .apply()
+            .remove(KEY_TIME_ZONE)
+            .remove(KEY_SUBSCRIPTION_JSON)
+        if (!prevUserId.isNullOrBlank()) {
+            editor.remove("$KEY_CLOCK_ANCHOR_PREFIX$prevUserId")
+            editor.remove("$KEY_QUOTA_TZ_PREFIX$prevUserId")
+        }
+        editor.apply()
         _session.value = null
+        _clockAnchor.value = null
+        _quotaTzState.value = null
     }
 
     private fun loadSessionInternal(): CloudAccountSession? {
@@ -160,13 +332,21 @@ class CloudAuthStore(context: Context) {
         val refreshToken = decryptToken(encRefresh) ?: return null
         if (accessToken.isBlank() || refreshToken.isBlank()) return null
 
+        val subSnapshot: SubscriptionSnapshot? = prefs.getString(KEY_SUBSCRIPTION_JSON, null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw ->
+                runCatching { CloudJsonCodec.parseSubscriptionSnapshot(SimpleJson.parseObject(raw)) }.getOrNull()
+            }
+
         val user = CloudUser(
             id = userId,
             username = username,
             email = prefs.getString(KEY_EMAIL, null),
             displayName = prefs.getString(KEY_DISPLAY_NAME, null)?.ifBlank { username } ?: username,
             role = prefs.getString(KEY_ROLE, "user") ?: "user",
-            status = prefs.getString(KEY_STATUS, "active") ?: "active"
+            status = prefs.getString(KEY_STATUS, "active") ?: "active",
+            timeZone = prefs.getString(KEY_TIME_ZONE, null)?.takeIf { it.isNotBlank() },
+            subscription = subSnapshot
         )
         return CloudAccountSession(
             user = user,
@@ -175,6 +355,38 @@ class CloudAuthStore(context: Context) {
             deviceUuid = getOrCreateDeviceUuid(),
             baseUrl = getApiBaseUrl()
         )
+    }
+
+    private fun loadAppPolicyInternal(): SubscriptionPolicy? {
+        val raw = prefs.getString(KEY_APP_POLICY_JSON, null)?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { CloudJsonCodec.parseSubscriptionPolicy(SimpleJson.parseObject(raw)) }.getOrNull()
+    }
+
+    private fun loadClockAnchorInternal(userId: String): OfflineClockAnchor? {
+        val raw = prefs.getString("$KEY_CLOCK_ANCHOR_PREFIX$userId", null)?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching {
+            val map = SimpleJson.parseObject(raw)
+            val serverMs = (map["serverMs"] as? Number)?.toLong() ?: return null
+            OfflineClockAnchor(
+                lastVerifiedServerMs = serverMs,
+                lastVerifiedElapsedMs = (map["elapsedMs"] as? Number)?.toLong(),
+                lastVerifiedBootCount = (map["bootCount"] as? Number)?.toInt(),
+                lastVerifiedClientMs = (map["clientMs"] as? Number)?.toLong()
+            )
+        }.getOrNull()
+    }
+
+    private fun loadQuotaTzStateInternal(userId: String): QuotaTimeZoneState? {
+        val raw = prefs.getString("$KEY_QUOTA_TZ_PREFIX$userId", null)?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching {
+            val map = SimpleJson.parseObject(raw)
+            val active = (map["activeTimeZone"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+            QuotaTimeZoneState(
+                activeTimeZone = active,
+                pendingTimeZone = (map["pendingTimeZone"] as? String)?.takeIf { it.isNotBlank() },
+                holdUntilDayInActive = (map["holdUntilDayInActive"] as? String)?.takeIf { it.isNotBlank() }
+            )
+        }.getOrNull()
     }
 
     private fun getOrCreateSecretKey(): SecretKey {

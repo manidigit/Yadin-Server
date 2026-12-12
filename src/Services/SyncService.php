@@ -41,6 +41,7 @@ final class SyncService
     private const ALLOWED_ITEM_STATES = ['PENDING', 'ANSWERED', 'SKIPPED'];
     private const ALLOWED_RELATION_TYPES = ['USED_IN', 'INFLECTED_FORM', 'SYNONYM', 'ANTONYM', 'CONTRAST', 'EXAMPLE_OF', 'RELATED_TO', 'DERIVED_FROM', 'NEGATIVE_FORM'];
     private const DEVICE_ONLY_SETTING_KEYS = ['seedImported', 'seedVersion', 'seedRevision'];
+    private ?bool $hasHistoryQuotaColumns = null;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -1047,36 +1048,78 @@ final class SyncService
         $selectedIndex = array_key_exists('selectedIndex', $payload) && $payload['selectedIndex'] !== null ? (int) $payload['selectedIndex'] : null;
         $correctIndex = array_key_exists('correctIndex', $payload) && $payload['correctIndex'] !== null ? (int) $payload['correctIndex'] : null;
 
-        $this->pdo->prepare(
-            'INSERT INTO user_review_history
-                (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id,
-                 direction, reviewed_at, reviewed_day, is_correct, review_type, mode, attempt_mode, stage_before,
-                 quiz_level, options_json, selected_index, correct_index, created_at)
-             VALUES
-                (:pub, :uid, :sid, :spub, :aid, :cid, :cpub, :dir, :rat, :rday, :ok, :rtype, :mode, :amode, :stage,
-                 :qlevel, :ojson, :sidx, :cidx, :now)'
-        )->execute([
-            'pub' => $pubId,
-            'uid' => $userId,
-            'sid' => (int) $sessionInternalId,
-            'spub' => $sessionPubId,
-            'aid' => $attemptId,
-            'cid' => $conceptInternalId,
-            'cpub' => $conceptPubId,
-            'dir' => $direction,
-            'rat' => $reviewedAt,
-            'rday' => $reviewedDay,
-            'ok' => $isCorrect,
-            'rtype' => $reviewType,
-            'mode' => $mode,
-            'amode' => $attemptMode,
-            'stage' => $stageBefore,
-            'qlevel' => $quizLevel,
-            'ojson' => $optionsJson,
-            'sidx' => $selectedIndex,
-            'cidx' => $correctIndex,
-            'now' => $now,
-        ]);
+        $quotaDay = isset($payload['quotaDay']) && is_string($payload['quotaDay']) && trim($payload['quotaDay']) !== ''
+            ? Validator::optionalDayString($payload['quotaDay'], 'quotaDay')
+            : null;
+        $entitlementTier = isset($payload['entitlementTier']) && is_string($payload['entitlementTier']) && trim($payload['entitlementTier']) !== ''
+            ? Validator::requiredEnum($payload, 'entitlementTier', ['FULL', 'BASIC'])
+            : null;
+
+        if ($this->historyHasQuotaColumns()) {
+            $this->pdo->prepare(
+                'INSERT INTO user_review_history
+                    (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id,
+                     direction, reviewed_at, reviewed_day, quota_day, entitlement_tier, is_correct, review_type, mode,
+                     attempt_mode, stage_before, quiz_level, options_json, selected_index, correct_index, created_at)
+                 VALUES
+                    (:pub, :uid, :sid, :spub, :aid, :cid, :cpub, :dir, :rat, :rday, :qday, :etier, :ok, :rtype, :mode,
+                     :amode, :stage, :qlevel, :ojson, :sidx, :cidx, :now)'
+            )->execute([
+                'pub' => $pubId,
+                'uid' => $userId,
+                'sid' => (int) $sessionInternalId,
+                'spub' => $sessionPubId,
+                'aid' => $attemptId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'rat' => $reviewedAt,
+                'rday' => $reviewedDay,
+                'qday' => $quotaDay,
+                'etier' => $entitlementTier,
+                'ok' => $isCorrect,
+                'rtype' => $reviewType,
+                'mode' => $mode,
+                'amode' => $attemptMode,
+                'stage' => $stageBefore,
+                'qlevel' => $quizLevel,
+                'ojson' => $optionsJson,
+                'sidx' => $selectedIndex,
+                'cidx' => $correctIndex,
+                'now' => $now,
+            ]);
+        } else {
+            $this->pdo->prepare(
+                'INSERT INTO user_review_history
+                    (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id,
+                     direction, reviewed_at, reviewed_day, is_correct, review_type, mode, attempt_mode, stage_before,
+                     quiz_level, options_json, selected_index, correct_index, created_at)
+                 VALUES
+                    (:pub, :uid, :sid, :spub, :aid, :cid, :cpub, :dir, :rat, :rday, :ok, :rtype, :mode, :amode, :stage,
+                     :qlevel, :ojson, :sidx, :cidx, :now)'
+            )->execute([
+                'pub' => $pubId,
+                'uid' => $userId,
+                'sid' => (int) $sessionInternalId,
+                'spub' => $sessionPubId,
+                'aid' => $attemptId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'rat' => $reviewedAt,
+                'rday' => $reviewedDay,
+                'ok' => $isCorrect,
+                'rtype' => $reviewType,
+                'mode' => $mode,
+                'amode' => $attemptMode,
+                'stage' => $stageBefore,
+                'qlevel' => $quizLevel,
+                'ojson' => $optionsJson,
+                'sidx' => $selectedIndex,
+                'cidx' => $correctIndex,
+                'now' => $now,
+            ]);
+        }
 
         $record = [
             'id' => $pubId,
@@ -1086,6 +1129,8 @@ final class SyncService
             'direction' => $direction,
             'reviewedAt' => $reviewedAt,
             'reviewedDay' => $reviewedDay,
+            'quotaDay' => $quotaDay,
+            'entitlementTier' => $entitlementTier,
             'isCorrect' => $isCorrect === 1,
             'reviewType' => $reviewType,
             'mode' => $mode,
@@ -1099,6 +1144,37 @@ final class SyncService
         $this->appendChangeLog($userId, 'review_history', $pubId, 'append', $record, 1, $now);
 
         return $this->applied($idx, $opId, 'review_history', $pubId, 1);
+    }
+
+    private function historyHasQuotaColumns(): bool
+    {
+        if ($this->hasHistoryQuotaColumns !== null) {
+            return $this->hasHistoryQuotaColumns;
+        }
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $stmt = $this->pdo->query('PRAGMA table_info(user_review_history)');
+                $cols = $stmt !== false ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+                foreach ($cols as $col) {
+                    if (($col['name'] ?? '') === 'quota_day') {
+                        $this->hasHistoryQuotaColumns = true;
+                        return true;
+                    }
+                }
+                $this->hasHistoryQuotaColumns = false;
+                return false;
+            }
+            $stmt = $this->pdo->prepare(
+                'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND COLUMN_NAME = :c LIMIT 1'
+            );
+            $stmt->execute(['t' => 'user_review_history', 'c' => 'quota_day']);
+            $this->hasHistoryQuotaColumns = $stmt->fetchColumn() !== false;
+            return $this->hasHistoryQuotaColumns;
+        } catch (\Throwable) {
+            $this->hasHistoryQuotaColumns = false;
+            return false;
+        }
     }
 
     /**

@@ -9,6 +9,8 @@ import com.manidigit.yadin.data.remote.SimpleJson.longOrNull
 import com.manidigit.yadin.data.remote.SimpleJson.longVal
 import com.manidigit.yadin.data.remote.SimpleJson.obj
 import com.manidigit.yadin.data.remote.SimpleJson.str
+import com.manidigit.yadin.domain.subscription.SubscriptionPolicy
+import com.manidigit.yadin.domain.subscription.SubscriptionSnapshot
 
 data class CloudUser(
     val id: String,
@@ -16,7 +18,9 @@ data class CloudUser(
     val email: String?,
     val displayName: String,
     val role: String,
-    val status: String
+    val status: String,
+    val timeZone: String? = null,
+    val subscription: SubscriptionSnapshot? = null
 )
 
 data class CloudAccountSession(
@@ -197,7 +201,75 @@ object CloudJsonCodec {
         email = obj.str("email"),
         displayName = obj.str("displayName").orEmpty().ifBlank { obj.str("username").orEmpty() },
         role = obj.str("role").orEmpty().ifBlank { "user" },
-        status = obj.str("status").orEmpty().ifBlank { "active" }
+        status = obj.str("status").orEmpty().ifBlank { "active" },
+        timeZone = obj.str("timeZone")?.trim()?.takeIf { it.isNotBlank() },
+        subscription = obj.obj("subscription")?.let { parseSubscriptionSnapshot(it) }
+    )
+
+    fun parseSubscriptionPolicy(obj: Map<String, Any?>): SubscriptionPolicy = SubscriptionPolicy(
+        policyVersion = obj.intVal("policyVersion", 1),
+        enforcementEnabled = if (obj.containsKey("enforcementEnabled")) obj.boolVal("enforcementEnabled", true) else true,
+        dailyFreeCap = obj.intVal("dailyFreeCap", 20),
+        previousDailyFreeCap = obj.intOrNull("previousDailyFreeCap"),
+        dailyCapEffectiveFromDay = obj.str("dailyCapEffectiveFromDay")?.trim()?.takeIf { it.isNotBlank() },
+        effectiveDailyFreeCap = obj.intOrNull("effectiveDailyFreeCap"),
+        maxFreeStage = obj.intVal("maxFreeStage", 3),
+        trialDays = obj.intVal("trialDays", 7),
+        expiringSoonHours = obj.intVal("expiringSoonHours", 72),
+        offlineLeaseDays = obj.intVal("offlineLeaseDays", 7)
+    ).normalized()
+
+    fun parseSubscriptionSnapshot(obj: Map<String, Any?>): SubscriptionSnapshot {
+        val policy = obj.obj("policy")?.let { parseSubscriptionPolicy(it) }
+        val enforcementEnabled = if (obj.containsKey("enforcementEnabled")) {
+            obj.boolVal("enforcementEnabled", policy?.enforcementEnabled ?: true)
+        } else {
+            policy?.enforcementEnabled
+        }
+        return SubscriptionSnapshot(
+            plan = obj.str("plan").orEmpty().ifBlank { "free" }.lowercase(),
+            status = obj.str("status").orEmpty().ifBlank { "FREE" }.uppercase(),
+            startedAt = obj.str("startedAt")?.trim()?.takeIf { it.isNotBlank() },
+            expiresAt = obj.str("expiresAt")?.trim()?.takeIf { it.isNotBlank() },
+            pausedAt = obj.str("pausedAt")?.trim()?.takeIf { it.isNotBlank() },
+            pausedRemainingSeconds = obj.longOrNull("pausedRemainingSeconds"),
+            offlineValidUntil = obj.str("offlineValidUntil")?.trim()?.takeIf { it.isNotBlank() },
+            serverNow = obj.str("serverNow")?.trim()?.takeIf { it.isNotBlank() },
+            daysRemaining = obj.intOrNull("daysRemaining"),
+            remainingSeconds = obj.longOrNull("remainingSeconds"),
+            timeZone = obj.str("timeZone")?.trim()?.takeIf { it.isNotBlank() },
+            enforcementEnabled = enforcementEnabled,
+            policy = policy
+        )
+    }
+
+    fun serializeSubscriptionPolicy(policy: SubscriptionPolicy): Map<String, Any?> = linkedMapOf(
+        "policyVersion" to policy.policyVersion,
+        "enforcementEnabled" to policy.enforcementEnabled,
+        "dailyFreeCap" to policy.dailyFreeCap,
+        "previousDailyFreeCap" to policy.previousDailyFreeCap,
+        "dailyCapEffectiveFromDay" to policy.dailyCapEffectiveFromDay,
+        "effectiveDailyFreeCap" to policy.effectiveDailyFreeCap,
+        "maxFreeStage" to policy.maxFreeStage,
+        "trialDays" to policy.trialDays,
+        "expiringSoonHours" to policy.expiringSoonHours,
+        "offlineLeaseDays" to policy.offlineLeaseDays
+    )
+
+    fun serializeSubscriptionSnapshot(snapshot: SubscriptionSnapshot): Map<String, Any?> = linkedMapOf(
+        "plan" to snapshot.plan,
+        "status" to snapshot.status,
+        "startedAt" to snapshot.startedAt,
+        "expiresAt" to snapshot.expiresAt,
+        "pausedAt" to snapshot.pausedAt,
+        "pausedRemainingSeconds" to snapshot.pausedRemainingSeconds,
+        "offlineValidUntil" to snapshot.offlineValidUntil,
+        "serverNow" to snapshot.serverNow,
+        "daysRemaining" to snapshot.daysRemaining,
+        "remainingSeconds" to snapshot.remainingSeconds,
+        "timeZone" to snapshot.timeZone,
+        "enforcementEnabled" to snapshot.enforcementEnabled,
+        "policy" to snapshot.policy?.let { serializeSubscriptionPolicy(it) }
     )
 
     fun parseManifest(jsonText: String): ServerVocabManifest {

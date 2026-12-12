@@ -8,7 +8,8 @@ data class Concept(
     val createdAt: Long,
     val updatedAt: Long,
     val grammarRole: GrammarRole? = null,
-    val isNegative: Boolean = false
+    val isNegative: Boolean = false,
+    val scope: String = "personal"
 )
 
 data class Content(
@@ -95,7 +96,9 @@ data class ReviewHistoryItem(
     val quizLevel: QuizLevel?,
     val optionsJson: String?,
     val selectedIndex: Int?,
-    val correctIndex: Int?
+    val correctIndex: Int?,
+    val quotaDay: String? = null,
+    val entitlementTier: String? = null
 )
 
 data class WordDetail(

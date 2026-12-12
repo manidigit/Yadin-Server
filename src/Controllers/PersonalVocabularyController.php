@@ -7,12 +7,14 @@ use Yadin\Http\ApiException;
 use Yadin\Http\Request;
 use Yadin\Http\Response;
 use Yadin\Services\PersonalVocabularyService;
+use Yadin\Services\SubscriptionEvaluator;
 use Yadin\Validation\Validator;
 
 final class PersonalVocabularyController
 {
     public function __construct(
-        private readonly PersonalVocabularyService $service
+        private readonly PersonalVocabularyService $service,
+        private readonly ?SubscriptionEvaluator $subscriptionEvaluator = null
     ) {}
 
     public function list(Request $request): Response
@@ -43,6 +45,40 @@ final class PersonalVocabularyController
         $body = $request->json(131072); // 128 KiB
         $created = $this->service->create($userId, $body);
         return Response::json(['concept' => $created], 201);
+    }
+
+    public function importBatch(Request $request): Response
+    {
+        $userId = $request->userId();
+        if ($this->subscriptionEvaluator !== null) {
+            $this->subscriptionEvaluator->requireEntitlement(
+                $userId,
+                'canBatchImport',
+                'Batch vocabulary import requires an active subscription.'
+            );
+        }
+
+        $body = $request->json(2097152); // 2 MiB max
+        $items = $body['items'] ?? $body['concepts'] ?? null;
+        if (!is_array($items) || !array_is_list($items) || $items === []) {
+            throw new ApiException('VALIDATION_ERROR', 'Field items must be a non-empty JSON array.', 422, ['field' => 'items']);
+        }
+        if (count($items) > 200) {
+            throw new ApiException('VALIDATION_ERROR', 'Batch import is limited to 200 items per request.', 422, ['field' => 'items']);
+        }
+
+        $created = [];
+        foreach ($items as $idx => $entry) {
+            if (!is_array($entry)) {
+                throw new ApiException('VALIDATION_ERROR', "Item at index {$idx} must be an object.", 422, ['field' => 'items']);
+            }
+            $created[] = $this->service->create($userId, $entry, true);
+        }
+
+        return Response::json([
+            'importedCount' => count($created),
+            'concepts' => $created,
+        ], 201);
     }
 
     public function update(Request $request): Response

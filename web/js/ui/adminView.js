@@ -1,10 +1,61 @@
 /**
  * Administrator panel view (rendered strictly when user.role === 'admin').
  * Supports server-side staged vocabulary release queue (batch edit/add/archive -> single revision),
- * user provisioning, status toggling, password resets, and verified seed import.
+ * user provisioning with initial subscription plans, subscription lifecycle & policy controls,
+ * status toggling, password resets, and verified seed import.
  */
 
-import { el, formatFaNumber } from '../core/dom.js';
+import { clear, el, formatFaNumber } from '../core/dom.js';
+import { uuidV4 } from '../domain/clock.js';
+import {
+  DEFAULT_POLICY,
+  PLAN_META,
+  STATUS_META,
+  formatFaUtcDate,
+  getPlanLabel,
+  normalizePolicy,
+} from '../domain/subscriptionEntitlement.js';
+
+const SUBSCRIPTION_FILTER_OPTIONS = [
+  { id: 'all', label: 'همه وضعیت‌های اشتراک' },
+  { id: 'expiring_soon', label: 'نزدیک انقضا' },
+  { id: 'active', label: 'فعال' },
+  { id: 'expired', label: 'منقضی‌شده' },
+  { id: 'paused', label: 'معلق' },
+  { id: 'free', label: 'پایه (رایگان)' },
+  { id: 'unlimited', label: 'نامحدود' },
+  { id: 'invalid', label: 'نیازمند بررسی' },
+];
+
+const SUBSCRIPTION_ACTION_LABELS = {
+  set_plan: 'تغییر یا تنظیم پلن زمان‌دار',
+  extend_days: 'تمدید زمانی (+ روز)',
+  gift_days: 'هدیه روز به کاربر',
+  set_expires_at: 'تعیین تاریخ دقیق انقضا (UTC)',
+  pause: 'تعلیق موقت اشتراک',
+  resume: 'ادامه از حالت تعلیق',
+  make_unlimited: 'تبدیل به اشتراک نامحدود',
+  make_free: 'تبدیل به پلن پایه (رایگان)',
+  expire_now: 'انقضای فوری اشتراک',
+};
+
+function formatDurationSummary(sub, policy) {
+  if (!sub) return 'نامشخص';
+  const status = String(sub.status || 'FREE').toUpperCase();
+  const { title, days } = getPlanLabel(sub.plan, policy);
+  const titleText = days ? `${title} (${formatFaNumber(days)} روزه)` : title;
+  if (status === 'UNLIMITED') return `${titleText} • بدون تاریخ پایان`;
+  if (status === 'PAUSED') {
+    const remDays = Math.ceil(Number(sub.pausedRemainingSeconds || 0) / 86400);
+    return `${titleText} • مانده ذخیره‌شده: ${formatFaNumber(remDays)} روز`;
+  }
+  if (status === 'FREE') return titleText;
+  if (status === 'INVALID') return `${titleText} • تاریخ انقضا نامعتبر`;
+  if (status === 'EXPIRED') {
+    return `${titleText} • پایان: ${formatFaUtcDate(sub.expiresAt, sub.timeZone)}`;
+  }
+  return `${titleText} • ${formatFaNumber(sub.daysRemaining || 0)} روز مانده (${formatFaUtcDate(sub.expiresAt, sub.timeZone)})`;
+}
 
 export function renderAdminView(ctx) {
   const { state, actions } = ctx;
@@ -15,6 +66,11 @@ export function renderAdminView(ctx) {
   const newCount = drafts.filter((d) => d.operation !== 'delete' && !d.isExistingGlobal).length;
   const editCount = drafts.filter((d) => d.operation !== 'delete' && d.isExistingGlobal).length;
   const deleteCount = drafts.filter((d) => d.operation === 'delete').length;
+
+  const policy = normalizePolicy(
+    state.adminSubscriptionPolicy || state.user?.subscription?.policy || DEFAULT_POLICY,
+    state.adminSubscriptionPolicy?.enforcementEnabled ?? state.user?.subscription?.enforcementEnabled ?? true
+  );
 
   // ---------------------------------------------------------------------------
   // 1. Staged Global Vocabulary Release Queue (Server-Side Drafts)
@@ -47,7 +103,6 @@ export function renderAdminView(ctx) {
           }, state.adminPublishBusy
             ? 'در حال انتشار نسخه جدید...'
             : `انتشار نسخه جدید برای همه کاربران (نسخه ${formatFaNumber(nextRev)} — ${formatFaNumber(drafts.length)} تغییر)`)
-
         )
       )
     : null;
@@ -56,7 +111,7 @@ export function renderAdminView(ctx) {
     el('div', { className: 'row-between' },
       el('div', {},
         el('h3', { className: 'card-title', style: { margin: 0 } },
-          `صف انتشار نسخه جدید بانک عمومی (${formatFaNumber(drafts.length)} تغییر آماده)`
+          `صف انتشار نسخه جدید فهرست عمومی (${formatFaNumber(drafts.length)} تغییر آماده)`
         ),
         el('div', { className: 'muted', style: { fontSize: '0.84rem', marginTop: '4px' } },
           `نسخه فعلی منتشرشده: نسخه ${formatFaNumber(currentRev)} • واژه جدید: ${formatFaNumber(newCount)} • ویرایش: ${formatFaNumber(editCount)} • بایگانی: ${formatFaNumber(deleteCount)}`
@@ -97,7 +152,7 @@ export function renderAdminView(ctx) {
     releaseForm,
     drafts.length === 0
       ? el('div', { className: 'empty-state', style: { padding: '20px 12px' } },
-          'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در بانک عمومی» را بزنید، یا از دکمه‌های بالا به‌صورت تکی یا گروهی واژه جدید به صف اضافه کنید.'
+          'صف انتشار خالی است. برای ویرایش یک واژه، از بخش «کتابخانه» روی واژه موردنظر کلیک کنید و گزینه «ویرایش در فهرست عمومی» را بزنید، یا از دکمه‌های بالا به‌صورت تکی یا گروهی واژه جدید به صف اضافه کنید.'
         )
       : el('div', { className: 'table-wrap', role: 'region', 'aria-label': 'فهرست تغییرات آماده انتشار', tabindex: '0', style: { maxHeight: 'min(420px, 50vh)', overflow: 'auto', overscrollBehavior: 'contain' } },
           el('table', { className: 'data-table' },
@@ -154,30 +209,175 @@ export function renderAdminView(ctx) {
           )
         ),
     drafts.length > 0 ? el('div', { className: 'row' },
-          el('button', {
-            type: 'button',
-            className: 'btn btn-danger btn-sm',
-            disabled: state.adminPublishBusy,
-            onClick: () => actions.adminClearDrafts(),
-          }, 'پاک‌سازی کل صف پیش‌نویس')
+      el('button', {
+        type: 'button',
+        className: 'btn btn-danger btn-sm',
+        disabled: state.adminPublishBusy,
+        onClick: () => actions.adminClearDrafts(),
+      }, 'پاک‌سازی کل صف پیش‌نویس')
     ) : null
   );
 
   // ---------------------------------------------------------------------------
-  // 2. Users Management
+  // 2. Central Subscription Policy Card
+  // ---------------------------------------------------------------------------
+  const pendingCapNote = policy.previousDailyFreeCap != null && policy.dailyCapEffectiveFromDay
+    ? `تغییر سقف از روز ${policy.dailyCapEffectiveFromDay} (UTC) به ${formatFaNumber(policy.dailyFreeCap)} پاسخ در روز اعمال می‌شود (سقف جاری: ${formatFaNumber(policy.effectiveDailyFreeCap ?? policy.previousDailyFreeCap)}).`
+    : null;
+
+  const policyCard = el('form', {
+    className: 'card stack',
+    id: 'admin-subscription-policy-card',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await actions.adminUpdateSubscriptionPolicy({
+        enforcementEnabled: fd.get('enforcementEnabled') === 'on',
+        dailyFreeCap: Number(fd.get('dailyFreeCap') || policy.dailyFreeCap),
+        maxFreeStage: Number(fd.get('maxFreeStage') || policy.maxFreeStage),
+        trialDays: Number(fd.get('trialDays') || policy.trialDays),
+        expiringSoonHours: Number(fd.get('expiringSoonHours') || policy.expiringSoonHours),
+        offlineLeaseDays: Number(fd.get('offlineLeaseDays') || policy.offlineLeaseDays),
+      });
+    },
+  },
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('div', {},
+        el('h3', { className: 'card-title', style: { margin: 0 } }, 'تنظیمات مرکزی اشتراک و محدودیت پایه'),
+        el('div', { className: 'muted', style: { fontSize: '0.82rem', marginTop: '4px' } },
+          `نسخه سیاست فعلی: ${formatFaNumber(policy.policyVersion)}`
+        )
+      ),
+      el('span', { className: `badge ${policy.enforcementEnabled ? 'badge-success' : 'badge-warning'}` },
+        policy.enforcementEnabled ? 'محدودیت‌ها فعال' : 'حالت آزاد (محدودیت خاموش)'
+      )
+    ),
+    state.adminMigrationPending
+      ? el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '10px' } },
+          el('span', {}, 'ساختار دیتابیس اشتراک (مهاجرت ۰۰۶) هنوز روی سرور اجرا نشده است.'),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            disabled: Boolean(state.adminMigrationBusy),
+            onClick: () => actions.adminApplyMigrations(),
+          }, state.adminMigrationBusy ? 'در حال اجرا...' : 'اجرای مهاجرت دیتابیس')
+        )
+      : null,
+    pendingCapNote ? el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } }, pendingCapNote) : null,
+    el('label', { className: 'checkbox-row' },
+      el('input', {
+        type: 'checkbox',
+        name: 'enforcementEnabled',
+        checked: Boolean(policy.enforcementEnabled),
+      }),
+      'فعال‌سازی اعمال محدودیت‌های اشتراک (در صورت غیرفعال‌کردن، همه کاربران دسترسی کامل دارند)'
+    ),
+    el('div', { className: 'grid-3' },
+      el('div', { className: 'field' },
+        el('label', { for: 'pol-cap' }, 'سقف پاسخ روزانه حالت پایه'),
+        el('input', {
+          id: 'pol-cap',
+          name: 'dailyFreeCap',
+          type: 'number',
+          min: 1,
+          max: 1000,
+          required: true,
+          className: 'input es-text',
+          value: String(policy.dailyFreeCap),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'pol-stage' }, 'حداکثر مرحله واژه جدید (۱ تا ۲۰)'),
+        el('input', {
+          id: 'pol-stage',
+          name: 'maxFreeStage',
+          type: 'number',
+          min: 1,
+          max: 20,
+          required: true,
+          className: 'input es-text',
+          value: String(policy.maxFreeStage),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'pol-trial' }, 'مدت دوره آزمایشی (روز)'),
+        el('input', {
+          id: 'pol-trial',
+          name: 'trialDays',
+          type: 'number',
+          min: 1,
+          max: 365,
+          required: true,
+          className: 'input es-text',
+          value: String(policy.trialDays),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'pol-exp' }, 'هشدار نزدیک انقضا (ساعت)'),
+        el('input', {
+          id: 'pol-exp',
+          name: 'expiringSoonHours',
+          type: 'number',
+          min: 1,
+          max: 720,
+          required: true,
+          className: 'input es-text',
+          value: String(policy.expiringSoonHours),
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'pol-lease' }, 'مهلت دسترسی آفلاین (روز)'),
+        el('input', {
+          id: 'pol-lease',
+          name: 'offlineLeaseDays',
+          type: 'number',
+          min: 1,
+          max: 90,
+          required: true,
+          className: 'input es-text',
+          value: String(policy.offlineLeaseDays),
+        })
+      )
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
+      'تغییر سقف پاسخ روزانه از روز بعد اعمال می‌شود و تغییر مدت دوره آزمایشی فقط برای حساب‌های تازه‌ساخته‌شده اثر دارد.'
+    ),
+    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('button', {
+        type: 'submit',
+        className: 'btn btn-primary',
+        disabled: Boolean(state.adminSubscriptionPolicyBusy),
+      }, state.adminSubscriptionPolicyBusy ? 'در حال ذخیره...' : 'ذخیره تنظیمات اشتراک'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminSubscriptionPolicyBusy),
+        onClick: () => actions.loadAdminSubscriptionPolicy(),
+      }, 'دریافت مجدد تنظیمات')
+    )
+  );
+
+  // ---------------------------------------------------------------------------
+  // 3. Users Management & Subscription Overview
   // ---------------------------------------------------------------------------
   const createUserForm = el('form', {
     className: 'card stack',
     onSubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      await actions.adminCreateUser({
+      const rawDays = String(fd.get('subscriptionDays') || '').trim();
+      const rawNote = String(fd.get('subscriptionNote') || '').trim();
+      const payload = {
         username: String(fd.get('username') || '').trim(),
         email: String(fd.get('email') || '').trim() || null,
         displayName: String(fd.get('displayName') || '').trim(),
         password: String(fd.get('password') || ''),
         role: String(fd.get('role') || 'member'),
-      });
+        subscriptionPlan: String(fd.get('subscriptionPlan') || 'trial'),
+      };
+      if (rawDays !== '') payload.subscriptionDays = Number(rawDays);
+      if (rawNote !== '') payload.subscriptionNote = rawNote;
+      await actions.adminCreateUser(payload);
       e.target.reset();
     },
   },
@@ -203,40 +403,103 @@ export function renderAdminView(ctx) {
         el('label', { for: 'au-role' }, 'نقش'),
         el('select', { id: 'au-role', name: 'role', className: 'select' },
           el('option', { value: 'member' }, 'کاربر عادی (member)'),
-          el('option', { value: 'admin' }, 'مدیر سیستم (admin)')
+          el('option', { value: 'admin' }, 'مدیر برنامه (admin)')
         )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'au-plan' }, 'پلن اشتراک اولیه'),
+        el('select', { id: 'au-plan', name: 'subscriptionPlan', className: 'select' },
+          el('option', { value: 'trial', selected: true }, `آزمایشی (${formatFaNumber(policy.trialDays)} روز)`),
+          el('option', { value: '1m' }, 'یک‌ماهه (۳۰ روز)'),
+          el('option', { value: '3m' }, 'سه‌ماهه (۹۰ روز)'),
+          el('option', { value: '6m' }, 'شش‌ماهه (۱۸۰ روز)'),
+          el('option', { value: '12m' }, 'یک‌ساله (۳۶۵ روز)'),
+          el('option', { value: 'free' }, 'پایه رایگان (بدون مهلت کامل)'),
+          el('option', { value: 'unlimited' }, 'نامحدود (ویژه)')
+        )
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'au-days' }, 'مدت سفارشی به روز (اختیاری)'),
+        el('input', { id: 'au-days', name: 'subscriptionDays', type: 'number', min: 1, max: 36500, className: 'input es-text', placeholder: 'مثلاً 45' })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'au-subnote' }, 'یادداشت خصوصی مدیر (اختیاری)'),
+        el('input', { id: 'au-subnote', name: 'subscriptionNote', className: 'input', maxlength: 500, placeholder: 'مثلاً شماره پیگیری یا توضیح هدیه' })
       )
     ),
     el('button', { type: 'submit', className: 'btn btn-primary' }, 'ایجاد حساب کاربری')
   );
 
+  const curFilter = state.adminUsersSubscriptionFilter || 'all';
   const usersCard = el('div', { className: 'card stack' },
-    el('div', { className: 'row-between' },
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
       el('h3', { className: 'card-title', style: { margin: 0 } }, `کاربران برنامه (${formatFaNumber(users.length)})`),
-      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.loadAdminUsers() }, 'بروزرسانی لیست')
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        el('select', {
+          className: 'select',
+          'aria-label': 'فیلتر وضعیت اشتراک کاربران',
+          style: { minWidth: '180px' },
+          value: curFilter,
+          onChange: (e) => actions.loadAdminUsers(e.target.value),
+        },
+          ...SUBSCRIPTION_FILTER_OPTIONS.map((opt) =>
+            el('option', { value: opt.id, selected: curFilter === opt.id }, opt.label)
+          )
+        ),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.loadAdminUsers(curFilter),
+        }, 'بروزرسانی لیست')
+      )
     ),
     users.length === 0
-      ? el('p', { className: 'muted' }, 'فهرست کاربران بارگذاری نشده یا خالی است.')
+      ? el('p', { className: 'muted' }, 'کاربری با این فیلتر یافت نشد یا لیست بارگذاری نشده است.')
       : el('div', { className: 'table-wrap' },
           el('table', { className: 'data-table' },
             el('thead', {},
               el('tr', {},
                 el('th', {}, 'نام نمایشی'),
                 el('th', {}, 'نام کاربری / ایمیل'),
-                el('th', {}, 'نقش'),
-                el('th', {}, 'وضعیت'),
+                el('th', {}, 'نقش و وضعیت'),
+                el('th', {}, 'اشتراک و مهلت'),
                 el('th', {}, 'عملیات')
               )
             ),
             el('tbody', {},
-              ...users.map((u) =>
-                el('tr', {},
+              ...users.map((u) => {
+                const sub = u.subscription || null;
+                const subStatus = String(sub?.status || 'FREE').toUpperCase();
+                const subMeta = STATUS_META[subStatus] || STATUS_META.FREE;
+                return el('tr', {},
                   el('td', {}, el('strong', {}, u.displayName)),
                   el('td', { className: 'es-text' }, u.email ? `${u.username} (${u.email})` : u.username),
-                  el('td', {}, el('span', { className: `badge ${u.role === 'admin' ? 'badge-primary' : ''}` }, u.role)),
-                  el('td', {}, el('span', { className: `badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}` }, u.status === 'active' ? 'فعال' : 'غیرفعال')),
                   el('td', {},
-                    el('div', { className: 'row' },
+                    el('div', { className: 'row', style: { gap: '4px', flexWrap: 'wrap' } },
+                      el('span', { className: `badge ${u.role === 'admin' ? 'badge-primary' : ''}` }, u.role),
+                      el('span', { className: `badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}` }, u.status === 'active' ? 'فعال' : 'غیرفعال')
+                    )
+                  ),
+                  el('td', {},
+                    sub
+                      ? el('div', { className: 'stack', style: { gap: '4px' } },
+                          el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+                            el('span', { className: `badge ${subMeta.badge}`.trim() }, subMeta.label),
+                            el('span', { style: { fontSize: '0.82rem', fontWeight: 700 } }, formatDurationSummary(sub, policy))
+                          ),
+                          u.subscriptionNote
+                            ? el('div', { className: 'muted', style: { fontSize: '0.76rem' } }, `یادداشت: ${u.subscriptionNote}`)
+                            : null
+                        )
+                      : el('span', { className: 'muted', style: { fontSize: '0.8rem' } }, 'بدون داده اشتراک')
+                  ),
+                  el('td', {},
+                    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+                      el('button', {
+                        type: 'button',
+                        className: 'btn btn-primary btn-sm',
+                        onClick: () => actions.openAdminSubscriptionModal(u),
+                      }, 'مدیریت اشتراک'),
                       el('button', {
                         type: 'button',
                         className: 'btn btn-secondary btn-sm',
@@ -249,15 +512,15 @@ export function renderAdminView(ctx) {
                       }, 'تغییر رمز')
                     )
                   )
-                )
-              )
+                );
+              })
             )
           )
         )
   );
 
   // ---------------------------------------------------------------------------
-  // 3. Canonical Seed Import
+  // 4. Canonical Seed Import
   // ---------------------------------------------------------------------------
   const seedCard = el('div', { className: 'card stack' },
     el('h3', { className: 'card-title' }, 'ورود بسته رسمی ۱۳٬۳۰۷ واژگانی (Canonical Seed)'),
@@ -270,7 +533,7 @@ export function renderAdminView(ctx) {
         className: 'btn btn-secondary',
         disabled: state.adminSeedBusy,
         onClick: () => actions.adminImportSeed(),
-      }, state.adminSeedBusy ? 'در حال ورود بسته واژگان...' : 'ورود کامل بانک رسمی'),
+      }, state.adminSeedBusy ? 'در حال ورود بسته واژگان...' : 'ورود کامل فهرست رسمی'),
       el('button', {
         type: 'button',
         className: 'btn btn-secondary',
@@ -281,7 +544,7 @@ export function renderAdminView(ctx) {
   );
 
   // ---------------------------------------------------------------------------
-  // 4. Android App OTA Release Manifest
+  // 5. Android App OTA Release Manifest
   // ---------------------------------------------------------------------------
   const appMeta = state.androidAppVersion || {};
   const otaCard = el('form', {
@@ -386,5 +649,389 @@ export function renderAdminView(ctx) {
     )
   );
 
-  return el('div', { className: 'stack' }, stagingCard, usersCard, createUserForm, seedCard, otaCard);
+  return el('div', { className: 'stack' },
+    stagingCard,
+    policyCard,
+    usersCard,
+    createUserForm,
+    seedCard,
+    otaCard
+  );
+}
+
+/**
+ * Modal for atomic, idempotent subscription management + audit history viewer.
+ */
+export function buildAdminSubscriptionModal(ctx, initialUser) {
+  const { state, actions } = ctx;
+  let user = initialUser;
+  let selectedAction = 'extend_days';
+  let selectedPlan = user?.subscription?.plan && PLAN_META[user.subscription.plan] ? user.subscription.plan : '1m';
+  let daysValue = '30';
+  let expiresAtLocalValue = '';
+  let reasonValue = '';
+  let noteValue = user?.subscriptionNote || '';
+  let confirmDowngrade = false;
+  let busy = false;
+  let idempotencyKey = uuidV4();
+  let historyItems = null;
+  let historyLoading = true;
+  let historyError = null;
+
+  const root = el('div', { className: 'modal-card stack', style: { maxWidth: '680px' } });
+
+  function resetIdempotencyKey() {
+    idempotencyKey = uuidV4();
+  }
+
+  async function refreshHistory() {
+    historyLoading = true;
+    historyError = null;
+    if (root.isConnected) renderModal();
+    try {
+      historyItems = await actions.loadAdminUserSubscriptionHistory(user.id);
+    } catch (err) {
+      historyError = err?.message || 'خطا در دریافت تاریخچه اشتراک';
+    } finally {
+      historyLoading = false;
+      if (root.isConnected) renderModal();
+    }
+  }
+
+  async function submitMutation(overridePayload = null) {
+    if (busy) return;
+    const reason = String(overridePayload?.reason ?? reasonValue ?? '').trim();
+    if (!reason) {
+      actions.showToast?.('وارد کردن دلیل تغییر (برای ثبت در تاریخچه ممیزی) الزامی است.', 'error');
+      return;
+    }
+
+    const actionToRun = overridePayload?.action || selectedAction;
+    const payload = {
+      action: actionToRun,
+      expectedVersion: Number(user.subscriptionVersion || 1),
+      idempotencyKey,
+      reason,
+      note: String(noteValue || '').trim() || null,
+      confirmDowngrade: Boolean(overridePayload?.confirmDowngrade ?? confirmDowngrade),
+    };
+
+    if (actionToRun === 'set_plan') {
+      const p = overridePayload?.plan || selectedPlan;
+      if (!['trial', '1m', '3m', '6m', '12m'].includes(p)) {
+        actions.showToast?.('برای تغییر پلن، یک پلن زمان‌دار انتخاب کنید.', 'error');
+        return;
+      }
+      payload.plan = p;
+      const d = Number(overridePayload?.days ?? daysValue);
+      if (String(overridePayload?.days ?? daysValue).trim() !== '' && Number.isFinite(d) && d > 0) {
+        payload.days = Math.trunc(d);
+      }
+    } else if (actionToRun === 'extend_days' || actionToRun === 'gift_days') {
+      const d = Number(overridePayload?.days ?? daysValue);
+      if (!Number.isFinite(d) || d <= 0) {
+        actions.showToast?.('تعداد روز باید عدد صحیح مثبت باشد.', 'error');
+        return;
+      }
+      payload.days = Math.trunc(d);
+    } else if (actionToRun === 'set_expires_at') {
+      if (!expiresAtLocalValue) {
+        actions.showToast?.('تاریخ و ساعت دقیق انقضا را مشخص کنید.', 'error');
+        return;
+      }
+      const parsed = new Date(expiresAtLocalValue);
+      if (Number.isNaN(parsed.getTime())) {
+        actions.showToast?.('فرمت تاریخ انتخاب‌شده معتبر نیست.', 'error');
+        return;
+      }
+      payload.expiresAt = parsed.toISOString();
+    }
+
+    busy = true;
+    renderModal();
+    try {
+      const updatedUser = await actions.adminMutateSubscription(user.id, payload);
+      if (updatedUser) {
+        user = updatedUser;
+        noteValue = updatedUser.subscriptionNote || '';
+        confirmDowngrade = false;
+        resetIdempotencyKey();
+        await refreshHistory();
+      }
+    } finally {
+      busy = false;
+      if (root.isConnected) renderModal();
+    }
+  }
+
+  function renderModal() {
+    clear(root);
+    const policy = normalizePolicy(
+      state.adminSubscriptionPolicy || state.user?.subscription?.policy || DEFAULT_POLICY,
+      true
+    );
+    const sub = user.subscription || {};
+    const status = String(sub.status || 'FREE').toUpperCase();
+    const statusMeta = STATUS_META[status] || STATUS_META.FREE;
+    const isActiveAdmin = user.role === 'admin' && user.status === 'active';
+    const isPaused = status === 'PAUSED';
+    const isUnlimited = sub.plan === 'unlimited' || status === 'UNLIMITED';
+    const canPause = !isActiveAdmin && !isPaused && !isUnlimited && ['trial', '1m', '3m', '6m', '12m'].includes(String(sub.plan || '').toLowerCase()) && sub.isActive;
+
+    const header = el('div', { className: 'row-between', style: { gap: '8px' } },
+      el('div', {},
+        el('h3', { style: { margin: 0 } }, `مدیریت اشتراک: ${user.displayName}`),
+        el('div', { className: 'muted es-text', style: { fontSize: '0.82rem', marginTop: '4px' } },
+          `${user.username} • نسخه اشتراک: ${formatFaNumber(user.subscriptionVersion || 1)}`
+        )
+      ),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: actions.closeModal }, 'بستن')
+    );
+
+    const statusSummary = el('div', { className: 'stat-tile stack', style: { gap: '6px', textAlign: 'right' } },
+      el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+        el('strong', {}, formatDurationSummary(sub, policy)),
+        el('span', { className: `status-pill ${statusMeta.tone}` }, statusMeta.label)
+      ),
+      el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
+        `شروع: ${formatFaUtcDate(sub.startedAt, sub.timeZone)} • منطقه زمانی: ${sub.timeZone || 'UTC (پیش‌فرض)'}`
+      )
+    );
+
+    const protectedBanner = isActiveAdmin
+      ? el('div', { className: 'alert-warning' },
+          'حساب‌های مدیر فعال همیشه دسترسی نامحدود دارند و کاهش اشتراک روی آن‌ها مسدود است.'
+        )
+      : null;
+
+    const quickExtendBar = !isActiveAdmin
+      ? el('div', { className: 'stack', style: { gap: '6px' } },
+          el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } }, 'تمدید سریع (پس از نوشتن دلیل تغییر):'),
+          el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+            ...[
+              { days: 7, label: '+۷ روز هدیه' },
+              { days: 30, label: '+۳۰ روز (۱ ماه)' },
+              { days: 90, label: '+۹۰ روز (۳ ماه)' },
+              { days: 180, label: '+۱۸۰ روز (۶ ماه)' },
+              { days: 365, label: '+۳۶۵ روز (۱ سال)' },
+            ].map((q) =>
+              el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-sm',
+                disabled: busy || isUnlimited,
+                onClick: () => submitMutation({
+                  action: q.days === 7 ? 'gift_days' : 'extend_days',
+                  days: q.days,
+                }),
+              }, q.label)
+            ),
+            canPause
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-secondary btn-sm',
+                  disabled: busy,
+                  onClick: () => submitMutation({ action: 'pause' }),
+                }, 'تعلیق اشتراک')
+              : null,
+            isPaused
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-primary btn-sm',
+                  disabled: busy,
+                  onClick: () => submitMutation({ action: 'resume' }),
+                }, 'ادامه از تعلیق')
+              : null
+          )
+        )
+      : null;
+
+    const actionField = el('div', { className: 'field' },
+      el('label', { for: 'sub-action' }, 'نوع عملیات'),
+      el('select', {
+        id: 'sub-action',
+        className: 'select',
+        value: selectedAction,
+        onChange: (e) => {
+          selectedAction = e.target.value;
+          resetIdempotencyKey();
+          renderModal();
+        },
+      },
+        ...Object.entries(SUBSCRIPTION_ACTION_LABELS).map(([k, lbl]) =>
+          el('option', { value: k, selected: selectedAction === k }, lbl)
+        )
+      )
+    );
+
+    const planField = selectedAction === 'set_plan'
+      ? el('div', { className: 'field' },
+          el('label', { for: 'sub-plan' }, 'انتخاب پلن'),
+          el('select', {
+            id: 'sub-plan',
+            className: 'select',
+            value: selectedPlan,
+            onChange: (e) => {
+              selectedPlan = e.target.value;
+              const defDays = getPlanLabel(selectedPlan, policy).days;
+              daysValue = defDays ? String(defDays) : '';
+              resetIdempotencyKey();
+              renderModal();
+            },
+          },
+            el('option', { value: 'trial', selected: selectedPlan === 'trial' }, `آزمایشی (${formatFaNumber(policy.trialDays)} روز)`),
+            el('option', { value: '1m', selected: selectedPlan === '1m' }, 'یک‌ماهه (۳۰ روز)'),
+            el('option', { value: '3m', selected: selectedPlan === '3m' }, 'سه‌ماهه (۹۰ روز)'),
+            el('option', { value: '6m', selected: selectedPlan === '6m' }, 'شش‌ماهه (۱۸۰ روز)'),
+            el('option', { value: '12m', selected: selectedPlan === '12m' }, 'یک‌ساله (۳۶۵ روز)')
+          )
+        )
+      : null;
+
+    const daysField = (selectedAction === 'extend_days' || selectedAction === 'gift_days' || selectedAction === 'set_plan')
+      ? el('div', { className: 'field' },
+          el('label', { for: 'sub-days' },
+            selectedAction === 'set_plan' ? 'مدت به روز (اختیاری)' : 'تعداد روز *'
+          ),
+          el('input', {
+            id: 'sub-days',
+            type: 'number',
+            min: 1,
+            max: 36500,
+            className: 'input es-text',
+            value: daysValue,
+            onInput: (e) => {
+              daysValue = e.target.value;
+              resetIdempotencyKey();
+            },
+          })
+        )
+      : null;
+
+    const expiresField = selectedAction === 'set_expires_at'
+      ? el('div', { className: 'field' },
+          el('label', { for: 'sub-exp' }, 'تاریخ و ساعت دقیق پایان اعتبار *'),
+          el('input', {
+            id: 'sub-exp',
+            type: 'datetime-local',
+            className: 'input es-text',
+            value: expiresAtLocalValue,
+            onInput: (e) => {
+              expiresAtLocalValue = e.target.value;
+              resetIdempotencyKey();
+            },
+          })
+        )
+      : null;
+
+    const needsDowngradeAck = ['set_plan', 'set_expires_at', 'expire_now', 'make_free'].includes(selectedAction);
+    const downgradeCheckbox = needsDowngradeAck
+      ? el('label', { className: 'checkbox-row' },
+          el('input', {
+            type: 'checkbox',
+            checked: confirmDowngrade,
+            onChange: (e) => {
+              confirmDowngrade = e.target.checked;
+              resetIdempotencyKey();
+            },
+          }),
+          'تأیید صریح کاهش اعتبار، کوتاه‌کردن تاریخ پایان یا تبدیل به رایگان'
+        )
+      : null;
+
+    const form = el('form', {
+      className: 'stack',
+      onSubmit: async (e) => {
+        e.preventDefault();
+        await submitMutation();
+      },
+    },
+      el('div', { className: 'grid-2' },
+        actionField,
+        planField,
+        daysField,
+        expiresField
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'sub-reason' }, 'دلیل تغییر (الزامی — ثبت در ممیزی) *'),
+        el('input', {
+          id: 'sub-reason',
+          className: 'input',
+          required: true,
+          value: reasonValue,
+          placeholder: 'مثلاً: پرداخت اشتراک سه‌ماهه یا هدیه پشتیبانی',
+          onInput: (e) => {
+            reasonValue = e.target.value;
+            resetIdempotencyKey();
+          },
+        })
+      ),
+      el('div', { className: 'field' },
+        el('label', { for: 'sub-note' }, 'یادداشت خصوصی مدیر (برای کاربر نمایش داده نمی‌شود)'),
+        el('input', {
+          id: 'sub-note',
+          className: 'input',
+          value: noteValue,
+          placeholder: 'توضیح داخلی مدیر...',
+          onInput: (e) => {
+            noteValue = e.target.value;
+            resetIdempotencyKey();
+          },
+        })
+      ),
+      downgradeCheckbox,
+      el('button', {
+        type: 'submit',
+        className: 'btn btn-primary',
+        disabled: busy || isActiveAdmin,
+      }, busy ? 'در حال ثبت تغییر...' : 'ثبت تغییر اشتراک')
+    );
+
+    const historySection = el('div', { className: 'stack', style: { borderTop: '1px solid var(--outline)', paddingTop: '12px', gap: '8px' } },
+      el('div', { className: 'row-between' },
+        el('strong', {}, 'تاریخچه تغییرات اشتراک'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          disabled: historyLoading,
+          onClick: () => refreshHistory(),
+        }, historyLoading ? 'در حال دریافت...' : 'بروزرسانی تاریخچه')
+      ),
+      historyError
+        ? el('div', { className: 'alert-error' }, historyError)
+        : historyLoading && historyItems === null
+          ? el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } }, 'در حال بارگذاری تاریخچه...')
+          : !historyItems || historyItems.length === 0
+            ? el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem' } }, 'هنوز تغییری برای اشتراک این کاربر ثبت نشده است.')
+            : el('div', { className: 'stack', style: { maxHeight: '220px', overflowY: 'auto', gap: '6px' } },
+                ...historyItems.map((h) => {
+                  const d = h.details || {};
+                  const beforeSt = d.before?.status || '—';
+                  const afterSt = d.after?.status || '—';
+                  return el('div', { className: 'stat-tile stack', style: { gap: '3px', textAlign: 'right', padding: '10px 12px' } },
+                    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '6px' } },
+                      el('strong', { style: { fontSize: '0.84rem' } }, SUBSCRIPTION_ACTION_LABELS[d.action] || h.eventType),
+                      el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, formatFaUtcDate(h.createdAt))
+                    ),
+                    el('div', { style: { fontSize: '0.8rem' } },
+                      `${beforeSt} ← ${afterSt} • توسط ${h.actorDisplayName || h.actorUsername || 'مدیر'}`
+                    ),
+                    d.reason
+                      ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, `دلیل: ${d.reason}`)
+                      : null
+                  );
+                })
+              )
+    );
+
+    root.appendChild(header);
+    root.appendChild(statusSummary);
+    if (protectedBanner) root.appendChild(protectedBanner);
+    if (quickExtendBar) root.appendChild(quickExtendBar);
+    root.appendChild(form);
+    root.appendChild(historySection);
+  }
+
+  renderModal();
+  refreshHistory();
+  return root;
 }

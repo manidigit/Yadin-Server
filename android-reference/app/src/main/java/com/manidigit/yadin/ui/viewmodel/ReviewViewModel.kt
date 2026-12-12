@@ -18,6 +18,10 @@ import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionStatus
 import com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
+import com.manidigit.yadin.domain.subscription.EntitlementTier
+import com.manidigit.yadin.domain.subscription.ReviewStopReason
+import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
+import com.manidigit.yadin.domain.subscription.SubscriptionUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,7 +53,8 @@ data class FlashcardAnswerRecord(
 class ReviewViewModel(
     val reviewRepo: ReviewRepository,
     private val externalScope: CoroutineScope? = null,
-    private val application: Application? = null
+    private val application: Application? = null,
+    private val subscriptionProvider: (suspend () -> SubscriptionUiState)? = null
 ) : ViewModel() {
 
     private val scope: CoroutineScope
@@ -64,6 +69,22 @@ class ReviewViewModel(
     private val _setupCandidateCount = MutableStateFlow(0)
     /** تعداد کارت‌های کاندید برای مرور با فیلترهای جاری */
     val setupCandidateCount: StateFlow<Int> = _setupCandidateCount.asStateFlow()
+
+    private val _setupPreEntitlementCount = MutableStateFlow(0)
+    /** تعداد کل کارت‌های منطبق بر فیلترها پیش از اعمال محدودیت اشتراک */
+    val setupPreEntitlementCount: StateFlow<Int> = _setupPreEntitlementCount.asStateFlow()
+
+    private val _sessionStopReason = MutableStateFlow<ReviewStopReason?>(null)
+    /** علت توقف یا عدم امکان شروع نشست (سقف روزانه، مرحله قفل، یا خالی بودن صف) */
+    val sessionStopReason: StateFlow<ReviewStopReason?> = _sessionStopReason.asStateFlow()
+
+    private val cardEntitlementSnapshots = mutableMapOf<Int, Pair<String, EntitlementTier>>()
+
+    private suspend fun captureCardSnapshot(index: Int) {
+        if (cardEntitlementSnapshots.containsKey(index)) return
+        val sub = subscriptionProvider?.invoke() ?: return
+        cardEntitlementSnapshots[index] = sub.quotaDay to sub.tier
+    }
 
     private val _setupDifficultyCounts = MutableStateFlow(
         mapOf(
@@ -147,8 +168,17 @@ class ReviewViewModel(
         countJob?.cancel()
         countJob = scope.launch {
             try {
-                _setupCandidateCount.value = reviewRepo.countCandidates(filters)
-                _setupDifficultyCounts.value = reviewRepo.countCandidatesByDifficulty(filters)
+                val sub = subscriptionProvider?.invoke()
+                val isFull = sub?.isFullAccess ?: true
+                val maxPublic = sub?.maxNewPublicStage ?: 3
+                val avail = reviewRepo.evaluateCandidateAvailability(
+                    filters = filters,
+                    isFullAccess = isFull,
+                    maxNewPublicStage = maxPublic
+                )
+                _setupCandidateCount.value = avail.entitledCount
+                _setupPreEntitlementCount.value = avail.preEntitlementCount
+                _setupDifficultyCounts.value = avail.difficultyCounts
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Ignore cancellation
             } catch (e: Exception) {
@@ -162,16 +192,35 @@ class ReviewViewModel(
      *
      * @param filters تنظیمات مرحله، دسته‌بندی، جهت و سطح آزمون
      * @param onSessionStarted کالبک اختیاری اعلام نوع نشست جهت تغییر صفحه ناوبری
+     * @param onSessionStopped کالبک اختیاری در صورت توقف به دلیل سقف روزانه یا نبود کارت مجاز
      */
     fun startFilteredSession(
         filters: ReviewFilters,
-        onSessionStarted: ((ReviewMode) -> Unit)? = null
+        onSessionStarted: ((ReviewMode) -> Unit)? = null,
+        onSessionStopped: (() -> Unit)? = null
     ) {
         if (_isStartingSession.value) return
         _isStartingSession.value = true
         scope.launch {
             try {
                 _reviewErrorMessage.value = null
+                _sessionStopReason.value = null
+                cardEntitlementSnapshots.clear()
+
+                val sub = subscriptionProvider?.invoke()
+                val isFull = sub?.isFullAccess ?: true
+                val maxPublic = sub?.maxNewPublicStage ?: 3
+                val remaining = sub?.remainingDailyQuota
+
+                if (!isFull && remaining != null && remaining <= 0) {
+                    _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
+                    _activeSession.value = null
+                    _sessionCards.value = emptyList()
+                    _quizQuestions.value = emptyList()
+                    onSessionStopped?.invoke()
+                    return@launch
+                }
+
                 val resolvedAlgo = when (filters.reviewType) {
                     ReviewType.SM2 -> SpacedRepetitionAlgorithm.SM2
                     ReviewType.FSRS -> SpacedRepetitionAlgorithm.FSRS
@@ -179,7 +228,12 @@ class ReviewViewModel(
                 }
                 _activeAlgorithm.value = resolvedAlgo
                 _activeFsrsRetention.value = filters.fsrsDesiredRetention
-                val session = reviewRepo.createFilteredSession(filters.copy(algorithm = resolvedAlgo))
+
+                val session = reviewRepo.createFilteredSession(
+                    filters = filters.copy(algorithm = resolvedAlgo),
+                    isFullAccess = isFull,
+                    maxNewPublicStage = maxPublic
+                )
                 _activeSession.value = session
                 _currentCardIndex.value = 0
                 _isCardFlipped.value = false
@@ -189,9 +243,33 @@ class ReviewViewModel(
                 _sessionCorrectCount.value = 0
                 _sessionWrongCount.value = 0
 
+                if (session.totalItems == 0) {
+                    val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                    _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
+                        isFullAccess = isFull,
+                        remainingQuota = remaining,
+                        entitledPoolCount = avail.entitledCount,
+                        preEntitlementPoolCount = avail.preEntitlementCount
+                    )
+                    onSessionStopped?.invoke()
+                    return@launch
+                }
+
                 if (filters.mode == ReviewMode.FLASHCARD) {
                     val cards = reviewRepo.fetchCardsForSession(session.id)
+                    if (cards.isEmpty()) {
+                        val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                        _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
+                            isFullAccess = isFull,
+                            remainingQuota = remaining,
+                            entitledPoolCount = avail.entitledCount,
+                            preEntitlementPoolCount = avail.preEntitlementCount
+                        )
+                        onSessionStopped?.invoke()
+                        return@launch
+                    }
                     _sessionCards.value = cards
+                    captureCardSnapshot(0)
                     onSessionStarted?.invoke(ReviewMode.FLASHCARD)
                 } else {
                     val questions = reviewRepo.generateQuizQuestions(session.id)
@@ -200,10 +278,23 @@ class ReviewViewModel(
                         val updatedSession = reviewRepo.updateSessionMode(session.id, ReviewMode.FLASHCARD)
                         _activeSession.value = updatedSession ?: session.copy(mode = ReviewMode.FLASHCARD)
                         val cards = reviewRepo.fetchCardsForSession(session.id)
+                        if (cards.isEmpty()) {
+                            val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                            _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
+                                isFullAccess = isFull,
+                                remainingQuota = remaining,
+                                entitledPoolCount = avail.entitledCount,
+                                preEntitlementPoolCount = avail.preEntitlementCount
+                            )
+                            onSessionStopped?.invoke()
+                            return@launch
+                        }
                         _sessionCards.value = cards
+                        captureCardSnapshot(0)
                         onSessionStarted?.invoke(ReviewMode.FLASHCARD)
                     } else {
                         _quizQuestions.value = questions
+                        captureCardSnapshot(0)
                         onSessionStarted?.invoke(ReviewMode.QUIZ)
                     }
                 }
@@ -270,9 +361,14 @@ class ReviewViewModel(
         val currentCard = cards[idx]
         val effectiveIsCorrect = sm2Quality?.isCorrect ?: isCorrect
         val attemptId = "${session.id}_${currentCard.conceptId}_${currentCard.direction}_$idx"
+        val snap = cardEntitlementSnapshots[idx]
         lastSubmitFlashcardJob = scope.launch {
             try {
                 _reviewErrorMessage.value = null
+                val resolvedSnap = snap ?: run {
+                    val curSub = subscriptionProvider?.invoke()
+                    curSub?.let { it.quotaDay to it.tier }
+                }
                 val submitRes = reviewRepo.submitAnswer(
                     sessionId = session.id,
                     conceptId = currentCard.conceptId,
@@ -283,7 +379,9 @@ class ReviewViewModel(
                     reviewAttemptId = attemptId,
                     sm2Quality = sm2Quality,
                     algorithm = _activeAlgorithm.value,
-                    fsrsDesiredRetention = _activeFsrsRetention.value
+                    fsrsDesiredRetention = _activeFsrsRetention.value,
+                    quotaDay = resolvedSnap?.first,
+                    entitlementTier = resolvedSnap?.second?.name
                 )
 
                 val currentCardsList = _sessionCards.value
@@ -323,9 +421,19 @@ class ReviewViewModel(
                 onAnswerRecorded?.invoke()
 
                 if (idx + 1 < cards.size) {
-                    val nextIdx = idx + 1
-                    _currentCardIndex.value = nextIdx
-                    _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(nextIdx)
+                    val liveSub = subscriptionProvider?.invoke()
+                    if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0) {
+                        _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
+                        reviewRepo.completeSession(session.id)
+                        withContext(Dispatchers.Main) {
+                            onSessionCompleted?.invoke()
+                        }
+                    } else {
+                        val nextIdx = idx + 1
+                        _currentCardIndex.value = nextIdx
+                        _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(nextIdx)
+                        captureCardSnapshot(nextIdx)
+                    }
                 } else {
                     reviewRepo.completeSession(session.id)
                     withContext(Dispatchers.Main) {
@@ -348,28 +456,33 @@ class ReviewViewModel(
         val idx = _currentCardIndex.value
         val session = _activeSession.value
 
-        if (idx + 1 < cards.size) {
-            val nextIdx = idx + 1
-            _currentCardIndex.value = nextIdx
-            _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(nextIdx)
-        } else if (_flashcardUserAnswers.value.containsKey(idx)) {
-            session?.let {
-                scope.launch {
+        scope.launch {
+            lastSubmitFlashcardJob?.join()
+            if (idx + 1 < cards.size) {
+                val liveSub = subscriptionProvider?.invoke()
+                if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0 && !_flashcardUserAnswers.value.containsKey(idx + 1)) {
+                    _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
+                    if (session != null) reviewRepo.completeSession(session.id)
+                    withContext(Dispatchers.Main) {
+                        onSessionCompleted?.invoke()
+                    }
+                    return@launch
+                }
+                val nextIdx = idx + 1
+                _currentCardIndex.value = nextIdx
+                _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(nextIdx)
+                captureCardSnapshot(nextIdx)
+            } else if (_flashcardUserAnswers.value.containsKey(idx)) {
+                session?.let {
                     try {
-                        lastSubmitFlashcardJob?.join()
                         reviewRepo.completeSession(it.id)
-                        withContext(Dispatchers.Main) {
-                            onSessionCompleted?.invoke()
-                        }
                     } catch (e: Exception) {
                         _reviewErrorMessage.value = formatError(R.string.err_complete_session_fmt, "خطا در اتمام نشست مرور", e.message)
-                        withContext(Dispatchers.Main) {
-                            onSessionCompleted?.invoke()
-                        }
                     }
                 }
-            } ?: run {
-                onSessionCompleted?.invoke()
+                withContext(Dispatchers.Main) {
+                    onSessionCompleted?.invoke()
+                }
             }
         }
     }
@@ -383,6 +496,7 @@ class ReviewViewModel(
             val prevIdx = idx - 1
             _currentCardIndex.value = prevIdx
             _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(prevIdx)
+            scope.launch { captureCardSnapshot(prevIdx) }
         }
     }
 
@@ -394,6 +508,7 @@ class ReviewViewModel(
         if (targetIndex in cards.indices) {
             _currentCardIndex.value = targetIndex
             _isCardFlipped.value = _flashcardUserAnswers.value.containsKey(targetIndex)
+            scope.launch { captureCardSnapshot(targetIndex) }
         }
     }
 
@@ -434,10 +549,15 @@ class ReviewViewModel(
             JSONArray(q.options.map { it.text }).toString()
         }.getOrNull()
 
+        val snap = cardEntitlementSnapshots[idx]
         val attemptId = "${session.id}_${q.conceptId}_${q.direction}_$idx"
         lastSubmitQuizJob = scope.launch {
             try {
                 _reviewErrorMessage.value = null
+                val resolvedSnap = snap ?: run {
+                    val curSub = subscriptionProvider?.invoke()
+                    curSub?.let { it.quotaDay to it.tier }
+                }
                 val submitRes = reviewRepo.submitAnswer(
                     sessionId = session.id,
                     conceptId = q.conceptId,
@@ -450,7 +570,9 @@ class ReviewViewModel(
                     difficultyThreshold = difficultyThreshold,
                     reviewAttemptId = attemptId,
                     algorithm = _activeAlgorithm.value,
-                    fsrsDesiredRetention = _activeFsrsRetention.value
+                    fsrsDesiredRetention = _activeFsrsRetention.value,
+                    quotaDay = resolvedSnap?.first,
+                    entitlementTier = resolvedSnap?.second?.name
                 )
                 val currentQuestionsList = _quizQuestions.value
                 if (idx in currentQuestionsList.indices) {
@@ -493,29 +615,33 @@ class ReviewViewModel(
         val idx = _currentCardIndex.value
         val session = _activeSession.value
 
-        if (idx + 1 < questions.size) {
-            val nextIdx = idx + 1
-            _currentCardIndex.value = nextIdx
-            _quizSelectedOption.value = _quizUserAnswers.value[nextIdx]
-        } else {
-            session?.let {
-                scope.launch {
+        scope.launch {
+            lastSubmitQuizJob?.join()
+            if (idx + 1 < questions.size) {
+                val liveSub = subscriptionProvider?.invoke()
+                if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0 && !_quizUserAnswers.value.containsKey(idx + 1)) {
+                    _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
+                    if (session != null) reviewRepo.completeSession(session.id)
+                    withContext(Dispatchers.Main) {
+                        onSessionCompleted?.invoke()
+                    }
+                    return@launch
+                }
+                val nextIdx = idx + 1
+                _currentCardIndex.value = nextIdx
+                _quizSelectedOption.value = _quizUserAnswers.value[nextIdx]
+                captureCardSnapshot(nextIdx)
+            } else {
+                session?.let {
                     try {
-                        // حل نقص بحرانی ISS-41: منتظر پایان کار ثبت آخرین پاسخ می‌مانیم
-                        lastSubmitQuizJob?.join()
                         reviewRepo.completeSession(it.id)
-                        withContext(Dispatchers.Main) {
-                            onSessionCompleted?.invoke()
-                        }
                     } catch (e: Exception) {
                         _reviewErrorMessage.value = formatError(R.string.err_complete_session_fmt, "خطا در اتمام نشست آزمون", e.message)
-                        withContext(Dispatchers.Main) {
-                            onSessionCompleted?.invoke()
-                        }
                     }
                 }
-            } ?: run {
-                onSessionCompleted?.invoke()
+                withContext(Dispatchers.Main) {
+                    onSessionCompleted?.invoke()
+                }
             }
         }
     }
@@ -529,6 +655,7 @@ class ReviewViewModel(
             val prevIdx = idx - 1
             _currentCardIndex.value = prevIdx
             _quizSelectedOption.value = _quizUserAnswers.value[prevIdx]
+            scope.launch { captureCardSnapshot(prevIdx) }
         }
     }
 
@@ -540,6 +667,7 @@ class ReviewViewModel(
         if (targetIndex in questions.indices) {
             _currentCardIndex.value = targetIndex
             _quizSelectedOption.value = _quizUserAnswers.value[targetIndex]
+            scope.launch { captureCardSnapshot(targetIndex) }
         }
     }
 

@@ -44,6 +44,8 @@ import com.manidigit.yadin.ui.util.formatDigits
 fun SessionSummaryScreen(
     correctCount: Int,
     wrongCount: Int,
+    stopReason: com.manidigit.yadin.domain.subscription.ReviewStopReason? = null,
+    subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     onBackHome: () -> Unit,
     onReviewAgain: () -> Unit
 ) {
@@ -67,33 +69,68 @@ fun SessionSummaryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val isQuotaStop = stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.DAILY_QUOTA_REACHED
+            val isStageStop = stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW
+
+            val headerIcon = when {
+                isQuotaStop -> YadinIcons.statusWarning
+                isStageStop -> YadinIcons.brandSparkle
+                else -> YadinIcons.achievementTrophy
+            }
+            val headerGradient = when {
+                isQuotaStop -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.warning, colors.error))
+                isStageStop -> colors.heroGradient
+                else -> colors.heroGradient
+            }
+
             Box(
                 modifier = Modifier
                     .size(84.dp)
                     .clip(CircleShape)
-                    .background(colors.heroGradient),
+                    .background(headerGradient),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = YadinIcons.achievementTrophy,
+                    imageVector = headerIcon,
                     contentDescription = stringResource(R.string.summary_celebration_icon),
                     tint = colors.onHero,
                     modifier = Modifier.size(46.dp)
                 )
             }
 
+            val titleText = when {
+                isQuotaStop -> stringResource(R.string.sub_stop_quota_title)
+                isStageStop -> stringResource(R.string.sub_stop_stage_title)
+                else -> stringResource(R.string.summary_title)
+            }
+
+            val subtitleText = when {
+                isQuotaStop -> stringResource(
+                    R.string.sub_stop_quota_desc,
+                    (subscriptionUiState?.dailyQuotaLimit ?: 50).toString().formatDigits()
+                )
+                isStageStop -> stringResource(
+                    R.string.sub_stop_stage_desc,
+                    (subscriptionUiState?.maxFreeStage ?: 3).toString().formatDigits()
+                )
+                accuracy >= 80 -> stringResource(R.string.summary_congrats_high)
+                else -> stringResource(R.string.summary_congrats_low)
+            }
+
             Text(
-                text = stringResource(R.string.summary_title),
+                text = titleText,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = colors.onSurface
+                color = colors.onSurface,
+                textAlign = TextAlign.Center
             )
 
             Text(
-                text = if (accuracy >= 80) stringResource(R.string.summary_congrats_high) else stringResource(R.string.summary_congrats_low),
+                text = subtitleText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 

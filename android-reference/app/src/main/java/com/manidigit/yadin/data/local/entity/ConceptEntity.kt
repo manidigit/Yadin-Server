@@ -12,7 +12,8 @@ import com.manidigit.yadin.domain.model.GrammarRole
         Index("categoryId"),
         Index("active"),
         Index("grammarRole"),
-        Index("isNegative")
+        Index("isNegative"),
+        Index("scope")
     ]
 )
 data class ConceptEntity(
@@ -23,5 +24,6 @@ data class ConceptEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val grammarRole: GrammarRole? = null,
-    val isNegative: Boolean = false
+    val isNegative: Boolean = false,
+    val scope: String = "personal"
 )

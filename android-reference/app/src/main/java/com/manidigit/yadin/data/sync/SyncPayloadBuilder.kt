@@ -152,7 +152,9 @@ object SyncPayloadBuilder {
         "quizLevel" to entity.quizLevel?.name,
         "optionsJson" to entity.optionsJson,
         "selectedIndex" to entity.selectedIndex,
-        "correctIndex" to entity.correctIndex
+        "correctIndex" to entity.correctIndex,
+        "quotaDay" to entity.quotaDay,
+        "entitlementTier" to entity.entitlementTier
     )
 
     fun achievementPayload(entity: AchievementEntity): Map<String, Any?> = linkedMapOf(
@@ -218,6 +220,7 @@ object SyncPayloadBuilder {
             "defaultDifficulty" to defaultDifficulty,
             "active" to concept.active,
             "contents" to contentMaps,
+            "scope" to concept.scope,
             "clientCreatedAt" to concept.createdAt,
             "clientUpdatedAt" to concept.updatedAt
         )

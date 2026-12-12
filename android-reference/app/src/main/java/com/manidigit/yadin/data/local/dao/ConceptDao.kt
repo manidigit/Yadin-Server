@@ -43,6 +43,11 @@ data class ActiveConceptCategoryMeta(
     val categoryId: String?
 )
 
+data class ConceptScopeRaw(
+    val id: String,
+    val scope: String
+)
+
 @Dao
 interface ConceptDao {
 
@@ -78,6 +83,9 @@ interface ConceptDao {
 
     @Query("SELECT * FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptsByIds(conceptIds: List<String>): List<ConceptEntity>
+
+    @Query("SELECT id, scope FROM concepts WHERE id IN (:conceptIds)")
+    suspend fun getConceptScopes(conceptIds: List<String>): List<ConceptScopeRaw>
 
     @Query("SELECT * FROM concepts WHERE active = 1 ORDER BY createdAt DESC")
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>>

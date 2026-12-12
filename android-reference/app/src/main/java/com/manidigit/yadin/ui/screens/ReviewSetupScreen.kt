@@ -100,6 +100,9 @@ fun ReviewSetupScreen(
     categories: List<Category>,
     difficultyCounts: Map<VocabularyDifficulty, Int>,
     candidateCount: Int,
+    setupPreEntitlementCount: Int = candidateCount,
+    sessionStopReason: com.manidigit.yadin.domain.subscription.ReviewStopReason? = null,
+    subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     focusedCount: Int = 0,
     statistics: com.manidigit.yadin.domain.model.StatisticsSummary? = null,
     appLanguageDirection: CardDirection = CardDirection.NORMAL,
@@ -193,6 +196,38 @@ fun ReviewSetupScreen(
                     title = stringResource(R.string.review_setup_title),
                     onBack = onBack
                 )
+            }
+
+            if (subscriptionUiState != null && subscriptionUiState.isBasic) {
+                item {
+                    val remainingQuota = subscriptionUiState.remainingDailyQuota ?: 0
+                    val quotaColor = if (remainingQuota <= 0) colors.error else colors.primary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(quotaColor.copy(alpha = 0.12f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sub_daily_quota_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.sub_daily_quota_used_fmt,
+                                subscriptionUiState.dailyQuotaUsed.toString().formatDigits(),
+                                subscriptionUiState.dailyQuotaLimit.toString().formatDigits()
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = quotaColor
+                        )
+                    }
+                }
             }
 
             // Card 1: Practice Mode (نوع محتوا / حالت مطالعه)
@@ -675,7 +710,53 @@ fun ReviewSetupScreen(
         }
 
         // Bottom CTA Bar
-        val isReady = candidateCount > 0
+        val isQuotaExhausted = subscriptionUiState != null && (subscriptionUiState.remainingDailyQuota ?: 0) <= 0
+        val isStageLocked = !isQuotaExhausted && candidateCount == 0 && setupPreEntitlementCount > 0 &&
+            (sessionStopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW ||
+             (subscriptionUiState?.isBasic == true))
+
+        if (isQuotaExhausted) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.error.copy(alpha = 0.12f))
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.sub_banner_quota_finished,
+                        subscriptionUiState!!.dailyQuotaUsed.toString().formatDigits(),
+                        subscriptionUiState.dailyQuotaLimit.toString().formatDigits()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else if (isStageLocked) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.warning.copy(alpha = 0.12f))
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.sub_stop_stage_desc,
+                        (subscriptionUiState?.maxFreeStage ?: 3).toString().formatDigits()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warning,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        val isReady = candidateCount > 0 && !isQuotaExhausted
         val actualSessionCards = minOf(candidateCount, selectedMaxCards)
         val buttonText = if (isReady) {
             if (candidateCount > selectedMaxCards) {
@@ -683,6 +764,8 @@ fun ReviewSetupScreen(
             } else {
                 stringResource(R.string.review_setup_start, actualSessionCards.formatDigits())
             }
+        } else if (isQuotaExhausted) {
+            stringResource(R.string.sub_stop_quota_title)
         } else {
             stringResource(R.string.review_setup_no_cards)
         }

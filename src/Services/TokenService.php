@@ -13,10 +13,15 @@ final class TokenService
     public const ACCESS_TTL_SECONDS = 900;       // 15 minutes
     public const REFRESH_TTL_SECONDS = 2592000;  // 30 days
 
+    private readonly SubscriptionEvaluator $evaluator;
+
     public function __construct(
         private readonly PDO $pdo,
-        private readonly AuditLogger $auditLogger
-    ) {}
+        private readonly AuditLogger $auditLogger,
+        ?SubscriptionEvaluator $evaluator = null
+    ) {
+        $this->evaluator = $evaluator ?? new SubscriptionEvaluator($pdo);
+    }
 
     /**
      * Issues a new refresh + access token pair inside the caller's or own transaction.
@@ -256,6 +261,10 @@ final class TokenService
 
             $this->pdo->commit();
 
+            $userStmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+            $userStmt->execute(['id' => $userId]);
+            $freshUser = $userStmt->fetch(PDO::FETCH_ASSOC);
+
             return [
                 'accessToken' => $pair['accessToken'],
                 'refreshToken' => $pair['refreshToken'],
@@ -268,6 +277,13 @@ final class TokenService
                     'email' => $row['email'] !== null ? (string) $row['email'] : null,
                     'displayName' => (string) $row['display_name'],
                     'role' => (string) $row['role'],
+                    'status' => (string) $row['user_status'],
+                    'subscription' => $this->evaluator->evaluateUserRow($freshUser !== false ? $freshUser : [
+                        'id' => $userId,
+                        'public_id' => $row['user_public_id'],
+                        'role' => $row['role'],
+                        'status' => $row['user_status'],
+                    ]),
                 ],
                 'device' => [
                     'uuid' => (string) $row['device_uuid'],

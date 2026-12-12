@@ -423,7 +423,8 @@ class VocabularyRepository(
             createdAt = conceptEntity.createdAt,
             updatedAt = conceptEntity.updatedAt,
             grammarRole = conceptEntity.grammarRole,
-            isNegative = conceptEntity.isNegative
+            isNegative = conceptEntity.isNegative,
+            scope = conceptEntity.scope
         )
 
         val focusEntity = focusConceptDao.getFocusConcept(conceptId)
@@ -594,7 +595,8 @@ class VocabularyRepository(
                 createdAt = conceptEntity.createdAt,
                 updatedAt = conceptEntity.updatedAt,
                 grammarRole = conceptEntity.grammarRole,
-                isNegative = conceptEntity.isNegative
+                isNegative = conceptEntity.isNegative,
+                scope = conceptEntity.scope
             )
 
             WordDetail(
@@ -820,7 +822,8 @@ class VocabularyRepository(
                 createdAt = now,
                 updatedAt = now,
                 grammarRole = grammarRole,
-                isNegative = isNegative
+                isNegative = isNegative,
+                scope = "personal"
             )
 
             val contents = mutableListOf<ContentEntity>()

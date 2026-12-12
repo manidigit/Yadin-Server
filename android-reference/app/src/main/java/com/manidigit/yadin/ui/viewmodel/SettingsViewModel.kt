@@ -70,7 +70,8 @@ class SettingsViewModel(
     private val remoteAppUpdateRepo: RemoteAppUpdateRepository? = null,
     private val cloudAuthStore: CloudAuthStore? = null,
     private val cloudApiClient: CloudApiClient? = null,
-    private val cloudSyncManager: CloudSyncManager? = null
+    private val cloudSyncManager: CloudSyncManager? = null,
+    private val subscriptionCoordinator: com.manidigit.yadin.domain.subscription.SubscriptionCoordinator? = null
 ) : AndroidViewModel(application) {
 
     private val scope: CoroutineScope
@@ -121,6 +122,13 @@ class SettingsViewModel(
 
     val fsrsDesiredRetention: StateFlow<Double> = settingsRepo.fsrsDesiredRetentionFlow
         .stateIn(scope, SharingStarted.Eagerly, 0.90)
+
+    val subscriptionUiState: StateFlow<com.manidigit.yadin.domain.subscription.SubscriptionUiState> =
+        (subscriptionCoordinator?.uiState ?: emptyFlow())
+            .stateIn(scope, SharingStarted.Eagerly, com.manidigit.yadin.domain.subscription.SubscriptionUiState.unrestrictedDefault())
+
+    private val _pendingLeaveFsrsAlgorithm = MutableStateFlow<com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm?>(null)
+    val pendingLeaveFsrsAlgorithm: StateFlow<com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm?> = _pendingLeaveFsrsAlgorithm.asStateFlow()
 
     // --- وضعیت پشتیبان‌گیری و بازیابی ---
     private val _backupOptions = MutableStateFlow(BackupOptions())
@@ -364,6 +372,33 @@ class SettingsViewModel(
         scope.launch {
             settingsRepo.setReviewAlgorithm(algorithm)
         }
+    }
+
+    fun requestReviewAlgorithmChange(target: com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm) {
+        val sub = subscriptionUiState.value
+        val current = reviewAlgorithm.value
+        if (target == com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm.FSRS && !sub.canActivateFsrs && current != com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm.FSRS) {
+            return
+        }
+        if (current == com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm.FSRS && target != com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm.FSRS && !sub.isFullAccess) {
+            _pendingLeaveFsrsAlgorithm.value = target
+            return
+        }
+        setReviewAlgorithm(target)
+    }
+
+    fun confirmLeaveFsrs() {
+        val target = _pendingLeaveFsrsAlgorithm.value ?: return
+        _pendingLeaveFsrsAlgorithm.value = null
+        setReviewAlgorithm(target)
+    }
+
+    fun dismissLeaveFsrs() {
+        _pendingLeaveFsrsAlgorithm.value = null
+    }
+
+    fun refreshSubscription(onFinished: ((Boolean) -> Unit)? = null) {
+        subscriptionCoordinator?.refreshSubscriptionManual(onFinished)
     }
 
     fun setFsrsDesiredRetention(retention: Double) {

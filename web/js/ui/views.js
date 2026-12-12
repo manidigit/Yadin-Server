@@ -34,6 +34,11 @@ import { extractSecondTextToNote } from '../domain/fieldValidation.js';
 import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
 import { analyzeGlobalDifficultyCalibration } from '../domain/vocabularyDifficultyAudit.js';
 import {
+  STATUS_META,
+  formatFaUtcDate,
+  getRemainingDailyQuota,
+} from '../domain/subscriptionEntitlement.js';
+import {
   BIDIRECTIONAL_RELATION_TYPES,
   extractConceptTexts,
   getTieredAchievementGroups,
@@ -537,6 +542,32 @@ export function renderHomeView(ctx) {
       )
     : null;
 
+  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
+  const homeQuota = getRemainingDailyQuota(entitlement, state.historyRows);
+  let homeSubBanner = null;
+  if (entitlement?.needsOnlineVerification) {
+    homeSubBanner = el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '8px', fontSize: '0.84rem' } },
+      el('span', {}, 'برای بررسی اعتبار به اینترنت وصل شوید — دسترسی پایه برقرار است.'),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.refreshSubscriptionStatus() }, 'بررسی مجدد')
+    );
+  } else if (entitlement?.status === 'EXPIRING_SOON' && entitlement?.isFullAccess) {
+    homeSubBanner = el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '8px', fontSize: '0.84rem' } },
+      el('span', {}, `اشتراک ${entitlement.planLabel} تا ${formatFaNumber(entitlement.daysRemaining)} روز دیگر (تاریخ ${formatFaUtcDate(entitlement.expiresAt, entitlement.timeZone)}) به پایان می‌رسد.`),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.navigate('settings') }, 'جزئیات اشتراک')
+    );
+  } else if (entitlement && entitlement.isFullAccess === false && homeQuota.limit != null) {
+    const stMeta = STATUS_META[entitlement.status] || STATUS_META.FREE;
+    homeSubBanner = el('div', { className: 'gemini-card row-between', style: { padding: '12px 16px', flexWrap: 'wrap', gap: '8px' } },
+      el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        el('span', { className: `status-pill ${stMeta.tone}` }, stMeta.label),
+        el('span', { style: { fontSize: '0.84rem' } },
+          `سهمیه پاسخ امروز: ${formatFaNumber(homeQuota.remaining)} از ${formatFaNumber(homeQuota.limit)} • واژگان تازه تا مرحله ${formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? 3)}`
+        )
+      ),
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.navigate('settings') }, 'وضعیت اشتراک')
+    );
+  }
+
   // Card 1: Word Status Summary (خلاصه وضعیت کلمات) — 4 pastel tiles
   const summaryCard = el('div', { className: 'gemini-card' },
     geminiSectionHead('خلاصه وضعیت کلمات', 'book', 'tone-blue'),
@@ -693,6 +724,7 @@ export function renderHomeView(ctx) {
     brandHeader,
     adminEmptySeedBanner,
     syncProgressBanner,
+    homeSubBanner,
     summaryCard,
     focusPoolCard,
     leitnerCard,
@@ -1894,6 +1926,69 @@ export function renderSettingsView(ctx) {
     )
   );
 
+  // Card 1B: Subscription & Access Status (وضعیت اشتراک و دسترسی)
+  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
+  const subQuota = getRemainingDailyQuota(entitlement, state.historyRows);
+  const subStatusMeta = STATUS_META[entitlement?.status || 'FREE'] || STATUS_META.FREE;
+  const browserTz = (() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
+  })();
+  const planTitleWithDays = entitlement?.planDays
+    ? `${entitlement.planLabel} (${formatFaNumber(entitlement.planDays)} روزه)`
+    : (entitlement?.planLabel || 'پایه');
+
+  let subDetailText = 'حساب شما از دسترسی کامل برخوردار است.';
+  if (entitlement?.needsOnlineVerification) {
+    subDetailText = 'برای بررسی اعتبار به اینترنت وصل شوید. تا زمان اتصال مجدد، دسترسی پایه برقرار است.';
+  } else if (entitlement?.enforcementEnabled === false) {
+    subDetailText = 'سیاست محدودیت اشتراک در حال حاضر غیرفعال است و همه قابلیت‌ها برای حساب شما باز هستند.';
+  } else if (entitlement?.status === 'UNLIMITED') {
+    subDetailText = 'اشتراک نامحدود برای حساب شما فعال است.';
+  } else if (entitlement?.status === 'EXPIRING_SOON') {
+    subDetailText = `اشتراک شما در تاریخ ${formatFaUtcDate(entitlement.expiresAt, entitlement.timeZone)} (${formatFaNumber(entitlement.daysRemaining)} روز دیگر) منقضی می‌شود. با تمدید پیش از پایان مهلت، دسترسی کامل بدون وقفه ادامه می‌یابد.`;
+  } else if (entitlement?.status === 'ACTIVE') {
+    subDetailText = `اعتبار کامل تا تاریخ ${formatFaUtcDate(entitlement.expiresAt, entitlement.timeZone)} (${formatFaNumber(entitlement.daysRemaining)} روز باقی‌مانده).`;
+  } else if (entitlement?.status === 'PAUSED') {
+    subDetailText = `اشتراک شما موقتاً متوقف شده و ${formatFaNumber(entitlement.daysRemaining)} روز باقی‌مانده برایتان ذخیره است. تا زمان ادامه اشتراک، دسترسی پایه فعال است.`;
+  } else if (entitlement) {
+    const capN = formatFaNumber(entitlement.entitlements?.maxDailyReviews ?? entitlement.policy?.dailyFreeCap ?? 20);
+    const stageN = formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? entitlement.policy?.maxFreeStage ?? 3);
+    subDetailText = `هم‌اکنون در حالت پایه هستید: تا ${capN} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(subQuota.remaining)})، معرفی واژگان عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور واژگان تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
+  }
+
+  const subscriptionCard = entitlement
+    ? el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
+        geminiSectionHead(
+          'اشتراک و مهلت دسترسی',
+          'verified',
+          subStatusMeta.tone,
+          el('span', { className: `status-pill ${subStatusMeta.tone}` }, subStatusMeta.label)
+        ),
+        el('div', { className: 'stat-tile stack', style: { gap: '6px', textAlign: 'right' } },
+          el('strong', { style: { fontSize: '0.95rem' } }, planTitleWithDays),
+          el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: '1.65' } }, subDetailText),
+          el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
+            `تاریخ پایان: ${entitlement.isUnlimited ? 'بدون انقضا' : formatFaUtcDate(entitlement.expiresAt, entitlement.timeZone)} • منطقه زمانی: ${entitlement.timeZone || 'UTC'}`
+          )
+        ),
+        el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+          el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            disabled: Boolean(state.subscriptionRefreshing),
+            onClick: () => actions.refreshSubscriptionStatus(),
+          }, state.subscriptionRefreshing ? 'در حال بررسی...' : 'بررسی مجدد اشتراک'),
+          browserTz && browserTz !== entitlement.serverTimeZone
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-sm',
+                onClick: () => actions.syncAccountTimeZone(browserTz),
+              }, `ثبت منطقه زمانی (${browserTz})`)
+            : null
+        )
+      )
+    : null;
+
   // Card 2: Appearance & Theme Palette (ظاهر و پوسته برنامه)
   const themeCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
     geminiSectionHead(
@@ -1962,25 +2057,45 @@ export function renderSettingsView(ctx) {
   // Card 4: Review Scheduling Algorithm (الگوریتم زمان‌بندی مرور)
   const curAlgo = (s.reviewAlgorithm || 'FSRS').toUpperCase();
   const curRetPct = Math.round((Number(s.desiredRetention || 0.90)) * 100);
+  const canActivateFsrs = entitlement ? Boolean(entitlement.entitlements?.canActivateFsrs) : true;
+  const fsrsActivationLocked = !canActivateFsrs && curAlgo !== 'FSRS';
   const algoCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
     geminiSectionHead('الگوریتم زمان‌بندی مرور', 'cpu', 'tone-blue'),
     el('div', { className: 'seg-row-3' },
       ...[
         { id: 'YADIN', title: 'یادین', sub: 'لایتنر کلاسیک' },
         { id: 'SM2', title: 'SM-2', sub: 'سوپرممو' },
-        { id: 'FSRS', title: 'FSRS', sub: 'هوشمند مدرن' },
-      ].map((al) =>
-        el('button', {
+        { id: 'FSRS', title: 'FSRS', sub: fsrsActivationLocked ? 'نیازمند اشتراک' : 'هوشمند مدرن' },
+      ].map((al) => {
+        const locked = al.id === 'FSRS' && fsrsActivationLocked;
+        return el('button', {
           type: 'button',
           className: `seg-btn ${curAlgo === al.id ? 'active-purple' : ''}`,
-          style: { minHeight: '58px' },
-          onClick: () => actions.updateSettingPatch({ reviewAlgorithm: al.id }, { silent: true }),
+          style: { minHeight: '58px', opacity: locked ? 0.65 : 1 },
+          onClick: () => {
+            if (locked) {
+              actions.showToast?.('فعال‌سازی جدید FSRS نیازمند اشتراک فعال است.', 'info');
+              return;
+            }
+            if (curAlgo === 'FSRS' && al.id !== 'FSRS' && !canActivateFsrs) {
+              const confirmed = window.confirm(
+                'الگوریتم FSRS هم‌اکنون برای شما فعال است و در حالت پایه نیز ادامه می‌یابد. اگر آن را به الگوریتم دیگری تغییر دهید، فعال‌سازی دوبارهٔ FSRS تا زمان تمدید اشتراک امکان‌پذیر نخواهد بود. آیا مطمئن هستید؟'
+              );
+              if (!confirmed) return;
+            }
+            actions.updateSettingPatch({ reviewAlgorithm: al.id }, { silent: true });
+          },
         },
           el('span', {}, al.title),
           el('span', { className: 'seg-btn-sub' }, al.sub)
-        )
-      )
+        );
+      })
     ),
+    !canActivateFsrs && curAlgo === 'FSRS'
+      ? el('div', { className: 'alert-warning', style: { fontSize: '0.8rem' } },
+          'FSRS پیشین شما در حالت پایه نیز بدون تغییر ادامه پیدا می‌کند؛ در صورت خروج از FSRS، بازگشت به آن نیازمند اشتراک فعال خواهد بود.'
+        )
+      : null,
     curAlgo === 'FSRS'
       ? el('div', { className: 'stack', style: { gap: '6px' } },
           el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } },
@@ -2460,6 +2575,7 @@ export function renderSettingsView(ctx) {
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
     accountSyncCard,
+    subscriptionCard,
     themeCard,
     thresholdCard,
     algoCard,

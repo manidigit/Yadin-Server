@@ -32,6 +32,12 @@ data class DayScheduledRaw(
     val count: Int
 )
 
+data class CandidateMetaRaw(
+    val conceptId: String,
+    val scope: String,
+    val current: VocabularyDifficulty
+)
+
 @Dao
 interface LearningDao {
 
@@ -241,7 +247,7 @@ interface LearningDao {
             (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
             (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
             (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 4 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 4 AND (:allowGlobalFreshFallback = 1 OR c.scope = 'personal') AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
             (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
         )
         ORDER BY RANDOM()
@@ -265,7 +271,8 @@ interface LearningDao {
         grammarRoles: List<String> = listOf(""),
         onlyNegatives: Int = 0,
         pilotBucket: Int = 0,
-        pilotIds: List<String> = listOf("")
+        pilotIds: List<String> = listOf(""),
+        allowGlobalFreshFallback: Int = 1
     ): List<String>
 
     @Query("""
@@ -308,7 +315,7 @@ interface LearningDao {
             (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
             (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
             (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 4 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
+            (:pilotBucket = 4 AND (:allowGlobalFreshFallback = 1 OR c.scope = 'personal') AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
             (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
         )
         ORDER BY RANDOM()
@@ -334,7 +341,8 @@ interface LearningDao {
         grammarRoles: List<String> = listOf(""),
         onlyNegatives: Int = 0,
         pilotBucket: Int = 0,
-        pilotIds: List<String> = listOf("")
+        pilotIds: List<String> = listOf(""),
+        allowGlobalFreshFallback: Int = 1
     ): List<String>
 
     @Query("""
@@ -437,6 +445,52 @@ interface LearningDao {
         pilotEnabled: Int = 0,
         pilotIds: List<String> = listOf("")
     ): List<DifficultyCount>
+
+    @Query("""
+        SELECT DISTINCT ls.conceptId AS conceptId, c.scope AS scope, COALESCE(ds.current, 'EASY') AS current
+        FROM learning_states ls
+        INNER JOIN concepts c ON ls.conceptId = c.id
+        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
+        WHERE c.active = 1
+        AND ls.direction = :direction
+        AND (
+            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
+                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
+                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
+                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
+                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+                ) AND (
+                    :practiceFilter = 'ALL' OR
+                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
+                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
+                ))
+            )
+        )
+        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
+        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
+        AND (:onlyNegatives = 0 OR c.isNegative = 1)
+        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
+        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
+    """)
+    suspend fun getFilteredCandidateMetas(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
+    ): List<CandidateMetaRaw>
 
     @Query("""
         SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count

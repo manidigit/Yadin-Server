@@ -557,7 +557,7 @@ class RemoteSeedUpdateRepository(
                             if (change.operation.equals("delete", ignoreCase = true)) {
                                 conceptDao.softDeleteConcept(change.conceptId)
                             } else if (change.concept != null) {
-                                syncMgr.upsertServerConceptInTransaction(change.concept)
+                                syncMgr.upsertServerConceptInTransaction(change.concept, scope = "global")
                             }
                         }
                     }

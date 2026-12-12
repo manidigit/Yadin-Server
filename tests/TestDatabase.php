@@ -37,6 +37,14 @@ CREATE TABLE users (
     display_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'member',
     status TEXT NOT NULL DEFAULT 'active',
+    subscription_plan TEXT NOT NULL DEFAULT 'free',
+    subscription_started_at TEXT NULL,
+    subscription_expires_at TEXT NULL,
+    subscription_paused_at TEXT NULL,
+    subscription_paused_remaining_seconds INTEGER NULL,
+    subscription_note TEXT NULL,
+    subscription_version INTEGER NOT NULL DEFAULT 1,
+    time_zone TEXT NULL,
     last_login_at TEXT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -314,6 +322,8 @@ CREATE TABLE user_review_history (
     direction TEXT NOT NULL,
     reviewed_at INTEGER NOT NULL,
     reviewed_day TEXT NOT NULL,
+    quota_day TEXT NULL,
+    entitlement_tier TEXT NULL,
     is_correct INTEGER NOT NULL,
     review_type TEXT NOT NULL,
     mode TEXT NOT NULL,
@@ -426,6 +436,40 @@ CREATE TABLE user_focus_concepts (
     UNIQUE (user_id, public_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE subscription_policies (
+    id INTEGER PRIMARY KEY,
+    policy_version INTEGER NOT NULL DEFAULT 1,
+    enforcement_enabled INTEGER NOT NULL DEFAULT 1,
+    daily_free_cap INTEGER NOT NULL DEFAULT 20,
+    previous_daily_free_cap INTEGER NULL,
+    daily_cap_effective_from_day TEXT NULL,
+    max_free_stage INTEGER NOT NULL DEFAULT 3,
+    trial_days INTEGER NOT NULL DEFAULT 7,
+    expiring_soon_hours INTEGER NOT NULL DEFAULT 72,
+    offline_lease_days INTEGER NOT NULL DEFAULT 7,
+    updated_by INTEGER NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+INSERT OR IGNORE INTO subscription_policies (
+    id, policy_version, enforcement_enabled, daily_free_cap, previous_daily_free_cap,
+    daily_cap_effective_from_day, max_free_stage, trial_days, expiring_soon_hours, offline_lease_days
+) VALUES (
+    1, 1, 1, 20, NULL, NULL, 3, 7, 72, 7
+);
+
+CREATE TABLE subscription_admin_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_user_id INTEGER NOT NULL,
+    request_id TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (target_user_id, request_id),
+    FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 SQL;
 

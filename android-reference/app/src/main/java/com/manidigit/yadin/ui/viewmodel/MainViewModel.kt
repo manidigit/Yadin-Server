@@ -154,8 +154,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         authStore = cloudAuthStore
     )
 
+    val subscriptionCoordinator = com.manidigit.yadin.domain.subscription.SubscriptionCoordinator(
+        context = application,
+        scope = viewModelScope,
+        cloudAuthStore = cloudAuthStore,
+        cloudApiClient = cloudApiClient,
+        reviewSessionDao = db.reviewSessionDao()
+    )
+
     // --- زیر-ویومدل‌های تفکیک‌شده طبق اصول SOLID (ISS-27) ---
-    val reviewVm = ReviewViewModel(reviewRepo, viewModelScope, application)
+    val reviewVm = ReviewViewModel(
+        reviewRepo = reviewRepo,
+        externalScope = viewModelScope,
+        application = application,
+        subscriptionProvider = { subscriptionCoordinator.currentEvaluation() }
+    )
     val libraryVm = LibraryViewModel(vocabularyRepo, viewModelScope, application)
     val statisticsVm = StatisticsViewModel(vocabularyRepo, reviewRepo, viewModelScope)
     val settingsVm = SettingsViewModel(
@@ -168,7 +181,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         remoteAppUpdateRepo = remoteAppUpdateRepo,
         cloudAuthStore = cloudAuthStore,
         cloudApiClient = cloudApiClient,
-        cloudSyncManager = cloudSyncManager
+        cloudSyncManager = cloudSyncManager,
+        subscriptionCoordinator = subscriptionCoordinator
     )
 
     // ==========================================
@@ -210,6 +224,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val defaultReviewMode: StateFlow<ReviewMode> get() = settingsVm.defaultReviewMode
     val reviewAlgorithm: StateFlow<SpacedRepetitionAlgorithm> get() = settingsVm.reviewAlgorithm
     val fsrsDesiredRetention: StateFlow<Double> get() = settingsVm.fsrsDesiredRetention
+    val subscriptionUiState: StateFlow<com.manidigit.yadin.domain.subscription.SubscriptionUiState> get() = settingsVm.subscriptionUiState
+    val pendingLeaveFsrsAlgorithm: StateFlow<SpacedRepetitionAlgorithm?> get() = settingsVm.pendingLeaveFsrsAlgorithm
 
     // ==========================================
     // تفویض وضعیت آمار و پیشرفت (StatisticsViewModel)
@@ -260,6 +276,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // تفویض وضعیت مرور و نشست‌ها (ReviewViewModel)
     // ==========================================
     val setupCandidateCount: StateFlow<Int> get() = reviewVm.setupCandidateCount
+    val setupPreEntitlementCount: StateFlow<Int> get() = reviewVm.setupPreEntitlementCount
+    val sessionStopReason: StateFlow<com.manidigit.yadin.domain.subscription.ReviewStopReason?> get() = reviewVm.sessionStopReason
     val setupDifficultyCounts: StateFlow<Map<VocabularyDifficulty, Int>> get() = reviewVm.setupDifficultyCounts
     val activeSession: StateFlow<ReviewSession?> get() = reviewVm.activeSession
     val activeAlgorithm: StateFlow<SpacedRepetitionAlgorithm> get() = reviewVm.activeAlgorithm
@@ -396,6 +414,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDefaultQuizLevel(level: QuizLevel) = settingsVm.setDefaultQuizLevel(level)
     fun setDefaultReviewMode(mode: ReviewMode) = settingsVm.setDefaultReviewMode(mode)
     fun setReviewAlgorithm(algorithm: SpacedRepetitionAlgorithm) = settingsVm.setReviewAlgorithm(algorithm)
+    fun requestReviewAlgorithmChange(target: SpacedRepetitionAlgorithm) = settingsVm.requestReviewAlgorithmChange(target)
+    fun confirmLeaveFsrs() = settingsVm.confirmLeaveFsrs()
+    fun dismissLeaveFsrs() = settingsVm.dismissLeaveFsrs()
+    fun refreshSubscription() = settingsVm.refreshSubscription()
     fun setFsrsDesiredRetention(retention: Double) = settingsVm.setFsrsDesiredRetention(retention)
     fun purgeInactiveWords(onComplete: (Int) -> Unit = {}) {
         viewModelScope.launch {
@@ -422,10 +444,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             direction = appLanguageDirection.value,
             fsrsDesiredRetention = fsrsDesiredRetention.value
         )
-        reviewVm.startFilteredSession(unifiedFilters) { mode ->
-            val targetScreen = if (mode == ReviewMode.FLASHCARD) Screen.Flashcard else Screen.Quiz
-            navigateTo(targetScreen)
-        }
+        reviewVm.startFilteredSession(
+            filters = unifiedFilters,
+            onSessionStarted = { mode ->
+                val targetScreen = if (mode == ReviewMode.FLASHCARD) Screen.Flashcard else Screen.Quiz
+                navigateTo(targetScreen)
+            },
+            onSessionStopped = {
+                navigateTo(Screen.SessionSummary)
+            }
+        )
     }
 
     fun startSession(
@@ -663,7 +691,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         difficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty = com.manidigit.yadin.domain.model.VocabularyDifficulty.EASY,
         onComplete: () -> Unit = {}
     ) {
-        libraryVm.executeImport(policy, categoryId, appLanguageDirection.value, difficulty, onComplete)
+        libraryVm.executeImport(
+            policy = policy,
+            categoryId = categoryId,
+            direction = appLanguageDirection.value,
+            difficulty = difficulty,
+            canBatchImport = subscriptionUiState.value.canBatchImport,
+            onComplete = onComplete
+        )
     }
 
     // ==========================================
@@ -723,6 +758,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsVm.loginToCloud(identifier, password) {
             statisticsVm.refreshStatistics()
             loadRecentWords()
+            subscriptionCoordinator.refreshAndSyncOnResume()
         }
     }
 
@@ -731,6 +767,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statisticsVm.refreshStatistics()
             loadRecentWords()
             libraryVm.refreshSelectedWordDetailIfOpen()
+            subscriptionCoordinator.refreshAndSyncOnResume()
         }
     }
 
@@ -755,5 +792,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startOrInstallAppUpdate(onLaunchIntent: (Intent) -> Unit) = settingsVm.startOrInstallAppUpdate(onLaunchIntent)
     fun cancelAppDownload() = settingsVm.cancelAppDownload()
     fun openUnknownSourcesSettings(onLaunchIntent: (Intent) -> Unit) = settingsVm.openUnknownSourcesSettings(onLaunchIntent)
-    fun onAppResumed(onLaunchIntent: (Intent) -> Unit) = settingsVm.onAppResumed(onLaunchIntent)
+    fun onAppResumed(onLaunchIntent: (Intent) -> Unit) {
+        settingsVm.onAppResumed(onLaunchIntent)
+        subscriptionCoordinator.refreshAndSyncOnResume()
+    }
 }

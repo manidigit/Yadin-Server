@@ -659,8 +659,15 @@ class LibraryViewModel(
         categoryId: String? = null,
         direction: CardDirection = CardDirection.NORMAL,
         difficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty = com.manidigit.yadin.domain.model.VocabularyDifficulty.EASY,
+        canBatchImport: Boolean = true,
         onComplete: () -> Unit = {}
     ) {
+        if (!canBatchImport) {
+            _libraryErrorMessage.value = appContext?.getString(R.string.sub_batch_import_locked_msg)
+                ?: "ورود گروهی واژگان نیازمند اشتراک ویژه است."
+            onComplete()
+            return
+        }
         val result = _parseResult.value ?: return
         scope.launch {
             _isImporting.value = true

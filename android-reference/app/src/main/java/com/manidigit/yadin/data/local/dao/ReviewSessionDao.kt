@@ -311,4 +311,31 @@ interface ReviewSessionDao {
         )
     """)
     suspend fun getPerfectQuizSessionsCount(minQuestions: Int = 5): Int
+
+    @Query("""
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(reviewAttemptId, ''), id))
+        FROM review_history
+        WHERE entitlementTier = 'BASIC'
+          AND quotaDay = :quotaDay
+    """)
+    suspend fun countUniqueBasicReviewsForQuotaDay(quotaDay: String): Int
+
+    @Query("""
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(reviewAttemptId, ''), id))
+        FROM review_history
+        WHERE entitlementTier = 'BASIC'
+          AND quotaDay = :quotaDay
+    """)
+    fun countUniqueBasicReviewsForQuotaDayFlow(quotaDay: String): Flow<Int>
+
+    @Query("""
+        SELECT DISTINCT conceptId FROM review_history
+        UNION
+        SELECT DISTINCT conceptId FROM learning_states
+        WHERE lastReviewedDay IS NOT NULL
+           OR stage != 'DAILY'
+           OR sm2Repetitions > 0
+           OR fsrsReps > 0
+    """)
+    suspend fun getPracticedConceptIds(): List<String>
 }

@@ -46,6 +46,7 @@ import com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
+import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,6 +87,12 @@ data class ReviewFilters(
     val grammarRoles: Set<GrammarRole> = emptySet(),
     val onlyNegatives: Boolean = false,
     val relatedReview: Boolean = false
+)
+
+data class CandidateCountResult(
+    val entitledCount: Int,
+    val preEntitlementCount: Int,
+    val difficultyCounts: Map<VocabularyDifficulty, Int>
 )
 
 class ReviewRepository(
@@ -130,41 +137,19 @@ class ReviewRepository(
         return PriorityPilot.allStages
     }
 
-    suspend fun countCandidates(filters: ReviewFilters): Int {
+    suspend fun evaluateCandidateAvailability(
+        filters: ReviewFilters,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3
+    ): CandidateCountResult {
         val today = ClockAndDayMath.todayDayString()
         val expandedTypes = expandEntryTypes(filters.entryTypes)
         val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        return learningDao.countFilteredCandidates(
-            direction = filters.direction,
-            reviewType = filters.reviewType.name,
-            todayDayString = today,
-            hasDifficultyFilter = if (hasDiffFilter) 1 else 0,
-            difficulties = if (hasDiffFilter) filters.difficulties.map { it.name } else listOf(""),
-            hasCategoryFilter = if (hasCatFilter) 1 else 0,
-            categoryIds = if (hasCatFilter) filters.categoryIds.toList() else listOf(""),
-            hasEntryTypeFilter = if (hasTypeFilter) 1 else 0,
-            entryTypes = if (hasTypeFilter) expandedTypes else listOf(""),
-            practiceFilter = filters.practiceFilter.name,
-            onlyFocused = if (filters.onlyFocused || filters.freePracticeFocus) 1 else 0,
-            freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
-            hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
-            grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
-            onlyNegatives = if (filters.onlyNegatives) 1 else 0,
-            pilotEnabled = 0,
-            pilotIds = listOf("")
-        )
-    }
 
-    suspend fun countCandidatesByDifficulty(filters: ReviewFilters): Map<VocabularyDifficulty, Int> {
-        val today = ClockAndDayMath.todayDayString()
-        val expandedTypes = expandEntryTypes(filters.entryTypes)
-        val hasCatFilter = filters.categoryIds.isNotEmpty()
-        val hasTypeFilter = expandedTypes.isNotEmpty()
-        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        val list = learningDao.getFilteredDifficultyBreakdown(
+        val rawMetas = learningDao.getFilteredCandidateMetas(
             direction = filters.direction,
             reviewType = filters.reviewType.name,
             todayDayString = today,
@@ -177,18 +162,82 @@ class ReviewRepository(
             freePracticeFocus = if (filters.freePracticeFocus) 1 else 0,
             hasGrammarRoleFilter = if (hasRoleFilter) 1 else 0,
             grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
-            onlyNegatives = if (filters.onlyNegatives) 1 else 0,
-            pilotEnabled = 0,
-            pilotIds = listOf("")
-        )
-        val map = list.associate { it.current to it.count }.toMutableMap()
-        VocabularyDifficulty.entries.forEach { diff ->
-            if (!map.containsKey(diff)) map[diff] = 0
+            onlyNegatives = if (filters.onlyNegatives) 1 else 0
+        ).distinctBy { it.conceptId }
+
+        val practicedIds = if (isFullAccess) {
+            emptySet()
+        } else {
+            reviewSessionDao.getPracticedConceptIds().toHashSet()
         }
-        return map
+
+        val preCount = if (hasDiffFilter) {
+            rawMetas.count { it.current in filters.difficulties }
+        } else {
+            rawMetas.size
+        }
+
+        val entitledMetas = if (isFullAccess) {
+            rawMetas
+        } else {
+            rawMetas.filter { meta ->
+                SubscriptionEntitlement.isConceptEntitled(
+                    conceptId = meta.conceptId,
+                    scope = meta.scope,
+                    isFullAccess = false,
+                    maxNewPublicStage = maxNewPublicStage,
+                    practicedConceptIds = practicedIds
+                )
+            }
+        }
+
+        val entitledCount = if (hasDiffFilter) {
+            entitledMetas.count { it.current in filters.difficulties }
+        } else {
+            entitledMetas.size
+        }
+
+        val difficultyMap = VocabularyDifficulty.entries.associateWith { 0 }.toMutableMap()
+        for (meta in entitledMetas) {
+            difficultyMap[meta.current] = (difficultyMap[meta.current] ?: 0) + 1
+        }
+
+        return CandidateCountResult(
+            entitledCount = entitledCount,
+            preEntitlementCount = preCount,
+            difficultyCounts = difficultyMap
+        )
     }
 
-    suspend fun createFilteredSession(filters: ReviewFilters): ReviewSession = runInTransaction {
+    suspend fun countCandidates(
+        filters: ReviewFilters,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3
+    ): Int {
+        return evaluateCandidateAvailability(
+            filters = filters,
+            isFullAccess = isFullAccess,
+            maxNewPublicStage = maxNewPublicStage
+        ).entitledCount
+    }
+
+    suspend fun countCandidatesByDifficulty(
+        filters: ReviewFilters,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3
+    ): Map<VocabularyDifficulty, Int> {
+        return evaluateCandidateAvailability(
+            filters = filters,
+            isFullAccess = isFullAccess,
+            maxNewPublicStage = maxNewPublicStage
+        ).difficultyCounts
+    }
+
+    suspend fun createFilteredSession(
+        filters: ReviewFilters,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3
+    ): ReviewSession = runInTransaction {
         // ISS-42: Clean up any prior orphan active sessions before starting a new session
         abandonOrphanActiveSessions()
 
@@ -199,6 +248,13 @@ class ReviewRepository(
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
         val pilotStages = pilotStagesFor(filters)
+        val practicedIds = if (isFullAccess) {
+            emptySet()
+        } else {
+            reviewSessionDao.getPracticedConceptIds().toHashSet()
+        }
+        val allowGlobalFresh = if (isFullAccess) 1 else 0
+
         val selectedIds = if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
                 filters = filters,
@@ -207,10 +263,19 @@ class ReviewRepository(
                 hasCatFilter = hasCatFilter,
                 hasTypeFilter = hasTypeFilter,
                 expandedTypes = expandedTypes,
-                pilotStages = pilotStages
+                pilotStages = pilotStages,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
             )
         } else {
-            val normalSelected = selectPilotCandidates(filters.maxCards, pilotStages) { limit, bucket, ids ->
+            val normalSelected = selectPilotCandidates(
+                maxCards = filters.maxCards,
+                stages = pilotStages,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            ) { limit, bucket, ids ->
                 learningDao.getFilteredCandidateConceptIds(
                     direction = filters.direction,
                     reviewType = filters.reviewType.name,
@@ -229,10 +294,18 @@ class ReviewRepository(
                     grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
                     onlyNegatives = if (filters.onlyNegatives) 1 else 0,
                     pilotBucket = bucket,
-                    pilotIds = ids
+                    pilotIds = ids,
+                    allowGlobalFreshFallback = allowGlobalFresh
                 )
             }
-            promoteRelatedWithTolerance(normalSelected, filters.maxCards, filters) { candidateIds ->
+            promoteRelatedWithTolerance(
+                baseSelected = normalSelected,
+                maxCards = filters.maxCards,
+                filters = filters,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            ) { candidateIds ->
                 learningDao.getFilteredCandidateConceptIds(
                     direction = filters.direction,
                     reviewType = filters.reviewType.name,
@@ -251,7 +324,8 @@ class ReviewRepository(
                     grammarRoles = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf(""),
                     onlyNegatives = if (filters.onlyNegatives) 1 else 0,
                     pilotBucket = 5,
-                    pilotIds = candidateIds
+                    pilotIds = candidateIds,
+                    allowGlobalFreshFallback = allowGlobalFresh
                 )
             }
         }
@@ -349,7 +423,10 @@ class ReviewRepository(
         hasCatFilter: Boolean,
         hasTypeFilter: Boolean,
         expandedTypes: List<String>,
-        pilotStages: List<List<String>>
+        pilotStages: List<List<String>>,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3,
+        practicedIds: Set<String> = emptySet()
     ): List<String> {
         if (filters.maxCards <= 0) return emptyList()
 
@@ -360,6 +437,7 @@ class ReviewRepository(
         val entryTypesArg = if (hasTypeFilter) expandedTypes else listOf("")
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
         val grammarRolesArg = if (hasRoleFilter) filters.grammarRoles.map { it.name } else listOf("")
+        val allowGlobalFresh = if (isFullAccess) 1 else 0
 
         val tiers = listOf(
             REVERSE_PRIORITY_TIER_LEARNED,
@@ -372,7 +450,13 @@ class ReviewRepository(
             if (remaining <= 0) break
 
             val stages = if (tier == REVERSE_PRIORITY_TIER_NEW) pilotStages else emptyList()
-            val interleavedTierIds = selectPilotCandidates(remaining, stages) { limit, bucket, ids ->
+            val interleavedTierIds = selectPilotCandidates(
+                maxCards = remaining,
+                stages = stages,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            ) { limit, bucket, ids ->
                 learningDao.getFilteredCandidateConceptIdsByOppositeTier(
                     direction = CardDirection.REVERSE,
                     oppositeDirection = CardDirection.NORMAL,
@@ -393,10 +477,18 @@ class ReviewRepository(
                     grammarRoles = grammarRolesArg,
                     onlyNegatives = if (filters.onlyNegatives) 1 else 0,
                     pilotBucket = bucket,
-                    pilotIds = ids
+                    pilotIds = ids,
+                    allowGlobalFreshFallback = allowGlobalFresh
                 )
             }
-            val promotedTierIds = promoteRelatedWithTolerance(interleavedTierIds, remaining, filters) { candidateIds ->
+            val promotedTierIds = promoteRelatedWithTolerance(
+                baseSelected = interleavedTierIds,
+                maxCards = remaining,
+                filters = filters,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            ) { candidateIds ->
                 learningDao.getFilteredCandidateConceptIdsByOppositeTier(
                     direction = CardDirection.REVERSE,
                     oppositeDirection = CardDirection.NORMAL,
@@ -417,7 +509,8 @@ class ReviewRepository(
                     grammarRoles = grammarRolesArg,
                     onlyNegatives = if (filters.onlyNegatives) 1 else 0,
                     pilotBucket = 5,
-                    pilotIds = candidateIds
+                    pilotIds = candidateIds,
+                    allowGlobalFreshFallback = allowGlobalFresh
                 )
             }
             for (cid in orderFlashcards(promotedTierIds, filters, today)) {
@@ -430,15 +523,48 @@ class ReviewRepository(
         return selectedIds
     }
 
+    private suspend fun filterIdsByEntitlement(
+        conceptIds: List<String>,
+        isFullAccess: Boolean,
+        maxNewPublicStage: Int,
+        practicedIds: Set<String>
+    ): List<String> {
+        if (isFullAccess || conceptIds.isEmpty()) return conceptIds
+        val scopeMap = HashMap<String, String>(conceptIds.size)
+        conceptIds.chunked(300).forEach { chunk ->
+            conceptDao.getConceptScopes(chunk).forEach { raw ->
+                scopeMap[raw.id] = raw.scope
+            }
+        }
+        return conceptIds.filter { cid ->
+            SubscriptionEntitlement.isConceptEntitled(
+                conceptId = cid,
+                scope = scopeMap[cid] ?: "global",
+                isFullAccess = false,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedConceptIds = practicedIds
+            )
+        }
+    }
+
     private suspend fun selectPilotCandidates(
         maxCards: Int,
         stages: List<List<String>>,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3,
+        practicedIds: Set<String> = emptySet(),
         fetch: suspend (limit: Int, bucket: Int, ids: List<String>) -> List<String>
     ): List<String> {
         if (maxCards <= 0) return emptyList()
-        val candidateLimit = (maxCards * 4).coerceIn(maxCards, 400)
+        val candidateLimit = if (isFullAccess) {
+            (maxCards * 4).coerceIn(maxCards, 400)
+        } else {
+            (maxCards * 8).coerceIn(maxCards, 2000)
+        }
         if (stages.isEmpty()) {
-            return selectAndInterleaveByCategory(fetch(candidateLimit, 0, listOf("")), maxCards)
+            val raw = fetch(candidateLimit, 0, listOf(""))
+            val entitled = filterIdsByEntitlement(raw, isFullAccess, maxNewPublicStage, practicedIds)
+            return selectAndInterleaveByCategory(entitled, maxCards)
         }
 
         val selected = mutableListOf<String>()
@@ -474,8 +600,13 @@ class ReviewRepository(
             appendFiltered(fetchStageChunked(1, stageIds, remaining), remaining)
         }
 
-        // 2. Fresh cards within staged curriculum (Stage 1 -> 2 -> ... -> 20)
-        for (stageIds in stages) {
+        // 2. Fresh cards within staged curriculum (Stage 1..maxNewPublicStage in Basic mode, 1..20 in Full mode)
+        val unlockedFreshStages = if (isFullAccess) {
+            stages
+        } else {
+            stages.take(maxNewPublicStage.coerceIn(1, stages.size))
+        }
+        for (stageIds in unlockedFreshStages) {
             val remaining = maxCards - selected.size
             if (remaining <= 0) break
             appendFiltered(fetchStageChunked(2, stageIds, remaining), remaining)
@@ -488,10 +619,11 @@ class ReviewRepository(
             appendFiltered(fallbackDue, remaining)
         }
 
-        // 4. Waterfall fallback: fresh cards outside staged catalog
+        // 4. Waterfall fallback: fresh cards outside staged catalog (personal words allowed in Basic mode; global excluded)
         if (selected.size < maxCards) {
             val remaining = maxCards - selected.size
-            val fallbackFresh = fetch(400, 4, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
+            val rawFresh = fetch(400, 4, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
+            val fallbackFresh = filterIdsByEntitlement(rawFresh, isFullAccess, maxNewPublicStage, practicedIds)
             appendFiltered(fallbackFresh, remaining)
         }
 
@@ -502,6 +634,9 @@ class ReviewRepository(
         baseSelected: List<String>,
         maxCards: Int,
         filters: ReviewFilters,
+        isFullAccess: Boolean = true,
+        maxNewPublicStage: Int = 3,
+        practicedIds: Set<String> = emptySet(),
         fetchEligibleInIds: suspend (List<String>) -> List<String>
     ): List<String> {
         if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || baseSelected.isEmpty() || maxCards <= 0) {
@@ -559,9 +694,15 @@ class ReviewRepository(
                 }
             }
         }
-        if (candidateIds.isEmpty()) return baseSelected
+        val entitledCandidateIds = filterIdsByEntitlement(
+            conceptIds = candidateIds.toList(),
+            isFullAccess = isFullAccess,
+            maxNewPublicStage = maxNewPublicStage,
+            practicedIds = practicedIds
+        )
+        if (entitledCandidateIds.isEmpty()) return baseSelected
 
-        val eligibleSet = candidateIds.chunked(250)
+        val eligibleSet = entitledCandidateIds.chunked(250)
             .flatMap { fetchEligibleInIds(it) }
             .toHashSet()
         if (eligibleSet.isEmpty()) return baseSelected
@@ -1509,7 +1650,9 @@ class ReviewRepository(
         reviewAttemptId: String = UUID.randomUUID().toString(),
         sm2Quality: Sm2Quality? = null,
         algorithm: SpacedRepetitionAlgorithm = SpacedRepetitionAlgorithm.YADIN,
-        fsrsDesiredRetention: Double = FsrsAlgorithm.DEFAULT_DESIRED_RETENTION
+        fsrsDesiredRetention: Double = FsrsAlgorithm.DEFAULT_DESIRED_RETENTION,
+        quotaDay: String? = null,
+        entitlementTier: String? = null
     ): SubmitResult {
         val sessionCheck = reviewSessionDao.getSessionById(sessionId)
         val persistedThreshold = settingsDao?.getSetting("difficultyThreshold")?.toIntOrNull()
@@ -1712,7 +1855,9 @@ class ReviewRepository(
                 quizLevel = session?.quizLevel,
                 optionsJson = optionsJson,
                 selectedIndex = selectedIndex,
-                correctIndex = correctIndex
+                correctIndex = correctIndex,
+                quotaDay = quotaDay,
+                entitlementTier = entitlementTier
             )
             reviewSessionDao.insertHistoryItem(historyItem)
             syncOutboxRecorder?.recordReviewHistory(historyItem)

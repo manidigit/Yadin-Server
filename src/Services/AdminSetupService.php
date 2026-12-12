@@ -110,6 +110,27 @@ final class AdminSetupService
         ];
     }
 
+    /**
+     * Controlled admin-triggered forward-only migration execution (never invoked during login/review hot paths).
+     *
+     * @return array{ready: bool, appliedNow: list<string>, pending: list<string>}
+     */
+    public function applyPendingMigrations(): array
+    {
+        if (!is_dir($this->migrationsDir)) {
+            return ['ready' => false, 'appliedNow' => [], 'pending' => []];
+        }
+        $this->reconcileLegacyMigrationsBeforeRun();
+        $runner = new MigrationRunner($this->pdo, $this->migrationsDir);
+        $appliedNow = $runner->migratePending();
+        $status = $runner->status();
+        return [
+            'ready' => $status['ready'],
+            'appliedNow' => $appliedNow,
+            'pending' => $status['pending'],
+        ];
+    }
+
     private function hasAnyAdmin(): bool
     {
         if (!$this->tableExists('users')) {

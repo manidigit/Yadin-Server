@@ -84,7 +84,8 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     $m003 = file_get_contents($migDir . '/003_personal_learning_and_sync.sql');
     $m004 = file_get_contents($migDir . '/004_admin_vocabulary_drafts.sql');
     $m005 = file_get_contents($migDir . '/005_concept_relations_and_focus_pool.sql');
-    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005), 'All 5 migration files must exist');
+    $m006 = file_get_contents($migDir . '/006_user_subscriptions.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005) && is_string($m006), 'All 6 migration files must exist');
 
     // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
     assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
@@ -94,13 +95,17 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     assertTrue(str_contains($m004, 'CREATE TABLE IF NOT EXISTS admin_vocabulary_drafts'), '004 must create admin_vocabulary_drafts');
     assertTrue(str_contains($m005, 'CREATE TABLE IF NOT EXISTS concept_relations'), '005 must create concept_relations');
     assertTrue(str_contains($m005, 'CREATE TABLE IF NOT EXISTS user_focus_concepts'), '005 must create user_focus_concepts');
+    assertTrue(str_contains($m006, 'CREATE TABLE IF NOT EXISTS subscription_policies'), '006 must create subscription_policies');
+    assertTrue(str_contains($m006, 'CREATE TABLE IF NOT EXISTS subscription_admin_requests'), '006 must create subscription_admin_requests');
+    assertTrue(str_contains($m006, "subscription_plan VARCHAR(24) NOT NULL DEFAULT 'free'"), '006 must keep safe free DB default');
 
-    // Verify SQL splitter parses all 5 files cleanly
+    // Verify SQL splitter parses all 6 files cleanly
     assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m002)) >= 18, '002 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m003)) === 8, '003 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m004)) === 1, '004 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m005)) === 4, '005 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m006)) === 8, '006 statement count');
 
     // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
     $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
@@ -2046,6 +2051,348 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
         @unlink($tmpRoot . '/Yadin.apk');
         @rmdir($tmpRoot);
     }
+});
+
+test('Subscriptions: evaluator boundaries, admin idempotency/concurrency, pause/resume, central policy, open sync, and batch gating', function (): void {
+    $db = TestDatabase::createPdo();
+    $bootstrapToken = str_repeat('c1d2e3f4', 8);
+    putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+    $_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
+    $router = App::createRouter(static fn(): PDO => $db, ['https://yadin.manico.es']);
+
+    // 1. Bootstrap admin -> UNLIMITED
+    $boot = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'subadmin',
+        'email' => 'subadmin@yadin.test',
+        'displayName' => 'Sub Admin',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(201, $boot->status(), 'Bootstrap admin succeeds');
+    assertEquals('UNLIMITED', $boot->jsonBody()['user']['subscription']['status'] ?? null, 'Admin bootstrapped as UNLIMITED');
+
+    $adminLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'subadmin',
+        'password' => 'StrongAdminPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'platform' => 'web',
+    ])->jsonBody();
+    $adminHeaders = ['Authorization' => 'Bearer ' . $adminLogin['accessToken']];
+
+    // 2. Create member without explicit plan -> defaults to 7-day trial
+    $cTrial = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'trialuser',
+        'email' => 'trial@yadin.test',
+        'displayName' => 'Trial User',
+        'password' => 'TrialPass123!',
+        'subscriptionNote' => 'یادداشت محرمانه مدیر',
+        'timeZone' => 'Asia/Tehran',
+    ], $adminHeaders);
+    assertEquals(201, $cTrial->status(), 'Create default trial member -> 201');
+    $trialUser = $cTrial->jsonBody()['user'];
+    $trialId = $trialUser['id'];
+    assertEquals('trial', $trialUser['subscription']['plan'] ?? null, 'Default plan is trial');
+    assertEquals('ACTIVE', $trialUser['subscription']['status'] ?? null, 'Fresh 7d trial is ACTIVE');
+    assertEquals(7, $trialUser['subscription']['daysRemaining'] ?? null, '7 days remaining');
+    assertEquals('یادداشت محرمانه مدیر', $trialUser['subscriptionNote'] ?? null, 'Admin endpoint sees subscriptionNote');
+
+    // 3. Login / Refresh / Me unified contract without leaking admin notes
+    $uLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'trialuser',
+        'password' => 'TrialPass123!',
+        'deviceUuid' => Uuid::v4(),
+        'platform' => 'android',
+    ]);
+    assertEquals(200, $uLogin->status(), 'Trial user login -> 200');
+    $uLoginBody = $uLogin->jsonBody();
+    assertTrue(!array_key_exists('subscriptionNote', $uLoginBody['user']), 'Login must not leak subscriptionNote');
+    assertEquals('trial', $uLoginBody['user']['subscription']['plan'] ?? null, 'Login includes subscription');
+
+    $uMe = dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $uLoginBody['accessToken']]);
+    assertEquals(200, $uMe->status(), '/auth/me -> 200');
+    assertTrue(!array_key_exists('subscriptionNote', $uMe->jsonBody()['user']), '/auth/me must not leak subscriptionNote');
+    assertEquals('Asia/Tehran', $uMe->jsonBody()['user']['subscription']['timeZone'] ?? null, '/auth/me includes timeZone');
+
+    $uRefresh = dispatch($router, 'POST', '/api/v1/auth/refresh', ['refreshToken' => $uLoginBody['refreshToken']]);
+    assertEquals(200, $uRefresh->status(), '/auth/refresh -> 200');
+    assertEquals('trial', $uRefresh->jsonBody()['user']['subscription']['plan'] ?? null, '/auth/refresh includes subscription');
+    $userHeaders = ['Authorization' => 'Bearer ' . $uRefresh->jsonBody()['accessToken']];
+
+    // 4. Exact second boundaries in SubscriptionEvaluator
+    $eval = new \Yadin\Services\SubscriptionEvaluator($db);
+    $baseNow = 1800000000;
+    $res72h = $eval->evaluateUserRow([
+        'public_id' => $trialId,
+        'role' => 'member',
+        'status' => 'active',
+        'subscription_plan' => '1m',
+        'subscription_started_at' => gmdate('Y-m-d H:i:s', $baseNow - 27 * 86400),
+        'subscription_expires_at' => gmdate('Y-m-d H:i:s', $baseNow + 72 * 3600),
+    ], $baseNow);
+    assertEquals('EXPIRING_SOON', $res72h['status'], 'Exactly 72h remaining -> EXPIRING_SOON');
+    assertEquals(true, $res72h['isActive'], 'EXPIRING_SOON is still active');
+    assertEquals(3, $res72h['daysRemaining'], '72h -> 3 daysRemaining');
+
+    $res72hPlus1 = $eval->evaluateUserRow([
+        'public_id' => $trialId,
+        'role' => 'member',
+        'status' => 'active',
+        'subscription_plan' => '1m',
+        'subscription_started_at' => gmdate('Y-m-d H:i:s', $baseNow - 27 * 86400),
+        'subscription_expires_at' => gmdate('Y-m-d H:i:s', $baseNow + 72 * 3600 + 1),
+    ], $baseNow);
+    assertEquals('ACTIVE', $res72hPlus1['status'], '72h+1s remaining -> ACTIVE');
+    assertEquals(4, $res72hPlus1['daysRemaining'], 'daysRemaining rounds up with ceil');
+
+    $resZero = $eval->evaluateUserRow([
+        'public_id' => $trialId,
+        'role' => 'member',
+        'status' => 'active',
+        'subscription_plan' => '1m',
+        'subscription_started_at' => gmdate('Y-m-d H:i:s', $baseNow - 30 * 86400),
+        'subscription_expires_at' => gmdate('Y-m-d H:i:s', $baseNow),
+    ], $baseNow);
+    assertEquals('EXPIRED', $resZero['status'], 'Exactly 0 remaining seconds -> EXPIRED');
+    assertEquals(false, $resZero['isActive'], 'EXPIRED is not active');
+    assertEquals(20, $resZero['entitlements']['maxDailyReviews'], 'EXPIRED gets Basic cap 20');
+    assertEquals(3, $resZero['entitlements']['maxNewPublicStage'], 'EXPIRED gets stage cap 3');
+    assertEquals(true, $resZero['entitlements']['canContinueFsrs'], 'EXPIRED keeps canContinueFsrs=true');
+    assertEquals(false, $resZero['entitlements']['canActivateFsrs'], 'EXPIRED sets canActivateFsrs=false');
+    assertEquals(true, $resZero['entitlements']['canSync'], 'EXPIRED keeps canSync=true');
+    assertEquals(false, $resZero['entitlements']['canBatchImport'], 'EXPIRED disables canBatchImport');
+
+    $resInvalid = $eval->evaluateUserRow([
+        'public_id' => $trialId,
+        'role' => 'member',
+        'status' => 'active',
+        'subscription_plan' => '3m',
+        'subscription_expires_at' => null,
+    ], $baseNow);
+    assertEquals('INVALID', $resInvalid['status'], 'Timed plan without expires_at -> INVALID');
+    assertEquals(false, $resInvalid['isActive'], 'INVALID is not active');
+
+    // 5. General PATCH /admin/users/{id} cannot bypass subscription endpoint
+    $bypass = dispatch($router, 'PATCH', '/api/v1/admin/users/' . $trialId, [
+        'subscriptionPlan' => 'unlimited',
+    ], $adminHeaders);
+    assertEquals(422, $bypass->status(), 'General edit rejects subscriptionPlan');
+    assertEquals('USE_SUBSCRIPTION_ENDPOINT', $bypass->jsonBody()['error']['code'] ?? null, 'Bypass code is USE_SUBSCRIPTION_ENDPOINT');
+
+    // 6. Idempotent extend_days, conflict checks, pause/resume
+    $reqKey1 = Uuid::v4();
+    $ext1 = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'extend_days',
+        'days' => 10,
+        'expectedVersion' => 1,
+        'idempotencyKey' => $reqKey1,
+        'reason' => 'تمدید ده روزه بابت خرید',
+    ], $adminHeaders);
+    assertEquals(200, $ext1->status(), 'extend_days succeeds');
+    assertEquals(2, $ext1->jsonBody()['user']['subscriptionVersion'] ?? null, 'Version bumped to 2');
+    $ext1Expires = $ext1->jsonBody()['user']['subscription']['expiresAt'];
+
+    // Replay same idempotencyKey + identical payload -> same response, no second extension
+    $ext1Replay = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'extend_days',
+        'days' => 10,
+        'expectedVersion' => 1,
+        'idempotencyKey' => $reqKey1,
+        'reason' => 'تمدید ده روزه بابت خرید',
+    ], $adminHeaders);
+    assertEquals(200, $ext1Replay->status(), 'Idempotent replay returns 200');
+    assertEquals(2, $ext1Replay->jsonBody()['user']['subscriptionVersion'] ?? null, 'Version unchanged on replay');
+    assertEquals($ext1Expires, $ext1Replay->jsonBody()['user']['subscription']['expiresAt'] ?? null, 'ExpiresAt unchanged on replay');
+
+    // Reuse same idempotencyKey with different days -> 409 IDEMPOTENCY_CONFLICT
+    $extConflict = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'extend_days',
+        'days' => 99,
+        'expectedVersion' => 1,
+        'idempotencyKey' => $reqKey1,
+        'reason' => 'تمدید متفاوت',
+    ], $adminHeaders);
+    assertEquals(409, $extConflict->status(), 'Idempotency conflict -> 409');
+
+    // Stale expectedVersion -> 409 VERSION_CONFLICT
+    $staleVer = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'pause',
+        'expectedVersion' => 1,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'تعلیق آزمایشی',
+    ], $adminHeaders);
+    assertEquals(409, $staleVer->status(), 'Stale expectedVersion -> 409');
+
+    // Pause -> gift while paused -> resume
+    $paused = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'pause',
+        'expectedVersion' => 2,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'سفر کاربر',
+    ], $adminHeaders);
+    assertEquals(200, $paused->status(), 'Pause succeeds');
+    assertEquals('PAUSED', $paused->jsonBody()['user']['subscription']['status'] ?? null, 'Status is PAUSED');
+    $remBeforeGift = (int) $paused->jsonBody()['user']['subscription']['pausedRemainingSeconds'];
+    assertTrue($remBeforeGift > 16 * 86400, 'Remaining seconds saved (>16d)');
+
+    $gifted = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'gift_days',
+        'days' => 5,
+        'expectedVersion' => 3,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'هدیه ۵ روزه حین تعلیق',
+    ], $adminHeaders);
+    assertEquals(200, $gifted->status(), 'Gift while paused succeeds');
+    assertEquals($remBeforeGift + 5 * 86400, (int) $gifted->jsonBody()['user']['subscription']['pausedRemainingSeconds'], 'Gift stacked on paused remaining seconds');
+
+    $resumed = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'resume',
+        'expectedVersion' => 4,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'ادامه اشتراک',
+    ], $adminHeaders);
+    assertEquals(200, $resumed->status(), 'Resume succeeds');
+    assertEquals('ACTIVE', $resumed->jsonBody()['user']['subscription']['status'] ?? null, 'Resumed status is ACTIVE');
+
+    // Paid active user CAN batch import personal vocabulary
+    $batchOk = dispatch($router, 'POST', '/api/v1/me/vocabulary/import', [
+        'items' => [[
+            'entryType' => 'WORD',
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'suscripción', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'text' => 'اشتراک', 'translationIndex' => 0],
+            ],
+        ]],
+    ], $userHeaders);
+    assertEquals(201, $batchOk->status(), 'Active user can use batch import');
+
+    // Expire_now without confirmDowngrade -> 409; with confirmDowngrade -> 200 EXPIRED
+    $expNoConf = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'expire_now',
+        'expectedVersion' => 5,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'تست انقضا',
+    ], $adminHeaders);
+    assertEquals(409, $expNoConf->status(), 'expire_now requires confirmDowngrade');
+
+    $expConf = dispatch($router, 'POST', '/api/v1/admin/users/' . $trialId . '/subscription', [
+        'action' => 'expire_now',
+        'expectedVersion' => 5,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'تست انقضا با تایید',
+        'confirmDowngrade' => true,
+    ], $adminHeaders);
+    assertEquals(200, $expConf->status(), 'expire_now with confirmDowngrade -> 200');
+    assertEquals('EXPIRED', $expConf->jsonBody()['user']['subscription']['status'] ?? null, 'User is now EXPIRED');
+
+    // Admin list filter by EXPIRED
+    $listExp = dispatch($router, 'GET', '/api/v1/admin/users', null, $adminHeaders, ['subscriptionFilter' => 'EXPIRED']);
+    assertEquals(1, count($listExp->jsonBody()['items'] ?? []), 'Admin filter EXPIRED returns 1 user');
+    assertEquals($trialId, $listExp->jsonBody()['items'][0]['id'] ?? null, 'Matched user is trialuser');
+
+    // Admin subscription history contains recorded actions
+    $histRes = dispatch($router, 'GET', '/api/v1/admin/users/' . $trialId . '/subscription/history', null, $adminHeaders);
+    assertEquals(200, $histRes->status(), 'Subscription history -> 200');
+    assertEquals(5, count($histRes->jsonBody()['items'] ?? []), 'Exactly 5 distinct mutations audited (replay excluded)');
+
+    // 7. Expired user: batch import blocked (403 FEATURE_REQUIRES_SUBSCRIPTION), but personal sync/pull/push stay OPEN!
+    $batchBlocked = dispatch($router, 'POST', '/api/v1/me/vocabulary/import', [
+        'items' => [[
+            'entryType' => 'WORD',
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'bloqueado', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'text' => 'مسدود', 'translationIndex' => 0],
+            ],
+        ]],
+    ], $userHeaders);
+    assertEquals(403, $batchBlocked->status(), 'Expired user batch import -> 403');
+    assertEquals('FEATURE_REQUIRES_SUBSCRIPTION', $batchBlocked->jsonBody()['error']['code'] ?? null, 'Error code FEATURE_REQUIRES_SUBSCRIPTION');
+
+    // Expired user CAN still sync pull & push review_history with quotaDay & entitlementTier + create personal word
+    $personalOk = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'WORD',
+        'contents' => [
+            ['languageCode' => 'es', 'text' => 'libre', 'translationIndex' => 0],
+            ['languageCode' => 'fa', 'text' => 'آزاد', 'translationIndex' => 0],
+        ],
+    ], $userHeaders);
+    assertEquals(201, $personalOk->status(), 'Expired user can still add single personal word');
+    $pCid = $personalOk->jsonBody()['concept']['id'];
+
+    $syncPushOpen = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [[
+            'operationId' => Uuid::v4(),
+            'entityType' => 'review_history',
+            'entityId' => Uuid::v4(),
+            'operation' => 'append',
+            'payload' => [
+                'sessionId' => Uuid::v4(),
+                'reviewAttemptId' => Uuid::v4(),
+                'conceptId' => $pCid,
+                'direction' => 'NORMAL',
+                'reviewedAt' => 1800000100,
+                'reviewedDay' => '2026-12-12',
+                'quotaDay' => '2026-12-12',
+                'entitlementTier' => 'BASIC',
+                'isCorrect' => true,
+                'reviewType' => 'DAILY',
+                'mode' => 'FLASHCARD',
+                'stageBefore' => 'DAILY',
+            ],
+        ]],
+    ], $userHeaders);
+    assertEquals(200, $syncPushOpen->status(), 'Expired user sync/push stays open -> 200');
+    assertEquals('applied', $syncPushOpen->jsonBody()['results'][0]['status'] ?? null, 'Review history applied while expired');
+
+    $syncPullOpen = dispatch($router, 'GET', '/api/v1/sync/pull', null, $userHeaders, ['cursor' => '0']);
+    assertEquals(200, $syncPullOpen->status(), 'Expired user sync/pull stays open -> 200');
+
+    // Verify quotaDay & entitlementTier persisted in sync_change_log
+    $pulledHist = array_values(array_filter(
+        $syncPullOpen->jsonBody()['changes'] ?? [],
+        static fn(array $c): bool => ($c['entityType'] ?? '') === 'review_history'
+    ));
+    assertEquals(1, count($pulledHist), '1 review_history entry pulled');
+    assertEquals('2026-12-12', $pulledHist[0]['payload']['quotaDay'] ?? null, 'quotaDay preserved across sync');
+    assertEquals('BASIC', $pulledHist[0]['payload']['entitlementTier'] ?? null, 'entitlementTier preserved across sync');
+
+    // 8. Central policy validation + kill switch
+    $badStage = dispatch($router, 'PUT', '/api/v1/admin/subscription/policy', [
+        'maxFreeStage' => 25,
+    ], $adminHeaders);
+    assertEquals(422, $badStage->status(), 'maxFreeStage > 20 rejected');
+
+    $killOff = dispatch($router, 'PUT', '/api/v1/admin/subscription/policy', [
+        'enforcementEnabled' => false,
+        'dailyFreeCap' => 30,
+        'maxFreeStage' => 4,
+    ], $adminHeaders);
+    assertEquals(200, $killOff->status(), 'Policy update -> 200');
+    assertEquals(false, $killOff->jsonBody()['policy']['enforcementEnabled'] ?? null, 'Kill switch turned off');
+
+    // With enforcementEnabled=false, expired user regains full capabilities immediately
+    $batchAfterKill = dispatch($router, 'POST', '/api/v1/me/vocabulary/import', [
+        'items' => [[
+            'entryType' => 'WORD',
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'abierto', 'translationIndex' => 0],
+                ['languageCode' => 'fa', 'text' => 'باز', 'translationIndex' => 0],
+            ],
+        ]],
+    ], $userHeaders);
+    assertEquals(201, $batchAfterKill->status(), 'Batch import allowed when enforcementEnabled=false');
+
+    // Turn enforcement back on and test admin protection
+    dispatch($router, 'PUT', '/api/v1/admin/subscription/policy', [
+        'enforcementEnabled' => true,
+    ], $adminHeaders);
+
+    $adminProtect = dispatch($router, 'POST', '/api/v1/admin/users/' . $boot->jsonBody()['user']['id'] . '/subscription', [
+        'action' => 'make_free',
+        'expectedVersion' => 1,
+        'idempotencyKey' => Uuid::v4(),
+        'reason' => 'نباید مدیر را محدود کرد',
+        'confirmDowngrade' => true,
+    ], $adminHeaders);
+    assertEquals(409, $adminProtect->status(), 'Cannot restrict active admin account');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

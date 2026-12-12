@@ -37,6 +37,7 @@ final class AuthController
         );
         $deviceName = Validator::optionalString($body, 'deviceName', 120);
         $platform = Validator::optionalString($body, 'platform', 40);
+        $timeZone = Validator::optionalString($body, 'timeZone', 64);
 
         $result = $this->authService->login(
             $identifier,
@@ -44,7 +45,8 @@ final class AuthController
             $deviceUuid,
             $deviceName,
             $platform,
-            $request->remoteIp
+            $request->remoteIp,
+            $timeZone
         );
 
         $this->rateLimiter->clear('auth_login', $request->remoteIp);
@@ -98,19 +100,23 @@ final class AuthController
     public function me(Request $request): Response
     {
         $auth = $request->auth ?? throw new ApiException('UNAUTHORIZED', 'Authentication required.', 401);
+        $user = $this->authService->getAuthenticatedUserProfile((int) $auth['userId']);
         return Response::json([
-            'user' => [
-                'id' => $auth['userPublicId'],
-                'username' => $auth['username'],
-                'email' => $auth['email'],
-                'displayName' => $auth['displayName'],
-                'role' => $auth['role'],
-            ],
+            'user' => $user,
             'device' => [
                 'id' => $auth['deviceId'],
                 'uuid' => $auth['deviceUuid'],
             ],
         ]);
+    }
+
+    public function updateTimeZone(Request $request): Response
+    {
+        $userId = $request->userId();
+        $body = $request->json(4096);
+        $tz = Validator::requiredString($body, 'timeZone', 1, 64);
+        $user = $this->authService->updateOwnTimeZone($userId, $tz);
+        return Response::json(['user' => $user]);
     }
 
     public function devices(Request $request): Response

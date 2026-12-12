@@ -30,6 +30,7 @@ import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.data.local.entity.SyncMetadataEntity
 import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
+import com.manidigit.yadin.domain.algorithm.PriorityPilot
 
 @Database(
     entities = [
@@ -49,7 +50,7 @@ import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
         ConceptRelationEntity::class,
         FocusConceptEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -523,6 +524,26 @@ abstract class YadinDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `concepts` ADD COLUMN `scope` TEXT NOT NULL DEFAULT 'personal'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_concepts_scope` ON `concepts` (`scope`)")
+                PriorityPilot.allConceptIds.chunked(500).forEach { chunk ->
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    db.execSQL(
+                        "UPDATE `concepts` SET `scope` = 'global' WHERE `id` IN ($placeholders)",
+                        chunk.toTypedArray()
+                    )
+                }
+
+                db.execSQL("ALTER TABLE `review_history` ADD COLUMN `quotaDay` TEXT")
+                db.execSQL("ALTER TABLE `review_history` ADD COLUMN `entitlementTier` TEXT")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_review_history_entitlementTier_quotaDay` ON `review_history` (`entitlementTier`, `quotaDay`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -548,7 +569,8 @@ abstract class YadinDatabase : RoomDatabase() {
                         MIGRATION_10_11,
                         MIGRATION_11_12,
                         MIGRATION_12_13,
-                        MIGRATION_13_14
+                        MIGRATION_13_14,
+                        MIGRATION_14_15
                     )
                     .fallbackToDestructiveMigration()
                     .fallbackToDestructiveMigrationOnDowngrade()

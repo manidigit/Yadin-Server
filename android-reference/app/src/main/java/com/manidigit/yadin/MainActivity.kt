@@ -309,6 +309,11 @@ fun AppNavigator(
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onLaunchIntent: (Intent) -> Unit = {}
 ) {
+    val subscriptionUiState by viewModel.subscriptionUiState.collectAsStateWithLifecycle()
+    val pendingLeaveFsrsAlgorithm by viewModel.pendingLeaveFsrsAlgorithm.collectAsStateWithLifecycle()
+    val setupPreEntitlementCount by viewModel.setupPreEntitlementCount.collectAsStateWithLifecycle()
+    val sessionStopReason by viewModel.sessionStopReason.collectAsStateWithLifecycle()
+
     // BackHandler for sub-screens (جلسات مرور و آزمون دارای دیالوگ تأیید خروج اختصاصی درون‌صفحه‌ای هستند)
     if (screen !is Screen.Home && screen !is Screen.Splash && screen !is Screen.Flashcard && screen !is Screen.Quiz) {
         BackHandler {
@@ -342,6 +347,7 @@ fun AppNavigator(
                 activePair = activePair,
                 focusedCount = focusedCount,
                 appUpdateState = appUpdateState,
+                subscriptionUiState = subscriptionUiState,
                 onOpenReviewSetup = { type ->
                     viewModel.navigateTo(Screen.ReviewSetup(type))
                 },
@@ -362,7 +368,8 @@ fun AppNavigator(
                         )
                     )
                 },
-                onOpenAppUpdate = { viewModel.openAppUpdateSheet() }
+                onOpenAppUpdate = { viewModel.openAppUpdateSheet() },
+                onOpenSubscriptionSettings = { viewModel.navigateTo(Screen.Settings) }
             )
         }
 
@@ -389,6 +396,9 @@ fun AppNavigator(
                 categories = categories,
                 difficultyCounts = difficultyCounts,
                 candidateCount = candidateCount,
+                setupPreEntitlementCount = setupPreEntitlementCount,
+                sessionStopReason = sessionStopReason,
+                subscriptionUiState = subscriptionUiState,
                 focusedCount = focusedCount,
                 statistics = statistics,
                 appLanguageDirection = appLanguageDirection,
@@ -483,6 +493,8 @@ fun AppNavigator(
             SessionSummaryScreen(
                 correctCount = correct,
                 wrongCount = wrong,
+                stopReason = sessionStopReason,
+                subscriptionUiState = subscriptionUiState,
                 onBackHome = { viewModel.navigateTo(Screen.Home) },
                 onReviewAgain = { viewModel.navigateTo(Screen.ReviewSetup()) }
             )
@@ -519,6 +531,7 @@ fun AppNavigator(
                 hasMoreResults = hasMore,
                 isLoadingMore = isLoadingMore,
                 appLanguageDirection = appDir,
+                canBatchImport = subscriptionUiState.canBatchImport,
                 isAuditing = isAuditing,
                 auditProgress = auditProgress,
                 auditReport = auditReport,

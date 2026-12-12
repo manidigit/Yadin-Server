@@ -30,7 +30,8 @@ import com.manidigit.yadin.domain.model.Stage
         Index("sessionId"),
         Index("conceptId"),
         Index("reviewedDay"),
-        Index("reviewedAt")
+        Index("reviewedAt"),
+        Index(value = ["entitlementTier", "quotaDay"])
     ]
 )
 data class ReviewHistoryEntity(
@@ -48,5 +49,7 @@ data class ReviewHistoryEntity(
     val quizLevel: QuizLevel? = null,
     val optionsJson: String? = null,
     val selectedIndex: Int? = null,
-    val correctIndex: Int? = null
+    val correctIndex: Int? = null,
+    val quotaDay: String? = null,
+    val entitlementTier: String? = null
 )

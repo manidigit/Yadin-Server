@@ -11,11 +11,16 @@ use Yadin\Support\Uuid;
 
 final class AuthService
 {
+    private readonly SubscriptionEvaluator $evaluator;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly TokenService $tokenService,
-        private readonly AuditLogger $auditLogger
-    ) {}
+        private readonly AuditLogger $auditLogger,
+        ?SubscriptionEvaluator $evaluator = null
+    ) {
+        $this->evaluator = $evaluator ?? new SubscriptionEvaluator($pdo);
+    }
 
     public static function hashPassword(string $plainPassword): string
     {
@@ -35,7 +40,8 @@ final class AuthService
         string $deviceUuid,
         ?string $deviceName,
         ?string $platform,
-        string $ipAddress
+        string $ipAddress,
+        ?string $clientTimeZone = null
     ): array {
         $normalized = strtolower(trim($identifier));
         if ($normalized === '' || $password === '') {
@@ -43,7 +49,7 @@ final class AuthService
         }
 
         $stmt = $this->pdo->prepare(
-            'SELECT id, public_id, username, email, password_hash, display_name, role, status
+            'SELECT *
              FROM users
              WHERE email = :email_id OR username = :user_id
              LIMIT 1'
@@ -73,6 +79,7 @@ final class AuthService
 
         $userId = (int) $user['id'];
         $now = gmdate('Y-m-d H:i:s');
+        $schemaReady = $this->evaluator->isSchemaReady();
 
         $this->pdo->beginTransaction();
         try {
@@ -82,8 +89,20 @@ final class AuthService
                     ->execute(['hash' => password_hash($password, $algo), 'id' => $userId]);
             }
 
-            $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
-                ->execute(['now' => $now, 'id' => $userId]);
+            if ($schemaReady && ($user['time_zone'] ?? null) === null && $clientTimeZone !== null) {
+                $normTz = SubscriptionEvaluator::normalizeTimeZone($clientTimeZone);
+                if ($normTz !== null) {
+                    $this->pdo->prepare('UPDATE users SET last_login_at = :now, time_zone = :tz WHERE id = :id')
+                        ->execute(['now' => $now, 'tz' => $normTz, 'id' => $userId]);
+                    $user['time_zone'] = $normTz;
+                } else {
+                    $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
+                        ->execute(['now' => $now, 'id' => $userId]);
+                }
+            } else {
+                $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
+                    ->execute(['now' => $now, 'id' => $userId]);
+            }
 
             $devStmt = $this->pdo->prepare(
                 'SELECT id FROM devices WHERE user_id = :uid AND device_uuid = :duuid LIMIT 1'
@@ -133,14 +152,7 @@ final class AuthService
                 'tokenType' => $pair['tokenType'],
                 'expiresIn' => $pair['expiresIn'],
                 'refreshExpiresIn' => $pair['refreshExpiresIn'],
-                'user' => [
-                    'id' => (string) $user['public_id'],
-                    'username' => (string) $user['username'],
-                    'email' => $user['email'] !== null ? (string) $user['email'] : null,
-                    'displayName' => (string) $user['display_name'],
-                    'role' => (string) $user['role'],
-                    'status' => (string) $user['status'],
-                ],
+                'user' => $this->formatPublicUserRow($user),
                 'device' => [
                     'id' => $deviceId,
                     'uuid' => $deviceUuid,
@@ -154,6 +166,57 @@ final class AuthService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Fetches the unified authenticated user profile (with fresh subscription evaluation, without admin private notes).
+     *
+     * @return array<string, mixed>
+     */
+    public function getAuthenticatedUserProfile(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($user === false) {
+            throw new ApiException('UNAUTHORIZED', 'User account not found.', 401);
+        }
+        return $this->formatPublicUserRow($user);
+    }
+
+    /**
+     * Allows an authenticated user to set their fixed quota time zone (validated IANA ID).
+     *
+     * @return array<string, mixed>
+     */
+    public function updateOwnTimeZone(int $userId, string $timeZone): array
+    {
+        $normTz = SubscriptionEvaluator::normalizeTimeZone($timeZone);
+        if ($normTz === null) {
+            throw new ApiException('VALIDATION_ERROR', 'timeZone must be a valid IANA time zone identifier.', 422, ['field' => 'timeZone']);
+        }
+        if ($this->evaluator->isSchemaReady()) {
+            $this->pdo->prepare('UPDATE users SET time_zone = :tz, updated_at = :now WHERE id = :id')
+                ->execute(['tz' => $normTz, 'now' => gmdate('Y-m-d H:i:s'), 'id' => $userId]);
+        }
+        return $this->getAuthenticatedUserProfile($userId);
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    public function formatPublicUserRow(array $user): array
+    {
+        return [
+            'id' => (string) $user['public_id'],
+            'username' => (string) $user['username'],
+            'email' => $user['email'] !== null ? (string) $user['email'] : null,
+            'displayName' => (string) $user['display_name'],
+            'role' => (string) $user['role'],
+            'status' => (string) ($user['status'] ?? 'active'),
+            'subscription' => $this->evaluator->evaluateUserRow($user),
+        ];
     }
 
     /**
@@ -181,6 +244,7 @@ final class AuthService
 
         $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         $forUpdate = ($driver === 'mysql') ? ' FOR UPDATE' : '';
+        $schemaReady = $this->evaluator->isSchemaReady();
 
         $this->pdo->beginTransaction();
         try {
@@ -192,34 +256,53 @@ final class AuthService
 
             $publicId = Uuid::v4();
             $now = gmdate('Y-m-d H:i:s');
-            $stmt = $this->pdo->prepare(
-                'INSERT INTO users (public_id, username, email, password_hash, display_name, role, status, created_at, updated_at)
-                 VALUES (:public_id, :username, :email, :password_hash, :display_name, :role, :status, :created_at, :updated_at)'
-            );
-            $stmt->execute([
-                'public_id' => $publicId,
-                'username' => strtolower(trim($username)),
-                'email' => $email !== null ? strtolower(trim($email)) : null,
-                'password_hash' => self::hashPassword($password),
-                'display_name' => trim($displayName),
-                'role' => 'admin',
-                'status' => 'active',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            if ($schemaReady) {
+                $stmt = $this->pdo->prepare(
+                    'INSERT INTO users (
+                        public_id, username, email, password_hash, display_name, role, status,
+                        subscription_plan, subscription_started_at, subscription_expires_at,
+                        subscription_version, created_at, updated_at
+                     ) VALUES (
+                        :public_id, :username, :email, :password_hash, :display_name, :role, :status,
+                        :sub_plan, :sub_started, NULL, 1, :created_at, :updated_at
+                     )'
+                );
+                $stmt->execute([
+                    'public_id' => $publicId,
+                    'username' => strtolower(trim($username)),
+                    'email' => $email !== null ? strtolower(trim($email)) : null,
+                    'password_hash' => self::hashPassword($password),
+                    'display_name' => trim($displayName),
+                    'role' => 'admin',
+                    'status' => 'active',
+                    'sub_plan' => SubscriptionEvaluator::PLAN_UNLIMITED,
+                    'sub_started' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            } else {
+                $stmt = $this->pdo->prepare(
+                    'INSERT INTO users (public_id, username, email, password_hash, display_name, role, status, created_at, updated_at)
+                     VALUES (:public_id, :username, :email, :password_hash, :display_name, :role, :status, :created_at, :updated_at)'
+                );
+                $stmt->execute([
+                    'public_id' => $publicId,
+                    'username' => strtolower(trim($username)),
+                    'email' => $email !== null ? strtolower(trim($email)) : null,
+                    'password_hash' => self::hashPassword($password),
+                    'display_name' => trim($displayName),
+                    'role' => 'admin',
+                    'status' => 'active',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
             $newId = (int) $this->pdo->lastInsertId();
 
             $this->auditLogger->log('admin_bootstrapped', $newId, null, 'user', $publicId, $ipAddress);
             $this->pdo->commit();
 
-            return [
-                'id' => $publicId,
-                'username' => strtolower(trim($username)),
-                'email' => $email !== null ? strtolower(trim($email)) : null,
-                'displayName' => trim($displayName),
-                'role' => 'admin',
-                'status' => 'active',
-            ];
+            return $this->getAuthenticatedUserProfile($newId);
         } catch (ApiException $e) {
             throw $e;
         } catch (\Throwable $e) {

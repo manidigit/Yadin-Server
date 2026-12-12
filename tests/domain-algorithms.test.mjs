@@ -68,6 +68,19 @@ import {
   evaluateConceptCalibration,
 } from '../web/js/domain/vocabularyDifficultyAudit.js';
 
+import { pilotStage } from '../web/js/domain/priorityPilot.js';
+import {
+  evaluateWebEntitlement,
+  resolveEffectiveQuotaTimeZone,
+  formatQuotaDay,
+  buildPracticedConceptSet,
+  isConceptEntitled,
+  countUsedBasicReviewsToday,
+  getRemainingDailyQuota,
+  classifyReviewStopReason,
+  resolveEffectiveDailyCap,
+} from '../web/js/domain/subscriptionEntitlement.js';
+
 // =============================================================================
 // 1. ClockAndDayMath
 // =============================================================================
@@ -2296,3 +2309,346 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(relIds.includes(s2b), false, 'Future-scheduled (30d) related word must NOT be pulled into session');
 });
 
+// =============================================================================
+// 23. Subscription Entitlement, Quota Day, Timezone Delay & Review Gating
+// =============================================================================
+test('SubscriptionEntitlement: evaluateWebEntitlement status boundaries and offline lease tampering', () => {
+  const baseNowIso = '2026-12-10T12:00:00Z';
+  const baseNowMs = Date.parse(baseNowIso);
+
+  const mkUser = (subOverrides = {}, userOverrides = {}) => ({
+    id: 'u-1',
+    role: 'user',
+    status: 'active',
+    timeZone: 'Asia/Tehran',
+    subscription: {
+      plan: '1m',
+      status: 'ACTIVE',
+      startedAt: '2026-12-01T12:00:00Z',
+      expiresAt: '2026-12-31T12:00:00Z',
+      offlineValidUntil: '2026-12-17T12:00:00Z',
+      serverNow: baseNowIso,
+      timeZone: 'Asia/Tehran',
+      policy: {
+        policyVersion: 1,
+        enforcementEnabled: true,
+        dailyFreeCap: 20,
+        maxFreeStage: 3,
+        trialDays: 7,
+        expiringSoonHours: 72,
+        offlineLeaseDays: 7,
+      },
+      ...subOverrides,
+    },
+    ...userOverrides,
+  });
+
+  // 1. Exactly 72h remaining -> EXPIRING_SOON with full access
+  const exact72h = evaluateWebEntitlement(
+    mkUser({ expiresAt: new Date(baseNowMs + 72 * 3600 * 1000).toISOString() }),
+    { nowMs: baseNowMs, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(exact72h.status, 'EXPIRING_SOON');
+  assert.equal(exact72h.isFullAccess, true);
+  assert.equal(exact72h.entitlements.maxDailyReviews, null);
+  assert.equal(exact72h.entitlements.canBatchImport, true);
+  assert.equal(exact72h.entitlements.canActivateFsrs, true);
+
+  // 2. Above 72h -> ACTIVE
+  const active = evaluateWebEntitlement(
+    mkUser({ expiresAt: new Date(baseNowMs + 73 * 3600 * 1000).toISOString() }),
+    { nowMs: baseNowMs, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(active.status, 'ACTIVE');
+  assert.equal(active.isFullAccess, true);
+
+  // 3. Zero and -1s remaining -> EXPIRED with Basic limits & open sync
+  for (const deltaMs of [0, -1000]) {
+    const expired = evaluateWebEntitlement(
+      mkUser({ expiresAt: new Date(baseNowMs + deltaMs).toISOString() }),
+      { nowMs: baseNowMs, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: true }
+    );
+    assert.equal(expired.status, 'EXPIRED');
+    assert.equal(expired.isFullAccess, false);
+    assert.equal(expired.entitlements.maxDailyReviews, 20);
+    assert.equal(expired.entitlements.maxNewPublicStage, 3);
+    assert.equal(expired.entitlements.canActivateFsrs, false);
+    assert.equal(expired.entitlements.canContinueFsrs, true);
+    assert.equal(expired.entitlements.canBatchImport, false);
+    assert.equal(expired.entitlements.canSync, true);
+  }
+
+  // 4. PAUSED, FREE, INVALID, UNLIMITED
+  const paused = evaluateWebEntitlement(
+    mkUser({ status: 'PAUSED', pausedAt: baseNowIso, pausedRemainingSeconds: 864000 }),
+    { nowMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(paused.status, 'PAUSED');
+  assert.equal(paused.isFullAccess, false);
+  assert.equal(paused.daysRemaining, 10);
+
+  const free = evaluateWebEntitlement(
+    mkUser({ plan: 'free', status: 'FREE', expiresAt: null }),
+    { nowMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(free.status, 'FREE');
+  assert.equal(free.isFullAccess, false);
+
+  const invalid = evaluateWebEntitlement(
+    mkUser({ plan: '3m', status: 'ACTIVE', expiresAt: null }),
+    { nowMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(invalid.status, 'INVALID');
+  assert.equal(invalid.isFullAccess, false);
+
+  const unlim = evaluateWebEntitlement(
+    mkUser({ plan: 'unlimited', status: 'UNLIMITED', expiresAt: null, offlineValidUntil: null }),
+    { nowMs: baseNowMs, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(unlim.status, 'UNLIMITED');
+  assert.equal(unlim.isFullAccess, true);
+  assert.equal(unlim.isUnlimited, true);
+
+  // 5. enforcementEnabled = false overrides expired/free to full access
+  const killSwitch = evaluateWebEntitlement(
+    mkUser({
+      plan: 'free',
+      status: 'FREE',
+      expiresAt: null,
+      policy: { policyVersion: 2, enforcementEnabled: false, dailyFreeCap: 20, maxFreeStage: 3, trialDays: 7, expiringSoonHours: 72, offlineLeaseDays: 7 },
+    }),
+    { nowMs: baseNowMs, isOnline: true }
+  );
+  assert.equal(killSwitch.isFullAccess, true);
+  assert.equal(killSwitch.entitlements.maxDailyReviews, null);
+
+  // 6. Legacy user payload without `subscription` defaults to open access
+  const legacy = evaluateWebEntitlement({ id: 'u-legacy', role: 'user', status: 'active' }, { nowMs: baseNowMs });
+  assert.equal(legacy.legacyUnmigrated, true);
+  assert.equal(legacy.isFullAccess, true);
+
+  // 7. Offline lease valid -> full access; offline lease expired -> needsOnlineVerification & Basic; backward clock tamper -> blocked offline
+  const withinLease = evaluateWebEntitlement(
+    mkUser(),
+    { nowMs: baseNowMs + 3 * 86400 * 1000, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: false }
+  );
+  assert.equal(withinLease.isFullAccess, true);
+  assert.equal(withinLease.needsOnlineVerification, false);
+
+  const pastLease = evaluateWebEntitlement(
+    mkUser(),
+    { nowMs: baseNowMs + 8 * 86400 * 1000, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: false }
+  );
+  assert.equal(pastLease.isFullAccess, false);
+  assert.equal(pastLease.needsOnlineVerification, true);
+
+  const tamperedClock = evaluateWebEntitlement(
+    mkUser(),
+    { nowMs: baseNowMs - 5 * 3600 * 1000, lastVerifiedServerMs: baseNowMs, lastVerifiedClientMs: baseNowMs, isOnline: false }
+  );
+  assert.equal(tamperedClock.clockUntrusted, true);
+  assert.equal(tamperedClock.isFullAccess, false);
+  assert.equal(tamperedClock.needsOnlineVerification, true);
+});
+
+test('SubscriptionEntitlement: quotaDay, DST, delayed timezone change, and tomorrow cap rule', () => {
+  // Fixed UTC 2026-12-10T21:00:00Z = 2026-12-11T00:30:00 in Asia/Tehran (+03:30)
+  const utcEveningMs = Date.parse('2026-12-10T21:00:00Z');
+  assert.equal(formatQuotaDay(utcEveningMs, 'UTC'), '2026-12-10');
+  assert.equal(formatQuotaDay(utcEveningMs, 'Asia/Tehran'), '2026-12-11');
+
+  // DST transition in America/New_York: 2026-03-08T06:30:00Z (01:30 EST) -> 2026-03-08T07:30:00Z (03:30 EDT)
+  assert.equal(formatQuotaDay(Date.parse('2026-03-08T06:30:00Z'), 'America/New_York'), '2026-03-08');
+  assert.equal(formatQuotaDay(Date.parse('2026-03-08T07:30:00Z'), 'America/New_York'), '2026-03-08');
+
+  // Mid-day timezone switch from Tehran to America/Los_Angeles delays until next calendar day in active TZ
+  const t1 = Date.parse('2026-12-10T10:00:00Z'); // 2026-12-10 in Tehran
+  const first = resolveEffectiveQuotaTimeZone('Asia/Tehran', null, t1);
+  assert.equal(first.effectiveTimeZone, 'Asia/Tehran');
+
+  const midDaySwitch = resolveEffectiveQuotaTimeZone('America/Los_Angeles', first.nextTzState, t1 + 3600 * 1000);
+  assert.equal(midDaySwitch.effectiveTimeZone, 'Asia/Tehran', 'Mid-day TZ switch must hold until next calendar day in active TZ');
+  assert.equal(midDaySwitch.nextTzState.pendingTimeZone, 'America/Los_Angeles');
+
+  const nextDayInTehran = Date.parse('2026-12-10T21:00:00Z'); // 2026-12-11 00:30 in Tehran
+  const activated = resolveEffectiveQuotaTimeZone('America/Los_Angeles', midDaySwitch.nextTzState, nextDayInTehran);
+  assert.equal(activated.effectiveTimeZone, 'America/Los_Angeles');
+
+  // Tomorrow cap rule: today uses previousDailyFreeCap, from effectiveFromDay uses new dailyFreeCap
+  const capPolicy = {
+    dailyFreeCap: 10,
+    previousDailyFreeCap: 20,
+    dailyCapEffectiveFromDay: '2026-12-12',
+  };
+  assert.equal(resolveEffectiveDailyCap(capPolicy, '2026-12-11'), 20);
+  assert.equal(resolveEffectiveDailyCap(capPolicy, '2026-12-12'), 10);
+});
+
+test('SubscriptionEntitlement: quota counting ignores legacy & FULL rows and deduplicates attempt IDs', () => {
+  const rows = [
+    // Legacy rows (no quotaDay / entitlementTier) -> ignored
+    { id: 'r1', reviewAttemptId: 'a1', conceptId: 'c1', reviewedDay: '2026-12-10' },
+    { id: 'r2', reviewAttemptId: 'a2', conceptId: 'c2', quotaDay: '2026-12-10', entitlementTier: null },
+    // FULL tier row -> ignored
+    { id: 'r3', reviewAttemptId: 'a3', conceptId: 'c3', quotaDay: '2026-12-10', entitlementTier: 'FULL' },
+    // Other quotaDay -> ignored
+    { id: 'r4', reviewAttemptId: 'a4', conceptId: 'c4', quotaDay: '2026-12-09', entitlementTier: 'BASIC' },
+    // Duplicate attemptId -> counted once
+    { id: 'r5', reviewAttemptId: 'a5', conceptId: 'c5', quotaDay: '2026-12-10', entitlementTier: 'BASIC' },
+    { id: 'r6', reviewAttemptId: 'a5', conceptId: 'c5', quotaDay: '2026-12-10', entitlementTier: 'BASIC' },
+  ];
+  assert.equal(countUsedBasicReviewsToday(rows, '2026-12-10'), 1);
+
+  const basicEntitlement = { quotaDay: '2026-12-10', entitlements: { maxDailyReviews: 20 } };
+  const rows19 = Array.from({ length: 19 }, (_, idx) => ({
+    id: `b-${idx}`,
+    reviewAttemptId: `att-${idx}`,
+    conceptId: `c-${idx}`,
+    quotaDay: '2026-12-10',
+    entitlementTier: 'BASIC',
+  }));
+  assert.deepEqual(getRemainingDailyQuota(basicEntitlement, rows19), { limit: 20, used: 19, remaining: 1 });
+  const rows20 = [...rows19, { id: 'b-19', reviewAttemptId: 'att-19', conceptId: 'c-19', quotaDay: '2026-12-10', entitlementTier: 'BASIC' }];
+  assert.deepEqual(getRemainingDailyQuota(basicEntitlement, rows20), { limit: 20, used: 20, remaining: 0 });
+});
+
+test('SubscriptionEntitlement: review session gates new stages, keeps practiced Stage 4/20 & personal words, and blocks +2 tolerance promotion into locked stages', () => {
+  const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086'; // Stage 1
+  const s2a = '71fb6872-6795-493a-a396-a8e41578d2db'; // Stage 2
+  const s3a = 'c01da3c2-64d0-49b1-bf16-9d8da5178f99'; // Stage 3
+  const s4a = 'ac7332ab-328c-4c6a-bb28-c52ad63c9719'; // Stage 4
+  const s5a = 'c9b1f829-6709-4269-a748-cb5b9e765f7a'; // Stage 5
+  const s20a = 'af64dd93-5eb9-4acf-9268-d0b7b8b42f7f'; // Stage 20
+  const unclassifiedPublicId = '00000000-0000-4000-8000-000000000901';
+  const personalId = '00000000-0000-4000-8000-000000000902';
+
+  assert.equal(pilotStage(s1a), 1);
+  assert.equal(pilotStage(s3a), 3);
+  assert.equal(pilotStage(s4a), 4);
+  assert.equal(pilotStage(s5a), 5);
+  assert.equal(pilotStage(s20a), 20);
+  assert.equal(pilotStage(unclassifiedPublicId), null);
+
+  const mkConcept = (id, es, fa, scope = 'global') => ({
+    id,
+    scope,
+    active: true,
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: es, translationIndex: 0 },
+      { languageCode: 'fa', text: fa, translationIndex: 0 },
+    ],
+  });
+
+  const concepts = [
+    mkConcept(s1a, 'uno', 'یک'),
+    mkConcept(s3a, 'tres', 'سه'),
+    mkConcept(s4a, 'cuatro', 'چهار'),
+    mkConcept(s5a, 'cinco', 'پنج'),
+    mkConcept(s20a, 'veinte', 'بیست'),
+    mkConcept(unclassifiedPublicId, 'raro', 'کمیاب'),
+    mkConcept(personalId, 'mi palabra', 'واژه من', 'personal'),
+  ];
+
+  // s4a practiced in NORMAL, s20a practiced via history in REVERSE -> both entitled even in REVERSE/NORMAL
+  const learningMap = new Map([
+    [`${s4a}:NORMAL`, { conceptId: s4a, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: '2026-12-01', nextReviewDay: '2026-12-01', fsrsReps: 2 }],
+  ]);
+  const historyRows = [
+    { id: 'h1', reviewAttemptId: 'att-prev', conceptId: s20a, direction: 'REVERSE', reviewedDay: '2026-12-02', quotaDay: '2026-12-02', entitlementTier: 'FULL' },
+  ];
+  const practicedSet = buildPracticedConceptSet(learningMap, historyRows);
+
+  const basicEntitlement = {
+    isFullAccess: false,
+    status: 'EXPIRED',
+    quotaDay: '2026-12-10',
+    entitlements: {
+      maxDailyReviews: 20,
+      maxNewPublicStage: 3,
+      canActivateFsrs: false,
+      canContinueFsrs: true,
+      canSync: true,
+      canBatchImport: false,
+    },
+  };
+
+  assert.equal(isConceptEntitled(concepts[0], basicEntitlement, practicedSet), true, 'Stage 1 allowed');
+  assert.equal(isConceptEntitled(concepts[1], basicEntitlement, practicedSet), true, 'Stage 3 allowed');
+  assert.equal(isConceptEntitled(concepts[2], basicEntitlement, practicedSet), true, 'Stage 4 practiced allowed');
+  assert.equal(isConceptEntitled(concepts[3], basicEntitlement, practicedSet), false, 'Unpracticed Stage 5 blocked');
+  assert.equal(isConceptEntitled(concepts[4], basicEntitlement, practicedSet), true, 'Stage 20 practiced in REVERSE allowed');
+  assert.equal(isConceptEntitled(concepts[5], basicEntitlement, practicedSet), false, 'Unclassified unpracticed public word blocked');
+  assert.equal(isConceptEntitled(concepts[6], basicEntitlement, practicedSet), true, 'Personal word always allowed');
+
+  // Related review +2 tolerance from s3a must NOT promote unpracticed s5a (Stage 3 + 2 = 5 > maxFreeStage 3)
+  const relBasicSess = buildReviewSession({
+    concepts: [mkConcept(s3a, 'tres', 'سه'), mkConcept(s5a, 'cinco', 'پنج'), mkConcept(personalId, 'mi palabra', 'واژه من', 'personal')],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 10,
+    relatedReview: true,
+    relatedScores: (id) => (id === s3a ? new Map([[s5a, 0.99]]) : new Map()),
+    achievements: [],
+    entitlement: basicEntitlement,
+    historyRows,
+  });
+  const relIds = relBasicSess.items.map((i) => i.conceptId);
+  assert.equal(relIds.includes(s3a), true);
+  assert.equal(relIds.includes(personalId), true);
+  assert.equal(relIds.includes(s5a), false, '+2 related tolerance must NOT unlock unpracticed Stage 5 in BASIC');
+
+  // Daily quota cap trims session limit before returning items
+  const cappedSess = buildReviewSession({
+    concepts: [mkConcept(s1a, 'uno', 'یک'), mkConcept(s2a, 'dos', 'دو'), mkConcept(s3a, 'tres', 'سه')],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 20,
+    achievements: [],
+    entitlement: basicEntitlement,
+    usedBasicToday: 18,
+  });
+  assert.equal(cappedSess.items.length, 2);
+  assert.equal(cappedSess.quotaRemainingAtStart, 2);
+  assert.equal(cappedSess.entitlementTier, 'BASIC');
+  assert.equal(cappedSess.stopReason, null);
+
+  // Stop reason distinctions: DAILY_QUOTA_REACHED vs STAGE_LOCKED_NO_NEW vs QUEUE_EMPTY
+  const stoppedByQuota = buildReviewSession({
+    concepts: [mkConcept(s1a, 'uno', 'یک')],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    limit: 20,
+    achievements: [],
+    entitlement: basicEntitlement,
+    usedBasicToday: 20,
+  });
+  assert.equal(stoppedByQuota.items.length, 0);
+  assert.equal(stoppedByQuota.stopReason, 'DAILY_QUOTA_REACHED');
+
+  const stoppedByStage = buildReviewSession({
+    concepts: [mkConcept(s5a, 'cinco', 'پنج')],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    limit: 20,
+    achievements: [],
+    entitlement: basicEntitlement,
+    usedBasicToday: 0,
+  });
+  assert.equal(stoppedByStage.items.length, 0);
+  assert.equal(stoppedByStage.stopReason, 'STAGE_LOCKED_NO_NEW');
+
+  assert.equal(
+    classifyReviewStopReason({ entitlement: basicEntitlement, remainingQuota: 5, entitledPoolLength: 0, preEntitlementPoolLength: 0 }),
+    'QUEUE_EMPTY'
+  );
+});

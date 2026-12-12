@@ -4,6 +4,12 @@
  */
 
 import { pilotStage } from '../domain/priorityPilot.js';
+import {
+  buildPracticedConceptSet,
+  classifyReviewStopReason,
+  getRemainingDailyQuota,
+  isConceptEntitled,
+} from '../domain/subscriptionEntitlement.js';
 import { orderRelatedReview, reviewPriority } from '../domain/relatedReview.js';
 import { calculateStreakDays, isDue, now, todayDayString, uuidV4 } from '../domain/clock.js';
 import {
@@ -725,9 +731,18 @@ export function buildReviewSession({
   relatedReview = false,
   relatedScores = null,
   achievements,
+  entitlement = null,
+  historyRows = [],
+  usedBasicToday = null,
+  practicedConceptSet = null,
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
+  const practicedSet = practicedConceptSet || (
+    entitlement && entitlement.isFullAccess === false
+      ? buildPracticedConceptSet(learningMap, historyRows)
+      : null
+  );
   const diffSet = Array.isArray(difficultyFilter)
     ? new Set(difficultyFilter)
     : difficultyFilter instanceof Set
@@ -837,12 +852,29 @@ export function buildReviewSession({
     shuffleInPlace(pool);
   }
 
+  const preEntitlementPoolLength = pool.length;
+  if (entitlement && entitlement.isFullAccess === false) {
+    pool = pool.filter((c) => isConceptEntitled(c, entitlement, practicedSet));
+  }
+  const entitledPoolLength = pool.length;
+
   const useStagePriority = reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements) !== null;
   if (useStagePriority || direction === 'REVERSE') {
     pool = prioritizeReviewPool(pool, learningMap, direction, useStagePriority);
   }
 
+  const quotaInfo = (usedBasicToday != null && entitlement?.entitlements?.maxDailyReviews != null)
+    ? {
+        limit: Number(entitlement.entitlements.maxDailyReviews),
+        used: Number(usedBasicToday),
+        remaining: Math.max(0, Number(entitlement.entitlements.maxDailyReviews) - Number(usedBasicToday)),
+      }
+    : getRemainingDailyQuota(entitlement, historyRows);
+
   const requestedLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+  const effectiveLimit = Number.isFinite(quotaInfo.remaining)
+    ? Math.max(0, Math.min(requestedLimit, quotaInfo.remaining))
+    : requestedLimit;
   const sessionId = uuidV4();
   const usedDistractorCounts = new Map();
 
@@ -851,41 +883,52 @@ export function buildReviewSession({
   let quizFallback = false;
   let selectedEntries = [];
 
-  if (mode === 'QUIZ') {
-    const activeConcepts = concepts.filter((c) => c && c.active !== false);
-    for (const candidate of pool) {
-      if (selectedEntries.length >= requestedLimit) break;
-      const q = buildQuizQuestion(candidate, activeConcepts, direction, effectiveQuizLevel, usedDistractorCounts);
-      if (q) {
-        selectedEntries.push({ concept: candidate, quizQuestion: q });
+  if (effectiveLimit > 0 && pool.length > 0) {
+    if (mode === 'QUIZ') {
+      const activeConcepts = concepts.filter((c) => c && c.active !== false);
+      for (const candidate of pool) {
+        if (selectedEntries.length >= effectiveLimit) break;
+        const q = buildQuizQuestion(candidate, activeConcepts, direction, effectiveQuizLevel, usedDistractorCounts);
+        if (q) {
+          selectedEntries.push({ concept: candidate, quizQuestion: q });
+        }
       }
+      if (selectedEntries.length === 0 && pool.length > 0) {
+        // D44: strict 4-option fallback — switch to Flashcard mode rather than showing <4 options
+        effectiveMode = 'FLASHCARD';
+        effectiveQuizLevel = null;
+        quizFallback = true;
+        selectedEntries = pool.slice(0, effectiveLimit).map((concept) => ({ concept, quizQuestion: null }));
+      }
+    } else {
+      const selected = mode === 'FLASHCARD' && relatedReview && relatedScores
+        ? selectFlashcardsWithRelatedTolerance(pool, effectiveLimit, learningMap, direction, relatedScores)
+        : pool.slice(0, effectiveLimit);
+      const byId = new Map(selected.map((concept) => [concept.id, concept]));
+      const ordered = mode === 'FLASHCARD' && relatedReview && relatedScores
+        ? orderRelatedReview(
+            selected.map((concept) => concept.id),
+            relatedScores,
+            (id) => {
+              const state = learningMap.get(`${id}:${direction}`);
+              const practiced = state?.lastReviewedDay || (state?.stage && state.stage !== 'DAILY')
+                || state?.sm2Repetitions > 0 || state?.fsrsReps > 0;
+              return practiced ? reviewPriority(state.nextReviewDay, today) : 3;
+            }
+          ).map((id) => byId.get(id))
+        : selected;
+      selectedEntries = ordered.map((concept) => ({ concept, quizQuestion: null }));
     }
-    if (selectedEntries.length === 0 && pool.length > 0) {
-      // D44: strict 4-option fallback — switch to Flashcard mode rather than showing <4 options
-      effectiveMode = 'FLASHCARD';
-      effectiveQuizLevel = null;
-      quizFallback = true;
-      selectedEntries = pool.slice(0, requestedLimit).map((concept) => ({ concept, quizQuestion: null }));
-    }
-  } else {
-    const selected = mode === 'FLASHCARD' && relatedReview && relatedScores
-      ? selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap, direction, relatedScores)
-      : pool.slice(0, requestedLimit);
-    const byId = new Map(selected.map((concept) => [concept.id, concept]));
-    const ordered = mode === 'FLASHCARD' && relatedReview && relatedScores
-      ? orderRelatedReview(
-          selected.map((concept) => concept.id),
-          relatedScores,
-          (id) => {
-            const state = learningMap.get(`${id}:${direction}`);
-            const practiced = state?.lastReviewedDay || (state?.stage && state.stage !== 'DAILY')
-              || state?.sm2Repetitions > 0 || state?.fsrsReps > 0;
-            return practiced ? reviewPriority(state.nextReviewDay, today) : 3;
-          }
-        ).map((id) => byId.get(id))
-      : selected;
-    selectedEntries = ordered.map((concept) => ({ concept, quizQuestion: null }));
   }
+
+  const stopReason = selectedEntries.length === 0
+    ? classifyReviewStopReason({
+        entitlement,
+        remainingQuota: quotaInfo.remaining,
+        entitledPoolLength,
+        preEntitlementPoolLength,
+      })
+    : null;
 
   return {
     id: sessionId,
@@ -896,6 +939,10 @@ export function buildReviewSession({
     direction,
     quizLevel: effectiveQuizLevel,
     quizFallback,
+    stopReason,
+    entitlementTier: entitlement ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL') : null,
+    quotaDay: entitlement?.quotaDay || today,
+    quotaRemainingAtStart: Number.isFinite(quotaInfo.remaining) ? quotaInfo.remaining : null,
     usedDistractorCounts,
     status: 'ACTIVE',
     currentPosition: 0,
@@ -1102,9 +1149,13 @@ export async function recordReviewAnswer({
   existingDifficulty,
   settings,
   quizMeta = null, // { options, selectedIndex, correctIndex }
+  quotaDay = null,
+  entitlementTier = null,
 }) {
   const today = todayDayString();
   const ts = now();
+  const resolvedQuotaDay = quotaDay || sessionItem?.displayedQuotaDay || session?.quotaDay || today;
+  const resolvedEntitlementTier = entitlementTier || sessionItem?.displayedEntitlementTier || session?.entitlementTier || null;
   const algo = resolveEffectiveAlgorithm(session, settings);
   const desiredRetention = Number(settings?.desiredRetention ?? 0.90);
   const diffThreshold = Number(settings?.difficultyThreshold ?? 2);
@@ -1254,6 +1305,8 @@ export async function recordReviewAnswer({
     direction: session.direction,
     reviewedAt: ts,
     reviewedDay: today,
+    ...(resolvedQuotaDay ? { quotaDay: resolvedQuotaDay } : {}),
+    ...(resolvedEntitlementTier ? { entitlementTier: resolvedEntitlementTier } : {}),
     isCorrect,
     reviewType: session.reviewType,
     mode: session.mode,

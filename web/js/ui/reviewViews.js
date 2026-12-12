@@ -5,6 +5,13 @@
 import { el, formatDaysFa, formatFaNumber, speakSpanish, svgIcon } from '../core/dom.js';
 import { isDue, todayDayString } from '../domain/clock.js';
 import {
+  buildPracticedConceptSet,
+  classifyReviewStopReason,
+  formatFaUtcDate,
+  getRemainingDailyQuota,
+  isConceptEntitled,
+} from '../domain/subscriptionEntitlement.js';
+import {
   buildQuizQuestion,
   extractConceptTexts,
   getCardIntervalPreviews,
@@ -198,12 +205,13 @@ export function renderReviewSetupView(ctx) {
   const { state, actions } = ctx;
   const setup = state.reviewSetup;
   const dir = setup.direction || 'NORMAL';
+  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
   const activeDiffs = getActiveDiffSet(setup.difficultyFilter);
-  const counts = computeReviewSetupCounts(state);
+  const counts = computeReviewSetupCounts(state, entitlement);
 
   const isAdaptiveAlgo = setup.reviewType === 'FSRS' || setup.reviewType === 'SM2';
-  const isLeitnerStage = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(setup.reviewType);
-  const effectiveSessionCount = Math.min(Number(setup.limit || 20), counts.eligibleTotal);
+  const maxByQuota = Number.isFinite(counts.quota.remaining) ? counts.quota.remaining : Number(setup.limit || 20);
+  const effectiveSessionCount = Math.max(0, Math.min(Number(setup.limit || 20), counts.eligibleTotal, maxByQuota));
 
   // Native-style top header (visible on mobile, concise subtitle on desktop)
   const screenHeader = el('div', { className: 'screen-head' },
@@ -218,11 +226,44 @@ export function renderReviewSetupView(ctx) {
         el('h2', { className: 'screen-head-title' }, 'تنظیمات مرور و تمرین')
       )
     ),
-    el('span', {
-      className: 'status-pill tone-blue',
-      style: { fontSize: '0.78rem' },
-    }, dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی')
+    el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+      entitlement && entitlement.isFullAccess === false && counts.quota.limit != null
+        ? el('span', {
+            className: `status-pill ${counts.quota.remaining > 0 ? 'tone-amber' : 'tone-red'}`,
+            style: { fontSize: '0.76rem' },
+          }, `سهمیه امروز: ${formatFaNumber(counts.quota.remaining)} از ${formatFaNumber(counts.quota.limit)}`)
+        : null,
+      el('span', {
+        className: 'status-pill tone-blue',
+        style: { fontSize: '0.78rem' },
+      }, dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی')
+    )
   );
+
+  let subscriptionNotice = null;
+  if (entitlement?.needsOnlineVerification) {
+    subscriptionNotice = el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } },
+      'برای بررسی اعتبار به اینترنت وصل شوید. هم‌اکنون دسترسی پایه برقرار است.'
+    );
+  } else if (entitlement?.status === 'EXPIRING_SOON' && entitlement?.isFullAccess) {
+    subscriptionNotice = el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } },
+      `اشتراک شما تا ${formatFaNumber(entitlement.daysRemaining)} روز دیگر (تاریخ ${formatFaUtcDate(entitlement.expiresAt, entitlement.timeZone)}) به پایان می‌رسد.`
+    );
+  } else if (entitlement && entitlement.isFullAccess === false && counts.quota.limit != null) {
+    const maxStage = entitlement.entitlements?.maxNewPublicStage ?? 3;
+    subscriptionNotice = el('div', { className: 'gemini-card', style: { padding: '12px 14px', fontSize: '0.83rem' } },
+      el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+        el('span', {},
+          `حالت پایه: تا ${formatFaNumber(counts.quota.limit)} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(counts.quota.remaining)}) • واژه‌های عمومی تازه تا مرحله ${formatFaNumber(maxStage)} و همه واژگان تمرین‌شده قبلی.`
+        ),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.navigate('settings'),
+        }, 'وضعیت اشتراک')
+      )
+    );
+  }
 
   // Card 1: Practice Mode (حالت تمرین)
   const modeCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
@@ -471,25 +512,43 @@ export function renderReviewSetupView(ctx) {
       )
     : null;
 
+  let emptyReasonBanner = null;
+  let ctaLabel = `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`;
+  if (counts.stopReason === 'DAILY_QUOTA_REACHED') {
+    const capNum = formatFaNumber(counts.quota.limit ?? 0);
+    ctaLabel = `سقف روزانه پایه (${capNum} پاسخ) تکمیل شده است`;
+    emptyReasonBanner = el('div', { className: 'alert-error', style: { fontSize: '0.84rem' } },
+      `سقف ${capNum} پاسخ روزانه شما در حالت پایه پر شده است. پیشرفت قبلی و تاریخ مرور بعدی کارت‌ها محفوظ می‌ماند.`
+    );
+  } else if (counts.stopReason === 'STAGE_LOCKED_NO_NEW') {
+    const maxStageNum = formatFaNumber(entitlement?.entitlements?.maxNewPublicStage ?? 3);
+    ctaLabel = `واژگان جدید بعدی نیازمند اشتراک فعال هستند`;
+    emptyReasonBanner = el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } },
+      `در حالت پایه، معرفی واژگان عمومی جدید تا مرحله ${maxStageNum} مجاز است (${formatFaNumber(counts.lockedNewStageCount)} واژه در مراحل بالاتر قرار دارد). می‌توانید واژگان تمرین‌شده، مراحل ۱ تا ${maxStageNum} یا واژگان شخصی را مرور کنید.`
+    );
+  } else if (counts.stopReason === 'QUEUE_EMPTY' || effectiveSessionCount === 0) {
+    ctaLabel = 'واژه‌ای با این فیلتر برای مرور آماده نیست';
+  }
+
   // Full-width Rounded Pill Start CTA
   const startCta = el('button', {
     type: 'button',
     className: 'review-start-cta',
-    disabled: counts.eligibleTotal === 0,
+    disabled: effectiveSessionCount === 0,
     onClick: () => actions.startSession(),
   },
     svgIcon('play', 22),
-    counts.eligibleTotal > 0
-      ? `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`
-      : 'واژه‌ای با این فیلتر موجود نیست'
+    ctaLabel
   );
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
+    subscriptionNotice,
     modeCard,
     sourceCard,
     diffAndLimitCard,
     relatedReviewControl,
+    emptyReasonBanner,
     startCta
   );
 }
@@ -505,6 +564,15 @@ export function renderStudySessionView(ctx) {
   }
 
   const item = session.items[idx];
+  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
+  if (item && !item.displayedAtCaptured) {
+    item.displayedAtCaptured = true;
+    item.displayedQuotaDay = entitlement?.quotaDay || session.quotaDay || todayDayString();
+    item.displayedEntitlementTier = entitlement
+      ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL')
+      : (session.entitlementTier || null);
+  }
+  const quota = getRemainingDailyQuota(entitlement, state.historyRows);
   const concept = item.concept;
   const pct = Math.round((idx / Math.max(1, session.totalItems)) * 100);
 
@@ -514,6 +582,11 @@ export function renderStudySessionView(ctx) {
         el('span', { className: 'badge badge-primary' },
           `کارت ${formatFaNumber(idx + 1)} از ${formatFaNumber(session.totalItems)}`
         ),
+        entitlement && entitlement.isFullAccess === false && quota.limit != null
+          ? el('span', { className: `badge ${quota.remaining > 0 ? 'badge-warning' : 'badge-danger'}` },
+              `باقیمانده امروز: ${formatFaNumber(quota.remaining)} از ${formatFaNumber(quota.limit)}`
+            )
+          : null,
         el('button', {
           type: 'button',
           className: 'btn btn-ghost btn-sm',
@@ -832,6 +905,12 @@ export function renderSessionSummaryView(ctx) {
         `${formatFaNumber(summary.correct)} پاسخ صحیح از ${formatFaNumber(summary.total)} واژه`
       )
     ),
+
+    summary.endedEarlyReason === 'DAILY_QUOTA_REACHED'
+      ? el('div', { className: 'alert-warning', style: { fontSize: '0.86rem' } },
+          `ظرفیت ${formatFaNumber(summary.dailyCap ?? 0)} پاسخ روزانه شما در حالت پایه پر شد و ادامه جلسه برای حفظ سهمیه و موعد کارت‌های باقی‌مانده متوقف گردید.`
+        )
+      : null,
 
     summary.newlyUnlocked && summary.newlyUnlocked.length > 0
       ? el('div', { className: 'gemini-card stack' },

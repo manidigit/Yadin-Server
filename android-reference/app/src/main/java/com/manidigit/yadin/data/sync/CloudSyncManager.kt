@@ -545,7 +545,9 @@ class CloudSyncManager(
                     quizLevel = qLevel,
                     optionsJson = payload.str("optionsJson"),
                     selectedIndex = payload.intOrNull("selectedIndex"),
-                    correctIndex = payload.intOrNull("correctIndex")
+                    correctIndex = payload.intOrNull("correctIndex"),
+                    quotaDay = payload.str("quotaDay")?.takeIf { it.isNotBlank() },
+                    entitlementTier = payload.str("entitlementTier")?.takeIf { it.isNotBlank() }
                 )
                 reviewSessionDao.insertHistoryItem(historyEntity)
             }
@@ -1276,7 +1278,9 @@ class CloudSyncManager(
                     quizLevel = qLevel,
                     optionsJson = payload.str("optionsJson"),
                     selectedIndex = payload.intOrNull("selectedIndex"),
-                    correctIndex = payload.intOrNull("correctIndex")
+                    correctIndex = payload.intOrNull("correctIndex"),
+                    quotaDay = payload.str("quotaDay")?.takeIf { it.isNotBlank() },
+                    entitlementTier = payload.str("entitlementTier")?.takeIf { it.isNotBlank() }
                 )
                 reviewSessionDao.insertHistoryItem(entity)
                 true
@@ -1372,7 +1376,7 @@ class CloudSyncManager(
     /**
      * درج یا به‌روزرسانی ایمن یک مفهوم دریافتی از سرور (چه شخصی و چه سراسری) بدون هیچ آسیبی به پیشرفت کاربر.
      */
-    suspend fun upsertServerConceptInTransaction(dto: ServerConceptDto) {
+    suspend fun upsertServerConceptInTransaction(dto: ServerConceptDto, scope: String = "personal") {
         val now = System.currentTimeMillis()
         val existingConcept = conceptDao.getConceptById(dto.id)
         val entryType = parseEnum(dto.entryType, EntryType.WORD)
@@ -1398,6 +1402,7 @@ class CloudSyncManager(
         }
         val validCategoryIds = candidateCatIds.filter { it in existingCatIds }
         val safePrimaryCategory = dto.categoryId?.takeIf { it in existingCatIds } ?: validCategoryIds.firstOrNull()
+        val resolvedScope = if (scope == "global") "global" else (existingConcept?.scope ?: "personal")
 
         val conceptEntity = ConceptEntity(
             id = dto.id,
@@ -1407,7 +1412,8 @@ class CloudSyncManager(
             createdAt = existingConcept?.createdAt ?: dto.clientCreatedAt?.takeIf { it > 0L } ?: now,
             updatedAt = dto.clientUpdatedAt?.takeIf { it > 0L } ?: now,
             grammarRole = GrammarRole.fromString(dto.grammarRole),
-            isNegative = dto.isNegative
+            isNegative = dto.isNegative,
+            scope = resolvedScope
         )
         if (existingConcept == null) {
             conceptDao.insertConcept(conceptEntity)

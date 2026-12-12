@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.domain.model.ReviewType
@@ -64,10 +65,12 @@ fun HomeScreen(
     activePair: String,
     focusedCount: Int = 0,
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     onOpenReviewSetup: (ReviewType) -> Unit,
     onDifficultyFilterClick: (VocabularyDifficulty) -> Unit,
     onOpenFocusReview: () -> Unit = {},
-    onOpenAppUpdate: () -> Unit = {}
+    onOpenAppUpdate: () -> Unit = {},
+    onOpenSubscriptionSettings: () -> Unit = {}
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -144,6 +147,97 @@ fun HomeScreen(
                     state = appUpdateState,
                     onClick = onOpenAppUpdate
                 )
+            }
+        }
+
+        if (subscriptionUiState != null && (subscriptionUiState.isBasic || subscriptionUiState.isExpiringSoon)) {
+            item(key = "subscription_home_banner") {
+                val remainingQuota = subscriptionUiState.remainingDailyQuota ?: 0
+                val bannerBg = if (remainingQuota <= 0) {
+                    colors.error.copy(alpha = 0.12f)
+                } else if (subscriptionUiState.isExpiringSoon) {
+                    colors.warning.copy(alpha = 0.12f)
+                } else {
+                    colors.primary.copy(alpha = 0.10f)
+                }
+                val bannerBorder = if (remainingQuota <= 0) {
+                    colors.error.copy(alpha = 0.40f)
+                } else if (subscriptionUiState.isExpiringSoon) {
+                    colors.warning.copy(alpha = 0.40f)
+                } else {
+                    colors.primary.copy(alpha = 0.30f)
+                }
+                val bannerIcon = if (remainingQuota <= 0) {
+                    YadinIcons.statusWarning
+                } else if (subscriptionUiState.isExpiringSoon) {
+                    YadinIcons.statusWarning
+                } else {
+                    YadinIcons.brandSparkle
+                }
+                val bannerIconTint = if (remainingQuota <= 0) {
+                    colors.error
+                } else if (subscriptionUiState.isExpiringSoon) {
+                    colors.warning
+                } else {
+                    colors.primary
+                }
+                val mainText = if (remainingQuota <= 0) {
+                    stringResource(
+                        R.string.sub_banner_quota_finished,
+                        subscriptionUiState.dailyQuotaUsed.toString().formatDigits(),
+                        subscriptionUiState.dailyQuotaLimit.toString().formatDigits()
+                    )
+                } else if (subscriptionUiState.isExpiringSoon && subscriptionUiState.daysRemaining != null) {
+                    stringResource(
+                        R.string.sub_banner_expiring_soon,
+                        subscriptionUiState.daysRemaining.toString().formatDigits()
+                    )
+                } else {
+                    stringResource(
+                        R.string.sub_banner_quota_low,
+                        remainingQuota.toString().formatDigits()
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(bannerBg)
+                        .border(1.dp, bannerBorder, RoundedCornerShape(12.dp))
+                        .clickable { onOpenSubscriptionSettings() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("home_subscription_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = bannerIcon,
+                            contentDescription = null,
+                            tint = bannerIconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = mainText,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            if (subscriptionUiState.isBasic) {
+                                Text(
+                                    text = stringResource(R.string.sub_banner_upgrade_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 10.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
