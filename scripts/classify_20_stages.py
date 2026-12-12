@@ -10,6 +10,7 @@ Strictly implements docs/20_STAGE_SPANISH_LEARNING_ROADMAP.md:
   - Zero-Orphan Policy: 100% of items mapped to 1..20
 """
 
+import csv
 import json
 import re
 import sys
@@ -780,7 +781,7 @@ def classify_item(item, cats_by_id, seed_roles, pilot_map, lexicon_stage):
     es = clean_spanish(raw_es)
     low = es.lower()
     core_no_art = strip_leading_article(low)
-    first_var = strip_leading_article(first_slash_variant(low))
+    first_var = strip_leading_article(first_slash_variant(core_no_art))
     tokens = tokenize_words(es)
     core_tokens = tokenize_words(core_no_art)
     n_tok = len(tokens)
@@ -922,7 +923,7 @@ def classify_item(item, cats_by_id, seed_roles, pilot_map, lexicon_stage):
     # Short daily verb+object chores/cooking (Stage 6)
     if re.match(r"^(?:añadir|poner|cortar|mezclar|freír|hervir|lavar|limpiar|apagar|encender|alquilar|cambiar|actualizar|apoyar)\b", low) and n_tok <= 4 and diff in ("EASY", "MEDIUM", "HARD"):
         if diff in ("EASY", "MEDIUM") or cat_name == "افعال پایه":
-            return 6
+            return max(6, g_stage, hardest_word_stage)
 
     # Clinic / Reception / Daily survival greetings
     if low.startswith(("buenos días", "buenas tardes", "buenas noches")) and n_tok <= 6 and g_stage <= 5:
@@ -987,23 +988,31 @@ def classify_item(item, cats_by_id, seed_roles, pilot_map, lexicon_stage):
     return max(1, min(20, int(final_stage)))
 
 
+def load_manual_stages(path=None):
+    if path is None:
+        path = Path(__file__).resolve().parents[1] / "docs/learning-priority/priority-matches-512.csv"
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream)
+        next(rows)
+        result = {}
+        for row in rows:
+            cid, stage = row[0], int(row[2])
+            if not cid or cid in result or not 1 <= stage <= 20:
+                raise ValueError(f"Invalid manual stage for {cid}")
+            result[cid] = stage
+        return result
+
+
 def main():
     live_path = Path("/tmp/yadin_live_rev135.json")
     seed_path = Path("android-reference/app/src/main/assets/seed/vocabulary_seed.json")
-    pilot_path = Path("web/js/domain/priorityPilot.js")
 
     live = json.loads(live_path.read_text(encoding="utf-8"))
     seed = json.loads(seed_path.read_text(encoding="utf-8"))
     seed_roles = {c["id"]: c.get("grammarRole") for c in seed["data"]["concepts"]}
     cats_by_id = {c["id"]: c["name"] for c in live["categories"]}
 
-    pilot_js = pilot_path.read_text(encoding="utf-8")
-    stage_arrays = re.findall(r"\[\s*((?:\"[^\"]+\",?\s*)+)\]", pilot_js)
-    pilot_map = {}
-    for idx, block in enumerate(stage_arrays, 1):
-        for cid in re.findall(r"\"([a-f0-9-]+)\"", block):
-            pilot_map[cid] = idx
-
+    pilot_map = load_manual_stages()
     items = live["items"]
 
     # Pass 1: single-word stage lexicon
