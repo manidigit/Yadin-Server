@@ -152,36 +152,36 @@ fun HomeScreen(
 
         if (subscriptionUiState != null && (subscriptionUiState.isBasic || subscriptionUiState.isExpiringSoon)) {
             item(key = "subscription_home_banner") {
-                val remainingQuota = subscriptionUiState.remainingDailyQuota ?: 0
-                val bannerBg = if (remainingQuota <= 0) {
+                val remainingQuota = subscriptionUiState.remainingDailyQuota
+                val bannerBg = if (subscriptionUiState.isQuotaExhausted) {
                     colors.error.copy(alpha = 0.12f)
                 } else if (subscriptionUiState.isExpiringSoon) {
                     colors.warning.copy(alpha = 0.12f)
                 } else {
                     colors.primary.copy(alpha = 0.10f)
                 }
-                val bannerBorder = if (remainingQuota <= 0) {
+                val bannerBorder = if (subscriptionUiState.isQuotaExhausted) {
                     colors.error.copy(alpha = 0.40f)
                 } else if (subscriptionUiState.isExpiringSoon) {
                     colors.warning.copy(alpha = 0.40f)
                 } else {
                     colors.primary.copy(alpha = 0.30f)
                 }
-                val bannerIcon = if (remainingQuota <= 0) {
+                val bannerIcon = if (subscriptionUiState.isQuotaExhausted) {
                     YadinIcons.statusWarning
                 } else if (subscriptionUiState.isExpiringSoon) {
                     YadinIcons.statusWarning
                 } else {
                     YadinIcons.brandSparkle
                 }
-                val bannerIconTint = if (remainingQuota <= 0) {
+                val bannerIconTint = if (subscriptionUiState.isQuotaExhausted) {
                     colors.error
                 } else if (subscriptionUiState.isExpiringSoon) {
                     colors.warning
                 } else {
                     colors.primary
                 }
-                val mainText = if (remainingQuota <= 0) {
+                val mainText = if (subscriptionUiState.isQuotaExhausted) {
                     stringResource(
                         R.string.sub_banner_quota_finished,
                         subscriptionUiState.dailyQuotaUsed.toString().formatDigits(),

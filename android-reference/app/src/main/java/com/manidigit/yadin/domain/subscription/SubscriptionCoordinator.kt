@@ -43,7 +43,8 @@ data class SubscriptionUiState(
     val isBasic: Boolean get() = !isFullAccess
     val maxFreeStage: Int get() = maxNewPublicStage
     val dailyQuotaUsed: Int get() = usedDailyReviews
-    val dailyQuotaLimit: Int get() = maxDailyReviews ?: 20
+    val dailyQuotaLimit: Int get() = maxDailyReviews ?: evaluation.policy.effectiveDailyFreeCap ?: evaluation.policy.dailyFreeCap
+    val isQuotaExhausted: Boolean get() = isBasic && remainingDailyQuota == 0
     val daysRemaining: Int? get() = evaluation.daysRemaining
     val isExpiringSoon: Boolean get() = evaluation.status == SubscriptionStatus.EXPIRING_SOON
     val isOfflineExpired: Boolean get() = evaluation.needsOnlineVerification && evaluation.status == SubscriptionStatus.EXPIRED
@@ -99,7 +100,9 @@ class SubscriptionCoordinator(
         runCatching {
             connectivityManager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    val reconnecting = !_isOnline.value
                     _isOnline.value = true
+                    if (reconnecting) refreshAndSyncOnResume()
                 }
 
                 override fun onLost(network: Network) {
@@ -124,9 +127,10 @@ class SubscriptionCoordinator(
         cloudAuthStore.quotaTzStateFlow,
         _isOnline
     ) { session, policy, anchor, tzState, online ->
-        evaluateInternal(session, policy, anchor, tzState, online)
-    }.combine(tickerFlow) { eval, _ ->
-        eval
+        // Re-read wall and monotonic clocks even if account and connectivity are unchanged.
+        { evaluateInternal(session, policy, anchor, tzState, online) }
+    }.combine(tickerFlow) { evaluate, _ ->
+        evaluate()
     }.flatMapLatest { eval ->
         reviewSessionDao.countUniqueBasicReviewsForQuotaDayFlow(eval.quotaDay).map { used ->
             eval to used

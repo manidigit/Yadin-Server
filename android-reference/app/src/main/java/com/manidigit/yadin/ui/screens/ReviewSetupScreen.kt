@@ -174,7 +174,10 @@ fun ReviewSetupScreen(
         onlyFocused,
         freePracticeFocus,
         defaultAlgorithm,
-        statistics?.reviewedTodayCount
+        statistics?.reviewedTodayCount,
+        subscriptionUiState?.tier,
+        subscriptionUiState?.maxFreeStage,
+        subscriptionUiState?.quotaDay
     ) {
         onFilterChanged(buildFilters())
     }
@@ -200,8 +203,7 @@ fun ReviewSetupScreen(
 
             if (subscriptionUiState != null && subscriptionUiState.isBasic) {
                 item {
-                    val remainingQuota = subscriptionUiState.remainingDailyQuota ?: 0
-                    val quotaColor = if (remainingQuota <= 0) colors.error else colors.primary
+                    val quotaColor = if (subscriptionUiState.isQuotaExhausted) colors.error else colors.primary
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -710,7 +712,7 @@ fun ReviewSetupScreen(
         }
 
         // Bottom CTA Bar
-        val isQuotaExhausted = subscriptionUiState != null && (subscriptionUiState.remainingDailyQuota ?: 0) <= 0
+        val isQuotaExhausted = subscriptionUiState?.isQuotaExhausted == true
         val isStageLocked = !isQuotaExhausted && candidateCount == 0 && setupPreEntitlementCount > 0 &&
             (sessionStopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW ||
              (subscriptionUiState?.isBasic == true))

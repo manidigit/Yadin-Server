@@ -960,11 +960,11 @@ libro: کتاب</string>
     <string name="sub_refresh_btn">به‌روزرسانی وضعیت اشتراک</string>
     <string name="sub_refreshing">در حال بررسی وضعیت...</string>
     <string name="sub_banner_quota_low">سهمیه مرور روزانه: %1$s مرور باقی‌مانده</string>
-    <string name="sub_banner_quota_finished">سهمیه مرورهای پایه امروز به پایان رسید (%1$s از %2$s). فردا مجدداً شارژ می‌شود.</string>
+    <string name="sub_banner_quota_finished">سهمیه امروز تمام شد. %1$s از %2$s مرور مصرف شده است. فردا سهمیه تازه می‌شود.</string>
     <string name="sub_banner_expiring_soon">اشتراک شما رو به اتمام است (%1$s روز باقی‌مانده).</string>
     <string name="sub_banner_upgrade_hint">برای دسترسی به همه ۲۰ مرحله و مرور نامحدود، اشتراک تهیه کنید.</string>
     <string name="sub_stop_quota_title">سقف مرور روزانه تکمیل شد</string>
-    <string name="sub_stop_quota_desc">شما امروز سقف مجاز مرورها (%1$s مرور) را انجام داده‌اید. مرورهای شما ذخیره شدند و فردا سهمیه جدید فعال می‌شود. واژگان شخصی بدون محدودیت در دسترس هستند.</string>
+    <string name="sub_stop_quota_desc">شما امروز سقف مجاز مرورها (%1$s مرور) را انجام داده‌اید. مرورهای شما ذخیره شدند و فردا سهمیه جدید فعال می‌شود.</string>
     <string name="sub_stop_stage_title">واژگان مراحل بالاتر نیازمند اشتراک است</string>
     <string name="sub_stop_stage_desc">واژگان جدید این جلسه در مراحل بالاتر از سطح %1$s قرار دارند. برای باز شدن تمام ۲۰ مرحله آموزشی، اشتراک خود را ارتقا دهید.</string>
     <string name="sub_fsrs_locked_badge">ویژه اشتراک فعال</string>

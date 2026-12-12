@@ -1,5 +1,15 @@
 # Changelog
 
+## Android 2.8 (223) — 2026-12-12
+
+<!-- android:223:2.8:fa -->
+رفع مسدود شدن اشتباه مرور برای مدیر و مشترکان فعال. اصلاح پیام مصرف سهمیه، هشدار انقضا و به‌روزرسانی سهمیه در تغییر روز و اتصال مجدد.
+<!-- /android -->
+
+<!-- android:223:2.8:en -->
+Restore review access for admins and active subscribers. Correct quota and expiry banners and refresh eligibility across midnight and reconnection.
+<!-- /android -->
+
 ## Android 2.7 (222) — 2026-12-12
 
 <!-- android:222:2.7:fa -->

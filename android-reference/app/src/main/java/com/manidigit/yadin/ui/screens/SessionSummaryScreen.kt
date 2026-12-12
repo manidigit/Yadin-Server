@@ -69,7 +69,7 @@ fun SessionSummaryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            val isQuotaStop = stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.DAILY_QUOTA_REACHED
+            val isQuotaStop = subscriptionUiState?.isQuotaExhausted == true && stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.DAILY_QUOTA_REACHED
             val isStageStop = stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW
 
             val headerIcon = when {
@@ -107,7 +107,7 @@ fun SessionSummaryScreen(
             val subtitleText = when {
                 isQuotaStop -> stringResource(
                     R.string.sub_stop_quota_desc,
-                    (subscriptionUiState?.dailyQuotaLimit ?: 50).toString().formatDigits()
+                    subscriptionUiState!!.dailyQuotaLimit.toString().formatDigits()
                 )
                 isStageStop -> stringResource(
                     R.string.sub_stop_stage_desc,

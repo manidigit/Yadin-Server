@@ -960,11 +960,11 @@ libro: book</string>
     <string name="sub_refresh_btn">Refresh Subscription Status</string>
     <string name="sub_refreshing">Verifying status...</string>
     <string name="sub_banner_quota_low">Daily quota: %1$s reviews remaining</string>
-    <string name="sub_banner_quota_finished">Daily basic review quota reached (%1$s of %2$s). Resets tomorrow.</string>
+    <string name="sub_banner_quota_finished">Daily quota reached. Used %1$s of %2$s reviews. Resets tomorrow.</string>
     <string name="sub_banner_expiring_soon">Your subscription is expiring soon (%1$s days remaining).</string>
     <string name="sub_banner_upgrade_hint">Upgrade to unlock all 20 stages and unlimited reviews.</string>
     <string name="sub_stop_quota_title">Daily Review Quota Reached</string>
-    <string name="sub_stop_quota_desc">You have completed your daily quota of %1$s reviews today. Your progress has been saved, and quota refreshes tomorrow. Personal vocabulary remains unlimited.</string>
+    <string name="sub_stop_quota_desc">You have completed your daily quota of %1$s reviews today. Your progress has been saved, and quota refreshes tomorrow.</string>
     <string name="sub_stop_stage_title">Advanced Stages Require Subscription</string>
     <string name="sub_stop_stage_desc">New words in this session belong to stages above stage %1$s. Upgrade your subscription to unlock all 20 progressive learning stages.</string>
     <string name="sub_fsrs_locked_badge">Subscription Required</string>

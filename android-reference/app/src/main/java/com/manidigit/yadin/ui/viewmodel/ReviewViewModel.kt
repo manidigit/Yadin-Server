@@ -212,7 +212,7 @@ class ReviewViewModel(
                 val maxPublic = sub?.maxNewPublicStage ?: 3
                 val remaining = sub?.remainingDailyQuota
 
-                if (!isFull && remaining != null && remaining <= 0) {
+                if (sub?.isQuotaExhausted == true) {
                     _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
                     _activeSession.value = null
                     _sessionCards.value = emptyList()
@@ -422,7 +422,7 @@ class ReviewViewModel(
 
                 if (idx + 1 < cards.size) {
                     val liveSub = subscriptionProvider?.invoke()
-                    if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0) {
+                    if (liveSub?.isQuotaExhausted == true) {
                         _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
                         reviewRepo.completeSession(session.id)
                         withContext(Dispatchers.Main) {
@@ -460,7 +460,7 @@ class ReviewViewModel(
             lastSubmitFlashcardJob?.join()
             if (idx + 1 < cards.size) {
                 val liveSub = subscriptionProvider?.invoke()
-                if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0 && !_flashcardUserAnswers.value.containsKey(idx + 1)) {
+                if (liveSub?.isQuotaExhausted == true && !_flashcardUserAnswers.value.containsKey(idx + 1)) {
                     _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
                     if (session != null) reviewRepo.completeSession(session.id)
                     withContext(Dispatchers.Main) {
@@ -619,7 +619,7 @@ class ReviewViewModel(
             lastSubmitQuizJob?.join()
             if (idx + 1 < questions.size) {
                 val liveSub = subscriptionProvider?.invoke()
-                if (liveSub != null && !liveSub.isFullAccess && (liveSub.remainingDailyQuota ?: Int.MAX_VALUE) <= 0 && !_quizUserAnswers.value.containsKey(idx + 1)) {
+                if (liveSub?.isQuotaExhausted == true && !_quizUserAnswers.value.containsKey(idx + 1)) {
                     _sessionStopReason.value = ReviewStopReason.DAILY_QUOTA_REACHED
                     if (session != null) reviewRepo.completeSession(session.id)
                     withContext(Dispatchers.Main) {
