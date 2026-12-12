@@ -1,5 +1,17 @@
 # Changelog
 
+## Android 2.7 (222) — 2026-12-12
+
+<!-- android:222:2.7:fa -->
+رفع خطای شروع برنامه هنگام بررسی اتصال اینترنت. اگر اندروید اجازه بررسی شبکه را ندهد، یادین در حالت آفلاین شروع می‌شود.
+<!-- /android -->
+
+<!-- android:222:2.7:en -->
+Handle restricted network access during startup and continue offline when Android denies the network status check.
+<!-- /android -->
+
+CI builds a new APK, logs its SHA-256 and launches that same artifact twice on Android 14. Removed the one-time comparison with 2.6. Application code is unchanged.
+
 ## Android 2.7 (220) — 2026-12-12
 
 <!-- android:220:2.7:fa -->

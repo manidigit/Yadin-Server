@@ -11,10 +11,7 @@ launch() {
   adb shell pidof "$pkg" || return 1
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity' | grep -F "$pkg/" || return 1
 }
-if [[ -f baseline/app-debug.apk ]]; then
-  adb install baseline/app-debug.apk
-  launch || echo 'Baseline failed to start'
-fi
+sha256sum candidate/app-debug.apk
 adb install -r candidate/app-debug.apk
 launch
 launch
