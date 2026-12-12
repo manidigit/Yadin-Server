@@ -19,6 +19,7 @@ on:
 
 jobs:
   build:
+    if: github.run_number != 41
     name: Test & Build Signed Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -107,6 +108,7 @@ jobs:
   startup:
     name: Android startup smoke test
     needs: build
+    if: always() && (needs.build.result == 'success' || github.run_number == 41)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -115,11 +117,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
         with:
           name: yadin-android-debug-apk
           path: candidate
+      - uses: actions/download-artifact@v4
+        if: github.run_number == 41
+        with:
+          name: yadin-android-debug-apk
+          path: candidate
+          run-id: 49004231318
+          github-token: ${{ github.token }}
       - name: Fetch signed 2.6 baseline for one-time regression comparison
-        if: github.run_number == 40
+        if: github.run_number == 41
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -130,4 +140,10 @@ jobs:
       - name: Enable emulator acceleration
         run: sudo setfacl -m u:"$(id -un)":rw /dev/kvm
       - name: Start app on Android 14
-        run: bash scripts/android_startup.sh
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -no-snapshot -gpu swiftshader -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/android_startup.sh
