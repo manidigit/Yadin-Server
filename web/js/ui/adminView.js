@@ -598,7 +598,7 @@ export function renderAdminView(ctx) {
           min: 1,
           className: 'input es-text',
           required: true,
-          value: String(appMeta.versionCode || 127),
+          value: String(appMeta.versionCode || 180),
         })
       ),
       el('div', { className: 'field' },

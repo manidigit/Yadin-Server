@@ -294,7 +294,7 @@ function renderSetupPanel(ctx) {
 
 export function buildAndroidTopInstallPill(state, actions) {
   const info = state.androidAppVersion;
-  const targetVersionCode = Number(info?.versionCode || 127);
+  const targetVersionCode = Number(info?.versionCode || 180);
   if (!isAndroidBrowser() || isAndroidAppInstalledOrHandled(targetVersionCode)) {
     return null;
   }
@@ -2336,8 +2336,8 @@ export function renderSettingsView(ctx) {
   // Card 10: Android Native App Status & Download (اپلیکیشن اندروید)
   const appMeta = state.androidAppVersion || {};
   const androidStatus = getAndroidInstalledStatus();
-  const currentVerCode = Number(appMeta.versionCode || 127);
-  const currentVerName = appMeta.versionName || '2.5.5';
+  const currentVerCode = Number(appMeta.versionCode || 180);
+  const currentVerName = appMeta.versionName || '2.6';
   const isInstalledOnDevice = Boolean(androidStatus.isInstalled || (androidStatus.handledVersionCode >= currentVerCode));
 
   const androidAppCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },

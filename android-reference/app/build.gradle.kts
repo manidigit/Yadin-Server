@@ -82,8 +82,7 @@ android {
         require(Regex("[1-9][0-9]*[.][0-9]").matches(releaseName)) {
             "Use major.minor with one minor digit, e.g. 2.9 then 3.0"
         }
-            ?: System.getenv("YADIN_VERSION_NAME")?.takeIf { it.isNotBlank() }
-        versionCode = maxOf(127, ciVersionCode ?: 127)
+        versionCode = maxOf(180, ciVersionCode ?: 180)
         versionName = releaseName
 
         buildConfigField("int", "BUNDLED_SEED_REVISION", bundledSeedRevision.toString())
