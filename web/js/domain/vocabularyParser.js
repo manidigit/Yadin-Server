@@ -417,8 +417,17 @@ export function splitTranslations(text) {
   return deduplicatePersianTranslations(rawResult);
 }
 
+// Apply only to an already separated field, never to a bilingual line.
+function cleanFieldEdges(value) {
+  const original = value.trim();
+  if (/^(?:https?:\/\/|\/\S+\/\S+)/i.test(original)) return original;
+  const cleaned = original.replace(/^(?:[•-]\s+|[\/*]+\s*|_{2,}\s*)+/u, '')
+    .replace(/[\/\s*]+$|_{2,}$/u, '').trim();
+  return /[\p{L}]/u.test(cleaned) ? cleaned : original;
+}
+
 export function normalizeSpanishPunctuation(input) {
-  let text = String(input || '').trim().replace(/^(?:\*+|_{2,})\s*|\s*(?:\*+|_{2,})$/g, '').trim();
+  let text = cleanFieldEdges(String(input || ''));
   const isLatin = !isRtlText(text) && hasLatin(text);
 
   if (isLatin && text.startsWith('!') && text.length > 1) {
@@ -485,7 +494,7 @@ export function normalizeSpanishPunctuation(input) {
 }
 
 export function normalizePersianTranslation(rawPersian, spanishSourceText = null) {
-  let text = cleanText(rawPersian);
+  let text = cleanFieldEdges(cleanText(rawPersian));
   if (!text) return '';
   if (isRtlText(text) || startsWithPersianScript(text)) {
     text = text.replace(/\?/g, '؟');

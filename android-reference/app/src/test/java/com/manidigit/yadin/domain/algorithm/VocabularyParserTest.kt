@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VocabularyParserTest {
+    @Test fun cleanupEdges() {
+        val utils = com.manidigit.yadin.domain.text.TextUtilities
+        assertEquals("Tienda", utils.normalizeSpanishPunctuation("Tienda /").first)
+        assertEquals("El / La estudiante", utils.normalizeSpanishPunctuation("El / La estudiante").first)
+        assertEquals("کشمش", utils.normalizePersianTranslation("* کشمش").first)
+        assertEquals("۲ * ۳", utils.normalizePersianTranslation("۲ * ۳").first)
+    }
+
 
     @Test
     fun parseSimpleWordAndTranslation() {

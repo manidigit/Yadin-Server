@@ -2652,3 +2652,12 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
     'QUEUE_EMPTY'
   );
 });
+
+test('Clean only field edges after language separation', () => {
+  assert.deepEqual(parseVocabularyText('Pasa — رد می‌شود، * اتفاق می‌افتد').entries[0].translations, ['رد می‌شود','اتفاق می‌افتد']);
+  assert.equal(parseVocabularyText('casa / خانه').entries[0].sourceText,'casa');
+  for (const word of ['Tienda /','Tienda/','/ Tienda','Tienda //']) assert.equal(normalizeSpanishPunctuation(word), 'Tienda');
+  for (const word of ['el / la estudiante','A/B','***','/']) assert.equal(normalizeSpanishPunctuation(word), word);
+  for (const tr of ['* کشمش','**کشمش**','• کشمش','- کشمش','کشمش /']) assert.equal(normalizePersianTranslation(tr), 'کشمش');
+  for (const tr of ['۲ * ۳','۱/۲','کشمش (اسم - انگور خشک‌شده)']) assert.equal(normalizePersianTranslation(tr), tr);
+});

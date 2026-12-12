@@ -427,9 +427,19 @@ object TextUtilities {
      * 6. Prepends missing opening "¿" or "¡" for Spanish sentences ending with "?" or "!" (e.g., "Hasta mañana!" -> "¡Hasta mañana!")
      * 7. Strips trailing stray delimiters like stray semicolons or colons
      */
+    private fun cleanFieldEdges(value: String, modifications: MutableList<String>): String {
+        if (Regex("""^(?:https?://|/\S+/\S+)""", RegexOption.IGNORE_CASE).containsMatchIn(value)) return value
+        val cleaned = value.replace(Regex("""^(?:[•-]\s+|[/*]+\s*|_{2,}\s*)+"""), "")
+            .replace(Regex("""[/\s*]+$|_{2,}$"""), "").trim()
+        if (cleaned == value || cleaned.none { it.isLetter() }) return value
+        modifications.add("حذف نشانهٔ اضافی ابتدا یا انتهای متن")
+        return cleaned
+    }
+
     fun normalizeSpanishPunctuation(input: String): Pair<String, List<String>> {
         var text = input.trim()
         val modifications = mutableListOf<String>()
+        text = cleanFieldEdges(text, modifications)
         val isLatin = !isRtlText(text) && text.any { it in 'A'..'Z' || it in 'a'..'z' || it in '\u00C0'..'\u00FF' }
 
         // 1. Convert leading regular "!" or "?" on Spanish/Latin text to inverted "¡" or "¿"
@@ -618,6 +628,7 @@ object TextUtilities {
         if (text.isBlank()) return Pair("", emptyList())
         val modifications = mutableListOf<String>()
 
+        text = cleanFieldEdges(text, modifications)
         if (isRtlText(text) || startsWithPersianScript(text)) {
             if (text.contains('?')) {
                 text = text.replace('?', '؟')
