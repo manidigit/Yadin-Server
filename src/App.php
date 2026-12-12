@@ -217,6 +217,7 @@ final class App
         $router->post('/api/v1/admin/bootstrap', static fn(Request $r): Response => $getContainer()['adminUsersController']->bootstrap($r));
 
         $adminChain = [$authMw, $adminMw];
+        $router->post('/api/v1/admin/migrations/apply', static fn(Request $r): Response => $getContainer()['adminUsersController']->applyMigrations($r), $adminChain);
         $router->post('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->create($r), $adminChain);
         $router->get('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->list($r), $adminChain);
         $router->patch('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);

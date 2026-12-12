@@ -13,6 +13,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -24,6 +25,16 @@ from typing import Any
 
 DEFAULT_API_BASE = "https://yadin.manico.es/yadin/api/v1"
 YADIN_UUID_NAMESPACE = uuid.UUID("7f3b8c10-5b2e-4f9a-9c71-82b1d4e60901")
+
+
+def clean_seed_field(text: str) -> str:
+    """Normalize individual fields only, preserving interior punctuation and identities."""
+    original = text.strip()
+    if re.match(r'^(?:https?://|/\S+/\S+)', original, re.I):
+        return original
+    clean = re.sub(r'^(?:[•-]\s+|[/*]+\s*|_{2,}\s*)+', '', original)
+    clean = re.sub(r'[/\s*]+$|_{2,}$', '', clean).strip()
+    return clean if any(c.isalpha() for c in clean) else original
 
 
 def fetch_json(url: str, retries: int = 4, timeout: int = 30) -> Any:
@@ -190,6 +201,11 @@ def main() -> int:
             lang = str(ct.get("languageCode") or "es").strip().lower()
             text = str(ct.get("text") or "")
             canonical = str(ct.get("canonicalKey") or "").strip() or text.strip().lower()
+            if lang in ("es", "fa"):
+                cleaned = clean_seed_field(text)
+                if cleaned != text:
+                    canonical = cleaned.lower()
+                    text = cleaned
             note = ct.get("note")
             if isinstance(note, str):
                 note = note.strip() or None
