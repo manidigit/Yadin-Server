@@ -74,7 +74,7 @@ function toggleDifficultyFilter(setup, diffId) {
 /**
  * Single-pass live eligibility counter for Review Setup (mirrors Android ReviewSetupScreen counts).
  */
-function computeReviewSetupCounts(state) {
+function computeReviewSetupCounts(state, entitlement = null) {
   const setup = state.reviewSetup;
   const dir = setup.direction || 'NORMAL';
   const today = todayDayString();
@@ -83,6 +83,9 @@ function computeReviewSetupCounts(state) {
   const practiceFilter = setup.practiceFilter || 'ALL';
   const isAdaptive = reviewType === 'FSRS' || reviewType === 'SM2';
   const isLeitner = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'].includes(reviewType);
+
+  const quota = getRemainingDailyQuota(entitlement, state.historyRows);
+  const practicedSet = buildPracticedConceptSet(state.learningMap, state.historyRows);
 
   const byDiff = { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
   const practice = {
@@ -98,6 +101,9 @@ function computeReviewSetupCounts(state) {
   };
   let eligibleTotal = 0;
   let focusedTotal = 0;
+  let preEntitlementPoolLength = 0;
+  let entitledPoolLength = 0;
+  let lockedNewStageCount = 0;
   const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
 
   for (const c of state.allConcepts || []) {
@@ -117,6 +123,14 @@ function computeReviewSetupCounts(state) {
     const isFocused = Boolean(state.focusMap?.has(c.id));
     if (isFocused) focusedTotal++;
     if (setup.onlyFocused && !isFocused) continue;
+
+    preEntitlementPoolLength++;
+    const entitled = isConceptEntitled(c, entitlement, practicedSet);
+    if (!entitled) {
+      lockedNewStageCount++;
+      continue;
+    }
+    entitledPoolLength++;
 
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
@@ -180,7 +194,14 @@ function computeReviewSetupCounts(state) {
     }
   }
 
-  return { byDiff, practice, stages, eligibleTotal, focusedTotal };
+  const stopReason = classifyReviewStopReason({
+    entitlement,
+    remainingQuota: quota.remaining,
+    entitledPoolLength,
+    preEntitlementPoolLength,
+  });
+
+  return { byDiff, practice, stages, eligibleTotal, focusedTotal, quota, stopReason, lockedNewStageCount };
 }
 
 function resolveCategoryName(categories, concept) {
