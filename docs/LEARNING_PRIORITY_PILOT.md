@@ -9,36 +9,36 @@ The production catalog classifies all **13,459 concepts** from published vocabul
 #### Phase 1 · Survival, Present Tense & Core Daily Needs (Stages 1–6 · A1)
 | Stage | Count | Level & Core Focus (Words, Verbs/Grammar & Phrases) |
 |---|---|---|
-| **1** | `332` | **Zero-Beginner Survival:** Essential greetings & politeness, subject pronouns, numbers, basic colors, core prepositions/conjunctions, urgent daily needs, and top frequent verbs **strictly in infinitive form**. |
-| **2** | `419` | **Basic Needs & `yo`/`tú` Present:** Everyday foods/drinks, weekdays, basic time/direction adverbs, key polar adjectives, and **Presente** conjugated strictly for **`yo` / `tú`** in 2–4 word survival phrases. |
-| **3** | `327` | **City Life, Health & `él`/`ella`/`usted` Present:** City places & transit, main body parts, urgent health needs, basic home items, second-tier infinitives, and **`él / ella / usted` Presente** + `hay / está / me duele`. |
-| **4** | `1005` | **Plural Present, Shopping & Short Imperatives:** Short store/restaurant requests, basic clothing & weather, location adverbs, **all plural Presente forms**, everyday reflexives, and **very short high-frequency imperatives**. |
+| **1** | `254` | **Zero-Beginner Survival:** Essential greetings & politeness, subject pronouns, numbers, basic colors, core prepositions/conjunctions, urgent daily needs, and top frequent verbs **strictly in infinitive form**. |
+| **2** | `422` | **Basic Needs & `yo`/`tú` Present:** Everyday foods/drinks, weekdays, basic time/direction adverbs, key polar adjectives, and **Presente** conjugated strictly for **`yo` / `tú`** in 2–4 word survival phrases. |
+| **3** | `328` | **City Life, Health & `él`/`ella`/`usted` Present:** City places & transit, main body parts, urgent health needs, basic home items, second-tier infinitives, and **`él / ella / usted` Presente** + `hay / está / me duele`. |
+| **4** | `1009` | **Plural Present, Shopping & Short Imperatives:** Short store/restaurant requests, basic clothing & weather, location adverbs, **all plural Presente forms**, everyday reflexives, and **very short high-frequency imperatives**. |
 | **5** | `710` | **Present Consolidation, Questions & Negation:** Occupations, quantity/frequency adverbs, **wh-questions & negative sentences**, common irregular **Presente** verbs, and modal infinitive frames (`tener que / poder / querer + inf`). |
-| **6** | `1213` | **Home Routines, Cooking & Family:** Intermediate cooking & home appliances, extended family nouns, short `verb + direct object` phrases, and basic **`gustar`-like structures**. |
+| **6** | `1218` | **Home Routines, Cooking & Family:** Intermediate cooking & home appliances, extended family nouns, short `verb + direct object` phrases, and basic **`gustar`-like structures**. |
 
 #### Phase 2 · Near Future, Continuous & Past Foundations (Stages 7–12 · A2–B1)
 | Stage | Count | Level & Core Focus (Words, Verbs/Grammar & Phrases) |
 |---|---|---|
-| **7** | `406` | **Plans & Near Future (`ir a`):** Practical travel, reservation, and workplace/office vocabulary paired with **near future (`ir a + infinitive`)** intentions and plans. |
+| **7** | `420` | **Plans & Near Future (`ir a`):** Practical travel, reservation, and workplace/office vocabulary paired with **near future (`ir a + infinitive`)** intentions and plans. |
 | **8** | `354` | **Ongoing Actions (`estar + gerundio`):** Descriptive personality/object adjectives, everyday feelings, short conversational sentences (up to ~6 words), and **Present Continuous (`-ando / -iendo / -yendo`)**. |
 | **9** | `84` | **Recent Experiences (`Pretérito Perfecto`):** Recent/indefinite time markers, conversational connectors, and **all pronouns in Present Perfect** with common irregular past participles. |
-| **10** | `1175` | **Completed Past (`Pretérito Indefinido`):** Definite past markers, upper-tier (`HARD`) everyday household/food/conversation vocabulary, and **all pronouns in Preterite** (regular & irregular). |
-| **11** | `2230` | **Past Habits & Descriptions (`Pretérito Imperfecto`):** General upper-tier (`HARD`) nouns, adjectives, abstract words, advanced infinitives, and **all pronouns in Imperfect** for habits and background context. |
-| **12** | `876` | **Past Storytelling & Specialized Topics:** Upper-tier (`HARD`) business, travel, sports, and non-clinical health words, narrative connectors, and **mixed Preterite + Imperfect storytelling clauses**. |
+| **10** | `1187` | **Completed Past (`Pretérito Indefinido`):** Definite past markers, upper-tier (`HARD`) everyday household/food/conversation vocabulary, and **all pronouns in Preterite** (regular & irregular). |
+| **11** | `2247` | **Past Habits & Descriptions (`Pretérito Imperfecto`):** General upper-tier (`HARD`) nouns, adjectives, abstract words, advanced infinitives, and **all pronouns in Imperfect** for habits and background context. |
+| **12** | `893` | **Past Storytelling & Specialized Topics:** Upper-tier (`HARD`) business, travel, sports, and non-clinical health words, narrative connectors, and **mixed Preterite + Imperfect storytelling clauses**. |
 
 #### Phase 3 · Future, Conditional, Subjunctive & Complex Expressions (Stages 13–16 · B1+–B2)
 | Stage | Count | Level & Core Focus (Words, Verbs/Grammar & Phrases) |
 |---|---|---|
 | **13** | `1003` | **Simple Future (`Futuro Simple`):** Upper-tier (`HARD`) conversational and administrative/formal sentences paired with **all pronouns in Simple Future** (regular & irregular). |
-| **14** | `1790` | **Conditional & Formal/Negative Imperatives:** Polite requests, recommendations, warnings, advanced transit/driving phrases, **all Conditional conjugations**, and **formal & negative imperatives**. |
+| **14** | `1792` | **Conditional & Formal/Negative Imperatives:** Polite requests, recommendations, warnings, advanced transit/driving phrases, **all Conditional conjugations**, and **formal & negative imperatives**. |
 | **15** | `410` | **Present Subjunctive (`Presente de Subjuntivo`):** Multi-word (2–5 word) `HARD` phrases across work, contracts, health, and city rules paired with **Present Subjunctive** (wishes, doubt, obligation, purpose). |
 | **16** | `118` | **Multi-Clause Structures & Collocations:** Semi-transparent idioms (`MEDIUM`/`HARD`), **natural collocations**, compound verbal phrases, multi-clause sentences, and **verbal periphrases**. |
 
 #### Phase 4 · Native Idioms, Formal Register, Proverbs & Technical Mastery (Stages 17–20 · B2+–C1/C2)
 | Stage | Count | Level & Core Focus (Words, Verbs/Grammar & Phrases) |
 |---|---|---|
-| **17** | `274` | **Opaque Idioms & Advanced Colloquialisms:** Non-literal idiomatic expressions (`VERY_HARD`), native colloquial turns, metaphorical verb uses, and tough everyday expressions. |
-| **18** | `325` | **Formal, Literary & Abstract Vocabulary:** High-register `VERY_HARD` terms in law, economics, science, literature, and rare formal tenses (such as Past Subjunctive / nominalizations). |
+| **17** | `275` | **Opaque Idioms & Advanced Colloquialisms:** Non-literal idiomatic expressions (`VERY_HARD`), native colloquial turns, metaphorical verb uses, and tough everyday expressions. |
+| **18** | `327` | **Formal, Literary & Abstract Vocabulary:** High-register `VERY_HARD` terms in law, economics, science, literature, and rare formal tenses (such as Past Subjunctive / nominalizations). |
 | **19** | `69` | **Long Complex Sentences & Proverbs:** Full multi-clause long sentences using relative pronouns and compound tenses, alongside **traditional proverbs and cultural sayings (`Refranes`)**. |
 | **20** | `339` | **Strict Technical & Domain Mastery (Peak):** Clinical medical, engineering, financial, and precise legal/transport terminology paired with formal passive structures (`Pasiva refleja` / `ser` passives). |
 

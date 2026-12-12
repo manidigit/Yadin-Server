@@ -11,8 +11,6 @@ de20ce64-8c84-4a65-8ee0-0085b5148287,1,comer,WORD,EASY,افعال پایه
 66b19eca-871e-46f5-8e58-f58e2b67db91,1,Aprender,WORD,HARD,افعال پایه
 8fc1f8c2-b080-48b7-b616-442ea0acb1e3,1,Entender,WORD,HARD,افعال پایه
 b083e0ea-1671-41c1-811e-c7aeca3f43e9,1,ayuda,WORD,HARD,سفر و ورزش
-923ef6a8-9a13-4e14-bc78-73f23741740a,1,El/La psiquiatra,WORD,HARD,بدن و پزشکی
-18007dab-b851-4bfe-b6bd-495b51f24df0,1,El/La terapeuta,WORD,HARD,بدن و پزشکی
 2d2730ba-698f-487a-996b-34c712a785fd,1,Taza,WORD,HARD,وسایل خانه
 6fcf1621-b7de-4cad-96f0-8ac31b279b09,1,Hijo / hija,WORD,MEDIUM,خانواده
 4b1a5cb2-9220-4d3d-9e3e-f6ed75ffca95,1,Hermano / hermana,WORD,EASY,خانواده
@@ -22,7 +20,6 @@ ac064aab-7ce8-401f-8aa7-3f97fdc33be6,1,la familia,WORD,EASY,خانواده
 c53fcc30-fb2a-4c63-a4bd-ab34416a11bb,1,Entrar,WORD,EASY,افعال پایه
 c516c941-e578-49cc-bc4b-be10f296a365,1,Subir,WORD,HARD,افعال پایه
 a66241c1-5bf4-4500-8d71-8f3c6be533b3,1,llegar,WORD,HARD,افعال پایه
-7687de89-9f92-46d5-ae0a-916c467e1f5a,1,El/La surfista,WORD,HARD,سفر و ورزش
 01d2dcd9-fc3e-4705-af01-32f2729ec314,1,La tarjeta,WORD,HARD,سفر و ورزش
 5b647611-64fd-40fd-bf66-856b78a5a41e,1,La cuenta,WORD,HARD,غذا
 108c0059-ab74-4ddf-bc8f-1ee41c15ee12,1,El almuerzo / la comida,WORD,HARD,حمل و نقل
@@ -44,15 +41,7 @@ a14bf43a-557b-48a9-8784-1752442aa458,1,el metro,WORD,EASY,حمل و نقل
 e91ce26e-90db-483b-b6bc-9a2b2a665406,1,El billete,WORD,HARD,سفر و ورزش
 3b30982f-3a20-442e-967a-df4f8c6415fe,1,la habitación,WORD,EASY,سفر و ورزش
 62c50b17-48d6-4924-a239-cffb170b98a5,1,el trabajo,WORD,EASY,کار و شغل
-3f51fdfe-f990-4b1d-afee-9a592fba535a,1,El/La remitente,WORD,HARD,مکالمه روزمره
-c63d93ff-f418-46a7-ad35-06b125fbbb4d,1,El/La dentista,WORD,EASY,مکالمه روزمره
-6e9dc0a0-13aa-4f14-a7c3-11924d124b10,1,El/La conserje,WORD,HARD,مکالمه روزمره
-910ce096-2690-4ed1-8778-d1445ba23974,1,El/La astronauta,WORD,HARD,مکالمه روزمره
-156ba44b-0c73-4bcd-9325-bd18f668a990,1,El/La gimnasta,WORD,EASY,مکالمه روزمره
-6f188bea-b3ec-4760-92d7-a2a6cca9aba0,1,El/La principiante,WORD,HARD,مکالمه روزمره
-15eafb43-c55e-4bff-9c58-1c1a920649b5,1,El/La especialista,WORD,HARD,مکالمه روزمره
 ad32bae0-1cd4-42bf-be06-f5e41864e18d,1,¡Por fin!,SENTENCE,MEDIUM,مکالمه روزمره
-670a8a12-ec41-4f23-b6e7-5cb25b4c4734,1,El/La gilipollas,WORD,HARD,مکالمه روزمره
 d8f3af16-6276-4ed5-a09c-3bed1f62d14a,1,Disculpe,WORD,MEDIUM,مکالمه روزمره
 b90ec71b-53a0-47b9-885c-e5e7d6757290,1,Allí / Ahí,WORD,EASY,مکالمه روزمره
 24ac505a-5d7e-4d3e-814e-ec40be532a0f,1,Algo,WORD,EASY,مکالمه روزمره
@@ -85,8 +74,6 @@ cf6b8292-0d00-4b06-85b0-6f5831332329,1,Adiós,WORD,EASY,مکالمه روزمر�
 0712ef1c-931e-4e77-9ffc-0da15a92410f,1,Claro / clara,WORD,HARD,مکالمه روزمره
 dbd59e08-0e6c-475a-89e9-17c3c8b0eb0a,1,¿Qué tal?,SENTENCE,MEDIUM,مکالمه روزمره
 31361a9f-a63c-431b-9563-05aa44ba48c7,1,Sí,WORD,EASY,مکالمه روزمره
-e76592c1-13ee-40a7-98f1-5582da9016dd,1,El/La cantante,WORD,EASY,مکالمه روزمره
-bb716ad2-973e-45cd-ac20-fbaad1fd654f,1,El/La acompañante,WORD,HARD,مکالمه روزمره
 0f156140-cd7b-49df-b8a7-a8109fb94db1,1,¿cuánto cuesta?,SENTENCE,EASY,مکالمه روزمره
 05dc0125-9897-4af0-8910-74fc6ba2579c,1,El momento,WORD,EASY,مکالمه روزمره
 a9a19267-49bb-4510-af7b-e7eaa462169d,1,El tiempo,WORD,EASY,مکالمه روزمره
@@ -119,8 +106,6 @@ c004087a-045e-498d-bad0-56240713ec06,1,otra vez,PHRASE,MEDIUM,مکالمه رو�
 74592f88-c9e8-4d79-92c9-302cc73519c7,1,El problema,WORD,EASY,مکالمه روزمره
 c73c9cad-6ec6-43e6-8606-24b01c0c088e,1,Pregunta,WORD,EASY,حمل و نقل
 4dc0cfe8-c789-4105-9754-e5cebf0dfbca,1,respuesta,WORD,MEDIUM,حمل و نقل
-6fa61de3-e05d-4e85-93c4-836e2cea8315,1,El/La ciclista,WORD,HARD,حمل و نقل
-dfc1ea27-8b08-43d8-a886-e23da61b2832,1,El/La motorista,WORD,HARD,حمل و نقل
 58acb565-6183-40b5-9a02-764e626771d6,1,Niño / niña,WORD,EASY,حمل و نقل
 e7bda686-d8aa-4c01-b4a0-21908889c0e3,1,Salir,WORD,HARD,عمومی
 e2ca4f13-3001-466a-acaa-a276393ad322,1,El/La mañana,WORD,EASY,اعداد و تاریخ
@@ -214,7 +199,6 @@ fcd80c70-8b6d-588e-bf26-0d61b7dbfdd7,1,dormir,WORD,MEDIUM,افعال پایه
 df367bd1-8244-5ad3-a42f-48fb6b3a297f,1,cuatro,WORD,MEDIUM,اعداد و تاریخ
 706fd902-4f32-5fda-a28d-eb0724863d73,1,responder,WORD,MEDIUM,افعال پایه
 0aeaf43b-3850-53e1-b56d-6fe450a33a59,1,comprar,WORD,MEDIUM,افعال پایه
-a87fe190-66bb-522f-8d41-ca29457fd831,1,El/La orden,WORD,MEDIUM,کار و شغل
 8328f607-bd6e-56fa-839c-d504c02812ea,1,cinco,WORD,MEDIUM,اعداد و تاریخ
 69a4e23c-f554-5796-964d-824066607393,1,el papá,WORD,EASY,خانواده
 5faa24bf-ab6b-5b44-a584-a622f9962d85,1,Cerrar,WORD,EASY,افعال پایه
@@ -233,85 +217,23 @@ da098261-0601-5a74-8b49-af4be8c023bd,1,la cocina,WORD,EASY,وسایل خانه
 3dc9ad07-642d-5184-9524-14de6f312222,1,la rosa,WORD,MEDIUM,عمومی
 81e412aa-d1c6-5217-9f97-ddf5cd26dc13,1,costar,WORD,MEDIUM,افعال پایه
 15b9ee30-fbba-57e5-86cc-cd764a186d92,1,vosotros / vosotras,WORD,MEDIUM,مکالمه روزمره
-a44427fc-35da-59ee-a781-0449aaba647a,1,El/La amante,WORD,MEDIUM,خانواده
 a8a4aab4-b77d-5f0b-83db-fc0903b46267,1,el hogar,WORD,MEDIUM,وسایل خانه
 3e885ea8-2fb3-5c2f-86b7-c60fe3fd08d8,1,el baño,WORD,MEDIUM,وسایل خانه
-7411b984-edaa-536e-8237-db2d3b62b45f,1,el / la comandante,WORD,HARD,کار و شغل
 99f647a2-72c0-5a09-8996-4a1c477379c9,1,nueve,WORD,EASY,اعداد و تاریخ
-5a6d9ac0-05cd-5126-a171-dcda842dfc3e,1,el / la coronel,WORD,HARD,کار و شغل
-203c32c6-fad3-592b-b972-00db03314e58,1,el / la teniente,WORD,HARD,کار و شغل
 64efdcd1-ddb4-50d1-9942-c4cf05289c8c,1,entrado / entrada,WORD,MEDIUM,عمومی
 0eae497c-9831-50d4-b01b-f512904b79fc,1,cien / ciento,WORD,EASY,اعداد و تاریخ
-8e30b5d4-cda5-5c0d-9169-5c3a23d7df3d,1,el / la virgen,WORD,MEDIUM,عمومی
-3fe58a36-81e2-518f-946c-23694ff4ef0c,1,el / la militar,WORD,EASY,کار و شغل
-1a88bf3b-0d80-594f-8405-92fe37809020,1,el / la familiar,WORD,HARD,خانواده
 5d6e14d9-b55c-59d5-8701-1f50d44689fb,1,la estación,WORD,HARD,حمل و نقل
 5894a9b5-9557-564b-9194-a1a7ef2498c5,1,veinte,WORD,EASY,اعداد و تاریخ
 ddf5da6a-683c-5c53-889d-9f2abb5ea80e,1,doce,WORD,MEDIUM,اعداد و تاریخ
 8ab77996-29ef-52d2-8aae-0179a4f025af,1,amarillo / amarilla,WORD,MEDIUM,مکالمه روزمره
-1983391c-a607-5dc2-8230-0941d9bf1e18,1,el / la modelo,WORD,MEDIUM,کار و شغل
-d4574ff3-6b75-501d-ac8c-2a34a5050e8e,1,el / la criminal,WORD,MEDIUM,عمومی
-67f7da30-2cff-5b6f-bcfa-0e646de2bf7b,1,el / la cobarde,WORD,MEDIUM,مکالمه روزمره
-5d4d01a0-bc97-5c8c-ad3e-9dc0c162f820,1,el / la pariente,WORD,HARD,خانواده
-d1deb250-d5e5-5f01-92a0-990a5a549351,1,el / la sargento,WORD,MEDIUM,کار و شغل
-76a12920-f6e4-5067-990f-c368949f8d3f,1,el / la poeta,WORD,MEDIUM,کار و شغل
-d2346f1d-777f-5099-a94f-6922ebcb7f85,1,el / la imbécil,WORD,VERY_HARD,مکالمه روزمره
-eeeb2b14-43dd-51ed-8bd1-43453287060b,1,el / la culpable,WORD,HARD,عمومی
 dea1ca04-ae92-5cc1-af6d-f9feb1af6872,1,quince,WORD,EASY,اعداد و تاریخ
-e87a1c07-f1ee-5a0a-a4f6-870df9389b73,1,el / la camarada,WORD,HARD,کار و شغل
-baa49a7e-3b93-54dd-81c2-ca17a4e3b1eb,1,el / la piloto,WORD,EASY,حمل و نقل
-d1448e63-8616-5186-a024-8ee266a3e109,1,el / la responsable,WORD,MEDIUM,کار و شغل
-3f1f372b-04d9-55cc-973f-b6a6e0435dc6,1,El / la profesional,WORD,MEDIUM,کار و شغل
-ca0cc8d8-18e5-530d-9836-d8421753d55b,1,El / la colega,WORD,MEDIUM,کار و شغل
 8708194b-a366-5e15-8013-fe02c8ac9696,1,gris,WORD,MEDIUM,مکالمه روزمره
-7fb40993-5d93-523a-8bdb-40b70dde7b4e,1,el / la asistente,WORD,MEDIUM,کار و شغل
 d28fd848-824f-5dc0-91c4-d2d6a5bd86b9,1,once,WORD,MEDIUM,اعداد و تاریخ
-3b534d52-df9d-5d54-8e65-e7b43b22d845,1,el / la fiscal,WORD,VERY_HARD,کار و شغل
-97584a76-8443-5ad6-8853-3ba87477e6c8,1,el / la alguacil,WORD,VERY_HARD,کار و شغل
 c4086ed2-3da9-5c6b-9b00-83290f06bfd9,1,el apellido,WORD,MEDIUM,خانواده
-81b24c61-f1bc-5d4a-b2a8-acb181a34a2b,1,El / la escolar,WORD,HARD,کار و شغل
-dd955e26-1f31-54c4-bae1-9a1abcb222d9,1,el / la adolescente,WORD,MEDIUM,خانواده
-52c21927-a7a2-5848-85a4-8e9306073964,1,el / la guarda,WORD,MEDIUM,کار و شغل
-06b62948-0367-535e-ab80-1cd69abd7ba6,1,El / la pirata,WORD,MEDIUM,عمومی
-8d24eb77-9bb6-5c74-a5ca-ef23a614e920,1,el / la rival,WORD,MEDIUM,سفر و ورزش
-a97566dc-c339-5b0f-9a35-aea1019c81ec,1,el / la rebelde,WORD,MEDIUM,عمومی
-1e68d5f1-1417-520a-bc5b-fbbafdeb1d1e,1,el / la representante,WORD,MEDIUM,کار و شغل
-f70e7ea2-02bb-524d-a4fc-0b311d228818,1,el / la árabe,WORD,MEDIUM,مکالمه روزمره
-40c61a02-f364-5c23-b926-025508b439dc,1,el / la ayudante,WORD,MEDIUM,کار و شغل
-0db94e58-b9be-5349-9b9d-3e43a0e9722f,1,el / la habitante,WORD,MEDIUM,وسایل خانه
-95d679e0-8930-5d3a-9f69-0b08f4fa8de1,1,el / la delincuente,WORD,MEDIUM,عمومی
-ba89ca4c-d9d0-5250-8d18-ac46409afbb4,1,el / la canalla,WORD,MEDIUM,مکالمه روزمره
-b9c6a479-f0eb-5e4c-8797-567b86bd2381,1,el / la comercial,WORD,MEDIUM,کار و شغل
-60d402bb-37ef-572c-bcb4-6206aba6edf1,1,el/la cómplice,WORD,HARD,عمومی
-2b633c29-4332-5725-bc30-ed35f75f87cc,1,el/la almirante,WORD,HARD,کار و شغل
-87f4322c-dc00-573c-8593-bbd0ea9d6e26,1,el/la hipócrita,WORD,HARD,عمومی
 62979c19-1392-5afd-a4de-a4704d96a67c,1,catorce,WORD,HARD,اعداد و تاریخ
 2c6fe760-21e5-5c90-8d1c-ea980c1673d3,1,el cero,WORD,HARD,اعداد و تاریخ
-a6fa5177-b15f-5640-971f-847c94214fdd,1,el/la intelectual,WORD,HARD,کار و شغل
-94937189-921c-5c84-9014-06ef561a7f86,1,el/la terrorista,WORD,HARD,عمومی
 a532368f-13d3-5abc-a1cc-49b861fd5423,1,comido/a,WORD,HARD,غذا
-b8a57228-d368-568c-afda-7914d9378f79,1,el/la sinvergüenza,WORD,HARD,عمومی
-2044a4eb-82cb-53cc-8f10-67cd54ab20f3,1,el/la profeta,WORD,HARD,عمومی
-dcc0e313-ed4f-5551-badf-f681c4ab8619,1,el/la entusiasta,WORD,HARD,عمومی
-330a3c1d-ab64-570c-9442-f81989114de4,1,El/la mártir,WORD,HARD,عمومی
 86cccccf-037d-5f0e-a560-7d044d5965c8,1,trece,WORD,HARD,اعداد و تاریخ
-7e6af2b0-9954-5db1-8310-6adc30c55ee6,1,el/la visitante,WORD,HARD,سفر و ورزش
-1e656208-8abe-543c-93e8-52377b30a6b3,1,el/la espía,WORD,HARD,عمومی
-9b1668e9-ef33-5f43-97c0-b8d672e60da5,1,el/la traficante,WORD,HARD,عمومی
-72dbab3e-354c-5360-9d61-43a8a63ad782,1,el/la centinela,WORD,HARD,عمومی
-7066926f-ebfd-58c8-baeb-349eb2353744,1,el/la residente,WORD,HARD,وسایل خانه
-ad5024a5-cf73-56c3-865c-8e2e34d4658e,1,el/la alférez,WORD,HARD,کار و شغل
-b5cd9cb1-a1f5-5d54-89bf-bd35b2b0ed98,1,el/la creyente,WORD,HARD,عمومی
-8d8d185e-ac9a-5ce1-895b-c536a7661c72,1,el/la homicida,WORD,HARD,عمومی
-40c4cbf8-b944-5e54-8e85-1642a1e99719,1,el/la pretendiente,WORD,HARD,خانواده
-f6597f33-2710-5ad6-8b59-9b3031da3b68,1,el/la atleta,WORD,HARD,سفر و ورزش
-a26c11eb-be96-55ed-a295-a37b45bbd9e0,1,el/la aprendiz,WORD,HARD,کار و شغل
-9dcca128-9d05-57c3-b504-4f14ba46a392,1,el/la patriota,WORD,HARD,عمومی
-a22757f8-61af-5095-9eea-96a9271a0a4b,1,el/la auxiliar,WORD,HARD,کار و شغل
-5df0e23e-c956-5880-8d21-d197d00b076b,1,el/la granuja,WORD,HARD,عمومی
-6cd64798-b622-54c3-85c0-9139ecec63b8,1,el/la lila,WORD,HARD,عمومی
-df5fa30c-35e7-5d35-8d5a-50a815105e26,1,el/la dependiente,WORD,HARD,کار و شغل
-f378f953-7985-577a-a4a5-a8624911a4d4,1,el/la maya,WORD,HARD,عمومی
 8195c666-2273-44e0-960a-c9d904f2ca84,1,Como,WORD,HARD,مکالمه روزمره
 027048ba-ecd2-4bdc-b827-5f7dc018e9e7,1,Gracias,WORD,EASY,مکالمه روزمره
 f562dfaf-9d80-50ce-b4d6-99c68e7a8c8e,1,El / la,WORD,EASY,مکالمه روزمره
@@ -329,10 +251,13 @@ b2f723af-4a04-4719-a01d-9ee852a1b06d,1,Ellos / Ellas,WORD,EASY,
 474481dd-29f0-4611-9ba0-75be691f9687,1,Sin problema,PHRASE,EASY,
 f4c25b76-e18f-4958-8bd7-3e547c4eba07,1,Ya veo,PHRASE,EASY,
 aca38c3c-f6e3-4845-a48d-40b35ebbf2b2,1,Hora / Minuto / Segundo,WORD,EASY,
-707a36e1-5d3e-472e-9ab2-468f91a11cc3,1,Tienda /,WORD,EASY,
-fde9fde7-1aac-4056-806d-c70539e0a12a,1,Vaso /,WORD,EASY,
+707a36e1-5d3e-472e-9ab2-468f91a11cc3,1,Tienda,WORD,EASY,
+fde9fde7-1aac-4056-806d-c70539e0a12a,1,Vaso,WORD,EASY,
+c63d93ff-f418-46a7-ad35-06b125fbbb4d,2,El/La dentista,WORD,EASY,مکالمه روزمره
+156ba44b-0c73-4bcd-9325-bd18f668a990,2,El/La gimnasta,WORD,EASY,مکالمه روزمره
+e76592c1-13ee-40a7-98f1-5582da9016dd,2,El/La cantante,WORD,EASY,مکالمه روزمره
 394599a0-4c9f-4f05-96e7-1c99e498be46,2,Buenos días. ¿Su nombre?,SENTENCE,MEDIUM,بدن و پزشکی
-53d8b157-f2e5-4c39-8bb3-48a107b1a01e,2,Tenedor /,WORD,HARD,وسایل خانه
+53d8b157-f2e5-4c39-8bb3-48a107b1a01e,2,Tenedor,WORD,HARD,وسایل خانه
 bd0f11d0-7045-422c-b45d-6dec4846c80b,2,Alegría,WORD,EASY,خانواده
 35d35962-651d-4fe8-a3ba-91c91467acac,2,Triste,WORD,HARD,خانواده
 41645ca1-e303-497f-9a41-edb6ec6c2bcb,2,Mandarina,WORD,EASY,غذا
@@ -749,7 +674,8 @@ ea9cb817-e72a-4243-acf4-1e151c1fbdd2,2,A tiempo,PHRASE,EASY,
 140dd292-8343-43b5-bdc7-0a7f8f007bb6,2,Poco a poco,PHRASE,EASY,
 82e3499e-a5e7-483d-aced-ef5fa428a294,2,Volverse,WORD,EASY,
 d30dcf18-a755-4c38-9589-6ba3777094c5,2,Reír / Reírse,WORD,EASY,
-6be2bcab-4c13-4c65-92f7-e7ee152ba281,2,Cuchillo /,WORD,EASY,
+6be2bcab-4c13-4c65-92f7-e7ee152ba281,2,Cuchillo,WORD,EASY,
+baa49a7e-3b93-54dd-81c2-ca17a4e3b1eb,3,el / la piloto,WORD,EASY,حمل و نقل
 c01da3c2-64d0-49b1-bf16-9d8da5178f99,3,Cabeza,WORD,EASY,بدن و پزشکی
 921e3fba-ad9d-4c29-8d5d-f1348e1677db,3,Dedo,WORD,EASY,بدن و پزشکی
 2942df5a-7a96-4227-b5cb-1063250e7883,3,La lengua,WORD,EASY,بدن و پزشکی
@@ -1076,7 +1002,11 @@ ddee4e20-7c89-4b4b-948b-8a290628e75e,3,A ver si...,SENTENCE,EASY,
 1c0feedf-e320-49b2-9335-f690e3c53d51,3,/ Piso,WORD,EASY,
 fe11f799-4095-460b-9ce8-ffb7f524258a,3,Se ve que...,SENTENCE,EASY,
 43990637-8b6d-461a-b3c8-36ef66054f48,3,Menos mal que...,SENTENCE,EASY,
-640d1078-9aa0-41c8-80a9-e63eff7c57fa,3,Bolsa /,WORD,EASY,
+640d1078-9aa0-41c8-80a9-e63eff7c57fa,3,Bolsa,WORD,EASY,
+3fe58a36-81e2-518f-946c-23694ff4ef0c,4,el / la militar,WORD,EASY,کار و شغل
+67f7da30-2cff-5b6f-bcfa-0e646de2bf7b,4,el / la cobarde,WORD,MEDIUM,مکالمه روزمره
+f70e7ea2-02bb-524d-a4fc-0b311d228818,4,el / la árabe,WORD,MEDIUM,مکالمه روزمره
+ba89ca4c-d9d0-5250-8d18-ac46409afbb4,4,el / la canalla,WORD,MEDIUM,مکالمه روزمره
 d45607cb-0fd6-4e73-8de6-a21339a3f360,4,Pasa,WORD,HARD,غذا
 8b173dea-1af8-4537-87a1-54c0d9a0843d,4,Corea,WORD,EASY,سفر و ورزش
 60b80b7d-ee5d-4bd3-bdbf-8b2b5eb05b76,4,Egipto,WORD,EASY,سفر و ورزش
@@ -2792,6 +2722,14 @@ ca8a0eea-efba-4eb1-b8c9-65a5c1197ff4,5,De inflado,PHRASE,MEDIUM,حمل و نقل
 f0bf03e2-5a2c-47d3-8827-4663c5c11eb1,5,De seguridad,PHRASE,MEDIUM,حمل و نقل
 e3d2f3da-5f64-411a-a186-548a47110f9f,5,A diario,PHRASE,EASY,
 db3deeac-0e05-43da-92a9-b406e9585633,5,Cada vez,PHRASE,EASY,
+a44427fc-35da-59ee-a781-0449aaba647a,6,El/La amante,WORD,MEDIUM,خانواده
+8e30b5d4-cda5-5c0d-9169-5c3a23d7df3d,6,el / la virgen,WORD,MEDIUM,عمومی
+d4574ff3-6b75-501d-ac8c-2a34a5050e8e,6,el / la criminal,WORD,MEDIUM,عمومی
+dd955e26-1f31-54c4-bae1-9a1abcb222d9,6,el / la adolescente,WORD,MEDIUM,خانواده
+06b62948-0367-535e-ab80-1cd69abd7ba6,6,El / la pirata,WORD,MEDIUM,عمومی
+a97566dc-c339-5b0f-9a35-aea1019c81ec,6,el / la rebelde,WORD,MEDIUM,عمومی
+0db94e58-b9be-5349-9b9d-3e43a0e9722f,6,el / la habitante,WORD,MEDIUM,وسایل خانه
+95d679e0-8930-5d3a-9f69-0b08f4fa8de1,6,el / la delincuente,WORD,MEDIUM,عمومی
 123395ec-acb1-4736-af2e-056fe76fe5b2,6,Tengo una erupción.,SENTENCE,HARD,بدن و پزشکی
 64327bec-184c-4699-bc9d-1e1a4955d8fb,6,Tengo diarrea,PHRASE,HARD,بدن و پزشکی
 fa3bcb4e-73e4-439a-9f4f-6a25cfd28dc7,6,Tengo insomnio.,SENTENCE,HARD,بدن و پزشکی
@@ -2867,7 +2805,6 @@ b1676129-8df9-4d5f-8e07-4588e7d7dbc2,6,Zumo de piña,PHRASE,MEDIUM,غذا
 860653a8-09f4-4037-995c-0b89f2b7e227,6,pelar,WORD,HARD,افعال پایه
 b4675804-d2a2-4e64-bb3d-cbfe862ae4bb,6,picar,WORD,HARD,افعال پایه
 12ad6407-fd13-432a-9858-3f671e7f946f,6,fregar,WORD,HARD,افعال پایه
-a02c1d12-d88f-4773-a9b0-10faa2a6035c,6,actualizar el currículum,PHRASE,HARD,افعال پایه
 ec770966-fa98-4f6b-bc56-d551b643cfa0,6,alquilar una casa,PHRASE,HARD,افعال پایه
 d44c68ea-4fef-4c4c-aecb-3b3d45c71ff6,6,anda,WORD,MEDIUM,افعال پایه
 812e5d2c-3db8-4743-93ad-1b3185334db3,6,apaga la televisión,PHRASE,MEDIUM,افعال پایه
@@ -2875,7 +2812,6 @@ a5cabb86-d636-4c89-bbc0-6acb3e319a24,6,apoyar la mano,PHRASE,HARD,افعال پ�
 9156dea3-4019-4ed9-8e9d-8538996f74d2,6,añadir agua,PHRASE,MEDIUM,افعال پایه
 dcaa1aac-8d54-406e-88b5-49a0fb8771ee,6,añadir el apellido,PHRASE,MEDIUM,افعال پایه
 10d79dee-f6ef-4eb4-9523-c556559fdec4,6,añadir salsa,PHRASE,MEDIUM,افعال پایه
-5bcbeed0-7737-40f9-a1ca-24d3797a7f1e,6,añadir vino,PHRASE,MEDIUM,افعال پایه
 4b92c280-9bca-4deb-88d5-0170af8bcd4d,6,cambiar de dirección,PHRASE,HARD,افعال پایه
 6edb2fc1-b117-4cb9-8544-50a72a4107ef,6,cambiar el apellido,PHRASE,MEDIUM,افعال پایه
 defdf3c2-8fd7-4b85-940d-285c5d622959,6,cenar juntos,PHRASE,MEDIUM,افعال پایه
@@ -2883,7 +2819,6 @@ defdf3c2-8fd7-4b85-940d-285c5d622959,6,cenar juntos,PHRASE,MEDIUM,افعال پ�
 5adfd870-6803-429f-90a4-a56f08a75bfd,6,comer juntos,PHRASE,MEDIUM,افعال پایه
 b6bf9a71-b570-4855-8569-43e61366c625,6,compartir la mesa,PHRASE,MEDIUM,افعال پایه
 9cbacba1-207e-4dea-8b01-b565132afdcb,6,compartir vacaciones,PHRASE,MEDIUM,افعال پایه
-b9021434-bf7f-4fb4-b64e-94b529df6aa5,6,cortar las uñas,PHRASE,HARD,افعال پایه
 0e3baba3-4abb-488e-b3d6-417c824e8758,6,cuidar al bebé,PHRASE,MEDIUM,افعال پایه
 ddcbcc88-0e90-4576-ae46-27a6f098ccf8,6,dejar el trabajo,PHRASE,MEDIUM,افعال پایه
 467a55af-6b23-4c12-a60d-13817efd3f02,6,empezar a,PHRASE,MEDIUM,افعال پایه
@@ -4005,6 +3940,20 @@ a13b9b09-6a34-47eb-a8ad-9c5a00a94ec6,6,Contraoferta,WORD,MEDIUM,
 b64a79e4-f66c-4167-8c81-b9917a251d9a,6,Abróchate,WORD,MEDIUM,
 63077c84-43b2-498e-bede-c27d33d2924b,6,Irregularidades del pavimento,PHRASE,EASY,حمل و نقل
 463c6dc6-7c0b-4553-b2c7-6308d389a52c,6,Ángulo de iluminación,PHRASE,EASY,حمل و نقل
+a87fe190-66bb-522f-8d41-ca29457fd831,7,El/La orden,WORD,MEDIUM,کار و شغل
+1983391c-a607-5dc2-8230-0941d9bf1e18,7,el / la modelo,WORD,MEDIUM,کار و شغل
+d1deb250-d5e5-5f01-92a0-990a5a549351,7,el / la sargento,WORD,MEDIUM,کار و شغل
+76a12920-f6e4-5067-990f-c368949f8d3f,7,el / la poeta,WORD,MEDIUM,کار و شغل
+d1448e63-8616-5186-a024-8ee266a3e109,7,el / la responsable,WORD,MEDIUM,کار و شغل
+3f1f372b-04d9-55cc-973f-b6a6e0435dc6,7,El / la profesional,WORD,MEDIUM,کار و شغل
+ca0cc8d8-18e5-530d-9836-d8421753d55b,7,El / la colega,WORD,MEDIUM,کار و شغل
+7fb40993-5d93-523a-8bdb-40b70dde7b4e,7,el / la asistente,WORD,MEDIUM,کار و شغل
+52c21927-a7a2-5848-85a4-8e9306073964,7,el / la guarda,WORD,MEDIUM,کار و شغل
+8d24eb77-9bb6-5c74-a5ca-ef23a614e920,7,el / la rival,WORD,MEDIUM,سفر و ورزش
+1e68d5f1-1417-520a-bc5b-fbbafdeb1d1e,7,el / la representante,WORD,MEDIUM,کار و شغل
+40c61a02-f364-5c23-b926-025508b439dc,7,el / la ayudante,WORD,MEDIUM,کار و شغل
+b9c6a479-f0eb-5e4c-8797-567b86bd2381,7,el / la comercial,WORD,MEDIUM,کار و شغل
+a02c1d12-d88f-4773-a9b0-10faa2a6035c,7,actualizar el currículum,PHRASE,HARD,افعال پایه
 2f45944d-3728-45ef-af78-f3cb3442a139,7,el sistema de salud,PHRASE,MEDIUM,بدن و پزشکی
 3d8a4f5d-f5cb-4692-b934-0622c68d8dbd,7,mover la lengua,PHRASE,MEDIUM,بدن و پزشکی
 755f4a76-6864-40c7-81e3-ed7573bc34da,7,Educación de los hijos,PHRASE,MEDIUM,خانواده
@@ -4849,6 +4798,18 @@ cac43fe5-b04c-4113-bfe9-6fc23a9d99bb,9,he metido la pata,PHRASE,VERY_HARD,مکا
 dd686d5a-202c-4aa0-8502-a4baf6f3aa43,9,has,WORD,HARD,
 895dd8fc-4a37-46bf-9d04-3879ed9c4dd3,9,habéis,WORD,VERY_HARD,
 ff18786a-ccf3-4ccd-863a-4af0bb80ea5e,9,se me ha pegado,PHRASE,HARD,
+3f51fdfe-f990-4b1d-afee-9a592fba535a,10,El/La remitente,WORD,HARD,مکالمه روزمره
+6e9dc0a0-13aa-4f14-a7c3-11924d124b10,10,El/La conserje,WORD,HARD,مکالمه روزمره
+910ce096-2690-4ed1-8778-d1445ba23974,10,El/La astronauta,WORD,HARD,مکالمه روزمره
+6f188bea-b3ec-4760-92d7-a2a6cca9aba0,10,El/La principiante,WORD,HARD,مکالمه روزمره
+15eafb43-c55e-4bff-9c58-1c1a920649b5,10,El/La especialista,WORD,HARD,مکالمه روزمره
+670a8a12-ec41-4f23-b6e7-5cb25b4c4734,10,El/La gilipollas,WORD,HARD,مکالمه روزمره
+bb716ad2-973e-45cd-ac20-fbaad1fd654f,10,El/La acompañante,WORD,HARD,مکالمه روزمره
+1a88bf3b-0d80-594f-8405-92fe37809020,10,el / la familiar,WORD,HARD,خانواده
+5d4d01a0-bc97-5c8c-ad3e-9dc0c162f820,10,el / la pariente,WORD,HARD,خانواده
+7066926f-ebfd-58c8-baeb-349eb2353744,10,el/la residente,WORD,HARD,وسایل خانه
+40c4cbf8-b944-5e54-8e85-1642a1e99719,10,el/la pretendiente,WORD,HARD,خانواده
+5bcbeed0-7737-40f9-a1ca-24d3797a7f1e,10,añadir vino,PHRASE,MEDIUM,افعال پایه
 5b4f0053-f11c-4b51-975c-33a0ec095e4e,10,Abrelatas,WORD,HARD,وسایل خانه
 a56252bd-2576-4968-849a-f3100bd6c72d,10,Bandeja plegable,PHRASE,HARD,وسایل خانه
 d2b7da33-47e4-4b1b-bce9-507cbf539120,10,Batidora de mano,PHRASE,HARD,وسایل خانه
@@ -6024,6 +5985,23 @@ dc3ea15b-db0c-4614-a17b-1493a64ce1bc,10,Cambio de domicilio,PHRASE,MEDIUM,
 46174d0c-9f5a-4d5c-a9ed-3286ab167f59,10,Gorro de ducha,PHRASE,EASY,
 14813dc6-eb95-45e7-b73f-e1c6fbe8525d,10,Demanda de pisos,PHRASE,MEDIUM,
 fc9a61a8-5a8e-46aa-8da1-6f11b9691e3e,10,En mal estado,PHRASE,EASY,
+eeeb2b14-43dd-51ed-8bd1-43453287060b,11,el / la culpable,WORD,HARD,عمومی
+60d402bb-37ef-572c-bcb4-6206aba6edf1,11,el/la cómplice,WORD,HARD,عمومی
+87f4322c-dc00-573c-8593-bbd0ea9d6e26,11,el/la hipócrita,WORD,HARD,عمومی
+94937189-921c-5c84-9014-06ef561a7f86,11,el/la terrorista,WORD,HARD,عمومی
+b8a57228-d368-568c-afda-7914d9378f79,11,el/la sinvergüenza,WORD,HARD,عمومی
+2044a4eb-82cb-53cc-8f10-67cd54ab20f3,11,el/la profeta,WORD,HARD,عمومی
+dcc0e313-ed4f-5551-badf-f681c4ab8619,11,el/la entusiasta,WORD,HARD,عمومی
+330a3c1d-ab64-570c-9442-f81989114de4,11,El/la mártir,WORD,HARD,عمومی
+1e656208-8abe-543c-93e8-52377b30a6b3,11,el/la espía,WORD,HARD,عمومی
+9b1668e9-ef33-5f43-97c0-b8d672e60da5,11,el/la traficante,WORD,HARD,عمومی
+72dbab3e-354c-5360-9d61-43a8a63ad782,11,el/la centinela,WORD,HARD,عمومی
+b5cd9cb1-a1f5-5d54-89bf-bd35b2b0ed98,11,el/la creyente,WORD,HARD,عمومی
+8d8d185e-ac9a-5ce1-895b-c536a7661c72,11,el/la homicida,WORD,HARD,عمومی
+9dcca128-9d05-57c3-b504-4f14ba46a392,11,el/la patriota,WORD,HARD,عمومی
+5df0e23e-c956-5880-8d21-d197d00b076b,11,el/la granuja,WORD,HARD,عمومی
+6cd64798-b622-54c3-85c0-9139ecec63b8,11,el/la lila,WORD,HARD,عمومی
+f378f953-7985-577a-a4a5-a8624911a4d4,11,el/la maya,WORD,HARD,عمومی
 e1c5f229-b586-4e20-98a3-eb4fecbffcae,11,Bandeja,WORD,HARD,عمومی
 85fc3041-9de3-4b00-a9bb-675ae9a2e42e,11,Táper,WORD,HARD,وسایل خانه
 2d3e4eae-4ef1-4f29-a9d4-6898dfe2b469,11,criar a los hijos,PHRASE,MEDIUM,خانواده
@@ -8254,6 +8232,23 @@ f4f15639-619a-4357-b1aa-887a8c002fa4,11,centrífuga,WORD,HARD,
 4d4d30bf-539b-4aa6-81be-c1445a06b9fe,11,Plomos de equilibrado,PHRASE,EASY,حمل و نقل
 43f477ed-60fe-4e86-a53e-8ca792216a78,11,asistir,WORD,HARD,افعال پایه
 88097426-a9ed-4fb4-89b2-e00109a63efe,11,el nudo de la previa,PHRASE,MEDIUM,
+923ef6a8-9a13-4e14-bc78-73f23741740a,12,El/La psiquiatra,WORD,HARD,بدن و پزشکی
+18007dab-b851-4bfe-b6bd-495b51f24df0,12,El/La terapeuta,WORD,HARD,بدن و پزشکی
+7687de89-9f92-46d5-ae0a-916c467e1f5a,12,El/La surfista,WORD,HARD,سفر و ورزش
+7411b984-edaa-536e-8237-db2d3b62b45f,12,el / la comandante,WORD,HARD,کار و شغل
+5a6d9ac0-05cd-5126-a171-dcda842dfc3e,12,el / la coronel,WORD,HARD,کار و شغل
+203c32c6-fad3-592b-b972-00db03314e58,12,el / la teniente,WORD,HARD,کار و شغل
+e87a1c07-f1ee-5a0a-a4f6-870df9389b73,12,el / la camarada,WORD,HARD,کار و شغل
+81b24c61-f1bc-5d4a-b2a8-acb181a34a2b,12,El / la escolar,WORD,HARD,کار و شغل
+2b633c29-4332-5725-bc30-ed35f75f87cc,12,el/la almirante,WORD,HARD,کار و شغل
+a6fa5177-b15f-5640-971f-847c94214fdd,12,el/la intelectual,WORD,HARD,کار و شغل
+7e6af2b0-9954-5db1-8310-6adc30c55ee6,12,el/la visitante,WORD,HARD,سفر و ورزش
+ad5024a5-cf73-56c3-865c-8e2e34d4658e,12,el/la alférez,WORD,HARD,کار و شغل
+f6597f33-2710-5ad6-8b59-9b3031da3b68,12,el/la atleta,WORD,HARD,سفر و ورزش
+a26c11eb-be96-55ed-a295-a37b45bbd9e0,12,el/la aprendiz,WORD,HARD,کار و شغل
+a22757f8-61af-5095-9eea-96a9271a0a4b,12,el/la auxiliar,WORD,HARD,کار و شغل
+df5fa30c-35e7-5d35-8d5a-50a815105e26,12,el/la dependiente,WORD,HARD,کار و شغل
+b9021434-bf7f-4fb4-b64e-94b529df6aa5,12,cortar las uñas,PHRASE,HARD,افعال پایه
 ccb4332a-d714-4a0d-a3b2-e691e8e23be7,12,Cabello,WORD,HARD,بدن و پزشکی
 230a8611-fd29-4a84-9631-af917a270267,12,Dorso,WORD,HARD,بدن و پزشکی
 0e24a507-bc9e-4801-b79f-4a4394bf23d1,12,Esqueleto,WORD,HARD,بدن و پزشکی
@@ -10133,6 +10128,8 @@ dd256324-2722-48b9-8c26-9a240f382b07,13,Dar su brazo a torcer,SENTENCE,HARD,
 85b945a2-f8d2-4f65-865f-acbde94e47df,13,Aunque la mona se vista de seda,SENTENCE,HARD,
 c8e52b98-3b20-4a86-9a61-835294d5d7a1,13,Remanso de paz,PHRASE,HARD,
 bcf53bd7-9628-4283-a3c4-52ce47ea5cec,13,Vete a saber,PHRASE,HARD,
+6fa61de3-e05d-4e85-93c4-836e2cea8315,14,El/La ciclista,WORD,HARD,حمل و نقل
+dfc1ea27-8b08-43d8-a886-e23da61b2832,14,El/La motorista,WORD,HARD,حمل و نقل
 73e00ac1-3ee4-432b-9fc1-3c9c350203b5,14,túmbese en la camilla,PHRASE,VERY_HARD,بدن و پزشکی
 0901f921-195e-41ca-a814-1b66b8edf9fc,14,Quisiera una segunda opinión,PHRASE,VERY_HARD,بدن و پزشکی
 b58bf3f9-908e-47d3-b2d9-1cd7b3bbd39a,14,Canoa,WORD,HARD,حمل و نقل
@@ -12451,6 +12448,7 @@ ae3452a2-0938-439e-9bd5-9abcb4e19277,16,Respecto a,PHRASE,EASY,
 fd0ffbf3-34cd-4083-99ad-0c62360c6b9b,16,Convertirse en,PHRASE,EASY,
 726e4971-0bc7-4549-8089-b937fc7236bd,16,Fijarse en,PHRASE,EASY,
 bc289ab7-b758-4ed2-83ad-c5cb5d5ced85,16,Darse cuenta,PHRASE,EASY,
+d2346f1d-777f-5099-a94f-6922ebcb7f85,17,el / la imbécil,WORD,VERY_HARD,مکالمه روزمره
 867021cb-9ca7-494a-9fd1-f75f87ba5db4,17,Alacena,WORD,VERY_HARD,وسایل خانه
 32864c11-9ba9-44aa-949a-63890182637a,17,Bayeta,WORD,VERY_HARD,وسایل خانه
 33ce5212-45fa-47cd-8be5-114d373f9567,17,Cuenco,WORD,VERY_HARD,وسایل خانه
@@ -12725,6 +12723,8 @@ eeefcc3f-e5fd-411b-8b53-53b0e7e7504c,17,¡Ay!,SENTENCE,MEDIUM,اصطلاح
 e11ef31c-a6d9-4527-b308-19ece082db39,17,"Tío bueno / Qué pasa, tío",SENTENCE,EASY,
 0b88397e-06eb-4305-8c34-e75780fba43f,17,Mola,WORD,EASY,
 649f43b5-4b5a-41bb-bcc5-2b76d41ec83d,17,Ni idea,PHRASE,EASY,
+3b534d52-df9d-5d54-8e65-e7b43b22d845,18,el / la fiscal,WORD,VERY_HARD,کار و شغل
+97584a76-8443-5ad6-8853-3ba87477e6c8,18,el / la alguacil,WORD,VERY_HARD,کار و شغل
 59239ddd-af6b-4bff-b7c0-3eda49c294a9,18,"Tener gemelos es una bendición, pero también el doble de trabajo y de pañales",SENTENCE,HARD,خانواده
 78f78f9f-8415-4970-8cb2-664b7d82a9e1,18,Antártida,WORD,VERY_HARD,سفر و ورزش
 db01290d-c55c-476a-b8c5-b2a74c77dca0,18,El acantilado,WORD,VERY_HARD,سفر و ورزش
