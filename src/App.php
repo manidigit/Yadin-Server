@@ -30,6 +30,8 @@ use Yadin\Services\SeedImportService;
 use Yadin\Services\SettingsService;
 use Yadin\Services\SyncService;
 use Yadin\Services\TokenService;
+use Yadin\Services\SubscriptionEvaluator;
+use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\UserService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
@@ -76,6 +78,8 @@ final class App
             $tokenService = new TokenService($pdo, $auditLogger);
             $authService = new AuthService($pdo, $tokenService, $auditLogger);
             $userService = new UserService($pdo, $tokenService, $auditLogger);
+            $subscriptions = new SubscriptionEvaluator($pdo);
+            $subscriptionAdmin = new SubscriptionAdminService($pdo, $subscriptions, $userService);
             $setupService = new AdminSetupService($pdo, $authService, $rateLimiter, $resolvedMigrationsDir);
             $vocabQuery = new VocabularyQueryService($pdo);
             $vocabPublisher = new VocabularyPublisherService($pdo, $vocabQuery, $auditLogger);
@@ -90,10 +94,10 @@ final class App
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
-                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService),
+                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions),
                 'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
                 'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts),
-                'personalVocabController' => new PersonalVocabularyController($personalVocab),
+                'personalVocabController' => new PersonalVocabularyController($personalVocab, $subscriptions),
                 'settingsController' => new SettingsController($settingsService),
                 'syncController' => new SyncController($syncService),
             ];
@@ -218,6 +222,10 @@ final class App
         $router->patch('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->put('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->post('/api/v1/admin/users/{id}/reset-password', static fn(Request $r): Response => $getContainer()['adminUsersController']->resetPassword($r), $adminChain);
+        $router->post('/api/v1/admin/users/{id}/subscription', static fn(Request $r): Response => $getContainer()['adminUsersController']->mutateSubscription($r), $adminChain);
+        $router->get('/api/v1/admin/users/{id}/subscription/history', static fn(Request $r): Response => $getContainer()['adminUsersController']->subscriptionHistory($r), $adminChain);
+        $router->get('/api/v1/admin/subscription/policy', static fn(Request $r): Response => $getContainer()['adminUsersController']->getSubscriptionPolicy($r), $adminChain);
+        $router->put('/api/v1/admin/subscription/policy', static fn(Request $r): Response => $getContainer()['adminUsersController']->updateSubscriptionPolicy($r), $adminChain);
         $router->post('/api/v1/admin/vocabulary/publish', static fn(Request $r): Response => $getContainer()['vocabController']->publish($r), array_merge($adminChain, [$rateLimitMw('admin_publish', 30, 300, 300)]));
         $router->get('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->listDrafts($r), $adminChain);
         $router->put('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->stageDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
@@ -235,6 +243,7 @@ final class App
         $router->get('/api/v1/me/vocabulary/changes', static fn(Request $r): Response => $getContainer()['personalVocabController']->changes($r), [$authMw]);
         $router->get('/api/v1/me/vocabulary', static fn(Request $r): Response => $getContainer()['personalVocabController']->list($r), [$authMw]);
         $router->post('/api/v1/me/vocabulary', static fn(Request $r): Response => $getContainer()['personalVocabController']->create($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
+        $router->post('/api/v1/me/vocabulary/import', static fn(Request $r): Response => $getContainer()['personalVocabController']->importBatch($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
         $router->get('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->get($r), [$authMw]);
         $router->patch('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->update($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
         $router->delete('/api/v1/me/vocabulary/{publicId}', static fn(Request $r): Response => $getContainer()['personalVocabController']->delete($r), [$authMw, $rateLimitMw('personal_vocab_write', 120, 60, 120)]);
