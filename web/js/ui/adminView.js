@@ -551,17 +551,31 @@ export function renderAdminView(ctx) {
   // 5. Android App OTA Release Manifest
   // ---------------------------------------------------------------------------
   const appMeta = state.androidAppVersion || {};
+  const otaDrafts = new Map();
+  const versionKey = (code, name) => Number(code) + ':' + String(name || '').trim();
+  let activeKey = versionKey(appMeta.versionCode, appMeta.versionName);
+  function switchRelease(e) {
+    const fields = e.target.form.elements;
+    const next = versionKey(fields.versionCode.value, fields.versionName.value);
+    if (next === activeKey) return;
+    otaDrafts.set(activeKey, fields.releaseNotesFa.value);
+    activeKey = next;
+    fields.releaseNotesFa.value = otaDrafts.get(next) ?? '';
+  }
   const otaCard = el('form', {
     className: 'card stack',
     onSubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const key = versionKey(fd.get('versionCode'),fd.get('versionName'));
+      const note = String(fd.get('releaseNotesFa') || '').trim();
+      const includeNote = key === activeKey && (note || key === versionKey(appMeta.versionCode, appMeta.versionName));
       await actions.adminSaveAppVersion({
         versionCode: Number(fd.get('versionCode') || 0),
         versionName: String(fd.get('versionName') || '').trim(),
         minSupportedVersionCode: Number(fd.get('minSupportedVersionCode') || 1),
         apkUrl: String(fd.get('apkUrl') || '').trim(),
-        releaseNotesFa: String(fd.get('releaseNotesFa') || '').trim(),
+        ...(includeNote ? {releaseNotesFa: note} : {}),
         mandatory: fd.get('mandatory') === 'on',
       });
     },
@@ -580,7 +594,7 @@ export function renderAdminView(ctx) {
         el('label', { for: 'ota-vcode' }, 'کد نسخه (versionCode)'),
         el('input', {
           id: 'ota-vcode',
-          name: 'versionCode',
+          name: 'versionCode', onInput: switchRelease,
           type: 'number',
           min: 1,
           className: 'input es-text',
@@ -592,7 +606,7 @@ export function renderAdminView(ctx) {
         el('label', { for: 'ota-vname' }, 'نام نسخه (versionName)'),
         el('input', {
           id: 'ota-vname',
-          name: 'versionName',
+          name: 'versionName', onInput: switchRelease,
           className: 'input es-text',
           required: true,
           value: String(appMeta.versionName || ''),
@@ -623,12 +637,12 @@ export function renderAdminView(ctx) {
     ),
     el('div', { className: 'field' },
       el('label', { for: 'ota-notes' }, 'توضیح تغییرات نسخه (فارسی)'),
-      el('input', {
-        id: 'ota-notes',
+      el('textarea', {
+        id: 'ota-notes', rows: 4, maxlength: 2000, dir: 'rtl',
         name: 'releaseNotesFa',
         className: 'input',
         value: String(appMeta.releaseNotesFa || ''),
-        placeholder: 'مثلاً: بهبود سرعت، واژگان جدید و رفع اشکالات...',
+        placeholder: 'برای این نسخه توضیحی ثبت نشده است.',
       })
     ),
     el('label', { className: 'checkbox-row' },

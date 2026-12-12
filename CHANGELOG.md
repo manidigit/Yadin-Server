@@ -1,5 +1,17 @@
 # Changelog
 
+## Android 2.6 (164) — 2026-12-12
+
+<!-- android:164:2.6:fa -->
+در نسخهٔ ۲.۶، واژه‌های تازه بر اساس مرحلهٔ یادگیری شما انتخاب می‌شوند. ارتباط میان واژه‌های شبیه به هم برای تشخیص بهتر آن‌ها گسترش یافته و فهرست واژگان همراه برنامه به‌روز شده است.
+<!-- /android -->
+
+<!-- android:164:2.6:en -->
+New words follow your learning stage. More links between easily confused words help you tell them apart. The bundled vocabulary has been updated.
+<!-- /android -->
+
+Web and API now isolate release notes by APK version code and name and retain administrator edits for the matching build.
+
 ## در انتظار انتشار — پنل مدیریت وب
 
 دو تب مدیریت، پروفایل اختیاری کاربران، کنترل تداخل ویرایش، نشست‌ها، آمار آموزشی و اصلاح تاریخ شروع اعتبار. نیازمند مهاجرت ۰۰۹. راهنما در docs/ADMIN_PANEL_REDESIGN.md است.

@@ -212,7 +212,7 @@ The Android client (`com.manidigit.yadin`, **Room v13**, bundled seed generated 
 ### 6.3 Self-Hosted Android OTA Release & Auto-Update Workflow (Zero-Touch APK Inspection)
 Yadin distributes and updates its Android APK directly from `https://yadin.manico.es/` without requiring users to visit GitHub or admins to manually edit version numbers after uploading:
 - **Server Manifest (`AppVersionService` & `AppVersionController`):**
-  - `GET /api/v1/app/version` serves the active release manifest (database-independent, `Cache-Control: no-cache, must-revalidate`) resolved from `<STORAGE_PATH>/app/version.json`, `downloads/version.json`, or `app-version.json` (preferring the newest modified file on implicit lookup).
+  - `GET /api/v1/app/version` serves the active release manifest (database-independent, `Cache-Control: no-cache, must-revalidate`) resolved from `<STORAGE_PATH>/app/version.json`, `downloads/version.json`, or `app-version.json` (preferring the administrator manifest in storage over redeployed defaults).
   - When a local APK file exists on disk matching `apkUrl` (`public_html/Yadin.apk`, `Yadin.apk`, or `downloads/Yadin.apk`), `AppVersionService` automatically parses `AndroidManifest.xml` inside the APK (via `ZipArchive` with a pure-PHP ZIP fallback + binary AXML parser) to extract `packageId`, `versionCode`, and `versionName`, recomputes `sizeBytes` and `sha256` whenever the file size or modification timestamp changes, and caches the metadata in `<STORAGE_PATH>/app/apk_meta_cache.json`.
   - `PUT /api/v1/admin/app/version` remains available for Admins who also want to set optional Persian/English release notes or toggle `mandatory` enforcement via the Web **Admin Panel -> مدیریت انتشار نسخه اندروید (OTA)** card.
 - **Zero-Touch Release Steps:**
@@ -233,3 +233,9 @@ All paths below are under /api/v1/admin with existing administrator middleware.
 - GET /users/{id} returns user with profile and profileVersion. POST /users accepts profile. PATCH /users/{id} accepts a partial profile, email and username with expectedProfileVersion. Use null to clear optional values. A stale write returns 409. GET /users/{id}/devices and DELETE /users/{id}/devices/{deviceId} are scoped to the target account.
 - GET /users/{id}/learning-summary?direction=NORMAL or REVERSE is read-only. Last activity uses epoch milliseconds. Other timestamps in the summary are ISO 8601 UTC. POST /users/{id}/subscription accepts set_started_at with startedAt in UTC, reason, idempotencyKey and expectedVersion. This only corrects a start date and never extends expiration.
 - Run `php tests/admin-directory.php` in addition to the baseline suite. Production verification and rollout remain separate from implementation.
+
+### توضیحات نسخهٔ اندروید
+
+برای هر APK، در CHANGELOG.md ریشهٔ مخزن یک بخش مانند نمونهٔ 164:2.6 ثبت کنید. عدد اول versionCode و بخش بعدی versionName دقیق فایل است. برچسب‌های fa و en جدا هستند. هنگام انتشار، scripts/export_android_notes.py فقط متن علامت‌گذاری‌شده را به downloads/android-notes.json تبدیل می‌کند. یادداشت‌های داخلی خارج از این بخش‌ها منتشر نمی‌شوند.
+
+پس از تشخیص APK، توضیح ذخیره‌شدهٔ مدیر برای همان کد و نام اولویت دارد. در غیر این صورت متن همان نسخه از فهرست خوانده می‌شود و در نبود آن فیلد خالی می‌ماند. تغییر کد یا نام در فرم، پیش‌نویس قبلی را کنار می‌گذارد و بازگشت به همان نسخه در همان فرم آن را بازیابی می‌کند. ذخیرهٔ عمدی متن خالی برای نسخهٔ فعلی، توضیح را پاک می‌کند.

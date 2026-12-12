@@ -55,8 +55,8 @@ final class AppVersionService
             'sha256' => '',
             'sizeBytes' => 0,
             'publishedAt' => '2026-12-10T00:00:00Z',
-            'releaseNotesFa' => 'بهبود عملکرد مرور، تکمیل راهنماها و پشتیبانی از تشخیص خودکار نسخه در به‌روزرسانی آنلاین.',
-            'releaseNotesEn' => 'Improved study performance, refreshed guides, and automatic APK manifest detection for OTA updates.',
+            'releaseNotesFa' => '',
+            'releaseNotesEn' => '',
         ];
 
         $raw = [];
@@ -127,7 +127,8 @@ final class AppVersionService
             }
         }
 
-        return $merged;
+        $notes = $this->notesFor($merged, $raw);
+        return array_replace($merged, $notes);
     }
 
     /**
@@ -176,6 +177,14 @@ final class AppVersionService
                         $normalized['sha256'] = strtolower($computedHash);
                     }
                 }
+            }
+        }
+
+        // Missing fields on a new release must not inherit the previous build.
+        $fallback = $this->notesFor($normalized, $current);
+        foreach ($fallback as $key => $note) {
+            if (!array_key_exists($key, $patch)) {
+                $normalized[$key] = $note;
             }
         }
 
@@ -743,6 +752,22 @@ final class AppVersionService
         ];
     }
 
+    /** Resolve notes only after APK inspection. Explicit empty strings clear the matching note. */
+    private function notesFor(array $release, array $saved): array
+    {
+        $key = $release['versionCode'] . ':' . $release['versionName'];
+        $file = $this->rootDir . '/downloads/android-notes.json';
+        $catalog = is_readable($file) ? json_decode((string)@file_get_contents($file), true) : [];
+        $notes = ['releaseNotesFa'=>'', 'releaseNotesEn'=>''];
+        $matches = (int)($saved['versionCode'] ?? 0) === (int)$release['versionCode']
+            && trim((string)($saved['versionName'] ?? '')) === $release['versionName'];
+        foreach ($notes as $field => $_) {
+            $value = ($matches ? ($saved[$field] ?? null) : null) ?? ($catalog[$key][$field] ?? '');
+            $notes[$field] = is_string($value) ? trim($value) : '';
+        }
+        return $notes;
+    }
+
     private function findExistingManifestPath(): ?string
     {
         $candidates = [];
@@ -754,7 +779,7 @@ final class AppVersionService
         if ($candidates === []) {
             return null;
         }
-        if ($this->explicitStoragePath !== null || count($candidates) === 1) {
+        if ($this->explicitStoragePath !== null || count($candidates) === 1 || $candidates[0] === $this->resolveWritableManifestPath()) {
             return $candidates[0];
         }
 

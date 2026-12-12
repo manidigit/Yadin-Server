@@ -1939,6 +1939,10 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
             'sha256' => '',
             'sizeBytes' => 0,
         ]);
+        assertEquals('', $auto['releaseNotesFa'], 'New build does not inherit Persian notes');
+        assertEquals('', $auto['releaseNotesEn'], 'New build does not inherit English notes');
+        $svc->updateManifest(['releaseNotesFa'=>'manual 129']);
+        assertEquals('manual 129', $svc->getLatestManifest()['releaseNotesFa'], 'Same build keeps manual notes');
         assertEquals(strlen($apkBytes), $auto['sizeBytes'], 'Auto-computed APK sizeBytes from local disk');
         assertEquals($expectedApkSha, $auto['sha256'], 'Auto-computed APK sha256 from local disk');
 
@@ -2017,7 +2021,14 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
         touch($fakeApk, time() + 10);
         clearstatcache(true, $fakeApk);
 
+        if (!is_dir($tmpRoot . '/downloads')) mkdir($tmpRoot . '/downloads', 0755, true);
+        file_put_contents($tmpRoot . '/downloads/android-notes.json', json_encode([
+            '145:2.5.5.18'=>['releaseNotesFa'=>'specific 145']
+        ]));
         $detected = $svc->getLatestManifest();
+        assertEquals('specific 145', $detected['releaseNotesFa'], 'APK metadata selects matching notes');
+        $svc->updateManifest(['releaseNotesFa'=>'custom 145']);
+        assertEquals('custom 145', $svc->getLatestManifest()['releaseNotesFa'], 'Manual override wins');
         assertEquals(145, $detected['versionCode'] ?? null, 'Auto-detected versionCode 145 from Yadin.apk');
         assertEquals('2.5.5.18', $detected['versionName'] ?? null, 'Auto-detected versionName from Yadin.apk');
         assertEquals(filesize($fakeApk), $detected['sizeBytes'] ?? null, 'Auto-refreshed APK sizeBytes');
@@ -2030,6 +2041,7 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
         clearstatcache(true, $fakeApk);
 
         $detectedNext = $svc->getLatestManifest();
+        assertEquals('', $detectedNext['releaseNotesFa'], 'APK replacement drops stale override');
         assertEquals(146, $detectedNext['versionCode'] ?? null, 'Auto-detected bumped versionCode 146 after APK replacement');
         assertEquals('2.5.5.19', $detectedNext['versionName'] ?? null, 'Auto-detected bumped versionName after APK replacement');
         assertEquals(hash_file('sha256', $fakeApk), $detectedNext['sha256'] ?? null, 'Auto-refreshed sha256 after APK replacement');
@@ -2048,6 +2060,8 @@ test('Android OTA AppVersion endpoint & service: public read, admin-only publish
         @unlink($tmpStorage . '/app/apk_meta_cache.json');
         @rmdir($tmpStorage . '/app');
         @rmdir($tmpStorage);
+        @unlink($tmpRoot . '/downloads/android-notes.json');
+        @rmdir($tmpRoot . '/downloads');
         @unlink($tmpRoot . '/Yadin.apk');
         @rmdir($tmpRoot);
     }

@@ -91,6 +91,7 @@ jobs:
           if [ -f android-reference/seed/seed_manifest.json ] && [ -f android-reference/seed/vocabulary_seed.json.gz ]; then
             cp -a android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz deploy/storage/seed/
           fi
+          python3 scripts/export_android_notes.py deploy/downloads/android-notes.json
           : > .env
           for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
             value="$(printf '%s' "${!name}" | base64 -w 0)"
