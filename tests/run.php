@@ -2426,11 +2426,11 @@ test('Subscriptions: evaluator boundaries, admin idempotency/concurrency, pause/
 test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verification, new free user, returning login, email linking, conflict & disabled checks', function () use ($router, $pdo): void {
     // 1. Public /auth/config reflects disabled -> enabled when GOOGLE_WEB_CLIENT_ID is configured
     putenv('GOOGLE_WEB_CLIENT_ID');
-    unset($_ENV['GOOGLE_WEB_CLIENT_ID']);
+    unset($_ENV['GOOGLE_WEB_CLIENT_ID'], $_SERVER['GOOGLE_WEB_CLIENT_ID']);
     $cfgOff = dispatch($router, 'GET', '/api/v1/auth/config');
     assertEquals(200, $cfgOff->status(), 'GET /auth/config returns 200 when disabled');
     assertEquals(false, $cfgOff->jsonBody()['googleEnabled'] ?? null, 'googleEnabled false when env unset');
-    assertEquals(null, $cfgOff->jsonBody()['googleClientId'] ?? 'nonnull', 'googleClientId null when env unset');
+    assertEquals(null, $cfgOff->jsonBody()['googleClientId'] ?? null, 'googleClientId null when env unset');
 
     $testClientId = 'yadin-test-web-12345.apps.googleusercontent.com';
     putenv('GOOGLE_WEB_CLIENT_ID=' . $testClientId);
@@ -2547,7 +2547,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     $saraId = (string) $signupRes['user']['id'];
 
     $saraRow = $pdo->query("SELECT password_hash, google_sub FROM users WHERE public_id = " . $pdo->quote($saraId))->fetch(PDO::FETCH_ASSOC);
-    assertEquals(null, $saraRow['password_hash'] ?? 'not_null', 'Google-only account stores password_hash = NULL');
+    assertEquals(null, $saraRow['password_hash'] ?? null, 'Google-only account stores password_hash = NULL');
     assertEquals('g_sub_sara_1', $saraRow['google_sub'] ?? null, 'Google sub saved');
 
     // Password login on passwordless Google user must fail cleanly with 401
@@ -2609,7 +2609,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     assertTrue($disabledCaught, 'Disabled Google account blocked with 403 ACCOUNT_DISABLED');
 
     putenv('GOOGLE_WEB_CLIENT_ID');
-    unset($_ENV['GOOGLE_WEB_CLIENT_ID']);
+    unset($_ENV['GOOGLE_WEB_CLIENT_ID'], $_SERVER['GOOGLE_WEB_CLIENT_ID']);
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
