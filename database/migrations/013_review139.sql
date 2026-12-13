@@ -75,7 +75,7 @@ SELECT rid,src,dst,old_note,COALESCE(special,
  WHEN HEX(RIGHT(a,3))=HEX(RIGHT(b,3)) THEN CONCAT('پایان هر دو «',RIGHT(a,3),'» است. به تفاوت آغاز «',a,'» و «',b,'» توجه کن.')
  ELSE NULL END,
  CONCAT('پایان دو شکل را مقایسه کن. «',a,'» به «',RIGHT(a,3),'» و «',b,'» به «',RIGHT(b,3),'» ختم می‌شود.'))
-FROM y139_forms WHERE a<>'' AND b<>'';
+FROM y139_forms WHERE special IS NOT NULL OR (a<>'' AND b<>'');
 UPDATE concept_relations r JOIN y139_notes u ON r.public_id=u.rid
 SET r.note=u.new_note,r.version=r.version+1
 WHERE r.source='SEED' AND r.owner_user_id IS NULL AND r.deleted_at IS NULL

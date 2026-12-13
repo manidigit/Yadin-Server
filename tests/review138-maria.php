@@ -57,3 +57,6 @@ foreach (['concept_relations','vocabulary_changes','vocabulary_revisions'] as $t
     echo 'Projected ', $table,' ', $db->query("SELECT COUNT(*) FROM $table")->fetchColumn(),PHP_EOL;
 }
 echo 'Projected updated ', $db->query("SELECT COUNT(*) FROM concept_relations WHERE version=2")->fetchColumn(),PHP_EOL;
+if ((int)$db->query('SELECT COUNT(*) FROM concept_relations WHERE version=2')->fetchColumn()!==1013) {
+    throw new RuntimeException('Unexpected number of revised notes');
+}
