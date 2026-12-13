@@ -2,9 +2,9 @@ const { DatabaseSync } = require('node:sqlite');
 const assert = require('node:assert/strict');
 const db = new DatabaseSync(':memory:');
 const src = require('node:fs').readFileSync(process.argv[2], 'utf8');
-const sql = src.replace('START TRANSACTION','BEGIN').replaceAll('DROP TEMPORARY','DROP')
+const sql = src.replaceAll(' DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci','').replace('START TRANSACTION','BEGIN').replaceAll('DROP TEMPORARY','DROP')
  .replaceAll('UTC_TIMESTAMP()', 'CURRENT_TIMESTAMP').replaceAll('LAST_INSERT_ID()', '(SELECT MAX(id) FROM vocabulary_revisions)')
- .replaceAll('CHAR_LENGTH(', 'LENGTH(').replaceAll('GREATEST(', 'MAX(')
+ .replaceAll('CHAR_LENGTH(', 'LENGTH(').replaceAll('GREATEST(', 'MAX(').replaceAll('LEAST(', 'MIN(')
  .replace(/UPDATE concept_relations r JOIN y138_updates[^;]*?WHERE r.source/, `UPDATE concept_relations AS r SET relation_type=u.kind,note=u.label,version=r.version+1 FROM y138_updates u WHERE r.public_id=u.rid AND r.source`);
 db.function('SUBSTRING_INDEX',(s,d,n)=>s?.split(d).slice(0,n).join(d)??null);
 db.exec(`CREATE TABLE concepts(id INTEGER PRIMARY KEY, public_id TEXT,owner_user_id INTEGER,active INTEGER DEFAULT 1,status TEXT DEFAULT 'published');

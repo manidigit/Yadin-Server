@@ -111,8 +111,17 @@ final class MigrationRunner
                 continue;
             }
 
-            foreach (self::splitSqlStatements($sql) as $statement) {
-                $this->pdo->exec($statement);
+            foreach (self::splitSqlStatements($sql) as $offset => $statement) {
+                try {
+                    $this->pdo->exec($statement);
+                } catch (\PDOException $error) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    // Report only a statement number and driver code. Never return SQL or data.
+                    throw new RuntimeException(sprintf('Migration step %d failed (DB %d)',
+                        $offset + 1, (int)($error->errorInfo[1] ?? 0)), 0, $error);
+                }
             }
 
             $stmt = $this->pdo->prepare(

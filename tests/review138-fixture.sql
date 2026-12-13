@@ -1,7 +1,7 @@
 SET NAMES utf8mb4;
 CREATE TABLE concepts(id INTEGER PRIMARY KEY, public_id TEXT,owner_user_id INTEGER,active INTEGER DEFAULT 1,status TEXT DEFAULT 'published');
 CREATE TABLE contents(concept_id INTEGER,language_code VARCHAR(12),content_type VARCHAR(24),content_text TEXT,translation_index INT DEFAULT 0);
-CREATE TABLE concept_relations(public_id CHAR(36) PRIMARY KEY,source_concept_id INTEGER,source_concept_public_id TEXT,target_concept_id INTEGER,target_concept_public_id TEXT,relation_type TEXT,is_bidirectional INT,confidence REAL,source TEXT,note VARCHAR(255),owner_user_id INT,deleted_at TEXT,version INT DEFAULT 1);
+CREATE TABLE concept_relations(public_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci PRIMARY KEY,source_concept_id INTEGER,source_concept_public_id TEXT,target_concept_id INTEGER,target_concept_public_id TEXT,relation_type TEXT,is_bidirectional INT,confidence REAL,source TEXT,note VARCHAR(255),owner_user_id INT,deleted_at TEXT,version INT DEFAULT 1);
 CREATE TABLE vocabulary_revisions(id INTEGER PRIMARY KEY AUTO_INCREMENT,revision_number INTEGER UNIQUE,seed_version TEXT,concept_count INT,changelog_fa TEXT,changelog_en TEXT,published_at TEXT);
 CREATE TABLE vocabulary_changes(revision_id INT,concept_id INT,concept_public_id TEXT,operation TEXT,payload_json TEXT,created_at TEXT,UNIQUE(revision_id,concept_id));
 INSERT INTO vocabulary_revisions(revision_number) VALUES(138);

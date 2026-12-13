@@ -1,5 +1,5 @@
 START TRANSACTION;
-CREATE TEMPORARY TABLE y138_terms (id BIGINT PRIMARY KEY, public_id CHAR(36), es TEXT, fa TEXT);
+CREATE TEMPORARY TABLE y138_terms (id BIGINT PRIMARY KEY, public_id CHAR(36), es TEXT, fa TEXT) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_terms
 SELECT c.id,c.public_id,MIN(s.content_text) AS es,
  (SELECT MIN(f.content_text) FROM contents f WHERE f.concept_id=c.id AND f.language_code='fa'
@@ -9,9 +9,9 @@ WHERE c.owner_user_id IS NULL AND c.active=1 AND c.status='published'
  AND s.language_code='es' AND s.content_type='term'
  AND (SELECT MAX(revision_number) FROM vocabulary_revisions)=138
 GROUP BY c.id,c.public_id HAVING COUNT(*)=1;
-CREATE TEMPORARY TABLE y138_other (id BIGINT PRIMARY KEY, public_id CHAR(36), es TEXT, fa TEXT);
+CREATE TEMPORARY TABLE y138_other (id BIGINT PRIMARY KEY, public_id CHAR(36), es TEXT, fa TEXT) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_other SELECT * FROM y138_terms;
-CREATE TEMPORARY TABLE y138_updates (rid CHAR(36) PRIMARY KEY,src BIGINT,dst BIGINT,kind VARCHAR(32),label VARCHAR(255),old_kind VARCHAR(32),old_note VARCHAR(255));
+CREATE TEMPORARY TABLE y138_updates (rid CHAR(36) PRIMARY KEY,src BIGINT,dst BIGINT,kind VARCHAR(32),label VARCHAR(255),old_kind VARCHAR(32),old_note VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_updates
 SELECT r.public_id,a.id,b.id,
  CASE WHEN r.relation_type='ANTONYM' THEN 'CONTRAST' ELSE 'RELATED_TO' END,
@@ -26,7 +26,7 @@ WHERE r.source='SEED' AND r.owner_user_id IS NULL AND r.deleted_at IS NULL AND r
  OR (r.public_id='5fafe8db-f1eb-4016-b820-2a2aa24b9541' AND r.relation_type='ANTONYM' AND HEX(r.note)=HEX('متضاد')))
  AND NOT EXISTS (SELECT 1 FROM concept_relations z WHERE z.owner_user_id IS NULL AND z.relation_type IN ('CONTRAST','RELATED_TO')
  AND ((z.source_concept_id=a.id AND z.target_concept_id=b.id) OR (z.source_concept_id=b.id AND z.target_concept_id=a.id)));
-CREATE TEMPORARY TABLE y138_positions (pos INT PRIMARY KEY);
+CREATE TEMPORARY TABLE y138_positions (pos INT PRIMARY KEY) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_positions VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12),(13),(14),(15),(16),(17),(18),(19),(20),(21),(22),(23),(24),(25),(26),(27),(28),(29);
 INSERT INTO y138_updates
 SELECT r.public_id,a.id,b.id,'CONTRAST',
@@ -45,12 +45,12 @@ WHERE r.owner_user_id IS NULL AND r.deleted_at IS NULL AND r.source='SEED' AND r
  AND CHAR_LENGTH(SUBSTRING_INDEX(a.fa,'،',1))+CHAR_LENGTH(SUBSTRING_INDEX(b.fa,'،',1))<=86
  AND HEX(r.note) IN (HEX('کلمه هم‌ریخت (تشابه املایی)'),HEX('تشابه املایی / تلفظی'),HEX('تفاوت اکسان / املا'),HEX('تشابه تلفظی / املایی'));
 
-CREATE TEMPORARY TABLE y138_unique (id BIGINT PRIMARY KEY, token VARBINARY(512) UNIQUE);
+CREATE TEMPORARY TABLE y138_unique (id BIGINT PRIMARY KEY, token VARBINARY(512) UNIQUE) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_unique
 SELECT MIN(id) AS id,HEX(es) AS token FROM y138_terms WHERE CHAR_LENGTH(es)<=64 GROUP BY HEX(es) HAVING COUNT(*)=1;
-CREATE TEMPORARY TABLE y138_copy (id BIGINT PRIMARY KEY, token VARBINARY(512) UNIQUE);
+CREATE TEMPORARY TABLE y138_copy (id BIGINT PRIMARY KEY, token VARBINARY(512) UNIQUE) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_copy SELECT * FROM y138_unique;
-CREATE TEMPORARY TABLE y138_plan (rid CHAR(36) PRIMARY KEY,lhs VARCHAR(80),rhs VARCHAR(80),kind VARCHAR(32),label VARCHAR(255));
+CREATE TEMPORARY TABLE y138_plan (rid CHAR(36) PRIMARY KEY,lhs VARCHAR(80),rhs VARCHAR(80),kind VARCHAR(32),label VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_plan VALUES
 ('d9138000-0000-4000-8000-000000000001','Pedir','Preguntar','CONTRAST','برای درخواست چیزی از pedir و برای پرسیدن سؤال از preguntar استفاده کن. Pedir agua یعنی آب خواستن و preguntar la hora یعنی ساعت پرسیدن.'),
 ('d9138000-0000-4000-8000-000000000002','El piso','El paso','CONTRAST','Piso می‌تواند طبقه یا آپارتمان باشد. Paso یعنی قدم، گذر یا مرحله.'),
@@ -706,19 +706,23 @@ INSERT INTO y138_plan VALUES
 ('d9138000-0000-4000-8000-000000000652','Arándano','la fruta','EXAMPLE_OF','Arándano نام میوه‌ای از گروه توت‌هاست.'),
 ('d9138000-0000-4000-8000-000000000653','Cereza','la fruta','EXAMPLE_OF','گیلاس یک میوهٔ هسته‌دار است.'),
 ('d9138000-0000-4000-8000-000000000654','Mandarina','la fruta','EXAMPLE_OF','نارنگی میوه‌ای از گروه مرکبات است.');
-CREATE TEMPORARY TABLE y138_insert AS
+CREATE TEMPORARY TABLE y138_pairs (lo BIGINT,hi BIGINT,PRIMARY KEY(lo,hi));
+INSERT INTO y138_pairs SELECT DISTINCT LEAST(source_concept_id,target_concept_id),GREATEST(source_concept_id,target_concept_id)
+FROM concept_relations WHERE owner_user_id IS NULL;
+CREATE TEMPORARY TABLE y138_linked (cid BIGINT PRIMARY KEY);
+INSERT INTO y138_linked SELECT source_concept_id FROM concept_relations WHERE owner_user_id IS NULL AND deleted_at IS NULL
+UNION SELECT target_concept_id FROM concept_relations WHERE owner_user_id IS NULL AND deleted_at IS NULL;
+CREATE TEMPORARY TABLE y138_insert DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci AS
 SELECT p.rid,a.id AS src,b.id AS dst,a.public_id AS aid,b.public_id AS bid,p.kind,p.label
 FROM y138_plan p JOIN y138_unique x ON x.token=HEX(p.lhs) JOIN y138_copy y ON y.token=HEX(p.rhs)
 JOIN y138_terms a ON a.id=x.id JOIN y138_other b ON b.id=y.id
-WHERE a.id<>b.id
-AND NOT EXISTS (SELECT 1 FROM concept_relations z WHERE z.owner_user_id IS NULL
- AND ((z.source_concept_id=a.id AND z.target_concept_id=b.id) OR (z.source_concept_id=b.id AND z.target_concept_id=a.id)))
-AND (p.kind<>'INFLECTED_FORM' OR NOT EXISTS (SELECT 1 FROM concept_relations z WHERE z.owner_user_id IS NULL AND z.deleted_at IS NULL
- AND (z.source_concept_id=a.id OR z.target_concept_id=a.id)));
-CREATE TEMPORARY TABLE y138_changed (src BIGINT,dst BIGINT);
+LEFT JOIN y138_pairs z ON z.lo=LEAST(a.id,b.id) AND z.hi=GREATEST(a.id,b.id)
+LEFT JOIN y138_linked k ON k.cid=a.id
+WHERE a.id<>b.id AND z.lo IS NULL AND (p.kind<>'INFLECTED_FORM' OR k.cid IS NULL);
+CREATE TEMPORARY TABLE y138_changed (src BIGINT,dst BIGINT) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO y138_changed SELECT src,dst FROM y138_updates;
 INSERT INTO y138_changed SELECT src,dst FROM y138_insert;
-UPDATE concept_relations r JOIN y138_updates u ON r.public_id=CONVERT(u.rid USING utf8mb4) COLLATE utf8mb4_unicode_ci
+UPDATE concept_relations r JOIN y138_updates u ON r.public_id=u.rid
 SET r.relation_type=u.kind,r.note=u.label,r.version=r.version+1
 WHERE r.source='SEED' AND r.owner_user_id IS NULL AND r.deleted_at IS NULL
 AND HEX(r.relation_type)=HEX(u.old_kind) AND HEX(r.note)=HEX(u.old_note);
@@ -742,6 +746,8 @@ DROP TEMPORARY TABLE y138_changed;
 DROP TEMPORARY TABLE y138_insert;
 DROP TEMPORARY TABLE y138_updates;
 DROP TEMPORARY TABLE y138_plan;
+DROP TEMPORARY TABLE y138_pairs;
+DROP TEMPORARY TABLE y138_linked;
 DROP TEMPORARY TABLE y138_copy;
 DROP TEMPORARY TABLE y138_unique;
 DROP TEMPORARY TABLE y138_positions;
