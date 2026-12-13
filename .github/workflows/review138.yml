@@ -1,0 +1,31 @@
+name: Check reviewed relations on MariaDB
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'database/migrations/012_review138.sql'
+      - 'tests/review138*'
+      - '.github/workflows/review138.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: mariadb:10.6
+        env:
+          MARIADB_DATABASE: fixture
+          MARIADB_ROOT_PASSWORD: fixture-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute the actual migration runner twice against disposable records
+        env:
+          DB_PORT: ${{ job.services.db.ports[3306] }}
+        run: php tests/review138-maria.php
