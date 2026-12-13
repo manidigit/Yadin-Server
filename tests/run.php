@@ -2528,7 +2528,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
         try {
             $verifier->verify($badTok);
         } catch (ApiException $e) {
-            $rejected = $e->errorCode === 'INVALID_GOOGLE_TOKEN' && $e->status === 401;
+            $rejected = $e->errorCode === 'INVALID_GOOGLE_TOKEN' && $e->statusCode === 401;
         }
         assertTrue($rejected, "Verifier must reject {$case} token with 401 INVALID_GOOGLE_TOKEN");
     }
@@ -2555,7 +2555,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     try {
         $authService->login('sara.test@gmail.com', 'anypassword', $devWeb, 'Chrome', 'web', '127.0.0.1');
     } catch (ApiException $e) {
-        $pwRejected = $e->errorCode === 'INVALID_CREDENTIALS' && $e->status === 401;
+        $pwRejected = $e->errorCode === 'INVALID_CREDENTIALS' && $e->statusCode === 401;
     }
     assertTrue($pwRejected, 'Passwordless Google user cannot log in with password endpoint');
 
@@ -2594,7 +2594,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     try {
         $authService->loginWithGoogle($conflictToken, Uuid::v4(), 'Chrome', 'web', '127.0.0.1');
     } catch (ApiException $e) {
-        $conflictCaught = $e->errorCode === 'GOOGLE_ACCOUNT_CONFLICT' && $e->status === 409;
+        $conflictCaught = $e->errorCode === 'GOOGLE_ACCOUNT_CONFLICT' && $e->statusCode === 409;
     }
     assertTrue($conflictCaught, 'Different google_sub with already-linked email throws 409 GOOGLE_ACCOUNT_CONFLICT');
 
@@ -2604,7 +2604,7 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     try {
         $authService->loginWithGoogle($validToken, $devWeb, 'Chrome', 'web', '127.0.0.1');
     } catch (ApiException $e) {
-        $disabledCaught = $e->errorCode === 'ACCOUNT_DISABLED' && $e->status === 403;
+        $disabledCaught = $e->errorCode === 'ACCOUNT_DISABLED' && $e->statusCode === 403;
     }
     assertTrue($disabledCaught, 'Disabled Google account blocked with 403 ACCOUNT_DISABLED');
 
