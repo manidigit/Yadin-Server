@@ -26,6 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -385,7 +389,9 @@ fun AppNavigator(
             val reviewAlgorithm by viewModel.reviewAlgorithm.collectAsStateWithLifecycle()
             val isStartingSession by viewModel.isStartingSession.collectAsStateWithLifecycle()
 
+            val reviewAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
             ReviewSetupScreen(
+                relatedOwner = reviewAccount?.user?.id ?: "local",
                 initialType = screen.initialType,
                 initialDifficulties = screen.initialDifficulties,
                 initialOnlyFocused = screen.initialOnlyFocused,
@@ -436,7 +442,12 @@ fun AppNavigator(
                     activeSession?.reviewType == ReviewType.SM2
                 )
 
+            val detailPath = remember(currentIndex) { mutableStateListOf<String>() }
+            val focusFlow = remember(viewModel) { viewModel.vocabularyRepo.getFocusedConceptIdsFlow() }
+            val focused by focusFlow.collectAsStateWithLifecycle(initialValue = emptyList<String>())
             FlashcardScreen(
+                relatedFocus = focused.toSet(),
+                onOpenRelated = { detailPath.add(it) },
                 cards = cards,
                 currentIndex = currentIndex,
                 isFlipped = isFlipped,
@@ -456,6 +467,34 @@ fun AppNavigator(
                 onGoToCard = { targetIdx -> viewModel.goToFlashcard(targetIdx) },
                 onExit = { viewModel.exitSession() }
             )
+            if (detailPath.isNotEmpty()) {
+                val pop: () -> Unit = { if (detailPath.isNotEmpty()) detailPath.removeAt(detailPath.lastIndex) }
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = pop,
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    val id = detailPath.last()
+                    key(id) {
+                        val detail by produceState<com.manidigit.yadin.domain.model.WordDetail?>(null, id) {
+                            try {
+                                value = viewModel.vocabularyRepo.getWordDetail(id)
+                            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                value = null
+                            }
+                        }
+                        WordDetailScreen(
+                            word = detail?.copy(isFocused = id in focused),
+                            onBack = pop,
+                            onEdit = {}, onDelete = {},
+                            studyPreview = true,
+                            onToggleFocus = { viewModel.toggleFocus(it) },
+                            onSelectRelatedWord = { detailPath.add(it) }
+                        )
+                    }
+                }
+            }
         }
 
         is Screen.Quiz -> {

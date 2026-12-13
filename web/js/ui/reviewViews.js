@@ -1,3 +1,4 @@
+import { studySections } from '../domain/relatedReview.js';
 /**
  * Review flow views: Review Setup (Android GeminiTheme Parity), Flashcard Study, Quiz Study, and Session Summary.
  */
@@ -535,9 +536,14 @@ export function renderReviewSetupView(ctx) {
         el('input', {
           type: 'checkbox',
           checked: !!setup.relatedReview,
-          onChange: (event) => { setup.relatedReview = event.target.checked; },
+          onChange: (event) => {
+        setup.relatedReview = event.target.checked;
+        try { localStorage.setItem('yadin.related.' + state.user.id, setup.relatedReview ? 'on' : 'off'); } catch {}
+      },
         }),
-        'اولویت با واژه‌های مرتبط در همین صف'
+        el('span', {}, 'مرور کلمات مرتبط پشت سر هم',
+        el('small', { className: 'muted', style: { display: 'block' } },
+          'اگر چند کلمهٔ مرتبط برای مرور آماده باشند، تا حد امکان پشت سر هم می‌آیند.'))
       )
     : null;
 
@@ -672,6 +678,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
 
   const cardNode = el('div', {
     className: 'flashcard gemini-card',
+    dataset: { studyId: concept.id + ':' + session.currentPosition + ':' + revealed },
     role: 'button',
     tabindex: '0',
     onClick: () => {
@@ -724,43 +731,7 @@ function renderFlashcardBody(ctx, header, session, item, concept) {
               )
             )
           ),
-          relations.length > 0
-            ? el('div', { className: 'study-relations-box', onClick: (e) => e.stopPropagation() },
-                el('div', { className: 'row', style: { gap: '6px', marginBottom: '6px' } },
-                  svgIcon('link', 15),
-                  el('strong', { style: { fontSize: '0.8rem' } }, 'واژگان مرتبط')
-                ),
-                el('div', { className: 'chips' },
-                  ...relations.slice(0, 6).map((rel) =>
-                    el('button', {
-                      type: 'button',
-                      className: 'chip',
-                      style: { fontSize: '0.78rem', padding: '5px 10px' },
-                      onClick: (e) => {
-                        e.stopPropagation();
-                        if (rel.relatedConcept) actions.openWordDetailModal(rel.relatedConcept);
-                      },
-                    },
-                      `${RELATION_TYPE_LABELS[rel.relationType] || rel.relationType}: `,
-                      el('span', { className: 'es-text', style: { fontWeight: 700 } }, rel.relatedEs || rel.relatedConceptId)
-                    )
-                  )
-                )
-              )
-            : null,
-          ...groups.map((group) => el('div', {
-              className: 'study-relations-box',
-              onClick: (event) => event.stopPropagation(),
-            },
-            el('strong', {}, group.titleFa),
-            el('p', { className: 'muted' }, group.noteFa),
-            el('div', { className: 'chips' }, ...group.members.filter((member) => member.conceptId !== concept.id)
-              .map((member) => el('button', {
-                type: 'button',
-                className: 'chip es-text',
-                onClick: () => actions.openWordDetailModal(member.concept),
-              }, extractConceptTexts(member.concept).primaryEs)))
-          ))
+          ...relatedPanels(ctx, item, concept, relations, groups)
         )
       : el('p', { className: 'muted', style: { margin: '12px 0 0', fontSize: '0.88rem' } },
           'برای مشاهده پاسخ روی کارت ضربه بزنید یا کلید Space را بفشارید'
@@ -970,4 +941,46 @@ export function renderSessionSummaryView(ctx) {
       }, 'بازگشت به خانه')
     )
   );
+}
+
+const expansion = new WeakMap();
+function relatedPanels({state, actions}, item, concept, relations, groups) {
+  const sections = studySections(concept.id, relations, groups, extractConceptTexts, RELATION_TYPE_LABELS);
+  const small = sections.reduce((n, s) => n + s.items.length, 0) <= 3;
+  if (!expansion.has(item)) expansion.set(item, new Map());
+  const saved = expansion.get(item);
+  return sections.map(({title, rank, items}) => {
+    const current = saved.get(rank) || { open: small || rank < 3, all: false };
+    saved.set(rank, current);
+    const list = el('div', {});
+    const heading = el('button', { type:'button', className:'related-heading', onClick: () => {
+      current.open = !current.open;
+      refresh();
+    }});
+    function refresh() {
+      heading.textContent = title + ' (' + formatFaNumber(items.length) + ') ' + (current.open ? '−' : '+');
+      heading.setAttribute('aria-expanded', String(current.open));
+      list.replaceChildren();
+      if (!current.open) return;
+      for (const row of current.all ? items : items.slice(0, 3)) {
+        const focused = state.focusMap?.has(row.id);
+        list.appendChild(el('div', {className:'related-entry'},
+          el('button', {type:'button', className:'related-word', disabled:!row.concept,
+            onClick: () => actions.openWordDetailModal(row.concept)},
+            el('bdi', {dir:'ltr', className:'es-text'}, row.es), row.fa ? ' — ' + row.fa : '',
+            row.tags.size > 1 || row.grouped ? el('small', {className:'muted'}, [...row.tags].join(' · ')) : null,
+            ...[...row.notes].map(note => el('small', {dir:'auto'}, note))),
+          el('button', {type:'button', className:'btn btn-secondary btn-sm', 'aria-label':'تلفظ ' + row.es,
+            onClick: () => speakSpanish(row.es, state.settings)}, svgIcon('volume', 16)),
+          row.concept ? el('button', {type:'button', className:'btn btn-secondary btn-sm',
+            'aria-label':'ستاره برای ' + row.es, 'aria-pressed':String(!!focused),
+            onClick: () => actions.toggleFocusConcept(row.id)}, svgIcon(focused ? 'star' : 'starOutline', 16)) : null));
+      }
+      if (items.length > 3) list.appendChild(el('button', {type:'button', className:'chip',
+        onClick: () => { current.all = !current.all; refresh(); }},
+        current.all ? 'نمایش کمتر' : 'نمایش ' + formatFaNumber(items.length - 3) + ' مورد دیگر'));
+    }
+    refresh();
+    return el('div', {className:'study-relations-box related-panel', onClick:e => e.stopPropagation()}, heading, list);
+  });
 }

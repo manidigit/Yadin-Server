@@ -9,7 +9,7 @@ import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
 import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
-import { deduplicateConceptRelations } from './domain/relatedReview.js';
+import { sectionOf, deduplicateConceptRelations } from './domain/relatedReview.js';
 import { uuidV4 } from './domain/clock.js';
 import {
   canonicalKey,
@@ -217,9 +217,18 @@ function openModal(contentNode) {
   modalRoot.setAttribute('aria-hidden', 'false');
 }
 
+const detailStack = [];
 function closeModal() {
   const panel = modalRoot.firstElementChild;
   if (panel?.canLeave && !panel.canLeave()) return;
+  if (state.openDetailConceptId && detailStack.length && state.route === 'study') {
+    const previous = detailStack.pop();
+    state.openDetailConceptId = previous.id;
+    openModal(previous.panel);
+    previous.scroll.forEach(([node, y]) => { node.scrollTop = y; });
+    return;
+  }
+  detailStack.length = 0;
   panel?.restoreFocus?.();
   state.openDetailConceptId = null;
   modalRoot.classList.remove('open');
@@ -318,7 +327,9 @@ function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations
 
   for (const [ownerId, list] of relMap.entries()) {
     const deduped = deduplicateConceptRelations(list);
+    const rank = rel => Math.min(...(rel.displayLinks || [rel]).map(link => sectionOf(link.relationType)));
     deduped.sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       if ((a.source === 'USER') !== (b.source === 'USER')) return a.source === 'USER' ? -1 : 1;
       if (a.isIncoming !== b.isIncoming) return a.isIncoming ? 1 : -1;
       return String(a.relatedEs || '').localeCompare(String(b.relatedEs || ''));
@@ -1053,6 +1064,11 @@ const actions = {
 
   openWordDetailModal: (concept) => {
     if (!concept) return;
+    const panel = modalRoot.firstElementChild;
+    if (state.route === 'study' && state.openDetailConceptId && panel) {
+      detailStack.push({id: state.openDetailConceptId, panel,
+        scroll: [panel, ...panel.querySelectorAll('*')].filter(n => n.scrollTop).map(n => [n, n.scrollTop])});
+    }
     state.openDetailConceptId = concept.id;
     openModal(buildWordDetailModal({ state, actions }, concept));
   },
@@ -4135,7 +4151,9 @@ function resetSessionState() {
   state.personalRelations = [];
   state.relationsByConcept = new Map();
   state.learningGroupsByConcept = new Map();
-  state.reviewSetup.relatedReview = false;
+  detailStack.length = 0;
+  delete state.reviewSetup.relatedOwner;
+  state.reviewSetup.relatedReview = true;
   state.openDetailConceptId = null;
   state.historyRows = [];
   state.achievements = [];
@@ -4291,6 +4309,11 @@ function render() {
   if (loadingLocalSession) return;
   try {
     const ctx = { state, actions };
+    if (state.user?.id && state.reviewSetup.relatedOwner !== state.user.id) {
+      state.reviewSetup.relatedOwner = state.user.id;
+      state.reviewSetup.relatedReview = true;
+      try { state.reviewSetup.relatedReview = localStorage.getItem('yadin.related.' + state.user.id) !== 'off'; } catch {}
+    }
 
     if (typeof document !== 'undefined' && document.body) {
       document.body.dataset.route = state.route;
@@ -4405,8 +4428,19 @@ function render() {
     );
 
     const installPill = state.route !== 'study' ? buildAndroidTopInstallPill(state, actions) : null;
+    const previousCard = appRoot.querySelector('.flashcard');
+    const sameCard = previousCard && previousCard.dataset.studyId &&
+      previousCard.dataset.studyId === layout.querySelector('.flashcard')?.dataset.studyId;
+    const offsets = sameCard ? ['.content', '.main-area', '.flashcard'].map(selector =>
+      [selector, appRoot.querySelector(selector)?.scrollTop || 0]) : [];
+    const top = sameCard ? window.scrollY : 0;
     clear(appRoot);
     appRoot.appendChild(layout);
+    for (const [selector, y] of offsets) {
+      const node = layout.querySelector(selector);
+      if (node) node.scrollTop = y;
+    }
+    if (sameCard && top) window.scrollTo(0, top);
     if (installPill) appRoot.appendChild(installPill);
   } catch (err) {
     renderFatalErrorFallback(err, api.isAuthenticated() && Boolean(state.user));

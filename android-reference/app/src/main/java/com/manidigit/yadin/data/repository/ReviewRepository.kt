@@ -1168,18 +1168,29 @@ class ReviewRepository(
                     grammarRole = concept.grammarRole,
                     isNegative = concept.isNegative,
                     relations = cardRelations,
+                    displayLinks = relationsByConcept[item.conceptId].orEmpty(),
                     learningGroups = groupsById[item.conceptId].orEmpty().mapNotNull { group ->
-                        val words = group.members.mapNotNull { member ->
+                        val links = group.members.mapNotNull memberLink@{ member ->
                             val id = member.conceptId
                             if (id == item.conceptId || relatedConceptsMap[id]?.active != true) {
                                 null
                             } else {
-                                relatedContentsByConcept[id]?.firstOrNull {
+                                val contents = relatedContentsByConcept[id].orEmpty()
+                                val es = contents.firstOrNull {
                                     it.languageCode == LanguageConstants.DEFAULT_SOURCE_LANGUAGE
-                                }?.text
+                                }?.text ?: return@memberLink null
+                                VocabularyRelationEntry(
+                                    relatedSourceText = es,
+                                    relationType = com.manidigit.yadin.domain.model.RelationType.RELATED_TO,
+                                    sourceConceptId = item.conceptId,
+                                    targetConceptId = id,
+                                    relatedTranslationPreview = contents.firstOrNull {
+                                        it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE
+                                    }?.text
+                                )
                             }
                         }
-                        if (words.isEmpty()) null else ReviewLearningGroup(group, words)
+                        if (links.isEmpty()) null else ReviewLearningGroup(group, links.map { it.relatedSourceText }, links)
                     }
                 )
             )

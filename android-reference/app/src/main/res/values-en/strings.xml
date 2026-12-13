@@ -894,15 +894,15 @@ libro: book</string>
     <string name="home_focus_pool_action">Study Priority</string>
     <string name="review_setup_grammar_filter_title">Grammar Role &amp; Negatives</string>
     <string name="word_focus_note_label">Focus Note</string>
-    <string name="related_review_current_queue">Prioritize related words in this queue</string>
+    <string name="related_review_current_queue">Review related words together</string>
     <string name="help_related_review_title">Related words in flashcard review</string>
-    <string name="help_related_review_path">In review setup, select Flashcards and turn on Prioritize related words in this queue.</string>
+    <string name="help_related_review_path">Review related words together is on by default in flashcard settings.</string>
     <string name="help_related_review_order_title">How the queue changes</string>
     <string name="help_related_review_order_desc">When eligible related cards are already nearby in the queue, up to three can follow the current card. Your filters, due priorities, and session limit still apply.</string>
     <string name="help_related_review_example_title">Example</string>
     <string name="help_related_review_example_desc">If pan and panadería are both in the queue, panadería may follow pan. If no eligible related card is nearby, review continues in its usual order.</string>
     <string name="help_related_review_visibility_title">Where to see the links</string>
-    <string name="help_related_review_visibility_desc">Reveal the flashcard answer to see available word links and educational groups. The ordering switch is off by default.</string>
+    <string name="help_related_review_visibility_desc">Tap a related word on the answer side to study it. Turning off the switch changes only the review order.</string>
     <string name="app_update_available_badge">Update %1$s</string>
     <string name="app_update_ready_badge">Ready</string>
     <string name="app_update_home_available_title">Yadin %1$s update available</string>
@@ -982,4 +982,19 @@ libro: book</string>
     <string name="sub_fsrs_leave_cancel_btn">Stay on FSRS</string>
     <string name="sub_batch_import_locked_msg">Batch vocabulary import (Excel / CSV / Text) requires an active subscription. Adding individual personal words is always free and unlimited.</string>
     <string name="sub_batch_import_badge_locked">Subscription Required</string>
+    <string name="related_queue_hint">When related words are due, they can appear next to each other.</string>
+    <string name="related_less">Show less</string>
+    <string name="related_more">Show %1$s more</string>
+    <string-array name="study_sections">
+        <item>Words to tell apart</item>
+        <item>Synonyms</item>
+        <item>Antonyms</item>
+        <item>Word family and derivatives</item>
+        <item>Conjugations and other forms</item>
+        <item>Negative forms</item>
+        <item>Phrases and idioms</item>
+        <item>Examples and sentences</item>
+        <item>Grammar and usage</item>
+        <item>Other related words</item>
+    </string-array>
 </resources>

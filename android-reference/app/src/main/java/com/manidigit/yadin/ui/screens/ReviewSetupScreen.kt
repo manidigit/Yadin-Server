@@ -108,6 +108,7 @@ fun ReviewSetupScreen(
     appLanguageDirection: CardDirection = CardDirection.NORMAL,
     isStartingSession: Boolean = false,
     onAddNewCategory: ((String, (String) -> Unit) -> Unit)? = null,
+    relatedOwner: String = "local",
     onFilterChanged: (ReviewFilters) -> Unit,
     onStartReview: (ReviewFilters) -> Unit,
     onBack: () -> Unit
@@ -135,7 +136,9 @@ fun ReviewSetupScreen(
     var selectedEntryType by remember { mutableStateOf<EntryType?>(null) }
     var onlyFocused by remember(initialOnlyFocused) { mutableStateOf(initialOnlyFocused) }
     var freePracticeFocus by remember(initialFreePracticeFocus) { mutableStateOf(initialFreePracticeFocus) }
-    var relatedReview by remember { mutableStateOf(false) }
+    val relatedPrefs = androidx.compose.ui.platform.LocalContext.current
+        .getSharedPreferences("related_review", android.content.Context.MODE_PRIVATE)
+    var relatedReview by remember(relatedOwner) { mutableStateOf(relatedPrefs.getBoolean(relatedOwner, true)) }
     var selectedMaxCards by remember(initialMaxCards) { mutableStateOf(initialMaxCards) }
 
     fun buildFilters() = ReviewFilters(
@@ -165,6 +168,7 @@ fun ReviewSetupScreen(
     )
 
     LaunchedEffect(
+        relatedReview,
         selectedType,
         selectedPracticeFilter,
         appLanguageDirection,
@@ -700,12 +704,15 @@ fun ReviewSetupScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.related_review_current_queue),
+                    text = stringResource(R.string.related_review_current_queue) + "\n" + stringResource(R.string.related_queue_hint),
                     modifier = Modifier.weight(1f)
                 )
                 Switch(
                     checked = relatedReview,
-                    onCheckedChange = { relatedReview = it },
+                    onCheckedChange = {
+                        relatedReview = it
+                        relatedPrefs.edit().putBoolean(relatedOwner, it).apply()
+                    },
                     modifier = Modifier.testTag("related_review_switch")
                 )
             }

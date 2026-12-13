@@ -79,11 +79,14 @@ function compareRelationPriority(a, b) {
 export function deduplicateConceptRelations(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return [];
   const byRelated = new Map();
+  const displayLinks = new Map();
   for (const entry of entries) {
     if (!entry) continue;
     const key = entry.relatedConceptId
       || (entry.isIncoming ? entry.sourceConceptId : entry.targetConceptId)
       || String(entry.relatedEs || '').trim().toLowerCase();
+    if (!displayLinks.has(key)) displayLinks.set(key, []);
+    displayLinks.get(key).push(entry);
     const isConfusable = Boolean(entry.blocksPromotion || CONFUSABLE_RELATION_TYPES.has(entry.relationType));
     const existing = byRelated.get(key);
     if (!existing) {
@@ -94,5 +97,47 @@ export function deduplicateConceptRelations(entries) {
     const combinedBlocks = Boolean(existing.blocksPromotion || isConfusable);
     byRelated.set(key, combinedBlocks && !winner.blocksPromotion ? { ...winner, blocksPromotion: true } : winner);
   }
-  return Array.from(byRelated.values());
+  return Array.from(byRelated, ([key, winner]) => {
+    const links = displayLinks.get(key);
+    return links.length === 1 ? winner : { ...winner, displayLinks: links };
+  });
+}
+
+const sections = [
+  ['با این کلمات اشتباه نگیر', 'CONTRAST HOMOPHONE PARONYM_CONTRAST ORTHOGRAPHY'],
+  ['مترادف‌ها', 'SYNONYM'], ['متضادها', 'ANTONYM'],
+  ['هم‌خانواده‌ها و مشتقات', 'DERIVED_FROM ROOT_FAMILY MORPHOLOGY'],
+  ['صرف فعل و شکل‌های دیگر', 'INFLECTED_FORM INFLECTION'],
+  ['شکل‌های منفی', 'NEGATIVE_FORM'], ['ترکیب‌ها و اصطلاحات', 'USED_IN COLLOCATION IDIOM'],
+  ['مثال‌ها و جمله‌ها', 'EXAMPLE_OF'], ['دستور و کاربرد', 'GRAMMAR USAGE'],
+  ['سایر کلمات مرتبط', 'RELATED_TO'],
+];
+export function sectionOf(type) {
+  const index = sections.findIndex(([, types]) => types.split(' ').includes(type));
+  return index < 0 ? sections.length - 1 : index;
+}
+export function studySections(owner, relations, groups, texts, labels) {
+  const rows = new Map();
+  function add(id, concept, es, fa, type, label, note) {
+    if (!id || id === owner || !es) return;
+    const row = rows.get(id) || { id, concept, es, fa, rank: 9, tags: new Set(), notes: new Set() };
+    row.concept ||= concept;
+    row.fa ||= fa;
+    row.rank = Math.min(row.rank, sectionOf(type));
+    if (label) row.tags.add(label);
+    if (note) row.notes.add(note);
+    rows.set(id, row);
+  }
+  for (const rel of relations) for (const link of rel.displayLinks || [rel]) {
+    add(rel.relatedConceptId, rel.relatedConcept, rel.relatedEs, rel.relatedFa,
+      link.relationType, labels[link.relationType], link.note);
+  }
+  for (const group of groups) for (const member of group.members) {
+    if (!member.concept || member.conceptId === owner) continue;
+    const t = texts(member.concept);
+    add(member.conceptId, member.concept, t.primaryEs, t.combinedFa, group.type, group.titleFa, group.noteFa);
+    if (rows.has(member.conceptId)) rows.get(member.conceptId).grouped = true;
+  }
+  return sections.map(([title], rank) => ({ title, rank,
+    items: [...rows.values()].filter(row => row.rank === rank) })).filter(s => s.items.length);
 }

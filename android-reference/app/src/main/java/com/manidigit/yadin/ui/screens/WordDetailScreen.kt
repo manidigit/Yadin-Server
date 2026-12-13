@@ -63,6 +63,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.testTag
+import com.manidigit.yadin.domain.model.displaySpecificityRank
 import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
@@ -82,7 +83,8 @@ fun WordDetailScreen(
     onSelectRelatedWord: (String) -> Unit = {},
     onSearchRelationCandidates: suspend (String, String) -> List<WordDetail> = { _, _ -> emptyList() },
     onAddUserRelation: (String, RelationType, Boolean, String?) -> Unit = { _, _, _, _ -> },
-    onDeleteRelation: (String) -> Unit = {}
+    onDeleteRelation: (String) -> Unit = {},
+    studyPreview: Boolean = false
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -172,8 +174,8 @@ fun WordDetailScreen(
                         onToggle = { onToggleFocus(word.concept.id) },
                         modifier = Modifier.testTag("word_detail_focus_button")
                     )
-                    IconButton(
-                        onClick = { showDeleteDialog = true },
+                    if (!studyPreview) IconButton(
+                    onClick = { showDeleteDialog = true },
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
@@ -401,7 +403,7 @@ fun WordDetailScreen(
                         icon = YadinIcons.linkRelation,
                         iconTint = colors.accentPurple,
                         trailingContent = {
-                            TextButton(
+                            if (!studyPreview) TextButton(
                                 onClick = { showAddRelationDialog = true },
                                 modifier = Modifier.testTag("word_detail_add_relation_button")
                             ) {
@@ -423,7 +425,7 @@ fun WordDetailScreen(
                             color = colors.onSurfaceVariant
                         )
                     } else {
-                        word.relations.forEach { rel ->
+                        word.relations.sortedBy { it.relationType.displaySpecificityRank() }.forEach { rel ->
                             val relatedConceptId = if (rel.isIncoming) rel.sourceConceptId else rel.targetConceptId
                             RelationItemRow(
                                 relation = rel,
@@ -432,7 +434,7 @@ fun WordDetailScreen(
                                         onSelectRelatedWord(relatedConceptId)
                                     }
                                 },
-                                onDelete = if (rel.source.equals("USER", ignoreCase = true) && rel.id.isNotBlank()) {
+                                onDelete = if (!studyPreview && rel.source.equals("USER", ignoreCase = true) && rel.id.isNotBlank()) {
                                     { onDeleteRelation(rel.id) }
                                 } else null
                             )
@@ -589,7 +591,7 @@ fun WordDetailScreen(
         }
 
         // Edit Button
-        Button(
+        if (!studyPreview) Button(
             onClick = onEdit,
             modifier = Modifier
                 .fillMaxWidth()

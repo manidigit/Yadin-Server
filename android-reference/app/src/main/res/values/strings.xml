@@ -894,15 +894,15 @@ libro: کتاب</string>
     <string name="home_focus_pool_action">مرور مهم‌ها</string>
     <string name="review_setup_grammar_filter_title">فیلتر دستوری و منفی‌ها</string>
     <string name="word_focus_note_label">یادداشت تمرکز</string>
-    <string name="related_review_current_queue">اولویت با واژه‌های مرتبط در همین صف</string>
+    <string name="related_review_current_queue">مرور کلمات مرتبط پشت سر هم</string>
     <string name="help_related_review_title">واژه‌های مرتبط در مرور فلش‌کارت</string>
-    <string name="help_related_review_path">در تنظیمات مرور، «فلش‌کارت» را انتخاب کنید و گزینهٔ «اولویت با واژه‌های مرتبط در همین صف» را روشن کنید.</string>
+    <string name="help_related_review_path">در تنظیمات فلش‌کارت، «مرور کلمات مرتبط پشت سر هم» به‌طور پیش‌فرض روشن است.</string>
     <string name="help_related_review_order_title">صف چطور تغییر می‌کند؟</string>
     <string name="help_related_review_order_desc">اگر کارت‌های مرتبطِ واجد شرایط در همان بخش صف باشند، حداکثر سه کارت می‌توانند بعد از کارت فعلی نمایش داده شوند. فیلترها، اولویت سررسید و سقف جلسه همچنان اعمال می‌شوند.</string>
     <string name="help_related_review_example_title">مثال</string>
     <string name="help_related_review_example_desc">اگر pan و panadería هر دو در صف باشند، ممکن است panadería بعد از pan بیاید. اگر در آن بخش از صف کارت مرتبطی نباشد، مرور به ترتیب عادی ادامه پیدا می‌کند.</string>
     <string name="help_related_review_visibility_title">رابطه‌ها کجا دیده می‌شوند؟</string>
-    <string name="help_related_review_visibility_desc">پس از نمایش پاسخ فلش‌کارت، پیوندها و گروه‌های آموزشی موجود را می‌بینید. گزینهٔ ترتیب‌دهی پیش‌فرض خاموش است.</string>
+    <string name="help_related_review_visibility_desc">پشت کارت، کلمات مرتبط را به تفکیک گروه می‌بینید. برای مطالعهٔ هر کلمه روی آن بزنید. خاموش کردن گزینه فقط ترتیب مرور را تغییر می‌دهد.</string>
     <string name="app_update_available_badge">بروزرسانی %1$s</string>
     <string name="app_update_ready_badge">آماده نصب</string>
     <string name="app_update_home_available_title">نسخه جدید یادین (%1$s) آماده است</string>
@@ -982,4 +982,19 @@ libro: کتاب</string>
     <string name="sub_fsrs_leave_cancel_btn">انصراف و ماندن روی FSRS</string>
     <string name="sub_batch_import_locked_msg">ورود دسته‌ای واژگان (اکسل / CSV / متن) نیازمند اشتراک فعال است. افزودن تکی واژگان شخصی کاملاً رایگان و نامحدود می‌باشد.</string>
     <string name="sub_batch_import_badge_locked">اشتراک ویژه</string>
+    <string name="related_queue_hint">اگر چند کلمهٔ مرتبط برای مرور آماده باشند، تا حد امکان پشت سر هم می‌آیند.</string>
+    <string name="related_less">نمایش کمتر</string>
+    <string name="related_more">نمایش %1$s مورد دیگر</string>
+    <string-array name="study_sections">
+        <item>با این کلمات اشتباه نگیر</item>
+        <item>مترادف‌ها</item>
+        <item>متضادها</item>
+        <item>هم‌خانواده‌ها و مشتقات</item>
+        <item>صرف فعل و شکل‌های دیگر</item>
+        <item>شکل‌های منفی</item>
+        <item>ترکیب‌ها و اصطلاحات</item>
+        <item>مثال‌ها و جمله‌ها</item>
+        <item>دستور و کاربرد</item>
+        <item>سایر کلمات مرتبط</item>
+    </string-array>
 </resources>

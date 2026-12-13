@@ -3046,3 +3046,11 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   background: var(--outline);
 }
 
+
+.related-panel { width:100%; min-width:0; font-size:.9rem; }
+.related-heading,.related-word { background:none; color:inherit; border:0; text-align:start; cursor:pointer; padding:10px 0; font:inherit; }
+.related-heading { width:100%; font-weight:700; }
+.related-entry { display:flex; align-items:center; gap:6px; border-top:1px solid var(--outline); }
+.related-word { flex:1; min-width:0; overflow-wrap:anywhere; }
+.related-word bdi { font-weight:700; color:var(--primary); }
+.related-word small { display:block; line-height:1.75; margin-top:3px; }

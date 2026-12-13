@@ -64,6 +64,8 @@ import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.algorithm.Sm2State
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.ReviewCard
+import com.manidigit.yadin.domain.model.VocabularyRelationEntry
+import com.manidigit.yadin.domain.model.otherConceptId
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.DifficultyBadge
@@ -167,6 +169,8 @@ fun FlashcardScreen(
     onPreviousCard: () -> Unit = {},
     onNextCard: () -> Unit = {},
     onGoToCard: (Int) -> Unit = {},
+    onOpenRelated: (String) -> Unit = {},
+    relatedFocus: Set<String> = emptySet(),
     onExit: () -> Unit
 ) {
     val colors = LocalYadinColors.current
@@ -458,6 +462,9 @@ fun FlashcardScreen(
                         showCategory = showCategory,
                         ttsEnabled = ttsEnabled,
                         backScrollState = backScrollState,
+                            onOpenRelated = onOpenRelated,
+                            relatedFocus = relatedFocus,
+                            onRelatedFocus = onToggleFocus,
                         colors = colors,
                         onShowHint = openHintDialog,
                         onToggleFocus = { onToggleFocus(card.conceptId) }
@@ -1316,11 +1323,14 @@ private fun FlashcardBackFace(
     showCategory: Boolean,
     ttsEnabled: Boolean,
     backScrollState: ScrollState,
+    onOpenRelated: (String) -> Unit,
+    relatedFocus: Set<String>,
+    onRelatedFocus: (String) -> Unit,
     colors: YadinColors,
     onShowHint: () -> Unit = {},
     onToggleFocus: () -> Unit = {}
 ) {
-    var relationsExpanded by remember(card.conceptId) { mutableStateOf(false) }
+
 
     Column(
         modifier = Modifier
@@ -1460,142 +1470,7 @@ private fun FlashcardBackFace(
                 )
             }
 
-            for (preview in card.learningGroups) {
-                val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
-                val english = language == "en"
-                Text(
-                    text = if (english) preview.group.titleEn else preview.group.titleFa,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.primary
-                )
-                Text(
-                    text = preview.memberTexts.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = if (english) preview.group.noteEn else preview.group.noteFa,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            if (card.relations.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surfaceVariant.copy(alpha = 0.5f))
-                        .border(1.dp, colors.outline.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { relationsExpanded = !relationsExpanded }
-                            .testTag("flashcard_related_toggle"),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = YadinIcons.linkRelation,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.relation_section_count_fmt, card.relations.size.formatDigits()),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.primary
-                            )
-                        }
-                        Icon(
-                            imageVector = YadinIcons.dropdown,
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = if (relationsExpanded) 180f else 0f }
-                        )
-                    }
-
-                    if (relationsExpanded) {
-                        card.relations.forEach { rel ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.surface)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(rel.relationType.toStringRes()),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.accentPurple,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(colors.accentPurple.copy(alpha = 0.12f))
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                        if (rel.isBidirectional) {
-                                            Icon(
-                                                imageVector = YadinIcons.bidirectionalArrow,
-                                                contentDescription = stringResource(R.string.relation_direction_bidirectional),
-                                                tint = colors.onSurfaceVariant,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                    if (rel.relatedSourceText.isNotBlank()) {
-                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                            Text(
-                                                text = rel.relatedSourceText,
-                                                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.onSurface
-                                            )
-                                        }
-                                    }
-                                    val preview = rel.relatedTranslationPreview.orEmpty()
-                                    if (preview.isNotBlank()) {
-                                        Text(
-                                            text = preview,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                if (rel.relatedSourceText.isNotBlank()) {
-                                    SpeakButton(
-                                        text = rel.relatedSourceText,
-                                        languageCode = "es",
-                                        enabled = ttsEnabled
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            RelatedStudyList(card, ttsEnabled, relatedFocus, onOpenRelated, onRelatedFocus)
         }
 
         Text(
@@ -1607,3 +1482,83 @@ private fun FlashcardBackFace(
 }
 
 
+
+private data class StudyLink(val link: VocabularyRelationEntry, val type: String,
+    val title: String? = null, val explanation: String? = null)
+
+internal fun studyRank(type: String): Int = when (type) {
+    "CONTRAST", "HOMOPHONE", "PARONYM_CONTRAST", "ORTHOGRAPHY" -> 0
+    "SYNONYM" -> 1
+    "ANTONYM" -> 2
+    "DERIVED_FROM", "ROOT_FAMILY", "MORPHOLOGY" -> 3
+    "INFLECTED_FORM", "INFLECTION" -> 4
+    "NEGATIVE_FORM" -> 5
+    "USED_IN", "COLLOCATION", "IDIOM" -> 6
+    "EXAMPLE_OF" -> 7
+    "GRAMMAR", "USAGE" -> 8
+    else -> 9
+}
+
+@Composable
+private fun RelatedStudyList(card: ReviewCard, tts: Boolean, focused: Set<String>,
+    open: (String) -> Unit, toggle: (String) -> Unit) {
+    val english = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en"
+    val colors = LocalYadinColors.current
+    val rows = remember(card, english) {
+        val direct = card.displayLinks.map { StudyLink(it, it.relationType.name) }
+        val grouped = card.learningGroups.flatMap { preview ->
+            val g = preview.group
+            preview.links.map { StudyLink(it, g.type, if (english) g.titleEn else g.titleFa,
+                if (english) g.noteEn else g.noteFa) }
+        }
+        (direct + grouped).filter { it.link.otherConceptId() != card.conceptId }
+            .groupBy { it.link.otherConceptId().ifBlank { it.link.relatedSourceText } }
+            .values.map { links -> links.sortedBy { studyRank(it.type) } }
+    }
+    val titles = androidx.compose.ui.res.stringArrayResource(R.array.study_sections)
+    val sections = rows.groupBy { studyRank(it.first().type) }.toSortedMap()
+    for ((rank, entries) in sections) {
+        var expanded by remember(card.conceptId, rank) { mutableStateOf(rows.size <= 3 || rank < 3) }
+        var all by remember(card.conceptId, rank) { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }
+                .testTag("flashcard_related_toggle_" + rank).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(titles[rank] + " (" + entries.size.formatDigits() + ")", Modifier.weight(1f),
+                    color = if (rank == 0) colors.error else colors.primary, fontWeight = FontWeight.Bold)
+                Text(if (expanded) "−" else "+", color = colors.primary)
+            }
+            if (expanded) {
+                for (links in if (all) entries else entries.take(3)) {
+                    val rel = links.first().link
+                    val id = rel.otherConceptId()
+                    val tags = mutableSetOf<String>()
+                    for (entry in links) {
+                        tags.add(entry.title ?: stringResource(entry.link.relationType.toStringRes()))
+                    }
+                    Row(Modifier.fillMaxWidth().clickable(enabled = id.isNotBlank()) { open(id) }
+                        .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(rel.relatedSourceText, color = colors.primary, fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
+                            val fa = links.firstNotNullOfOrNull { it.link.relatedTranslationPreview }
+                            if (!fa.isNullOrBlank()) Text(fa, color = colors.onSurface)
+                            if (tags.size > 1 || links.first().title != null)
+                                Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            for (note in links.mapNotNull { it.explanation ?: it.link.note }.distinct()) {
+                                if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        SpeakButton(text = rel.relatedSourceText, languageCode = "es", enabled = tts)
+                        if (id.isNotBlank()) FocusStarButton(isFocused = id in focused, onToggle = { toggle(id) },
+                            modifier = Modifier.testTag("related_focus_" + id))
+                    }
+                }
+                if (entries.size > 3) TextButton(onClick = { all = !all }) {
+                    Text(if (all) stringResource(R.string.related_less)
+                        else stringResource(R.string.related_more, (entries.size - 3).formatDigits()))
+                }
+            }
+        }
+    }
+}
