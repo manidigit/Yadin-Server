@@ -357,6 +357,23 @@ export class YadinApiClient {
     return res;
   }
 
+  async getProfile() {
+    return this.request('GET', '/me/profile');
+  }
+
+  async updateProfile(payload) {
+    const res = await this.request('PATCH', '/me/profile', { body: payload });
+    if (res?.user && this.session) {
+      this._saveSession({
+        ...this.session,
+        user: res.user,
+        lastVerifiedServerNow: res.user?.subscription?.serverNow || this.session.lastVerifiedServerNow || null,
+        lastVerifiedClientMs: Date.now(),
+      }, this._wasRememberedInLocalStorage());
+    }
+    return res;
+  }
+
   devices() { return this.request('GET', '/auth/devices'); }
   revokeDevice(deviceId) { return this.request('DELETE', `/auth/devices/${encodeURIComponent(deviceId)}`); }
 

@@ -45,10 +45,24 @@ CREATE TABLE users (
     subscription_paused_remaining_seconds INTEGER NULL,
     subscription_note TEXT NULL,
     subscription_version INTEGER NOT NULL DEFAULT 1,
+    admin_profile_version INTEGER NOT NULL DEFAULT 1,
     time_zone TEXT NULL,
     last_login_at TEXT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE admin_user_profiles (
+    user_id INTEGER PRIMARY KEY,
+    first_name TEXT NULL,
+    last_name TEXT NULL,
+    phone_e164 TEXT NULL,
+    birth_date TEXT NULL,
+    country_code TEXT NULL,
+    private_note TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE devices (

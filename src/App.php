@@ -208,6 +208,8 @@ final class App
         $router->post('/api/v1/auth/logout-all', static fn(Request $r): Response => $getContainer()['authController']->logoutAll($r), [$authMw]);
         $router->get('/api/v1/auth/me', static fn(Request $r): Response => $getContainer()['authController']->me($r), [$authMw]);
         $router->get('/api/v1/me', static fn(Request $r): Response => $getContainer()['authController']->me($r), [$authMw]);
+        $router->get('/api/v1/me/profile', static fn(Request $r): Response => $getContainer()['authController']->getProfile($r), [$authMw]);
+        $router->patch('/api/v1/me/profile', static fn(Request $r): Response => $getContainer()['authController']->updateProfile($r), [$authMw, $rateLimitMw('user_profile_write', 60, 60, 120)]);
         $router->get('/api/v1/auth/devices', static fn(Request $r): Response => $getContainer()['authController']->devices($r), [$authMw]);
         $router->delete('/api/v1/auth/devices/{deviceId}', static fn(Request $r): Response => $getContainer()['authController']->revokeDevice($r), [$authMw]);
 

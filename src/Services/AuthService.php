@@ -8,6 +8,7 @@ use Yadin\Http\ApiException;
 use Yadin\Security\AuditLogger;
 use Yadin\Support\Env;
 use Yadin\Support\Uuid;
+use Yadin\Validation\Validator;
 
 final class AuthService
 {
@@ -466,6 +467,217 @@ final class AuthService
                 ->execute(['tz' => $normTz, 'now' => gmdate('Y-m-d H:i:s'), 'id' => $userId]);
         }
         return $this->getAuthenticatedUserProfile($userId);
+    }
+
+    public function hasAdminProfilesTable(): bool
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $stmt = $this->pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'admin_user_profiles' LIMIT 1");
+            return $stmt !== false && $stmt->fetchColumn() !== false;
+        }
+        $stmt = $this->pdo->query(
+            "SELECT COUNT(*) FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_user_profiles'"
+        );
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    /**
+     * @return array{user: array<string, mixed>, profile: array<string, ?string>, hasPassword: bool, isGoogleLinked: bool}
+     */
+    public function getOwnProfile(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($user === false) {
+            throw new ApiException('UNAUTHORIZED', 'User account not found.', 401);
+        }
+
+        $profile = [
+            'firstName' => null,
+            'lastName' => null,
+            'phone' => null,
+            'birthDate' => null,
+            'countryCode' => null,
+        ];
+
+        if ($this->hasAdminProfilesTable()) {
+            $pStmt = $this->pdo->prepare('SELECT * FROM admin_user_profiles WHERE user_id = :uid LIMIT 1');
+            $pStmt->execute(['uid' => $userId]);
+            $pRow = $pStmt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($pRow)) {
+                $profile['firstName'] = isset($pRow['first_name']) && is_string($pRow['first_name']) ? $pRow['first_name'] : null;
+                $profile['lastName'] = isset($pRow['last_name']) && is_string($pRow['last_name']) ? $pRow['last_name'] : null;
+                $profile['phone'] = isset($pRow['phone_e164']) && is_string($pRow['phone_e164']) ? $pRow['phone_e164'] : null;
+                $profile['birthDate'] = isset($pRow['birth_date']) && is_string($pRow['birth_date']) ? $pRow['birth_date'] : null;
+                $profile['countryCode'] = isset($pRow['country_code']) && is_string($pRow['country_code']) ? $pRow['country_code'] : null;
+            }
+        }
+
+        $hasPassword = is_string($user['password_hash'] ?? null) && trim((string) $user['password_hash']) !== '';
+        $isGoogleLinked = is_string($user['google_sub'] ?? null) && trim((string) $user['google_sub']) !== '';
+
+        return [
+            'user' => $this->formatPublicUserRow($user),
+            'profile' => $profile,
+            'hasPassword' => $hasPassword,
+            'isGoogleLinked' => $isGoogleLinked,
+        ];
+    }
+
+    /**
+     * Allows authenticated user to update their display name, profile details, and set/change password.
+     *
+     * @param array<string, mixed> $payload
+     * @return array{user: array<string, mixed>, profile: array<string, ?string>, hasPassword: bool, isGoogleLinked: bool}
+     */
+    public function updateOwnProfile(int $userId, array $payload, string $ipAddress): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($user === false) {
+            throw new ApiException('UNAUTHORIZED', 'User account not found.', 401);
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $hasPassword = is_string($user['password_hash'] ?? null) && trim((string) $user['password_hash']) !== '';
+
+        $updatesUser = [];
+        $paramsUser = ['id' => $userId, 'now' => $now];
+
+        // 1. Display Name
+        if (array_key_exists('displayName', $payload)) {
+            $displayName = Validator::requiredString($payload, 'displayName', 1, 120);
+            $updatesUser[] = 'display_name = :dname';
+            $paramsUser['dname'] = $displayName;
+        }
+
+        // 2. Password change / setup
+        if (array_key_exists('newPassword', $payload)) {
+            $newPw = Validator::optionalString($payload, 'newPassword', 256);
+            if ($newPw !== null && $newPw !== '') {
+                if (strlen($newPw) < 8) {
+                    throw new ApiException('VALIDATION_ERROR', 'New password must be at least 8 characters long.', 422, ['field' => 'newPassword']);
+                }
+                if ($hasPassword) {
+                    $curPw = Validator::requiredString($payload, 'currentPassword', 1, 256);
+                    if (!password_verify($curPw, (string) $user['password_hash'])) {
+                        $this->auditLogger->log('password_change_failed', $userId, null, 'user', (string) $user['public_id'], $ipAddress, ['reason' => 'wrong_current_password']);
+                        throw new ApiException('INVALID_CREDENTIALS', 'Current password is incorrect.', 401);
+                    }
+                }
+                $updatesUser[] = 'password_hash = :pwhash';
+                $paramsUser['pwhash'] = self::hashPassword($newPw);
+                $this->auditLogger->log('password_changed', $userId, null, 'user', (string) $user['public_id'], $ipAddress);
+            }
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            if ($updatesUser !== []) {
+                $updatesUser[] = 'updated_at = :now';
+                $sql = 'UPDATE users SET ' . implode(', ', $updatesUser) . ' WHERE id = :id';
+                $this->pdo->prepare($sql)->execute($paramsUser);
+            }
+
+            // 3. Profile details (firstName, lastName, phone, birthDate, countryCode)
+            if ($this->hasAdminProfilesTable()) {
+                $profileFields = ['firstName', 'lastName', 'phone', 'birthDate', 'countryCode'];
+                $hasAny = false;
+                foreach ($profileFields as $pf) {
+                    if (array_key_exists($pf, $payload)) {
+                        $hasAny = true;
+                        break;
+                    }
+                }
+
+                if ($hasAny) {
+                    $cStmt = $this->pdo->prepare('SELECT user_id FROM admin_user_profiles WHERE user_id = :uid LIMIT 1');
+                    $cStmt->execute(['uid' => $userId]);
+                    if ($cStmt->fetchColumn() === false) {
+                        $this->pdo->prepare(
+                            'INSERT INTO admin_user_profiles (user_id, created_at, updated_at) VALUES (:uid, :now, :now)'
+                        )->execute(['uid' => $userId, 'now' => $now]);
+                    }
+
+                    $profUpdates = [];
+                    $profParams = ['uid' => $userId, 'now' => $now];
+
+                    if (array_key_exists('firstName', $payload)) {
+                        $fn = Validator::optionalString($payload, 'firstName', 120);
+                        $profUpdates[] = 'first_name = :fn';
+                        $profParams['fn'] = ($fn !== null && trim($fn) !== '') ? trim($fn) : null;
+                    }
+                    if (array_key_exists('lastName', $payload)) {
+                        $ln = Validator::optionalString($payload, 'lastName', 120);
+                        $profUpdates[] = 'last_name = :ln';
+                        $profParams['ln'] = ($ln !== null && trim($ln) !== '') ? trim($ln) : null;
+                    }
+                    if (array_key_exists('phone', $payload)) {
+                        $phone = Validator::optionalString($payload, 'phone', 32);
+                        if ($phone !== null && trim($phone) !== '') {
+                            $cleanPhone = preg_replace('/[\s()-]+/', '', trim($phone)) ?? '';
+                            if (!preg_match('/^\+[1-9][0-9]{1,14}$/D', $cleanPhone)) {
+                                throw new ApiException('VALIDATION_ERROR', 'Phone number must be in E.164 format (e.g. +34612345678 or +989123456789).', 422, ['field' => 'phone']);
+                            }
+                            $profUpdates[] = 'phone_e164 = :phone';
+                            $profParams['phone'] = $cleanPhone;
+                        } else {
+                            $profUpdates[] = 'phone_e164 = NULL';
+                        }
+                    }
+                    if (array_key_exists('birthDate', $payload)) {
+                        $bd = Validator::optionalString($payload, 'birthDate', 32);
+                        if ($bd !== null && trim($bd) !== '') {
+                            $trimmedBd = trim($bd);
+                            if (
+                                !preg_match('/^[1-9]\d{3}-\d\d-\d\d$/D', $trimmedBd)
+                                || \DateTimeImmutable::createFromFormat('!Y-m-d', $trimmedBd)?->format('Y-m-d') !== $trimmedBd
+                                || $trimmedBd > gmdate('Y-m-d')
+                            ) {
+                                throw new ApiException('VALIDATION_ERROR', 'Birth date must be a valid date in YYYY-MM-DD format not in the future.', 422, ['field' => 'birthDate']);
+                            }
+                            $profUpdates[] = 'birth_date = :bd';
+                            $profParams['bd'] = $trimmedBd;
+                        } else {
+                            $profUpdates[] = 'birth_date = NULL';
+                        }
+                    }
+                    if (array_key_exists('countryCode', $payload)) {
+                        $cc = Validator::optionalString($payload, 'countryCode', 10);
+                        if ($cc !== null && trim($cc) !== '') {
+                            $upperCc = strtoupper(trim($cc));
+                            if (!preg_match('/^[A-Z]{2}$/D', $upperCc)) {
+                                throw new ApiException('VALIDATION_ERROR', 'Country code must be 2 uppercase letters (e.g. ES, IR).', 422, ['field' => 'countryCode']);
+                            }
+                            $profUpdates[] = 'country_code = :cc';
+                            $profParams['cc'] = $upperCc;
+                        } else {
+                            $profUpdates[] = 'country_code = NULL';
+                        }
+                    }
+
+                    if ($profUpdates !== []) {
+                        $profUpdates[] = 'updated_at = :now';
+                        $pSql = 'UPDATE admin_user_profiles SET ' . implode(', ', $profUpdates) . ' WHERE user_id = :uid';
+                        $this->pdo->prepare($pSql)->execute($profParams);
+                    }
+                }
+            }
+
+            $this->auditLogger->log('user_profile_updated', $userId, null, 'user', (string) $user['public_id'], $ipAddress);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->getOwnProfile($userId);
     }
 
     /**

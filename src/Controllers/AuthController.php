@@ -183,4 +183,19 @@ final class AuthController
 
         return Response::empty(204);
     }
+
+    public function getProfile(Request $request): Response
+    {
+        $userId = $request->userId();
+        $data = $this->authService->getOwnProfile($userId);
+        return Response::json($data, 200);
+    }
+
+    public function updateProfile(Request $request): Response
+    {
+        $userId = $request->userId();
+        $body = $request->json(32768);
+        $data = $this->authService->updateOwnProfile($userId, $body, $request->remoteIp);
+        return Response::json($data, 200);
+    }
 }

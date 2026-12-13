@@ -42,6 +42,7 @@ import {
   buildBatchImportModal,
   buildCategoryManagerModal,
   buildDifficultyCalibrationModal,
+  buildEditProfileModal,
   buildGlobalWordModal,
   buildLibraryAuditModal,
   buildLibraryFilterModal,
@@ -1088,6 +1089,19 @@ const actions = {
 
   openCategoryManagerModal: () => {
     openModal(buildCategoryManagerModal({ state, actions }));
+  },
+
+  openEditProfileModal: () => {
+    openModal(buildEditProfileModal({ state, actions, api }));
+  },
+
+  refreshUserSession: (updatedUser) => {
+    if (!updatedUser || !state.user) return;
+    state.user = {
+      ...state.user,
+      ...updatedUser,
+    };
+    render();
   },
 
   openGlobalWordModal: (conceptOrDraft) => {

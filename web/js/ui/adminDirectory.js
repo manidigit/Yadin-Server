@@ -171,7 +171,7 @@ export function adminTabs(ctx, parts, options, duration) {
       select('order','ترتیب',{desc:'نزولی',asc:'صعودی'},filters.order)),
     row(el('button',{type:'submit',className:'btn btn-primary'},'اعمال و بازخوانی'),
       button('پاک کردن فیلترها',()=>{state.adminQuery={};actions.loadAdminUsers('all');})));
-  const users=stack(cards,section('create','افزودن کاربر',parts.createUserForm),search,
+  const users=stack(parts.migration ? el('div', {className:'card', style:{borderColor:'var(--danger-color)', background:'var(--danger-bg)'}}, parts.migration) : null, cards,section('create','افزودن کاربر',parts.createUserForm),search,
     row('نتایج '+number(data.filteredTotal),button('قبلی',()=>go(data.page-1),false,data.page<=1),
       'صفحه '+number(data.page),button('بعدی',()=>go(data.page+1),false,data.page*data.limit>=data.filteredTotal)),
     data.items.length?data.items.map(u=>{
