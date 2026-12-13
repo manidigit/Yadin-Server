@@ -198,9 +198,11 @@ final class App
         $router->get('/api/v1/vocabulary/changes', static fn(Request $r): Response => $getContainer()['vocabController']->changes($r));
 
         // -----------------------------------------------------------------
-        // Authentication & device session management (no public signup)
+        // Authentication, Google Sign-In & device session management
         // -----------------------------------------------------------------
+        $router->get('/api/v1/auth/config', static fn(Request $r): Response => $getContainer()['authController']->config($r));
         $router->post('/api/v1/auth/login', static fn(Request $r): Response => $getContainer()['authController']->login($r));
+        $router->post('/api/v1/auth/google', static fn(Request $r): Response => $getContainer()['authController']->googleLogin($r));
         $router->post('/api/v1/auth/refresh', static fn(Request $r): Response => $getContainer()['authController']->refresh($r));
         $router->post('/api/v1/auth/logout', static fn(Request $r): Response => $getContainer()['authController']->logout($r), [$authMw]);
         $router->post('/api/v1/auth/logout-all', static fn(Request $r): Response => $getContainer()['authController']->logoutAll($r), [$authMw]);

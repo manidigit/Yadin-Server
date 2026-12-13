@@ -814,9 +814,12 @@ libro: book</string>
     <string name="settings_cloud_title">Account &amp; Cloud Sync</string>
     <string name="settings_cloud_subtitle">Two-way offline-first sync for settings, stats, reviews, achievements, and personal words with Yadin Web</string>
     <string name="settings_cloud_guest_title">Offline Mode (Not signed in)</string>
-    <string name="settings_cloud_guest_desc">Your study progress is saved locally offline. Sign in with your Yadin account to sync across Android and Web.</string>
+    <string name="settings_cloud_guest_desc">Your study progress is saved locally offline. Continue free with Google or sign in with your Yadin account to sync across Android and Web.</string>
     <string name="settings_cloud_guest_pending_fmt">%1$s offline changes stored on this device will sync once you sign in.</string>
-    <string name="settings_cloud_login_btn">Sign in to Yadin</string>
+    <string name="settings_cloud_google_login_btn">Continue free with Google</string>
+    <string name="settings_cloud_google_signup_hint">Your free account is created automatically with Gmail</string>
+    <string name="settings_cloud_or_divider">or sign in with username &amp; password</string>
+    <string name="settings_cloud_login_btn">Sign in with password</string>
     <string name="settings_cloud_pending_count_fmt">%1$s pending changes</string>
     <string name="settings_cloud_all_synced">All changes synced</string>
     <string name="settings_cloud_last_sync_fmt">Last sync: %1$s</string>
@@ -827,7 +830,7 @@ libro: book</string>
     <string name="settings_cloud_logout_confirm_title">Sign out of your account?</string>
     <string name="settings_cloud_logout_confirm_msg">Your cloud session on this device will be closed, while all offline vocabulary and progress saved on your phone will stay intact.</string>
     <string name="settings_cloud_login_dialog_title">Sign in to Yadin</string>
-    <string name="settings_cloud_login_dialog_desc">Use the same username or email and password as Yadin Web to sync your progress, settings, and stats across devices.</string>
+    <string name="settings_cloud_login_dialog_desc">Create a free account automatically with Google or sign in with your Yadin Web username and password.</string>
     <string name="settings_cloud_identifier_label">Username or Email</string>
     <string name="settings_cloud_password_label">Password</string>
     <string name="settings_cloud_toggle_password">Show or hide password</string>
@@ -839,6 +842,11 @@ libro: book</string>
     <string name="cloud_sync_err_session_expired">Your session has expired. Please sign in again.</string>
     <string name="cloud_sync_err_rate_limited">Too many requests. Please wait a moment and try again.</string>
     <string name="cloud_sync_err_generic_fmt">Cloud sync error: %1$s</string>
+    <string name="cloud_google_err_disabled">Google Sign-In is not configured on the server yet.</string>
+    <string name="cloud_google_err_no_account">No Google account found on this device or Google Play services unavailable.</string>
+    <string name="cloud_google_err_conflict">This email is already linked to a different Google account.</string>
+    <string name="cloud_google_err_invalid_token">Google sign-in token was invalid. Please try again.</string>
+    <string name="cloud_google_err_generic">Google Sign-In failed. Please try again.</string>
     <string name="grammar_role_verb">Verb</string>
     <string name="grammar_role_noun">Noun</string>
     <string name="grammar_role_adjective">Adjective</string>

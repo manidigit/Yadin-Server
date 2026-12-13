@@ -90,6 +90,7 @@ const state = {
   currentDeviceId: api.getDevice()?.id || null,
   loginBusy: false,
   loginError: null,
+  authConfig: { googleEnabled: false, googleClientId: null },
   setupStatus: null,
   setupMode: false,
   setupBusy: false,
@@ -702,19 +703,53 @@ const actions = {
     }
   },
 
+  loginWithGoogle: async (idToken, remember = true) => {
+    if (!idToken || state.loginBusy) return;
+    state.loginBusy = true;
+    state.loginError = null;
+    render();
+    try {
+      const res = await api.googleLogin(idToken, remember);
+      lastMeRefreshMs = Date.now();
+      state.user = res.user;
+      state.currentDeviceId = res.device?.id || null;
+      state.route = 'home';
+      await hydrateFromLocalDb();
+      render();
+      showToast(
+        res?.isNewUser
+          ? 'حساب رایگان شما با گوگل ساخته شد و وارد شدید.'
+          : 'ورود با گوگل با موفقیت انجام شد.',
+        'success'
+      );
+      syncInitialBrowserTimeZoneIfMissing();
+      void actions.syncNow({ startup: true });
+      if (state.user?.role === 'admin') actions.loadAdminDrafts(false);
+    } catch (e) {
+      state.loginError = e instanceof ApiError ? e.message : 'ورود با گوگل ناموفق بود.';
+    } finally {
+      state.loginBusy = false;
+      render();
+    }
+  },
+
   logout: async () => {
     try { await api.logout(); } catch {}
+    try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch {}
     resetSessionState();
     showToast('از حساب کاربری خارج شدید.');
     render();
+    void loadAuthConfig();
   },
 
   logoutAll: async () => {
     if (!window.confirm('آیا می‌خواهید نشست تمام دستگاه‌های متصل به این حساب بسته شود؟')) return;
     try { await api.logoutAll(); } catch {}
+    try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch {}
     resetSessionState();
     showToast('نشست همه دستگاه‌ها باطل شد.');
     render();
+    void loadAuthConfig();
   },
 
   syncNow: async ({ startup = false } = {}) => {
@@ -4110,6 +4145,7 @@ api.onSessionExpired(() => {
   resetSessionState();
   showToast('نشست شما منقضی شد. لطفاً دوباره وارد شوید.', 'error');
   render();
+  void loadAuthConfig();
 });
 
 // Keyboard shortcuts during study session
@@ -4363,6 +4399,23 @@ function render() {
   }
 }
 
+async function loadAuthConfig() {
+  try {
+    const cfg = await api.authConfig();
+    if (cfg && typeof cfg === 'object') {
+      state.authConfig = {
+        googleEnabled: Boolean(cfg.googleEnabled && cfg.googleClientId),
+        googleClientId: cfg.googleClientId || null,
+      };
+      if (!api.isAuthenticated() || !state.user) {
+        render();
+      }
+    }
+  } catch {
+    // Non-critical auth capability check
+  }
+}
+
 // Bootstrap application on page load
 async function boot() {
   try {
@@ -4434,13 +4487,23 @@ async function boot() {
       render();
       return;
     }
-    try {
-      state.setupStatus = await api.adminSetupStatus();
+    const [setupRes, authCfgRes] = await Promise.allSettled([
+      api.adminSetupStatus(),
+      api.authConfig(),
+    ]);
+    if (setupRes.status === 'fulfilled') {
+      state.setupStatus = setupRes.value;
       if (state.setupStatus?.setupRequired && !state.setupStatus?.adminExists && state.setupStatus?.bootstrapEnabled) {
         state.setupMode = true;
       }
-    } catch {
+    } else {
       state.setupStatus = null;
+    }
+    if (authCfgRes.status === 'fulfilled' && authCfgRes.value && typeof authCfgRes.value === 'object') {
+      state.authConfig = {
+        googleEnabled: Boolean(authCfgRes.value.googleEnabled && authCfgRes.value.googleClientId),
+        googleClientId: authCfgRes.value.googleClientId || null,
+      };
     }
     render();
   } catch (err) {

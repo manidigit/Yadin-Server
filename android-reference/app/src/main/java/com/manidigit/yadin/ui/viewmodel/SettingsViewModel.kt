@@ -7,6 +7,8 @@ import android.net.Uri
 import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
 import androidx.core.content.FileProvider
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.manidigit.yadin.data.remote.CloudAccountSession
@@ -184,6 +186,9 @@ class SettingsViewModel(
 
     private val _cloudSyncState = MutableStateFlow<CloudSyncState>(CloudSyncState.Idle)
     val cloudSyncState: StateFlow<CloudSyncState> = _cloudSyncState.asStateFlow()
+
+    private val _googleClientId = MutableStateFlow<String?>(null)
+    val googleClientId: StateFlow<String?> = _googleClientId.asStateFlow()
 
     // --- وضعیت به‌روزرسانی خودکار نسخه اندروید (Self-Hosted OTA) ---
     private val _appUpdateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
@@ -796,12 +801,62 @@ class SettingsViewModel(
     // حساب کاربری و همگام‌سازی ابری دوطرفه
     // ==========================================
 
+    fun loadCloudAuthConfig() {
+        val api = cloudApiClient ?: return
+        scope.launch {
+            runCatching { api.fetchAuthConfig() }
+                .onSuccess { cfg ->
+                    _googleClientId.value = if (cfg.googleEnabled) cfg.googleClientId else null
+                }
+        }
+    }
+
+    suspend fun resolveGoogleClientIdForSignIn(): Result<String?> {
+        val cached = _googleClientId.value?.takeIf { it.isNotBlank() }
+        if (cached != null) {
+            return Result.success(cached)
+        }
+        val api = cloudApiClient ?: return Result.success(null)
+        return runCatching {
+            val cfg = api.fetchAuthConfig()
+            val resolved = if (cfg.googleEnabled) cfg.googleClientId else null
+            _googleClientId.value = resolved
+            resolved
+        }
+    }
+
     fun loginToCloud(
         identifier: String,
         password: String,
         onSyncDataChanged: (() -> Unit)? = null
     ) {
         val api = cloudApiClient ?: return
+        authenticateAndSync(onSyncDataChanged) {
+            api.login(identifier, password)
+        }
+    }
+
+    fun loginToCloudWithGoogle(
+        idToken: String,
+        onSyncDataChanged: (() -> Unit)? = null
+    ) {
+        val api = cloudApiClient ?: return
+        authenticateAndSync(onSyncDataChanged) {
+            api.loginWithGoogle(idToken)
+        }
+    }
+
+    fun reportCloudAuthError(message: String) {
+        val current = _cloudSyncState.value
+        if (current !is CloudSyncState.Authenticating && current !is CloudSyncState.Syncing) {
+            _cloudSyncState.value = CloudSyncState.Error(message = message)
+        }
+    }
+
+    private fun authenticateAndSync(
+        onSyncDataChanged: (() -> Unit)?,
+        authenticate: suspend () -> Unit
+    ) {
         val syncManager = cloudSyncManager
         val current = _cloudSyncState.value
         if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
@@ -810,7 +865,7 @@ class SettingsViewModel(
         scope.launch {
             _cloudSyncState.value = CloudSyncState.Authenticating
             try {
-                api.login(identifier, password)
+                authenticate()
                 if (syncManager != null) {
                     _cloudSyncState.value = CloudSyncState.Syncing()
                     val syncResult = syncManager.syncNow()
@@ -832,6 +887,7 @@ class SettingsViewModel(
                     )
                 } else {
                     _cloudSyncState.value = CloudSyncState.Success(0, 0)
+                    onSyncDataChanged?.invoke()
                 }
             } catch (e: Exception) {
                 _cloudSyncState.value = CloudSyncState.Error(
@@ -908,6 +964,9 @@ class SettingsViewModel(
         scope.launch {
             cloudSyncManager?.onLogout()
             api.logout()
+            runCatching {
+                CredentialManager.create(getApplication()).clearCredentialState(ClearCredentialStateRequest())
+            }
             _cloudSyncState.value = CloudSyncState.Idle
         }
     }
@@ -928,6 +987,13 @@ class SettingsViewModel(
                     context.getString(R.string.cloud_sync_err_invalid_credentials)
                 error.errorCode.equals("ACCOUNT_DISABLED", ignoreCase = true) ->
                     context.getString(R.string.cloud_sync_err_account_disabled)
+                error.errorCode.equals("GOOGLE_ACCOUNT_CONFLICT", ignoreCase = true) ->
+                    context.getString(R.string.cloud_google_err_conflict)
+                error.errorCode.equals("INVALID_GOOGLE_TOKEN", ignoreCase = true) ->
+                    context.getString(R.string.cloud_google_err_invalid_token)
+                error.errorCode.equals("GOOGLE_AUTH_DISABLED", ignoreCase = true) ||
+                    error.errorCode.equals("MIGRATION_REQUIRED", ignoreCase = true) ->
+                    context.getString(R.string.cloud_google_err_disabled)
                 error.httpStatus == 401 ->
                     context.getString(R.string.cloud_sync_err_session_expired)
                 error.httpStatus == 429 ->

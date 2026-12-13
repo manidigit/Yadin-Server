@@ -785,6 +785,7 @@ fun AppNavigator(
             val seedUpdateState by viewModel.seedUpdateState.collectAsStateWithLifecycle()
             val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
             val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
+            val googleClientId by viewModel.googleClientId.collectAsStateWithLifecycle()
             val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
             val lastSyncedAt by viewModel.lastSyncedAt.collectAsStateWithLifecycle()
             SettingsScreen(
@@ -808,6 +809,7 @@ fun AppNavigator(
                 appUpdateState = appUpdateState,
                 cloudAccount = cloudAccount,
                 cloudSyncState = cloudSyncState,
+                googleClientId = googleClientId,
                 pendingSyncCount = pendingSyncCount,
                 lastSyncedAt = lastSyncedAt,
                 onSelectTheme = { viewModel.setTheme(it) },
@@ -829,6 +831,10 @@ fun AppNavigator(
                 onApplySeedUpdate = { viewModel.applyAvailableSeedUpdate() },
                 onDismissSeedUpdate = { viewModel.dismissSeedUpdateState() },
                 onLoginToCloud = { id, pass -> viewModel.loginToCloud(id, pass) },
+                onLoadGoogleAuthConfig = { viewModel.loadCloudAuthConfig() },
+                onResolveGoogleClientId = { viewModel.resolveGoogleClientIdForSignIn() },
+                onLoginWithGoogle = { token -> viewModel.loginToCloudWithGoogle(token) },
+                onGoogleAuthError = { msg -> viewModel.reportCloudAuthError(msg) },
                 onSyncCloudNow = { viewModel.syncCloudNow() },
                 onLogoutFromCloud = { viewModel.logoutFromCloud() },
                 onDismissCloudSyncState = { viewModel.dismissCloudSyncState() },

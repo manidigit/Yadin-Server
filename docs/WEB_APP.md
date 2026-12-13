@@ -10,7 +10,7 @@ No Node.js build pipeline or runtime is required on the cPanel server: all brows
 
 | Route / Asset | Served By | Behavior |
 |---|---|---|
-| `GET /` and `GET /index.php` (e.g. `https://yadin.manico.es/yadin/`) | `App::renderWebShell()` (`src/App.php`) | Serves `/web/index.html` with server-injected `<meta name="yadin-base">`, asset prefixes + automatic `?v=<hash>` cache-busting, strict `Content-Security-Policy` (`script-src 'self'`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`. |
+| `GET /` and `GET /index.php` (e.g. `https://yadin.manico.es/yadin/`) | `App::renderWebShell()` (`src/App.php`) | Serves `/web/index.html` with server-injected `<meta name="yadin-base">`, asset prefixes + automatic `?v=<hash>` cache-busting, strict `Content-Security-Policy` (`script-src 'self' https://accounts.google.com/gsi/client` with zero `'unsafe-inline'`/`'unsafe-eval'`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`. |
 | `/web/*` (`css/app.css`, `js/**/*.js`, `favicon.svg`, `manifest.webmanifest`) | Apache static files (`.htaccess`) | Served directly with `Cache-Control: no-cache, must-revalidate` for `.js`/`.css` (preventing stale mobile browser caches after deploy), while internal directories (`android-reference`, `bin`, `bootstrap`, `database`, `docs`, `src`, `storage`, `tests`, `vendor`, `.env`) remain HTTP 403 blocked. |
 | `/api/v1/*` | PHP API `Router` (`src/App.php`) | Strictly JSON API (unknown `/api/*` routes always return JSON 404, never HTML). |
 
@@ -24,7 +24,7 @@ web/
 ├── css/
 │   └── app.css                 # Android GeminiTheme-aligned light/dark RTL+LTR design system (5 palettes, gradient-bordered cards, pastel tiles, mobile-first + intact desktop layout)
 └── js/
-    ├── main.js                 # App controller, routing, instant-apply settings patcher, keyboard shortcuts, sync orchestration, safe render/boot error fallback
+    ├── main.js                 # App controller, routing, Google Sign-In hydration, instant-apply settings patcher, keyboard shortcuts, sync orchestration, safe render/boot error fallback
     ├── domain/
     │   ├── clock.js            # Exact port of Android ClockAndDayMath.kt + UUID v4
     │   ├── algorithms.js       # Exact port of Leitner, SM-2, FSRS-4.5, Difficulty, QuizDistractorScorer, Achievements
@@ -33,13 +33,13 @@ web/
     │   ├── vocabularyDifficultyAudit.js  # Monotonic D62–D69 difficulty calibration audit & calibrated map (1,612 entries)
     │   └── priorityPilot.js              # Full 20-stage learning progression catalog (13,459 concepts across stages 1..20)
     ├── core/
-    │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation, /vocabulary/relations, /app/version
+    │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation, /auth/config, /auth/google, /vocabulary/relations, /app/version
     │   ├── db.js               # IndexedDB cache (yadin_web_v3) with userId-scoped personal stores (including focusConcepts & personalRelations) & quarantine
     │   ├── dom.js              # Safe DOM builder (textContent + createElementNS; zero innerHTML), clean Persian digits, Android browser detector + 7-day snooze, SVG icon registry, Spanish TTS
     │   ├── reviewEngine.js     # Session builder (Focus/Category/Difficulty filters, free-practice bypass), 4-option quiz generator, answer processor, dashboard stats
     │   └── sync.js             # Two-way global/personal/learning/focus/relations/settings sync & conflict reconciliation
     └── ui/
-        ├── views.js            # Login, Android-only top floating install capsule, GeminiTheme Home Dashboard (with Priority Focus card), Library (focus stars, word detail relations graph editor), Progress, Settings
+        ├── views.js            # Login (lazy Google Identity Services sign-in/free-signup + username/password), Android-only top floating install capsule, GeminiTheme Home Dashboard (with Priority Focus card), Library (focus stars, word detail relations graph editor), Progress, Settings
         ├── reviewViews.js      # GeminiTheme Review Setup (Focus Pool + Free Practice, live counts), Flashcard & Quiz Study (star toggles, related concepts)
         └── adminView.js        # Admin Staged Global Release Queue, Difficulty Calibration trigger, User CRUD, password reset, verified seed import, Android OTA Release Manifest Manager
 ```
@@ -113,9 +113,9 @@ During active review sessions on desktop keyboards:
 ## 5. Security Controls
 
 - **Zero Untrusted HTML Injection**: Every view constructs DOM nodes exclusively via `el()` (`textContent`) with zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `eval()`.
-- **Strict CSP**: Served with `script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
+- **Strict CSP**: Served with `script-src 'self' https://accounts.google.com/gsi/client`, `style-src 'self' https://accounts.google.com/gsi/style`, `frame-src https://accounts.google.com/gsi/`, `connect-src 'self' https://accounts.google.com/gsi/`, `img-src 'self' data: https://*.googleusercontent.com`, `object-src 'none'; frame-ancestors 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - **Safe Subdirectory Base Injection**: `App::renderWebShell()` strips any characters outside `[A-Za-z0-9._/-]` and HTML-escapes the resolved base path before injecting `<meta name="yadin-base">` and asset URLs.
-- **Admin-Only Provisioning & One-Time Setup Wizard**: There is no public signup UI or endpoint. On a brand-new server with zero admins, the login screen checks `GET /api/v1/admin/setup/status` and presents a guarded **Initial Setup Wizard** (`POST /api/v1/admin/setup`) protected by `ADMIN_BOOTSTRAP_TOKEN`, with a browser-local `crypto.getRandomValues()` strong password generator & copy button. Once the first administrator is created, setup locks permanently (`409`), and all subsequent users are managed inside the **Admin Panel** (visible only when `user.role === 'admin'`). When an administrator signs in with an empty vocabulary database, a one-click banner imports the SHA-256-verified seed from `.htaccess`-protected `storage/seed/` (when present on host).
+- **Google Free Self-Signup, Admin Provisioning & One-Time Setup Wizard**: Passwordless **Google Sign-In** (`GET /api/v1/auth/config` + `POST /api/v1/auth/google`) lazily loads Google Identity Services on the login screen and lets new users register automatically on the `free` plan while preserving existing email/password login and linking matching verified emails seamlessly (manual password signup stays disabled; administrators manage accounts in **Admin Panel**). On a brand-new server with zero admins, the login screen checks `GET /api/v1/admin/setup/status` and presents a guarded **Initial Setup Wizard** (`POST /api/v1/admin/setup`) protected by `ADMIN_BOOTSTRAP_TOKEN`, with a browser-local `crypto.getRandomValues()` strong password generator & copy button. Once the first administrator is created, setup locks permanently (`409`). When an administrator signs in with an empty vocabulary database, a one-click banner imports the SHA-256-verified seed from `.htaccess`-protected `storage/seed/` (when present on host).
 - **Admin Staged Global Vocabulary Editing & Manual Batch Release**: Administrators can click any global concept in **Library** to stage an edit (preserving `public_id`, alternate Spanish forms, multiple ordered Persian translations, per-translation notes, category, entry type, and difficulty) or stage an archive tombstone, and can stage new, audited/merged, calibrated, or promoted global words singly, via **Batch Import**, via **Smart Library Audit & Merge** (`GLOBAL_QUEUE`), via **Difficulty Calibration** (`PUT /api/v1/admin/vocabulary/drafts/batch`), or via **Promote Personal Library** from either **Library** or the **Admin Panel** staging card. All pending changes are stored server-side in `admin_vocabulary_drafts` (shared across admin devices) without incrementing `revisionNumber`. A live topbar pill shows the pending change count; clicking **Publish New Version** in **Admin Panel** atomically releases the entire batch as ONE single `revisionNumber + 1` so Web and Android clients incrementally pull only the changed records via `/api/v1/vocabulary/changes`.
 
 ---

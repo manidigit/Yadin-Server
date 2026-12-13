@@ -258,6 +258,8 @@ export class YadinApiClient {
   ready() { return this.request('GET', '/ready', { auth: false }); }
 
   // ---- Auth ----
+  authConfig() { return this.request('GET', '/auth/config', { auth: false }); }
+
   async login(identifier, password, remember = true) {
     let browserTz = null;
     try {
@@ -274,6 +276,32 @@ export class YadinApiClient {
     else body.username = identifier.trim();
 
     const res = await this.request('POST', '/auth/login', { body, auth: false });
+    this._saveSession({
+      accessToken: res.accessToken,
+      refreshToken: res.refreshToken,
+      accessExpiresAt: res.accessExpiresAt || null,
+      user: res.user,
+      device: res.device,
+      lastVerifiedServerNow: res.user?.subscription?.serverNow || null,
+      lastVerifiedClientMs: Date.now(),
+    }, remember);
+    return res;
+  }
+
+  async googleLogin(idToken, remember = true) {
+    let browserTz = null;
+    try {
+      browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {}
+    const body = {
+      idToken,
+      deviceUuid: getOrCreateDeviceUuid(),
+      deviceName: getBrowserDeviceName(),
+      platform: 'web',
+    };
+    if (browserTz) body.timeZone = browserTz;
+
+    const res = await this.request('POST', '/auth/google', { body, auth: false });
     this._saveSession({
       accessToken: res.accessToken,
       refreshToken: res.refreshToken,

@@ -371,4 +371,25 @@ class CloudSyncUnitTest {
         val practicedSet = setOf(practicedLearning.conceptId to practicedLearning.direction)
         assertTrue(SyncPayloadBuilder.isPracticedDifficultyState(untouchedSeedHardDiff, practicedSet))
     }
+
+    @Test
+    fun cloudJsonCodec_parsesAuthConfigCorrectly() {
+        val enabled = CloudJsonCodec.parseAuthConfig(
+            """{"googleEnabled":true,"googleClientId":"12345.apps.googleusercontent.com"}"""
+        )
+        assertTrue(enabled.googleEnabled)
+        assertEquals("12345.apps.googleusercontent.com", enabled.googleClientId)
+
+        val disabled = CloudJsonCodec.parseAuthConfig(
+            """{"googleEnabled":false,"googleClientId":null}"""
+        )
+        assertFalse(disabled.googleEnabled)
+        assertNull(disabled.googleClientId)
+
+        val misconfigured = CloudJsonCodec.parseAuthConfig(
+            """{"googleEnabled":true,"googleClientId":"  "}"""
+        )
+        assertFalse(misconfigured.googleEnabled)
+        assertNull(misconfigured.googleClientId)
+    }
 }

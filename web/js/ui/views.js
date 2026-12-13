@@ -360,6 +360,51 @@ export function buildAndroidTopInstallPill(state, actions) {
   );
 }
 
+let googleGsiLoadPromise = null;
+let initializedGoogleClientId = null;
+let activeGoogleCredentialHandler = null;
+
+function loadGoogleIdentityScript() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('No DOM environment'));
+  }
+  if (window.google?.accounts?.id) {
+    return Promise.resolve(window.google.accounts.id);
+  }
+  if (googleGsiLoadPromise) {
+    return googleGsiLoadPromise;
+  }
+  googleGsiLoadPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.google?.accounts?.id), { once: true });
+      existing.addEventListener('error', () => {
+        googleGsiLoadPromise = null;
+        reject(new Error('Failed to load Google Sign-In'));
+      }, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.google?.accounts?.id) {
+        resolve(window.google.accounts.id);
+      } else {
+        googleGsiLoadPromise = null;
+        reject(new Error('Google Identity API unavailable'));
+      }
+    };
+    script.onerror = () => {
+      googleGsiLoadPromise = null;
+      reject(new Error('Failed to load Google Sign-In script'));
+    };
+    document.head.appendChild(script);
+  });
+  return googleGsiLoadPromise;
+}
+
 export function renderLoginView(ctx) {
   const { state, actions } = ctx;
   const setupRequired = Boolean(state.setupStatus?.setupRequired && !state.setupStatus?.adminExists);
@@ -400,6 +445,75 @@ export function renderLoginView(ctx) {
       )
     : null;
 
+  const googleClientId = state.authConfig?.googleEnabled && state.authConfig?.googleClientId
+    ? String(state.authConfig.googleClientId).trim()
+    : '';
+
+  let googleSection = null;
+  if (googleClientId && !setupRequired) {
+    activeGoogleCredentialHandler = (response) => {
+      if (response?.credential) {
+        void actions.loginWithGoogle(response.credential, true);
+      }
+    };
+
+    const googleSlot = el('div', {
+      id: 'google-signin-btn-slot',
+      className: `google-signin-slot ${state.loginBusy ? 'is-busy' : ''}`.trim(),
+      'aria-label': 'ورود یا ثبت‌نام رایگان با گوگل',
+    },
+      el('span', { className: 'muted', style: { fontSize: '0.82rem' } }, 'در حال آماده‌سازی دکمه ورود با گوگل...')
+    );
+
+    Promise.resolve().then(async () => {
+      try {
+        const gsi = await loadGoogleIdentityScript();
+        if (!gsi || !googleSlot.isConnected) return;
+        if (initializedGoogleClientId !== googleClientId) {
+          gsi.initialize({
+            client_id: googleClientId,
+            callback: (resp) => {
+              if (typeof activeGoogleCredentialHandler === 'function') {
+                activeGoogleCredentialHandler(resp);
+              }
+            },
+          });
+          initializedGoogleClientId = googleClientId;
+        }
+        window.requestAnimationFrame(() => {
+          if (!googleSlot.isConnected) return;
+          clear(googleSlot);
+          const isDark = typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'dark';
+          const slotWidth = Math.min(380, Math.max(240, googleSlot.clientWidth || 340));
+          gsi.renderButton(googleSlot, {
+            theme: isDark ? 'filled_black' : 'outline',
+            size: 'large',
+            text: 'continue_with',
+            shape: 'pill',
+            locale: 'fa',
+            width: slotWidth,
+          });
+        });
+      } catch {
+        if (!googleSlot.isConnected) return;
+        clear(googleSlot);
+        googleSlot.appendChild(
+          el('span', { className: 'google-signin-fallback' },
+            'دکمه گوگل در دسترس نیست؛ لطفاً اتصال اینترنت را بررسی کنید یا با نام کاربری وارد شوید.'
+          )
+        );
+      }
+    });
+
+    googleSection = el('div', { className: 'google-signin-section' },
+      el('p', { className: 'google-signin-hint' }, 'ورود سریع یا ثبت‌نام خودکار رایگان با جیمیل'),
+      googleSlot,
+      el('div', { className: 'auth-divider', role: 'separator' },
+        el('span', {}, 'یا ورود با نام کاربری و رمز عبور')
+      )
+    );
+  }
+
   const form = el('form', {
     onSubmit: async (e) => {
       e.preventDefault();
@@ -412,6 +526,7 @@ export function renderLoginView(ctx) {
     },
   },
     errBox,
+    googleSection,
     el('div', { className: 'field' },
       el('label', { for: 'login-id' }, 'نام کاربری یا ایمیل'),
       el('input', {
@@ -460,8 +575,10 @@ export function renderLoginView(ctx) {
       ),
       setupPrompt,
       form,
-      el('p', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '18px', textAlign: 'center' } },
-        'حساب‌های کاربری توسط مدیر برنامه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
+      el('p', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '18px', textAlign: 'center', lineHeight: '1.6' } },
+        googleClientId
+          ? 'با ورود از طریق گوگل، حساب رایگان شما به‌طور خودکار ساخته می‌شود و پیشرفت شما میان اندروید و وب همگام می‌ماند.'
+          : 'حساب‌های کاربری توسط مدیر برنامه ایجاد می‌شوند. پیشرفت شما میان نسخه اندروید و وب همگام می‌شود.'
       )
     )
   );

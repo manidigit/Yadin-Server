@@ -67,6 +67,8 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           CORS_ALLOWED_ORIGIN: ${{ secrets.CORS_ALLOWED_ORIGIN }}
           ADMIN_BOOTSTRAP_TOKEN: ${{ secrets.ADMIN_BOOTSTRAP_TOKEN }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_ALLOWED_CLIENT_IDS: ${{ secrets.GOOGLE_ALLOWED_CLIENT_IDS }}
         run: |
           set -euo pipefail
           for name in FTP_HOST FTP_USER FTP_PASSWORD FTP_REMOTE_DIR DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
@@ -103,6 +105,14 @@ jobs:
           if [ -n "${ADMIN_BOOTSTRAP_TOKEN:-}" ]; then
             value="$(printf '%s' "$ADMIN_BOOTSTRAP_TOKEN" | base64 -w 0)"
             printf 'ADMIN_BOOTSTRAP_TOKEN=base64:%s\n' "$value" >> .env
+          fi
+          if [ -n "${GOOGLE_WEB_CLIENT_ID:-}" ]; then
+            value="$(printf '%s' "$GOOGLE_WEB_CLIENT_ID" | base64 -w 0)"
+            printf 'GOOGLE_WEB_CLIENT_ID=base64:%s\n' "$value" >> .env
+          fi
+          if [ -n "${GOOGLE_ALLOWED_CLIENT_IDS:-}" ]; then
+            value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
+            printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
           fi
           printf 'APP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
       - name: Deploy code and runtime configuration over explicit FTPS

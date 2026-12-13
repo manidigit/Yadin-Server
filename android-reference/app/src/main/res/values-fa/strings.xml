@@ -814,9 +814,12 @@ libro: کتاب</string>
     <string name="settings_cloud_title">حساب کاربری و همگام‌سازی ابری</string>
     <string name="settings_cloud_subtitle">ذخیره و همگام‌سازی دوطرفه تنظیمات، آمار، مرورها، دستاوردها و واژگان شخصی با نسخه وب یادین (کاملاً آفلاین‌محور)</string>
     <string name="settings_cloud_guest_title">حالت آفلاین (بدون حساب کاربری)</string>
-    <string name="settings_cloud_guest_desc">تمرین‌های شما کاملاً آفلاین روی گوشی ذخیره می‌شود. با ورود به حساب یادین می‌توانید پیشرفت خود را با نسخه وب همگام کنید.</string>
+    <string name="settings_cloud_guest_desc">تمرین‌های شما کاملاً آفلاین روی گوشی ذخیره می‌شود. با ورود یا ثبت‌نام رایگان از طریق گوگل یا حساب یادین می‌توانید پیشرفت خود را با نسخه وب همگام کنید.</string>
     <string name="settings_cloud_guest_pending_fmt">%1$s تغییر آفلاین روی گوشی ثبت شده و پس از ورود به حساب همگام‌سازی خواهد شد.</string>
-    <string name="settings_cloud_login_btn">ورود به حساب یادین</string>
+    <string name="settings_cloud_google_login_btn">ورود یا ثبت‌نام رایگان با گوگل</string>
+    <string name="settings_cloud_google_signup_hint">با جیمیل، حساب رایگان شما به‌طور خودکار ساخته می‌شود</string>
+    <string name="settings_cloud_or_divider">یا ورود با نام کاربری و رمز عبور</string>
+    <string name="settings_cloud_login_btn">ورود با نام کاربری</string>
     <string name="settings_cloud_pending_count_fmt">%1$s تغییر در صف ارسال</string>
     <string name="settings_cloud_all_synced">همه تغییرات همگام است</string>
     <string name="settings_cloud_last_sync_fmt">آخرین همگام‌سازی: %1$s</string>
@@ -827,7 +830,7 @@ libro: کتاب</string>
     <string name="settings_cloud_logout_confirm_title">خروج از حساب کاربری؟</string>
     <string name="settings_cloud_logout_confirm_msg">نشست ابری شما روی این دستگاه بسته می‌شود، اما تمام واژگان و پیشرفت آفلاین ذخیره‌شده روی گوشی شما کاملاً حفظ خواهند شد.</string>
     <string name="settings_cloud_login_dialog_title">ورود به حساب یادین</string>
-    <string name="settings_cloud_login_dialog_desc">با همان نام کاربری یا ایمیل و رمز عبور نسخه وب یادین وارد شوید تا پیشرفت، تنظیمات و آمار شما بین گوشی و وب همگام شود.</string>
+    <string name="settings_cloud_login_dialog_desc">با گوگل به‌صورت خودکار ثبت‌نام رایگان کنید یا با نام کاربری و رمز عبور نسخه وب یادین وارد شوید.</string>
     <string name="settings_cloud_identifier_label">نام کاربری یا ایمیل</string>
     <string name="settings_cloud_password_label">رمز عبور</string>
     <string name="settings_cloud_toggle_password">نمایش یا مخفی کردن رمز عبور</string>
@@ -839,6 +842,11 @@ libro: کتاب</string>
     <string name="cloud_sync_err_session_expired">نشست حساب شما منقضی شده است. لطفاً دوباره وارد شوید.</string>
     <string name="cloud_sync_err_rate_limited">تعداد درخواست‌ها زیاد است. لطفاً چند لحظه صبر کرده و دوباره تلاش کنید.</string>
     <string name="cloud_sync_err_generic_fmt">خطا در همگام‌سازی ابری: %1$s</string>
+    <string name="cloud_google_err_disabled">ورود با گوگل هنوز روی سرور فعال نشده است.</string>
+    <string name="cloud_google_err_no_account">حساب گوگلی روی گوشی یافت نشد یا سرویس گوگل‌پلی در دسترس نیست.</string>
+    <string name="cloud_google_err_conflict">این ایمیل قبلاً به یک حساب گوگل دیگر متصل شده است.</string>
+    <string name="cloud_google_err_invalid_token">توکن ورود گوگل معتبر نبود. لطفاً دوباره تلاش کنید.</string>
+    <string name="cloud_google_err_generic">ورود با گوگل انجام نشد. لطفاً دوباره تلاش کنید.</string>
     <string name="grammar_role_verb">فعل</string>
     <string name="grammar_role_noun">اسم</string>
     <string name="grammar_role_adjective">صفت</string>

@@ -2,6 +2,11 @@
 
 ## Unreleased — 2026-12-13
 
+- **ورود و ثبت‌نام خودکار رایگان با گوگل (Google Sign-In) در سرور، وب و اندروید (بدون نیاز به Firebase):**
+  - **بک‌اند PHP و پایگاه داده (`011_google_auth.sql`):** افزودن ستون یکتای `google_sub` و امکان `password_hash = NULL` برای کاربران گوگل، پیاده‌سازی سرویس مستقل اعتبارسنجی توکن `RS256` و کش کلیدهای عمومی گوگل (`src/Services/GoogleIdTokenVerifier.php`)، اندپوینت‌های `GET /api/v1/auth/config` و `POST /api/v1/auth/google` (محدودیت نرخ، ثبت‌نام خودکار کاربر جدید در سطح `free`، اتصال امن حساب‌های هم‌ایمیل بدون از دست رفتن سابقه یا اشتراک، مسدودسازی `403`/`409`)، به‌روزرسانی هدرهای CSP وب‌اپ (`src/Http/Response.php`)، تزریق متغیرهای `GOOGLE_WEB_CLIENT_ID` و `GOOGLE_ALLOWED_CLIENT_IDS` در `.github/workflows/deploy.yml` و افزودن تست‌های یکپارچه و چرخش کلید RSA در `tests/run.php`.
+  - **نسخه وب (`/web/`):** بارگذاری تنبل اسکریپت رسمی Google Identity Services در کارت ورود (`web/js/ui/views.js`، `web/js/core/api.js`، `web/js/main.js` و `web/css/app.css`) با دکمه ورود/ثبت‌نام خودکار رایگان گوگل در کنار ورود نام کاربری/رمز و حفظ کامل قوانین بدون `innerHTML`.
+  - **اپلیکیشن اندروید (`/android-reference/`):** افزودن ورود یک‌لمسی با جیمیل از طریق `CredentialManager` و `googleid` در بخش همگام‌سازی تنظیمات و پنجره ورود (`CloudApiClient.kt`، `CloudModels.kt`، `SettingsViewModel.kt`، `MainViewModel.kt`، `CloudSyncSection.kt`، `SettingsScreen.kt`، `MainActivity.kt` و رشته‌های سه‌زبانه `strings.xml`) به‌همراه تست واحد `CloudSyncUnitTest.kt`.
+  - **مستندات:** افزودن راهنمای کامل تنظیم Google Cloud Console، Secrets گیت‌هاب و مهاجرت `011` در `docs/API_AND_DEPLOYMENT.md` و `docs/WEB_APP.md`.
 - **رفع نمایش پیام اشتباه «واژه‌ای با این فیلتر برای مرور آماده نیست» روی دکمه شروع مرور در نسخه وب:**
   - اصلاح تابع `computeReviewSetupCounts()` در `web/js/ui/reviewViews.js` تا `classifyReviewStopReason` تنها زمانی که تعداد واژگان واجد شرایط (`eligibleTotal`) صفر باشد یا سهمیه روزانه به پایان رسیده باشد فراخوانی شود (مطابق منطق `reviewEngine.js` و نسخه اندروید)، و افزودن تست رگرسیون در `tests/domain-algorithms.test.mjs`.
 - **رفع نمایش تکراری و اولویت‌بندی نمایش در بخش «واژگان مرتبط» (اندروید، وب و اسکریپت بذر):**

@@ -35,11 +35,13 @@ Write endpoints (`POST`, `PUT`, `PATCH`) require `Content-Type: application/json
 | `GET` | `/api/v1/app/version` | Public | Database-independent Android APK release manifest (`versionCode`, `versionName`, `minSupportedVersionCode`, `mandatory`, `apkUrl`, `sha256`, `sizeBytes`, `publishedAt`, `releaseNotesFa`, `releaseNotesEn`). Automatically computes `sizeBytes` and `sha256` from local `Yadin.apk` when present on disk. |
 
 ### 2.2 Authentication & Devices
-Public self-registration is intentionally disabled; accounts are created by an administrator.
+Manual username/password public self-registration remains disabled (administrators create password-based accounts), while **Google Sign-In (`POST /api/v1/auth/google`)** automatically registers new users as free basic members (`role = 'member'`, `subscription_plan = 'free'`, `password_hash = NULL`) and safely links returning users via `google_sub` or verified `LOWER(email)` without touching existing learning history or active subscriptions.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/login` | Public (rate-limited) | Login with `email` or `username`, `password`, and `deviceUuid` (UUID v4). Returns `accessToken` (15m), `refreshToken` (30d), `user`, and `device`. |
+| `GET` | `/api/v1/auth/config` | Public | Returns `{ googleEnabled, googleClientId }` (read from `GOOGLE_WEB_CLIENT_ID`) so both Web and Android clients enable Google Sign-In dynamically without hardcoding client IDs in builds. |
+| `POST` | `/api/v1/auth/google` | Public (rate-limited, 20/300s) | Verifies a Google OIDC `idToken` (RS256 against Google JWKS cached in `<STORAGE_PATH>/cache/google_jwks.json`, validating `iss`, `aud`, `exp`, `iat`, `sub`, `email_verified`, and `email`), registers new free users or links/signs in existing accounts, and returns `accessToken`, `refreshToken`, `user`, `device`, `isNewUser`, and `linkedExistingAccount`. Rejects disabled users (`403 ACCOUNT_DISABLED`), conflicting `google_sub` ownership (`409 GOOGLE_ACCOUNT_CONFLICT`), invalid tokens (`401 INVALID_GOOGLE_TOKEN`), unconfigured servers (`503 GOOGLE_AUTH_DISABLED`), or unmigrated DBs (`503 MIGRATION_REQUIRED`). |
+| `POST` | `/api/v1/auth/login` | Public (rate-limited) | Login with `email` or `username`, `password`, and `deviceUuid` (UUID v4). Returns `accessToken` (15m), `refreshToken` (30d), `user`, and `device`. Accounts created exclusively via Google (`password_hash IS NULL`) must sign in with Google until an administrator sets a password. |
 | `POST` | `/api/v1/auth/refresh` | Public (rate-limited) | Rotates `refreshToken` atomically. Reusing an already-rotated refresh token immediately revokes the entire device token family (`REFRESH_TOKEN_REUSED`). |
 | `POST` | `/api/v1/auth/logout` | Bearer | Revokes current device's active access and refresh tokens (`204`). |
 | `POST` | `/api/v1/auth/logout-all` | Bearer | Revokes all active sessions across all devices for the user (`204`). |
@@ -133,13 +135,33 @@ Migrations are **forward-only** and **non-destructive**:
 3. `database/migrations/003_personal_learning_and_sync.sql` — Creates `user_learning_states`, `user_difficulty_states`, `user_review_sessions`, `user_review_session_items`, `user_review_history`, `user_achievements`, `sync_operations`, and `sync_change_log`.
 4. `database/migrations/004_admin_vocabulary_drafts.sql` — Additive table `admin_vocabulary_drafts` for server-side staged global vocabulary edits, additions, and archives prior to manual batch publication (also auto-created safely on first admin draft access via `MigrationRunner` on zero-SSH cPanel deployments).
 5. `database/migrations/005_concept_relations_and_focus_pool.sql` — Adds `concepts.grammar_role` and `concepts.is_negative` (+ index `idx_concepts_grammar_role`), creates `concept_relations` (supporting both global `owner_user_id IS NULL` seed/admin edges and private per-user edges via generated `owner_scope_key`), and creates `user_focus_concepts` for per-user Priority / Focus Word Pool tracking.
+6. `database/migrations/011_google_auth.sql` — Makes `users.password_hash` nullable (`VARCHAR(255) NULL`) for passwordless Google users and adds `users.google_sub VARCHAR(64) NULL` with `UNIQUE KEY uq_users_google_sub (google_sub)`.
 
-### Production Migration Procedure (Manual & Safe)
+### Production Migration Procedure (Manual, Admin Panel, or Safe Backup)
 1. **Full Backup First:** In cPanel -> **phpMyAdmin**, select the production database -> **Export** -> SQL (include structure & data) and save the `.sql.gz` backup offline before changing anything.
-2. **Check Current Tables:** Verify whether `001_initial_schema.sql` tables already exist. If the database is empty, import `001_initial_schema.sql` first.
-3. **Apply `002` through `005` in order:** In phpMyAdmin -> **SQL** or **Import**, run `002_android_compatibility_and_security.sql` through `005_concept_relations_and_focus_pool.sql` sequentially and verify zero errors.
-4. **Record Applied Migrations:** Insert the filenames and SHA-256 checksums of `001`–`005` into `schema_migrations` (or run `php bin/migrate.php` if CLI is available on staging/local) so `GET /api/v1/ready` reports `"migrations": "up_to_date"`.
-5. **Verify Live Health:** Confirm `GET https://yadin.manico.es/yadin/api/v1/health` and `GET https://yadin.manico.es/yadin/api/v1/ready` return HTTP `200`.
+2. **Apply via Web Admin Panel (Recommended for incremental releases such as `011`):** Sign in to the Web Admin Panel; pending migrations are detected automatically via `/api/v1/admin/setup/status` (`migrationsReady: false`) and can be applied cleanly with the database update button without phpMyAdmin or SSH.
+3. **Or Apply Manually in phpMyAdmin:** Verify `001`–`010` are applied, then run `011_google_auth.sql` sequentially in phpMyAdmin -> **SQL** and record the checksum in `schema_migrations` so `GET /api/v1/ready` reports `"migrations": "up_to_date"`.
+4. **Verify Live Health:** Confirm `GET https://yadin.manico.es/yadin/api/v1/health` and `GET https://yadin.manico.es/yadin/api/v1/ready` return HTTP `200`.
+
+### Google Sign-In Setup Guide (Backend + Web + Android)
+Yadin verifies Google OIDC ID tokens directly on the PHP backend (`src/Services/GoogleIdTokenVerifier.php`) using Google's public JWKS keys (no Firebase required). To activate Google Sign-In in production:
+
+1. **Google Cloud Console — OAuth Consent Screen:**
+   - Open [Google Cloud Console](https://console.cloud.google.com/) -> **APIs & Services** -> **OAuth consent screen**.
+   - Choose **External**, fill in App name (`یادین` / `Yadin`) and support email, keep scopes minimal (`email`, `profile`, `openid`), and publish the consent screen to **Production** so any Gmail user can sign up freely without test-user limits.
+2. **Create Web Application OAuth Client ID (Shared Server Audience):**
+   - Go to **Credentials** -> **Create Credentials** -> **OAuth client ID** -> **Web application**.
+   - Under **Authorized JavaScript origins**, add `https://yadin.manico.es` (and `http://localhost` if testing locally). Leave Authorized redirect URIs empty (Yadin uses Google Identity Services token callback & Credential Manager).
+   - Copy the generated Client ID (`*.apps.googleusercontent.com`). This is your **`GOOGLE_WEB_CLIENT_ID`**.
+3. **Create Android OAuth Client ID (Same Google Cloud Project):**
+   - Go to **Credentials** -> **Create Credentials** -> **OAuth client ID** -> **Android**.
+   - Package name: `com.manidigit.yadin`.
+   - SHA-1 certificate fingerprint: extract from the release/CI signing keystore (`keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android`).
+   - Note: Android's `GetSignInWithGoogleOption` still passes `GOOGLE_WEB_CLIENT_ID` (fetched dynamically from `GET /api/v1/auth/config`) as the `serverClientId`, so the issued ID token's `aud` claim matches the Web Client ID without needing an APK rebuild when rotating IDs.
+4. **Configure GitHub Secrets / `.env`:**
+   - Add `GOOGLE_WEB_CLIENT_ID` (and optionally comma-separated `GOOGLE_ALLOWED_CLIENT_IDS` if multiple client IDs are ever active) in GitHub **Settings -> Secrets and variables -> Actions** so `.github/workflows/deploy.yml` writes them into `.env` on deploy (or add them directly to `.env` for local/manual installs).
+5. **Apply Migration `011`:**
+   - Deploy and run `011_google_auth.sql` via the Web Admin Panel (or phpMyAdmin), then verify `GET /api/v1/auth/config` returns `"googleEnabled": true`.
 
 ### Rollback Procedure
 If any issue occurs during migration:

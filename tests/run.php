@@ -7,10 +7,15 @@ require_once __DIR__ . '/TestDatabase.php';
 
 use Yadin\App;
 use Yadin\Database\MigrationRunner;
+use Yadin\Http\ApiException;
 use Yadin\Http\Request;
 use Yadin\Http\Response;
 use Yadin\Http\Router;
+use Yadin\Security\AuditLogger;
+use Yadin\Services\AuthService;
+use Yadin\Services\GoogleIdTokenVerifier;
 use Yadin\Services\SeedImportService;
+use Yadin\Services\TokenService;
 use Yadin\Support\Uuid;
 use Yadin\Tests\TestDatabase;
 
@@ -85,7 +90,8 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     $m004 = file_get_contents($migDir . '/004_admin_vocabulary_drafts.sql');
     $m005 = file_get_contents($migDir . '/005_concept_relations_and_focus_pool.sql');
     $m006 = file_get_contents($migDir . '/006_user_subscriptions.sql');
-    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005) && is_string($m006), 'All 6 migration files must exist');
+    $m011 = file_get_contents($migDir . '/011_google_auth.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005) && is_string($m006) && is_string($m011), 'All audited migration files must exist');
 
     // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
     assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
@@ -98,14 +104,17 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     assertTrue(str_contains($m006, 'CREATE TABLE IF NOT EXISTS subscription_policies'), '006 must create subscription_policies');
     assertTrue(str_contains($m006, 'CREATE TABLE IF NOT EXISTS subscription_admin_requests'), '006 must create subscription_admin_requests');
     assertTrue(str_contains($m006, "subscription_plan VARCHAR(24) NOT NULL DEFAULT 'free'"), '006 must keep safe free DB default');
+    assertTrue(str_contains($m011, 'google_sub'), '011 must add google_sub column');
+    assertTrue(str_contains($m011, 'MODIFY COLUMN password_hash VARCHAR(255) NULL'), '011 must allow NULL password_hash');
 
-    // Verify SQL splitter parses all 6 files cleanly
+    // Verify SQL splitter parses migration files cleanly
     assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m002)) >= 18, '002 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m003)) === 8, '003 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m004)) === 1, '004 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m005)) === 4, '005 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m006)) === 8, '006 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m011)) === 1, '011 statement count');
 
     // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
     $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
@@ -2409,6 +2418,198 @@ test('Subscriptions: evaluator boundaries, admin idempotency/concurrency, pause/
         'confirmDowngrade' => true,
     ], $adminHeaders);
     assertEquals(409, $adminProtect->status(), 'Cannot restrict active admin account');
+});
+
+// -----------------------------------------------------------------------------
+// 11. Google Sign-In OIDC verification & automatic Free self-signup
+// -----------------------------------------------------------------------------
+test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verification, new free user, returning login, email linking, conflict & disabled checks', function () use ($router, $pdo): void {
+    // 1. Public /auth/config reflects disabled -> enabled when GOOGLE_WEB_CLIENT_ID is configured
+    putenv('GOOGLE_WEB_CLIENT_ID');
+    unset($_ENV['GOOGLE_WEB_CLIENT_ID']);
+    $cfgOff = dispatch($router, 'GET', '/api/v1/auth/config');
+    assertEquals(200, $cfgOff->status(), 'GET /auth/config returns 200 when disabled');
+    assertEquals(false, $cfgOff->jsonBody()['googleEnabled'] ?? null, 'googleEnabled false when env unset');
+    assertEquals(null, $cfgOff->jsonBody()['googleClientId'] ?? 'nonnull', 'googleClientId null when env unset');
+
+    $testClientId = 'yadin-test-web-12345.apps.googleusercontent.com';
+    putenv('GOOGLE_WEB_CLIENT_ID=' . $testClientId);
+    $_ENV['GOOGLE_WEB_CLIENT_ID'] = $testClientId;
+
+    $cfgOn = dispatch($router, 'GET', '/api/v1/auth/config');
+    assertEquals(200, $cfgOn->status(), 'GET /auth/config returns 200 when enabled');
+    assertEquals(true, $cfgOn->jsonBody()['googleEnabled'] ?? null, 'googleEnabled true when configured');
+    assertEquals($testClientId, $cfgOn->jsonBody()['googleClientId'] ?? null, 'googleClientId matches env');
+
+    // Malformed token via HTTP router fails with 401 INVALID_GOOGLE_TOKEN
+    $badHttp = dispatch($router, 'POST', '/api/v1/auth/google', [
+        'idToken' => 'not-a-valid-jwt-token-at-all',
+        'deviceUuid' => Uuid::v4(),
+        'platform' => 'web',
+    ]);
+    assertEquals(401, $badHttp->status(), 'Malformed Google token returns 401');
+    assertEquals('INVALID_GOOGLE_TOKEN', $badHttp->jsonBody()['error']['code'] ?? null, 'Error code INVALID_GOOGLE_TOKEN');
+
+    // 2. Generate ephemeral 2048-bit RSA keypair & build offline JWKS + signed OIDC JWTs
+    $privKey = openssl_pkey_new([
+        'private_key_bits' => 2048,
+        'private_key_type' => OPENSSL_KEYTYPE_RSA,
+    ]);
+    assertTrue($privKey !== false, 'OpenSSL RSA key generation succeeds');
+    $details = openssl_pkey_get_details($privKey);
+    assertTrue(is_array($details) && isset($details['rsa']['n'], $details['rsa']['e']), 'RSA public details available');
+
+    $b64u = static fn(string $bin): string => rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
+    $kid = 'test-key-2026-12';
+    $jwk = [
+        'kid' => $kid,
+        'kty' => 'RSA',
+        'alg' => 'RS256',
+        'use' => 'sig',
+        'n' => $b64u($details['rsa']['n']),
+        'e' => $b64u($details['rsa']['e']),
+    ];
+
+    $now = 1800000000;
+    $jwksRefreshCount = 0;
+    $jwksProvider = static function (bool $forceRefresh) use ($jwk, &$jwksRefreshCount): array {
+        $jwksRefreshCount++;
+        // First non-forced lookup returns a stale/other key so kid-miss refresh is also exercised!
+        if (!$forceRefresh && $jwksRefreshCount === 1) {
+            return ['keys' => [['kid' => 'old-key', 'kty' => 'RSA', 'n' => $jwk['n'], 'e' => $jwk['e']]]];
+        }
+        return ['keys' => [$jwk]];
+    };
+
+    $verifier = new GoogleIdTokenVerifier(
+        jwksProvider: $jwksProvider,
+        clock: static fn(): int => $now,
+        allowedClientIdsOverride: [$testClientId]
+    );
+
+    $signJwt = static function (array $header, array $payload) use ($privKey, $b64u): string {
+        $h = $b64u(json_encode($header, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $p = $b64u(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $sig = '';
+        openssl_sign($h . '.' . $p, $sig, $privKey, OPENSSL_ALGO_SHA256);
+        return $h . '.' . $p . '.' . $b64u($sig);
+    };
+
+    $validPayload = [
+        'iss' => 'https://accounts.google.com',
+        'aud' => $testClientId,
+        'sub' => 'g_sub_sara_1',
+        'email' => 'Sara.Test@Gmail.com',
+        'email_verified' => true,
+        'name' => 'سارا تست',
+        'iat' => $now - 30,
+        'exp' => $now + 3600,
+    ];
+    $validToken = $signJwt(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => $kid], $validPayload);
+
+    // First verify exercises kid-miss refresh and normalizes email/name
+    $claims = $verifier->verify($validToken);
+    assertEquals(2, $jwksRefreshCount, 'Verifier refreshes JWKS once on kid miss');
+    assertEquals('g_sub_sara_1', $claims['sub'], 'Claim sub preserved');
+    assertEquals('sara.test@gmail.com', $claims['email'], 'Claim email normalized lowercase');
+    assertEquals('سارا تست', $claims['name'], 'Claim name preserved');
+
+    // Negative verifier checks: expired, wrong aud, unverified email, tampered signature, alg=none
+    $invalidTokens = [
+        'expired' => $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, ['exp' => $now - 120])),
+        'wrong_aud' => $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, ['aud' => 'other-client.apps.googleusercontent.com'])),
+        'unverified' => $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, ['email_verified' => false])),
+        'wrong_iss' => $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, ['iss' => 'https://evil.example'])),
+        'alg_none' => $signJwt(['alg' => 'none', 'kid' => $kid], $validPayload),
+        'tampered_sig' => substr($validToken, 0, -4) . 'AAAA',
+    ];
+    foreach ($invalidTokens as $case => $badTok) {
+        $rejected = false;
+        try {
+            $verifier->verify($badTok);
+        } catch (ApiException $e) {
+            $rejected = $e->errorCode === 'INVALID_GOOGLE_TOKEN' && $e->status === 401;
+        }
+        assertTrue($rejected, "Verifier must reject {$case} token with 401 INVALID_GOOGLE_TOKEN");
+    }
+
+    // 3. AuthService::loginWithGoogle creates free member user with NULL password_hash
+    $audit = new AuditLogger($pdo);
+    $tokens = new TokenService($pdo, $audit);
+    $authService = new AuthService($pdo, $tokens, $audit, null, $verifier);
+
+    $devWeb = Uuid::v4();
+    $signupRes = $authService->loginWithGoogle($validToken, $devWeb, 'Chrome (Linux)', 'web', '127.0.0.1', 'Asia/Tehran');
+    assertEquals(true, $signupRes['isNewUser'] ?? null, 'First Google sign-in marks isNewUser=true');
+    assertEquals('member', $signupRes['user']['role'] ?? null, 'New Google user has role=member');
+    assertEquals('free', $signupRes['user']['subscription']['plan'] ?? null, 'New Google user gets free plan');
+    assertEquals('FREE', $signupRes['user']['subscription']['status'] ?? null, 'New Google user gets FREE status');
+    $saraId = (string) $signupRes['user']['id'];
+
+    $saraRow = $pdo->query("SELECT password_hash, google_sub FROM users WHERE public_id = " . $pdo->quote($saraId))->fetch(PDO::FETCH_ASSOC);
+    assertEquals(null, $saraRow['password_hash'] ?? 'not_null', 'Google-only account stores password_hash = NULL');
+    assertEquals('g_sub_sara_1', $saraRow['google_sub'] ?? null, 'Google sub saved');
+
+    // Password login on passwordless Google user must fail cleanly with 401
+    $pwRejected = false;
+    try {
+        $authService->login('sara.test@gmail.com', 'anypassword', $devWeb, 'Chrome', 'web', '127.0.0.1');
+    } catch (ApiException $e) {
+        $pwRejected = $e->errorCode === 'INVALID_CREDENTIALS' && $e->status === 401;
+    }
+    assertTrue($pwRejected, 'Passwordless Google user cannot log in with password endpoint');
+
+    // 4. Returning Google login matches existing user and sets isNewUser=false
+    $devAndroid = Uuid::v4();
+    $returnRes = $authService->loginWithGoogle($validToken, $devAndroid, 'Pixel', 'android', '127.0.0.1', 'Asia/Tehran');
+    assertEquals(false, $returnRes['isNewUser'] ?? null, 'Second Google sign-in marks isNewUser=false');
+    assertEquals($saraId, $returnRes['user']['id'] ?? null, 'Same user profile returned');
+
+    // 5. Existing admin-created email user links google_sub without duplicating account
+    $existingPubId = Uuid::v4();
+    $pdo->prepare(
+        "INSERT INTO users (public_id, username, email, google_sub, password_hash, display_name, role, status, subscription_plan, subscription_started_at, subscription_expires_at, subscription_version, created_at, updated_at)
+         VALUES (:pub, 'aliexisting', 'ali.existing@gmail.com', NULL, :pw, 'Ali Existing', 'member', 'active', '1y', '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+    )->execute([
+        'pub' => $existingPubId,
+        'pw' => AuthService::hashPassword('ExistingStrongPass!1'),
+    ]);
+
+    $linkToken = $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, [
+        'sub' => 'g_sub_ali_1',
+        'email' => 'ALI.EXISTING@gmail.com',
+        'name' => 'Ali Google',
+    ]));
+    $linkRes = $authService->loginWithGoogle($linkToken, Uuid::v4(), 'Chrome', 'web', '127.0.0.1');
+    assertEquals(false, $linkRes['isNewUser'] ?? null, 'Linked existing user returns isNewUser=false');
+    assertEquals($existingPubId, $linkRes['user']['id'] ?? null, 'Existing account ID preserved');
+    assertEquals('1y', $linkRes['user']['subscription']['plan'] ?? null, 'Existing subscription preserved after Google link');
+
+    // 6. Conflicting google_sub for an already-linked email returns 409 GOOGLE_ACCOUNT_CONFLICT
+    $conflictToken = $signJwt(['alg' => 'RS256', 'kid' => $kid], array_merge($validPayload, [
+        'sub' => 'g_sub_other_999',
+        'email' => 'ali.existing@gmail.com',
+    ]));
+    $conflictCaught = false;
+    try {
+        $authService->loginWithGoogle($conflictToken, Uuid::v4(), 'Chrome', 'web', '127.0.0.1');
+    } catch (ApiException $e) {
+        $conflictCaught = $e->errorCode === 'GOOGLE_ACCOUNT_CONFLICT' && $e->status === 409;
+    }
+    assertTrue($conflictCaught, 'Different google_sub with already-linked email throws 409 GOOGLE_ACCOUNT_CONFLICT');
+
+    // 7. Disabled user cannot log in via Google -> 403 ACCOUNT_DISABLED
+    $pdo->prepare("UPDATE users SET status = 'disabled' WHERE public_id = :pub")->execute(['pub' => $saraId]);
+    $disabledCaught = false;
+    try {
+        $authService->loginWithGoogle($validToken, $devWeb, 'Chrome', 'web', '127.0.0.1');
+    } catch (ApiException $e) {
+        $disabledCaught = $e->errorCode === 'ACCOUNT_DISABLED' && $e->status === 403;
+    }
+    assertTrue($disabledCaught, 'Disabled Google account blocked with 403 ACCOUNT_DISABLED');
+
+    putenv('GOOGLE_WEB_CLIENT_ID');
+    unset($_ENV['GOOGLE_WEB_CLIENT_ID']);
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

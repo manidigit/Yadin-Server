@@ -53,6 +53,38 @@ final class AuthController
         return Response::json($result, 200);
     }
 
+    public function config(Request $request): Response
+    {
+        return Response::json($this->authService->getAuthConfig(), 200);
+    }
+
+    public function googleLogin(Request $request): Response
+    {
+        $this->rateLimiter->hit('auth_google', $request->remoteIp, 20, 300, 300);
+
+        $body = $request->json(32768);
+        $idToken = Validator::requiredString($body, 'idToken', 20, 8192);
+        $deviceUuid = Validator::requiredUuid(
+            Validator::requiredString($body, 'deviceUuid', 36, 36),
+            'deviceUuid'
+        );
+        $deviceName = Validator::optionalString($body, 'deviceName', 120);
+        $platform = Validator::optionalString($body, 'platform', 40);
+        $timeZone = Validator::optionalString($body, 'timeZone', 64);
+
+        $result = $this->authService->loginWithGoogle(
+            $idToken,
+            $deviceUuid,
+            $deviceName,
+            $platform,
+            $request->remoteIp,
+            $timeZone
+        );
+
+        $this->rateLimiter->clear('auth_google', $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
     public function refresh(Request $request): Response
     {
         $this->rateLimiter->hit('auth_refresh', $request->remoteIp, 30, 300, 300);

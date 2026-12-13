@@ -1,5 +1,8 @@
 package com.manidigit.yadin.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,10 +45,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +61,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.remote.CloudAccountSession
 import com.manidigit.yadin.data.remote.CloudSyncState
@@ -63,6 +78,11 @@ import com.manidigit.yadin.ui.components.YadinSectionHeader
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.YadinIcons
 import com.manidigit.yadin.ui.util.formatDigits
+import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /**
  * کارت مدیریت حساب کاربری و همگام‌سازی ابری دوطرفه (آفلاین‌محور) در صفحه تنظیمات.
@@ -73,23 +93,101 @@ fun CloudSyncSection(
     cloudSyncState: CloudSyncState,
     pendingSyncCount: Int,
     lastSyncedAt: String?,
+    googleClientId: String? = null,
+    onLoadGoogleAuthConfig: () -> Unit = {},
+    onResolveGoogleClientId: suspend () -> Result<String?> = { Result.success(googleClientId) },
     onLogin: (identifier: String, password: String) -> Unit,
+    onLoginWithGoogle: (idToken: String) -> Unit = {},
+    onGoogleAuthError: (String) -> Unit = {},
     onSyncNow: () -> Unit,
     onLogout: () -> Unit,
     onDismissSyncState: () -> Unit
 ) {
     val colors = LocalYadinColors.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var showLoginDialog by remember { mutableStateOf(false) }
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
+    var googleLaunching by remember { mutableStateOf(false) }
 
     // بستن خودکار دیالوگ ورود بلافاصله پس از احراز هویت موفق
     LaunchedEffect(cloudAccount) {
         if (cloudAccount != null && showLoginDialog) {
             showLoginDialog = false
         }
+        if (cloudAccount == null) {
+            onLoadGoogleAuthConfig()
+        }
     }
 
     val isBusy = cloudSyncState is CloudSyncState.Authenticating || cloudSyncState is CloudSyncState.Syncing
+    val effectiveBusy = isBusy || googleLaunching
+
+    val launchGoogleSignIn: () -> Unit = {
+        if (!effectiveBusy) {
+            onDismissSyncState()
+            val activity = context.findActivity()
+            if (activity == null) {
+                onGoogleAuthError(context.getString(R.string.cloud_google_err_generic))
+            } else {
+                coroutineScope.launch {
+                    googleLaunching = true
+                    try {
+                        val resolvedClientId = if (!googleClientId.isNullOrBlank()) {
+                            googleClientId
+                        } else {
+                            val res = onResolveGoogleClientId()
+                            res.getOrElse { err ->
+                                val msg = when (err) {
+                                    is UnknownHostException,
+                                    is SocketTimeoutException,
+                                    is SocketException,
+                                    is IOException -> context.getString(R.string.cloud_sync_err_offline)
+                                    else -> context.getString(R.string.cloud_google_err_generic)
+                                }
+                                onGoogleAuthError(msg)
+                                return@launch
+                            }
+                        }
+
+                        if (resolvedClientId.isNullOrBlank()) {
+                            onGoogleAuthError(context.getString(R.string.cloud_google_err_disabled))
+                            return@launch
+                        }
+
+                        val credentialManager = CredentialManager.create(activity)
+                        val googleIdOption = GetSignInWithGoogleOption.Builder(resolvedClientId).build()
+                        val request = GetCredentialRequest.Builder()
+                            .addCredentialOption(googleIdOption)
+                            .build()
+                        val result = credentialManager.getCredential(
+                            context = activity,
+                            request = request
+                        )
+                        val cred = result.credential
+                        if (cred is CustomCredential &&
+                            cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                        ) {
+                            val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
+                            onLoginWithGoogle(googleCred.idToken)
+                        } else {
+                            onGoogleAuthError(context.getString(R.string.cloud_google_err_generic))
+                        }
+                    } catch (_: GetCredentialCancellationException) {
+                        // کاربر خودش پنجره انتخاب جیمیل را بست
+                    } catch (_: NoCredentialException) {
+                        onGoogleAuthError(context.getString(R.string.cloud_google_err_no_account))
+                    } catch (_: GetCredentialException) {
+                        onGoogleAuthError(context.getString(R.string.cloud_google_err_generic))
+                    } catch (_: GoogleIdTokenParsingException) {
+                        onGoogleAuthError(context.getString(R.string.cloud_google_err_generic))
+                    } finally {
+                        googleLaunching = false
+                    }
+                }
+            }
+        }
+    }
 
     YadinCard(
         modifier = Modifier
@@ -149,17 +247,52 @@ fun CloudSyncSection(
                     }
                 }
 
+                Text(
+                    text = stringResource(R.string.settings_cloud_google_signup_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+
                 Button(
+                    onClick = launchGoogleSignIn,
+                    enabled = !effectiveBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_cloud_google_login_btn"),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                ) {
+                    if (googleLaunching || cloudSyncState is CloudSyncState.Authenticating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.onPrimary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.settings_cloud_google_login_btn),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
                     onClick = {
                         onDismissSyncState()
                         showLoginDialog = true
                     },
-                    enabled = !isBusy,
+                    enabled = !effectiveBusy,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .testTag("settings_cloud_login_btn"),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                        .testTag("settings_cloud_login_btn")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Login,
@@ -392,10 +525,11 @@ fun CloudSyncSection(
 
     if (showLoginDialog) {
         CloudLoginDialog(
-            isLoading = isBusy,
+            isLoading = effectiveBusy,
             errorMessage = (cloudSyncState as? CloudSyncState.Error)?.message,
+            onGoogleLogin = launchGoogleSignIn,
             onDismiss = {
-                if (!isBusy) {
+                if (!effectiveBusy) {
                     showLoginDialog = false
                     onDismissSyncState()
                 }
@@ -454,6 +588,7 @@ fun CloudSyncSection(
 private fun CloudLoginDialog(
     isLoading: Boolean,
     errorMessage: String?,
+    onGoogleLogin: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (identifier: String, password: String) -> Unit
 ) {
@@ -481,6 +616,41 @@ private fun CloudLoginDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
+
+                Button(
+                    onClick = onGoogleLogin,
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("cloud_login_google_btn"),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.settings_cloud_google_login_btn),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = colors.outline.copy(alpha = 0.4f))
+                    Text(
+                        text = stringResource(R.string.settings_cloud_or_divider),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = colors.outline.copy(alpha = 0.4f))
+                }
 
                 OutlinedTextField(
                     value = identifier,
@@ -601,4 +771,10 @@ private fun formatSyncTimestamp(isoOrDate: String): String {
     } else {
         trimmed.take(19)
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

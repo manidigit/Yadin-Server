@@ -1,5 +1,12 @@
 # تغییرات نسخه و تاریخچه توسعه یادین (Changelog)
 
+### ورود و ثبت‌نام خودکار رایگان با گوگل (Google Sign-In) — ۲۰۲۶-۱۲-۱۳
+
+- **ورود یک‌لمسی با جیمیل از طریق `CredentialManager` و `googleid` (بدون Firebase):**
+  - افزودن کتابخانه‌های رسمی `androidx-credentials`، `androidx-credentials-play-services-auth` و `googleid` در `gradle/libs.versions.toml` و `app/build.gradle.kts` بدون تغییر تنظیمات امضای پروژه.
+  - افزودن مدل‌ها و متدهای شبکه (`CloudAuthConfig`، `CloudGoogleLoginResult`، `fetchAuthConfig()` و `loginWithGoogle()`) در `CloudModels.kt` و `CloudApiClient.kt` به‌همراه خواندن پویا و خودکار `googleClientId` از سرور (`GET /api/v1/auth/config`).
+  - به‌روزرسانی `SettingsViewModel.kt`، `MainViewModel.kt`، `CloudSyncSection.kt`، `SettingsScreen.kt` و `MainActivity.kt` برای ثبت‌نام خودکار کاربران جدید در سطح پایه رایگان (`free`)، اتصال خودکار اکانت‌های هم‌ایمیل، مدیریت خطاهای `403`/`409` و پاک‌سازی وضعیت Credential Manager هنگام خروج، به‌همراه ترجمه کامل در `values/`، `values-fa/` و `values-en/strings.xml` و تست واحد در `CloudSyncUnitTest.kt`.
+
 ### رفع تکرار واژگان مرتبط در جزئیات واژه و فلش‌کارت — ۲۰۲۶-۱۲-۱۳
 
 - **یکتاسازی واژگان مرتبط بر اساس واژهٔ مقصد (`DomainModels.kt`، `VocabularyRepository.kt` و `ReviewRepository.kt`):**

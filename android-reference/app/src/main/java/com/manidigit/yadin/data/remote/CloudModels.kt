@@ -31,6 +31,16 @@ data class CloudAccountSession(
     val baseUrl: String
 )
 
+data class CloudAuthConfig(
+    val googleEnabled: Boolean = false,
+    val googleClientId: String? = null
+)
+
+data class CloudGoogleLoginResult(
+    val session: CloudAccountSession,
+    val isNewUser: Boolean
+)
+
 sealed class CloudSyncState {
     object Idle : CloudSyncState()
     object Authenticating : CloudSyncState()
@@ -194,6 +204,16 @@ class CloudApiException(
  * توابع خالص Kotlin برای پارس و تبدیل پاسخ‌های JSON سرور یادین (`api/v1`).
  */
 object CloudJsonCodec {
+
+    fun parseAuthConfig(jsonText: String): CloudAuthConfig {
+        val map = SimpleJson.parseObject(jsonText)
+        val enabled = map.boolVal("googleEnabled", false)
+        val clientId = map.str("googleClientId")?.trim()?.takeIf { it.isNotBlank() }
+        return CloudAuthConfig(
+            googleEnabled = enabled && clientId != null,
+            googleClientId = if (enabled) clientId else null
+        )
+    }
 
     fun parseUser(obj: Map<String, Any?>): CloudUser = CloudUser(
         id = obj.str("id").orEmpty(),

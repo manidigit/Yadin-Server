@@ -1,6 +1,7 @@
 package com.manidigit.yadin.data.remote
 
 import android.os.Build
+import com.manidigit.yadin.data.remote.SimpleJson.boolVal
 import com.manidigit.yadin.data.remote.SimpleJson.obj
 import com.manidigit.yadin.data.remote.SimpleJson.str
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,19 @@ class CloudApiClient(
         return combined.ifBlank { "Android Device" }.take(100)
     }
 
+    suspend fun fetchAuthConfig(): CloudAuthConfig = withContext(Dispatchers.IO) {
+        val response = executeRawRequest(
+            method = "GET",
+            path = "/auth/config",
+            jsonBody = null,
+            bearerToken = null
+        )
+        if (response.status !in 200..299) {
+            throw CloudJsonCodec.extractApiError(response.status, response.body)
+        }
+        CloudJsonCodec.parseAuthConfig(response.body)
+    }
+
     suspend fun login(identifier: String, password: String): CloudAccountSession = withContext(Dispatchers.IO) {
         val cleanId = identifier.trim()
         if (cleanId.isEmpty() || password.isEmpty()) {
@@ -78,7 +92,38 @@ class CloudApiClient(
         if (response.status !in 200..299) {
             throw CloudJsonCodec.extractApiError(response.status, response.body)
         }
-        val map = SimpleJson.parseObject(response.body)
+        parseAndSaveLoginSession(response.body).session
+    }
+
+    suspend fun loginWithGoogle(idToken: String): CloudGoogleLoginResult = withContext(Dispatchers.IO) {
+        val cleanToken = idToken.trim()
+        if (cleanToken.isEmpty()) {
+            throw CloudApiException(400, "INVALID_INPUT", "Google ID token is required.")
+        }
+        val deviceUuid = authStore.getOrCreateDeviceUuid()
+        val body = SimpleJson.stringify(
+            linkedMapOf<String, Any?>(
+                "idToken" to cleanToken,
+                "deviceUuid" to deviceUuid,
+                "deviceName" to buildDeviceName(),
+                "platform" to "android",
+                "timeZone" to TimeZone.getDefault().id
+            )
+        )
+        val response = executeRawRequest(
+            method = "POST",
+            path = "/auth/google",
+            jsonBody = body,
+            bearerToken = null
+        )
+        if (response.status !in 200..299) {
+            throw CloudJsonCodec.extractApiError(response.status, response.body)
+        }
+        parseAndSaveLoginSession(response.body)
+    }
+
+    private fun parseAndSaveLoginSession(responseBody: String): CloudGoogleLoginResult {
+        val map = SimpleJson.parseObject(responseBody)
         val accessToken = map.str("accessToken")?.takeIf { it.isNotBlank() }
             ?: throw CloudApiException(500, "MALFORMED_RESPONSE", "Missing accessToken in login response.")
         val refreshToken = map.str("refreshToken")?.takeIf { it.isNotBlank() }
@@ -92,7 +137,10 @@ class CloudApiClient(
         map.obj("policy")?.let { authStore.saveAppPolicy(CloudJsonCodec.parseSubscriptionPolicy(it)) }
         val serverNow = user.subscription?.serverNow ?: map.str("serverNow") ?: map.str("serverTime")
         authStore.recordVerifiedServerTime(serverNow, userId = user.id)
-        saved
+        return CloudGoogleLoginResult(
+            session = saved,
+            isNewUser = map.boolVal("isNewUser", false)
+        )
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {

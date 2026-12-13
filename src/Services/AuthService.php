@@ -12,20 +12,39 @@ use Yadin\Support\Uuid;
 final class AuthService
 {
     private readonly SubscriptionEvaluator $evaluator;
+    private readonly GoogleIdTokenVerifier $googleVerifier;
 
     public function __construct(
         private readonly PDO $pdo,
         private readonly TokenService $tokenService,
         private readonly AuditLogger $auditLogger,
-        ?SubscriptionEvaluator $evaluator = null
+        ?SubscriptionEvaluator $evaluator = null,
+        ?GoogleIdTokenVerifier $googleVerifier = null
     ) {
         $this->evaluator = $evaluator ?? new SubscriptionEvaluator($pdo);
+        $this->googleVerifier = $googleVerifier ?? new GoogleIdTokenVerifier();
     }
 
     public static function hashPassword(string $plainPassword): string
     {
         $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
         return password_hash($plainPassword, $algo);
+    }
+
+    /**
+     * Public authentication capability flags for Web and Android clients.
+     *
+     * @return array{googleEnabled: bool, googleClientId: ?string}
+     */
+    public function getAuthConfig(): array
+    {
+        $webClientId = $this->googleVerifier->getWebClientId();
+        $allowed = $this->googleVerifier->getAllowedClientIds();
+        $enabled = $allowed !== [] && $webClientId !== null;
+        return [
+            'googleEnabled' => $enabled,
+            'googleClientId' => $enabled ? $webClientId : null,
+        ];
     }
 
     /**
@@ -60,14 +79,19 @@ final class AuthService
         ]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // Constant-time mitigation when user is not found
-        if ($user === false) {
+        // Constant-time mitigation when user is not found or has no password (Google-only account)
+        $storedHash = is_array($user) ? ($user['password_hash'] ?? null) : null;
+        if ($user === false || !is_string($storedHash) || $storedHash === '') {
             password_verify($password, '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
-            $this->auditLogger->log('login_failed', null, null, 'user', null, $ipAddress, ['reason' => 'unknown_account']);
+            if ($user === false) {
+                $this->auditLogger->log('login_failed', null, null, 'user', null, $ipAddress, ['reason' => 'unknown_account']);
+            } else {
+                $this->auditLogger->log('login_failed', (int) $user['id'], null, 'user', (string) $user['public_id'], $ipAddress, ['reason' => 'passwordless_account']);
+            }
             throw new ApiException('INVALID_CREDENTIALS', 'Invalid credentials.', 401);
         }
 
-        if (!password_verify($password, (string) $user['password_hash'])) {
+        if (!password_verify($password, $storedHash)) {
             $this->auditLogger->log('login_failed', (int) $user['id'], null, 'user', (string) $user['public_id'], $ipAddress, ['reason' => 'wrong_password']);
             throw new ApiException('INVALID_CREDENTIALS', 'Invalid credentials.', 401);
         }
@@ -77,95 +101,337 @@ final class AuthService
             throw new ApiException('ACCOUNT_DISABLED', 'Account is disabled.', 403);
         }
 
-        $userId = (int) $user['id'];
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+        $rehashPassword = password_needs_rehash($storedHash, $algo) ? $password : null;
+
+        return $this->completeDeviceLogin(
+            user: $user,
+            deviceUuid: $deviceUuid,
+            deviceName: $deviceName,
+            platform: $platform,
+            ipAddress: $ipAddress,
+            clientTimeZone: $clientTimeZone,
+            auditEvent: 'login_success',
+            rehashPlainPassword: $rehashPassword,
+            isNewUser: false
+        );
+    }
+
+    /**
+     * Authenticates or self-registers a free-tier user using a verified Google ID token.
+     *
+     * @return array<string, mixed>
+     */
+    public function loginWithGoogle(
+        string $idToken,
+        string $deviceUuid,
+        ?string $deviceName,
+        ?string $platform,
+        string $ipAddress,
+        ?string $clientTimeZone = null
+    ): array {
+        $claims = $this->googleVerifier->verify($idToken);
+        if (!$this->hasGoogleSubColumn()) {
+            throw new ApiException('MIGRATION_REQUIRED', 'Google Sign-In database migration (011) has not been applied yet.', 503);
+        }
+
         $now = gmdate('Y-m-d H:i:s');
         $schemaReady = $this->evaluator->isSchemaReady();
+        $isNewUser = false;
 
         $this->pdo->beginTransaction();
         try {
-            $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
-            if (password_needs_rehash((string) $user['password_hash'], $algo)) {
-                $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id')
-                    ->execute(['hash' => password_hash($password, $algo), 'id' => $userId]);
-            }
+            $stmt = $this->pdo->prepare('SELECT * FROM users WHERE google_sub = :sub LIMIT 1');
+            $stmt->execute(['sub' => $claims['sub']]);
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($schemaReady && ($user['time_zone'] ?? null) === null && $clientTimeZone !== null) {
-                $normTz = SubscriptionEvaluator::normalizeTimeZone($clientTimeZone);
-                if ($normTz !== null) {
-                    $this->pdo->prepare('UPDATE users SET last_login_at = :now, time_zone = :tz WHERE id = :id')
-                        ->execute(['now' => $now, 'tz' => $normTz, 'id' => $userId]);
-                    $user['time_zone'] = $normTz;
+            if ($user === false) {
+                $emailStmt = $this->pdo->prepare('SELECT * FROM users WHERE LOWER(email) = :email LIMIT 1');
+                $emailStmt->execute(['email' => $claims['email']]);
+                $user = $emailStmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($user !== false) {
+                    if ($user['status'] !== 'active') {
+                        $this->pdo->rollBack();
+                        $this->auditLogger->log('login_blocked_disabled', (int) $user['id'], null, 'user', (string) $user['public_id'], $ipAddress);
+                        throw new ApiException('ACCOUNT_DISABLED', 'Account is disabled.', 403);
+                    }
+                    $existingSub = is_string($user['google_sub'] ?? null) ? trim((string) $user['google_sub']) : '';
+                    if ($existingSub !== '' && $existingSub !== $claims['sub']) {
+                        $this->pdo->rollBack();
+                        throw new ApiException('GOOGLE_ACCOUNT_CONFLICT', 'This email is already linked to a different Google account.', 409);
+                    }
+                    $this->pdo->prepare('UPDATE users SET google_sub = :sub, updated_at = :now WHERE id = :id')
+                        ->execute(['sub' => $claims['sub'], 'now' => $now, 'id' => (int) $user['id']]);
+                    $user['google_sub'] = $claims['sub'];
+                    $this->auditLogger->log('google_account_linked', (int) $user['id'], null, 'user', (string) $user['public_id'], $ipAddress);
                 } else {
-                    $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
-                        ->execute(['now' => $now, 'id' => $userId]);
+                    $isNewUser = true;
+                    $publicId = Uuid::v4();
+                    $username = $this->generateUniqueUsername($claims['email']);
+                    $normTz = ($clientTimeZone !== null && trim($clientTimeZone) !== '')
+                        ? SubscriptionEvaluator::normalizeTimeZone($clientTimeZone)
+                        : null;
+
+                    if ($schemaReady) {
+                        $ins = $this->pdo->prepare(
+                            'INSERT INTO users (
+                                public_id, username, email, google_sub, password_hash, display_name, role, status,
+                                subscription_plan, subscription_started_at, subscription_expires_at,
+                                subscription_paused_at, subscription_paused_remaining_seconds,
+                                subscription_note, subscription_version, time_zone, created_at, updated_at
+                             ) VALUES (
+                                :public_id, :username, :email, :google_sub, NULL, :display_name, :role, :status,
+                                :sub_plan, :sub_started, NULL, NULL, NULL,
+                                NULL, 1, :tz, :created_at, :updated_at
+                             )'
+                        );
+                        $ins->execute([
+                            'public_id' => $publicId,
+                            'username' => $username,
+                            'email' => $claims['email'],
+                            'google_sub' => $claims['sub'],
+                            'display_name' => $claims['name'],
+                            'role' => 'member',
+                            'status' => 'active',
+                            'sub_plan' => SubscriptionEvaluator::PLAN_FREE,
+                            'sub_started' => $now,
+                            'tz' => $normTz,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                    } else {
+                        $ins = $this->pdo->prepare(
+                            'INSERT INTO users (
+                                public_id, username, email, google_sub, password_hash, display_name, role, status, created_at, updated_at
+                             ) VALUES (
+                                :public_id, :username, :email, :google_sub, NULL, :display_name, :role, :status, :created_at, :updated_at
+                             )'
+                        );
+                        $ins->execute([
+                            'public_id' => $publicId,
+                            'username' => $username,
+                            'email' => $claims['email'],
+                            'google_sub' => $claims['sub'],
+                            'display_name' => $claims['name'],
+                            'role' => 'member',
+                            'status' => 'active',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                    }
+
+                    $newId = (int) $this->pdo->lastInsertId();
+                    $fetchStmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+                    $fetchStmt->execute(['id' => $newId]);
+                    $user = $fetchStmt->fetch(PDO::FETCH_ASSOC);
+                    if ($user === false) {
+                        throw new ApiException('INTERNAL_ERROR', 'Failed to load newly created Google account.', 500);
+                    }
+                    $this->auditLogger->log('google_signup', $newId, null, 'user', $publicId, $ipAddress, ['plan' => 'free']);
                 }
-            } else {
-                $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
-                    ->execute(['now' => $now, 'id' => $userId]);
+            } elseif ($user['status'] !== 'active') {
+                $this->pdo->rollBack();
+                $this->auditLogger->log('login_blocked_disabled', (int) $user['id'], null, 'user', (string) $user['public_id'], $ipAddress);
+                throw new ApiException('ACCOUNT_DISABLED', 'Account is disabled.', 403);
             }
 
-            $devStmt = $this->pdo->prepare(
-                'SELECT id FROM devices WHERE user_id = :uid AND device_uuid = :duuid LIMIT 1'
+            $result = $this->completeDeviceLoginInTransaction(
+                user: $user,
+                deviceUuid: $deviceUuid,
+                deviceName: $deviceName,
+                platform: $platform,
+                ipAddress: $ipAddress,
+                clientTimeZone: $clientTimeZone,
+                auditEvent: 'google_login_success',
+                rehashPlainPassword: null,
+                isNewUser: $isNewUser
             );
-            $devStmt->execute(['uid' => $userId, 'duuid' => $deviceUuid]);
-            $existingDeviceId = $devStmt->fetchColumn();
-
-            if ($existingDeviceId === false) {
-                $insDev = $this->pdo->prepare(
-                    'INSERT INTO devices (user_id, device_uuid, device_name, platform, last_seen_at, revoked_at, created_at)
-                     VALUES (:uid, :duuid, :dname, :platform, :last_seen, NULL, :created_at)'
-                );
-                $insDev->execute([
-                    'uid' => $userId,
-                    'duuid' => $deviceUuid,
-                    'dname' => $deviceName,
-                    'platform' => $platform,
-                    'last_seen' => $now,
-                    'created_at' => $now,
-                ]);
-                $deviceId = (int) $this->pdo->lastInsertId();
-            } else {
-                $deviceId = (int) $existingDeviceId;
-                $this->pdo->prepare(
-                    'UPDATE devices
-                     SET device_name = COALESCE(:dname, device_name),
-                         platform = COALESCE(:platform, platform),
-                         last_seen_at = :last_seen,
-                         revoked_at = NULL
-                     WHERE id = :did'
-                )->execute([
-                    'dname' => $deviceName,
-                    'platform' => $platform,
-                    'last_seen' => $now,
-                    'did' => $deviceId,
-                ]);
-            }
-
-            $pair = $this->tokenService->issueTokenPair($userId, $deviceId);
-            $this->auditLogger->log('login_success', $userId, $deviceId, 'device', $deviceUuid, $ipAddress);
-
             $this->pdo->commit();
-
-            return [
-                'accessToken' => $pair['accessToken'],
-                'refreshToken' => $pair['refreshToken'],
-                'tokenType' => $pair['tokenType'],
-                'expiresIn' => $pair['expiresIn'],
-                'refreshExpiresIn' => $pair['refreshExpiresIn'],
-                'user' => $this->formatPublicUserRow($user),
-                'device' => [
-                    'id' => $deviceId,
-                    'uuid' => $deviceUuid,
-                    'name' => $deviceName,
-                    'platform' => $platform,
-                ],
-            ];
+            return $result;
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    private function completeDeviceLogin(
+        array $user,
+        string $deviceUuid,
+        ?string $deviceName,
+        ?string $platform,
+        string $ipAddress,
+        ?string $clientTimeZone,
+        string $auditEvent,
+        ?string $rehashPlainPassword,
+        bool $isNewUser
+    ): array {
+        $this->pdo->beginTransaction();
+        try {
+            $result = $this->completeDeviceLoginInTransaction(
+                user: $user,
+                deviceUuid: $deviceUuid,
+                deviceName: $deviceName,
+                platform: $platform,
+                ipAddress: $ipAddress,
+                clientTimeZone: $clientTimeZone,
+                auditEvent: $auditEvent,
+                rehashPlainPassword: $rehashPlainPassword,
+                isNewUser: $isNewUser
+            );
+            $this->pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    private function completeDeviceLoginInTransaction(
+        array $user,
+        string $deviceUuid,
+        ?string $deviceName,
+        ?string $platform,
+        string $ipAddress,
+        ?string $clientTimeZone,
+        string $auditEvent,
+        ?string $rehashPlainPassword,
+        bool $isNewUser
+    ): array {
+        $userId = (int) $user['id'];
+        $now = gmdate('Y-m-d H:i:s');
+        $schemaReady = $this->evaluator->isSchemaReady();
+
+        if ($rehashPlainPassword !== null) {
+            $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+            $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id')
+                ->execute(['hash' => password_hash($rehashPlainPassword, $algo), 'id' => $userId]);
+        }
+
+        if ($schemaReady && ($user['time_zone'] ?? null) === null && $clientTimeZone !== null) {
+            $normTz = SubscriptionEvaluator::normalizeTimeZone($clientTimeZone);
+            if ($normTz !== null) {
+                $this->pdo->prepare('UPDATE users SET last_login_at = :now, time_zone = :tz WHERE id = :id')
+                    ->execute(['now' => $now, 'tz' => $normTz, 'id' => $userId]);
+                $user['time_zone'] = $normTz;
+            } else {
+                $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
+                    ->execute(['now' => $now, 'id' => $userId]);
+            }
+        } else {
+            $this->pdo->prepare('UPDATE users SET last_login_at = :now WHERE id = :id')
+                ->execute(['now' => $now, 'id' => $userId]);
+        }
+
+        $devStmt = $this->pdo->prepare(
+            'SELECT id FROM devices WHERE user_id = :uid AND device_uuid = :duuid LIMIT 1'
+        );
+        $devStmt->execute(['uid' => $userId, 'duuid' => $deviceUuid]);
+        $existingDeviceId = $devStmt->fetchColumn();
+
+        if ($existingDeviceId === false) {
+            $insDev = $this->pdo->prepare(
+                'INSERT INTO devices (user_id, device_uuid, device_name, platform, last_seen_at, revoked_at, created_at)
+                 VALUES (:uid, :duuid, :dname, :platform, :last_seen, NULL, :created_at)'
+            );
+            $insDev->execute([
+                'uid' => $userId,
+                'duuid' => $deviceUuid,
+                'dname' => $deviceName,
+                'platform' => $platform,
+                'last_seen' => $now,
+                'created_at' => $now,
+            ]);
+            $deviceId = (int) $this->pdo->lastInsertId();
+        } else {
+            $deviceId = (int) $existingDeviceId;
+            $this->pdo->prepare(
+                'UPDATE devices
+                 SET device_name = COALESCE(:dname, device_name),
+                     platform = COALESCE(:platform, platform),
+                     last_seen_at = :last_seen,
+                     revoked_at = NULL
+                 WHERE id = :did'
+            )->execute([
+                'dname' => $deviceName,
+                'platform' => $platform,
+                'last_seen' => $now,
+                'did' => $deviceId,
+            ]);
+        }
+
+        $pair = $this->tokenService->issueTokenPair($userId, $deviceId);
+        $this->auditLogger->log($auditEvent, $userId, $deviceId, 'device', $deviceUuid, $ipAddress);
+
+        return [
+            'accessToken' => $pair['accessToken'],
+            'refreshToken' => $pair['refreshToken'],
+            'tokenType' => $pair['tokenType'],
+            'expiresIn' => $pair['expiresIn'],
+            'refreshExpiresIn' => $pair['refreshExpiresIn'],
+            'isNewUser' => $isNewUser,
+            'user' => $this->formatPublicUserRow($user),
+            'device' => [
+                'id' => $deviceId,
+                'uuid' => $deviceUuid,
+                'name' => $deviceName,
+                'platform' => $platform,
+            ],
+        ];
+    }
+
+    private function generateUniqueUsername(string $email): string
+    {
+        $local = strtolower(explode('@', $email, 2)[0] ?? '');
+        $base = preg_replace('/[^a-z0-9._-]/', '', $local) ?? '';
+        $base = trim($base, '._-');
+        if (strlen($base) < 3) {
+            $base = 'user';
+        }
+        $base = substr($base, 0, 48);
+
+        $candidate = $base;
+        $check = $this->pdo->prepare('SELECT id FROM users WHERE username = :u LIMIT 1');
+        for ($i = 0; $i < 12; $i++) {
+            $check->execute(['u' => $candidate]);
+            if ($check->fetchColumn() === false) {
+                return $candidate;
+            }
+            $suffix = '_' . bin2hex(random_bytes(3));
+            $candidate = substr($base, 0, 56) . $suffix;
+        }
+        return 'user_' . bin2hex(random_bytes(6));
+    }
+
+    private function hasGoogleSubColumn(): bool
+    {
+        $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $cols = $this->pdo->query("PRAGMA table_info('users')")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($cols as $col) {
+                if (($col['name'] ?? null) === 'google_sub') {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $stmt = $this->pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'google_sub'"
+        );
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     /**

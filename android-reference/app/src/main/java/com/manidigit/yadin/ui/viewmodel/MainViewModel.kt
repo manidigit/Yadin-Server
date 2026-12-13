@@ -308,6 +308,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val seedUpdateState: StateFlow<SeedUpdateState> get() = settingsVm.seedUpdateState
     val cloudAccount: StateFlow<CloudAccountSession?> get() = settingsVm.cloudAccount
     val cloudSyncState: StateFlow<CloudSyncState> get() = settingsVm.cloudSyncState
+    val googleClientId: StateFlow<String?> get() = settingsVm.googleClientId
     val pendingSyncCount: StateFlow<Int> get() = settingsVm.pendingSyncCount
     val lastSyncedAt: StateFlow<String?> get() = settingsVm.lastSyncedAt
     val appUpdateState: StateFlow<AppUpdateState> get() = settingsVm.appUpdateState
@@ -754,6 +755,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ==========================================
     // متدهای حساب کاربری و همگام‌سازی ابری
     // ==========================================
+    fun loadCloudAuthConfig() = settingsVm.loadCloudAuthConfig()
+
+    suspend fun resolveGoogleClientIdForSignIn(): Result<String?> =
+        settingsVm.resolveGoogleClientIdForSignIn()
+
     fun loginToCloud(identifier: String, password: String) {
         settingsVm.loginToCloud(identifier, password) {
             statisticsVm.refreshStatistics()
@@ -761,6 +767,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             subscriptionCoordinator.refreshAndSyncOnResume()
         }
     }
+
+    fun loginToCloudWithGoogle(idToken: String) {
+        settingsVm.loginToCloudWithGoogle(idToken) {
+            statisticsVm.refreshStatistics()
+            loadRecentWords()
+            subscriptionCoordinator.refreshAndSyncOnResume()
+        }
+    }
+
+    fun reportCloudAuthError(message: String) = settingsVm.reportCloudAuthError(message)
 
     fun syncCloudNow() {
         settingsVm.syncCloudNow {
