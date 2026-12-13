@@ -27,7 +27,7 @@ export function relatedScores(anchor, relations, groups) {
   for (const relation of relations.get(anchor) || []) {
     const id = relation.relatedConceptId;
     const score = relationScore(relation.relationType, relation.confidence);
-    if (score === 0) blocked.add(id);
+    if (score === 0 || relation.blocksPromotion) blocked.add(id);
     else scores.set(id, Math.max(scores.get(id) || 0, score));
   }
   for (const group of groups.get(anchor) || []) {

@@ -217,6 +217,47 @@ data class VocabularyRelationEntry(
     val targetIsNegative: Boolean = false
 )
 
+fun VocabularyRelationEntry.otherConceptId(): String =
+    if (isIncoming) sourceConceptId else targetConceptId
+
+fun RelationType.displaySpecificityRank(): Int = when (this) {
+    RelationType.NEGATIVE_FORM -> 0
+    RelationType.INFLECTED_FORM -> 1
+    RelationType.DERIVED_FROM -> 2
+    RelationType.CONTRAST -> 3
+    RelationType.ANTONYM -> 4
+    RelationType.SYNONYM -> 5
+    RelationType.EXAMPLE_OF -> 6
+    RelationType.USED_IN -> 7
+    RelationType.RELATED_TO -> 8
+}
+
+fun List<VocabularyRelationEntry>.deduplicateByRelatedConcept(): List<VocabularyRelationEntry> {
+    if (isEmpty()) return emptyList()
+    val winnerPriority = compareBy<VocabularyRelationEntry>(
+        { entry ->
+            when (entry.source.uppercase()) {
+                "USER" -> 0
+                "ADMIN" -> 1
+                else -> 2
+            }
+        },
+        { entry -> entry.relationType.displaySpecificityRank() },
+        { entry -> if (entry.isIncoming) 1 else 0 },
+        { entry -> -entry.confidence },
+        { entry -> if (entry.note.isNullOrBlank()) 1 else 0 }
+    )
+    return groupBy { entry ->
+        entry.otherConceptId().ifBlank { entry.relatedSourceText.trim().lowercase() }
+    }.values
+        .map { entries -> entries.minWith(winnerPriority) }
+        .sortedWith(
+            compareBy<VocabularyRelationEntry> { it.isIncoming }
+                .thenByDescending { it.confidence }
+                .thenBy { it.relatedSourceText }
+        )
+}
+
 data class FocusConcept(
     val conceptId: String,
     val isFocused: Boolean = true,

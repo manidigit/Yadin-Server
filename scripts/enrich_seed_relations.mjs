@@ -1209,7 +1209,7 @@ function main() {
         if (w.startsWith(pref) && w.length > pref.length + 3) {
           const base = w.slice(pref.length);
           const target = singleWordEsToConcept.get(base);
-          if (target && target.id !== c.id && target.grammarRole === c.grammarRole) {
+          if (target && target.id !== c.id && target.grammarRole === c.grammarRole && !areAlreadyLinked(c.id, target.id)) {
             const faJoined = c._faNorms.join(' ');
             if (/(نا|بی|غیر|ضد|ن|برعکس)/.test(faJoined) || pref === 'des' || pref === 'anti') {
               addRelation(c.id, target.id, 'ANTONYM', true, 0.87, 'متضاد پیشوندی');
@@ -1401,7 +1401,7 @@ function main() {
     for (const tok of c._tokens) {
       const target = resolveTokenToWordConcept(tok);
       if (!target || target.id === c.id || target.entryType !== 'WORD') continue;
-      if (seenTargets.has(target.id)) continue;
+      if (seenTargets.has(target.id) || areAlreadyLinked(c.id, target.id)) continue;
       seenTargets.add(target.id);
       const freq = tokenFreq.get(tok) || 999;
       const roleBonus = target.grammarRole === 'VERB' ? 1000 : (target.grammarRole === 'ADJECTIVE' ? 750 : 500);

@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { buildReviewSession } from '../web/js/core/reviewEngine.js';
 import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
 import { LEARNING_GROUPS } from '../web/js/domain/learningGroupCatalog.js';
-import { orderRelatedReview } from '../web/js/domain/relatedReview.js';
+import { deduplicateConceptRelations, orderRelatedReview } from '../web/js/domain/relatedReview.js';
 import {
   normalizeForSearch,
 } from '../web/js/domain/spanishMorphology.js';
@@ -2690,4 +2690,20 @@ test('Warm startup reuses hydrated vocabulary without re-reading all local recor
   db.putGlobalConceptsBatch=async()=>{};
   await manager.syncGlobalVocabulary(null,{revision:136,concepts:[]});
   assert.equal(downloads,1);
+});
+
+test('deduplicateConceptRelations keeps one most-specific link per target and preserves confusable blocking', () => {
+  const deduped = deduplicateConceptRelations([
+    { id: 'r1', sourceConceptId: 'haces', targetConceptId: 'hacer', relatedConceptId: 'hacer', relatedEs: 'Hacer', relationType: 'USED_IN', isIncoming: false, confidence: 0.88, source: 'SEED' },
+    { id: 'r2', sourceConceptId: 'haces', targetConceptId: 'hacer', relatedConceptId: 'hacer', relatedEs: 'Hacer', relationType: 'INFLECTED_FORM', isIncoming: false, confidence: 0.94, source: 'SEED', note: 'صرف فعل' },
+    { id: 'r3', sourceConceptId: 'haces', targetConceptId: 'pair', relatedConceptId: 'pair', relatedEs: 'Pair', relationType: 'CONTRAST', isIncoming: false, confidence: 0.95, source: 'SEED' },
+    { id: 'r4', sourceConceptId: 'haces', targetConceptId: 'pair', relatedConceptId: 'pair', relatedEs: 'Pair', relationType: 'RELATED_TO', isIncoming: false, confidence: 1.0, source: 'USER' },
+  ]);
+  assert.equal(deduped.length, 2);
+  const hacer = deduped.find((e) => e.relatedConceptId === 'hacer');
+  assert.equal(hacer.relationType, 'INFLECTED_FORM');
+  const pair = deduped.find((e) => e.relatedConceptId === 'pair');
+  assert.equal(pair.source, 'USER');
+  assert.equal(pair.blocksPromotion, true);
+  assert.equal(relatedScores('haces', new Map([['haces', deduped]]), new Map()).has('pair'), false);
 });

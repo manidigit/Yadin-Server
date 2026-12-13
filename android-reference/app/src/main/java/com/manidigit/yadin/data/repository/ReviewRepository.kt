@@ -46,6 +46,7 @@ import com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
+import com.manidigit.yadin.domain.model.deduplicateByRelatedConcept
 import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
@@ -1139,12 +1140,7 @@ class ReviewRepository(
                 ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
 
             val cardRelations = relationsByConcept[item.conceptId].orEmpty()
-                .distinctBy { Triple(it.id, it.isIncoming, it.relationType) }
-                .sortedWith(
-                    compareBy<VocabularyRelationEntry> { it.isIncoming }
-                        .thenByDescending { it.confidence }
-                        .thenBy { it.relatedSourceText }
-                )
+                .deduplicateByRelatedConcept()
 
             itemIdsByConceptId[item.conceptId] = item.id
             cards.add(

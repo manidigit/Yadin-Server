@@ -1,5 +1,11 @@
 # تغییرات نسخه و تاریخچه توسعه یادین (Changelog)
 
+### رفع تکرار واژگان مرتبط در جزئیات واژه و فلش‌کارت — ۲۰۲۶-۱۲-۱۳
+
+- **یکتاسازی واژگان مرتبط بر اساس واژهٔ مقصد (`DomainModels.kt`، `VocabularyRepository.kt` و `ReviewRepository.kt`):**
+  - افزودن متد `deduplicateByRelatedConcept()` برای انتخاب دقیق‌ترین رابطه میان دو واژه در مواردی که یک جفت واژه بیش از یک پیوند (مانند `INFLECTED_FORM` و `USED_IN` بین `tú haces` و `Hacer`) دارند، با اولویت‌دهی به پیوندهای کاربری (`USER > ADMIN > SEED`) و نوع رابطهٔ دقیق‌تر.
+  - هم‌ترازی با نسخهٔ وب (`web/js/domain/relatedReview.js` و `web/js/main.js`) و افزودن تست‌های واحد در `RelatedReviewTest.kt` و `tests/domain-algorithms.test.mjs`.
+
 ### نسخهٔ 2.6 — رفع کرش راه‌اندازی و پایداری اندروید — ۲۰۲۶-۱۲-۱۲
 
 - **رفع کرش راه‌اندازی در آخرین نسخه اندروید:**

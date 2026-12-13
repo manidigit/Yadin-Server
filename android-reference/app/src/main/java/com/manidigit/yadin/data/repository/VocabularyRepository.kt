@@ -29,6 +29,7 @@ import com.manidigit.yadin.domain.model.StatisticsSummary
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.WordDetail
+import com.manidigit.yadin.domain.model.deduplicateByRelatedConcept
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
 import com.manidigit.yadin.domain.model.toPersianLabel
 import com.manidigit.yadin.domain.text.TextUtilities
@@ -238,12 +239,7 @@ class VocabularyRepository(
         }
 
         return result.mapValues { (_, list) ->
-            list.distinctBy { Triple(it.id, it.isIncoming, it.relationType) }
-                .sortedWith(
-                    compareBy<VocabularyRelationEntry> { it.isIncoming }
-                        .thenByDescending { it.confidence }
-                        .thenBy { it.relatedSourceText }
-                )
+            list.deduplicateByRelatedConcept()
         }
     }
 

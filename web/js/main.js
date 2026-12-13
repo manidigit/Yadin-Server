@@ -9,6 +9,7 @@ import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
 import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
+import { deduplicateConceptRelations } from './domain/relatedReview.js';
 import { uuidV4 } from './domain/clock.js';
 import {
   canonicalKey,
@@ -313,12 +314,14 @@ function buildRelationsIndex(globalConcepts, personalConcepts, personalRelations
     addRelation(r, r.source || 'USER');
   }
 
-  for (const list of relMap.values()) {
-    list.sort((a, b) => {
+  for (const [ownerId, list] of relMap.entries()) {
+    const deduped = deduplicateConceptRelations(list);
+    deduped.sort((a, b) => {
       if ((a.source === 'USER') !== (b.source === 'USER')) return a.source === 'USER' ? -1 : 1;
       if (a.isIncoming !== b.isIncoming) return a.isIncoming ? 1 : -1;
       return String(a.relatedEs || '').localeCompare(String(b.relatedEs || ''));
     });
+    relMap.set(ownerId, deduped);
   }
 
   return relMap;
