@@ -428,4 +428,51 @@ private val catalog = listOf(
             LearningGroupMember("1c8c9a5d-f0ce-44d1-bcd2-e439aef5c4c4", "PRODUCT", null),
         )
     ),
+    LearningGroup(
+        id = "es:months-9-12", type = "SEQUENCE",
+        titleFa = "چهار ماه آخر سال میلادی", titleEn = "Last four months",
+        noteFa = "از سپتامبر تا دسامبر را به ترتیب بخوان.",
+        noteEn = "Read September through December in order.",
+        educationalValue = 0.85, confusionRisk = null,
+        members = listOf(
+            LearningGroupMember("4c2d44db-7cf9-4ca2-a5d6-c14143a1d253", null, 1),
+            LearningGroupMember("21bebb94-3380-4521-9a5e-f2abe436935d", null, 2),
+            LearningGroupMember("d2335497-253e-4f76-a57a-a4d1ae267e58", null, 3),
+            LearningGroupMember("0300c05a-67b6-4e60-9048-8c02dbf4e659", null, 4),
+        )
+    ),
+    LearningGroup(
+        id = "es:finger-parts", type = "SEMANTIC",
+        titleFa = "انگشت و مفصل", titleEn = "Finger and knuckle",
+        noteFa = "Dedo نام عمومی انگشت، meñique انگشت کوچک و nudillo مفصل انگشت است.",
+        noteEn = "Dedo is a finger, meñique the little finger and nudillo a knuckle.",
+        educationalValue = 0.85, confusionRisk = null,
+        members = listOf(
+            LearningGroupMember("921e3fba-ad9d-4c29-8d5d-f1348e1677db", null, null),
+            LearningGroupMember("219d4298-baca-4945-b6e1-13e76092f358", null, null),
+            LearningGroupMember("7b6ebb04-2534-4093-aefb-7412dad5613c", null, null),
+        )
+    ),
+    LearningGroup(
+        id = "es:request-question", type = "USAGE",
+        titleFa = "درخواست یا پرسش", titleEn = "Requests and questions",
+        noteFa = "Pedir ayuda یعنی کمک خواستن و preguntar por alguien یعنی سراغ کسی را گرفتن.",
+        noteEn = "Pedir ayuda means to request help. Preguntar por alguien means to ask about someone.",
+        educationalValue = 0.85, confusionRisk = 0.9,
+        members = listOf(
+            LearningGroupMember("9fe784a3-5294-424b-87ee-0196d1844001", null, null),
+            LearningGroupMember("e700c9b7-c7ca-426a-b3fb-20fd8497227d", null, null),
+        )
+    ),
+    LearningGroup(
+        id = "es:bring-take", type = "USAGE",
+        titleFa = "آوردن و بردن", titleEn = "Bring and take",
+        noteFa = "جهت حرکت را با aquí و allí مقایسه کن.",
+        noteEn = "Compare the direction of movement with aquí and allí.",
+        educationalValue = 0.85, confusionRisk = 0.9,
+        members = listOf(
+            LearningGroupMember("5ed2bd42-1288-45a2-b268-fa0569733b7b", null, null),
+            LearningGroupMember("f278a1ab-7a31-4b46-b7b7-6b3f49933595", null, null),
+        )
+    ),
 )
