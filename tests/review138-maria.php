@@ -17,3 +17,37 @@ for ($run=1;$run<=2;$run++) {
         if ((int)$db->query("SELECT COUNT(*) FROM $table")->fetchColumn()!==$count) throw new RuntimeException($table);
     }
 }
+
+if (!is_file('snapshot138.json')) exit;
+$input=json_decode(file_get_contents('snapshot138.json'),true,512,JSON_THROW_ON_ERROR);
+if ($input['revision']!==138) exit;
+foreach (['contents','concepts','concept_relations','vocabulary_changes','vocabulary_revisions'] as $table) {
+    $db->exec("TRUNCATE TABLE $table");
+}
+$db->exec('ALTER TABLE contents ADD INDEX ix(concept_id, language_code, translation_index)');
+$db->exec('ALTER TABLE concept_relations ADD INDEX src(owner_user_id,source_concept_id), ADD INDEX dst(owner_user_id,target_concept_id)');
+$db->exec("INSERT INTO vocabulary_revisions(revision_number) VALUES(138)");
+$ids=[];
+$word=$db->prepare('INSERT INTO concepts(id,public_id) VALUES(?,?)');
+$term=$db->prepare("INSERT INTO contents(concept_id,language_code,content_type,content_text) VALUES(?,'es','term',?),(?,'fa','translation',?)");
+$link=$db->prepare('INSERT INTO concept_relations(public_id,source_concept_id,source_concept_public_id,target_concept_id,target_concept_public_id,relation_type,is_bidirectional,source,note) VALUES(?,?,?,?,?,?,?,?,?)');
+$db->beginTransaction();
+foreach ($input['words'] as $i=>$w) {
+    $ids[$w['id']]=$i+1;
+    $word->execute([$i+1,$w['id']]);
+    $term->execute([$i+1,$w['es'],$i+1,$w['fa'][0]??null]);
+}
+foreach ($input['links'] as $l) {
+    $a=$l['sourceConceptId'];
+    $b=$l['targetConceptId'];
+    $link->execute([$l['id'],$ids[$a],$a,$ids[$b],$b,$l['relationType'],(int)$l['isBidirectional'],$l['source'],$l['note']??null]);
+}
+$db->commit();
+foreach (MigrationRunner::splitSqlStatements($sql) as $i=>$stmt) {
+    echo 'Statement ', $i+1, ' ', substr($stmt,0,50), PHP_EOL;
+    $db->exec($stmt);
+}
+foreach (['concept_relations','vocabulary_changes','vocabulary_revisions'] as $table) {
+    echo 'Projected ', $table,' ', $db->query("SELECT COUNT(*) FROM $table")->fetchColumn(),PHP_EOL;
+}
+echo 'Projected updated ', $db->query("SELECT COUNT(*) FROM concept_relations WHERE version=2")->fetchColumn(),PHP_EOL;

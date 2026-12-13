@@ -25,6 +25,12 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Optional read-only rehearsal against published baseline
+        if: github.event.head_commit.message == 'Rehearse 138 in disposable MariaDB [hold deploy]'
+        run: node scripts/audit-relations.mjs snapshot138.json
       - name: Execute the actual migration runner twice against disposable records
         env:
           DB_PORT: ${{ job.services.db.ports[3306] }}
