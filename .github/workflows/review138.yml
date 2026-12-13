@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'database/migrations/012_review138.sql'
+      - 'database/migrations/013_review139.sql'
       - 'tests/review138*'
       - '.github/workflows/review138.yml'
 permissions:
@@ -29,7 +30,7 @@ jobs:
         with:
           node-version: '22'
       - name: Optional read-only rehearsal against published baseline
-        if: github.event.head_commit.message == 'Rehearse 138 in disposable MariaDB [hold deploy]'
+        if: github.event.head_commit.message == 'Rehearse 139 in disposable MariaDB [hold deploy]'
         run: node scripts/audit-relations.mjs snapshot138.json
       - name: Execute the actual migration runner twice against disposable records
         env:

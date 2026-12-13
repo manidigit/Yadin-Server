@@ -20,13 +20,14 @@ for ($run=1;$run<=2;$run++) {
 
 if (!is_file('snapshot138.json')) exit;
 $input=json_decode(file_get_contents('snapshot138.json'),true,512,JSON_THROW_ON_ERROR);
-if ($input['revision']!==138) exit;
+if ($input['revision']!==139) exit;
+$sql = file_get_contents(__DIR__.'/../database/migrations/013_review139.sql');
 foreach (['contents','concepts','concept_relations','vocabulary_changes','vocabulary_revisions'] as $table) {
     $db->exec("TRUNCATE TABLE $table");
 }
 $db->exec('ALTER TABLE contents ADD INDEX ix(concept_id, language_code, translation_index)');
 $db->exec('ALTER TABLE concept_relations ADD INDEX src(owner_user_id,source_concept_id), ADD INDEX dst(owner_user_id,target_concept_id)');
-$db->exec("INSERT INTO vocabulary_revisions(revision_number) VALUES(138)");
+$db->exec("INSERT INTO vocabulary_revisions(revision_number) VALUES(139)");
 $ids=[];
 $word=$db->prepare('INSERT INTO concepts(id,public_id) VALUES(?,?)');
 $term=$db->prepare("INSERT INTO contents(concept_id,language_code,content_type,content_text) VALUES(?,'es','term',?),(?,'fa','translation',?)");
@@ -45,6 +46,11 @@ foreach ($input['links'] as $l) {
 $db->commit();
 foreach (MigrationRunner::splitSqlStatements($sql) as $i=>$stmt) {
     echo 'Statement ', $i+1, ' ', substr($stmt,0,50), PHP_EOL;
+    if (str_starts_with($stmt,'UPDATE concept_relations')) {
+        $summary = $db->query("SELECT COUNT(*) AS n,COUNT(special) AS curated FROM y139_forms")->fetch(PDO::FETCH_ASSOC);
+        echo 'Projected ',json_encode($summary),PHP_EOL;
+        if ($summary['n']!=1013 || $summary['curated']!=45) throw new RuntimeException('Scope mismatch');
+    }
     $db->exec($stmt);
 }
 foreach (['concept_relations','vocabulary_changes','vocabulary_revisions'] as $table) {
