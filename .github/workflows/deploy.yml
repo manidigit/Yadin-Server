@@ -85,7 +85,7 @@ jobs:
 
           umask 077
           rm -rf deploy
-          mkdir -p deploy/storage/seed
+          mkdir -p deploy/storage/seed deploy/storage/cache
           cp -a index.php .htaccess bootstrap database src vendor web deploy/
           if [ -d downloads ]; then
             cp -a downloads deploy/
@@ -93,6 +93,10 @@ jobs:
           if [ -f android-reference/seed/seed_manifest.json ] && [ -f android-reference/seed/vocabulary_seed.json.gz ]; then
             cp -a android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz deploy/storage/seed/
           fi
+          if curl -fsSL --max-time 8 "https://www.googleapis.com/oauth2/v3/certs" -o deploy/storage/cache/google_jwks.json.raw; then
+            php -r '$d = json_decode((string) file_get_contents("deploy/storage/cache/google_jwks.json.raw"), true); if (is_array($d) && !empty($d["keys"])) { file_put_contents("deploy/storage/cache/google_jwks.json", json_encode(["fetchedAt" => time(), "keys" => $d["keys"]], JSON_UNESCAPED_SLASHES)); }' || true
+          fi
+          rm -f deploy/storage/cache/google_jwks.json.raw
           python3 scripts/export_android_notes.py deploy/downloads/android-notes.json
           : > .env
           for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
@@ -114,7 +118,7 @@ jobs:
             value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
             printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
           fi
-          printf 'APP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
+          printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
       - name: Deploy code and runtime configuration over explicit FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}

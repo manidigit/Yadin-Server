@@ -2608,6 +2608,71 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     }
     assertTrue($disabledCaught, 'Disabled Google account blocked with 403 ACCOUNT_DISABLED');
 
+    // 8. Multi-endpoint JWKS fallback (HTML error skipped -> v1 X.509 PEM cert parsed -> stale cache served on total outage)
+    assertEquals(null, GoogleIdTokenVerifier::parseGoogleCertsPayload('<html><body>403 Forbidden</body></html>'), 'HTML error page rejected by JWKS parser');
+
+    $csr = openssl_csr_new(['commonName' => 'Yadin Test Cert'], $privKey);
+    assertTrue($csr !== false, 'CSR creation succeeds for X.509 cert fallback test');
+    $x509 = openssl_csr_sign($csr, null, $privKey, 1);
+    assertTrue($x509 !== false, 'Self-signed X.509 cert creation succeeds');
+    $pemCert = '';
+    assertTrue(openssl_x509_export($x509, $pemCert) && $pemCert !== '', 'X.509 PEM export succeeds');
+
+    $tmpJwksDir = sys_get_temp_dir() . '/yadin-jwks-test-' . bin2hex(random_bytes(4));
+    $fallbackNow = $now;
+    $simulateOutage = false;
+    $fetcherCalls = [];
+    $fallbackVerifier = new GoogleIdTokenVerifier(
+        clock: static function () use (&$fallbackNow): int {
+            return $fallbackNow;
+        },
+        allowedClientIdsOverride: [$testClientId],
+        storagePath: $tmpJwksDir,
+        urlFetcher: static function (string $url) use ($kid, $pemCert, &$simulateOutage, &$fetcherCalls): ?string {
+            $fetcherCalls[] = $url;
+            if ($simulateOutage) {
+                return null;
+            }
+            if (str_contains($url, 'oauth2/v3/certs')) {
+                return '<html>403 Forbidden</html>';
+            }
+            if (str_contains($url, 'oauth2.googleapis.com/certs')) {
+                return null;
+            }
+            if (str_contains($url, 'oauth2/v1/certs')) {
+                return json_encode([$kid => $pemCert], JSON_UNESCAPED_SLASHES);
+            }
+            return null;
+        }
+    );
+
+    $fallbackClaims = $fallbackVerifier->verify($validToken);
+    assertEquals('sara.test@gmail.com', $fallbackClaims['email'], 'Fallback X.509 v1 cert verifies Google ID token');
+    assertEquals(3, count($fetcherCalls), 'Tried all 3 Google endpoints until valid cert payload found');
+    assertTrue(is_file($tmpJwksDir . '/cache/google_jwks.json'), 'JWKS cache persisted to storage/cache/google_jwks.json');
+
+    // Advance past TTL and simulate complete outbound outage -> stale cache still verifies matching kid
+    $fallbackNow = $now + 7200;
+    $simulateOutage = true;
+    $freshTimePayload = array_merge($validPayload, ['iat' => $fallbackNow - 30, 'exp' => $fallbackNow + 3600]);
+    $freshTimeToken = $signJwt(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => $kid], $freshTimePayload);
+    $staleClaims = $fallbackVerifier->verify($freshTimeToken);
+    assertEquals('sara.test@gmail.com', $staleClaims['email'], 'Stale JWKS cache verifies token when live endpoints fail');
+
+    // Unknown kid during total outage must throw 503 GOOGLE_AUTH_UNAVAILABLE
+    $unknownKidTok = $signJwt(['alg' => 'RS256', 'kid' => 'brand-new-unknown-kid'], $freshTimePayload);
+    $outage503 = false;
+    try {
+        $fallbackVerifier->verify($unknownKidTok);
+    } catch (ApiException $e) {
+        $outage503 = $e->errorCode === 'GOOGLE_AUTH_UNAVAILABLE' && $e->statusCode === 503;
+    }
+    assertTrue($outage503, 'Total outage on uncached kid throws 503 GOOGLE_AUTH_UNAVAILABLE');
+
+    @unlink($tmpJwksDir . '/cache/google_jwks.json');
+    @rmdir($tmpJwksDir . '/cache');
+    @rmdir($tmpJwksDir);
+
     putenv('GOOGLE_WEB_CLIENT_ID');
     unset($_ENV['GOOGLE_WEB_CLIENT_ID'], $_SERVER['GOOGLE_WEB_CLIENT_ID']);
 });

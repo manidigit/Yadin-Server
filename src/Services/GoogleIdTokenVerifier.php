@@ -13,7 +13,11 @@ use Yadin\Support\Env;
  */
 final class GoogleIdTokenVerifier
 {
-    private const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+    private const JWKS_URLS = [
+        'https://www.googleapis.com/oauth2/v3/certs',
+        'https://oauth2.googleapis.com/certs',
+        'https://www.googleapis.com/oauth2/v1/certs',
+    ];
     private const JWKS_TTL_SECONDS = 3600;
     private const ALLOWED_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
@@ -21,20 +25,25 @@ final class GoogleIdTokenVerifier
     private readonly ?Closure $jwksProvider;
     /** @var ?Closure(): int */
     private readonly ?Closure $clock;
+    /** @var ?Closure(string): ?string */
+    private readonly ?Closure $urlFetcher;
 
     /**
      * @param ?callable(bool): array<string, mixed> $jwksProvider
      * @param ?callable(): int $clock
      * @param ?list<string> $allowedClientIdsOverride
+     * @param ?callable(string): ?string $urlFetcher
      */
     public function __construct(
         ?callable $jwksProvider = null,
         ?callable $clock = null,
         private readonly ?array $allowedClientIdsOverride = null,
-        private readonly ?string $storagePath = null
+        private readonly ?string $storagePath = null,
+        ?callable $urlFetcher = null
     ) {
         $this->jwksProvider = $jwksProvider !== null ? Closure::fromCallable($jwksProvider) : null;
         $this->clock = $clock !== null ? Closure::fromCallable($clock) : null;
+        $this->urlFetcher = $urlFetcher !== null ? Closure::fromCallable($urlFetcher) : null;
     }
 
     public function getWebClientId(): ?string
@@ -224,34 +233,43 @@ final class GoogleIdTokenVerifier
         $cacheFile = $this->resolveCacheFile();
         $now = $this->clock !== null ? (int) ($this->clock)() : time();
 
-        if (!$forceRefresh && $cacheFile !== null && is_file($cacheFile) && is_readable($cacheFile)) {
+        $cachedPayload = null;
+        if ($cacheFile !== null && is_file($cacheFile) && is_readable($cacheFile)) {
             $raw = @file_get_contents($cacheFile);
             if (is_string($raw) && $raw !== '') {
                 $decoded = json_decode($raw, true);
-                if (is_array($decoded) && isset($decoded['keys']) && is_array($decoded['keys'])) {
+                if (is_array($decoded) && isset($decoded['keys']) && is_array($decoded['keys']) && $decoded['keys'] !== []) {
+                    $cachedPayload = $decoded;
                     $fetchedAt = (int) ($decoded['fetchedAt'] ?? 0);
-                    if ($now - $fetchedAt < self::JWKS_TTL_SECONDS) {
+                    if (!$forceRefresh && ($now - $fetchedAt) < self::JWKS_TTL_SECONDS) {
                         return $decoded;
                     }
                 }
             }
         }
 
-        $freshRaw = $this->httpGet(self::JWKS_URL);
-        if ($freshRaw === null) {
-            // Serve stale cache if network briefly fails
-            if ($cacheFile !== null && is_file($cacheFile) && is_readable($cacheFile)) {
-                $stale = json_decode((string) @file_get_contents($cacheFile), true);
-                if (is_array($stale) && isset($stale['keys']) && is_array($stale['keys'])) {
-                    return $stale;
-                }
+        $parsed = null;
+        foreach (self::JWKS_URLS as $url) {
+            $freshRaw = $this->urlFetcher !== null
+                ? ($this->urlFetcher)($url)
+                : $this->httpGet($url);
+            if (!is_string($freshRaw) || $freshRaw === '') {
+                continue;
             }
-            throw new ApiException('GOOGLE_AUTH_UNAVAILABLE', 'Unable to reach Google authentication keys right now.', 503);
+            $candidate = self::parseGoogleCertsPayload($freshRaw);
+            if ($candidate !== null) {
+                $parsed = $candidate;
+                break;
+            }
+            error_log('GoogleIdTokenVerifier: unexpected non-JWKS payload from ' . $url);
         }
 
-        $parsed = json_decode($freshRaw, true);
-        if (!is_array($parsed) || !isset($parsed['keys']) || !is_array($parsed['keys'])) {
-            throw new ApiException('GOOGLE_AUTH_UNAVAILABLE', 'Invalid Google JWKS response.', 503);
+        if ($parsed === null) {
+            if (!$forceRefresh && $cachedPayload !== null) {
+                error_log('GoogleIdTokenVerifier: serving cached Google JWKS after live refresh failure.');
+                return $cachedPayload;
+            }
+            throw new ApiException('GOOGLE_AUTH_UNAVAILABLE', 'Unable to reach Google authentication keys right now.', 503);
         }
 
         if ($cacheFile !== null) {
@@ -267,11 +285,60 @@ final class GoogleIdTokenVerifier
         return $parsed;
     }
 
+    /**
+     * Parses either Google v3 JWKS (`{"keys": [...]}`) or v1 X.509 PEM certificate map (`{"<kid>": "-----BEGIN CERTIFICATE-----..."}`).
+     *
+     * @return ?array{keys: list<array<string, mixed>>}
+     */
+    public static function parseGoogleCertsPayload(string $raw): ?array
+    {
+        $parsed = json_decode($raw, true);
+        if (!is_array($parsed)) {
+            return null;
+        }
+
+        if (isset($parsed['keys']) && is_array($parsed['keys'])) {
+            $validKeys = array_values(array_filter(
+                $parsed['keys'],
+                static fn(mixed $k): bool => is_array($k) && isset($k['kid'], $k['kty']) && is_string($k['kid']) && $k['kid'] !== ''
+            ));
+            return $validKeys !== [] ? ['keys' => $validKeys] : null;
+        }
+
+        $converted = [];
+        foreach ($parsed as $kid => $pem) {
+            if (!is_string($kid) || $kid === '' || !is_string($pem) || !str_contains($pem, 'BEGIN CERTIFICATE')) {
+                continue;
+            }
+            $pubKey = @openssl_pkey_get_public($pem);
+            if ($pubKey === false) {
+                continue;
+            }
+            $details = openssl_pkey_get_details($pubKey);
+            if (!is_array($details) || !isset($details['rsa']['n'], $details['rsa']['e'])) {
+                continue;
+            }
+            $converted[] = [
+                'kid' => $kid,
+                'kty' => 'RSA',
+                'alg' => 'RS256',
+                'use' => 'sig',
+                'n' => self::base64UrlEncode($details['rsa']['n']),
+                'e' => self::base64UrlEncode($details['rsa']['e']),
+            ];
+        }
+
+        return $converted !== [] ? ['keys' => $converted] : null;
+    }
+
     private function resolveCacheFile(): ?string
     {
         $base = $this->storagePath ?? Env::get('STORAGE_PATH');
         if (!is_string($base) || trim($base) === '') {
-            return null;
+            if (!defined('YADIN_ROOT')) {
+                return null;
+            }
+            $base = rtrim((string) YADIN_ROOT, '/\\') . '/storage';
         }
         $clean = rtrim(trim($base), '/\\');
         if (!str_starts_with($clean, '/') && !preg_match('/^[A-Za-z]:[\\\\\\/]/', $clean) && defined('YADIN_ROOT')) {
@@ -285,27 +352,45 @@ final class GoogleIdTokenVerifier
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             if ($ch !== false) {
-                curl_setopt_array($ch, [
+                $opts = [
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_CONNECTTIMEOUT => 5,
                     CURLOPT_TIMEOUT => 8,
-                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_MAXREDIRS => 3,
+                    CURLOPT_USERAGENT => 'Yadin-Auth/1.0',
+                    CURLOPT_HTTPHEADER => ['Accept: application/json'],
                     CURLOPT_SSL_VERIFYPEER => true,
                     CURLOPT_SSL_VERIFYHOST => 2,
-                ]);
+                ];
+                if (defined('CURLPROTO_HTTPS')) {
+                    $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+                }
+                if (defined('CURLPROTO_HTTPS') && defined('CURLOPT_REDIR_PROTOCOLS')) {
+                    $opts[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+                }
+                if (defined('CURL_IPRESOLVE_V4')) {
+                    $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+                }
+                curl_setopt_array($ch, $opts);
                 $res = curl_exec($ch);
                 $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $err = curl_error($ch);
                 curl_close($ch);
                 if (is_string($res) && $res !== '' && $status >= 200 && $status < 300) {
                     return $res;
                 }
+                error_log(sprintf('GoogleIdTokenVerifier cURL failed (%s): http=%d err=%s', $url, $status, $err !== '' ? $err : 'none'));
             }
         }
 
         $ctx = stream_context_create([
             'http' => [
                 'method' => 'GET',
+                'header' => "Accept: application/json\r\nUser-Agent: Yadin-Auth/1.0\r\n",
                 'timeout' => 8,
+                'follow_location' => 1,
+                'max_redirects' => 3,
                 'ignore_errors' => true,
             ],
             'ssl' => [
@@ -313,8 +398,28 @@ final class GoogleIdTokenVerifier
                 'verify_peer_name' => true,
             ],
         ]);
+        $http_response_header = [];
         $res = @file_get_contents($url, false, $ctx);
-        return is_string($res) && $res !== '' ? $res : null;
+        $httpStatus = self::extractHttpStatus($http_response_header);
+        if (is_string($res) && $res !== '' && $httpStatus >= 200 && $httpStatus < 300) {
+            return $res;
+        }
+        error_log(sprintf('GoogleIdTokenVerifier stream failed (%s): http=%d', $url, $httpStatus));
+        return null;
+    }
+
+    /**
+     * @param list<string> $headers
+     */
+    private static function extractHttpStatus(array $headers): int
+    {
+        $status = 0;
+        foreach ($headers as $line) {
+            if (is_string($line) && preg_match('/^HTTP\/\S+\s+(\d{3})\b/i', $line, $m) === 1) {
+                $status = (int) $m[1];
+            }
+        }
+        return $status;
     }
 
     /**
@@ -382,5 +487,10 @@ final class GoogleIdTokenVerifier
         }
         $decoded = base64_decode(strtr($input, '-_', '+/'), true);
         return $decoded === false ? null : $decoded;
+    }
+
+    public static function base64UrlEncode(string $binary): string
+    {
+        return rtrim(strtr(base64_encode($binary), '+/', '-_'), '=');
     }
 }
