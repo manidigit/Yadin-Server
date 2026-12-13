@@ -221,12 +221,12 @@ fun VocabularyRelationEntry.otherConceptId(): String =
     if (isIncoming) sourceConceptId else targetConceptId
 
 fun RelationType.displaySpecificityRank(): Int = when (this) {
-    RelationType.NEGATIVE_FORM -> 0
-    RelationType.INFLECTED_FORM -> 1
-    RelationType.DERIVED_FROM -> 2
-    RelationType.CONTRAST -> 3
-    RelationType.ANTONYM -> 4
-    RelationType.SYNONYM -> 5
+    RelationType.CONTRAST -> 0
+    RelationType.SYNONYM -> 1
+    RelationType.ANTONYM -> 2
+    RelationType.NEGATIVE_FORM -> 3
+    RelationType.INFLECTED_FORM -> 4
+    RelationType.DERIVED_FROM -> 5
     RelationType.EXAMPLE_OF -> 6
     RelationType.USED_IN -> 7
     RelationType.RELATED_TO -> 8

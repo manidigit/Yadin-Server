@@ -2,8 +2,10 @@
 
 ## Unreleased — 2026-12-13
 
-- **رفع نمایش تکراری یک واژه در بخش «واژگان مرتبط» (اندروید، وب و اسکریپت بذر):**
-  - یکتاسازی پیوندهای هم‌مقصد بر اساس اولویت منبع (`USER > ADMIN > SEED`) و دقت نوع رابطه (`NEGATIVE_FORM > INFLECTED_FORM > DERIVED_FROM > CONTRAST > ANTONYM > SYNONYM > EXAMPLE_OF > USED_IN > RELATED_TO`) در `DomainModels.kt`، `VocabularyRepository.kt`، `ReviewRepository.kt`، `web/js/domain/relatedReview.js` و `web/js/main.js` (با حفظ مسدودسازی ارتقای کلمات متشابه در `learningGroups.js`).
+- **رفع نمایش پیام اشتباه «واژه‌ای با این فیلتر برای مرور آماده نیست» روی دکمه شروع مرور در نسخه وب:**
+  - اصلاح تابع `computeReviewSetupCounts()` در `web/js/ui/reviewViews.js` تا `classifyReviewStopReason` تنها زمانی که تعداد واژگان واجد شرایط (`eligibleTotal`) صفر باشد یا سهمیه روزانه به پایان رسیده باشد فراخوانی شود (مطابق منطق `reviewEngine.js` و نسخه اندروید)، و افزودن تست رگرسیون در `tests/domain-algorithms.test.mjs`.
+- **رفع نمایش تکراری و اولویت‌بندی نمایش در بخش «واژگان مرتبط» (اندروید، وب و اسکریپت بذر):**
+  - یکتاسازی پیوندهای هم‌مقصد بر اساس اولویت منبع (`USER > ADMIN > SEED`) و اولویت نمایش (`CONTRAST > SYNONYM > ANTONYM > NEGATIVE_FORM > INFLECTED_FORM > DERIVED_FROM > EXAMPLE_OF > USED_IN > RELATED_TO`) در `DomainModels.kt`، `VocabularyRepository.kt`، `ReviewRepository.kt`، `web/js/domain/relatedReview.js` و `web/js/main.js` (مستندشده در `docs/RELATION_CATEGORIZATION_AND_PRIORITIZATION.md`).
   - افزودن کنترل `areAlreadyLinked` به قواعد `USED_IN` / `EXAMPLE_OF` و متضاد پیشوندی در `scripts/enrich_seed_relations.mjs` برای جلوگیری از تولید پیوند تکراری روی یک جفت واژه.
 
 ## Vocabulary 137 — 2026-12-12

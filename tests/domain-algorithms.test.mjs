@@ -80,6 +80,7 @@ import {
   classifyReviewStopReason,
   resolveEffectiveDailyCap,
 } from '../web/js/domain/subscriptionEntitlement.js';
+import { computeReviewSetupCounts } from '../web/js/ui/reviewViews.js';
 
 // =============================================================================
 // 1. ClockAndDayMath
@@ -2706,4 +2707,74 @@ test('deduplicateConceptRelations keeps one most-specific link per target and pr
   assert.equal(pair.source, 'USER');
   assert.equal(pair.blocksPromotion, true);
   assert.equal(relatedScores('haces', new Map([['haces', deduped]]), new Map()).has('pair'), false);
+});
+
+test('computeReviewSetupCounts sets stopReason=null when cards and quota are available and classifies empty reasons accurately', () => {
+  const concepts = [
+    {
+      id: 'personal-easy-word',
+      scope: 'personal',
+      active: true,
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      contents: [
+        { languageCode: 'es', text: 'casa', translationIndex: 0 },
+        { languageCode: 'fa', text: 'خانه', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'locked-hard-word',
+      scope: 'global',
+      active: true,
+      entryType: 'WORD',
+      defaultDifficulty: 'HARD',
+      contents: [
+        { languageCode: 'es', text: 'edificio', translationIndex: 0 },
+        { languageCode: 'fa', text: 'ساختمان', translationIndex: 0 },
+      ],
+    },
+  ];
+  const makeState = (overrides = {}) => ({
+    allConcepts: concepts,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    focusMap: new Map(),
+    historyRows: [],
+    reviewSetup: {
+      direction: 'NORMAL',
+      difficultyFilter: 'ALL',
+      reviewType: 'FSRS',
+      practiceFilter: 'ALL',
+      scope: 'ALL',
+      categoryId: 'ALL',
+      entryTypeFilter: 'ALL',
+      grammarRoleFilter: 'ALL',
+      onlyNegatives: false,
+      onlyFocused: false,
+      freePracticeFocus: false,
+      ...overrides,
+    },
+  });
+
+  const fullEntitlement = { isFullAccess: true, quotaDay: '2026-12-13', entitlements: { maxDailyReviews: null, maxNewPublicStage: 20 } };
+  const fullCounts = computeReviewSetupCounts(makeState(), fullEntitlement);
+  assert.equal(fullCounts.eligibleTotal, 2);
+  assert.equal(fullCounts.stopReason, null);
+
+  const emptyFilterCounts = computeReviewSetupCounts(makeState({ entryTypeFilter: 'SENTENCE' }), fullEntitlement);
+  assert.equal(emptyFilterCounts.eligibleTotal, 0);
+  assert.equal(emptyFilterCounts.stopReason, 'QUEUE_EMPTY');
+
+  const basicEntitlement = { isFullAccess: false, quotaDay: '2026-12-13', entitlements: { maxDailyReviews: 2, maxNewPublicStage: 3 } };
+  const quotaExhaustedState = makeState();
+  quotaExhaustedState.historyRows = [
+    { id: 'h1', conceptId: 'other-1', entitlementTier: 'BASIC', quotaDay: '2026-12-13' },
+    { id: 'h2', conceptId: 'other-2', entitlementTier: 'BASIC', quotaDay: '2026-12-13' },
+  ];
+  const quotaCounts = computeReviewSetupCounts(quotaExhaustedState, basicEntitlement);
+  assert.equal(quotaCounts.stopReason, 'DAILY_QUOTA_REACHED');
+
+  const stageLockedCounts = computeReviewSetupCounts(makeState({ difficultyFilter: ['HARD'] }), basicEntitlement);
+  assert.equal(stageLockedCounts.eligibleTotal, 0);
+  assert.equal(stageLockedCounts.stopReason, 'STAGE_LOCKED_NO_NEW');
 });

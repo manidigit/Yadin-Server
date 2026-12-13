@@ -74,7 +74,7 @@ function toggleDifficultyFilter(setup, diffId) {
 /**
  * Single-pass live eligibility counter for Review Setup (mirrors Android ReviewSetupScreen counts).
  */
-function computeReviewSetupCounts(state, entitlement = null) {
+export function computeReviewSetupCounts(state, entitlement = null) {
   const setup = state.reviewSetup;
   const dir = setup.direction || 'NORMAL';
   const today = todayDayString();
@@ -100,9 +100,8 @@ function computeReviewSetupCounts(state, entitlement = null) {
     LEARNED: { ready: 0, total: 0 },
   };
   let eligibleTotal = 0;
+  let preEntitlementEligibleTotal = 0;
   let focusedTotal = 0;
-  let preEntitlementPoolLength = 0;
-  let entitledPoolLength = 0;
   let lockedNewStageCount = 0;
   const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
 
@@ -124,13 +123,7 @@ function computeReviewSetupCounts(state, entitlement = null) {
     if (isFocused) focusedTotal++;
     if (setup.onlyFocused && !isFocused) continue;
 
-    preEntitlementPoolLength++;
     const entitled = isConceptEntitled(c, entitlement, practicedSet);
-    if (!entitled) {
-      lockedNewStageCount++;
-      continue;
-    }
-    entitledPoolLength++;
 
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
@@ -153,6 +146,34 @@ function computeReviewSetupCounts(state, entitlement = null) {
       ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
       : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today))));
 
+    // Check if card matches current source/stage filter for difficulty & total eligible count
+    let matchesSource = true;
+    if (isAdaptive) {
+      if (practiceFilter === 'PRACTICED' && !isPracticed) matchesSource = false;
+      if (practiceFilter === 'UNPRACTICED' && isPracticed) matchesSource = false;
+      if (matchesSource && !cardIsDue) matchesSource = false;
+    } else if (isLeitner) {
+      if (stage !== reviewType || !stageEligible) matchesSource = false;
+    }
+
+    if (reviewType === 'RANDOM' && !ignoreSchedulingLocks) {
+      matchesSource = stage !== 'LEARNED' && stageEligible;
+    }
+    if (setup.grammarRoleFilter && setup.grammarRoleFilter !== 'ALL'
+        && (c.grammarRole || null) !== setup.grammarRoleFilter) matchesSource = false;
+    if (setup.onlyNegatives && !c.isNegative) matchesSource = false;
+
+    const ds = matchesSource ? state.difficultyMap.get(`${c.id}:${dir}`) : null;
+    const effDiff = matchesSource ? (ds?.currentDifficulty || c.defaultDifficulty || 'EASY') : null;
+    if (matchesSource && activeDiffs.has(effDiff)) {
+      preEntitlementEligibleTotal++;
+    }
+
+    if (!entitled) {
+      lockedNewStageCount++;
+      continue;
+    }
+
     // Practice buckets (for FSRS / SM2)
     practice.ALL.total++;
     if (cardIsDue) practice.ALL.ready++;
@@ -170,36 +191,23 @@ function computeReviewSetupCounts(state, entitlement = null) {
       if (stageEligible) stages[stage].ready++;
     }
 
-    // Check if card matches current source/stage filter for difficulty & total eligible count
-    let matchesSource = true;
-    if (isAdaptive) {
-      if (practiceFilter === 'PRACTICED' && !isPracticed) matchesSource = false;
-      if (practiceFilter === 'UNPRACTICED' && isPracticed) matchesSource = false;
-      if (matchesSource && !cardIsDue) matchesSource = false;
-    } else if (isLeitner) {
-      if (stage !== reviewType || !stageEligible) matchesSource = false;
-    }
-
-    if (reviewType === 'RANDOM' && !ignoreSchedulingLocks) {
-      matchesSource = stage !== 'LEARNED' && stageEligible;
-    }
-    if (setup.grammarRoleFilter && setup.grammarRoleFilter !== 'ALL'
-        && (c.grammarRole || null) !== setup.grammarRoleFilter) matchesSource = false;
-    if (setup.onlyNegatives && !c.isNegative) matchesSource = false;
     if (matchesSource) {
-      const ds = state.difficultyMap.get(`${c.id}:${dir}`);
-      const effDiff = ds?.currentDifficulty || c.defaultDifficulty || 'EASY';
       if (byDiff[effDiff] !== undefined) byDiff[effDiff]++;
       if (activeDiffs.has(effDiff)) eligibleTotal++;
     }
   }
 
-  const stopReason = classifyReviewStopReason({
-    entitlement,
-    remainingQuota: quota.remaining,
-    entitledPoolLength,
-    preEntitlementPoolLength,
-  });
+  const isQuotaExhausted = Boolean(
+    entitlement && entitlement.isFullAccess === false && Number.isFinite(quota.remaining) && quota.remaining <= 0
+  );
+  const stopReason = (eligibleTotal === 0 || isQuotaExhausted)
+    ? classifyReviewStopReason({
+        entitlement,
+        remainingQuota: quota.remaining,
+        entitledPoolLength: eligibleTotal,
+        preEntitlementPoolLength: preEntitlementEligibleTotal,
+      })
+    : null;
 
   return { byDiff, practice, stages, eligibleTotal, focusedTotal, quota, stopReason, lockedNewStageCount };
 }
@@ -534,7 +542,9 @@ export function renderReviewSetupView(ctx) {
     : null;
 
   let emptyReasonBanner = null;
-  let ctaLabel = `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`;
+  let ctaLabel = counts.eligibleTotal > effectiveSessionCount
+    ? `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`
+    : `شروع مرور (${formatFaNumber(effectiveSessionCount)} واژه)`;
   if (counts.stopReason === 'DAILY_QUOTA_REACHED') {
     const capNum = formatFaNumber(counts.quota.limit ?? 0);
     ctaLabel = `سقف روزانه پایه (${capNum} پاسخ) تکمیل شده است`;

@@ -45,12 +45,12 @@ export function orderRelatedReview(queue, neighbors, priority, count = 3) {
 const CONFUSABLE_RELATION_TYPES = new Set(['SYNONYM', 'CONTRAST', 'HOMOPHONE', 'PARONYM_CONTRAST']);
 
 const RELATION_DISPLAY_RANK = Object.freeze({
-  NEGATIVE_FORM: 0,
-  INFLECTED_FORM: 1,
-  DERIVED_FROM: 2,
-  CONTRAST: 3,
-  ANTONYM: 4,
-  SYNONYM: 5,
+  CONTRAST: 0,
+  SYNONYM: 1,
+  ANTONYM: 2,
+  NEGATIVE_FORM: 3,
+  INFLECTED_FORM: 4,
+  DERIVED_FROM: 5,
   EXAMPLE_OF: 6,
   USED_IN: 7,
   RELATED_TO: 8,
