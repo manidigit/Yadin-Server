@@ -28,7 +28,7 @@
 - [x] اضافه کردن قابلیت‌های جدید، اصلاحات معماری، و رفع باگ‌ها در بخش‌های مرتبط.
 - [x] اطمینان از به روز بودن راهنمای ساخت، ساختار پروژه، و ویژگی‌های برنامه.
 
-### ۵. ثبت تاریخچه تغییرات در `docs/CHANGELOG.md`
+### ۵. ثبت تاریخچه تغییرات در [تاریخچهٔ مشترک در ریشهٔ مخزن](../../CHANGELOG.md)
 - [x] ایجاد بخش جدید برای نسخه منتشرشده با درج تاریخ شمسی/میلادی.
 - [x] ثبت تفکیکی تغییرات در بخش‌های: **ویژگی‌های جدید (Features)**، **اصلاحات و باگ‌زدایی (Fixes)**، و **به‌روزرسانی مستندات (Documentation)**.
 
@@ -42,5 +42,5 @@
 2. **همگام‌سازی بسته آنلاین واژگان (در صورت تغییر دیتابیس):** اجرای `gradle packageRemoteSeed` برای تولید `seed/vocabulary_seed.json.gz` و `seed/seed_manifest.json`.
 3. **ارزیابی ساخت و تست:** اجرای `compile_applet` و `gradle :app:testDebugUnitTest` تا دریافت تایید ساخت موفق بدون خطا.
 4. **ارتقای نسخه:** افزایش `versionCode` و `versionName` در `build.gradle.kts`.
-5. **به‌روزرسانی همزمان اسناد:** آپدیت کامل `README.md` و `docs/Yadin-Specification1-1.md` و `docs/CHANGELOG.md` و `docs/RELEASE_ROUTINE_CHECKLIST.md`.
+5. **به‌روزرسانی همزمان اسناد:** آپدیت کامل `README.md` و `docs/Yadin-Specification1-1.md` و [تاریخچهٔ مشترک در ریشهٔ مخزن](../../CHANGELOG.md) و `docs/RELEASE_ROUTINE_CHECKLIST.md`.
 
