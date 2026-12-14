@@ -3654,3 +3654,146 @@ CREATE TABLE user_settings (
 ---
 
 پایان سند
+
+## پیوست فنی معرفی اندروید
+
+این پیوست جزئیات دو راهنمای پیشین را برای ردیابی رفتار برنامه حفظ می‌کند. توضیحات مربوط به زمان نگارش آن راهنماها هستند. برای ساخت امروز از [چک‌لیست انتشار](RELEASE_ROUTINE_CHECKLIST.md) و برای تغییرات بعدی از [تاریخچهٔ مشترک](../../CHANGELOG.md) استفاده کنید.
+
+<details>
+<summary>مرور، ورود گروهی، پشتیبان‌گیری، آمار، نشان‌ها و معماری رابط کاربری</summary>
+
+1. **موتور چندگانه تکرار با فاصله: FSRS (پیش‌فرض - مدل حافظه مدرن DSR)، SM-2 (SuperMemo 2) و یادین (لایتنر ۴ مرحله‌ای)**
+   * **الگوریتم مدرن FSRS (پیش‌فرض - `FsrsAlgorithm.kt`):** زمان‌بندی پیشرفته بر پایه مدل سه‌مؤلفه‌ای حافظه **DSR (Difficulty, Stability, Retrievability)** و منحنی فراموشی توانی، همراه با قابلیت تنظیم **نرخ هدف ماندگاری حافظه (Desired Retention: ۸۵٪، ۹۰٪ پیش‌فرض، ۹۵٪)** و تضمین یکنواختی فواصل (`again <= hard <= good < easy`) در محاسبه و پیش‌نمایش.
+   * **الگوریتم SM-2 (`Sm2Algorithm.kt`):** محاسبه فاصله مرور بر اساس ضریب آسانی پویا (`EF >= 1.3`) و تعداد تکرارهای موفق متوالی همراه با حفظ پیوستگی وضعیت هنگام تغییر الگوریتم (`resolveEffectiveState`).
+   * **الگوریتم یادین (لایتنر ۴ مرحله‌ای):** تفکیک چرخه‌های یادگیری به مراحل **روزانه (DAILY)**، **هفتگی (WEEKLY - ۷ روز)**، **ماهانه (MONTHLY - ۳۰ روز)** و **یادگرفته (LEARNED)** با سقوط قطعی کلمات یادگرفته به مرحله روزانه در صورت پاسخ نادرست.
+   * **تفکیک پویای فیلترهای منبع کلمات در صفحه مرور بر اساس الگوریتم تنظیمات (`ReviewSetupScreen` & `SmartPracticeFilter`):** نمایش ۳ فیلتر **«کل کلمات»**، **«تمرین‌شده‌ها»** و **«تمرین‌نشده‌ها»** زمانی که در تنظیمات الگوریتم هوشمند `FSRS` یا `SM-2` انتخاب شده است، و نمایش ۵ فیلتر **«روزانه»، «هفتگی»، «ماهانه»، «تصادفی» و «یادگرفته»** زمانی که در تنظیمات الگوریتم `یادین` انتخاب شده است.
+   * **انتخاب کاملاً تصادفی واژگان، توزیع متوازن دسته‌بندی‌ها و اولویت‌دهی هوشمند سه‌لایه در جهت برعکس (`ORDER BY RANDOM()`، `interleaveCandidateItems` و `selectReversePrioritizedConceptIds`):** نمونه‌گیری کاملاً تصادفی از میان تمام واژگان واجد شرایط (بدون وابستگی به ترتیب درج در دیتابیس و بدون تکرار ترتیب ثابت در مرورهای بعدی) و پخش هوشمند دسته‌بندی‌های موضوعی و ساختار کلمات (`WORD` / `PHRASE` / `SENTENCE`) در صف جلسه؛ همچنین هنگام مطالعه یا آزمون در جهت برعکس (**فارسی $\to$ اسپانیایی / `REVERSE`**)، با حفظ کامل قوانین سررسید و فیلترهای انتخابی، صف جلسه به‌صورت آبشاری ابتدا از **کلمات یادگرفته‌شده در جهت عادی (`NORMAL.stage == LEARNED`)**، سپس در صورت کسری از **کلمات تمرین‌شده در جهت عادی (`NORMAL.lastReviewedDay != null`)** و در نهایت از سایر کلمات واجد شرایط پر می‌شود.
+   * **۴ دکمه کیفیت پاسخ در حالت SM-2 و FSRS:** نمایش ۴ درجه کیفیت پاسخ (**فراموش کردم، سخت، خوب، عالی**) به همراه پیش‌نمایش دقیق فاصله مرور بعدی در پشت فلش‌کارت.
+   * **سیستم راهنمایی و سرنخ هوشمند در فلش‌کارت و آزمون (`FlashcardHintInfo`):** دکمه اختصاصی **«راهنمایی»** در نوار پایین فلش‌کارت (کنار «نمایش پاسخ») و هدر هر دو روی کارت و آزمون، همراه با نمایش تدریجی حروف پاسخ (`سرنخ بیشتر / حرف بعدی`)، ساختار کلمه (حرف شروع، تعداد کلمات و حروف)، توضیحات کمکی داخل پرانتز، یادداشت‌های گرامری و دسته‌بندی موضوعی بدون لو دادن یک‌باره پاسخ.
+   * **ناوبری و مرور کارت‌های قبلی و بعدی در فلش‌کارت و آزمون (`FlashcardAnswerRecord`):** نوار شماره‌دار بالای صفحه (با رنگ‌بندی کارت جاری، پاسخ درست و پاسخ نادرست) و دکمه‌های ناوبری «قبلی / کارت بعدی» در پایین صفحه که به کاربر اجازه می‌دهد در حین جلسه فلش‌کارت به کارت‌های قبلی برگردد و وضعیت پاسخ ثبت‌شده آن‌ها را مرور کند.
+   * پشتیبانی از **جهت دوگانه یادگیری**: جهت مستقیم (اسپانیایی $\to$ فارسی، پیش‌فرض) و معکوس (فارسی $\to$ اسپانیایی) به صورت وضعیت‌های کاملاً مستقل در پایگاه داده، همراه با فعال‌بودن پیش‌فرض **پخش خودکار تلفظ در شروع کارت (`ttsAutoPlay`)**، حالت مرور پیش‌فرض **«فلش‌کارت تعاملی»**، سطح پیش‌فرض آزمون **«مبتدی»** و رفتن خودکار به سؤال بعدی آزمون روی **«۵ ثانیه»**.
+   * **قفل دقیق مرور روزانه (Same-Day Review Lock)**: کارت‌هایی که امروز پاسخ داده شده‌اند، تا فرارسیدن روز بعد مجدداً وارد صف مرور روزانه نمی‌شوند.
+
+2. **سیستم پویا و تطبیقی دشواری واژگان (Dynamic Vocabulary Difficulty)**
+   * ۴ سطح دشواری: `EASY`، `MEDIUM`، `HARD` و `VERY_HARD`.
+   * تنظیم خودکار بر اساس آستانه پاسخ متوالی قابل تنظیم (۱ تا ۵ پاسخ متوالی در تنظیمات؛ **پیش‌فرض: ۲**) و همگام‌سازی هوشمند دکمه «سخت» (`HARD`) در فلش‌کارت‌های SM-2/FSRS با سطح دشواری `HARD` (`updateDifficultyForHardRating`).
+
+3. **موتور پیشرفته تولید کوییز ۴ گزینه‌ای و فال‌بک اکید به فلش‌کارت (Smart Quiz Engine & Strict Fallback)**
+   * ۳ سطح چالش در کوییز: **آسان (EASY)**، **متوسط (MEDIUM)** و **سخت (HARD)**.
+   * انتخاب گزینه‌های انحرافی با محاسبه نمره گیج‌کنندگی (Confusability Score) ترکیبی از تشابه لوانشتاین، اشتراک توکن‌ها، هم‌پوشانی دسته‌بندی، هم‌نوع بودن ساختار (`WORD` / `PHRASE` / `SENTENCE`) و فاصله سطح دشواری واژه.
+   * **ارزیابی دقیق نمرات بدون خطای معنایی**: سنجش پاسخ منحصراً بر پایه ایندکس گزینه صحیح و حفظ کامل اکسان‌های زبان اسپانیایی (`á`, `é`, `í`, `ó`, `ú`, `ü`, `ñ`).
+   * **فال‌بک اکید به فلش‌کارت (Strict Fallback)**: در صورت کمبود واژگان انحرافی معتبر (کمتر از ۳ گزینه متمایز غیرمتضاد)، سوال آزمون حذف شده و نشست به صورت ایمن به حالت فلش‌کارت منتقل می‌شود تا هیچ آزمون غیراستانداردی تولید نگردد (تصمیم D0.2 و استاندارد ۶.۶).
+   * **مرور و ناوبری آزادانه در سؤالات آزمون**: امکان بازگشت به سؤال‌های پیشین با دکمه اختصاصی «قبلی» و سوئیچ سریع با نوار عددی بالای صفحه همراه با نمایش وضعیت پاسخ‌ها.
+
+4. **بانک جامع واژگان، تفکیک ساختاری (کلمه، اصطلاح، جمله)، اسکرول بی‌نهایت و ورود چندقالبه فایل**
+   * **فیلتر دو‌ستونه موضوع (چندانتخابی) و ساختار در صفحه مرور (`ExposedMultiCategoryDropdown`):** امکان انتخاب **تکی، چندتایی یا همه دسته‌بندی‌های موضوعی** (همراه با چک‌باکس داخل منو و تگ‌های قابل‌حذف) و فیلتر هم‌زمان بر اساس **«کلمه، اصطلاح و جمله»** در تنظیمات جلسه مرور همراه با شمارش زنده کارت‌های واجد شرایط.
+   * **صفحه‌بندی نامحدود و اسکرول تدریجی (Paging)**: امکان مرور روان تمامی واژه بانک با بارگذاری بهینه قطعه‌ای (Chunked Offset Paging).
+   * **فیلترهای جامع کتابخانه**: فیلتر بر اساس درجه سختی (آسان، متوسط، سخت، خیلی سخت) و فیلتر واژگان فعال/غیرفعال به همراه دکمه فعال‌سازی مجدد واژه.
+   * **انتخابگر سیستمی فایل (File Picker) و انتخاب سطح سختی و دسته‌بندی در ورود گروهی (`ExposedDifficultyDropdown` & `ExposedCategoryDropdown`):** بارگذاری مستقیم فایل‌های اکسل (`.xlsx`)، متنی (`.csv`, `.tsv`, `.txt`) و `.json` با Android SAF در کنار ورود متنی دستی (با حذف دکمه‌های غیرضروری چسباندن و نمونه از تم و کد)، همراه با منوی کشویی انتخاب **سطح سختی کلمات (`آسان`، `متوسط`، `سخت`، `خیلی سخت`)** و **دسته‌بندی موضوعی** قبل و بعد از استخراج متن و پیش‌نمایش زنده نشان سختی روی هر کارت.
+   * **پارسر هوشمند و موتور پالایش و ادغام دوزبانه (`VocabularyAuditService` & `TextUtilities`)**:
+     * تشخیص کلمات تکراری اسپانیایی با نادیده‌گرفتن حروف تعریف معین (`el, la, los, las`) و علائم نگارشی در کلید ادغام، همراه با حفظ فرم دارای حرف تعریف (مانند `El trampolín`) برای آموزش جنسیت اسم.
+     * **ادغام خودکار واژگان مذکر و مؤنث با خط کج (`/`) و ادغام واژگان مفرد و جمع اسپانیایی با انتقال فرم جمع به یادداشت (`isSpanishMasculineFemininePair`, `formatMasculineFeminineSlashHeadword`, `isSpanishPhrasePluralOf` & `formatPluralFormNote`):** شناسایی قواعد جمع اسپانیایی (`-s`، `-es` و `-z -> -ces` حتی برای عناوین اسلش‌دار مانند `Claro / clara` $\leftarrow$ `claros`) و شناسایی جفت‌های مذکر و مؤنث اسپانیایی (`-o / -a`، `-or / -ora`، `-ón / -ona` با لیست محافظتی کلمات هم‌ریشه کاذب `SPANISH_FALSE_GENDER_PAIRS` مانند `libro`/`libra` یا `plazo`/`plaza`) در سیستم پالایش و ادغام کتابخانه (`VocabularyAuditService`)، پارسر ورود گروهی (`VocabularyParser`)، ایمپورت مخزن (`VocabularyRepository`) و بانک پایه (`vocabulary_seed.json`)؛ نمایش هر دو فرم مذکر و مؤنث در عنوان با اسلش (مانند `Rojo / roja` و `El director / la directora`)، حفظ فرم مفرد به عنوان عنوان اصلی کارت، انتقال فرم جمع و ترجمه آن به بخش **یادداشت (`فرم جمع: ...`)** و حفظ کامل سطوح دشواری و مراحل مرور کارت.
+     * تشخیص فرم‌های دوگانه اسلش‌دار (`Claro / clara`، `el sobrino / la sobrina`) در برابر فرم تکی، تمایز هوشمند نقطه (`.`) و سه‌نقطه (`...`) از تضاد لحن (`!` / `?`)، و کشف تکراری‌های پنهان با ترجمه فارسی یکسان و املای نزدیک اسپانیایی (لوانشتاین $\le 2$).
+     * پالایش نگارشی خودکار علائم وارونه اسپانیایی (`¡...!` و `¿...?`)، ایزوله‌سازی جهت چپ‌به‌راست (`LTR`) متون اسپانیایی در رابط راست‌به‌چپ، و استانداردسازی نگارشی ترجمه‌های فارسی (ترمیم خودکار نیم‌فاصله‌های حذف‌شده در کپی‌پیست مانند `...ه‌ای`، `...‌ها`، `...‌شده` و کلمات مرکب، هماهنگی علامت سؤال/تعجب با اسپانیایی، حفظ ترجمه‌های فارسی دارای پرانتز لاتین طولانی مانند `ITV` و `(Retrovisor - Señal - Maniobra)` بدون شکستن کاذب از خط تیره داخل پرانتز، و حذف نقطه پایانی ترجمه‌های کوتاه).
+     * **صف بازبینی دستی هوشمند و گزینشی در ورود گروهی (`ImportReviewScreen`):** نمایش **صرفاً مدخل‌های دارای ابهام یا نیازمند اصلاح** (`confidence < 0.90`، دارای پیشنهاد اصلاح `possibleCorrection` یا فاقد ترجمه) در صفحه بازبینی دستی بدون شلوغ‌کردن لیست با واژگان سالم (دارای اطمینان ۹۰٪ تا ۱۰۰٪)، و ادغام یکپارچه موارد اصلاح‌شده یا حذف موارد ردشده با حفظ کامل سایر واژگان سالم.
+   * **جلوگیری از احیای ناخواسته واژگان حذف‌شده**: بررسی دقیق وضعیت فعال در فرآیند ایمپورت (`findActiveContentByCanonicalKey`) و امکان پاک‌سازی کامل واژگان غیرفعال.
+
+5. **پایش جامع پیشرفت، تحلیل آماری و دستاوردهای زنجیره‌ای کالیبره‌شده (Comprehensive Analytics & Progress)**
+   * **کارت‌های خلاصه سه‌گانه برجسته**: درصد دقت کل مرورها، شمارش کلمات یادگرفته و کل کلمات تمرین‌شده.
+   * **شاخص پایداری و ماندگاری حافظه (Retention Gauge)**: نمودار دایره‌ای ۳۶۰ درجه بر اساس منحنی فراموشی و مراحل لایتنر به همراه تفکیک وضعیت کلمات.
+   * **حفظ ماندگار (Retention)**: نمایش نسبت پاسخ‌های درست از کل پاسخ‌ها به همراه درصد تسلط و نوار پیشرفت.
+   * **نمودار فعالیت مرور با ستون‌های کپسولی دو‌بخشی**: فیلتر بازه زمانی (هفتگی، ماهانه و فصلی)، ستون‌های کپسولی دو‌بخشی نشان‌دهنده کل مرورها و سهم پاسخ‌های صحیح داخل هر ستون، و نمایش جزئیات با لمس هر ستون.
+   * **نمایش ترکیبی سررسید از کل مخزن**: نمایش نسبت کارت‌های آماده مرور به کل کارت‌های موجود در هر مرحله (مثلاً ۴۵/۱۲۰).
+   * **نوارهای پیشرفت مراحل لایتنر**: نمایش درصد و تعداد واژه‌ها در مراحل روزانه، هفتگی، ماهانه و یادگرفته.
+   * **نوارهای پیشرفت پروفایل سختی**: تفکیک ۴ سطح آسان، متوسط، سخت و خیلی سخت با نوارهای پیشرفت اختصاصی.
+   * **جدول دقت مرور در بازه‌های زمانی**: تفکیک امروز، این هفته، این ماه و مجموع کل به همراه نسبت درستی و درصد.
+   * **پیگیری دستاوردهای زنجیره‌ای کالیبره‌شده متناسب با بانک واژه**: نمایش ۲۰ نشان در ۵ دسته چهارسطحی (دایره کلمات و کلمات یادگرفته تا ۱۰,۰۰۰ واژه در پله‌های ۲۵۰، ۱,۵۰۰، ۵,۰۰۰ و ۱۰,۰۰۰، مداومت تا ۳۶۵ روز، کلمات سخت تا ۵۰۰ واژه و مهارت آزمون تا ۱۰۰ آزمون بی‌نقص) همراه با بازسنجی خودکار.
+   * **دکمه به‌روزرسانی آمار**: دکمه‌های اختصاصی در هدر و پایین صفحه برای تازه‌سازی زنده و بلادرنگ داده‌ها.
+
+6. **پشتیبان‌گیری تفکیک‌پذیر، خروجی‌های اکسل، ایمن‌سازی اتمیک و بکاپ اضطراری (Atomic Backup & Restore)**
+   * **سوپروایزر بازیابی ایمن و نگاشت شناسه‌ها (`RestoreContext`)**:
+     * نگاشت پایدار شناسه‌های فایل بکاپ به پایگاه داده محلی بر مبنای تطابق کانونیکال واژه مبدأ (اسپانیایی).
+     * گارد قطعی محافظت از پیشرفت: تفکیک داده‌های واژگان از پیشرفت و منع پاکسازی جداول لایتنر در هنگام بازیابی کلمات.
+     * رد ایمن رکوردهای پیشرفت بی‌سرپرست (Orphan Records).
+   * **سیستم خودکار تهیه فایل پشتیبان اضطراری (`Safety Backup`)**:
+     * ایجاد خودکار نسخه پشتیبان جامع قبل از آغاز هرگونه فرآیند بازیابی در پوشه `safety_backups/` با چرخش خودکار حداکثر ۳ نسخه اخیر.
+   * **اتومیک بودن کامل ثبت پاسخ‌ها و سشن‌های مرور (`withTransaction`)**:
+     * ثبت ۵ مرحله‌ای پاسخ کارت درون یک تراکنش واحد دیتابیس با گارد ضد تکرار (`Idempotency Guard`).
+   * **چک‌باکس‌ها و گزینه‌های تفکیک‌پذیر با حفظ وضعیت در ViewModel**:
+     * سوئیچ فول بکاپ کامل (Full Backup) جهت انتخاب یک‌جای همه بخش‌ها.
+     * گزینه‌های مستقل برای: پایگاه واژگان، دسته‌بندی‌ها، درجه سختی، آمار رگبار، آمار مرور لایتنر، پروسه پیشرفت و جلسات، و تنظیمات و دستاوردها.
+   * **انواع خروجی‌های استاندارد اکسل (.csv - UTF-8 BOM)**:
+     * خروجی اکسل واژگان و دسته‌بندی‌ها (کلمات، ترجمه‌ها، دسته‌ها، سختی، مرحله لایتنر).
+     * خروجی اکسل گزارش پیشرفت و رگبار (رگبار متوالی، حجم مرور روزانه ۳۶۵ روز اخیر، دقت روزانه).
+     * خروجی اکسل جامع و یکپارچه (Master Export).
+   * **فایل پشتیبان استاندارد JSON**: اعتبارسنجی دقیق نسخه اسکیما (`schemaVersion <= 3` شامل `focusConcepts`، `personalRelations` و فراداده دستوری) با پشتیبانی از دو حالت ادغام (Merge) و جایگزینی کامل (Replace).
+
+7. **طراحی بصری متمایز و معماری استاندارد و مستقل تم (`YadinThemeSpec`, `YadinThemeRegistry` & `YadinIconSet`)**
+   * **معماری ماژولار، مبتنی بر قرارداد و کاملاً مستقل تم (`ui/theme`)**:
+     * `ThemeTokens.kt`: تعریف قرارداد استاندارد و مستقل هر تم (`interface YadinThemeSpec`)، رجیستری مرکزی و پویا برای ثبت و بازیابی تم‌ها (`object YadinThemeRegistry`)، توکن‌های رنگی شامل مدال‌های رتبه‌ای (`YadinColors`)، ابعاد (`YadinDimensions`)، اشکال هندسی (`YadinShapes`)، سایز آیکون‌ها (`YadinIconSizes`) و اکسسور سراسری `YadinTheme`.
+     * `YadinIcons.kt`: تعریف قرارداد قابل ارث‌بری و بازنویسی مجموعه آیکون‌ها (`open class YadinIconSet`) همراه با پیاده‌سازی پیش‌فرض (`DefaultYadinIconSet`) و پل پویا (`object YadinIcons`) که به صورت زنده به مجموعه آیکون تم فعال متصل می‌شود.
+     * `GeminiTheme.kt`: پیاده‌سازی مستقل و کامل تم Gemini بر پایه قرارداد `YadinThemeSpec` و مجموعه آیکون `GeminiIconSet`.
+     * `YadinTheme.kt`: بازیابی پویا و بلادرنگ مشخصات کامل تم از `YadinThemeRegistry.getTheme(themeId)` بر اساس `themeId` و تزریق تمامی توکن‌ها، رنگ‌ها، ابعاد، اشکال، آیکون‌ها و تایپوگرافی اختصاصی تم به درخت رابط کاربری و Material 3.
+     * `Color.kt`: تعریف توکن‌های پایه پالت رنگی (`YadinPalette`).
+     * `Type.kt`: فونت رسمی و چشم‌نواز **وزیرمتن (Vazirmatn)** یکپارچه‌شده با سیستم تایپوگرافی Material 3.
+   * **پوسته رسمی Gemini با هویت بصری مدرن و آینده‌نگر:**
+     * **Gemini Future AI:** پوسته کیهانی سرمه‌ای-فیروزه‌ای با کارت‌های تمیز شیشه‌ای و تمرکز بر هوش مصنوعی آینده‌نگرانه.
+   * پشتیبانی یکپارچه از حالت تاریک و روشن (Dark / Light Mode)، انتخاب پویا از رجیستری تم در تنظیمات، و پشتیبانی استاندارد از چینش راست‌به‌چپ (RTL).
+   * آیکون رسمی سفارشی برنامه برگرفته از طراحی اختصاصی برند `YADIN`.
+
+8. **نظام جامع دستاوردهای مرحله‌ای و زنجیره‌ای (Tiered Achievement Engine)**
+   * **۲۰ نشان زنجیره‌ای در ۵ شاخه مهارتی**:
+     * **دایره واژگان (VOCABULARY)**: ۲۵۰، ۱,۵۰۰، ۵,۰۰۰، ۱۰,۰۰۰ کلمه تمرین‌شده.
+     * **رگبار و استمرار (STREAK)**: ۷، ۳۰، ۱۰۰، ۳۶۵ روز مداومت.
+     * **تثبیت لایتنر (RETENTION)**: ۲۵۰، ۱,۵۰۰، ۵,۰۰۰، ۱۰,۰۰۰ کلمه در حافظه بلندمدت.
+     * **واژگان سخت (HARD_WORDS)**: ۱۰، ۵۰، ۱۵۰، ۵۰۰ کلمه سخت تسلط‌یافته.
+     * **استاد آزمون (QUIZ)**: ۵، ۲۰، ۵۰، ۱۰۰ آزمون بی‌نقص با نمره ۱۰۰٪.
+   * **مدال‌های ۴ سطحی**: سطح ۱ (برنز)، سطح ۲ (نقره)، سطح ۳ (طلا) و سطح ۴ (پلاتین).
+   * **کارت‌های مرحله‌ای جایگزین‌شونده**: حذف شلوغی با ارتقای فوری کارت به چالش بعدی و نمایش درصد و عدد پیشرفت تا آستانه هدف.
+
+---
+
+## 🛠 معماری و پشته فناوری (Tech Stack)
+
+* **زبان برنامه‌نویسی:** Kotlin 100% (اندروید) + PHP 8.3 & ES Modules (سرور و وب‌اپلیکیشن)
+* **رابط کاربری:** Jetpack Compose + Material Design 3 (M3)
+* **معماری نرم‌افزار:** Clean Architecture + ماژولارسازی SRP در لایه ویومدل:
+  * `ReviewViewModel`: مدیریت نشست‌های آزمون و فلش‌کارت، ناوبری سوالات و ثبت اتمیک پاسخ‌ها
+  * `LibraryViewModel`: مدیریت کتابخانه، فیلترها، عملیات CRUD واژگان و ورود گروهی
+  * `StatisticsViewModel`: پایش آمار، درصد پیشرفت یادگیری، نمودارها و دستاوردها متناسب با جهت زبان
+  * `SettingsViewModel`: تنظیمات کاربری، انتخاب تم و موتور تفکیک‌پذیر پشتیبان‌گیری و بازیابی
+  * `MainViewModel`: هماهنگ‌کننده ریشه (Root Coordinator / Facade)
+* **پایگاه داده محلی:** Android Room Database (SQLite) با TypeConverters و تراکنش‌های اتمیک (`withTransaction`)
+* **همزمانی و پردازش غیرهمزمان:** Kotlin Coroutines و StateFlow / Flow
+* **سریال‌سازی:** Kotlinx Serialization
+* **تست‌های واحد:** مجموعه جامع آزمون‌های خودکار JUnit برای انتقال مراحل لایتنر، محاسبه دشواری، رگبار متوالی، پارسر، گزینه‌های انحرافی کوییز، قفل هم‌روز، دستاوردها، معماری ویومدل‌ها و بازیابی اتمیک (`BackupRepositoryTest`)
+
+
+
+</details>
+
+<details>
+<summary>مهاجرت Room، حساب کاربری، صف همگام‌سازی و دریافت به‌روزرسانی</summary>
+
+1. **100% Offline-First Core:** All study/review sessions (Leitner, SM-2, FSRS), Flashcards, Quiz, Library, Progress Statistics, Achievements, TTS, and local Backup/Restore operate directly on the on-device Room SQLite database without requiring internet connectivity.
+2. **Non-Destructive Upgrade (`Room v11 → v12 → v13`):** `MIGRATION_11_12` adds `sync_outbox` and `sync_metadata`, and `MIGRATION_12_13` adds `concept_relations`, `focus_concepts`, and `updatedAt` difficulty tracking without dropping or altering any existing user vocabulary, learning progress, review history, or settings. Combined with preserved `applicationId` (`com.manidigit.yadin`) and canonical APK signing, existing users upgrade directly in-place without uninstalling or losing data.
+3. **Encrypted Cloud Auth & Resilient Networking (`CloudAuthStore` & `CloudApiClient`):**
+   - Connects strictly over HTTPS to `https://yadin.manico.es/yadin/api/v1` with `Connection: close` and automatic 3-attempt retry/backoff on transient socket drops (`SocketException`, `EOFException`, `SocketTimeoutException`, `SSLException`).
+   - Encrypts access & refresh tokens with an **Android Keystore AES-256-GCM** hardware-backed key before persisting to private `SharedPreferences`.
+   - Generates a persistent `deviceUuid` per installation and guards `POST /auth/refresh` behind a single-flight `Mutex` to prevent concurrent refresh-token reuse revocation.
+4. **Two-Way Personal & Learning Sync (`SyncOutboxRecorder` & `CloudSyncManager`):**
+   - Local mutations to settings, learning states (`NORMAL`/`REVERSE`, Leitner/SM-2/FSRS), difficulty states, review sessions/items, append-only `review_history` (`reviewAttemptId`), achievements, Focus Pool items, and personal vocabulary/relations are recorded into `sync_outbox`.
+   - Before syncing and on app startup, `CloudSyncManager.cleanUpOutboxQueue()` automatically restores any pending `review_session`, `review_session_item`, and `review_history` rows from `sync_outbox` (and backfills any missing review history from practiced `learning_states` / local backups), runs `SyncDao.pruneUntouchedSeedRows()`, and collapses duplicate outbox entries via `SyncDao.deduplicateOutbox()`.
+   - On sign-in or upgrade (`cloud_snapshot_v2_seeded_<userId>`), and whenever the user manually taps **«همگام‌سازی الان»** (`forceFullProgressEnqueue = true`), `CloudSyncManager` enqueues all genuinely practiced/modified offline progress (`SyncPayloadBuilder.isPracticedLearningState` / `isPracticedDifficultyState`), `review_history`, `review_sessions`, `achievements`, and `settings` into `sync_outbox` (strictly excluding untouched bundled seed words).
+   - Multi-page push and pull loops use `50ms` inter-batch pacing and graceful partial-progress recovery to reduce interruptions on shared hosting.
+   - `ReviewSessionDao.upsertSessionSafe()` performs non-destructive `INSERT OR IGNORE` + `UPDATE` on `review_sessions` so `ON DELETE CASCADE` on `review_history` and `review_session_items` is never triggered during sync pulls or backup restores.
+   - Sync runs automatically in the background (silently ignoring offline errors) on app launch, session completion, and word save/delete, plus on demand from **Settings → حساب کاربری و همگام‌سازی ابری**.
+   - Device-local keys (`seedImported`, `seedVersion`, `seedRevision`) are excluded from cloud sync.
+5. **Live-Server Bundled Seed Generation & Incremental Vocabulary Updates (`RemoteSeedUpdateRepository` & `SeedImporter`):**
+   - Static vocabulary database files (`vocabulary_seed.json`, `vocabulary_seed.json.gz`, `seed_manifest.json`, `seed_meta.json`) are intentionally **not tracked on GitHub** (`.gitignore`). During CI builds (`.github/workflows/android.yml`) or local Gradle builds, `scripts/sync_live_seed.py` automatically downloads the active published database from `https://yadin.manico.es/yadin/api/v1` and populates `BuildConfig.BUNDLED_SEED_*` + `assets/seed/seed_meta.json` dynamically when the seed is refreshed.
+   - After installation, `RemoteSeedUpdateRepository` checks `GET /api/v1/vocabulary/manifest` and applies only changed concepts/relations/tombstones via `GET /api/v1/vocabulary/categories`, `GET /api/v1/vocabulary/relations`, and `GET /api/v1/vocabulary/changes?sinceRevision=...` (works without signing in, creates an automatic safety backup first, preserves all learning progress, and monotonically upgrades unpracticed difficulties via `CloudSyncManager.resolveCalibratedDifficultyUpdate`).
+6. **Self-Hosted Zero-Touch OTA Updates (`RemoteAppUpdateRepository` & `AppVersionService`):**
+   - Checks `GET /api/v1/app/version` once per app launch and on manual check from **About Yadin**.
+   - Server `AppVersionService` automatically parses `versionCode`, `versionName`, `sizeBytes`, and `sha256` straight from the uploaded `Yadin.apk` binary `AndroidManifest.xml`, so uploading a freshly built APK from CI immediately surfaces the update without manual version number edits.
+
+</details>

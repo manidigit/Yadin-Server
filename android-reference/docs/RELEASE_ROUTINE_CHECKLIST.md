@@ -11,36 +11,29 @@
 
 ## 📋 گام‌های روال انتشاراتی (Step-by-Step Release Workflow)
 
-### ۱. ارزیابی، لئنت و تأیید کامپایل (`compile_applet`)
-- [x] اجرای ابزار `compile_applet` و اطمینان کامل از عدم وجود خطای کامپایل، تایپ یا Syntax در تمامی فایل‌های Kotlin و اسکریپت‌های Gradle.
-- [x] تست و صحت‌سنجی چیدمان‌های Jetpack Compose (عدم وجود تداخل `weight` و اسکرول‌های درون‌هم‌افتاده).
+### ۱. آزمون و آماده‌سازی داده
 
-### ۲. به‌روزرسانی شماره نسخه برنامه (App Versioning)
-- [x] حفظ هم‌ترازی مقادیر پایه در `build.gradle.kts` (`127` / `2.5.5`) و `downloads/version.json` / `AppVersionService.php`:
-  - `versionCode`: در بیلدهای گیت‌هاب اکشنز (`.github/workflows/android.yml`) به‌صورت خودکار با فرمول `127 + github.run_number` افزایش می‌یابد تا هر APK جدید کد نسخه یکتا و بالاتر داشته باشد.
-  - `versionName`: در بیلدهای CI به‌صورت `2.5.5.<run_number>` تنظیم می‌شود؛ سرور (`AppVersionService.php`) نیز با آپلود `Yadin.apk` به‌طور خودکار `versionCode`، `versionName`، حجم و `sha256` را مستقیم از APK استخراج می‌کند.
+از ریشهٔ مخزن با Python 3، JDK 17 و Android SDK 34 اجرا کنید. دریافت بانک منتشرشده به اتصال اینترنت نیاز دارد.
 
-### ۳. همگام‌سازی بسته آنلاین بانک واژگان (در صورت تغییر `vocabulary_seed.json`)
-- [x] اجرای `gradle packageRemoteSeed` با افزایش `seedRevision` جهت به‌روزرسانی هم‌زمان `seed/vocabulary_seed.json.gz` و `seed/seed_manifest.json` و تأیید با تست واحد `RemoteSeedUpdateTest`.
+```bash
+python3 scripts/sync_live_seed.py
+cd android-reference
+./gradlew testDebugUnitTest --no-daemon
+./gradlew assembleDebug
+```
 
-### ۴. همگام‌سازی مستندات اصلی (`README.md` و `docs/Yadin-Specification1-1.md`)
-- [x] به روزرسانی شماره نسخه اجرایی منطبق در صدر فایل `README.md` و `docs/Yadin-Specification1-1.md`.
-- [x] اضافه کردن قابلیت‌های جدید، اصلاحات معماری، و رفع باگ‌ها در بخش‌های مرتبط.
-- [x] اطمینان از به روز بودن راهنمای ساخت، ساختار پروژه، و ویژگی‌های برنامه.
+- [اسکریپت دریافت داده](../../scripts/sync_live_seed.py) بستهٔ اولیه را از سرور می‌سازد. اگر بستهٔ محلی موجود است، برای دریافت مجدد از `./gradlew assembleDebug -PrefreshLiveSeed=true` استفاده کنید. فایل‌های تولیدشده را در Git ثبت نکنید.
+- برای آزمون محلی ماژول از ریشه، در صورت نصب Gradle، دستور `gradle -p android-reference :app:testDebugUnitTest --no-daemon` را اجرا کنید.
+- چیدمان Compose، اسکرول، نصب روی نسخهٔ قبلی و حفظ پیشرفت را بررسی کنید.
 
-### ۵. ثبت تاریخچه تغییرات در [تاریخچهٔ مشترک در ریشهٔ مخزن](../../CHANGELOG.md)
-- [x] ایجاد بخش جدید برای نسخه منتشرشده با درج تاریخ شمسی/میلادی.
-- [x] ثبت تفکیکی تغییرات در بخش‌های: **ویژگی‌های جدید (Features)**، **اصلاحات و باگ‌زدایی (Fixes)**، و **به‌روزرسانی مستندات (Documentation)**.
+### ۲. نسخه و امضا
 
-### ۶. بررسی متادیتای پروژه (`metadata.json`)
-- [x] همگام بودن نام و توضیحات پروژه در `metadata.json` با منابع متنی برنامه (`res/values/strings.xml`).
+- [نام نسخه](../version-name.txt) با قالب دو عدد جداشده با نقطه در [Gradle](../app/build.gradle.kts) خوانده می‌شود. [گردش کار اندروید](../../.github/workflows/android.yml) مقدار `180 + GITHUB_RUN_NUMBER` را به `yadinVersionCode` می‌دهد. شمارهٔ بازبینی بانک مستقل است.
+- شناسهٔ نصب `com.manidigit.yadin` و حداقل سطح API برابر ۲۶ است. برای نصب روی نسخهٔ قبلی، شناسه و گواهی امضا را با نسخهٔ منتشرشده تطبیق دهید.
+- گردش کار کلید را از راز `ANDROID_DEBUG_KEYSTORE_BASE64` بازیابی و با `keytool` بررسی می‌کند. در صورت نبود یا نامعتبر بودن کلید، انتشار را متوقف کنید. کلید یا متن Base64 آن را وارد مخزن نکنید.
+- خروجی ساخت از ریشه در `android-reference/app/build/outputs/apk/debug/app-debug.apk` است. پس از انتشار فایل `Yadin.apk`، نام نسخه، کد ساخت، حجم و SHA-256 را با پاسخ `GET /api/v1/app/version` مقایسه کنید.
 
----
+### ۳. مستندات
 
-## 🔄 خلاصه دستورالعمل اجرایی سریع برای توسعه‌دهنده / هوش مصنوعی:
-1. **اعمال تغییرات کد:** اصلاح کدهای `.kt` و واکشی استثناها در UI/ViewModel.
-2. **همگام‌سازی بسته آنلاین واژگان (در صورت تغییر دیتابیس):** اجرای `gradle packageRemoteSeed` برای تولید `seed/vocabulary_seed.json.gz` و `seed/seed_manifest.json`.
-3. **ارزیابی ساخت و تست:** اجرای `compile_applet` و `gradle :app:testDebugUnitTest` تا دریافت تایید ساخت موفق بدون خطا.
-4. **ارتقای نسخه:** افزایش `versionCode` و `versionName` در `build.gradle.kts`.
-5. **به‌روزرسانی همزمان اسناد:** آپدیت کامل `README.md` و `docs/Yadin-Specification1-1.md` و [تاریخچهٔ مشترک در ریشهٔ مخزن](../../CHANGELOG.md) و `docs/RELEASE_ROUTINE_CHECKLIST.md`.
-
+- [معرفی مشترک پروژه](../../README.md) و [مشخصات اندروید](Yadin-Specification1-1.md) را برای قابلیت‌های تغییرکرده بررسی کنید. نام و توضیحات برنامه را در منابع متنی و فراداده تطبیق دهید.
+- تغییرات، اصلاحات و مستندات را با تاریخ در [تاریخچهٔ مشترک](../../CHANGELOG.md) ثبت کنید. برای توضیحات فارسی و انگلیسی APK از قالب [راهنمای API](../../docs/API_AND_DEPLOYMENT.md) با کد و نام واقعی نسخه استفاده کنید.
