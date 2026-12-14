@@ -2940,12 +2940,13 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
         ->execute([Uuid::v4(), $memberId, $activeSessId, $activeSessPub, $cId, $cPub]);
 
     // Vocabulary changes: old change with payload + recent change with payload
-    $db->prepare("INSERT INTO vocabulary_revisions (revision_number, concept_count) VALUES (10, 1)")->execute();
-    $revId = (int) $db->query('SELECT MAX(id) FROM vocabulary_revisions')->fetchColumn();
+    $db->prepare("INSERT INTO vocabulary_revisions (revision_number, concept_count) VALUES (10, 1), (11, 1)")->execute();
+    $rev10Id = (int) $db->query('SELECT id FROM vocabulary_revisions WHERE revision_number = 10')->fetchColumn();
+    $rev11Id = (int) $db->query('SELECT id FROM vocabulary_revisions WHERE revision_number = 11')->fetchColumn();
     $db->prepare("INSERT INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json, created_at)
                   VALUES (?, ?, ?, 'upsert', '{\"full_concept\":1}', datetime('now', '-45 days')),
                          (?, ?, ?, 'upsert', '{\"full_concept\":2}', datetime('now', '-2 days'))")
-        ->execute([$revId, $cId, $cPub, $revId, $cId, $cPub]);
+        ->execute([$rev10Id, $cId, $cPub, $rev11Id, $cId, $cPub]);
 
     // 4. Execute optimization as admin
     $opt = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders);
@@ -2969,7 +2970,7 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     assertEquals(1, $recentOpCount, 'Recent sync_operation preserved');
 
     // latest seq for E1 preserved and review_history preserved
-    $remainingChanges = $db->query("SELECT entity_type, version FROM sync_change_log ORDER BY id ASC")->fetchAll();
+    $remainingChanges = $db->query("SELECT entity_type, version FROM sync_change_log ORDER BY seq ASC")->fetchAll();
     assertEquals(2, count($remainingChanges), 'Exactly latest version of E1 and review_history remain');
     assertEquals('learning_state', $remainingChanges[0]['entity_type']);
     assertEquals(3, (int) $remainingChanges[0]['version'], 'Latest version 3 of E1 preserved');

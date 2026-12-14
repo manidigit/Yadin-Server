@@ -179,12 +179,15 @@ jobs:
         run: |
           set -uo pipefail
 
+          sleep 5
+
           probe() {
             local url="$1"
             local code
             echo >&2
             echo "========== $url ==========" >&2
-            code="$(curl -sS -L --max-time 20 -D /tmp/yadin-headers.txt -o /tmp/yadin-body.txt -w '%{http_code}' "$url" || true)"
+            rm -f /tmp/yadin-headers.txt /tmp/yadin-body.txt
+            code="$(curl -sS -L --retry 3 --retry-delay 2 --retry-connrefused --max-time 30 -D /tmp/yadin-headers.txt -o /tmp/yadin-body.txt -w '%{http_code}' "$url" || true)"
             echo "HTTP_STATUS=${code:-000}" >&2
             echo "--- Response headers ---" >&2
             sed -n '1,20p' /tmp/yadin-headers.txt >&2 2>/dev/null || true
@@ -194,9 +197,13 @@ jobs:
             printf '%s\n' "${code:-000}"
           }
           root_status="$(probe "https://yadin.manico.es/yadin/" | tail -n 1)"
+          sleep 1
           probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
+          sleep 1
           health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
+          sleep 1
           ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
+          sleep 1
           setup_status="$(probe "https://yadin.manico.es/yadin/api/v1/admin/setup/status" | tail -n 1)"
 
           if [ "$root_status" != "200" ]; then
