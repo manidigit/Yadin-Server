@@ -2851,6 +2851,7 @@ Manual username/password public self-registration remains disabled (administrato
 | `POST` | `/api/v1/admin/vocabulary/drafts/publish` | Admin | Atomically publishes all pending drafts (up to 2,000 items) as **one single** `vocabulary_revisions` entry (one above both the server revision and bundled Android baseline), clears the published drafts, and emits delta entries in `vocabulary_changes`. |
 | `POST` | `/api/v1/admin/vocabulary/import-seed` | Admin | Imports the SHA-256 verified canonical seed from trusted server storage (`<STORAGE_PATH>/seed/` or `storage/seed/` or `android-reference/seed/`). Idempotent and safe against private user data. |
 | `PUT` | `/api/v1/admin/app/version` | Admin | Publishes/updates the self-hosted Android APK release manifest (`versionCode`, `versionName`, `minSupportedVersionCode`, `mandatory`, `apkUrl`, optional `sha256`/`sizeBytes` auto-computed from `Yadin.apk`, `releaseNotesFa`/`En`) persisted to `<STORAGE_PATH>/app/version.json`. |
+| `GET` | `/api/v1/admin/diagnostics/storage` | Admin | Strictly read-only MariaDB/SQLite storage diagnostics (`tableCount`, per-table Data/Index/`DATA_FREE`, `sync_operations` & `sync_change_log` entity breakdowns, untouched `learningStates`/`difficultyStates`, `options_json`/`payload_json` byte totals, expired tokens). Excludes all PII and raw content. |
 
 ### 2.4 Global Vocabulary (Read-Only)
 The first subsequent publish also carries forward missing journal entries from online releases at or below revision 126. It uses current public concept state, carries forward archives as tombstones, and skips IDs already covered by a later delta. Recovery and the new batch commit together. Android installations at revision 126 receive the result through their existing incremental updater.
@@ -4849,7 +4850,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## رشد داده‌های سرور و کلاینت
 
-**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و اندروید (~۶۰ مگابایت) تأیید شدند؛ هنوز هیچ تغییر زمان اجرا یا پاک‌سازی روی کد یا پایگاه‌داده اعمال نشده است.
+**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و فضای برنامهٔ اندروید (مشاهدهٔ واقعی در نسخهٔ ۲٫۹ روی گوشی: **App `26.28 MB` + Data `264 MB` + Cache `614 KB` = Total `291 MB`**) بررسی و ثبت شدند. برای دریافت بدون‌پرداختن به phpMyAdmin آمار دقیق زندهٔ MariaDB، ابزار گزارش‌گیری فقط‌خواندنی سرور و وب در مسیر `GET /api/v1/admin/diagnostics/storage` و بخش «نگهداری و گزارش حجم پایگاه داده» در پنل مدیریت وب اضافه شد؛ هنوز هیچ تغییر اسکیما، پاک‌سازی داده یا فشرده‌سازی اعمال نشده است.
 
 ## گزارش مبنا (سرور — ۱۲ دسامبر ۲۰۲۶)
 
@@ -5033,8 +5034,8 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 #### معیار تصمیم و ترتیب آزمون
 
-1. در یک نسخه و مجموعهٔ ثابت، اندازهٔ داده، ایندکس و فضای آزاد سرور را جدا ثبت کنید. طول واقعی JSON را برای عملیات موفق، ردشده، تغییرات هر نوع موجودیت و گزینه‌های غیرتهی جدا بسنجید. سهم دو جدول همگام‌سازی در مبنای قدیمی ۹۵٫۳ MiB است. کل تاریخچه ۱۰٫۸ MiB بوده و فقط بخشی از آن گزینه‌هاست.
-2. در اندروید نصب تازه و ارتقا را جدا بسنجید. اندازهٔ db، WAL، SHM و پوشهٔ بکاپ، page_count، page_size، freelist_count و در صورت دسترسی dbstat را ثبت کنید. ایندکس‌های تکی conceptId در دو جدول وضعیت، languageCode در contents و sourceConceptId در روابط تنها نامزد بررسی‌اند. برنامهٔ اجرای کوئری و زمان واقعی قبل و بعد لازم است.
+1. در یک نسخه و مجموعهٔ ثابت، اندازهٔ داده، ایندکس و فضای آزاد سرور را جدا ثبت کنید. طول واقعی JSON را برای عملیات موفق، ردشده، تغییرات هر نوع موجودیت و گزینه‌های غیرتهی جدا بسنجید. سهم دو جدول همگام‌سازی در مبنای قدیمی ۹۵٫۳ MiB است. کل تاریخچه ۱۰٫۸ MiB بوده و فقط بخشی از آن گزینه‌هاست. ابزار فقط‌خواندنی `GET /api/v1/admin/diagnostics/storage` (در تب «محتوا و انتشار» ← «نگهداری و گزارش حجم پایگاه داده» پنل مدیریت وب، پیاده‌سازی‌شده در [`StorageDiagnosticsService`](../src/Services/StorageDiagnosticsService.php)) این اندازه‌گیری را بدون دسترسی به دادهٔ شخصی و بدون تغییر دیتابیس در یک کلیک و با دکمهٔ کپی JSON در دسترس قرار می‌دهد.
+2. در اندروید نصب تازه و ارتقا را جدا بسنجید. اسکرین‌شات تنظیمات گوشی برای نسخهٔ ۲٫۹ مقدار **App `26.28 MB`، Data `264 MB`، Cache `614 KB` و جمع `291 MB`** را نشان می‌دهد که در بخش `Data` ترکیبی از فایل‌های SQLite (`yadin_database.db`، `-wal`، `-shm`، صفحات آزاد) و فایل‌های JSON پشتیبان اضطراری (`files/safety_backups/` تا ۳ نسخهٔ کامل و `files/backups/`) قرار دارد؛ اندازهٔ db، WAL، SHM و پوشهٔ بکاپ، page_count، page_size، freelist_count و در صورت دسترسی dbstat باید جداگانه ثبت شود. ایندکس‌های تکی conceptId در دو جدول وضعیت، languageCode در contents و sourceConceptId در روابط تنها نامزد بررسی‌اند. برنامهٔ اجرای کوئری و زمان واقعی قبل و بعد لازم است.
 3. به ترتیب یک تغییر در هر آزمایش انجام دهید. ابتدا کاهش ثبت غیرضروری، سپس وضعیت‌های پیش‌فرض، ارجاعات و ایندکس‌ها و در آخر سیاست نگهداری. با تعداد یکسان فلش‌کارت و آزمون در هر دو جهت، رشد پس از ۱۰۰۰ پاسخ، حجم انتقال، سرعت جست‌وجو، شروع مرور و بازیابی را مقایسه کنید. اثر بازپس‌گیری فضای آزاد را جدا گزارش کنید.
 4. شرط پذیرش، تطابق صف و شمارندهٔ هر ۲۰ مرحله، سررسید و دشواری، استمرار، دستاورد، سهمیه، آمار، پاسخ‌های معتبر معکوس، پشتیبان و همگام‌سازی دو دستگاه پس از قطع و وصل است. هیچ عملیات حذف، تغییر ساختار یا فشرده‌سازی در این ممیزی اجرا نشده است.
 

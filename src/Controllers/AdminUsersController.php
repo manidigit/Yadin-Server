@@ -9,6 +9,7 @@ use Yadin\Http\Response;
 use Yadin\Security\RateLimiter;
 use Yadin\Services\AdminSetupService;
 use Yadin\Services\AuthService;
+use Yadin\Services\StorageDiagnosticsService;
 use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\SubscriptionEvaluator;
 use Yadin\Services\UserService;
@@ -22,7 +23,8 @@ final class AdminUsersController
         private readonly RateLimiter $rateLimiter,
         private readonly ?AdminSetupService $setupService = null,
         private readonly ?SubscriptionAdminService $subscriptionAdminService = null,
-        private readonly ?SubscriptionEvaluator $subscriptionEvaluator = null
+        private readonly ?SubscriptionEvaluator $subscriptionEvaluator = null,
+        private readonly ?StorageDiagnosticsService $storageDiagnosticsService = null
     ) {}
 
     public function setupStatus(Request $request): Response
@@ -334,5 +336,13 @@ final class AdminUsersController
         $body = $request->json(16384);
         $policy = $this->subscriptionAdminService->updatePolicy($actorId, $body, $request->remoteIp);
         return Response::json(['policy' => $policy]);
+    }
+
+    public function storageDiagnostics(Request $request): Response
+    {
+        if ($this->storageDiagnosticsService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Storage diagnostics service is not configured.', 500);
+        }
+        return Response::json($this->storageDiagnosticsService->collect());
     }
 }

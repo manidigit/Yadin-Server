@@ -465,4 +465,5 @@ export class YadinApiClient {
   }
   appVersion() { return this.request('GET', '/app/version', { auth: false }); }
   adminUpdateAppVersion(payload) { return this.request('PUT', '/admin/app/version', { body: payload }); }
+  adminStorageDiagnostics() { return this.request('GET', '/admin/diagnostics/storage'); }
 }

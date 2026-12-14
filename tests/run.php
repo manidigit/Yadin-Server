@@ -2677,5 +2677,162 @@ test('Google Sign-In & automatic Free self-signup: config, RS256 OIDC verificati
     unset($_ENV['GOOGLE_WEB_CLIENT_ID'], $_SERVER['GOOGLE_WEB_CLIENT_ID']);
 });
 
+// -----------------------------------------------------------------------------
+// 13. Read-only Admin Storage Diagnostics endpoint, metrics & PII/content safety
+// -----------------------------------------------------------------------------
+test('Admin storage diagnostics: RBAC (401/403), accurate bloat metrics, and zero PII/content leak', function (): void {
+    $db = TestDatabase::createPdo();
+    $bootstrapToken = str_repeat('d9e8f7a6', 8);
+    putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+    $_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
+    $router = App::createRouter(static fn(): PDO => $db, ['https://yadin.manico.es']);
+
+    // Unauthenticated request -> 401
+    $unauth = dispatch($router, 'GET', '/api/v1/admin/diagnostics/storage');
+    assertEquals(401, $unauth->status(), 'Unauthenticated storage diagnostics rejected with 401');
+
+    // Bootstrap admin & create member
+    $boot = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'diagadmin',
+        'email' => 'diagadmin@yadin.test',
+        'displayName' => 'SecretAdminName',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(201, $boot->status(), 'Bootstrap admin succeeds');
+
+    $adminDevUuid = Uuid::v4();
+    $adminLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'diagadmin',
+        'password' => 'StrongAdminPass!2026',
+        'deviceUuid' => $adminDevUuid,
+        'deviceName' => 'SecretAdminPhoneName',
+        'platform' => 'web',
+    ])->jsonBody();
+    $adminHeaders = ['Authorization' => 'Bearer ' . $adminLogin['accessToken']];
+
+    $createMember = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'diagmember',
+        'email' => 'diagmember@yadin.test',
+        'displayName' => 'SecretMemberName',
+        'password' => 'MemberPass!2026',
+    ], $adminHeaders);
+    assertEquals(201, $createMember->status(), 'Create member succeeds');
+
+    $memberDevUuid = Uuid::v4();
+    $memberLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'diagmember',
+        'password' => 'MemberPass!2026',
+        'deviceUuid' => $memberDevUuid,
+        'deviceName' => 'SecretMemberPixel9',
+        'platform' => 'android',
+    ])->jsonBody();
+    $memberHeaders = ['Authorization' => 'Bearer ' . $memberLogin['accessToken']];
+
+    // Non-admin member -> 403
+    $forbidden = dispatch($router, 'GET', '/api/v1/admin/diagnostics/storage', null, $memberHeaders);
+    assertEquals(403, $forbidden->status(), 'Member blocked from admin storage diagnostics with 403');
+
+    // Seed diagnostic test rows (vocabulary, states, sessions, history, sync logs, expired token)
+    $memberRowId = (int) $db->query("SELECT id FROM users WHERE username = 'diagmember'")->fetchColumn();
+    $memberDevRowId = (int) $db->query("SELECT id FROM devices WHERE user_id = {$memberRowId}")->fetchColumn();
+    $c1Pub = Uuid::v4();
+    $c2Pub = Uuid::v4();
+    $db->prepare("INSERT INTO concepts (public_id, status, active) VALUES (?, 'published', 1), (?, 'published', 1)")
+        ->execute([$c1Pub, $c2Pub]);
+    $c1Id = (int) $db->query("SELECT id FROM concepts WHERE public_id = '{$c1Pub}'")->fetchColumn();
+    $c2Id = (int) $db->query("SELECT id FROM concepts WHERE public_id = '{$c2Pub}'")->fetchColumn();
+
+    $db->prepare("INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, translation_index) VALUES (?, ?, 'es', 'source', 'SECRET_CONCEPT_TEXT_991', 'secret_concept_text_991', 0)")
+        ->execute([Uuid::v4(), $c1Id]);
+
+    // 1 untouched learning state + 1 practiced learning state
+    $db->prepare("INSERT INTO user_learning_states (public_id, user_id, concept_id, concept_public_id, direction, stage, last_reviewed_day, sm2_repetitions, fsrs_reps, fsrs_lapses)
+                  VALUES (?, ?, ?, ?, 'NORMAL', 'DAILY', NULL, 0, 0, 0),
+                         (?, ?, ?, ?, 'REVERSE', 'WEEKLY', '2026-12-10', 2, 2, 0)")
+        ->execute([Uuid::v4(), $memberRowId, $c1Id, $c1Pub, Uuid::v4(), $memberRowId, $c2Id, $c2Pub]);
+
+    // 1 zero-streak difficulty state + 1 active difficulty state
+    $db->prepare("INSERT INTO user_difficulty_states (public_id, user_id, concept_id, concept_public_id, direction, consecutive_correct, consecutive_wrong)
+                  VALUES (?, ?, ?, ?, 'NORMAL', 0, 0),
+                         (?, ?, ?, ?, 'REVERSE', 3, 0)")
+        ->execute([Uuid::v4(), $memberRowId, $c1Id, $c1Pub, Uuid::v4(), $memberRowId, $c2Id, $c2Pub]);
+
+    // 1 completed session + 1 item + 1 review history with options_json
+    $sessPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_review_sessions (public_id, user_id, started_at, ended_at, review_type, mode, direction, status, current_position, total_items)
+                  VALUES (?, ?, 1700000000, 1700000100, 'FLASHCARD', 'NORMAL', 'NORMAL', 'COMPLETED', 1, 1)")
+        ->execute([$sessPub, $memberRowId]);
+    $sessId = (int) $db->query("SELECT id FROM user_review_sessions WHERE public_id = '{$sessPub}'")->fetchColumn();
+
+    $db->prepare("INSERT INTO user_review_session_items (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state)
+                  VALUES (?, ?, ?, ?, 0, ?, ?, 'NORMAL', 'ANSWERED')")
+        ->execute([Uuid::v4(), $memberRowId, $sessId, $sessPub, $c1Id, $c1Pub]);
+
+    $db->prepare("INSERT INTO user_review_history (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id, direction, reviewed_at, reviewed_day, is_correct, review_type, mode, stage_before, options_json)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, 'NORMAL', 1700000050, '2026-12-14', 1, 'QUIZ', 'QUIZ', 'DAILY', '[\"SECRET_OPT_A\",\"SECRET_OPT_B\"]')")
+        ->execute([Uuid::v4(), $memberRowId, $sessId, $sessPub, Uuid::v4(), $c2Id, $c2Pub]);
+
+    // Duplicate sync_change_log versions for same entity_id + sync_operations
+    $db->prepare("INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json)
+                  VALUES (?, ?, ?, 'review_session', ?, 'upsert', 'applied', '{\"ok\":true}')")
+        ->execute([$memberRowId, $memberDevRowId, Uuid::v4(), $sessPub]);
+
+    $db->prepare("INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version)
+                  VALUES (?, 'review_session', ?, 'upsert', '{\"pos\":0}', 1),
+                         (?, 'review_session', ?, 'upsert', '{\"pos\":1}', 2)")
+        ->execute([$memberRowId, $sessPub, $memberRowId, $sessPub]);
+
+    // Vocabulary revision + change with payload_json
+    $db->prepare("INSERT INTO vocabulary_revisions (revision_number, concept_count) VALUES (1, 2)")->execute();
+    $revId = (int) $db->query('SELECT MAX(id) FROM vocabulary_revisions')->fetchColumn();
+    $db->prepare("INSERT INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json)
+                  VALUES (?, ?, ?, 'upsert', '{\"secret\":\"SECRET_VOCAB_PAYLOAD\"}')")
+        ->execute([$revId, $c1Id, $c1Pub]);
+
+    // Expired access token
+    $db->prepare("INSERT INTO access_tokens (user_id, device_id, token_hash, expires_at)
+                  VALUES (?, ?, ?, '2020-01-01 00:00:00')")
+        ->execute([$memberRowId, $memberDevRowId, hash('sha256', 'expired-test-token')]);
+
+    $res = dispatch($router, 'GET', '/api/v1/admin/diagnostics/storage', null, $adminHeaders);
+    assertEquals(200, $res->status(), 'Admin storage diagnostics returns 200');
+    $body = $res->jsonBody();
+    $rawJson = $res->body();
+
+    assertEquals(true, $body['readOnly'] ?? null, 'Response declares readOnly=true');
+    assertEquals('sqlite', $body['databaseEngine'] ?? null, 'SQLite engine reported in test environment');
+    assertEquals(2, $body['accountCounts']['totalUsers'] ?? null, 'Total users count accurate');
+    assertEquals(2, $body['accountCounts']['totalDevices'] ?? null, 'Total devices count accurate');
+    assertEquals(2, $body['stateBloat']['learningStates']['totalRows'] ?? null, 'Learning states total accurate');
+    assertEquals(1, $body['stateBloat']['learningStates']['untouchedRows'] ?? null, 'Learning states untouched count accurate');
+    assertEquals(2, $body['stateBloat']['difficultyStates']['totalRows'] ?? null, 'Difficulty states total accurate');
+    assertEquals(1, $body['stateBloat']['difficultyStates']['zeroStreakRows'] ?? null, 'Difficulty states zero-streak count accurate');
+    assertEquals(1, $body['stateBloat']['reviewHistory']['rowsWithOptions'] ?? null, 'Review history rowsWithOptions accurate');
+    assertEquals(1, $body['stateBloat']['vocabularyChanges']['rowsWithPayload'] ?? null, 'Vocabulary changes rowsWithPayload accurate');
+    assertTrue(($body['operationalTables']['accessTokens']['expiredOrRevoked'] ?? 0) >= 1, 'Expired access token counted');
+
+    $changeRows = $body['syncChangeLogBreakdown'] ?? [];
+    assertEquals(1, count($changeRows), 'One grouped sync_change_log entry');
+    assertEquals(2, $changeRows[0]['totalRows'] ?? null, '2 change_log versions counted');
+    assertEquals(1, $changeRows[0]['distinctEntities'] ?? null, '1 distinct entity counted');
+
+    // Privacy & content isolation assertions: zero PII, zero UUIDs, zero raw content
+    foreach ([
+        'diagadmin',
+        'diagmember',
+        'SecretAdminName',
+        'SecretMemberName',
+        'SecretAdminPhoneName',
+        'SecretMemberPixel9',
+        $adminDevUuid,
+        $memberDevUuid,
+        'SECRET_CONCEPT_TEXT_991',
+        'SECRET_OPT_A',
+        'SECRET_VOCAB_PAYLOAD',
+    ] as $forbidden) {
+        assertTrue(!str_contains($rawJson, $forbidden), "Diagnostics JSON must never leak '{$forbidden}'");
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

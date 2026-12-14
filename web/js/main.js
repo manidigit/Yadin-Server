@@ -181,6 +181,9 @@ const state = {
   adminDraftMeta: null,
   adminDraftsBusy: false,
   adminPublishBusy: false,
+  adminStorageReport: null,
+  adminStorageBusy: false,
+  adminStorageError: null,
 
   subscriptionEntitlement: null,
   quotaTzState: null,
@@ -3871,6 +3874,52 @@ const actions = {
     }
   },
 
+  loadAdminStorageDiagnostics: async () => {
+    if (state.user?.role !== 'admin' || state.adminStorageBusy) return;
+    state.adminStorageBusy = true;
+    state.adminStorageError = null;
+    render();
+    try {
+      const report = await api.adminStorageDiagnostics();
+      state.adminStorageReport = report || null;
+      showToast('گزارش حجم پایگاه داده دریافت شد.', 'success');
+    } catch (e) {
+      state.adminStorageError = e instanceof ApiError ? e.message : 'خطا در دریافت گزارش حجم پایگاه داده';
+      showToast(state.adminStorageError, 'error');
+    } finally {
+      state.adminStorageBusy = false;
+      render();
+    }
+  },
+
+  copyAdminStorageDiagnostics: async () => {
+    if (!state.adminStorageReport) return;
+    const text = JSON.stringify(state.adminStorageReport, null, 2);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        showToast('گزارش JSON در کلیپ‌بورد کپی شد.', 'success');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.getElementById('admin-storage-json');
+      if (ta) {
+        ta.focus();
+        ta.select();
+        if (document.execCommand && document.execCommand('copy')) {
+          showToast('گزارش JSON کپی شد.', 'success');
+          return;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+    showToast('متن JSON داخل کادر انتخاب شد؛ لطفاً دستی کپی کنید.', 'info');
+  },
+
   openAdminSubscriptionModal: (user) => {
     if (state.user?.role !== 'admin' || !user) return;
     openModal(buildAdminSubscriptionModal({ state, actions }, user));
@@ -4168,6 +4217,9 @@ function resetSessionState() {
   state.adminDrafts = [];
   state.adminDraftsMap = new Map();
   state.adminDraftMeta = null;
+  state.adminStorageReport = null;
+  state.adminStorageBusy = false;
+  state.adminStorageError = null;
   hasHydratedReviewSetup = false;
   lastMeRefreshMs = 0;
   state.route = 'home';
