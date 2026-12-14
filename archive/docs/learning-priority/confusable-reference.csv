@@ -1,0 +1,364 @@
+matched,preciso,precio
+matched,cuarto,cuatro
+matched,miedo,medio
+matched,forma,firma
+missing,ahora,ahorra
+matched,hombre,hombro
+matched,hombre,hambre
+matched,pared,padre
+matched,piel,pie
+matched,nube,nueve
+matched,pueblo,prueba
+missing,cielo,celo
+matched,casa,cosa
+matched,cama,caja
+matched,calle,llave
+matched,mesa,misa
+ambiguous,peso,piso
+ambiguous,piso,paso
+matched,pelo,palo
+matched,pelo,pero
+matched,mano,mono
+matched,mapa,masa
+matched,boca,bota
+matched,copa,capa
+ambiguous,cama,cara
+ambiguous,cara,carta
+missing,carta,corta
+matched,puerta,huerta
+matched,baño,daño
+matched,sueño,dueño
+matched,brazo,abrazo
+matched,silla,sello
+matched,huevo,hueco
+matched,fuego,juego
+matched,hoja,ojo
+matched,viaje,traje
+matched,leche,lecho
+matched,calor,color
+matched,dolor,olor
+matched,fruta,ruta
+matched,parte,arte
+matched,suerte,muerte
+matched,guerra,tierra
+missing,gente,gerente
+matched,lento,viento
+matched,precio,premio
+matched,marzo,marco
+matched,piedra,pierna
+matched,espalda,espada
+missing,bolsillo,bolígrafo
+matched,cocina,oficina
+matched,ventana,ventaja
+matched,pero,perro
+matched,caro,carro
+missing,cero,cerro
+matched,coro,corro
+matched,consejo,conejo
+matched,pescado,pecado
+matched,sonar,soñar
+matched,año,ano
+matched,surgir,sugerir
+matched,sugerir,dirigir
+matched,llevar,llegar
+matched,llorar,llover
+missing,esperar,expirar
+matched,contar,cantar
+matched,probar,aprobar
+matched,deber,beber
+matched,morir,morder
+matched,sentir,sentar
+matched,pedir,perder
+matched,poder,poner
+matched,poner,pasar
+matched,venir,vivir
+matched,volver,volar
+matched,traer,tratar
+matched,querer,creer
+matched,creer,crear
+matched,comprar,comparar
+matched,comprar,cobrar
+matched,pagar,pegar
+matched,sacar,secar
+matched,dejar,alejar
+matched,tomar,tocar
+matched,cambiar,caminar
+matched,llamar,llegar
+matched,buscar,bajar
+matched,subir,saber
+matched,comer,correr
+matched,coger,recoger
+matched,vender,vencer
+matched,ganar,gastar
+matched,abrir,cubrir
+missing,cerrar,serrar
+matched,quedar,quitar
+matched,evitar,invitar
+matched,aceptar,acertar
+matched,aprender,prender
+matched,entender,atender
+matched,encender,entender
+matched,apagar,pagar
+matched,aparecer,parecer
+matched,desaparecer,despedir
+matched,permitir,prometer
+matched,ocupar,preocupar
+matched,recordar,acordar
+matched,realizar,revisar
+matched,encontrar,enfrentar
+matched,intentar,imitar
+matched,explicar,explorar
+matched,elegir,exigir
+matched,recibir,escribir
+matched,aparecer,apreciar
+matched,olvidar,obligar
+matched,arreglar,regalar
+matched,enseñar,señalar
+matched,conducir,conocer
+missing,despedirse,despertarse
+matched,el puerto,la puerta
+matched,el libro,libre
+matched,el cuento,la cuenta
+missing,el suelo,la suela
+matched,el punto,la punta
+matched,el bolso,la bolsa
+matched,el barco,la barca
+missing,el manzano,la manzana
+missing,el capital,la capital
+missing,el cura,la cura
+missing,el cometa,la cometa
+missing,el cólera,la cólera
+missing,el frente,la frente
+missing,el orden,la orden
+missing,el pendiente,la pendiente
+missing,el guía,la guía
+missing,el corte,la corte
+missing,el editorial,la editorial
+missing,el radio,la radio
+missing,el parte,la parte
+missing,el policía,la policía
+missing,el margen,la margen
+missing,el banco,la banca
+matched,el modo,la moda
+missing,el río,la ría
+matched,el plato,la plata
+matched,el ramo,la rama
+matched,el vaso,la base
+matched,hola,ola
+ambiguous,hora,ora
+missing,hecho,echo
+matched,haber,a ver
+missing,habría,abría
+missing,hasta,asta
+matched,honda,onda
+missing,bello,vello
+matched,votar,botar
+missing,tuvo,tubo
+matched,vaca,baca
+missing,bienes,vienes
+missing,vasto,basto
+matched,barón,varón
+missing,grabar,gravar
+missing,revelar,rebelar
+missing,sabia,savia
+missing,hierba,hierva
+missing,deshecho,desecho
+missing,huso,uso
+context,casar,cazar
+missing,coser,cocer
+missing,vaso,bazo
+missing,vez,ves
+missing,siento,ciento
+context,casa,caza
+context,vaya,valla
+missing,calló,cayó
+missing,pollo,poyo
+missing,haya,halla
+missing,rayar,rallar
+missing,arroyo,arrollo
+missing,el,él
+missing,tu,tú
+missing,mi,mí
+matched,si,sí
+missing,te,té
+missing,de,dé
+matched,se,sé
+missing,mas,más
+matched,aun,aún
+matched,que,qué
+matched,como,cómo
+matched,cuando,cuándo
+matched,donde,dónde
+matched,quien,quién
+matched,cual,cuál
+missing,cuanto,cuánto
+missing,esta,está
+missing,estas,estás
+missing,este,esté
+matched,papa,papá
+missing,mama,mamá
+missing,hablo,habló
+missing,compro,compró
+missing,trabajo,trabajó
+missing,paso,pasó
+missing,llego,llegó
+missing,tomo,tomó
+missing,pago,pagó
+missing,cambio,cambió
+missing,canto,cantó
+missing,miro,miró
+missing,cocino,cocinó
+group,término,termino,terminó
+group,práctico,practico,practicó
+group,público,publico,publicó
+group,médico,medico,medicó
+group,número,numero,numeró
+group,ánimo,animo,animó
+group,círculo,circulo,circuló
+group,hábito,habito,habitó
+group,cálculo,calculo,calculó
+context,ser,estar
+context,saber,conocer
+context,ver,mirar
+context,oír,escuchar
+context,pedir,preguntar
+context,traer,llevar
+context,ir,venir
+context,volver,devolver
+missing,quedar,quedarse
+missing,hacer,hacerse
+missing,poner,ponerse
+missing,conocer,encontrarse
+context,esperar,aguardar
+context,aprender,estudiar
+context,enseñar,mostrar
+context,ganar,cobrar
+context,pagar,cobrar
+context,gastar,costar
+context,alquilar,prestar
+missing,prestar,pedir prestado
+context,buscar,encontrar
+missing,recordar,acordarse de
+context,acabar,terminar
+context,tardar,durar
+context,faltar,perder
+context,querer,amar
+context,gustar,querer
+missing,necesitar,hacer falta
+context,quedar,caber
+context,subir,aumentar
+context,bajar,reducir
+context,entrar,meter
+context,salir,sacar
+context,caer,tirar
+missing,romper,romperse
+same-id,despertar,despertarse
+missing,dormir,dormirse
+context,por,para
+ambiguous,a,en
+context,de,desde
+context,hasta,hacia
+missing,entre,dentro de
+missing,sobre,encima de
+context,bajo,debajo de
+context,antes,antes de
+context,después,después de
+context,mientras,durante
+context,muy,mucho
+context,tan,tanto
+context,también,tampoco
+context,ya,todavía
+context,aunque,sin embargo
+context,entonces,así que
+group,porque,por qué,porqué,por que
+context,sino,si no
+context,a veces,cada vez
+context,otra vez,de nuevo
+missing,va a ser,va a hacer
+missing,me voy,voy
+missing,me quedo,quedo
+missing,se cayó,se calló
+missing,para mí,para mi
+missing,de más,demás
+missing,a parte,aparte
+missing,también,tan bien
+missing,tampoco,tan poco
+missing,a bordo,abordo
+missing,sin fin,sinfín
+missing,con que,con qué
+missing,adonde,a dónde
+missing,soy,estoy
+context,era,estaba
+missing,iba,había
+missing,hago,hay
+missing,tengo,vengo
+missing,pongo,salgo
+missing,quiero,puedo
+missing,sé,soy
+missing,supe,pude
+missing,tuve,tuve que
+missing,vine,vi
+missing,vio,dio
+missing,dijo,dejó
+missing,trajo,trabajó
+missing,quiso,hizo
+missing,hubo,tuvo
+ambiguous,ha,a
+context,he,eh
+context,has,haz
+group,precio,preciso,precioso,premio,previo,preferir
+group,pero,perro,pelo,peso,pecho,peor
+group,caro,carro,cara,carta,carne,carga,cargo
+group,puerta,puerto,puente,fuente,fuerte,suerte,muerte
+group,tiempo,tipo,templo,temprano,temporada,temperatura
+group,hambre,hombre,hombro,nombre,sombra,alfombra
+group,cuento,cuenta,cuánto,cuando,cuarto,cuatro,cuerpo,cuero
+group,suelo,sueño,sueldo,dueño,suelto
+group,trato,trapo,tramo,trago,traje,trabajo,tráfico
+group,seguro,seguir,seguido,segundo,seguridad,conseguir
+group,poner,ponerse,proponer,suponer,disponer,componer,imponer,oponer,exponer,reponer,posponer
+group,tener,mantener,obtener,detener,contener,retener,sostener,entretener,abstenerse
+group,venir,prevenir,intervenir,convenir,provenir,sobrevenir
+group,hacer,deshacer,rehacer,satisfacer,hacerse,deshacerse de
+group,llevar,llevarse,levantar,levantarse,llegar,llenar
+group,billete,entrada,ticket,tique
+group,cuenta,factura,recibo
+group,precio,coste,valor
+group,dinero,efectivo,cambio
+context,tarjeta,cartera
+group,cita,reunión,visita
+group,dirección,domicilio,sentido
+group,calle,carretera,camino
+group,coche,vehículo,moto
+group,piso,planta,suelo
+missing,alquiler,arrendamiento
+group,dueño,propietario,casero
+group,habitación,cuarto,salón
+group,aseo,baño,ducha
+group,colegio,escuela,instituto
+group,médico,médico de cabecera,especialista
+missing,farmacia,droguería
+context,oficina,despacho
+group,trabajo,empleo,puesto
+group,paro,salario,sueldo
+group,desayuno,almuerzo,comida,cena
+context,pescado,pez
+group,carne,carnet,carné
+group,tienda,mercado,supermercado
+context,embarazada,avergonzada
+missing,embargar,embarcar
+missing,constipado,estreñido
+context,éxito,salida
+context,sopa,jabón
+context,ropa,cuerda
+missing,carpeta,alfombra
+context,librería,biblioteca
+group,actual,real,verdadero
+context,sensible,sensato
+group,atender,asistir,ayudar
+context,recordar,grabar
+context,soportar,apoyar
+missing,delito,deleite
+group,bomba,saco,vaso,banda,marca
+group,dieta,motor,local,arena,copa
+group,fútbol,disco,plato,pasta,gas,gimnasio

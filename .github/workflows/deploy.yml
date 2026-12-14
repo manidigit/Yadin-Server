@@ -40,8 +40,41 @@ jobs:
       - name: Run web domain algorithm parity tests
         run: node --test tests/domain-algorithms.test.mjs
 
+  validate-mariadb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: mariadb:10.6
+        env:
+          MARIADB_DATABASE: fixture
+          MARIADB_ROOT_PASSWORD: fixture-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo, pdo_mysql, mbstring, zlib
+          coverage: none
+      - uses: actions/setup-node@v4
+        if: github.event.head_commit.message == 'Rehearse 139 in disposable MariaDB [hold deploy]'
+        with:
+          node-version: '22'
+      - name: Optional read-only rehearsal against published baseline
+        if: github.event.head_commit.message == 'Rehearse 139 in disposable MariaDB [hold deploy]'
+        run: node scripts/audit-relations.mjs snapshot138.json
+      - name: Verify relation migrations against disposable MariaDB
+        env:
+          DB_PORT: ${{ job.services.db.ports[3306] }}
+        run: php tests/review138-maria.php
+
   deploy:
-    needs: validate
+    needs: [validate, validate-mariadb]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[hold deploy]')
     steps:

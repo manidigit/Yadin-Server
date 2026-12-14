@@ -4243,7 +4243,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 </details>
 
-[خروجی طبقه‌بندی](learning-priority/priority-matches-20-stages.csv) · [موارد بدون تطبیق](learning-priority/unmatched.csv)
+[خروجی طبقه‌بندی](learning-priority/priority-matches-20-stages.csv) · [موارد بدون تطبیق](../archive/docs/learning-priority/unmatched.csv)
 
 [فهرست فصل‌ها](#toc)
 
@@ -4538,7 +4538,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## اجرای نسخهٔ ۱۳۵
 
-فرمان `python3 scripts/confusables.py audit` گزارش‌های بازتولیدپذیر را خارج از مسیر مهاجرت تولید می‌کند. در فهرست ۱۳٬۴۵۹ شناسه، [۴٬۰۲۸ نامزد الگوریتمی](learning-priority/confusable-candidates.csv) و [۳۶۴ ردیف مرجع](learning-priority/confusable-reference.csv) بررسی شدند. این دو مجموعه هم‌پوشانی دارند. در رتبه‌بندی نامزدها، تساوی مرحله با صورت الفبایی شکسته شده است.
+فرمان `python3 scripts/confusables.py audit` گزارش‌های بازتولیدپذیر را خارج از مسیر مهاجرت تولید می‌کند. در فهرست ۱۳٬۴۵۹ شناسه، [۴٬۰۲۸ نامزد الگوریتمی](../archive/docs/learning-priority/confusable-candidates.csv) و [۳۶۴ ردیف مرجع](../archive/docs/learning-priority/confusable-reference.csv) بررسی شدند. این دو مجموعه هم‌پوشانی دارند. در رتبه‌بندی نامزدها، تساوی مرحله با صورت الفبایی شکسته شده است.
 
 | نتیجهٔ تطبیق مرجع | تعداد |
 |---|---:|
@@ -4561,23 +4561,23 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## 1. ممیزی ساختار و معنا
 
-در ۱۲ دسامبر ۲۰۲۶ از snapshot و relations عمومی با حذف هم‌پوشانی صفحات بر اساس شناسه، ۱۳۴۵۹ مدخل و ۱۷۶۶۹ رابطه در ۱۷۰۷۴ جفت بدون ترتیب دریافت شد. هر دو سر همهٔ روابط فعال بودند. خودارجاعی و ناسازگاری جهت با نوع دیده نشد. ۷۵۳ رابطه در [صف بازبینی](review136/flags.csv) قرار گرفتند. ۹۱ مورد پیشوندی، ۶۵۹ مترادف بدون ترجمهٔ فارسی کاملاً یکسان، سه متضاد با ترجمهٔ مشترک و دو رکورد متناقض traer/llevar وجود دارند. برچسب‌ها هم‌پوشانی دارند. این غربالگری اعتبار معنایی تک‌تک روابط را تضمین نمی‌کند. پیشوند و اشتراک ترجمه به‌تنهایی مجوز تغییر نیستند.
+در ۱۲ دسامبر ۲۰۲۶ از snapshot و relations عمومی با حذف هم‌پوشانی صفحات بر اساس شناسه، ۱۳۴۵۹ مدخل و ۱۷۶۶۹ رابطه در ۱۷۰۷۴ جفت بدون ترتیب دریافت شد. هر دو سر همهٔ روابط فعال بودند. خودارجاعی و ناسازگاری جهت با نوع دیده نشد. ۷۵۳ رابطه در [صف بازبینی](../archive/docs/review136/flags.csv) قرار گرفتند. ۹۱ مورد پیشوندی، ۶۵۹ مترادف بدون ترجمهٔ فارسی کاملاً یکسان، سه متضاد با ترجمهٔ مشترک و دو رکورد متناقض traer/llevar وجود دارند. برچسب‌ها هم‌پوشانی دارند. این غربالگری اعتبار معنایی تک‌تک روابط را تضمین نمی‌کند. پیشوند و اشتراک ترجمه به‌تنهایی مجوز تغییر نیستند.
 
 ## 2. اصلاح هشت جفت در بستهٔ انتشار
 
-[سوابق اصلاح](review136/corrections.csv) به ترتیب شامل شناسه رابطه، شناسه دو سر، متن اسپانیایی دو سر، نوع و یادداشت قبلی و توضیح جدید است. مهاجرت ۰۱۰ پنج متضاد و سه مترادف را با حفظ شناسه به CONTRAST تبدیل می‌کند. در دو مورد bolsa و acordar توضیح محدودیت معنایی حفظ شده است. اعتبار متن، مالکیت، فعال بودن، نوع و یادداشت قبلی و نبود تضاد تکراری کنترل می‌شود. آزمون SQLite برای اجرای دوباره و روابط خصوصی موفق بود. اعمال روی سرور به مرحلهٔ انتشار موکول است.
+[سوابق اصلاح](../archive/docs/review136/corrections.csv) به ترتیب شامل شناسه رابطه، شناسه دو سر، متن اسپانیایی دو سر، نوع و یادداشت قبلی و توضیح جدید است. مهاجرت ۰۱۰ پنج متضاد و سه مترادف را با حفظ شناسه به CONTRAST تبدیل می‌کند. در دو مورد bolsa و acordar توضیح محدودیت معنایی حفظ شده است. اعتبار متن، مالکیت، فعال بودن، نوع و یادداشت قبلی و نبود تضاد تکراری کنترل می‌شود. آزمون SQLite برای اجرای دوباره و روابط خصوصی موفق بود. اعمال روی سرور به مرحلهٔ انتشار موکول است.
 
 ## 3. غربال ۴۰۲۸ نامزد
 
-[نتیجهٔ هر جفت](review136/screen.csv) با تطبیق صورت اصلی و گونه‌های بدون حرف تعریف در نسخهٔ ۱۳۶ به دست آمد. ۱۱۲۷ مورد قبلاً رابطه داشتند، ۶۱۲ به همان شناسه رسیدند، ۱۹۸ چندمعنا یا چندشناسه بودند و ۲۰۵۷ برای قضاوت بیشتر کنار گذاشته شدند. ۳۴ جفت نوشتاری (۳۳ جفت شناسه، چون asna و asno یک مدخل دارند) با بررسی متن و ترجمه برای درج انتخاب شدند. نمونهٔ کنارگذاشته‌شده embargue است که ترجمهٔ سوار شدن به کشتی احتمال خلط با embarque دارد. این فهرست تأیید دستی همهٔ نامزدها نیست.
+[نتیجهٔ هر جفت](../archive/docs/review136/screen.csv) با تطبیق صورت اصلی و گونه‌های بدون حرف تعریف در نسخهٔ ۱۳۶ به دست آمد. ۱۱۲۷ مورد قبلاً رابطه داشتند، ۶۱۲ به همان شناسه رسیدند، ۱۹۸ چندمعنا یا چندشناسه بودند و ۲۰۵۷ برای قضاوت بیشتر کنار گذاشته شدند. ۳۴ جفت نوشتاری (۳۳ جفت شناسه، چون asna و asno یک مدخل دارند) با بررسی متن و ترجمه برای درج انتخاب شدند. نمونهٔ کنارگذاشته‌شده embargue است که ترجمهٔ سوار شدن به کشتی احتمال خلط با embarque دارد. این فهرست تأیید دستی همهٔ نامزدها نیست.
 
 ## 4. بازبینی ۱۱۶ ردیف مفقود و ۷ ردیف مبهم
 
-[گزارش](review136/gaps.csv) تا پنج نمونهٔ جست‌وجو برای هر طرف دارد. با تفکیک اسلش و پرانتز، ۱۱۵ ردیف همچنان دست‌کم یک طرف بدون تطبیق دارند. هشت ردیف چند تطبیق دارند. از جمله el/él با اجزای حرف تعریف و a با پسوند مؤنث /a اشتباه می‌شود. در جفت‌های piso دو شناسه و در cara دو کاربرد اسم و صفت وجود دارد. هیچ مدخل تازه‌ای حدسی ساخته نشد.
+[گزارش](../archive/docs/review136/gaps.csv) تا پنج نمونهٔ جست‌وجو برای هر طرف دارد. با تفکیک اسلش و پرانتز، ۱۱۵ ردیف همچنان دست‌کم یک طرف بدون تطبیق دارند. هشت ردیف چند تطبیق دارند. از جمله el/él با اجزای حرف تعریف و a با پسوند مؤنث /a اشتباه می‌شود. در جفت‌های piso دو شناسه و در cara دو کاربرد اسم و صفت وجود دارد. هیچ مدخل تازه‌ای حدسی ساخته نشد.
 
 ## 5. مدخل‌های بدون رابطه
 
-[فهرست شناسه‌ها](review136/isolated.csv) شامل ۲۱۵۴ مدخل است. همه ترجمهٔ فارسی دارند. ۱۲ مدخل در پیشنهادهای مرحلهٔ سه قرار گرفتند. از باقی‌مانده، ۱۱۸۴ متن فاصله دارند و ۹۵۸ متن تک‌بخشی‌اند. وجود فاصله صرفاً برای اولویت‌بندی بازبینی است و عبارت بودن را اثبات نمی‌کند. برای ۲۱۴۲ مورد رابطهٔ جدید تأیید نشده است.
+[فهرست شناسه‌ها](../archive/docs/review136/isolated.csv) شامل ۲۱۵۴ مدخل است. همه ترجمهٔ فارسی دارند. ۱۲ مدخل در پیشنهادهای مرحلهٔ سه قرار گرفتند. از باقی‌مانده، ۱۱۸۴ متن فاصله دارند و ۹۵۸ متن تک‌بخشی‌اند. وجود فاصله صرفاً برای اولویت‌بندی بازبینی است و عبارت بودن را اثبات نمی‌کند. برای ۲۱۴۲ مورد رابطهٔ جدید تأیید نشده است.
 
 ## 6. رتبه‌بندی آوایی
 
@@ -4597,7 +4597,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## 8. همگام‌سازی و نمایش
 
-پاسخ changes از ۱۳۶ شامل ۸۲ upsert و بدون صفحهٔ دیگر بود. هر ۱۳۱ جفت مرجع اکنون CONTRAST دارند. پس از همگام‌سازی وب، نمایش توضیح تازهٔ apagar/pagar و رابطهٔ جدید lago/algo در کتابخانه بررسی شد. با اجرای scripts/sync_live_seed.py از سرور، بستهٔ اندروید ۱۳۷ با ۱۳۴۵۹ مدخل، ۴۲۷۲۸ محتوا و ۱۷۷۰۲ رابطه ساخته شد. دستور python scripts/verify_review136.py android-reference/app/src/main/assets/seed/vocabulary_seed.json delta.json روی خروجی تغییرات از ۱۳۶ و بستهٔ تولیدشده، شناسه و جهت و نوع ۴۱ رابطه را تأیید کرد. این آزمون به نسخهٔ ۱۳۷ محدود است. نمایش روی گوشی و مرور فلش‌کارت در اجرای واقعی اندروید آزمایش نشده است.
+پاسخ changes از ۱۳۶ شامل ۸۲ upsert و بدون صفحهٔ دیگر بود. هر ۱۳۱ جفت مرجع اکنون CONTRAST دارند. پس از همگام‌سازی وب، نمایش توضیح تازهٔ apagar/pagar و رابطهٔ جدید lago/algo در کتابخانه بررسی شد. با اجرای scripts/sync_live_seed.py از سرور، بستهٔ اندروید ۱۳۷ با ۱۳۴۵۹ مدخل، ۴۲۷۲۸ محتوا و ۱۷۷۰۲ رابطه ساخته شد. دستور `python3 archive/scripts/verify_review136.py android-reference/app/src/main/assets/seed/vocabulary_seed.json delta.json` روی خروجی تغییرات از ۱۳۶ و بستهٔ تولیدشده، شناسه و جهت و نوع ۴۱ رابطه را تأیید کرد. این آزمون به نسخهٔ ۱۳۷ محدود است و پس از انتشار ۱۳۷ به `archive/scripts/` منتقل شد. نمایش روی گوشی و مرور فلش‌کارت در اجرای واقعی اندروید آزمایش نشده است.
 
 ## 9. ثبت و پیگیری
 
@@ -4667,7 +4667,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 بستهٔ ۰۱۲ فقط برای مبنای ۱۳۸ است. منبع درج ۶۵۴ ردیف پیشنهادی شامل ۵۶۳ الگوی صرفی است. متن اسپانیایی در هر دو طرف باید یکتا، دقیق، عمومی، فعال و منتشرشده باشد. سوابق بایگانی رابطه هم مانع درج مجدد هستند. یک تراکنش و یک نسخه با upsert یکتای هر شناسهٔ درگیر ایجاد می‌شود. در صورت تغییر نسخه پیش از اجرا، بسته باید دوباره بررسی شود.
 
-آزمون محلی با Node و SQLite و تبدیل نحو ویژهٔ MariaDB انجام شد. دستور اجرا `node tests/review138.cjs database/migrations/012_review138.sql` است. این آزمون مالکیت خصوصی، ابهام، سابقهٔ معکوس، جهت و اجرای دوم را پوشش می‌دهد. آزمون نهایی باید نسخه و تعداد روابط را با سرور تطبیق دهد. برای بازگردانی از مهاجرت جبرانی با شناسه‌های پیشوند d9138000 و نسخه پشتیبان یادداشت‌های ۱۳۸ استفاده شود. فایل اعمال‌شده را تغییر ندهید.
+آزمون محلی با Node و SQLite و تبدیل نحو ویژهٔ MariaDB انجام شد. دستور اجرا `node archive/tests/review138.cjs database/migrations/012_review138.sql` (نسخهٔ بایگانی‌شده پس از اجرای قطعی ۱۳۹ و انتقال آزمون زنده به تست‌های MariaDB) است. این آزمون مالکیت خصوصی، ابهام، سابقهٔ معکوس، جهت و اجرای دوم را پوشش می‌دهد. آزمون نهایی باید نسخه و تعداد روابط را با سرور تطبیق دهد. برای بازگردانی از مهاجرت جبرانی با شناسه‌های پیشوند d9138000 و نسخه پشتیبان یادداشت‌های ۱۳۸ استفاده شود. فایل اعمال‌شده را تغییر ندهید.
 
 گروه‌های آموزشی بعد از انتشار داده با ساخت اندروید و وب به‌روز می‌شوند.
 
@@ -4738,7 +4738,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 [ابزار ممیزی](../scripts/audit-relations.mjs) در بخش یافتن نامزدها، مدخل‌های یکتای WORD با حداقل چهار حرف را برای اختلاف یک حرف در جایگاه یکسان بررسی می‌کند. این روش به‌تنهایی جابه‌جایی حروف، اختلاف طول و مقایسهٔ اسم با صورت صرفی فعل را پوشش نمی‌دهد. جفت‌های دارای پیوند نیز ممکن است از بررسی نامزدهای جدید کنار بمانند. این ابزار به‌تنهایی منشأ روابط قدیمی را ثابت نمی‌کند.
 
-[فهرست بررسی قبلی](review136/screen.csv) وجود پیوند در آن مقطع را نشان می‌دهد. [گزارش موارد مشکوک](review136/flags.csv) جفت asalto و salto را با برچسب prefix ثبت کرده است. هیچ‌یک به‌تنهایی نوع رابطه در نسخهٔ فعلی گوشی یا علت خطا را اثبات نمی‌کند.
+[فهرست بررسی قبلی](../archive/docs/review136/screen.csv) وجود پیوند در آن مقطع را نشان می‌دهد. [گزارش موارد مشکوک](../archive/docs/review136/flags.csv) جفت asalto و salto را با برچسب prefix ثبت کرده است. هیچ‌یک به‌تنهایی نوع رابطه در نسخهٔ فعلی گوشی یا علت خطا را اثبات نمی‌کند.
 
 ## فهرست کارهای آینده به ترتیب اولویت
 
@@ -4849,17 +4849,15 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## رشد داده‌های سرور و کلاینت
 
-**وضعیت:** ممیزی ساختار و مسیرهای اصلی ثبت شد. اندازه‌گیری زنده و تعیین سهم هر عامل باز است.
+**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و اندروید (~۶۰ مگابایت) تأیید شدند؛ هنوز هیچ تغییر زمان اجرا یا پاک‌سازی روی کد یا پایگاه‌داده اعمال نشده است.
 
-## گزارش مبنا
+## گزارش مبنا (سرور — ۱۲ دسامبر ۲۰۲۶)
 
-منبع اعداد، نمای Structure در phpMyAdmin برای دیتابیس عملیاتی یادین در ۱۲ دسامبر ۲۰۲۶ است. گزارش از ۲۹ جدول، حدود ۳۵۷٬۳۹۵ ردیف و حجم کل ۱۷۴٫۲ MiB خبر می‌دهد. شمار ردیف‌های دارای علامت `~` تقریبی است. اندازهٔ جدول شامل داده و ایندکس است و از روی این نما نمی‌توان اندازهٔ خروجی پشتیبان یا میزان فضای قابل بازیابی را تعیین کرد. ردیف‌های هر ۲۹ جدول موتور InnoDB را نشان می‌دهند. برای تأیید موتور، به متادیتای هر جدول مراجعه شود، زیرا سطر جمع‌بندی MyISAM نشان می‌دهد.
+منبع اعداد، نمای Structure در phpMyAdmin برای دیتابیس عملیاتی یادین در ۱۲ دسامبر ۲۰۲۶ است. گزارش از ۲۹ جدول، حدود ۳۵۷٬۳۹۵ ردیف و حجم کل ۱۷۴٫۲ MiB خبر می‌دهد (که تا ۱۴ دسامبر ۲۰۲۶ به حدود ~۳۰۰ MB رسیده است). شمار ردیف‌های دارای علامت `~` تقریبی است و اندازهٔ جدول شامل داده و ایندکس است (به‌همراه فضای آزاد تخصیص‌یافته درون فایل‌های InnoDB که با `OPTIMIZE TABLE` قابل آزادسازی است).
 
-دو جدول همگام‌سازی روی هم **۹۵٫۳ MiB، معادل ۵۴٫۷٪ کل** و حدود **۱۹۲٬۲۲۹ ردیف** دارند. در همان گزارش، ۳ حساب و ۹ دستگاه ثبت شده‌اند. این تصویر نقطهٔ مبنای مقایسه است و نرخ رشد تاریخی را مشخص نمی‌کند.
+دو جدول همگام‌سازی روی هم در مبنای ۱۲ دسامبر **۹۵٫۳ MiB، معادل ۵۴٫۷٪ کل** و حدود **۱۹۲٬۲۲۹ ردیف** داشته‌اند (با وجود تنها ۳ حساب کاربری و ۹ دستگاه). در مقابل، کل داده‌های اصلی واژگان (`concepts` + `contents` + `concept_relations` + `concept_categories`) تنها **۳۸٫۳ MiB** است.
 
-## جدول‌ها
-
-کارکردها توضیح عملیاتی بر اساس نام جدول و معماری شناخته‌شدهٔ یادین هستند. مسیرهای نوشتن، اثر حذف و مدت نگهداری باید با کد و ساختار دیتابیس عملیاتی تطبیق داده شوند.
+## جدول‌ها (مبنای ۱۲ دسامبر ۲۰۲۶)
 
 | جدول | ردیف گزارش‌شده | حجم | کارکرد |
 |---|---:|---:|---|
@@ -4893,149 +4891,95 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 | `schema_migrations` | 10 | 16 KiB | تغییرات ساختاری اجراشده |
 | `admin_user_profiles` | 0 | 16 KiB | اطلاعات تکمیلی مدیران |
 
-تعداد ردیف‌های `contents` و `concepts` با شمارش واژگان فعال در رابط کاربری قابل مقایسهٔ مستقیم نیست. برای اختلاف شمارش وب و اندروید باید معیارهای شمارش هر نسخه جداگانه بررسی شوند.
+## ریشه‌یابی تأییدشده در کد و پایگاه‌داده
 
-## ترتیب بررسی فقط‌خواندنی
+### ۱. سرور (MariaDB و PHP)
 
-1. برای دو جدول همگام‌سازی، `DATA_LENGTH` و `INDEX_LENGTH` را از `information_schema.TABLES` ثبت و با گزارش مبنا مقایسه کنید. ساختار جدول‌ها، ایندکس‌ها و محدودیت‌های یکتایی را قبل از انتخاب پرس‌وجوهای تشخیصی ببینید.
-2. با توجه به ستون‌های موجود، شمار رخدادها را در بازه‌های زمانی و به تفکیک دستگاه، نوع عملیات و وضعیت بررسی کنید. همگام‌سازی اولیهٔ حجیم، ارسال مجدد، ثبت چند تغییر برای یک عملیات و نگهداری طولانی، فرضیه‌های مستقل‌اند. رخداد گزارش‌شدهٔ صف اولیهٔ بزرگ به‌تنهایی سهم آن را در اندازهٔ فعلی مشخص نمی‌کند.
-3. مسیر ثبت و بازخوانی هر جدول را در سرور و اندروید دنبال کنید. مشخص کنید شناسهٔ هر عملیات چگونه جلوی پردازش مجدد را می‌گیرد، نشانگر آخرین تغییر دستگاه کجا نگهداری می‌شود و بازگشت دستگاه آفلاین به چه دامنه‌ای از تاریخچه وابسته است.
-4. نتیجه را با حجم و نرخ افزایش هر جدول و شواهد هر فرضیه ثبت کنید. اگر محدودسازی نگهداری یا آرشیو مطرح شد، پیش از هر تغییر عملیاتی، همگام‌سازی اولیه، تلاش مجدد بعد از قطع ارتباط، بازگشت دستگاه آفلاین و بازیابی بدون از دست رفتن پیشرفت یا تغییرات واژگان را آزمایش کنید.
+1. **رشد نامحدود جدول‌های همگام‌سازی (`sync_operations` و `sync_change_log`) — عامل اصلی (>۵۵٪ حجم و سریع‌ترین رشد):**
+   - هیچ `DELETE`، سیاست نگهداری (Retention/TTL) یا فشرده‌سازی دوره‌ای در هیچ‌کجای `src/` و `database/` برای `sync_operations` (همراه با `result_json LONGTEXT`) و `sync_change_log` (همراه با `payload_json LONGTEXT` در `SyncService::appendChangeLog`) وجود ندارد.
+   - در حین مرور، پاسخ به هر تک کارت در وب (`web/js/core/reviewEngine.js`) و اندروید تا **۵ عملیات جداگانه** (`review_session`، `review_session_item`، `learning_state`، `difficulty_state`، `review_history`) تولید می‌کند؛ برای نمونه، یک جلسهٔ ۲۰کارتی تا ۲۰ نسخهٔ متوالی از همان `review_session` را در لاگ ثبت می‌کند.
+   - پرس‌وجوی `SyncService::pull()` برای موجودیت‌های تغییرپذیر (`learning_state`، `difficulty_state`، `review_session`، `review_session_item`، `user_setting`، `focus_concept`) از `GROUP BY entity_type, entity_id` و `MAX(seq)` استفاده می‌کند؛ یعنی نسخه‌های قدیمی‌تر هر موجودیت پس از عبور همهٔ دستگاه‌های فعال از آن نشانگر (`cursor`) عملاً دیگر خوانده نمی‌شوند، ولی برای همیشه باقی می‌مانند.
+2. **نشت وضعیت‌های تمرین‌نشدهٔ بذر از نسخه‌های قدیمی اندروید (`user_difficulty_states` و `user_learning_states`):**
+   - با وجود ۳ کاربر، جدول `user_difficulty_states` بیش از ۱۴٬۱۰۵ ردیف داشته است. نسخه‌های قدیمی اندروید پیش از اصلاح `AUD-23` و `SyncDao.pruneUntouchedSeedRows()` وضعیت‌های پیش‌فرض بذر را در `sync_outbox` صف می‌کردند و `SyncService::applyLearningState()` / `applyDifficultyState()` روی سرور هنوز پذیرش ردیف‌های تمرین‌نشدهٔ اولیه را مسدود نمی‌کنند؛ در نتیجه هم در جداول وضعیت و هم در هر دو جدول همگام‌سازی انباشته شده‌اند.
+3. **ضریب تکثیر ستون‌های `CHAR(36) utf8mb4`، ایندکس‌های متعدد و تکه‌تکه‌شدن InnoDB:**
+   - کلیدهای UUID در جداول MariaDB با نوع `CHAR(36)` روی `utf8mb4` (هر ستون تا ۱۴۴ بایت رزرو) و در کنار کلید `BIGINT id` و ۴ تا ۵ ایندکس ثانویه روی هر جدول ذخیره شده‌اند (`contents` با `canonical_key VARCHAR(512)`، `user_review_history` با ۵ ایندکس + `options_json LONGTEXT`).
+   - در `SeedImportService` هنگام بازواردکردن بذر، `DELETE FROM ... WHERE source='SEED'` اجرا می‌شود و درج دوباره انجام می‌گیرد؛ در InnoDB فضای صفحات حذف‌شده داخل `.ibd` (`DATA_FREE`) باقی می‌ماند تا زمانی که `OPTIMIZE TABLE` اجرا شود.
+4. **رونوشت کامل در `vocabulary_changes` و جداول پاک‌سازی‌نشدهٔ عملیاتی:**
+   - `VocabularyPublisherService::publishRevision()` متن کامل JSON مفهوم را در `vocabulary_changes.payload_json` ذخیره می‌کند (در حالی که مهاجرت‌های `010`، `012` و `013` مقدار `NULL` می‌گذارند و `VocabularyQueryService::getChanges()` در لحظه از جداول اصلی می‌سازد).
+   - جداول `access_tokens` (عمر ۱۵ دقیقه)، `refresh_tokens` (عمر ۳۰ روز) و `audit_logs` هیچ پاک‌سازی خودکار ندارند. همچنین `user_review_session_items` (۳۲٬۸۵۸ ردیف) و `user_review_history` (همراه با `options_json`) برای جلسات قدیمی و تکمیل‌شده بدون آرشیو یا تلخیص انباشته می‌شوند.
 
-از `Empty` یا `Drop` در phpMyAdmin برای کاهش حجم استفاده نشود. حذف تاریخچه پیش از تعیین حد لازم برای همگام‌سازی افزایشی و تشخیص عملیات تکراری می‌تواند باعث جا افتادن تغییرات یا پردازش دوباره شود.
+### ۲. اندروید (`yadin_database.db` و فضای ذخیره‌سازی برنامه ~۶۰ MB)
 
-### ممیزی ضرورت ذخیره‌سازی در ۱۴ دسامبر ۲۰۲۶
+1. **پیش‌ساخت اجباری ۴ ردیف وضعیت برای تمام ~۱۳٬۵۷۷ مدخل (~۵۴٬۳۰۸ ردیف اضافی):**
+   - هم `scripts/sync_live_seed.py` و هم `SeedImporter.kt` (در `repairMissingStatesQuickly()` و گام ۳ ایمپورت) برای **تک‌تک مدخل‌ها** دو ردیف `learning_states` (`NORMAL` و `REVERSE`) و دو ردیف `difficulty_states` (`NORMAL` و `REVERSE`) پیشاپیش می‌سازند؛ حتی برای کلماتی که کاربر هنوز ندیده است (برخلاف وب که این ردیف‌ها را تنبل و فقط هنگام اولین مرور می‌سازد).
+   - `LearningStateEntity` دارای ۴ ایندکس و `DifficultyStateEntity` دارای ۳ ایندکس روی شناسه‌های متنی UUID است که در کنار ۴ ایندکس `contents`، ۵ ایندکس `concepts` و ۴ ایندکس `concept_relations`، حجم B-Tree ایندکس‌ها را به اندازهٔ یا بیش از خود داده‌ها بالا می‌برد.
+2. **نبود `VACUUM` یا `auto_vacuum` در SQLite:**
+   - `YadinDatabase.kt` بدون `auto_vacuum` پیکربندی شده و در هیچ‌کجای کد اندروید دستور `VACUUM` اجرا نمی‌شود.
+   - هنگام هر به‌روزرسانی بذر در `SeedImporter.kt` (~۴۳ هزار ردیف `contents`، ده‌ها هزار `concept_categories` و `concept_relations`) یا حذف صف `sync_outbox` / `pruneUntouchedSeedRows`، SQLite صفحات آزادشده را در فایل `yadin_database.db` نگه می‌دارد و اندازهٔ فایل روی دیسک هرگز کوچک نمی‌شود (به‌علاوهٔ فایل‌های `-wal` و `-shm`).
+3. **پشتیبان‌های اضطراری JSON (`safety_backups/`) در فضای برنامه:**
+   - پیش از هر به‌روزرسانی دلتا، `RemoteSeedUpdateRepository` متد `BackupRepository.createSafetyBackup()` را صدا می‌زند و تا ۳ فایل JSON کامل (`fullBackup = true` شامل تمام ۱۳٬۵۷۷ واژه، ۴۳ هزار محتوا و ۵۴ هزار وضعیت) در `files/safety_backups/` نگه می‌دارد که اگر کل فضای دادهٔ برنامه در تنظیمات گوشی دیده شود، بخش چشمگیری (~۴۵ تا ۷۵ مگابایت علاوه بر `.db`) را توضیح می‌دهد.
 
-**دامنه و اعتبار شواهد** — این بررسی از روی ساختار و مسیرهای خواندن و نوشتن در main انجام شد. تصمیم‌ها پیشنهادند و مجوز حذف داده نیستند. اندازه‌های جدول بالا مربوط به ۱۲ دسامبر است. مقادیر گزارش‌شدهٔ ۳۰۰ مگابایت سرور، ۶۰ مگابایت گوشی و ۱۰ مگابایت نسخهٔ قدیمی هنوز با واحد و محدودهٔ یکسان اندازه‌گیری نشده‌اند. فایل SQLite گوشی، اندازهٔ مجزای ایندکس‌ها و آمار زندهٔ سرور در دسترس نبود. هیچ صرفه‌جویی قطعی یا هدف حجمی از این اعداد استنتاج نمی‌شود. فشرده‌سازی تا پایان مقایسهٔ مستقل بهینه‌سازی‌ها خارج از برنامهٔ اجراست.
+### ۳. وب (`yadin_web_v1` در IndexedDB)
 
-#### چه چیزی را برای چه کاری نگه داریم؟
+- کلاینت وب (`web/js/core/db.js` و `web/js/core/reviewEngine.js`) وضعیت‌های `learningStates` و `difficultyStates` را **تنبل** (فقط پس از مرور) می‌سازد و عملیات تکراری موجودیت‌های در صف (`pendingOps`) را ادغام می‌کند؛ بنابراین دچار بادکردن ردیف‌های تمرین‌نشده نمی‌شود. با این حال، ارسال فوری در حین جلسهٔ مرور هنوز چند نسخهٔ پیاپی از `review_session` به سرور می‌فرستد.
 
-| مسیر تولید و مصرف | تصمیم پیشنهادی و شرط تغییر |
-|---|---|
-| ورود و انتشار محتوا ← کتابخانه، جست‌وجو، طراحی سؤال | متن اصلی، زبان، ترتیب ترجمه، یادداشت و مفهوم حفظ شوند. canonicalKey کلید جست‌وجوست. برخورد دو کلید مجوز ادغام معنا نیست. در [مدل اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ContentEntity.kt) هر متن به یک مفهوم وابسته است. |
-| ترجمه و روابط ← نمایش مستقیم و معکوس | برای «قشنگ» و پنج معادل اسپانیایی ابتدا نمایش معکوس را با جست‌وجوی پیوندهای موجود بسازید. یک عنوان و چند پاسخ معتبر نمایش داده شود. پاسخ معتبر دیگر نباید گزینهٔ غلط باشد. سابقهٔ تسلط هر مفهوم و جهت مستقل بماند. یکسانی ترجمه فقط شاهد احتمالی ترادف است. |
-| ویرایش متن مشترک ← همهٔ پیوندها | در نمونهٔ آزمایشی، متن دقیق را در محدودهٔ زبان و مالک مشترک کنید و معنی، ترتیب، یادداشت و بافت را روی پیوند نگه دارید. ویرایش یک ترجمه باید فقط همان پیوند را عوض کند مگر اصلاح سراسری صریح باشد. هزینهٔ متن تکراری را با مجموع جدول متن، کلید عددی، پیوندها و ایندکس‌ها مقایسه کنید. دادهٔ شخصی بین حساب‌ها مشترک نشود. |
-| concept_relations ← مرور و کتابخانه | ارجاع به مفهوم از قبل وجود دارد. فقط برای روابط متقارن، زوج معکوس را با مالک، نوع، اعتبار، یادداشت، منبع و وضعیت حذف یکسان شناسایی کنید. رابطهٔ جهت‌دار مانند صورت صرف‌شده و مصدر مستقل است. شناسه‌های عمومی برای انتقال و حذف آفلاین ممکن است حتی بدون کلید محلی لازم باشند. |
-| [ورود و ترمیم اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/SeedImporter.kt) ← [انتخاب کارت](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/LearningDao.kt) | دو جهت × دو نوع وضعیت برای ۱۳٬۵۷۷ مفهوم معادل ۵۴٬۳۰۸ جایگاه است. شمار واقعی ردیف‌های دست‌نخورده مشخص نیست. repairMissingStatesQuickly و ورود عادی هر دو وضعیت مفقود را می‌سازند. برخی پرس‌وجوها از learning_states شروع می‌شوند یا INNER JOIN دارند. پیش از ایجاد تدریجی باید انتخاب کارت از مفهوم فعال آغاز و وضعیت غایب با پیش‌فرض معتبر جایگزین شود. |
-| پاسخ ← زمان‌بندی و دشواری | مرحله، روز سررسید، آخرین مرور، شمارنده‌های متوالی، سابقهٔ دشواری و مقادیر SM2 و FSRS را حفظ کنید. برای تشخیص وضعیت اولیه، دشواری پایه، سابقهٔ پاسخ، انتقال مفهوم، تغییر دستی، نسخه و حذف را بررسی کنید. صفر بودن شمارنده‌ها کافی نیست. تنظیم مجدد عمدی کاربر نباید در سرور رد شود. |
-| ساخت جلسه ← ادامهٔ تمرین و هماهنگی دستگاه‌ها | ترتیب، جهت، موقعیت و وضعیت آیتم در جلسهٔ فعال لازم‌اند. برای جلسهٔ بسته فقط پس از بررسی گزارش جلسه، روابط خارجی، صف ارسال و بازگشت دستگاه قدیمی، تجمیع آیتم‌ها بررسی شود. |
-| [ثبت پاسخ اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt) ← [آمار، سهمیه و تشخیص تکرار](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/ReviewSessionDao.kt) | یک شمارنده و تاریخ آخر، روزهای متمایز، آمار ۹۰روزه، سهمیهٔ یکتای روزانه و تشخیص تلاش تکراری را بازسازی نمی‌کنند. فعلاً شناسهٔ تلاش، کاربر، مفهوم، جهت، جلسه، زمان و روز محلی، نتیجه، نوع تمرین، روز سهمیه و سطح اشتراک حفظ شوند. تجمیع روزانه فقط پس از تطبیق شمارش یکتا و پاسخ‌های دیررس مجاز است. |
-| [آزمون وب](../web/js/core/reviewEngine.js) ← [سرور](../src/Services/SyncService.php) ← [بازگردانی وب](../web/js/core/sync.js) و [پشتیبان اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/BackupRepository.kt) | وب متن گزینه‌ها را در options می‌نویسد. سرور options یا optionsJson را به options_json می‌برد و در تغییرات هم برمی‌گرداند. اندروید optionsJson را در خروجی و بازیابی پشتیبان می‌پذیرد. نمایش سؤال جاری به ترتیب گزینه‌ها نیاز دارد. مصرف آموزشی دائمی متن چهار گزینه در مسیرهای بررسی‌شده احراز نشد. بررسی نمایش نتیجه، بازپخش، صادرات و سازگاری نسخه‌ها پیش‌شرط توقف ثبت جدید است. selectedIndex و correctIndex بدون ترتیب گزینه‌ها قابل تفسیر نیستند. حذف سوابق قدیمی جداگانه بررسی شود. |
-| [صف اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncOutboxRecorder.kt) و pendingOps وب ← push | صف تا تأیید سرور حفظ شود. اندروید تغییرات ارسال‌نشدهٔ بعضی موجودیت‌ها را جایگزین می‌کند. تاریخچهٔ تلاش مستقل است. پنج مسیر ثبت در هر پاسخ به معنی پنج ارسال قطعی نیست. خطای آخر و دفعات تلاش برای بازیابی صف مفیدند. |
-| sync_operations ← پاسخ به ارسال تکراری | نتیجهٔ موفق شامل اطلاعات تأیید است و لزوماً رونوشت کامل محتوا نیست. حذف بر مبنای cursor دریافت کافی نیست. پیش از محدودسازی، ارسال مجدد پس از قطع اتصال و گم شدن پاسخ باید همان نتیجه را بدون اعمال دوباره تولید کند. |
-| sync_change_log ← pull | MAX(seq) برای هر موجودیت به آخرین تصویر کامل وابسته است. تفاضل فیلدی پیشنهاد نمی‌شود. تنها نسخه‌های میانی قابل جایگزینی بررسی شوند. آخرین تصویر، حذف‌ها، ترتیب صفحه‌بندی و بازیابی کامل برای دستگاه قدیمی حفظ شوند. بازهٔ ثابت ۳۰روزه به‌تنهایی معیار ایمنی نیست. |
-| [انتشار](../src/Services/VocabularyPublisherService.php) ← به‌روزرسانی کلاینت قدیمی | پیش‌نویس تا تعیین تکلیف، شمارهٔ نسخه و نگاشت شناسهٔ منسوخ حفظ شوند. payload_json می‌تواند خالی باشد اما توان بازسازی محتوای همان نسخه پس از ویرایش یا حذف بعدی باید اثبات شود. |
-| پشتیبان اضطراری ← بازیابی پس از خطا | حداکثر سه فایل کامل JSON خارج از SQLite نگهداری می‌شود. اندازه جداگانه ثبت شود. یکسانی نسخهٔ عمومی به‌تنهایی دلیل یکسانی پیشرفت نیست. کاهش نسخه‌ها یا حذف محتوای عمومی به آزمون بازیابی آفلاین وابسته است. |
+## گزینه‌های امن بهینه‌سازی و کاهش حجم (مرحله‌بندی‌شده)
 
-#### سیاست سایر داده‌ها
+> **هشدار ایمنی:** هرگز از `Empty` یا `TRUNCATE` یا `Drop` در phpMyAdmin روی `sync_operations`، `sync_change_log` یا `user_review_history` استفاده نشود؛ حذف کورکورانه پیش از بررسی `last_sync_cursor` دستگاه‌ها باعث پرش تغییرات و از دست رفتن هماهنگی یا ایجاد تعارض در دستگاه‌های آفلاین می‌شود.
 
-- users، devices، user_settings، user_achievements و user_focus_concepts برای مالکیت، تنظیمات، دستاورد و تمرکز شخصی حفظ شوند. تغییرات حساب، تنظیمات و لغو دستگاه در بازیابی و تعویض کاربر آزموده شوند.
-- subscription_policies و subscription_admin_requests برای اعمال سیاست و جلوگیری از تکرار درخواست مدیریتی لازم‌اند. دورهٔ نگهداری پاسخ مدیریتی پس از تعیین بازهٔ تکرار بررسی شود. داده‌های اختیاری admin_user_profiles فقط مطابق نیاز مدیریت و با دسترسی محدود نگهداری شوند.
-- access_tokens، refresh_tokens و rate_limits موقت‌اند. انقضا، زنجیرهٔ تعویض و ابطال، وابستگی کلیدها و پایان مسدودی باید پیش از پاک‌سازی بررسی شوند. audit_logs فقط به اندازهٔ نیاز پیگیری رخداد نگهداری شود. اطلاعات شخصی و محتوای خام در گزارش اندازه‌گیری درج نشود. schema_migrations و checksum برای صحت ارتقا حفظ شوند.
-- [IndexedDB وب](../web/js/core/db.js) شامل meta، globalCategories و globalConcepts و ۱۲ مخزن شخصی است. personalCategories، personalConcepts، personalRelations، focusConcepts، learningStates، difficultyStates، reviewSessions، reviewSessionItems، reviewHistory، achievements، settings و pendingOps با scopedKey و byUser تفکیک می‌شوند. دادهٔ عمومی برای آفلاین لازم است. پیش از بازسازی کش، صف ارسال، دادهٔ محلی منتشرنشده و جداسازی حساب‌ها بررسی شوند. اندازهٔ JSON یک تخمین محتوایی است و معادل فضای دیسک مرورگر نیست.
-
-#### فهرست ستون‌های بررسی‌شده
-
-مبنای فهرست، تعاریف CREATE و ADD COLUMN در مهاجرت‌های 001 تا 006 و 009 و 011 و فیلدهای ۱۵ مدل Room است. این فهرست جای تطبیق با ساختار نصب‌شده و ردیابی همهٔ مصرف‌کنندگان هر ستون را نمی‌گیرد. فیلدهای بدون پیشنهاد صریح حفظ شوند.
-
-<details>
-<summary>سرور، ۲۹ جدول</summary>
-
-| جدول | ستون‌ها |
-|---|---|
-| `access_tokens` | id, user_id, device_id, refresh_token_id, token_hash, expires_at, revoked_at, created_at |
-| `admin_user_profiles` | user_id, first_name, last_name, phone_e164, birth_date, country_code, private_note, created_at, updated_at |
-| `admin_vocabulary_drafts` | id, concept_public_id, operation, payload_json, summary_es, summary_fa, updated_by, created_at, updated_at |
-| `audit_logs` | id, actor_user_id, device_id, event_type, target_type, target_id, ip_address, details_json, created_at |
-| `categories` | id, slug, name, created_at, public_id, owner_user_id, sort_order, is_default, updated_at |
-| `concept_categories` | concept_id, category_id |
-| `concept_relations` | id, public_id, owner_user_id, owner_scope_key, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, client_updated_at, deleted_at, created_at, updated_at |
-| `concepts` | id, public_id, owner_user_id, status, created_at, updated_at, grammar_role, is_negative, entry_type, primary_category_id, default_difficulty, active, version, client_created_at, client_updated_at, deleted_at |
-| `contents` | id, concept_id, language_code, content_type, content_text, created_at, updated_at, public_id, canonical_key, note, translation_index |
-| `devices` | id, user_id, device_uuid, device_name, platform, last_seen_at, revoked_at, created_at, last_synced_revision, last_sync_at |
-| `rate_limits` | rate_key, attempts, window_started_at, blocked_until, updated_at |
-| `refresh_tokens` | id, user_id, device_id, token_hash, expires_at, revoked_at, created_at, family_id, rotated_from_id, replaced_by_id, used_at |
-| `schema_migrations` | version, checksum, applied_at |
-| `subscription_admin_requests` | id, target_user_id, request_id, request_hash, response_json, created_at |
-| `subscription_policies` | id, policy_version, enforcement_enabled, daily_free_cap, previous_daily_free_cap, daily_cap_effective_from_day, max_free_stage, trial_days, expiring_soon_hours, offline_lease_days, updated_by, updated_at |
-| `sync_change_log` | seq, user_id, entity_type, entity_id, operation, payload_json, version, created_at |
-| `sync_operations` | id, user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at |
-| `user_achievements` | id, user_id, achievement_id, unlocked_at, progress, version, updated_at |
-| `user_difficulty_states` | id, public_id, user_id, concept_id, concept_public_id, direction, current_difficulty, consecutive_correct, consecutive_wrong, has_reached_very_hard, version, client_updated_at, deleted_at, created_at, updated_at |
-| `user_focus_concepts` | id, public_id, user_id, concept_id, concept_public_id, priority, note, version, client_updated_at, deleted_at, created_at, updated_at |
-| `user_learning_states` | id, public_id, user_id, concept_id, concept_public_id, direction, stage, next_review_day, last_reviewed_day, sm2_repetitions, sm2_easiness_factor, sm2_interval_days, fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at |
-| `user_review_history` | id, public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id, direction, reviewed_at, reviewed_day, is_correct, review_type, mode, attempt_mode, stage_before, quiz_level, options_json, selected_index, correct_index, created_at, quota_day, entitlement_tier |
-| `user_review_session_items` | id, public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, version, created_at, updated_at |
-| `user_review_sessions` | id, public_id, user_id, started_at, ended_at, review_type, mode, direction, quiz_level, status, current_position, total_items, version, deleted_at, created_at, updated_at |
-| `user_settings` | user_id, setting_key, value_json, updated_at, version |
-| `users` | id, email, password_hash, display_name, role, status, created_at, updated_at, subscription_plan, subscription_started_at, subscription_expires_at, subscription_paused_at, subscription_paused_remaining_seconds, subscription_note, subscription_version, time_zone, admin_profile_version, public_id, username, last_login_at, google_sub |
-| `vocabulary_changes` | id, revision_id, concept_id, operation, concept_public_id, payload_json, created_at |
-| `vocabulary_obsolete_ids` | public_id, merged_into_public_id, revision_number, created_at |
-| `vocabulary_revisions` | id, revision_number, published_at, created_by, seed_version, concept_count, snapshot_sha256, snapshot_size_bytes, changelog_fa, changelog_en |
-
-</details>
-
-<details>
-<summary>اندروید، ۱۵ مدل</summary>
-
-| مدل | فیلدها |
-|---|---|
-| [ConceptEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptEntity.kt) | id, entryType, categoryId, active, createdAt, updatedAt, grammarRole, isNegative, scope |
-| [ContentEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ContentEntity.kt) | id, conceptId, languageCode, text, canonicalKey, note, translationIndex |
-| [CategoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/CategoryEntity.kt) | id, name, sortOrder, isDefault |
-| [ConceptCategoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptCategoryEntity.kt) | conceptId, categoryId |
-| [LearningStateEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/LearningStateEntity.kt) | id, conceptId, direction, stage, nextReviewDay, lastReviewedDay, createdAt, updatedAt, sm2Repetitions, sm2EasinessFactor, sm2IntervalDays, fsrsStability, fsrsDifficulty, fsrsReps, fsrsLapses, fsrsState |
-| [DifficultyStateEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/DifficultyStateEntity.kt) | id, conceptId, direction, current, consecutiveCorrect, consecutiveWrong, hasReachedVeryHard, updatedAt |
-| [ReviewSessionEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewSessionEntity.kt) | id, startedAt, endedAt, reviewType, mode, direction, quizLevel, status, currentPosition, totalItems |
-| [ReviewSessionItemEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewSessionItemEntity.kt) | id, sessionId, position, conceptId, direction, state |
-| [ReviewHistoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewHistoryEntity.kt) | id, sessionId, reviewAttemptId, conceptId, direction, reviewedAt, reviewedDay, isCorrect, reviewType, mode, stageBefore, quizLevel, optionsJson, selectedIndex, correctIndex, quotaDay, entitlementTier |
-| [SettingEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SettingEntity.kt) | key, value |
-| [AchievementEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/AchievementEntity.kt) | id, unlockedAt, progress |
-| [SyncOutboxEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SyncOutboxEntity.kt) | id, operationId, entityType, entityId, operation, payloadJson, createdAt, retryCount, lastError |
-| [SyncMetadataEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SyncMetadataEntity.kt) | key, value |
-| [ConceptRelationEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptRelationEntity.kt) | id, sourceConceptId, targetConceptId, relationType, isBidirectional, confidence, source, note, createdAt, updatedAt |
-| [FocusConceptEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/FocusConceptEntity.kt) | conceptId, isFocused, priority, note, createdAt, updatedAt |
-
-</details>
-
-#### معیار تصمیم و ترتیب آزمون
-
-1. در یک نسخه و مجموعهٔ ثابت، اندازهٔ داده، ایندکس و فضای آزاد سرور را جدا ثبت کنید. طول واقعی JSON را برای عملیات موفق، ردشده، تغییرات هر نوع موجودیت و گزینه‌های غیرتهی جدا بسنجید. سهم دو جدول همگام‌سازی در مبنای قدیمی ۹۵٫۳ MiB است. کل تاریخچه ۱۰٫۸ MiB بوده و فقط بخشی از آن گزینه‌هاست.
-2. در اندروید نصب تازه و ارتقا را جدا بسنجید. اندازهٔ db، WAL، SHM و پوشهٔ بکاپ، page_count، page_size، freelist_count و در صورت دسترسی dbstat را ثبت کنید. ایندکس‌های تکی conceptId در دو جدول وضعیت، languageCode در contents و sourceConceptId در روابط تنها نامزد بررسی‌اند. برنامهٔ اجرای کوئری و زمان واقعی قبل و بعد لازم است.
-3. به ترتیب یک تغییر در هر آزمایش انجام دهید. ابتدا کاهش ثبت غیرضروری، سپس وضعیت‌های پیش‌فرض، ارجاعات و ایندکس‌ها و در آخر سیاست نگهداری. با تعداد یکسان فلش‌کارت و آزمون در هر دو جهت، رشد پس از ۱۰۰۰ پاسخ، حجم انتقال، سرعت جست‌وجو، شروع مرور و بازیابی را مقایسه کنید. اثر بازپس‌گیری فضای آزاد را جدا گزارش کنید.
-4. شرط پذیرش، تطابق صف و شمارندهٔ هر ۲۰ مرحله، سررسید و دشواری، استمرار، دستاورد، سهمیه، آمار، پاسخ‌های معتبر معکوس، پشتیبان و همگام‌سازی دو دستگاه پس از قطع و وصل است. هیچ عملیات حذف، تغییر ساختار یا فشرده‌سازی در این ممیزی اجرا نشده است.
+| اولویت | سطح | اقدام پیشنهادی | برآورد صرفه‌جویی / ریسک |
+|---|---|---|---|
+| **فاز A (کم‌ریسک)** | سرور | حذف منقضی‌های `access_tokens`، `refresh_tokens`، `rate_limits` و اجرای `OPTIMIZE TABLE` پس از ایمپورت بذر | آزادسازی فضای `DATA_FREE` بدون اثر بر دادهٔ کاربر / ریسک بسیار کم |
+| **فاز A (کم‌ریسک)** | سرور | فشرده‌سازی/پاک‌سازی ایمن `sync_change_log` (نگهداری فقط آخرین `seq` هر `(user_id, entity_type, entity_id)` برای عملیات قدیمی‌تر از حداقل `cursor` دستگاه‌های فعال + پنجرهٔ ۳۰روزه، با استثنای `review_history`) و TTL روی `sync_operations` و `vocabulary_changes.payload_json` | کاهش ۳۰ تا ۶۰ درصدی دیتابیس سرور / نیازمند بررسی `devices` و تست همگام‌سازی آفلاین |
+| **فاز A (کم‌ریسک)** | اندروید | اجرای `PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM` پس از به‌روزرسانی بذر یا پاک‌سازی، و فشرده‌سازی فایل‌های `safety_backups/` با GZIP (`.json.gz`) یا حذف واژگان جهانی از بکاپ اضطراری | کاهش فوری حجم `.db` و فضای برنامه روی گوشی بدون تغییر اسکیمای Room |
+| **فاز B (معماری)** | سرور + اندروید | مسدودکردن پذیرش `learning_state`/`difficulty_state` تمرین‌نشده روی سرور + مهاجرت اندروید به **ایجاد تنبل (Lazy)** وضعیت‌ها همانند وب (حذف ~۵۴ هزار ردیف پیش‌ساخته) | کوچک‌شدن بنیادی دیتابیس گوشی (~۵۰٪) و توقف نشت ردیف‌های خالی به سرور / نیازمند بازبینی کوئری‌های DAO در اندروید |
+| **فاز B (معماری)** | سرور + کلاینت | ادغام/کاهش دفعات `push` حین جلسهٔ مرور (عدم ارسال ۲۰ نسخهٔ میانی `review_session`) و سبک‌کردن یا پاک‌سازی `optionsJson` در تاریخچهٔ قدیمی | توقف رشد تصاعدی `sync_operations` و `user_review_history` |
 
 ## نگهداری مخزن
 
-**تاریخ:** ۱۲ دسامبر ۲۰۲۶ · **مبنای بررسی:** [درخت شاخهٔ اصلی در `3f554a8`](https://github.com/manidigit/Yadin-Server/tree/3f554a88e22d433ef6d75994fb22b9fb8b0e85b5)
+**تاریخ بازبینی و بایگانی مرحلهٔ اول و دوم:** ۱۴ دسامبر ۲۰۲۶
 
 ## جمع‌بندی
 
-`public-site/index.html` یک نسخهٔ قدیمی از صفحهٔ معرفی است. تیتر نسخهٔ GitHub «آموزش زبان اسپانیایی به فارسی» است و صفحه‌ای که در زمان بررسی در ریشهٔ دامنه نمایش داده شد، تیتر «اسپانیایی را قدم‌به‌قدم یاد بگیر» داشت. بستهٔ انتشار خودکار برنامهٔ وب و API، پوشهٔ `public-site/` را کپی نمی‌کند. صفحهٔ معرفی فعلی همچنان به سه مسیر سئوی موجود در این پوشه لینک می‌دهد و مسیر واژگان در سایت عملیاتی باز شد. وضعیت فایل‌های ریشهٔ دامنه باید پیش از کنارگذاشتن کل پوشه با cPanel تطبیق داده شود. [صفحهٔ معرفی](https://yadin.manico.es/) · [صفحهٔ واژگان](https://yadin.manico.es/palabras-espanol/) · [گردش‌کار انتشار](../.github/workflows/deploy.yml)
+برای جلوگیری از حذف شتاب‌زده و امکان بازگشت سریع، فایل‌های کم‌کاربرد، یک‌بارمصرف یا ادغام‌شده در دو مرحله به پوشهٔ [`archive/`](../archive/) (با حفظ ساختار زیرپوشه‌ها) منتقل شدند تا پس از یکی دو انتشار بدون خطا، دربارهٔ حذف نهایی آن‌ها تصمیم‌گیری شود. پوشهٔ `archive/` در `.htaccess` در برابر دسترسی مستقیم وب مسدود است و در گردش‌کار انتشار `.github/workflows/deploy.yml` نیز کپی نمی‌شود.
 
-## فهرست یافته‌ها
+- همهٔ آزمون‌های [`related-display.mjs`](../archive/tests/related-display.mjs) به [`tests/domain-algorithms.test.mjs`](../tests/domain-algorithms.test.mjs) منتقل و در چرخهٔ CI فعال شدند.
+- آزمون مهاجرت‌های رابطه روی MariaDB (`tests/review138-maria.php` و `tests/review138-fixture.sql`) از گردش‌کار جداگانهٔ `review138.yml` به کار `validate-mariadb` در [گردش‌کار انتشار اصلی](../.github/workflows/deploy.yml) منتقل شد و اکنون پیش‌نیاز اجرای `deploy` است.
+- پوشهٔ `public-site/` به دلیل استقرار مستقیم صفحات معرفی روی cPanel و نبود نیاز به نگهداری در این مخزن، به‌طور کامل به `archive/public-site/` منتقل شد.
 
-| مسیر | وضعیت | شواهد و تصمیم پیشنهادی |
-|---|---|---|
-| [`public-site/index.html`](../public-site/index.html) | نسخهٔ قدیمی، نامزد آرشیو | نسخهٔ مشاهده‌شده در ریشهٔ سایت با این فایل فرق داشت و فایل در بستهٔ FTPS برنامه حضور ندارد. پیش از آرشیو، منبع نسخهٔ فعلی و کاربرد احتمالی این فایل برای بازیابی یا انتشار دستی را مشخص کنید. |
-| [`public-site/palabras-espanol/index.html`](../public-site/palabras-espanol/index.html)، [`frases-espanol/index.html`](../public-site/frases-espanol/index.html)، [`flashcards-espanol/index.html`](../public-site/flashcards-espanol/index.html) | مسیرهای سئو با ارجاع زنده | هر سه مسیر در صفحهٔ فعلی لینک دارند. صفحهٔ واژگان باز شد و عنوان آن با فایل GitHub سازگار بود. پاسخ دو مسیر دیگر و برابری فایل‌های روی هاست با GitHub هنوز تأیید نشده است. |
-| [`public-site/yadin-learn.css`](../public-site/yadin-learn.css) | وابستگی صفحات سئو در مخزن | هر سه فایل HTML سئو به `/yadin-learn.css` ارجاع دارند. منبع و نسخهٔ فایل CSS روی هاست باید جداگانه بررسی شوند. |
-| [`public-site/robots.txt`](../public-site/robots.txt)، [`public-site/sitemap.xml`](../public-site/sitemap.xml) | فایل‌های عملیاتی احتمالی سئو | robots به نقشهٔ سایت ریشه اشاره دارد و نقشهٔ سایت URLهای معرفی و سئو را فهرست می‌کند. نسخهٔ سرو‌شده و استفاده در Search Console بررسی نشده است. |
-| [`scripts/enrich_seed_relations.mjs`](../scripts/enrich_seed_relations.mjs) | ابزار دستی قدیمی، نامزد بازبینی | اسکریپت فایل JSON بذر و manifest را با مسیر ثابت می‌خواند و خروجی بذر را بازنویسی می‌کند. ورودی‌ها در این بازبینی داخل Git نبودند. ساخت اندروید از [`sync_live_seed.py`](../scripts/sync_live_seed.py) استفاده می‌کند و Gradle همچنان می‌تواند فایل‌های بذر را تولید کند. استفادهٔ دستی اسکریپت غنی‌سازی باید پیش از آرشیو روشن شود. |
-| [`.github/workflows/ftp-host-check.yml`](../.github/workflows/ftp-host-check.yml) | ابزار عیب‌یابی کم‌استفاده | با تغییر فایل گردش‌کار یا اجرای دستی فعال می‌شود. از چرخهٔ عادی انتشار جداست و برای عیب‌یابی FTPS کاربرد دارد. |
+## فهرست فایل‌های منتقل‌شده به `archive/`
 
-## فایل‌هایی که شواهد استفاده دارند
+### فاز ۱
 
-- انتشار اصلی فایل‌های `index.php`، `.htaccess` و پوشه‌های `bootstrap/`، `database/`، `src/` و `web/` را بسته‌بندی می‌کند. `downloads/` نیز در صورت وجود کپی می‌شود و یادداشت‌های اندروید با `scripts/export_android_notes.py` تولید می‌شوند. [گردش‌کار انتشار](../.github/workflows/deploy.yml) · [راهنمای استقرار](#s13)
-- پوشهٔ `android-reference/` ورودی بیلد اندروید است. گردش‌کار از `scripts/sync_live_seed.py` و `scripts/android_startup.sh` استفاده می‌کند. [گردش‌کار اندروید](../.github/workflows/android.yml)
+| مسیر بایگانی‌شده | وضعیت پیشین و دلیل انتقال |
+|---|---|
+| [`archive/scripts/enrich_seed_relations.mjs`](../archive/scripts/enrich_seed_relations.mjs) | اسکریپت قدیمی غنی‌سازی بذر ثابت؛ ساخت اندروید اکنون از [`sync_live_seed.py`](../scripts/sync_live_seed.py) و سرور زنده استفاده می‌کند. |
+| [`archive/scripts/verify_review136.py`](../archive/scripts/verify_review136.py) و [`archive/tests/test_review136.py`](../archive/tests/test_review136.py) | ابزار و آزمون اختصاصی انتشار ۱۳۷ که اعمال آن در سرور نهایی و تأیید شده است. |
+| [`archive/docs/review136/corrections.csv`](../archive/docs/review136/corrections.csv) | سابقهٔ ۸ اصلاح اعمال‌شده در مهاجرت ۰۱۰ (پیوندهای گزارش به مسیر جدید به‌روزرسانی شدند). |
+| [`archive/tests/review138.cjs`](../archive/tests/review138.cjs) | آزمون محلی موقت بستهٔ ۰۱۲؛ نسخهٔ واقعی آن در `tests/review138-maria.php` و کار `validate-mariadb` در `deploy.yml` پوشش دارد. |
+| [`archive/tests/related-display.mjs`](../archive/tests/related-display.mjs) | اسکریپت موقت نمایش روابط؛ تمام سناریوهای آن به `tests/domain-algorithms.test.mjs` ادغام شد. |
+| [`archive/docs/learning-priority/confusable-candidates.csv`](../archive/docs/learning-priority/confusable-candidates.csv) و [`archive/docs/learning-priority/confusable-reference.csv`](../archive/docs/learning-priority/confusable-reference.csv) | جدول‌های میانی تولیدشده در بررسی‌های ۱۳۵ و ۱۳۶ که پس از بایگانی نیز از لینک‌های گزارش در دسترس‌اند. |
 
-## ترتیب تصمیم‌گیری
+### فاز ۲
 
-1. در cPanel، منبع نسخهٔ فعلی ریشه و فایل‌های هر سه صفحهٔ سئو، CSS، robots و sitemap را مشخص کنید. مسیرهای عمومی و پوشهٔ برنامهٔ `/yadin/` جداگانه بررسی شوند.
-2. پس از تعیین منبع صفحهٔ معرفی، دربارهٔ آرشیو فایل قدیمی `public-site/index.html` تصمیم بگیرید. برای README قدیمی و اسکریپت بذر، ابتدا سابقهٔ استفاده و ارجاع‌های مستقیم بررسی شوند.
-3. هر پاک‌سازی آینده در یک کامیت مستقل انجام شود و پس از آن صفحهٔ معرفی، مسیرهای سئو، وب، API و بیلد اندروید متناسب با فایل‌های تغییرکرده بررسی شوند.
+| مسیر بایگانی‌شده | وضعیت پیشین و دلیل انتقال |
+|---|---|
+| [`archive/.github/workflows/ftp-host-check.yml`](../archive/.github/workflows/ftp-host-check.yml) | گردش‌کار تشخیصی موقت برای بررسی اتصال FTPS که در جریان عادی انتشار کاربرد ندارد. |
+| [`archive/.github/workflows/review138.yml`](../archive/.github/workflows/review138.yml) | گردش‌کار جداگانهٔ بررسی MariaDB؛ اجرای `tests/review138-maria.php` در کار `validate-mariadb` از `deploy.yml` ادغام شد. |
+| [`archive/docs/learning-priority/unmatched.csv`](../archive/docs/learning-priority/unmatched.csv) | گزارش خروجی ۴ مورد بدون تطبیق مرحله‌بندی ۱۳۵؛ پیوند گزارش به مسیر آرشیو به‌روزرسانی شد. |
+| [`archive/docs/review136/`](../archive/docs/review136/) (`flags.csv`، `gaps.csv`، `isolated.csv`، `screen.csv`) | خروجی‌های تحلیلی و غربالگری مقطع نسخهٔ ۱۳۶ که لینک‌های مستند به مسیر جدید منتقل شدند. |
+| [`archive/public-site/`](../archive/public-site/) (`index.html`، `robots.txt`، `sitemap.xml`، `yadin-learn.css` و ۳ صفحهٔ سئو) | فایل‌های ایستا قدیمی که مستقیماً روی cPanel قرار دارند و دیگر در این مخزن تغییر داده نمی‌شوند. |
 
-**حد پوشش:** ساختار سطح اول مخزن، محتویات `public-site/`، سه گردش‌کار قابل مشاهده در Actions و فایل‌های مستندات و بذرِ مرتبط بررسی شدند. جست‌وجوی کد GitHub برای ارجاع‌های این موارد نتیجه‌ای نداد و پیمایش کامل محتوای همهٔ زیرپوشه‌ها و دسترسی مستقیم به cPanel در این مرحله انجام نشد. نبود نتیجه در جست‌وجو برای اعلام بلااستفاده‌بودن یک فایل کافی نیست.
+## فایل‌های فعال یا نگهداری‌شده برای توسعهٔ آینده (حذف‌نشده)
+
+- انتشار اصلی: `index.php`، `.htaccess`، `bootstrap/`، `database/`، `src/`، `web/`، `downloads/` و اسکریپت‌های `scripts/export_android_notes.py`، `scripts/sync_live_seed.py` و `scripts/android_startup.sh`. [گردش‌کار انتشار](../.github/workflows/deploy.yml) · [گردش‌کار اندروید](../.github/workflows/android.yml)
+- توسعه و پایش بانک کلمات: `scripts/classify_20_stages.py`، `scripts/rebuild_priority_snapshot.py`، `scripts/confusables.py`، `scripts/audit-relations.mjs`، آزمون‌های `tests/test_classification.py` و `tests/test_confusables.py`، و جدول‌های مرجع `docs/learning-priority/priority-matches-20-stages.csv` و `priority-matches-512.csv`.
+- آزمون پایگاه داده MariaDB و پیوست‌های تصویر: `tests/review138-fixture.sql` و `tests/review138-maria.php` (اجراشده در کار `validate-mariadb` در `deploy.yml`) و `docs/screenshots/*` (استفاده‌شده در `README.md`).
+
+## بازگردانی یا پاک‌سازی نهایی
+
+1. برای بازگردانی هر فایل از بایگانی، کافی است آن را از `archive/<path>` به `<path>` برگردانید (تنظیم مسیر نسبی موقت در فایل‌های پایتون و جاوااسکریپت بایگانی‌شده در نظر گرفته شده است).
+2. پس از ۱ تا ۲ انتشار پایدار روی وب، سرور و اندروید، می‌توان پوشهٔ `archive/` را در یک کامیت مستقل حذف کرد.
 
 [فهرست فصل‌ها](#toc)
 

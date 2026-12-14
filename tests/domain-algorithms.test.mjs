@@ -5,7 +5,12 @@ import zlib from 'node:zlib';
 import { buildReviewSession } from '../web/js/core/reviewEngine.js';
 import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
 import { LEARNING_GROUPS } from '../web/js/domain/learningGroupCatalog.js';
-import { deduplicateConceptRelations, orderRelatedReview } from '../web/js/domain/relatedReview.js';
+import {
+  deduplicateConceptRelations,
+  orderRelatedReview,
+  relationScore,
+  studySections,
+} from '../web/js/domain/relatedReview.js';
 import {
   normalizeForSearch,
 } from '../web/js/domain/spanishMorphology.js';
@@ -2778,3 +2783,52 @@ test('computeReviewSetupCounts sets stopReason=null when cards and quota are ava
   assert.equal(stageLockedCounts.eligibleTotal, 0);
   assert.equal(stageLockedCounts.stopReason, 'STAGE_LOCKED_NO_NEW');
 });
+
+test('related display studySections deduplication, grouping, interference, and due-tier ordering parity', () => {
+  const link = (id, type) => ({
+    relatedConceptId: id,
+    relatedConcept: { id },
+    relatedEs: 'igual',
+    relationType: type,
+  });
+  const labels = { CONTRAST: 'contrast', RELATED_TO: 'other' };
+
+  for (const n of [1, 3, 30]) {
+    const links = Array.from({ length: n }, (_, i) => link(`id${i}`, 'RELATED_TO'));
+    const sections = studySections('owner', links, [], (x) => x, labels);
+    assert.equal(sections[0].items.length, n, `homographs and long lists (${n})`);
+  }
+
+  const merged = deduplicateConceptRelations([
+    link('b', 'ANTONYM'),
+    link('c', 'SYNONYM'),
+    { ...link('a', 'RELATED_TO'), source: 'USER' },
+    { ...link('a', 'CONTRAST'), note: 'difference' },
+    link('owner', 'RELATED_TO'),
+  ]);
+  const group = {
+    type: 'ROOT_FAMILY',
+    titleFa: 'family',
+    members: [
+      { conceptId: 'a', concept: { primaryEs: 'igual' } },
+      { conceptId: 'd', concept: { primaryEs: 'otra' } },
+    ],
+  };
+
+  const sections = studySections('owner', merged, [group], (x) => x, labels);
+  assert.equal(sections.map((s) => s.rank).join(','), '0,1,2,3', 'display order and self exclusion');
+  assert.equal(sections.flatMap((s) => s.items).length, 4, 'deduplicate across groups');
+
+  const row = sections[0].items[0];
+  assert.equal(row.tags.size, 3);
+  assert.equal(row.notes.has('difference'), true, 'personal link and note preserved');
+  assert.equal(merged.find((x) => x.relatedConceptId === 'a').blocksPromotion, true, 'spacing guard');
+  assert.equal(relationScore('CONTRAST', 1), 0);
+  assert.equal(relationScore('SYNONYM', 1), 0, 'interference');
+  assert.equal(
+    orderRelatedReview(['a', 'b', 'c'], () => new Map([['c', 1]]), (id) => (id === 'a' ? 0 : 1)).join(','),
+    'a,b,c',
+    'due tier'
+  );
+});
+

@@ -5,14 +5,14 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def verify(seed, delta):
     sql = (ROOT / 'database/migrations/010_reviewed_contrasts.sql').read_text(encoding='utf8')
     expected = {key: (a, b) for key, a, b in re.findall(
         r"SELECT '([^']+)' AS rid, '([^']+)' AS aid, '([^']+)' AS bid", sql)}
-    with (ROOT / 'docs/review136/corrections.csv').open(encoding='utf8') as stream:
+    with (ROOT / 'archive/docs/review136/corrections.csv').open(encoding='utf8') as stream:
         expected.update({key: (a, b) for key, a, b, *_ in csv.reader(stream)})
     if len(expected) != 41 or seed['metadata']['seedRevision'] != 137:
         raise ValueError('Expected 41 reviewed edges and a revision 137 seed')

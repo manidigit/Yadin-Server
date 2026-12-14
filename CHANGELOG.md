@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## نگهداری مخزن و بایگانی مرحلهٔ دوم — 2026-12-14
+
+- **انتقال ۱۴ فایل تحلیلی، وب ایستا و گردش‌کارهای فرعی به پوشهٔ `archive/` (فاز ۲ بدون حذف دائمی):** فایل‌های `.github/workflows/ftp-host-check.yml`، `.github/workflows/review138.yml`، `docs/learning-priority/unmatched.csv`، چهار فایل خروجی `docs/review136/` (`flags.csv`، `gaps.csv`، `isolated.csv`، `screen.csv`) و کل ۷ فایل `public-site/` با حفظ ساختار مسیر به `archive/` منتقل شدند.
+- **ادغام اعتبارسنجی MariaDB در گردش‌کار انتشار اصلی:** کار `validate-mariadb` (اجرای `tests/review138-maria.php` و تمرین اختیاری ۱۳۸/۱۳۹ روی MariaDB 10.6) به `.github/workflows/deploy.yml` اضافه شد تا پیش‌نیاز `deploy` باشد و گردش‌کار جداگانهٔ `review138.yml` بایگانی شود.
+- **به‌روزرسانی مستندات:** تمام پیوندهای گزارش در [مشخصات مشترک یادین](docs/Yadin-Specification.md) به مسیرهای جدید `archive/` اصلاح شدند و بخش نگهداری مخزن وضعیت فاز ۱ و ۲ را ثبت کرد.
+
+## نگهداری مخزن و بایگانی مرحلهٔ اول — 2026-12-14
+
+- **انتقال ۸ فایل موقت یا منسوخ‌شده به پوشهٔ `archive/` (فاز ۱ بدون حذف دائمی):** فایل‌های `scripts/enrich_seed_relations.mjs`، `scripts/verify_review136.py`، `tests/test_review136.py`، `tests/review138.cjs`، `tests/related-display.mjs`، `docs/learning-priority/confusable-candidates.csv`، `docs/learning-priority/confusable-reference.csv` و `docs/review136/corrections.csv` با حفظ ساختار مسیر به زیرپوشهٔ `archive/` منتقل شدند.
+- **ادغام آزمون‌های نمایش روابط در CI اصلی:** سناریوهای `related-display.mjs` (`studySections`، یکتاسازی، جلوگیری از تداخل و اولویت سررسید) به `tests/domain-algorithms.test.mjs` اضافه شدند.
+- **امنیت و مستندات:** دسترسی مستقیم وب به `archive/` در `.htaccess` مسدود و لینک‌ها و بخش نگهداری مخزن در [مشخصات مشترک یادین](docs/Yadin-Specification.md) به‌روزرسانی شدند. ابزارهای فعال دسته‌بندی، تشخیص کلمات مشابه، تست‌های پایه، اسکرین‌شات‌ها و `public-site/` دست‌نخورده باقی ماندند.
+
 ## مستندات پروژه — 2026-12-14
 
 مستندات فنی در [مشخصات مشترک یادین](docs/Yadin-Specification.md) ادغام شدند. جدول‌های ورودی ابزار مقایسهٔ کلمات در مسیر قبلی حفظ شدند.

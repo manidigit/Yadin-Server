@@ -9,7 +9,7 @@ DirectoryIndex index.php
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
     # Block web access to internal directories and sensitive files
-    RewriteRule ^(android-reference|bin|bootstrap|config|database|docs|src|storage|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(android-reference|archive|bin|bootstrap|config|database|docs|src|storage|tests|vendor)(/|$) - [F,L,NC]
     RewriteRule (^|/)\. - [F,L,NC]
     RewriteRule ^(composer\.(json|lock)|README\.md|ANDROID_AUDIT_AND_GEMINI_INSTRUCTIONS\.md|GEMINI_HANDOFF\.md)$ - [F,L,NC]
     RewriteRule \.(sql|bak|log|sh|env)$ - [F,L,NC]

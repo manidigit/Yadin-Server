@@ -1,9 +1,12 @@
 import csv
 import sqlite3
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 class ReviewedRelations(unittest.TestCase):
     def test_patch(self):
@@ -21,7 +24,7 @@ class ReviewedRelations(unittest.TestCase):
           target_concept_id INTEGER,target_concept_public_id TEXT, relation_type TEXT,is_bidirectional INTEGER,
           confidence REAL,source TEXT,note TEXT,owner_user_id INTEGER,deleted_at TEXT,version INTEGER DEFAULT 1);
         """)
-        with (ROOT/'docs/review136/corrections.csv').open(encoding='utf8') as f:
+        with (ROOT/'archive/docs/review136/corrections.csv').open(encoding='utf8') as f:
             rows = list(csv.reader(f))
         self.assertEqual(len(rows),8)
         for i,(k,a,b,u,v,t,n,m) in enumerate(rows):

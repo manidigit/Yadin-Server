@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-const source = readFileSync(new URL('../web/js/domain/relatedReview.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../web/js/domain/relatedReview.js', import.meta.url), 'utf8');
 const { studySections, deduplicateConceptRelations, relationScore, orderRelatedReview } =
   await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(source));
 
