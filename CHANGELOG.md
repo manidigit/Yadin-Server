@@ -2,6 +2,12 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## ابزارهای گزارش‌گیری و بهینه‌سازی حجم پایگاه داده — 2026-12-14
+
+- **سرویس گزارش‌گیر و ممیزی فقط‌خواندنی حجم پایگاه داده (`GET /api/v1/admin/diagnostics/storage`):** پیاده‌سازی سرویس `StorageDiagnosticsService.php` برای اندازه‌گیری دقیق ردیف‌ها، حجم داده، ایندکس و فضای آزاد `DATA_FREE` جدول‌های MariaDB بدون نشت اطلاعات شخصی یا محتوای کلمات، به‌همراه دکمه‌های دریافت و کپی خروجی JSON در تب «محتوا و انتشار» پنل مدیریت وب.
+- **سرویس و اندپوینت بهینه‌سازی و آزادسازی حجم پایگاه داده (`POST /api/v1/admin/maintenance/optimize-storage`):** پیاده‌سازی سرویس `DatabaseMaintenanceService.php` برای پالایش ایمن لاگ‌های قدیمی و تکراری همگام‌سازی (`sync_operations` و `sync_change_log` بالاتر از ۳۰ روز)، حذف توکن‌های منقضی، سبک‌سازی آیتم‌های موقت جلسات تمام‌شده و رهاشده (`user_review_session_items`)، تهی‌کردن رونوشت‌های تکراری `vocabulary_changes.payload_json` و اجرای `OPTIMIZE TABLE` در MariaDB برای برگرداندن فضای دیسک به هاست، با حفظ ۱۰۰٪ سوابق آموزشی و واژگان.
+- **مستندات و طرح جامع:** تدوین سند مستقل [`docs/DATABASE_OPTIMIZATION_PLAN.md`](docs/DATABASE_OPTIMIZATION_PLAN.md) و به‌روزرسانی بخش ۱۷ [مشخصات مشترک یادین](docs/Yadin-Specification.md).
+
 ## نگهداری مخزن و بایگانی مرحلهٔ دوم — 2026-12-14
 
 - **انتقال ۱۴ فایل تحلیلی، وب ایستا و گردش‌کارهای فرعی به پوشهٔ `archive/` (فاز ۲ بدون حذف دائمی):** فایل‌های `.github/workflows/ftp-host-check.yml`، `.github/workflows/review138.yml`، `docs/learning-priority/unmatched.csv`، چهار فایل خروجی `docs/review136/` (`flags.csv`، `gaps.csv`، `isolated.csv`، `screen.csv`) و کل ۷ فایل `public-site/` با حفظ ساختار مسیر به `archive/` منتقل شدند.

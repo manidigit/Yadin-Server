@@ -184,6 +184,9 @@ const state = {
   adminStorageReport: null,
   adminStorageBusy: false,
   adminStorageError: null,
+  adminOptimizationBusy: false,
+  adminOptimizationResult: null,
+  adminOptimizationError: null,
 
   subscriptionEntitlement: null,
   quotaTzState: null,
@@ -3920,6 +3923,26 @@ const actions = {
     showToast('متن JSON داخل کادر انتخاب شد؛ لطفاً دستی کپی کنید.', 'info');
   },
 
+  adminOptimizeStorage: async (retentionDays = 30) => {
+    if (state.user?.role !== 'admin' || state.adminOptimizationBusy) return;
+    state.adminOptimizationBusy = true;
+    state.adminOptimizationError = null;
+    state.adminOptimizationResult = null;
+    render();
+    try {
+      const res = await api.adminOptimizeStorage(retentionDays);
+      state.adminOptimizationResult = res;
+      showToast('بهینه‌سازی و آزادسازی حجم پایگاه داده با موفقیت انجام شد.', 'success');
+      await actions.loadAdminStorageDiagnostics();
+    } catch (e) {
+      state.adminOptimizationError = e instanceof ApiError ? e.message : 'خطا در بهینه‌سازی پایگاه داده';
+      showToast(state.adminOptimizationError, 'error');
+    } finally {
+      state.adminOptimizationBusy = false;
+      render();
+    }
+  },
+
   openAdminSubscriptionModal: (user) => {
     if (state.user?.role !== 'admin' || !user) return;
     openModal(buildAdminSubscriptionModal({ state, actions }, user));
@@ -4220,6 +4243,9 @@ function resetSessionState() {
   state.adminStorageReport = null;
   state.adminStorageBusy = false;
   state.adminStorageError = null;
+  state.adminOptimizationBusy = false;
+  state.adminOptimizationResult = null;
+  state.adminOptimizationError = null;
   hasHydratedReviewSetup = false;
   lastMeRefreshMs = 0;
   state.route = 'home';

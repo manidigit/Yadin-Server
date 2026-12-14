@@ -25,6 +25,7 @@ use Yadin\Services\AdminSetupService;
 use Yadin\Services\AdminVocabularyDraftService;
 use Yadin\Services\AppVersionService;
 use Yadin\Services\AuthService;
+use Yadin\Services\DatabaseMaintenanceService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
 use Yadin\Services\SettingsService;
@@ -90,13 +91,14 @@ final class App
             $settingsService = new SettingsService($pdo);
             $syncService = new SyncService($pdo, $personalVocab);
             $storageDiagnostics = new StorageDiagnosticsService($pdo);
+            $maintenanceService = new DatabaseMaintenanceService($pdo);
 
             $appVersionService = new AppVersionService();
             $services['container'] = [
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
-                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics),
+                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics, $maintenanceService),
                 'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
                 'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab, $subscriptions),
@@ -248,6 +250,7 @@ final class App
         $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
         $router->put('/api/v1/admin/app/version', static fn(Request $r): Response => $getContainer()['appVersionController']->update($r), array_merge($adminChain, [$rateLimitMw('admin_app_version', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->storageDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
+        $router->post('/api/v1/admin/maintenance/optimize-storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->optimizeStorage($r), array_merge($adminChain, [$rateLimitMw('admin_maintenance', 10, 300, 300)]));
 
         // -----------------------------------------------------------------
         // Personal vocabulary & personal categories (strictly user-isolated)

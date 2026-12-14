@@ -702,8 +702,8 @@ export function renderAdminView(ctx) {
     el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
       el('button', {
         type: 'button',
-        className: 'btn btn-primary',
-        disabled: Boolean(state.adminStorageBusy),
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminStorageBusy || state.adminOptimizationBusy),
         onClick: () => actions.loadAdminStorageDiagnostics(),
       }, state.adminStorageBusy ? 'در حال دریافت گزارش...' : (storageReport ? 'بروزرسانی گزارش حجم' : 'دریافت گزارش حجم دیتابیس')),
       storageReport
@@ -712,8 +712,39 @@ export function renderAdminView(ctx) {
             className: 'btn btn-secondary',
             onClick: () => actions.copyAdminStorageDiagnostics(),
           }, 'کپی گزارش JSON')
-        : null
+        : null,
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        disabled: Boolean(state.adminOptimizationBusy || state.adminStorageBusy),
+        onClick: async () => {
+          if (!window.confirm('آیا برای بهینه‌سازی و آزادسازی حجم پایگاه داده اطمینان دارید؟\nاین عملیات لاگ‌های قدیمی‌تر از ۳۰ روز و توکن‌های منقضی را پاک‌سازی و جداول را فشرده می‌کند.')) return;
+          await actions.adminOptimizeStorage(30);
+        },
+      }, state.adminOptimizationBusy ? 'در حال اجرای بهینه‌سازی و آزادسازی فضا...' : 'اجرای بهینه‌سازی و آزادسازی حجم دیتابیس')
     ),
+    state.adminOptimizationError
+      ? el('div', {
+          className: 'card',
+          style: { borderColor: 'var(--danger-color)', padding: '10px 12px', fontSize: '0.86rem' },
+        }, state.adminOptimizationError)
+      : null,
+    state.adminOptimizationResult
+      ? el('div', {
+          className: 'card stack',
+          style: { background: 'var(--card-tint)', padding: '12px', gap: '6px' },
+        },
+          el('strong', { style: { color: 'var(--primary)' } }, 'نتیجه بهینه‌سازی و آزادسازی پایگاه داده'),
+          el('div', { style: { fontSize: '0.84rem' } },
+            `توکن‌های منقضی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.tokens?.accessTokensDeleted || 0) + (state.adminOptimizationResult.tokens?.refreshTokensDeleted || 0))} • لاگ‌های همگام‌سازی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.syncLogs?.syncOperationsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.intermediateChangeLogsDeleted || 0))} • آیتم‌های موقت جلسات قدیمی: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.completedSessionItemsDeleted || 0)} • جلسات راکد بسته‌شده: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.abandonedSessionsCleaned || 0)}`
+          ),
+          state.adminOptimizationResult.optimizedTables?.length > 0
+            ? el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
+                `جداول فشرده‌شده با OPTIMIZE TABLE: ${state.adminOptimizationResult.optimizedTables.join('، ')}`
+              )
+            : null
+        )
+      : null,
     state.adminStorageError
       ? el('div', {
           className: 'card',

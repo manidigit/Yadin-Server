@@ -2834,5 +2834,164 @@ test('Admin storage diagnostics: RBAC (401/403), accurate bloat metrics, and zer
     }
 });
 
+// -----------------------------------------------------------------------------
+// 14. Database Maintenance Service & Admin Storage Optimization (Non-destructive)
+// -----------------------------------------------------------------------------
+test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, preserving 100% of vocabulary and active sessions', function (): void {
+    $db = TestDatabase::createPdo();
+    $bootstrapToken = str_repeat('b2a4c6e8', 8);
+    putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+    $_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
+    $router = App::createRouter(static fn(): PDO => $db, ['https://yadin.manico.es']);
+
+    // 1. Unauthenticated -> 401
+    $unauth = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30]);
+    assertEquals(401, $unauth->status(), 'Unauthenticated optimize-storage rejected with 401');
+
+    // Bootstrap admin & member
+    $boot = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'maintadmin',
+        'email' => 'maintadmin@yadin.test',
+        'displayName' => 'Maint Admin',
+        'password' => 'StrongAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(201, $boot->status(), 'Bootstrap admin succeeds');
+
+    $adminLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'maintadmin',
+        'password' => 'StrongAdminPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'platform' => 'web',
+    ])->jsonBody();
+    $adminHeaders = ['Authorization' => 'Bearer ' . $adminLogin['accessToken']];
+
+    $createMember = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'maintmember',
+        'email' => 'maintmember@yadin.test',
+        'displayName' => 'Maint Member',
+        'password' => 'MemberPass!2026',
+    ], $adminHeaders);
+    assertEquals(201, $createMember->status(), 'Create member succeeds');
+
+    $memberLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'username' => 'maintmember',
+        'password' => 'MemberPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'platform' => 'android',
+    ])->jsonBody();
+    $memberHeaders = ['Authorization' => 'Bearer ' . $memberLogin['accessToken']];
+
+    // 2. Member -> 403
+    $forbidden = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $memberHeaders);
+    assertEquals(403, $forbidden->status(), 'Member forbidden from optimize-storage with 403');
+
+    // 3. Seed test data
+    $memberId = (int) $db->query("SELECT id FROM users WHERE username = 'maintmember'")->fetchColumn();
+    $devId = (int) $db->query("SELECT id FROM devices WHERE user_id = {$memberId}")->fetchColumn();
+
+    // Expired token (past) + Active token (future)
+    $db->prepare("INSERT INTO access_tokens (user_id, device_id, token_hash, expires_at)
+                  VALUES (?, ?, ?, '2020-01-01 00:00:00'),
+                         (?, ?, ?, '2030-01-01 00:00:00')")
+        ->execute([$memberId, $devId, hash('sha256', 'old-tok'), $memberId, $devId, hash('sha256', 'active-tok')]);
+
+    $db->prepare("INSERT INTO refresh_tokens (user_id, device_id, family_id, token_hash, expires_at)
+                  VALUES (?, ?, 'fam1', ?, '2020-01-01 00:00:00'),
+                         (?, ?, 'fam2', ?, '2030-01-01 00:00:00')")
+        ->execute([$memberId, $devId, hash('sha256', 'old-ref'), $memberId, $devId, hash('sha256', 'active-ref')]);
+
+    // Old sync_operation (40 days ago) + Recent sync_operation (1 day ago)
+    $db->prepare("INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at)
+                  VALUES (?, ?, ?, 'setting', '1', 'upsert', 'applied', '{}', datetime('now', '-40 days')),
+                         (?, ?, ?, 'setting', '2', 'upsert', 'applied', '{}', datetime('now', '-1 day'))")
+        ->execute([$memberId, $devId, Uuid::v4(), $memberId, $devId, Uuid::v4()]);
+
+    // sync_change_log: 3 versions for entity 'E1' (v1 and v2 old, v3 recent), plus review_history which must NEVER be deleted
+    $db->prepare("INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
+                  VALUES (?, 'learning_state', 'E1', 'upsert', '{\"v\":1}', 1, datetime('now', '-45 days')),
+                         (?, 'learning_state', 'E1', 'upsert', '{\"v\":2}', 2, datetime('now', '-35 days')),
+                         (?, 'learning_state', 'E1', 'upsert', '{\"v\":3}', 3, datetime('now', '-2 days')),
+                         (?, 'review_history', 'H1', 'append', '{\"score\":1}', 1, datetime('now', '-50 days'))")
+        ->execute([$memberId, $memberId, $memberId, $memberId]);
+
+    // Review session: old COMPLETED session (40 days ago) with items + recent ACTIVE session (1 day ago) with items
+    $cPub = Uuid::v4();
+    $db->prepare("INSERT INTO concepts (public_id, status, active) VALUES (?, 'published', 1)")->execute([$cPub]);
+    $cId = (int) $db->query("SELECT id FROM concepts WHERE public_id = '{$cPub}'")->fetchColumn();
+
+    $oldSessPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_review_sessions (public_id, user_id, started_at, ended_at, review_type, mode, direction, status, current_position, total_items, created_at)
+                  VALUES (?, ?, 1600000000, 1600000100, 'FLASHCARD', 'NORMAL', 'NORMAL', 'COMPLETED', 1, 1, datetime('now', '-40 days'))")
+        ->execute([$oldSessPub, $memberId]);
+    $oldSessId = (int) $db->query("SELECT id FROM user_review_sessions WHERE public_id = '{$oldSessPub}'")->fetchColumn();
+
+    $db->prepare("INSERT INTO user_review_session_items (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, created_at)
+                  VALUES (?, ?, ?, ?, 0, ?, ?, 'NORMAL', 'ANSWERED', datetime('now', '-40 days'))")
+        ->execute([Uuid::v4(), $memberId, $oldSessId, $oldSessPub, $cId, $cPub]);
+
+    $activeSessPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_review_sessions (public_id, user_id, started_at, ended_at, review_type, mode, direction, status, current_position, total_items, created_at)
+                  VALUES (?, ?, 1700000000, NULL, 'FLASHCARD', 'NORMAL', 'NORMAL', 'ACTIVE', 0, 1, datetime('now', '-1 day'))")
+        ->execute([$activeSessPub, $memberId]);
+    $activeSessId = (int) $db->query("SELECT id FROM user_review_sessions WHERE public_id = '{$activeSessPub}'")->fetchColumn();
+
+    $db->prepare("INSERT INTO user_review_session_items (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, created_at)
+                  VALUES (?, ?, ?, ?, 0, ?, ?, 'NORMAL', 'PENDING', datetime('now', '-1 day'))")
+        ->execute([Uuid::v4(), $memberId, $activeSessId, $activeSessPub, $cId, $cPub]);
+
+    // Vocabulary changes: old change with payload + recent change with payload
+    $db->prepare("INSERT INTO vocabulary_revisions (revision_number, concept_count) VALUES (10, 1)")->execute();
+    $revId = (int) $db->query('SELECT MAX(id) FROM vocabulary_revisions')->fetchColumn();
+    $db->prepare("INSERT INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json, created_at)
+                  VALUES (?, ?, ?, 'upsert', '{\"full_concept\":1}', datetime('now', '-45 days')),
+                         (?, ?, ?, 'upsert', '{\"full_concept\":2}', datetime('now', '-2 days'))")
+        ->execute([$revId, $cId, $cPub, $revId, $cId, $cPub]);
+
+    // 4. Execute optimization as admin
+    $opt = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders);
+    assertEquals(200, $opt->status(), 'Optimize storage returned 200');
+    $res = $opt->jsonBody();
+
+    assertEquals(1, $res['tokens']['accessTokensDeleted'] ?? null, '1 expired access token deleted');
+    assertEquals(1, $res['tokens']['refreshTokensDeleted'] ?? null, '1 expired refresh token deleted');
+    assertEquals(1, $res['syncLogs']['syncOperationsDeleted'] ?? null, '1 old sync_operation deleted');
+    assertEquals(2, $res['syncLogs']['intermediateChangeLogsDeleted'] ?? null, '2 intermediate change_log versions deleted');
+    assertEquals(1, $res['reviewSessions']['completedSessionItemsDeleted'] ?? null, '1 item from old completed session deleted');
+    assertEquals(1, $res['vocabulary']['payloadJsonCleared'] ?? null, '1 old payload_json cleared in vocabulary_changes');
+
+    // 5. Verify integrity of preserved active data
+    // Active token still in DB
+    $activeTokCount = (int) $db->query("SELECT COUNT(*) FROM access_tokens WHERE expires_at > datetime('now')")->fetchColumn();
+    assertTrue($activeTokCount >= 1, 'Active access token preserved');
+
+    // Recent sync_operation preserved
+    $recentOpCount = (int) $db->query("SELECT COUNT(*) FROM sync_operations WHERE created_at > datetime('now', '-2 days')")->fetchColumn();
+    assertEquals(1, $recentOpCount, 'Recent sync_operation preserved');
+
+    // latest seq for E1 preserved and review_history preserved
+    $remainingChanges = $db->query("SELECT entity_type, version FROM sync_change_log ORDER BY id ASC")->fetchAll();
+    assertEquals(2, count($remainingChanges), 'Exactly latest version of E1 and review_history remain');
+    assertEquals('learning_state', $remainingChanges[0]['entity_type']);
+    assertEquals(3, (int) $remainingChanges[0]['version'], 'Latest version 3 of E1 preserved');
+    assertEquals('review_history', $remainingChanges[1]['entity_type'], 'review_history preserved');
+
+    // Active session item preserved
+    $activeItemCount = (int) $db->query("SELECT COUNT(*) FROM user_review_session_items WHERE session_id = {$activeSessId}")->fetchColumn();
+    assertEquals(1, $activeItemCount, 'Active review session item strictly preserved');
+
+    // Old completed session item deleted, but session header preserved
+    $oldItemCount = (int) $db->query("SELECT COUNT(*) FROM user_review_session_items WHERE session_id = {$oldSessId}")->fetchColumn();
+    assertEquals(0, $oldItemCount, 'Old completed session item safely deleted');
+    $oldSessionHeaderExists = (bool) $db->query("SELECT COUNT(*) FROM user_review_sessions WHERE id = {$oldSessId}")->fetchColumn();
+    assertTrue($oldSessionHeaderExists, 'Old review session header strictly preserved for user stats');
+
+    // Idempotent: running again deletes 0
+    $opt2 = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders)->jsonBody();
+    assertEquals(0, $opt2['tokens']['accessTokensDeleted']);
+    assertEquals(0, $opt2['syncLogs']['syncOperationsDeleted']);
+    assertEquals(0, $opt2['syncLogs']['intermediateChangeLogsDeleted']);
+    assertEquals(0, $opt2['reviewSessions']['completedSessionItemsDeleted']);
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

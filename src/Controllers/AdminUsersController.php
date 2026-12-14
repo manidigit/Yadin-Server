@@ -9,6 +9,7 @@ use Yadin\Http\Response;
 use Yadin\Security\RateLimiter;
 use Yadin\Services\AdminSetupService;
 use Yadin\Services\AuthService;
+use Yadin\Services\DatabaseMaintenanceService;
 use Yadin\Services\StorageDiagnosticsService;
 use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\SubscriptionEvaluator;
@@ -24,7 +25,8 @@ final class AdminUsersController
         private readonly ?AdminSetupService $setupService = null,
         private readonly ?SubscriptionAdminService $subscriptionAdminService = null,
         private readonly ?SubscriptionEvaluator $subscriptionEvaluator = null,
-        private readonly ?StorageDiagnosticsService $storageDiagnosticsService = null
+        private readonly ?StorageDiagnosticsService $storageDiagnosticsService = null,
+        private readonly ?DatabaseMaintenanceService $maintenanceService = null
     ) {}
 
     public function setupStatus(Request $request): Response
@@ -344,5 +346,15 @@ final class AdminUsersController
             throw new ApiException('INTERNAL_ERROR', 'Storage diagnostics service is not configured.', 500);
         }
         return Response::json($this->storageDiagnosticsService->collect());
+    }
+
+    public function optimizeStorage(Request $request): Response
+    {
+        if ($this->maintenanceService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Database maintenance service is not configured.', 500);
+        }
+        $body = $request->json(4096);
+        $days = isset($body['retentionDays']) ? max(7, min(365, (int) $body['retentionDays'])) : 30;
+        return Response::json($this->maintenanceService->optimizeStorage($days));
     }
 }
