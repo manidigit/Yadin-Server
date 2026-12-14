@@ -4925,6 +4925,8 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## گزینه‌های امن بهینه‌سازی و کاهش حجم (مرحله‌بندی‌شده)
 
+> **جایگاه پیشنهادهای زیر در برنامهٔ فعلی** — جدول زیر پیشنهادهای اولیه را برای مقایسه ثبت می‌کند. ترتیب اجرا و شروط پذیرش در ممیزی پس از جدول آمده است. فشرده‌سازی از فاز A به بعد از مقایسهٔ نهایی منتقل شده است. درصدهای کاهش حجم، سطح ریسک و مهلت ۳۰روزه فرضیه‌اند. سهم اندازه‌گیری‌شدهٔ دو جدول در ۱۲ دسامبر ۵۴٫۷٪ بوده است. تأیید مسیرهای تولید داده در کد به معنی اندازه‌گیری سهم آن‌ها در حجم فعلی نیست.
+
 > **هشدار ایمنی:** هرگز از `Empty` یا `TRUNCATE` یا `Drop` در phpMyAdmin روی `sync_operations`، `sync_change_log` یا `user_review_history` استفاده نشود؛ حذف کورکورانه پیش از بررسی `last_sync_cursor` دستگاه‌ها باعث پرش تغییرات و از دست رفتن هماهنگی یا ایجاد تعارض در دستگاه‌های آفلاین می‌شود.
 
 | اولویت | سطح | اقدام پیشنهادی | برآورد صرفه‌جویی / ریسک |
@@ -4934,6 +4936,107 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 | **فاز A (کم‌ریسک)** | اندروید | اجرای `PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM` پس از به‌روزرسانی بذر یا پاک‌سازی، و فشرده‌سازی فایل‌های `safety_backups/` با GZIP (`.json.gz`) یا حذف واژگان جهانی از بکاپ اضطراری | کاهش فوری حجم `.db` و فضای برنامه روی گوشی بدون تغییر اسکیمای Room |
 | **فاز B (معماری)** | سرور + اندروید | مسدودکردن پذیرش `learning_state`/`difficulty_state` تمرین‌نشده روی سرور + مهاجرت اندروید به **ایجاد تنبل (Lazy)** وضعیت‌ها همانند وب (حذف ~۵۴ هزار ردیف پیش‌ساخته) | کوچک‌شدن بنیادی دیتابیس گوشی (~۵۰٪) و توقف نشت ردیف‌های خالی به سرور / نیازمند بازبینی کوئری‌های DAO در اندروید |
 | **فاز B (معماری)** | سرور + کلاینت | ادغام/کاهش دفعات `push` حین جلسهٔ مرور (عدم ارسال ۲۰ نسخهٔ میانی `review_session`) و سبک‌کردن یا پاک‌سازی `optionsJson` در تاریخچهٔ قدیمی | توقف رشد تصاعدی `sync_operations` و `user_review_history` |
+
+### ممیزی ضرورت ذخیره‌سازی در ۱۴ دسامبر ۲۰۲۶
+
+**دامنه و اعتبار شواهد** — این بررسی از روی ساختار و مسیرهای خواندن و نوشتن در main انجام شد. تصمیم‌ها پیشنهادند و مجوز حذف داده نیستند. اندازه‌های جدول بالا مربوط به ۱۲ دسامبر است. مقادیر گزارش‌شدهٔ ۳۰۰ مگابایت سرور، ۶۰ مگابایت گوشی و ۱۰ مگابایت نسخهٔ قدیمی هنوز با واحد و محدودهٔ یکسان اندازه‌گیری نشده‌اند. فایل SQLite گوشی، اندازهٔ مجزای ایندکس‌ها و آمار زندهٔ سرور در دسترس نبود. هیچ صرفه‌جویی قطعی یا هدف حجمی از این اعداد استنتاج نمی‌شود. فشرده‌سازی تا پایان مقایسهٔ مستقل بهینه‌سازی‌ها خارج از برنامهٔ اجراست.
+
+#### چه چیزی را برای چه کاری نگه داریم؟
+
+| مسیر تولید و مصرف | تصمیم پیشنهادی و شرط تغییر |
+|---|---|
+| ورود و انتشار محتوا ← کتابخانه، جست‌وجو، طراحی سؤال | متن اصلی، زبان، ترتیب ترجمه، یادداشت و مفهوم حفظ شوند. canonicalKey کلید جست‌وجوست. برخورد دو کلید مجوز ادغام معنا نیست. در [مدل اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ContentEntity.kt) هر متن به یک مفهوم وابسته است. |
+| ترجمه و روابط ← نمایش مستقیم و معکوس | برای «قشنگ» و پنج معادل اسپانیایی ابتدا نمایش معکوس را با جست‌وجوی پیوندهای موجود بسازید. یک عنوان و چند پاسخ معتبر نمایش داده شود. پاسخ معتبر دیگر نباید گزینهٔ غلط باشد. سابقهٔ تسلط هر مفهوم و جهت مستقل بماند. یکسانی ترجمه فقط شاهد احتمالی ترادف است. |
+| ویرایش متن مشترک ← همهٔ پیوندها | در نمونهٔ آزمایشی، متن دقیق را در محدودهٔ زبان و مالک مشترک کنید و معنی، ترتیب، یادداشت و بافت را روی پیوند نگه دارید. ویرایش یک ترجمه باید فقط همان پیوند را عوض کند مگر اصلاح سراسری صریح باشد. هزینهٔ متن تکراری را با مجموع جدول متن، کلید عددی، پیوندها و ایندکس‌ها مقایسه کنید. دادهٔ شخصی بین حساب‌ها مشترک نشود. |
+| concept_relations ← مرور و کتابخانه | ارجاع به مفهوم از قبل وجود دارد. فقط برای روابط متقارن، زوج معکوس را با مالک، نوع، اعتبار، یادداشت، منبع و وضعیت حذف یکسان شناسایی کنید. رابطهٔ جهت‌دار مانند صورت صرف‌شده و مصدر مستقل است. شناسه‌های عمومی برای انتقال و حذف آفلاین ممکن است حتی بدون کلید محلی لازم باشند. |
+| [ورود و ترمیم اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/SeedImporter.kt) ← [انتخاب کارت](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/LearningDao.kt) | دو جهت × دو نوع وضعیت برای ۱۳٬۵۷۷ مفهوم معادل ۵۴٬۳۰۸ جایگاه است. شمار واقعی ردیف‌های دست‌نخورده مشخص نیست. repairMissingStatesQuickly و ورود عادی هر دو وضعیت مفقود را می‌سازند. برخی پرس‌وجوها از learning_states شروع می‌شوند یا INNER JOIN دارند. پیش از ایجاد تدریجی باید انتخاب کارت از مفهوم فعال آغاز و وضعیت غایب با پیش‌فرض معتبر جایگزین شود. |
+| پاسخ ← زمان‌بندی و دشواری | مرحله، روز سررسید، آخرین مرور، شمارنده‌های متوالی، سابقهٔ دشواری و مقادیر SM2 و FSRS را حفظ کنید. برای تشخیص وضعیت اولیه، دشواری پایه، سابقهٔ پاسخ، انتقال مفهوم، تغییر دستی، نسخه و حذف را بررسی کنید. صفر بودن شمارنده‌ها کافی نیست. تنظیم مجدد عمدی کاربر نباید در سرور رد شود. |
+| ساخت جلسه ← ادامهٔ تمرین و هماهنگی دستگاه‌ها | ترتیب، جهت، موقعیت و وضعیت آیتم در جلسهٔ فعال لازم‌اند. برای جلسهٔ بسته فقط پس از بررسی گزارش جلسه، روابط خارجی، صف ارسال و بازگشت دستگاه قدیمی، تجمیع آیتم‌ها بررسی شود. |
+| [ثبت پاسخ اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt) ← [آمار، سهمیه و تشخیص تکرار](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/ReviewSessionDao.kt) | یک شمارنده و تاریخ آخر، روزهای متمایز، آمار ۹۰روزه، سهمیهٔ یکتای روزانه و تشخیص تلاش تکراری را بازسازی نمی‌کنند. فعلاً شناسهٔ تلاش، کاربر، مفهوم، جهت، جلسه، زمان و روز محلی، نتیجه، نوع تمرین، روز سهمیه و سطح اشتراک حفظ شوند. تجمیع روزانه فقط پس از تطبیق شمارش یکتا و پاسخ‌های دیررس مجاز است. |
+| [آزمون وب](../web/js/core/reviewEngine.js) ← [سرور](../src/Services/SyncService.php) ← [بازگردانی وب](../web/js/core/sync.js) و [پشتیبان اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/BackupRepository.kt) | وب متن گزینه‌ها را در options می‌نویسد. سرور options یا optionsJson را به options_json می‌برد و در تغییرات هم برمی‌گرداند. اندروید optionsJson را در خروجی و بازیابی پشتیبان می‌پذیرد. نمایش سؤال جاری به ترتیب گزینه‌ها نیاز دارد. مصرف آموزشی دائمی متن چهار گزینه در مسیرهای بررسی‌شده احراز نشد. بررسی نمایش نتیجه، بازپخش، صادرات و سازگاری نسخه‌ها پیش‌شرط توقف ثبت جدید است. selectedIndex و correctIndex بدون ترتیب گزینه‌ها قابل تفسیر نیستند. حذف سوابق قدیمی جداگانه بررسی شود. |
+| [صف اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncOutboxRecorder.kt) و pendingOps وب ← push | صف تا تأیید سرور حفظ شود. اندروید تغییرات ارسال‌نشدهٔ بعضی موجودیت‌ها را جایگزین می‌کند. تاریخچهٔ تلاش مستقل است. پنج مسیر ثبت در هر پاسخ به معنی پنج ارسال قطعی نیست. خطای آخر و دفعات تلاش برای بازیابی صف مفیدند. |
+| sync_operations ← پاسخ به ارسال تکراری | نتیجهٔ موفق شامل اطلاعات تأیید است و لزوماً رونوشت کامل محتوا نیست. حذف بر مبنای cursor دریافت کافی نیست. پیش از محدودسازی، ارسال مجدد پس از قطع اتصال و گم شدن پاسخ باید همان نتیجه را بدون اعمال دوباره تولید کند. |
+| sync_change_log ← pull | MAX(seq) برای هر موجودیت به آخرین تصویر کامل وابسته است. تفاضل فیلدی پیشنهاد نمی‌شود. تنها نسخه‌های میانی قابل جایگزینی بررسی شوند. آخرین تصویر، حذف‌ها، ترتیب صفحه‌بندی و بازیابی کامل برای دستگاه قدیمی حفظ شوند. بازهٔ ثابت ۳۰روزه به‌تنهایی معیار ایمنی نیست. |
+| [انتشار](../src/Services/VocabularyPublisherService.php) ← به‌روزرسانی کلاینت قدیمی | پیش‌نویس تا تعیین تکلیف، شمارهٔ نسخه و نگاشت شناسهٔ منسوخ حفظ شوند. payload_json می‌تواند خالی باشد اما توان بازسازی محتوای همان نسخه پس از ویرایش یا حذف بعدی باید اثبات شود. |
+| پشتیبان اضطراری ← بازیابی پس از خطا | حداکثر سه فایل کامل JSON خارج از SQLite نگهداری می‌شود. اندازه جداگانه ثبت شود. یکسانی نسخهٔ عمومی به‌تنهایی دلیل یکسانی پیشرفت نیست. کاهش نسخه‌ها یا حذف محتوای عمومی به آزمون بازیابی آفلاین وابسته است. |
+
+#### سیاست سایر داده‌ها
+
+- users، devices، user_settings، user_achievements و user_focus_concepts برای مالکیت، تنظیمات، دستاورد و تمرکز شخصی حفظ شوند. تغییرات حساب، تنظیمات و لغو دستگاه در بازیابی و تعویض کاربر آزموده شوند.
+- subscription_policies و subscription_admin_requests برای اعمال سیاست و جلوگیری از تکرار درخواست مدیریتی لازم‌اند. دورهٔ نگهداری پاسخ مدیریتی پس از تعیین بازهٔ تکرار بررسی شود. داده‌های اختیاری admin_user_profiles فقط مطابق نیاز مدیریت و با دسترسی محدود نگهداری شوند.
+- access_tokens، refresh_tokens و rate_limits موقت‌اند. انقضا، زنجیرهٔ تعویض و ابطال، وابستگی کلیدها و پایان مسدودی باید پیش از پاک‌سازی بررسی شوند. audit_logs فقط به اندازهٔ نیاز پیگیری رخداد نگهداری شود. اطلاعات شخصی و محتوای خام در گزارش اندازه‌گیری درج نشود. schema_migrations و checksum برای صحت ارتقا حفظ شوند.
+- [IndexedDB وب](../web/js/core/db.js) شامل meta، globalCategories و globalConcepts و ۱۲ مخزن شخصی است. personalCategories، personalConcepts، personalRelations، focusConcepts، learningStates، difficultyStates، reviewSessions، reviewSessionItems، reviewHistory، achievements، settings و pendingOps با scopedKey و byUser تفکیک می‌شوند. دادهٔ عمومی برای آفلاین لازم است. پیش از بازسازی کش، صف ارسال، دادهٔ محلی منتشرنشده و جداسازی حساب‌ها بررسی شوند. اندازهٔ JSON یک تخمین محتوایی است و معادل فضای دیسک مرورگر نیست.
+
+#### فهرست ستون‌های بررسی‌شده
+
+مبنای فهرست، تعاریف CREATE و ADD COLUMN در مهاجرت‌های 001 تا 006 و 009 و 011 و فیلدهای ۱۵ مدل Room است. این فهرست جای تطبیق با ساختار نصب‌شده و ردیابی همهٔ مصرف‌کنندگان هر ستون را نمی‌گیرد. فیلدهای بدون پیشنهاد صریح حفظ شوند.
+
+<details>
+<summary>سرور، ۲۹ جدول</summary>
+
+| جدول | ستون‌ها |
+|---|---|
+| `access_tokens` | id, user_id, device_id, refresh_token_id, token_hash, expires_at, revoked_at, created_at |
+| `admin_user_profiles` | user_id, first_name, last_name, phone_e164, birth_date, country_code, private_note, created_at, updated_at |
+| `admin_vocabulary_drafts` | id, concept_public_id, operation, payload_json, summary_es, summary_fa, updated_by, created_at, updated_at |
+| `audit_logs` | id, actor_user_id, device_id, event_type, target_type, target_id, ip_address, details_json, created_at |
+| `categories` | id, slug, name, created_at, public_id, owner_user_id, sort_order, is_default, updated_at |
+| `concept_categories` | concept_id, category_id |
+| `concept_relations` | id, public_id, owner_user_id, owner_scope_key, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, client_updated_at, deleted_at, created_at, updated_at |
+| `concepts` | id, public_id, owner_user_id, status, created_at, updated_at, grammar_role, is_negative, entry_type, primary_category_id, default_difficulty, active, version, client_created_at, client_updated_at, deleted_at |
+| `contents` | id, concept_id, language_code, content_type, content_text, created_at, updated_at, public_id, canonical_key, note, translation_index |
+| `devices` | id, user_id, device_uuid, device_name, platform, last_seen_at, revoked_at, created_at, last_synced_revision, last_sync_at |
+| `rate_limits` | rate_key, attempts, window_started_at, blocked_until, updated_at |
+| `refresh_tokens` | id, user_id, device_id, token_hash, expires_at, revoked_at, created_at, family_id, rotated_from_id, replaced_by_id, used_at |
+| `schema_migrations` | version, checksum, applied_at |
+| `subscription_admin_requests` | id, target_user_id, request_id, request_hash, response_json, created_at |
+| `subscription_policies` | id, policy_version, enforcement_enabled, daily_free_cap, previous_daily_free_cap, daily_cap_effective_from_day, max_free_stage, trial_days, expiring_soon_hours, offline_lease_days, updated_by, updated_at |
+| `sync_change_log` | seq, user_id, entity_type, entity_id, operation, payload_json, version, created_at |
+| `sync_operations` | id, user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at |
+| `user_achievements` | id, user_id, achievement_id, unlocked_at, progress, version, updated_at |
+| `user_difficulty_states` | id, public_id, user_id, concept_id, concept_public_id, direction, current_difficulty, consecutive_correct, consecutive_wrong, has_reached_very_hard, version, client_updated_at, deleted_at, created_at, updated_at |
+| `user_focus_concepts` | id, public_id, user_id, concept_id, concept_public_id, priority, note, version, client_updated_at, deleted_at, created_at, updated_at |
+| `user_learning_states` | id, public_id, user_id, concept_id, concept_public_id, direction, stage, next_review_day, last_reviewed_day, sm2_repetitions, sm2_easiness_factor, sm2_interval_days, fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at |
+| `user_review_history` | id, public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id, direction, reviewed_at, reviewed_day, is_correct, review_type, mode, attempt_mode, stage_before, quiz_level, options_json, selected_index, correct_index, created_at, quota_day, entitlement_tier |
+| `user_review_session_items` | id, public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, version, created_at, updated_at |
+| `user_review_sessions` | id, public_id, user_id, started_at, ended_at, review_type, mode, direction, quiz_level, status, current_position, total_items, version, deleted_at, created_at, updated_at |
+| `user_settings` | user_id, setting_key, value_json, updated_at, version |
+| `users` | id, email, password_hash, display_name, role, status, created_at, updated_at, subscription_plan, subscription_started_at, subscription_expires_at, subscription_paused_at, subscription_paused_remaining_seconds, subscription_note, subscription_version, time_zone, admin_profile_version, public_id, username, last_login_at, google_sub |
+| `vocabulary_changes` | id, revision_id, concept_id, operation, concept_public_id, payload_json, created_at |
+| `vocabulary_obsolete_ids` | public_id, merged_into_public_id, revision_number, created_at |
+| `vocabulary_revisions` | id, revision_number, published_at, created_by, seed_version, concept_count, snapshot_sha256, snapshot_size_bytes, changelog_fa, changelog_en |
+
+</details>
+
+<details>
+<summary>اندروید، ۱۵ مدل</summary>
+
+| مدل | فیلدها |
+|---|---|
+| [ConceptEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptEntity.kt) | id, entryType, categoryId, active, createdAt, updatedAt, grammarRole, isNegative, scope |
+| [ContentEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ContentEntity.kt) | id, conceptId, languageCode, text, canonicalKey, note, translationIndex |
+| [CategoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/CategoryEntity.kt) | id, name, sortOrder, isDefault |
+| [ConceptCategoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptCategoryEntity.kt) | conceptId, categoryId |
+| [LearningStateEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/LearningStateEntity.kt) | id, conceptId, direction, stage, nextReviewDay, lastReviewedDay, createdAt, updatedAt, sm2Repetitions, sm2EasinessFactor, sm2IntervalDays, fsrsStability, fsrsDifficulty, fsrsReps, fsrsLapses, fsrsState |
+| [DifficultyStateEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/DifficultyStateEntity.kt) | id, conceptId, direction, current, consecutiveCorrect, consecutiveWrong, hasReachedVeryHard, updatedAt |
+| [ReviewSessionEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewSessionEntity.kt) | id, startedAt, endedAt, reviewType, mode, direction, quizLevel, status, currentPosition, totalItems |
+| [ReviewSessionItemEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewSessionItemEntity.kt) | id, sessionId, position, conceptId, direction, state |
+| [ReviewHistoryEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ReviewHistoryEntity.kt) | id, sessionId, reviewAttemptId, conceptId, direction, reviewedAt, reviewedDay, isCorrect, reviewType, mode, stageBefore, quizLevel, optionsJson, selectedIndex, correctIndex, quotaDay, entitlementTier |
+| [SettingEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SettingEntity.kt) | key, value |
+| [AchievementEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/AchievementEntity.kt) | id, unlockedAt, progress |
+| [SyncOutboxEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SyncOutboxEntity.kt) | id, operationId, entityType, entityId, operation, payloadJson, createdAt, retryCount, lastError |
+| [SyncMetadataEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/SyncMetadataEntity.kt) | key, value |
+| [ConceptRelationEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/ConceptRelationEntity.kt) | id, sourceConceptId, targetConceptId, relationType, isBidirectional, confidence, source, note, createdAt, updatedAt |
+| [FocusConceptEntity](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/FocusConceptEntity.kt) | conceptId, isFocused, priority, note, createdAt, updatedAt |
+
+</details>
+
+#### معیار تصمیم و ترتیب آزمون
+
+1. در یک نسخه و مجموعهٔ ثابت، اندازهٔ داده، ایندکس و فضای آزاد سرور را جدا ثبت کنید. طول واقعی JSON را برای عملیات موفق، ردشده، تغییرات هر نوع موجودیت و گزینه‌های غیرتهی جدا بسنجید. سهم دو جدول همگام‌سازی در مبنای قدیمی ۹۵٫۳ MiB است. کل تاریخچه ۱۰٫۸ MiB بوده و فقط بخشی از آن گزینه‌هاست.
+2. در اندروید نصب تازه و ارتقا را جدا بسنجید. اندازهٔ db، WAL، SHM و پوشهٔ بکاپ، page_count، page_size، freelist_count و در صورت دسترسی dbstat را ثبت کنید. ایندکس‌های تکی conceptId در دو جدول وضعیت، languageCode در contents و sourceConceptId در روابط تنها نامزد بررسی‌اند. برنامهٔ اجرای کوئری و زمان واقعی قبل و بعد لازم است.
+3. به ترتیب یک تغییر در هر آزمایش انجام دهید. ابتدا کاهش ثبت غیرضروری، سپس وضعیت‌های پیش‌فرض، ارجاعات و ایندکس‌ها و در آخر سیاست نگهداری. با تعداد یکسان فلش‌کارت و آزمون در هر دو جهت، رشد پس از ۱۰۰۰ پاسخ، حجم انتقال، سرعت جست‌وجو، شروع مرور و بازیابی را مقایسه کنید. اثر بازپس‌گیری فضای آزاد را جدا گزارش کنید.
+4. شرط پذیرش، تطابق صف و شمارندهٔ هر ۲۰ مرحله، سررسید و دشواری، استمرار، دستاورد، سهمیه، آمار، پاسخ‌های معتبر معکوس، پشتیبان و همگام‌سازی دو دستگاه پس از قطع و وصل است. هیچ عملیات حذف، تغییر ساختار یا فشرده‌سازی در این ممیزی اجرا نشده است.
 
 ## نگهداری مخزن
 
