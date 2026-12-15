@@ -356,13 +356,16 @@ final class AdminUsersController
         $body = $request->json(4096);
         $step = $body['step'] ?? '';
         $cursor = $body['cursor'] ?? 0;
-        if (!is_string($step) || $step === '' || !is_int($cursor) || $cursor < 0) {
+        if (!is_string($step) || !is_int($cursor) || $cursor < 0) {
             throw new ApiException('INVALID_STEP', 'صفحه را تازه کنید و دوباره تلاش کنید.', 400);
         }
         try {
+            if ($step === '' && isset($body['retentionDays'])) {
+                return Response::json($this->maintenanceService->legacySummary());
+            }
             return Response::json($this->maintenanceService->runBatch($step, $cursor));
         } catch (\InvalidArgumentException $e) {
-            throw new ApiException('INVALID_STEP', 'مرحله نامعتبر است.', 400);
+            throw new ApiException('INVALID_STEP', 'صفحه را تازه کنید تا نسخه مرحله‌ای بارگیری شود.', 400);
         } catch (\Throwable $e) {
             $ref = bin2hex(random_bytes(5));
             $code = $e instanceof \PDOException ? ('SQLSTATE ' . $e->getCode() . ' / ' . ($e->errorInfo[1] ?? '-')) : 'PHP';
