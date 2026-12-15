@@ -267,19 +267,37 @@ final class DatabaseMaintenanceService
 
         // 9. Prune ALL intermediate sync_change_log rows for mutable entities (keep strictly MAX(seq))
         try {
-            $sql = "DELETE FROM sync_change_log
-                    WHERE entity_type NOT IN ('review_history', 'review_session_item')
-                      AND seq NOT IN (
-                          SELECT latest_seq FROM (
-                              SELECT MAX(seq) AS latest_seq
-                              FROM sync_change_log
-                              WHERE entity_type NOT IN ('review_history', 'review_session_item')
-                              GROUP BY user_id, entity_type, entity_id
-                          ) AS tmp_keep_latest
-                      )";
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute();
-            $results['syncLogs']['intermediateChangeLogsDeleted'] = $stmt->rowCount();
+            if ($isMysql) {
+                $sql = "DELETE l FROM sync_change_log l
+                        INNER JOIN (
+                            SELECT user_id, entity_type, entity_id, MAX(seq) AS latest_seq
+                            FROM sync_change_log
+                            WHERE entity_type NOT IN ('review_history', 'review_session_item')
+                            GROUP BY user_id, entity_type, entity_id
+                        ) keep_latest
+                          ON l.user_id = keep_latest.user_id
+                         AND l.entity_type = keep_latest.entity_type
+                         AND l.entity_id = keep_latest.entity_id
+                        WHERE l.entity_type NOT IN ('review_history', 'review_session_item')
+                          AND l.seq < keep_latest.latest_seq";
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute();
+                $results['syncLogs']['intermediateChangeLogsDeleted'] = $stmt->rowCount();
+            } else {
+                $sql = "DELETE FROM sync_change_log
+                        WHERE entity_type NOT IN ('review_history', 'review_session_item')
+                          AND seq NOT IN (
+                              SELECT latest_seq FROM (
+                                  SELECT MAX(seq) AS latest_seq
+                                  FROM sync_change_log
+                                  WHERE entity_type NOT IN ('review_history', 'review_session_item')
+                                  GROUP BY user_id, entity_type, entity_id
+                              ) AS tmp_keep_latest
+                          )";
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute();
+                $results['syncLogs']['intermediateChangeLogsDeleted'] = $stmt->rowCount();
+            }
         } catch (Throwable $e) {
             $results['warnings'][] = 'sync_change_log_intermediate: ' . $e->getMessage();
         }
