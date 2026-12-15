@@ -2972,7 +2972,7 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     // latest seq for E1 preserved and review_history preserved
     $remainingChanges = $db->query("SELECT entity_type, version FROM sync_change_log ORDER BY seq ASC")->fetchAll();
     assertEquals(2, count($remainingChanges), 'Exactly latest version of E1 and review_history remain');
-    assertEquals('learning_state', $remainingChanges[0]['entity_type']);
+    assertEquals('learning_state', $remainingChanges[0]['entity_type'], 'Remaining first change is learning_state');
     assertEquals(3, (int) $remainingChanges[0]['version'], 'Latest version 3 of E1 preserved');
     assertEquals('review_history', $remainingChanges[1]['entity_type'], 'review_history preserved');
 
@@ -2988,10 +2988,10 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
 
     // Idempotent: running again deletes 0
     $opt2 = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders)->jsonBody();
-    assertEquals(0, $opt2['tokens']['accessTokensDeleted']);
-    assertEquals(0, $opt2['syncLogs']['syncOperationsDeleted']);
-    assertEquals(0, $opt2['syncLogs']['intermediateChangeLogsDeleted']);
-    assertEquals(0, $opt2['reviewSessions']['completedSessionItemsDeleted']);
+    assertEquals(0, $opt2['tokens']['accessTokensDeleted'] ?? null, 'Idempotent run deletes 0 access tokens');
+    assertEquals(0, $opt2['syncLogs']['syncOperationsDeleted'] ?? null, 'Idempotent run deletes 0 sync operations');
+    assertEquals(0, $opt2['syncLogs']['intermediateChangeLogsDeleted'] ?? null, 'Idempotent run deletes 0 intermediate change logs');
+    assertEquals(0, $opt2['reviewSessions']['completedSessionItemsDeleted'] ?? null, 'Idempotent run deletes 0 completed session items');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

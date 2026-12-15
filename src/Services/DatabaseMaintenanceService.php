@@ -169,7 +169,11 @@ final class DatabaseMaintenanceService
             ];
             foreach ($tablesToOptimize as $tbl) {
                 try {
-                    $this->pdo->exec("OPTIMIZE TABLE `{$tbl}`");
+                    $stmt = $this->pdo->query("OPTIMIZE TABLE `{$tbl}`");
+                    if ($stmt !== false) {
+                        $stmt->fetchAll();
+                        $stmt->closeCursor();
+                    }
                     $results['optimizedTables'][] = $tbl;
                 } catch (Throwable $e) {
                     $results['warnings'][] = "OPTIMIZE TABLE {$tbl}: " . $e->getMessage();

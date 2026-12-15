@@ -352,6 +352,7 @@ final class App
             '/web/js/ui/views.js',
             '/web/js/ui/reviewViews.js',
             '/web/js/ui/adminView.js',
+            '/web/js/ui/adminDirectory.js',
         ] as $relAsset) {
             $assetFile = $root . $relAsset;
             if (is_file($assetFile) && is_readable($assetFile)) {
