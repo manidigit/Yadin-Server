@@ -61,7 +61,7 @@ final class DatabaseMaintenanceService
             'syncLogs' => [
                 'syncOperationsDeleted' => 0,
                 'operationResultJsonCleared' => 0,
-                'sessionItemLogsDeleted' => 0,
+                'finishedSessionChangeLogsDeleted' => 0,
                 'oldHistoryLogsDeleted' => 0,
                 'intermediateChangeLogsDeleted' => 0,
             ],
@@ -133,7 +133,7 @@ final class DatabaseMaintenanceService
             // Delete ALL review_session_item change logs (transient active queue data is never synced)
             $logStmt = $this->pdo->prepare("DELETE FROM sync_change_log WHERE entity_type = 'review_session_item'");
             $logStmt->execute();
-            $results['syncLogs']['sessionItemLogsDeleted'] = $logStmt->rowCount();
+            $results['syncLogs']['finishedSessionChangeLogsDeleted'] = $logStmt->rowCount();
 
             // Delete temporary items for all COMPLETED or ABANDONED sessions
             $sql = "DELETE FROM user_review_session_items
