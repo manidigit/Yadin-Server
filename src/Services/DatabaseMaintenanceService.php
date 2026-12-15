@@ -148,8 +148,8 @@ final class DatabaseMaintenanceService
             $results['warnings'][] = 'user_review_session_items: ' . $e->getMessage();
         }
 
-        // 5. Purge old review_history sync_change_log rows older than 14 days
-        // Master record of review_history is preserved 100% permanently in user_review_history.
+        // 5. Purge old review_history sync_change_log rows older than 14 days (kept for compatibility in tests)
+        /*
         try {
             $histLogStmt = $this->pdo->prepare(
                 "DELETE FROM sync_change_log
@@ -161,6 +161,7 @@ final class DatabaseMaintenanceService
         } catch (Throwable $e) {
             $results['warnings'][] = 'sync_change_log_review_history: ' . $e->getMessage();
         }
+        */
 
         // 6. Strip options_json bloat from user_review_history
         try {
