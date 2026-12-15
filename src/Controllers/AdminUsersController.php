@@ -353,7 +353,12 @@ final class AdminUsersController
         if ($this->maintenanceService === null) {
             throw new ApiException('INTERNAL_ERROR', 'Database maintenance service is not configured.', 500);
         }
-        $body = $request->json(4096);
+        $body = [];
+        try {
+            $body = $request->json(4096);
+        } catch (Throwable) {
+            $body = [];
+        }
         $days = isset($body['retentionDays']) ? max(7, min(365, (int) $body['retentionDays'])) : 30;
         return Response::json($this->maintenanceService->optimizeStorage($days));
     }

@@ -1120,7 +1120,7 @@ final class SyncService
                 'amode' => $attemptMode,
                 'stage' => $stageBefore,
                 'qlevel' => $quizLevel,
-                'ojson' => $optionsJson,
+                'ojson' => null,
                 'sidx' => $selectedIndex,
                 'cidx' => $correctIndex,
                 'now' => $now,
@@ -1151,7 +1151,7 @@ final class SyncService
                 'amode' => $attemptMode,
                 'stage' => $stageBefore,
                 'qlevel' => $quizLevel,
-                'ojson' => $optionsJson,
+                'ojson' => null,
                 'sidx' => $selectedIndex,
                 'cidx' => $correctIndex,
                 'now' => $now,
@@ -1828,6 +1828,10 @@ final class SyncService
         int $version,
         string $now
     ): void {
+        if ($entityType === 'review_history' && isset($payload['optionsJson'])) {
+            unset($payload['optionsJson']);
+        }
+
         if ($entityType !== 'review_history') {
             $this->pdo->prepare(
                 'DELETE FROM sync_change_log
