@@ -304,7 +304,7 @@ class CloudSyncManager(
             )
         }
 
-        // ۲. نشست‌های مرور و آیتم‌های آن‌ها
+        // ۲. خلاصه نشست‌های مرور (آیتم‌های موقت صف جلسه همگام‌سازی نمی‌شوند؛ review_history تاریخچه کامل پاسخ‌ها را نگه می‌دارد)
         val sessions = reviewSessionDao.getAllSessions()
         for (sess in sessions) {
             batch.add(
@@ -314,20 +314,6 @@ class CloudSyncManager(
                     entityId = sess.id,
                     operation = "upsert",
                     payloadJson = SimpleJson.stringify(SyncPayloadBuilder.reviewSessionPayload(sess)),
-                    createdAt = now
-                )
-            )
-        }
-
-        val sessionItems = reviewSessionDao.getAllSessionItems()
-        for (item in sessionItems) {
-            batch.add(
-                SyncOutboxEntity(
-                    operationId = opIdFor(SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM, item.id),
-                    entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM,
-                    entityId = item.id,
-                    operation = "upsert",
-                    payloadJson = SimpleJson.stringify(SyncPayloadBuilder.reviewSessionItemPayload(item)),
                     createdAt = now
                 )
             )

@@ -382,7 +382,6 @@ class ReviewRepository(
         reviewSessionDao.insertSession(sessionEntity)
         reviewSessionDao.insertSessionItems(sessionItems)
         syncOutboxRecorder?.recordReviewSession(sessionEntity)
-        syncOutboxRecorder?.recordReviewSessionItems(sessionItems)
 
         ReviewSession(
             id = sessionEntity.id,
@@ -1873,7 +1872,6 @@ class ReviewRepository(
             val matchedItem = reviewSessionDao.getItemForSessionAndConcept(sessionId, conceptId)
             if (matchedItem != null) {
                 reviewSessionDao.updateItemState(matchedItem.id, SessionItemState.ANSWERED)
-                syncOutboxRecorder?.recordReviewSessionItem(matchedItem.copy(state = SessionItemState.ANSWERED))
             }
 
             // Fresh read of session inside transaction to avoid race condition and preserve status

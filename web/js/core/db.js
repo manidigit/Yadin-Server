@@ -187,6 +187,17 @@ export class YadinLocalDb {
     });
   }
 
+  async deleteReviewSessionItemsForSession(userId, sessionId) {
+    if (!userId || !sessionId) return;
+    const rows = await this.getUserRecords('reviewSessionItems', userId);
+    const matching = rows.filter((r) => r && r.sessionId === sessionId);
+    if (matching.length === 0) return;
+    await this._tx(['reviewSessionItems'], 'readwrite', (tx) => {
+      const store = tx.objectStore('reviewSessionItems');
+      for (const r of matching) store.delete(r.scopedKey);
+    });
+  }
+
   // ---- Pending Sync Operations ----
   async enqueueSyncOp(userId, op) {
     if (op.entityType === 'review_history') {

@@ -1318,14 +1318,20 @@ export async function recordReviewAnswer({
     correctIndex: quizMeta?.correctIndex ?? null,
   };
 
-  // Persist locally to IndexedDB
+  // Persist locally to IndexedDB (temporary queue items are cleared once session finishes)
   await db.putUserRecord('learningStates', userId, `${concept.id}:${session.direction}`, updatedLearning);
   await db.putUserRecord('difficultyStates', userId, `${concept.id}:${session.direction}`, updatedDifficulty);
   await db.putUserRecord('reviewSessions', userId, session.id, sessionRecord);
-  await db.putUserRecord('reviewSessionItems', userId, sessionItem.id, sessionItemRecord);
+  if (isFinished) {
+    if (typeof db.deleteReviewSessionItemsForSession === 'function') {
+      await db.deleteReviewSessionItemsForSession(userId, session.id);
+    }
+  } else {
+    await db.putUserRecord('reviewSessionItems', userId, sessionItem.id, sessionItemRecord);
+  }
   await db.putUserRecord('reviewHistory', userId, reviewAttemptId, historyRecord);
 
-  // Queue idempotent sync operations (session must precede session_item & history!)
+  // Queue idempotent sync operations (session must precede history; temporary queue items are not synced)
   await db.enqueueSyncOp(userId, {
     operationId: uuidV4(),
     entityType: 'review_session',
@@ -1333,21 +1339,6 @@ export async function recordReviewAnswer({
     operation: 'upsert',
     baseVersion: sessionBaseVersion,
     payload: sessionRecord,
-  });
-  await db.enqueueSyncOp(userId, {
-    operationId: uuidV4(),
-    entityType: 'review_session_item',
-    entityId: sessionItem.id,
-    operation: 'upsert',
-    baseVersion: sessionItem.version ?? 0,
-    payload: {
-      id: sessionItem.id,
-      sessionId: session.id,
-      conceptId: concept.id,
-      position: sessionItem.position,
-      direction: session.direction,
-      state: 'ANSWERED',
-    },
   });
   await db.enqueueSyncOp(userId, {
     operationId: uuidV4(),

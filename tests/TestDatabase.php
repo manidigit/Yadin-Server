@@ -395,6 +395,7 @@ CREATE TABLE sync_change_log (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+CREATE INDEX idx_sync_change_log_user_entity ON sync_change_log (user_id, entity_type, entity_id);
 
 CREATE TABLE admin_vocabulary_drafts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -434,7 +434,7 @@ test('YadinSyncManager: O(1) version/id update for all 7 entities, prePushCursor
   const userId = 'user-1';
   await mockDb.putUserRecord('learningStates', userId, 'c1:NORMAL', { id: 'client-ls-1', conceptId: 'c1', direction: 'NORMAL', version: 1 });
   await mockDb.putUserRecord('difficultyStates', userId, 'c1:NORMAL', { id: 'client-ds-1', conceptId: 'c1', direction: 'NORMAL', version: 1 });
-  await mockDb.putUserRecord('reviewSessions', userId, 'sess-1', { id: 'sess-1', status: 'COMPLETED', version: 1 });
+  await mockDb.putUserRecord('reviewSessions', userId, 'sess-1', { id: 'sess-1', status: 'ACTIVE', version: 1 });
   await mockDb.putUserRecord('reviewSessionItems', userId, 'sess-1:0', { id: 'sess-1:0', sessionId: 'sess-1', position: 0, version: 1 });
   await mockDb.putUserRecord('achievements', userId, 'FIRST_TEN_WORDS', { achievementId: 'FIRST_TEN_WORDS', progress: 10, version: 1 });
   await mockDb.putUserRecord('settings', userId, 'themeId', { key: 'themeId', value: 'ocean', version: 1 });
@@ -1188,7 +1188,8 @@ test('resolveEffectiveAlgorithm & recordReviewAnswer respect Leitner stage vs FS
   assert.equal(res.updatedLearning.stage, 'WEEKLY');
   assert.equal(res.updatedLearning.fsrsReps, 0);
   assert.equal(res.updatedLearning.sm2Repetitions, 0);
-  assert.equal(outbox.length, 5);
+  assert.equal(outbox.length, 4);
+  assert.equal(outbox.some((op) => op.entityType === 'review_session_item'), false);
 });
 
 test('buildQuizQuestion enforces D44 strict 4-option count and buildReviewSession falls back to FLASHCARD', async () => {

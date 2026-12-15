@@ -311,8 +311,34 @@ export class YadinSyncManager {
     const rawQueued = await this.db.getPendingSyncOps(userId);
     if (rawQueued.length === 0) return { pushed: 0, conflicts: 0, quarantined: 0 };
 
+    // Drop any legacy queued review_session_item ops for COMPLETED / ABANDONED sessions
+    const localSessions = await this.db.getUserRecords('reviewSessions', userId);
+    const finishedSessionIds = new Set(
+      localSessions.filter((s) => s?.id && s.status && s.status !== 'ACTIVE').map((s) => s.id)
+    );
+    for (const op of rawQueued) {
+      if (op.entityType === 'review_session' && op.payload?.status && op.payload.status !== 'ACTIVE') {
+        finishedSessionIds.add(op.payload.id || op.entityId);
+      }
+    }
+    const staleItemOpIds = [];
+    const activeQueued = rawQueued.filter((op) => {
+      if (op.entityType === 'review_session_item') {
+        const sid = op.payload?.sessionId || null;
+        if (!sid || finishedSessionIds.has(sid)) {
+          if (op.operationId) staleItemOpIds.push(op.operationId);
+          return false;
+        }
+      }
+      return true;
+    });
+    if (staleItemOpIds.length > 0) {
+      await this.db.removePendingSyncOps(userId, staleItemOpIds);
+    }
+    if (activeQueued.length === 0) return { pushed: 0, conflicts: 0, quarantined: 0 };
+
     // Order by entity referential priority first, then queuedAt timestamp
-    const queued = [...rawQueued].sort((a, b) => {
+    const queued = [...activeQueued].sort((a, b) => {
       const pa = ENTITY_PUSH_PRIORITY[a.entityType] ?? 99;
       const pb = ENTITY_PUSH_PRIORITY[b.entityType] ?? 99;
       if (pa !== pb) return pa - pb;
@@ -746,6 +772,9 @@ export class YadinSyncManager {
 
       case 'review_session':
         if (op === 'delete') {
+          if (typeof this.db.deleteReviewSessionItemsForSession === 'function') {
+            await this.db.deleteReviewSessionItemsForSession(userId, ch.entityId);
+          }
           await this.db.deleteUserRecord('reviewSessions', userId, ch.entityId);
         } else if (p.id || ch.entityId) {
           const sid = p.id || ch.entityId;
@@ -754,6 +783,9 @@ export class YadinSyncManager {
             id: sid,
             version: ch.version || p.version || 1,
           });
+          if (p.status && p.status !== 'ACTIVE' && typeof this.db.deleteReviewSessionItemsForSession === 'function') {
+            await this.db.deleteReviewSessionItemsForSession(userId, sid);
+          }
         }
         break;
 
@@ -762,6 +794,13 @@ export class YadinSyncManager {
           await this.db.deleteUserRecord('reviewSessionItems', userId, ch.entityId);
         } else if (p.id || ch.entityId) {
           const itemId = p.id || ch.entityId;
+          const parentSession = p.sessionId
+            ? await this.db.getUserRecord('reviewSessions', userId, p.sessionId)
+            : null;
+          if (parentSession && parentSession.status && parentSession.status !== 'ACTIVE') {
+            await this.db.deleteUserRecord('reviewSessionItems', userId, itemId);
+            break;
+          }
           await this.db.putUserRecord('reviewSessionItems', userId, itemId, {
             ...p,
             id: itemId,

@@ -897,6 +897,15 @@ final class PersonalVocabularyService
         string $now
     ): void {
         $this->pdo->prepare(
+            'DELETE FROM sync_change_log
+             WHERE user_id = :uid AND entity_type = :etype AND entity_id = :eid'
+        )->execute([
+            'uid' => $userId,
+            'etype' => $entityType,
+            'eid' => $entityId,
+        ]);
+
+        $this->pdo->prepare(
             'INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
              VALUES (:uid, :etype, :eid, :op, :payload, :ver, :now)'
         )->execute([

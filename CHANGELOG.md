@@ -2,6 +2,13 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## بهینه‌سازی ریشه‌ای ذخیره‌سازی و همگام‌سازی — 2026-12-15
+
+- **حذف نسخه‌های میانی در `sync_change_log` و مهاجرت `014` (`database/migrations/014_sync_storage_optimization.sql`، `SyncService`، `PersonalVocabularyService`، `SettingsService`):** افزودن ایندکس ترکیبی `idx_sync_change_log_user_entity` و جایگزینی خودکار ردیف قبلی موجودیت‌های تغییرپذیر با آخرین تصویر و `seq` تازه هنگام ثبت تغییر جدید، بدون دست‌زدن به تاریخچهٔ Append-Only مرورها (`review_history`).
+- **کش سبک ۴۸ساعتهٔ ضدتکرار در `sync_operations` (`SyncService.php`):** حذف ذخیرهٔ `result_json` تکراری برای عملیات `applied` (بازسازی خودکار پاسخ `duplicate` از روی `entity_type` و `entity_id`) و پاک‌سازی خودکار عملیات قدیمی‌تر از ۴۸ ساعت در پایان هر `push()`.
+- **حذف ذخیره و همگام‌سازی آیتم‌های موقت جلسات بسته‌شده (`review_session_item`):** پاک‌سازی خودکار `user_review_session_items` و لاگ‌های مرتبط هنگام `COMPLETED` یا `ABANDONED` شدن جلسه در سرور، توقف صف‌بندی و پاک‌سازی آیتم‌های جلسات پایان‌یافته در کلاینت وب (`web/js/core/reviewEngine.js`، `web/js/core/sync.js`، `web/js/core/db.js`، `web/js/main.js`) و حذف ثبت/بارگذاری `review_session_item` در صف همگام‌سازی مرجع اندروید (`ReviewRepository.kt`، `CloudSyncManager.kt`).
+- **ارتقای `DatabaseMaintenanceService::optimizeStorage()` و پنل مدیریت (`web/js/ui/adminView.js`):** پاک‌سازی فوری تمام نسخه‌های میانی `sync_change_log`، `sync_operations` بیش از ۴۸ ساعت و `result_json` ردیف‌های `applied`، آیتم‌های تمام جلسات `COMPLETED`/`ABANDONED`، وضعیت‌های دست‌نخوردهٔ پیش‌فرض یادگیری/دشواری با صفر پیشرفت، و فشرده‌سازی جداول با `OPTIMIZE TABLE` به‌همراه آزمون‌های یکپارچه در `tests/run.php` و مستندسازی در `docs/DATABASE_OPTIMIZATION_PLAN.md` و `docs/Yadin-Specification.md`.
+
 ## ابزارهای گزارش‌گیری و بهینه‌سازی حجم پایگاه داده — 2026-12-14
 
 - **سرویس گزارش‌گیر و ممیزی فقط‌خواندنی حجم پایگاه داده (`GET /api/v1/admin/diagnostics/storage`):** پیاده‌سازی سرویس `StorageDiagnosticsService.php` برای اندازه‌گیری دقیق ردیف‌ها، حجم داده، ایندکس و فضای آزاد `DATA_FREE` جدول‌های MariaDB بدون نشت اطلاعات شخصی یا محتوای کلمات، به‌همراه دکمه‌های دریافت و کپی خروجی JSON در تب «محتوا و انتشار» پنل مدیریت وب.

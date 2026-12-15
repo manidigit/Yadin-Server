@@ -718,7 +718,7 @@ export function renderAdminView(ctx) {
         className: 'btn btn-primary',
         disabled: Boolean(state.adminOptimizationBusy || state.adminStorageBusy),
         onClick: async () => {
-          if (!window.confirm('آیا برای بهینه‌سازی و آزادسازی حجم پایگاه داده اطمینان دارید؟\nاین عملیات لاگ‌های قدیمی‌تر از ۳۰ روز و توکن‌های منقضی را پاک‌سازی و جداول را فشرده می‌کند.')) return;
+          if (!window.confirm('آیا برای بهینه‌سازی و آزادسازی حجم پایگاه داده اطمینان دارید؟\nاین عملیات تمام نسخه‌های میانی لاگ تغییر، کش عملیات همگام‌سازی قدیمی‌تر از ۴۸ ساعت، آیتم‌های موقت جلسات تمام‌شده/رهاشده، وضعیت‌های دست‌نخوردهٔ پیش‌فرض و توکن‌های منقضی را پاک‌سازی و جداول را فشرده می‌کند (بدون حذف کلمات یا پیشرفت آموزشی).')) return;
           await actions.adminOptimizeStorage(30);
         },
       }, state.adminOptimizationBusy ? 'در حال اجرای بهینه‌سازی و آزادسازی فضا...' : 'اجرای بهینه‌سازی و آزادسازی حجم دیتابیس')
@@ -736,7 +736,10 @@ export function renderAdminView(ctx) {
         },
           el('strong', { style: { color: 'var(--primary)' } }, 'نتیجه بهینه‌سازی و آزادسازی پایگاه داده'),
           el('div', { style: { fontSize: '0.84rem' } },
-            `توکن‌های منقضی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.tokens?.accessTokensDeleted || 0) + (state.adminOptimizationResult.tokens?.refreshTokensDeleted || 0))} • لاگ‌های همگام‌سازی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.syncLogs?.syncOperationsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.intermediateChangeLogsDeleted || 0))} • آیتم‌های موقت جلسات قدیمی: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.completedSessionItemsDeleted || 0)} • جلسات راکد بسته‌شده: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.abandonedSessionsCleaned || 0)}`
+            `توکن‌های منقضی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.tokens?.accessTokensDeleted || 0) + (state.adminOptimizationResult.tokens?.refreshTokensDeleted || 0))} • عملیات همگام‌سازی (>۴۸ ساعت): ${formatFaNumber(state.adminOptimizationResult.syncLogs?.syncOperationsDeleted || 0)} • پاک‌سازی result_json: ${formatFaNumber(state.adminOptimizationResult.syncLogs?.operationResultJsonCleared || 0)} • لاگ‌های تغییر میانی/جلسات بسته‌شده: ${formatFaNumber((state.adminOptimizationResult.syncLogs?.intermediateChangeLogsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.finishedSessionChangeLogsDeleted || 0))}`
+          ),
+          el('div', { style: { fontSize: '0.84rem' } },
+            `آیتم‌های موقت جلسات بسته‌شده: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.completedSessionItemsDeleted || 0)} • جلسات راکد بسته‌شده: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.abandonedSessionsCleaned || 0)} • وضعیت‌های دست‌نخورده: ${formatFaNumber((state.adminOptimizationResult.stateBloatCleaned?.untouchedLearningStatesDeleted || 0) + (state.adminOptimizationResult.stateBloatCleaned?.untouchedDifficultyStatesDeleted || 0))}`
           ),
           state.adminOptimizationResult.optimizedTables?.length > 0
             ? el('div', { className: 'muted', style: { fontSize: '0.8rem' } },

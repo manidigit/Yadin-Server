@@ -166,14 +166,22 @@ final class SyncService
 
             // Idempotency check by (user_id, operation_id)
             $dupStmt = $this->pdo->prepare(
-                'SELECT status, result_json FROM sync_operations WHERE user_id = :uid AND operation_id = :opid LIMIT 1'
+                'SELECT entity_type, entity_id, status, result_json FROM sync_operations WHERE user_id = :uid AND operation_id = :opid LIMIT 1'
             );
             $dupStmt->execute(['uid' => $userId, 'opid' => $opIdRaw]);
             $existingOp = $dupStmt->fetch(PDO::FETCH_ASSOC);
             if ($existingOp !== false) {
-                $cached = is_string($existingOp['result_json']) ? json_decode($existingOp['result_json'], true) : [];
+                $cached = is_string($existingOp['result_json']) && $existingOp['result_json'] !== ''
+                    ? json_decode($existingOp['result_json'], true)
+                    : null;
+                if (!is_array($cached)) {
+                    $cached = [
+                        'entityType' => (string) $existingOp['entity_type'],
+                        'entityId' => (string) $existingOp['entity_id'],
+                    ];
+                }
                 $results[] = array_merge(
-                    is_array($cached) ? $cached : [],
+                    $cached,
                     [
                         'index' => $idx,
                         'operationId' => $opIdRaw,
@@ -282,6 +290,18 @@ final class SyncService
         if ($deviceId !== null) {
             $this->pdo->prepare('UPDATE devices SET last_sync_at = :now, last_seen_at = :now2 WHERE id = :did AND user_id = :uid')
                 ->execute(['now' => $now, 'now2' => $now, 'did' => $deviceId, 'uid' => $userId]);
+        }
+
+        // Automatically prune expired short-lived idempotency cache (> 48h) so sync_operations never accumulates
+        try {
+            $opCutoff = gmdate('Y-m-d H:i:s', time() - 172800);
+            $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
+            $pruneSql = $isMysql
+                ? 'DELETE FROM sync_operations WHERE user_id = :uid AND created_at < :cutoff LIMIT 1000'
+                : 'DELETE FROM sync_operations WHERE user_id = :uid AND created_at < :cutoff';
+            $this->pdo->prepare($pruneSql)->execute(['uid' => $userId, 'cutoff' => $opCutoff]);
+        } catch (\Throwable) {
+            // Non-fatal background cache eviction
         }
 
         $seqStmt = $this->pdo->prepare('SELECT COALESCE(MAX(seq), 0) FROM sync_change_log WHERE user_id = :uid');
@@ -696,6 +716,7 @@ final class SyncService
             if ($delStmt->rowCount() === 0) {
                 return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
             }
+            $this->purgeSessionItems($userId, (int) $existing['id']);
             $this->appendChangeLog($userId, 'review_session', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'review_session', $pubId, $newVersion);
         }
@@ -761,6 +782,7 @@ final class SyncService
             if ($updStmt->rowCount() === 0) {
                 return $this->conflict($idx, $opId, 'review_session', $pubId, $expectedVer, $this->formatReviewSession($existing));
             }
+            $sessionInternalId = (int) $existing['id'];
         } else {
             $newVersion = 1;
             $this->pdo->prepare(
@@ -784,6 +806,11 @@ final class SyncService
                 'now' => $now,
                 'now2' => $now,
             ]);
+            $sessionInternalId = (int) $this->pdo->lastInsertId();
+        }
+
+        if ($status !== 'ACTIVE') {
+            $this->purgeSessionItems($userId, $sessionInternalId);
         }
 
         $record = [
@@ -822,11 +849,21 @@ final class SyncService
         $sessionPubId = Validator::requiredUuid((string) ($payload['sessionId'] ?? ''), 'payload.sessionId');
         $conceptPubId = Validator::requiredUuid((string) ($payload['conceptId'] ?? ''), 'payload.conceptId');
 
-        $sessionStmt = $this->pdo->prepare('SELECT id FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
+        $sessionStmt = $this->pdo->prepare('SELECT id, status FROM user_review_sessions WHERE user_id = :uid AND public_id = :pub LIMIT 1');
         $sessionStmt->execute(['uid' => $userId, 'pub' => $sessionPubId]);
-        $sessionInternalId = $sessionStmt->fetchColumn();
-        if ($sessionInternalId === false) {
+        $sessionRow = $sessionStmt->fetch(PDO::FETCH_ASSOC);
+        if ($sessionRow === false) {
             return $this->rejected($idx, $opId, 'review_session_item', $pubId, 'SESSION_NOT_FOUND', 'Referenced review session not found for this user.');
+        }
+        $sessionInternalId = (int) $sessionRow['id'];
+
+        // Temporary queue items for COMPLETED or ABANDONED sessions carry no durable value; accept without persisting bloat
+        if ($operation === 'delete' || (string) $sessionRow['status'] !== 'ACTIVE') {
+            $this->pdo->prepare('DELETE FROM user_review_session_items WHERE user_id = :uid AND public_id = :pub')
+                ->execute(['uid' => $userId, 'pub' => $pubId]);
+            $this->pdo->prepare("DELETE FROM sync_change_log WHERE user_id = :uid AND entity_type = 'review_session_item' AND entity_id = :eid")
+                ->execute(['uid' => $userId, 'eid' => $pubId]);
+            return $this->applied($idx, $opId, 'review_session_item', $pubId, 1);
         }
 
         $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
@@ -1754,7 +1791,32 @@ final class SyncService
         return $id === false ? null : (int) $id;
     }
 
+    private function purgeSessionItems(int $userId, int $sessionInternalId): void
+    {
+        $itemStmt = $this->pdo->prepare(
+            'SELECT public_id FROM user_review_session_items WHERE user_id = :uid AND session_id = :sid'
+        );
+        $itemStmt->execute(['uid' => $userId, 'sid' => $sessionInternalId]);
+        $pubIds = $itemStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        if ($pubIds === []) {
+            return;
+        }
+        foreach (array_chunk($pubIds, 200) as $chunk) {
+            $placeholders = implode(', ', array_fill(0, count($chunk), '?'));
+            $delLog = $this->pdo->prepare(
+                "DELETE FROM sync_change_log WHERE user_id = ? AND entity_type = 'review_session_item' AND entity_id IN ({$placeholders})"
+            );
+            $delLog->execute(array_merge([$userId], array_map('strval', $chunk)));
+        }
+        $this->pdo->prepare(
+            'DELETE FROM user_review_session_items WHERE user_id = :uid AND session_id = :sid'
+        )->execute(['uid' => $userId, 'sid' => $sessionInternalId]);
+    }
+
     /**
+     * Stores only the latest snapshot per mutable entity in sync_change_log (with a fresh monotonic seq),
+     * while preserving append-only semantics for review_history.
+     *
      * @param array<string, mixed> $payload
      */
     private function appendChangeLog(
@@ -1766,6 +1828,17 @@ final class SyncService
         int $version,
         string $now
     ): void {
+        if ($entityType !== 'review_history') {
+            $this->pdo->prepare(
+                'DELETE FROM sync_change_log
+                 WHERE user_id = :uid AND entity_type = :etype AND entity_id = :eid'
+            )->execute([
+                'uid' => $userId,
+                'etype' => $entityType,
+                'eid' => $entityId,
+            ]);
+        }
+
         $this->pdo->prepare(
             'INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
              VALUES (:uid, :etype, :eid, :op, :payload, :ver, :now)'
@@ -1796,6 +1869,9 @@ final class SyncService
     ): void {
         $allowedStatuses = ['applied', 'duplicate', 'conflict', 'rejected'];
         $safeStatus = in_array($status, $allowedStatuses, true) ? $status : 'rejected';
+        $resultJson = $safeStatus === 'applied'
+            ? null
+            : json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         $this->pdo->prepare(
             'INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at)
@@ -1808,7 +1884,7 @@ final class SyncService
             'eid' => substr($entityId, 0, 64),
             'op' => substr($operation, 0, 32),
             'status' => $safeStatus,
-            'rjson' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rjson' => $resultJson,
             'now' => $now,
         ]);
     }

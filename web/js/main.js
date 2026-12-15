@@ -909,6 +909,7 @@ const actions = {
           currentPosition: session.currentPosition ?? existing.currentPosition ?? 0,
         };
         await db.putUserRecord('reviewSessions', state.user.id, session.id, abandonedRecord);
+        await db.deleteReviewSessionItemsForSession(state.user.id, session.id);
         await db.enqueueSyncOp(state.user.id, {
           operationId: uuidV4(),
           entityType: 'review_session',
@@ -996,6 +997,7 @@ const actions = {
         currentPosition: session.currentPosition,
       };
       await db.putUserRecord('reviewSessions', state.user.id, session.id, completedRecord);
+      await db.deleteReviewSessionItemsForSession(state.user.id, session.id);
       await db.enqueueSyncOp(state.user.id, {
         operationId: uuidV4(),
         entityType: 'review_session',
@@ -3030,9 +3032,11 @@ const actions = {
         });
       }
 
+      const sessionStatusById = new Map();
       const sessionList = Array.isArray(data.reviewSessions) ? data.reviewSessions : [];
       for (const sess of sessionList) {
         if (!sess || !sess.id) continue;
+        sessionStatusById.set(sess.id, sess.status || 'COMPLETED');
         await db.putUserRecord('reviewSessions', userId, sess.id, sess);
         await db.enqueueSyncOp(userId, {
           operationId: uuidV4(),
@@ -3046,16 +3050,10 @@ const actions = {
       const sessionItemList = Array.isArray(data.reviewSessionItems) ? data.reviewSessionItems : [];
       for (const item of sessionItemList) {
         if (!item || !item.sessionId || item.position === undefined) continue;
+        if (sessionStatusById.get(item.sessionId) !== 'ACTIVE') continue;
         const itemId = item.id || `${item.sessionId}:${item.position}`;
         const rec = { ...item, id: itemId };
         await db.putUserRecord('reviewSessionItems', userId, `${item.sessionId}:${item.position}`, rec);
-        await db.enqueueSyncOp(userId, {
-          operationId: uuidV4(),
-          entityType: 'review_session_item',
-          entityId: itemId,
-          operation: 'upsert',
-          payload: rec,
-        });
       }
 
       const historyList = Array.isArray(data.reviewHistory) ? data.reviewHistory : [];
@@ -4578,6 +4576,7 @@ async function boot() {
                 version: sess.version ?? 0,
               };
               await db.putUserRecord('reviewSessions', owner, sess.id, abandoned);
+              await db.deleteReviewSessionItemsForSession(owner, sess.id);
               await db.enqueueSyncOp(owner, {
                 operationId: uuidV4(),
                 entityType: 'review_session',

@@ -91,7 +91,8 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     $m005 = file_get_contents($migDir . '/005_concept_relations_and_focus_pool.sql');
     $m006 = file_get_contents($migDir . '/006_user_subscriptions.sql');
     $m011 = file_get_contents($migDir . '/011_google_auth.sql');
-    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005) && is_string($m006) && is_string($m011), 'All audited migration files must exist');
+    $m014 = file_get_contents($migDir . '/014_sync_storage_optimization.sql');
+    assertTrue(is_string($m001) && is_string($m002) && is_string($m003) && is_string($m004) && is_string($m005) && is_string($m006) && is_string($m011) && is_string($m014), 'All audited migration files must exist');
 
     // Verify 002 fixes private concept deletion cascade and tombstone SET NULL
     assertTrue(str_contains($m002, 'FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE'), '002 must cascade private concept delete');
@@ -106,6 +107,7 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     assertTrue(str_contains($m006, "subscription_plan VARCHAR(24) NOT NULL DEFAULT 'free'"), '006 must keep safe free DB default');
     assertTrue(str_contains($m011, 'google_sub'), '011 must add google_sub column');
     assertTrue(str_contains($m011, 'MODIFY COLUMN password_hash VARCHAR(255) NULL'), '011 must allow NULL password_hash');
+    assertTrue(str_contains($m014, 'idx_sync_change_log_user_entity'), '014 must add composite index on sync_change_log');
 
     // Verify SQL splitter parses migration files cleanly
     assertTrue(count(MigrationRunner::splitSqlStatements($m001)) >= 10, '001 statement count');
@@ -115,6 +117,7 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
     assertTrue(count(MigrationRunner::splitSqlStatements($m005)) === 4, '005 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m006)) === 8, '006 statement count');
     assertTrue(count(MigrationRunner::splitSqlStatements($m011)) === 1, '011 statement count');
+    assertTrue(count(MigrationRunner::splitSqlStatements($m014)) === 1, '014 statement count');
 
     // Verify MigrationRunner apply + idempotency + tamper rejection on temp dir
     $tmpDir = sys_get_temp_dir() . '/yadin_mig_test_' . bin2hex(random_bytes(4));
@@ -963,9 +966,67 @@ test('Multi-device personal sync: NORMAL/REVERSE independence, idempotency, appe
     assertEquals('rejected', $bobIdorPush->jsonBody()['results'][0]['status'], 'Bob cannot sync against Alice private concept');
     assertEquals('CONCEPT_NOT_ACCESSIBLE', $bobIdorPush->jsonBody()['results'][0]['code'], 'Concept ownership enforced');
 
-    // Sync pull isolation: Alice Device 2 pulls all her changes; Bob pulls 0 changes
+    // Verify root-cause storage rules on push:
+    // - Applied sync_operations omit result_json (NULL) while still returning duplicate with entityType/entityId
+    // - review_session_item for COMPLETED session is accepted without persisting bloat
+    $appliedResultJson = $pdo->prepare('SELECT result_json FROM sync_operations WHERE operation_id = :opid');
+    $appliedResultJson->execute(['opid' => $opLsNormal]);
+    assertEquals(null, $appliedResultJson->fetchColumn(), 'Applied sync_operations row stores NULL result_json');
+    assertEquals('learning_state', $res2[0]['entityType'] ?? null, 'Duplicate response reconstructs entityType');
+    assertEquals($lsNormalId, $res2[0]['entityId'] ?? null, 'Duplicate response reconstructs entityId');
+
+    $completedItemRows = (int) $pdo->query("SELECT COUNT(*) FROM user_review_session_items")->fetchColumn();
+    assertEquals(0, $completedItemRows, 'COMPLETED review_session_item is not persisted as DB bloat');
+    $completedItemChangeLog = (int) $pdo->query("SELECT COUNT(*) FROM sync_change_log WHERE entity_type = 'review_session_item'")->fetchColumn();
+    assertEquals(0, $completedItemChangeLog, 'COMPLETED review_session_item creates zero sync_change_log rows');
+
+    // Verify updating a mutable entity replaces its prior sync_change_log row (strictly 1 row per mutable entity)
+    // and that expired (>48h) sync_operations are auto-pruned on push
+    $aliceUid = (int) $pdo->query("SELECT id FROM users WHERE public_id = '{$state['alicePublicId']}'")->fetchColumn();
+    $oldOpUuid = Uuid::v4();
+    $pdo->prepare("INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at)
+                   VALUES (?, NULL, ?, 'user_setting', 'old_k', 'upsert', 'applied', NULL, '2020-01-01 00:00:00')")
+        ->execute([$aliceUid, $oldOpUuid]);
+
+    $updatePush = dispatch($router, 'POST', '/api/v1/sync/push', [
+        'operations' => [
+            [
+                'operationId' => Uuid::v4(),
+                'entityType' => 'learning_state',
+                'entityId' => $lsNormalId,
+                'operation' => 'upsert',
+                'baseVersion' => 1,
+                'payload' => [
+                    'conceptId' => $globalCid,
+                    'direction' => 'NORMAL',
+                    'stage' => 'MONTHLY',
+                    'nextReviewDay' => '2026-12-29',
+                    'lastReviewedDay' => '2026-11-29',
+                    'clientUpdatedAt' => 1764310600000,
+                ],
+            ],
+        ],
+    ], ['Authorization' => 'Bearer ' . $state['aliceAccess1']]);
+    assertEquals('applied', $updatePush->jsonBody()['results'][0]['status'] ?? null, 'Learning state v2 applied');
+
+    $lsLogStmt = $pdo->prepare("SELECT COUNT(*) FROM sync_change_log WHERE user_id = ? AND entity_type = 'learning_state' AND entity_id = ?");
+    $lsLogStmt->execute([$aliceUid, $lsNormalId]);
+    assertEquals(1, (int) $lsLogStmt->fetchColumn(), 'Only the latest sync_change_log row is kept for mutable learning_state');
+
+    $oldOpCheck = $pdo->prepare('SELECT COUNT(*) FROM sync_operations WHERE operation_id = ?');
+    $oldOpCheck->execute([$oldOpUuid]);
+    assertEquals(0, (int) $oldOpCheck->fetchColumn(), 'sync_operations older than 48h are auto-pruned during push');
+
+    // Sync pull isolation: Alice Device 2 pulls all her changes (receiving MONTHLY v2); Bob pulls 0 changes
     $alicePull = dispatch($router, 'GET', '/api/v1/sync/pull', null, ['Authorization' => 'Bearer ' . $state['aliceAccess2']], ['cursor' => '0', 'limit' => '100'])->jsonBody();
     assertTrue(count($alicePull['changes'] ?? []) >= 7, 'Alice device 2 receives full change feed');
+    $pulledNormalLs = null;
+    foreach ($alicePull['changes'] as $ch) {
+        if (($ch['entityType'] ?? '') === 'learning_state' && ($ch['entityId'] ?? '') === $lsNormalId) {
+            $pulledNormalLs = $ch;
+        }
+    }
+    assertEquals('MONTHLY', $pulledNormalLs['payload']['stage'] ?? null, 'Device 2 pull receives latest MONTHLY state');
 
     $bobPull = dispatch($router, 'GET', '/api/v1/sync/pull', null, ['Authorization' => 'Bearer ' . $state['bobAccess']], ['cursor' => '0', 'limit' => '100'])->jsonBody();
     assertEquals(0, count($bobPull['changes'] ?? []), 'Bob pull sees zero of Alice changes');
@@ -2956,6 +3017,7 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     assertEquals(1, $res['tokens']['accessTokensDeleted'] ?? null, '1 expired access token deleted');
     assertEquals(1, $res['tokens']['refreshTokensDeleted'] ?? null, '1 expired refresh token deleted');
     assertEquals(1, $res['syncLogs']['syncOperationsDeleted'] ?? null, '1 old sync_operation deleted');
+    assertEquals(1, $res['syncLogs']['operationResultJsonCleared'] ?? null, '1 applied result_json cleared');
     assertEquals(2, $res['syncLogs']['intermediateChangeLogsDeleted'] ?? null, '2 intermediate change_log versions deleted');
     assertEquals(1, $res['reviewSessions']['completedSessionItemsDeleted'] ?? null, '1 item from old completed session deleted');
     assertEquals(1, $res['vocabulary']['payloadJsonCleared'] ?? null, '1 old payload_json cleared in vocabulary_changes');
@@ -2965,9 +3027,11 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     $activeTokCount = (int) $db->query("SELECT COUNT(*) FROM access_tokens WHERE expires_at > datetime('now')")->fetchColumn();
     assertTrue($activeTokCount >= 1, 'Active access token preserved');
 
-    // Recent sync_operation preserved
+    // Recent sync_operation preserved with NULL result_json
     $recentOpCount = (int) $db->query("SELECT COUNT(*) FROM sync_operations WHERE created_at > datetime('now', '-2 days')")->fetchColumn();
     assertEquals(1, $recentOpCount, 'Recent sync_operation preserved');
+    $remainingResultJson = $db->query("SELECT result_json FROM sync_operations WHERE status = 'applied' LIMIT 1")->fetchColumn();
+    assertEquals(null, $remainingResultJson, 'Applied sync_operations result_json cleared to NULL');
 
     // latest seq for E1 preserved and review_history preserved
     $remainingChanges = $db->query("SELECT entity_type, version FROM sync_change_log ORDER BY seq ASC")->fetchAll();
@@ -2990,8 +3054,62 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     $opt2 = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders)->jsonBody();
     assertEquals(0, $opt2['tokens']['accessTokensDeleted'] ?? null, 'Idempotent run deletes 0 access tokens');
     assertEquals(0, $opt2['syncLogs']['syncOperationsDeleted'] ?? null, 'Idempotent run deletes 0 sync operations');
+    assertEquals(0, $opt2['syncLogs']['operationResultJsonCleared'] ?? null, 'Idempotent run clears 0 result_json');
     assertEquals(0, $opt2['syncLogs']['intermediateChangeLogsDeleted'] ?? null, 'Idempotent run deletes 0 intermediate change logs');
     assertEquals(0, $opt2['reviewSessions']['completedSessionItemsDeleted'] ?? null, 'Idempotent run deletes 0 completed session items');
+
+    // 6. Verify immediate (0-day) root-cause cleanup:
+    // - 1-day-old intermediate change log deleted
+    // - 3-day-old sync_operation deleted (>48h)
+    // - Same-day COMPLETED session items + their change logs deleted immediately
+    // - Untouched default learning_state and difficulty_state deleted while practiced states remain
+    $db->prepare("INSERT INTO sync_operations (user_id, device_id, operation_id, entity_type, entity_id, operation, status, result_json, created_at)
+                  VALUES (?, ?, ?, 'learning_state', 'op3d', 'upsert', 'applied', NULL, datetime('now', '-3 days'))")
+        ->execute([$memberId, $devId, Uuid::v4()]);
+
+    $db->prepare("INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
+                  VALUES (?, 'user_setting', 'S1', 'upsert', '{\"v\":1}', 1, datetime('now', '-1 day')),
+                         (?, 'user_setting', 'S1', 'upsert', '{\"v\":2}', 2, datetime('now'))")
+        ->execute([$memberId, $memberId]);
+
+    $freshDoneSessPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_review_sessions (public_id, user_id, started_at, ended_at, review_type, mode, direction, status, current_position, total_items, created_at)
+                  VALUES (?, ?, 1700001000, 1700001100, 'FLASHCARD', 'NORMAL', 'NORMAL', 'COMPLETED', 1, 1, datetime('now'))")
+        ->execute([$freshDoneSessPub, $memberId]);
+    $freshDoneSessId = (int) $db->query("SELECT id FROM user_review_sessions WHERE public_id = '{$freshDoneSessPub}'")->fetchColumn();
+    $freshDoneItemPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_review_session_items (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction, state, created_at)
+                  VALUES (?, ?, ?, ?, 0, ?, ?, 'NORMAL', 'ANSWERED', datetime('now'))")
+        ->execute([$freshDoneItemPub, $memberId, $freshDoneSessId, $freshDoneSessPub, $cId, $cPub]);
+    $db->prepare("INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
+                  VALUES (?, 'review_session_item', ?, 'upsert', '{}', 1, datetime('now'))")
+        ->execute([$memberId, $freshDoneItemPub]);
+
+    $untouchedLsPub = Uuid::v4();
+    $untouchedDsPub = Uuid::v4();
+    $practicedLsPub = Uuid::v4();
+    $practicedDsPub = Uuid::v4();
+    $db->prepare("INSERT INTO user_learning_states (public_id, user_id, concept_id, concept_public_id, direction, stage, last_reviewed_day, sm2_repetitions, fsrs_reps, fsrs_lapses)
+                  VALUES (?, ?, ?, ?, 'NORMAL', 'DAILY', NULL, 0, 0, 0),
+                         (?, ?, ?, ?, 'REVERSE', 'WEEKLY', '2026-12-01', 1, 1, 0)")
+        ->execute([$untouchedLsPub, $memberId, $cId, $cPub, $practicedLsPub, $memberId, $cId, $cPub]);
+    $db->prepare("INSERT INTO user_difficulty_states (public_id, user_id, concept_id, concept_public_id, direction, current_difficulty, consecutive_correct, consecutive_wrong, has_reached_very_hard)
+                  VALUES (?, ?, ?, ?, 'NORMAL', 'EASY', 0, 0, 0),
+                         (?, ?, ?, ?, 'REVERSE', 'EASY', 0, 0, 0)")
+        ->execute([$untouchedDsPub, $memberId, $cId, $cPub, $practicedDsPub, $memberId, $cId, $cPub]);
+
+    $opt3 = dispatch($router, 'POST', '/api/v1/admin/maintenance/optimize-storage', ['retentionDays' => 30], $adminHeaders)->jsonBody();
+    assertEquals(1, $opt3['syncLogs']['syncOperationsDeleted'] ?? null, '3-day-old sync_operation deleted immediately under 48h TTL');
+    assertEquals(1, $opt3['syncLogs']['intermediateChangeLogsDeleted'] ?? null, '1-day-old intermediate change_log deleted immediately');
+    assertEquals(1, $opt3['syncLogs']['finishedSessionChangeLogsDeleted'] ?? null, 'Finished session item change_log deleted immediately');
+    assertEquals(1, $opt3['reviewSessions']['completedSessionItemsDeleted'] ?? null, 'Same-day completed session item purged immediately');
+    assertEquals(1, $opt3['stateBloatCleaned']['untouchedLearningStatesDeleted'] ?? null, 'Untouched default learning_state removed');
+    assertEquals(1, $opt3['stateBloatCleaned']['untouchedDifficultyStatesDeleted'] ?? null, 'Untouched orphan default difficulty_state removed');
+
+    $practicedLsRemaining = (int) $db->query("SELECT COUNT(*) FROM user_learning_states WHERE public_id = '{$practicedLsPub}'")->fetchColumn();
+    $practicedDsRemaining = (int) $db->query("SELECT COUNT(*) FROM user_difficulty_states WHERE public_id = '{$practicedDsPub}'")->fetchColumn();
+    assertEquals(1, $practicedLsRemaining, 'Practiced learning_state preserved');
+    assertEquals(1, $practicedDsRemaining, 'Difficulty_state paired with practiced learning_state preserved');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

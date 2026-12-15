@@ -111,6 +111,14 @@ final class SettingsService
                 }
 
                 $this->pdo->prepare(
+                    "DELETE FROM sync_change_log
+                     WHERE user_id = :uid AND entity_type = 'user_setting' AND entity_id = :eid"
+                )->execute([
+                    'uid' => $userId,
+                    'eid' => $cleanKey,
+                ]);
+
+                $this->pdo->prepare(
                     'INSERT INTO sync_change_log (user_id, entity_type, entity_id, operation, payload_json, version, created_at)
                      VALUES (:uid, :etype, :eid, :op, :payload, :ver, :now)'
                 )->execute([
