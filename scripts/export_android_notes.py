@@ -7,7 +7,7 @@ from pathlib import Path
 
 def catalog(text):
     entries = {}
-    pattern = r"<!-- android:(\d+:[\d.]+):(fa|en) -->\s*(.*?)\s*<!-- /android -->"
+    pattern = r"<!-- android:((?:\d+:)?[\d.]+):(fa|en) -->\s*(.*?)\s*<!-- /android -->"
     blocks = re.findall(pattern, text, flags=re.S)
     if len(blocks) != text.count("<!-- android:"):
         raise ValueError("Malformed Android release notes")

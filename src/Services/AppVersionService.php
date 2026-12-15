@@ -764,7 +764,8 @@ final class AppVersionService
         $matches = (int)($saved['versionCode'] ?? 0) === (int)$release['versionCode']
             && trim((string)($saved['versionName'] ?? '')) === $release['versionName'];
         foreach ($notes as $field => $_) {
-            $value = ($matches ? ($saved[$field] ?? null) : null) ?? ($catalog[$key][$field] ?? '');
+            $value = ($matches ? ($saved[$field] ?? null) : null)
+                ?? ($catalog[$key][$field] ?? $catalog[$release['versionName']][$field] ?? '');
             $notes[$field] = is_string($value) ? trim($value) : '';
         }
         return $notes;
