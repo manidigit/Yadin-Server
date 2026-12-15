@@ -305,6 +305,40 @@ final class StorageDiagnosticsService
             }
         );
 
+        // Lets the admin verify the compact statistics against history without running any SQL.
+        $aggregateCheck = $this->runSafe(
+            $warnings,
+            'aggregateCheck',
+            ['available' => false],
+            function () use ($existingTables): array {
+                if (!isset($existingTables['user_daily_stats'], $existingTables['user_review_history'])) {
+                    return ['available' => false];
+                }
+                $stats = $this->pdo->query(
+                    'SELECT COUNT(*) AS row_count, COALESCE(SUM(reviewed), 0) AS reviewed, COALESCE(SUM(correct), 0) AS correct
+                     FROM user_daily_stats'
+                )->fetch(PDO::FETCH_ASSOC) ?: [];
+                $history = $this->pdo->query(
+                    'SELECT COUNT(*) AS total_rows, COALESCE(SUM(is_correct), 0) AS correct FROM user_review_history'
+                )->fetch(PDO::FETCH_ASSOC) ?: [];
+                $attempts = isset($existingTables['user_review_attempts'])
+                    ? (int) $this->pdo->query('SELECT COUNT(*) FROM user_review_attempts')->fetchColumn()
+                    : 0;
+                $reviewed = (int) ($stats['reviewed'] ?? 0);
+                $historyRows = (int) ($history['total_rows'] ?? 0);
+                return [
+                    'available' => true,
+                    'dailyStatsRows' => (int) ($stats['row_count'] ?? 0),
+                    'dailyStatsReviewed' => $reviewed,
+                    'dailyStatsCorrect' => (int) ($stats['correct'] ?? 0),
+                    'historyRows' => $historyRows,
+                    'historyCorrect' => (int) ($history['correct'] ?? 0),
+                    'reviewedDifference' => $historyRows - $reviewed,
+                    'attemptRows' => $attempts,
+                ];
+            }
+        );
+
         $operationalTables = $this->runSafe(
             $warnings,
             'operationalTables',
@@ -423,6 +457,7 @@ final class StorageDiagnosticsService
                 'vocabularyChanges' => $vocabularyChanges,
             ],
             'operationalTables' => $operationalTables,
+            'aggregateCheck' => $aggregateCheck,
             'warnings' => $warnings,
         ];
     }
