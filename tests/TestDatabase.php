@@ -477,6 +477,33 @@ INSERT OR IGNORE INTO subscription_policies (
     1, 1, 1, 20, NULL, NULL, 3, 7, 72, 7
 );
 
+CREATE TABLE user_daily_stats (
+    user_id INTEGER NOT NULL,
+    stat_day TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    device_id INTEGER NOT NULL DEFAULT 0,
+    reviewed INTEGER NOT NULL DEFAULT 0,
+    correct INTEGER NOT NULL DEFAULT 0,
+    flashcard_count INTEGER NOT NULL DEFAULT 0,
+    quiz_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, stat_day, direction, device_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE user_review_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    attempt_id TEXT NOT NULL,
+    device_id INTEGER NOT NULL DEFAULT 0,
+    reviewed_at INTEGER NOT NULL,
+    quota_day TEXT NULL,
+    entitlement_tier TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, attempt_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE subscription_admin_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     target_user_id INTEGER NOT NULL,

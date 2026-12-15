@@ -924,6 +924,22 @@ test('Multi-device personal sync: NORMAL/REVERSE independence, idempotency, appe
     assertEquals('rejected', $res2[3]['status'], 'Global concept write via sync rejected');
     assertEquals('FORBIDDEN_ENTITY_TYPE', $res2[3]['code'], 'Forbidden global entity code');
 
+    // Phase 1 dual write: one applied attempt = one counted review; the duplicate replay must not count again
+    $dailyRows = $pdo->query('SELECT * FROM user_daily_stats')->fetchAll(PDO::FETCH_ASSOC);
+    assertEquals(1, count($dailyRows), 'Exactly one daily stats row (day, direction, device)');
+    assertEquals('2026-11-29', $dailyRows[0]['stat_day'], 'Daily stats use the preserved local reviewedDay');
+    assertEquals('NORMAL', $dailyRows[0]['direction'], 'Daily stats keep direction independent');
+    assertEquals(1, (int) $dailyRows[0]['reviewed'], 'Duplicate attempt not double counted in reviewed');
+    assertEquals(1, (int) $dailyRows[0]['correct'], 'Duplicate (incorrect) replay did not change correct');
+    assertEquals(1, (int) $dailyRows[0]['quiz_count'], 'Quiz attempt counted in quiz_count');
+    assertEquals(0, (int) $dailyRows[0]['flashcard_count'], 'No flashcard count for quiz attempt');
+    $attemptRows = $pdo->query('SELECT attempt_id, device_id FROM user_review_attempts')->fetchAll(PDO::FETCH_ASSOC);
+    assertEquals(1, count($attemptRows), 'One attempt record for the applied review');
+    assertEquals(Uuid::fromDeterministicString($attemptId), $attemptRows[0]['attempt_id'], 'Attempt id matches history attempt id');
+    $opDevice = (int) $pdo->query("SELECT device_id FROM sync_operations WHERE entity_type = 'review_history' AND status = 'applied'")->fetchColumn();
+    assertEquals($opDevice, (int) $attemptRows[0]['device_id'], 'Attempt records the pushing device');
+    assertEquals(1, (int) $pdo->query('SELECT COUNT(*) FROM user_review_history')->fetchColumn(), 'History still written (quota source unchanged)');
+
     // Multi-device conflict test: Device 2 sends stale baseVersion=0 for lsNormalId (server is at v1) -> conflict with serverRecord
     $conflictPush = dispatch($router, 'POST', '/api/v1/sync/push', [
         'operations' => [
@@ -3110,6 +3126,28 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     $practicedDsRemaining = (int) $db->query("SELECT COUNT(*) FROM user_difficulty_states WHERE public_id = '{$practicedDsPub}'")->fetchColumn();
     assertEquals(1, $practicedLsRemaining, 'Practiced learning_state preserved');
     assertEquals(1, $practicedDsRemaining, 'Difficulty_state paired with practiced learning_state preserved');
+});
+
+test('Storage retention: attempts, audit logs, admin requests and rate limits pruned by age, recent rows kept', function (): void {
+    $db = TestDatabase::createPdo();
+    $db->exec("INSERT INTO users (public_id, username, display_name) VALUES ('" . Uuid::v4() . "', 'retuser', 'Ret User')");
+    $uid = (int) $db->lastInsertId();
+    $old = date('Y-m-d H:i:s', time() - 200 * 86400);
+    $new = date('Y-m-d H:i:s', time() - 5 * 86400);
+    foreach ([[Uuid::v4(), $old], [Uuid::v4(), $new]] as [$aid, $at]) {
+        $db->prepare('INSERT INTO user_review_attempts (user_id, attempt_id, reviewed_at, created_at) VALUES (?, ?, 1, ?)')->execute([$uid, $aid, $at]);
+        $db->prepare("INSERT INTO audit_logs (event_type, created_at) VALUES ('x', ?)")->execute([$at]);
+        $db->prepare('INSERT INTO subscription_admin_requests (target_user_id, request_id, request_hash, response_json, created_at) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$uid, Uuid::v4(), 'h', '{}', $at]);
+        $db->prepare('INSERT INTO rate_limits (rate_key, attempts, window_started_at) VALUES (?, 1, ?)')->execute([bin2hex(random_bytes(8)), $at === $old ? $old : date('Y-m-d H:i:s', time() - 3600)]);
+    }
+    $service = new \Yadin\Services\DatabaseMaintenanceService($db);
+    foreach (['attempts' => 'user_review_attempts', 'audit' => 'audit_logs', 'adminRequests' => 'subscription_admin_requests', 'rateLimits' => 'rate_limits'] as $step => $table) {
+        $result = $service->runBatch($step, 0);
+        assertEquals(1, $result['affected'], "Step {$step} removed exactly the old row");
+        assertTrue($result['done'], "Step {$step} finished in one batch");
+        assertEquals(1, (int) $db->query("SELECT COUNT(*) FROM {$table}")->fetchColumn(), "Step {$step} kept the recent row");
+    }
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
