@@ -247,7 +247,7 @@ final class SyncService
                     'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
+                    'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
                     'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
                     'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     default => [
@@ -977,7 +977,8 @@ final class SyncService
         string $entityId,
         string $operation,
         array $payload,
-        string $now
+        string $now,
+        ?int $deviceId = null
     ): array {
         if ($operation === 'delete') {
             return $this->rejected($idx, $opId, 'review_history', $entityId, 'APPEND_ONLY_ENTITY', 'Review history is strictly append-only and cannot be deleted.');
@@ -1158,6 +1159,11 @@ final class SyncService
             ]);
         }
 
+        $this->recordReviewAggregate(
+            $userId, $deviceId, $attemptId, $reviewedAt, $reviewedDay, $direction,
+            $isCorrect, $mode, $quotaDay, $entitlementTier, $now
+        );
+
         $record = [
             'id' => $pubId,
             'sessionId' => $sessionPubId,
@@ -1181,6 +1187,78 @@ final class SyncService
         $this->appendChangeLog($userId, 'review_history', $pubId, 'append', $record, 1, $now);
 
         return $this->applied($idx, $opId, 'review_history', $pubId, 1);
+    }
+
+    private ?bool $hasAggregateTables = null;
+
+    private function aggregateTablesExist(): bool
+    {
+        if ($this->hasAggregateTables !== null) {
+            return $this->hasAggregateTables;
+        }
+        try {
+            $this->pdo->query('SELECT 1 FROM user_daily_stats LIMIT 0');
+            $this->pdo->query('SELECT 1 FROM user_review_attempts LIMIT 0');
+            return $this->hasAggregateTables = true;
+        } catch (\Throwable) {
+            // Migration 015 not applied yet: history keeps working exactly as before.
+            return $this->hasAggregateTables = false;
+        }
+    }
+
+    /**
+     * Phase 1 dual write: compact daily totals and the de-duplication/quota attempt record.
+     * Called only for a brand-new attempt (duplicates return earlier), so totals never double count.
+     */
+    private function recordReviewAggregate(
+        int $userId,
+        ?int $deviceId,
+        string $attemptId,
+        int $reviewedAt,
+        string $reviewedDay,
+        string $direction,
+        int $isCorrect,
+        string $mode,
+        ?string $quotaDay,
+        ?string $entitlementTier,
+        string $now
+    ): void {
+        if (!$this->aggregateTablesExist()) {
+            return;
+        }
+        $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
+        $device = $deviceId ?? 0;
+        $flash = $mode === 'FLASHCARD' ? 1 : 0;
+        $quiz = $mode === 'QUIZ' ? 1 : 0;
+
+        // Record the attempt first. If it already exists the review was counted before: count nothing.
+        $attempt = $this->pdo->prepare(
+            ($isMysql ? 'INSERT IGNORE' : 'INSERT OR IGNORE') . ' INTO user_review_attempts
+                (user_id, attempt_id, device_id, reviewed_at, quota_day, entitlement_tier, created_at)
+             VALUES (:uid, :aid, :dev, :rat, :qday, :etier, :now)'
+        );
+        $attempt->execute([
+            'uid' => $userId, 'aid' => $attemptId, 'dev' => $device, 'rat' => $reviewedAt,
+            'qday' => $quotaDay, 'etier' => $entitlementTier, 'now' => $now,
+        ]);
+        if ($attempt->rowCount() < 1) {
+            return;
+        }
+
+        $upsert = $isMysql
+            ? 'ON DUPLICATE KEY UPDATE'
+            : 'ON CONFLICT(user_id, stat_day, direction, device_id) DO UPDATE SET';
+        $this->pdo->prepare(
+            'INSERT INTO user_daily_stats
+                (user_id, stat_day, direction, device_id, reviewed, correct, flashcard_count, quiz_count, updated_at)
+             VALUES (:uid, :day, :dir, :dev, 1, :ok, :fc, :qc, :now)
+             ' . $upsert . ' reviewed = reviewed + 1, correct = correct + :ok2,
+                flashcard_count = flashcard_count + :fc2, quiz_count = quiz_count + :qc2, updated_at = :now2'
+        )->execute([
+            'uid' => $userId, 'day' => $reviewedDay, 'dir' => $direction, 'dev' => $device,
+            'ok' => $isCorrect, 'fc' => $flash, 'qc' => $quiz, 'now' => $now,
+            'ok2' => $isCorrect, 'fc2' => $flash, 'qc2' => $quiz, 'now2' => $now,
+        ]);
     }
 
     private function historyHasQuotaColumns(): bool

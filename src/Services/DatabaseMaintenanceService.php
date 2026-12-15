@@ -64,6 +64,10 @@ final class DatabaseMaintenanceService
             'options' => ['user_review_history', 'options_json IS NOT NULL', 'options_json'],
             'vocabulary' => ['vocabulary_changes', 'payload_json IS NOT NULL', 'payload_json'],
             'duplicates' => ['sync_change_log', '', null],
+            // Retention: attempts follow the 90-day sync validity window of the architecture proposal.
+            'attempts' => ['user_review_attempts', 'created_at < ' . $older(90), null],
+            'audit' => ['audit_logs', 'created_at < ' . $older(90), null],
+            'adminRequests' => ['subscription_admin_requests', 'created_at < ' . $older(90), null],
         ];
         $jobs['closedLogs'] = ['sync_change_log', "entity_type = 'review_session_item' AND EXISTS (
             SELECT 1 FROM user_review_session_items i WHERE i.user_id = sync_change_log.user_id
@@ -83,6 +87,17 @@ final class DatabaseMaintenanceService
                     AND h.concept_id = {$target}.concept_id AND h.direction = {$target}.direction)
                     AND NOT EXISTS (SELECT 1 FROM sync_change_log g WHERE g.user_id = {$target}.user_id AND g.entity_id = {$target}.public_id)";
             }
+        }
+        if ($step === 'rateLimits') {
+            // rate_limits is keyed by a hash, not a numeric id, and is small: one bounded delete.
+            if ($cursor < 0) {
+                throw new \InvalidArgumentException('Invalid maintenance step');
+            }
+            $removed = $this->pdo->exec(
+                "DELETE FROM rate_limits WHERE window_started_at < {$older(2)}
+                 AND (blocked_until IS NULL OR blocked_until < {$now})"
+            );
+            return ['done' => true, 'affected' => (int) $removed, 'table' => 'rate_limits', 'cursor' => 0];
         }
         $rebuild = str_starts_with($step, 'rebuild:');
         $job = $rebuild ? substr($step, 8) : $step;
