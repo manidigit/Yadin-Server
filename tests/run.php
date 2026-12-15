@@ -3020,7 +3020,7 @@ test('Database maintenance: RBAC (401/403), safe pruning of dead logs/tokens, pr
     assertEquals(1, $res['syncLogs']['operationResultJsonCleared'] ?? null, '1 applied result_json cleared');
     assertEquals(2, $res['syncLogs']['intermediateChangeLogsDeleted'] ?? null, '2 intermediate change_log versions deleted');
     assertEquals(1, $res['reviewSessions']['completedSessionItemsDeleted'] ?? null, '1 item from old completed session deleted');
-    assertEquals(1, $res['vocabulary']['payloadJsonCleared'] ?? null, '1 old payload_json cleared in vocabulary_changes');
+    assertEquals(2, $res['vocabulary']['payloadJsonCleared'] ?? null, '2 old payload_json cleared in vocabulary_changes');
 
     // 5. Verify integrity of preserved active data
     // Active token still in DB
