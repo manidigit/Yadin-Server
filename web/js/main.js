@@ -3935,6 +3935,8 @@ const actions = {
       ['stale','جلسه‌های رهاشده'], ['closedLogs','لاگ جلسه‌های بسته'], ['items','آیتم‌های جلسه‌های بسته'],
       ['historyLogs','لاگ تاریخچه'], ['options','گزینه‌های آزمون'],
       ['vocabulary','رونوشت انتشار'], ['duplicates','تغییرات میانی'],
+      ['attempts','تلاش‌های قدیمی'], ['audit','لاگ حسابرسی قدیمی'],
+      ['adminRequests','درخواست‌های مدیریتی قدیمی'], ['rateLimits','محدودیت نرخ منقضی'],
     ];
     if (rebuild) {
       const tables = state.adminOptimizationResult?.tables;
