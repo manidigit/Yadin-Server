@@ -2887,6 +2887,9 @@ test('Admin storage diagnostics: RBAC (401/403), accurate bloat metrics, and zer
     assertEquals(1, $body['stateBloat']['reviewHistory']['rowsWithOptions'] ?? null, 'Review history rowsWithOptions accurate');
     assertEquals(1, $body['stateBloat']['vocabularyChanges']['rowsWithPayload'] ?? null, 'Vocabulary changes rowsWithPayload accurate');
     assertTrue(($body['operationalTables']['accessTokens']['expiredOrRevoked'] ?? 0) >= 1, 'Expired access token counted');
+    assertTrue(($body['aggregateCheck']['available'] ?? false) === true, 'Aggregate check available');
+    assertTrue(array_key_exists('reviewedDifference', $body['aggregateCheck'] ?? []), 'Aggregate check reports reviewedDifference');
+    assertTrue(array_key_exists('attemptRows', $body['aggregateCheck'] ?? []), 'Aggregate check reports attemptRows');
 
     $changeRows = $body['syncChangeLogBreakdown'] ?? [];
     assertEquals(1, count($changeRows), 'One grouped sync_change_log entry');
