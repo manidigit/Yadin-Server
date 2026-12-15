@@ -116,96 +116,51 @@ final class DatabaseMaintenanceService
 
         // 4. Purge ALL temporary session items (and their sync_change_log entries) for COMPLETED / ABANDONED sessions
         try {
-            if ($isMysql) {
-                $delLogSql = "DELETE l FROM sync_change_log l
-                              INNER JOIN user_review_session_items i
-                                ON l.user_id = i.user_id
-                               AND l.entity_type = 'review_session_item'
-                               AND l.entity_id = i.public_id
-                              INNER JOIN user_review_sessions s ON i.session_id = s.id
-                              WHERE s.status IN ('COMPLETED', 'ABANDONED')";
-                $logStmt = $this->pdo->prepare($delLogSql);
-                $logStmt->execute();
-                $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $logStmt->rowCount();
+            $logSql = "DELETE FROM sync_change_log
+                       WHERE entity_type = 'review_session_item'
+                         AND entity_id IN (
+                             SELECT i.public_id FROM user_review_session_items i
+                             INNER JOIN user_review_sessions s ON i.session_id = s.id
+                             WHERE s.status IN ('COMPLETED', 'ABANDONED')
+                         )";
+            $logStmt = $this->pdo->prepare($logSql);
+            $logStmt->execute();
+            $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $logStmt->rowCount();
 
-                $sql = "DELETE i FROM user_review_session_items i
-                        INNER JOIN user_review_sessions s ON i.session_id = s.id
-                        WHERE s.status IN ('COMPLETED', 'ABANDONED')";
-                $stmt = $this->pdo->prepare($sql);
-                $stmt->execute();
-                $results['reviewSessions']['completedSessionItemsDeleted'] = $stmt->rowCount();
+            $sql = "DELETE FROM user_review_session_items
+                    WHERE session_id IN (
+                        SELECT id FROM user_review_sessions
+                        WHERE status IN ('COMPLETED', 'ABANDONED')
+                    )";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute();
+            $results['reviewSessions']['completedSessionItemsDeleted'] = $stmt->rowCount();
 
-                $orphanLogSql = "DELETE l FROM sync_change_log l
-                                 LEFT JOIN user_review_session_items i
-                                   ON l.user_id = i.user_id AND l.entity_id = i.public_id
-                                 WHERE l.entity_type = 'review_session_item'
-                                   AND i.id IS NULL";
-                $orphanStmt = $this->pdo->prepare($orphanLogSql);
-                $orphanStmt->execute();
-                $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $orphanStmt->rowCount();
-            } else {
-                $logSql = "DELETE FROM sync_change_log
-                           WHERE entity_type = 'review_session_item'
-                             AND entity_id IN (
-                                 SELECT i.public_id FROM user_review_session_items i
-                                 INNER JOIN user_review_sessions s ON i.session_id = s.id
-                                 WHERE s.status IN ('COMPLETED', 'ABANDONED')
-                             )";
-                $logStmt = $this->pdo->prepare($logSql);
-                $logStmt->execute();
-                $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $logStmt->rowCount();
-
-                $sql = "DELETE FROM user_review_session_items
-                        WHERE session_id IN (
-                            SELECT id FROM user_review_sessions
-                            WHERE status IN ('COMPLETED', 'ABANDONED')
-                        )";
-                $stmt = $this->pdo->prepare($sql);
-                $stmt->execute();
-                $results['reviewSessions']['completedSessionItemsDeleted'] = $stmt->rowCount();
-
-                $orphanSql = "DELETE FROM sync_change_log
-                              WHERE entity_type = 'review_session_item'
-                                AND entity_id NOT IN (SELECT public_id FROM user_review_session_items)";
-                $orphanStmt = $this->pdo->prepare($orphanSql);
-                $orphanStmt->execute();
-                $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $orphanStmt->rowCount();
-            }
+            $orphanSql = "DELETE FROM sync_change_log
+                          WHERE entity_type = 'review_session_item'
+                            AND entity_id NOT IN (SELECT public_id FROM user_review_session_items)";
+            $orphanStmt = $this->pdo->prepare($orphanSql);
+            $orphanStmt->execute();
+            $results['syncLogs']['finishedSessionChangeLogsDeleted'] += $orphanStmt->rowCount();
         } catch (Throwable $e) {
             $results['warnings'][] = 'user_review_session_items: ' . $e->getMessage();
         }
 
         // 5. Remove untouched default learning_states and difficulty_states with zero progress
         try {
-            if ($isMysql) {
-                $this->pdo->exec(
-                    "DELETE l FROM sync_change_log l
-                     INNER JOIN user_learning_states s
-                       ON l.user_id = s.user_id
-                      AND l.entity_type = 'learning_state'
-                      AND l.entity_id = s.public_id
-                     WHERE s.last_reviewed_day IS NULL
-                       AND s.stage = 'DAILY'
-                       AND s.sm2_repetitions = 0
-                       AND s.fsrs_reps = 0
-                       AND s.fsrs_lapses = 0
-                       AND s.deleted_at IS NULL"
-                );
-            } else {
-                $this->pdo->exec(
-                    "DELETE FROM sync_change_log
-                     WHERE entity_type = 'learning_state'
-                       AND entity_id IN (
-                           SELECT public_id FROM user_learning_states
-                           WHERE last_reviewed_day IS NULL
-                             AND stage = 'DAILY'
-                             AND sm2_repetitions = 0
-                             AND fsrs_reps = 0
-                             AND fsrs_lapses = 0
-                             AND deleted_at IS NULL
-                       )"
-                );
-            }
+            $this->pdo->exec(
+                "DELETE FROM sync_change_log
+                 WHERE entity_type = 'learning_state'
+                   AND entity_id IN (
+                       SELECT public_id FROM user_learning_states
+                       WHERE last_reviewed_day IS NULL
+                         AND stage = 'DAILY'
+                         AND sm2_repetitions = 0
+                         AND fsrs_reps = 0
+                         AND fsrs_lapses = 0
+                         AND deleted_at IS NULL
+                   )"
+            );
 
             $lsStmt = $this->pdo->prepare(
                 "DELETE FROM user_learning_states
@@ -223,69 +178,31 @@ final class DatabaseMaintenanceService
         }
 
         try {
-            if ($isMysql) {
-                $this->pdo->exec(
-                    "DELETE l FROM sync_change_log l
-                     INNER JOIN user_difficulty_states d
-                       ON l.user_id = d.user_id
-                      AND l.entity_type = 'difficulty_state'
-                      AND l.entity_id = d.public_id
-                     INNER JOIN concepts c ON c.id = d.concept_id
-                     LEFT JOIN user_learning_states ls
-                       ON ls.user_id = d.user_id
-                      AND ls.concept_id = d.concept_id
-                      AND ls.direction = d.direction
-                      AND ls.deleted_at IS NULL
-                     WHERE d.consecutive_correct = 0
-                       AND d.consecutive_wrong = 0
-                       AND d.has_reached_very_hard = 0
-                       AND d.deleted_at IS NULL
-                       AND d.current_difficulty = COALESCE(c.default_difficulty, 'EASY')
-                       AND ls.id IS NULL"
-                );
+            $this->pdo->exec(
+                "DELETE FROM sync_change_log
+                 WHERE entity_type = 'difficulty_state'
+                   AND entity_id IN (
+                       SELECT d.public_id
+                       FROM user_difficulty_states d
+                       INNER JOIN concepts c ON c.id = d.concept_id
+                       LEFT JOIN user_learning_states ls
+                         ON ls.user_id = d.user_id
+                        AND ls.concept_id = d.concept_id
+                        AND ls.direction = d.direction
+                        AND ls.deleted_at IS NULL
+                       WHERE d.consecutive_correct = 0
+                         AND d.consecutive_wrong = 0
+                         AND d.has_reached_very_hard = 0
+                         AND d.deleted_at IS NULL
+                         AND d.current_difficulty = COALESCE(c.default_difficulty, 'EASY')
+                         AND ls.id IS NULL
+                   )"
+            );
 
-                $dsStmt = $this->pdo->prepare(
-                    "DELETE d FROM user_difficulty_states d
-                     INNER JOIN concepts c ON c.id = d.concept_id
-                     LEFT JOIN user_learning_states ls
-                       ON ls.user_id = d.user_id
-                      AND ls.concept_id = d.concept_id
-                      AND ls.direction = d.direction
-                      AND ls.deleted_at IS NULL
-                     WHERE d.consecutive_correct = 0
-                       AND d.consecutive_wrong = 0
-                       AND d.has_reached_very_hard = 0
-                       AND d.deleted_at IS NULL
-                       AND d.current_difficulty = COALESCE(c.default_difficulty, 'EASY')
-                       AND ls.id IS NULL"
-                );
-                $dsStmt->execute();
-                $results['stateBloatCleaned']['untouchedDifficultyStatesDeleted'] = $dsStmt->rowCount();
-            } else {
-                $this->pdo->exec(
-                    "DELETE FROM sync_change_log
-                     WHERE entity_type = 'difficulty_state'
-                       AND entity_id IN (
-                           SELECT d.public_id
-                           FROM user_difficulty_states d
-                           INNER JOIN concepts c ON c.id = d.concept_id
-                           LEFT JOIN user_learning_states ls
-                             ON ls.user_id = d.user_id
-                            AND ls.concept_id = d.concept_id
-                            AND ls.direction = d.direction
-                            AND ls.deleted_at IS NULL
-                           WHERE d.consecutive_correct = 0
-                             AND d.consecutive_wrong = 0
-                             AND d.has_reached_very_hard = 0
-                             AND d.deleted_at IS NULL
-                             AND d.current_difficulty = COALESCE(c.default_difficulty, 'EASY')
-                             AND ls.id IS NULL
-                       )"
-                );
-
-                $dsStmt = $this->pdo->prepare(
-                    "DELETE FROM user_difficulty_states
-                     WHERE id IN (
+            $dsStmt = $this->pdo->prepare(
+                "DELETE FROM user_difficulty_states
+                 WHERE id IN (
+                     SELECT id FROM (
                          SELECT d.id
                          FROM user_difficulty_states d
                          INNER JOIN concepts c ON c.id = d.concept_id
@@ -300,11 +217,11 @@ final class DatabaseMaintenanceService
                            AND d.deleted_at IS NULL
                            AND d.current_difficulty = COALESCE(c.default_difficulty, 'EASY')
                            AND ls.id IS NULL
-                     )"
-                );
-                $dsStmt->execute();
-                $results['stateBloatCleaned']['untouchedDifficultyStatesDeleted'] = $dsStmt->rowCount();
-            }
+                     ) AS tmp_untouched_ds
+                 )"
+            );
+            $dsStmt->execute();
+            $results['stateBloatCleaned']['untouchedDifficultyStatesDeleted'] = $dsStmt->rowCount();
         } catch (Throwable $e) {
             $results['warnings'][] = 'user_difficulty_states: ' . $e->getMessage();
         }

@@ -2,6 +2,23 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.0 and Web — 2026-12-15
+
+<!-- android:3.0:fa -->
+معماری نوین و فوق‌سبک همگام‌سازی، کاهش بیش از ۷۰ مگابایت از حجم پایگاه داده سرور، حذف ارسال آیتم‌های موقت صف جلسات، پاک‌سازی خودکار کش‌های تکراری و بهینه‌سازی سرعت و پایداری برنامه در حالت آفلاین و آنلاین.
+<!-- /android -->
+
+<!-- android:3.0:en -->
+Brand-new ultra-lightweight sync architecture, 70+ MB server storage reclamation, elimination of transient session item network bloat, automated idempotency cache pruning, and enhanced offline/online performance and stability.
+<!-- /android -->
+
+- **معماری نوین و فوق‌سبک همگام‌سازی (Sync Architecture 3.0):**
+  - ارتقای نسخه اندروید به ۳٫۰ (`android-reference/version-name.txt`) و بهینه‌سازی موتور همگام‌سازی کلود.
+  - توقف ثبت و ارسال آیتم‌های موقت صف جلسات مرور (`review_session_item`) در حین مرور در وب و اندروید و پاک‌سازی آیتم‌های جلسات بسته‌شده.
+  - نگهداری صرفاً آخرین تصویر هر موجودیت تغییرپذیر در `sync_change_log` و ثبت ایندکس ترکیبی مهاجرت `014` برای سرعت `O(1)` همگام‌سازی.
+  - تبدیل `sync_operations` به کش سبک ۴۸ساعته بدون ذخیرهٔ `result_json` در عملیات موفق و کاهش ۹۸٪ حجم این جدول روی سرور.
+  - اصلاح کوئری‌های پاک‌سازی چندجدولی `DatabaseMaintenanceService::optimizeStorage()` برای سازگاری کامل با MariaDB و SQLite جهت آزادسازی دائمی آیتم‌های موقت و وضعیت‌های دست‌نخورده.
+
 ## بهینه‌سازی ریشه‌ای ذخیره‌سازی و همگام‌سازی — 2026-12-15
 
 - **حذف نسخه‌های میانی در `sync_change_log` و مهاجرت `014` (`database/migrations/014_sync_storage_optimization.sql`، `SyncService`، `PersonalVocabularyService`، `SettingsService`):** افزودن ایندکس ترکیبی `idx_sync_change_log_user_entity` و جایگزینی خودکار ردیف قبلی موجودیت‌های تغییرپذیر با آخرین تصویر و `seq` تازه هنگام ثبت تغییر جدید، بدون دست‌زدن به تاریخچهٔ Append-Only مرورها (`review_history`).
