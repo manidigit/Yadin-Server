@@ -353,13 +353,21 @@ final class AdminUsersController
         if ($this->maintenanceService === null) {
             throw new ApiException('INTERNAL_ERROR', 'Database maintenance service is not configured.', 500);
         }
-        $body = [];
-        try {
-            $body = $request->json(4096);
-        } catch (Throwable) {
-            $body = [];
+        $body = $request->json(4096);
+        $step = $body['step'] ?? '';
+        $cursor = $body['cursor'] ?? 0;
+        if (!is_string($step) || $step === '' || !is_int($cursor) || $cursor < 0) {
+            throw new ApiException('INVALID_STEP', 'صفحه را تازه کنید و دوباره تلاش کنید.', 400);
         }
-        $days = isset($body['retentionDays']) ? max(7, min(365, (int) $body['retentionDays'])) : 30;
-        return Response::json($this->maintenanceService->optimizeStorage($days));
+        try {
+            return Response::json($this->maintenanceService->runBatch($step, $cursor));
+        } catch (\InvalidArgumentException $e) {
+            throw new ApiException('INVALID_STEP', 'مرحله نامعتبر است.', 400);
+        } catch (\Throwable $e) {
+            $ref = bin2hex(random_bytes(5));
+            $code = $e instanceof \PDOException ? ('SQLSTATE ' . $e->getCode() . ' / ' . ($e->errorInfo[1] ?? '-')) : 'PHP';
+            error_log("[Yadin maintenance][{$ref}] {$step} {$cursor} " . $e->getMessage());
+            throw new ApiException('MAINTENANCE_FAILED', "خطای پردازش {$code}، شناسه پیگیری {$ref}", 500);
+        }
     }
 }

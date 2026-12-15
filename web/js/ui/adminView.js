@@ -718,10 +718,10 @@ export function renderAdminView(ctx) {
         className: 'btn btn-primary',
         disabled: Boolean(state.adminOptimizationBusy || state.adminStorageBusy),
         onClick: async () => {
-          if (!window.confirm('آیا برای بهینه‌سازی و آزادسازی حجم پایگاه داده اطمینان دارید؟\nاین عملیات تمام نسخه‌های میانی لاگ تغییر، کش عملیات همگام‌سازی قدیمی‌تر از ۴۸ ساعت، آیتم‌های موقت جلسات تمام‌شده/رهاشده، وضعیت‌های دست‌نخوردهٔ پیش‌فرض و توکن‌های منقضی را پاک‌سازی و جداول را فشرده می‌کند (بدون حذف کلمات یا پیشرفت آموزشی).')) return;
-          await actions.adminOptimizeStorage(30);
+          if (!window.confirm('پاک‌سازی یا ادامهٔ عملیات قبلی در این تب؟ توکن‌های منقضی یا لغوشده، عملیات قدیمی، نتایج ارسال، آیتم‌های جلسات بسته، لاگ‌های میانی و قدیمی، متن گزینه‌ها و رونوشت‌های انتشار پاک می‌شوند. جلسات فعال قدیمی‌تر از ۷ روز بسته می‌شوند.')) return;
+          await actions.adminOptimizeStorage();
         },
-      }, state.adminOptimizationBusy ? 'در حال اجرای بهینه‌سازی و آزادسازی فضا...' : 'اجرای بهینه‌سازی و آزادسازی حجم دیتابیس')
+      }, state.adminOptimizationBusy ? state.maintenanceProgress : state.maintenanceRun ? 'ادامه عملیات متوقف‌شده' : 'اجرای بهینه‌سازی و آزادسازی حجم دیتابیس')
     ),
     state.adminOptimizationError
       ? el('div', {
@@ -730,21 +730,15 @@ export function renderAdminView(ctx) {
         }, state.adminOptimizationError)
       : null,
     state.adminOptimizationResult
-      ? el('div', {
-          className: 'card stack',
-          style: { background: 'var(--card-tint)', padding: '12px', gap: '6px' },
-        },
-          el('strong', { style: { color: 'var(--primary)' } }, 'نتیجه بهینه‌سازی و آزادسازی پایگاه داده'),
-          el('div', { style: { fontSize: '0.84rem' } },
-            `توکن‌های منقضی پاک‌شده: ${formatFaNumber((state.adminOptimizationResult.tokens?.accessTokensDeleted || 0) + (state.adminOptimizationResult.tokens?.refreshTokensDeleted || 0))} • عملیات همگام‌سازی (>۴۸ ساعت): ${formatFaNumber(state.adminOptimizationResult.syncLogs?.syncOperationsDeleted || 0)} • پاک‌سازی لاگ‌های تغییر: ${formatFaNumber((state.adminOptimizationResult.syncLogs?.sessionItemLogsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.oldHistoryLogsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.intermediateChangeLogsDeleted || 0) + (state.adminOptimizationResult.syncLogs?.finishedSessionChangeLogsDeleted || 0))}`
-          ),
-          el('div', { style: { fontSize: '0.84rem' } },
-            `آیتم‌های موقت جلسات بسته‌شده: ${formatFaNumber(state.adminOptimizationResult.reviewSessions?.completedSessionItemsDeleted || 0)} • گزینه‌های متنی آزمون‌ها (options_json): ${formatFaNumber(state.adminOptimizationResult.reviewHistory?.optionsJsonCleared || 0)} • رونوشت‌های واژگان: ${formatFaNumber(state.adminOptimizationResult.vocabulary?.payloadJsonCleared || 0)} • وضعیت‌های دست‌نخورده: ${formatFaNumber((state.adminOptimizationResult.stateBloatCleaned?.untouchedLearningStatesDeleted || 0) + (state.adminOptimizationResult.stateBloatCleaned?.untouchedDifficultyStatesDeleted || 0))}`
-          ),
-          state.adminOptimizationResult.optimizedTables?.length > 0
-            ? el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
-                `جداول فشرده‌شده با OPTIMIZE TABLE: ${state.adminOptimizationResult.optimizedTables.join('، ')}`
-              )
+      ? el('div', {className:'card stack'},
+          el('strong', {}, state.adminOptimizationResult.rebuild ? 'بازسازی جدول‌ها تمام شد' :
+            'پاک‌سازی تمام شد • تعداد تغییرات تأییدشده ' + formatFaNumber(state.adminOptimizationResult.affected)),
+          el('div', {}, 'حجم تخصیص‌یافته پیش از اجرا ' + (state.adminOptimizationResult.before ?? 'نامشخص') +
+            ' MiB • پس از اجرا ' + (state.adminOptimizationResult.after ?? 'نامشخص') + ' MiB'),
+          Object.keys(state.adminOptimizationResult.tables).length
+            ? el('button', {type:'button', className:'btn btn-secondary', disabled:state.adminStorageBusy,
+                onClick: () => { if (window.confirm('بازسازی جدول‌های تغییرکرده ممکن است موقتاً دسترسی را کند کند. ادامه می‌دهید؟')) actions.adminOptimizeStorage(true); }
+              }, 'بازسازی جداگانه جدول‌های تغییرکرده برای آزادسازی فضا')
             : null
         )
       : null,

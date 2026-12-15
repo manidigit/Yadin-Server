@@ -3921,22 +3921,67 @@ const actions = {
     showToast('متن JSON داخل کادر انتخاب شد؛ لطفاً دستی کپی کنید.', 'info');
   },
 
-  adminOptimizeStorage: async (retentionDays = 30) => {
-    if (state.user?.role !== 'admin' || state.adminOptimizationBusy) return;
+  adminOptimizeStorage: async (rebuild = false) => {
+    if (state.user?.role !== 'admin' || state.adminOptimizationBusy || state.adminStorageBusy) return;
+    const owner = state.user.id;
+    const key = 'yadin.maintenance.v2.' + owner;
+    let run = state.maintenanceRun;
+    if (!run) {
+      try { run = JSON.parse(sessionStorage.getItem(key)); } catch {}
+    }
+    const jobs = [
+      ['access','توکن‌های دسترسی'], ['refresh','توکن‌های تمدید'],
+      ['operations','عملیات قدیمی'], ['results','نتایج همگام‌سازی'],
+      ['stale','جلسه‌های رهاشده'], ['items','آیتم‌های جلسه‌های بسته'],
+      ['historyLogs','لاگ تاریخچه'], ['options','گزینه‌های آزمون'],
+      ['vocabulary','رونوشت انتشار'], ['duplicates','تغییرات میانی'],
+    ];
+    if (rebuild) {
+      const tables = state.adminOptimizationResult?.tables;
+      if (!tables || !Object.keys(tables).length) return;
+      run = { jobs: Object.entries(tables).map(([table, job]) => ['rebuild:' + job, 'بازسازی ' + table]), rebuild: true };
+    }
+    if (!run?.jobs?.length || run.index >= run.jobs.length) run = { jobs };
+    if (run.index == null) Object.assign(run, {index:0, cursor:0, affected:0, tables:{}, before:state.adminStorageReport?.summary?.totalAllocatedMb});
+    const save = () => {
+      state.maintenanceRun = run;
+      try { sessionStorage.setItem(key, JSON.stringify(run)); } catch {}
+    };
     state.adminOptimizationBusy = true;
     state.adminOptimizationError = null;
     state.adminOptimizationResult = null;
-    render();
+    let label = '';
     try {
-      const res = await api.adminOptimizeStorage(retentionDays);
-      state.adminOptimizationResult = res;
-      showToast('بهینه‌سازی و آزادسازی حجم پایگاه داده با موفقیت انجام شد.', 'success');
+      while (run.index < run.jobs.length) {
+        if (state.user?.id !== owner || state.user?.role !== 'admin') return;
+        const [step, title] = run.jobs[run.index];
+        label = `مرحله ${run.index + 1} از ${run.jobs.length}، ${title}، نشانگر ${run.cursor}`;
+        state.maintenanceProgress = label + ' • تغییرات ثبت‌شده ' + run.affected;
+        save();
+        render();
+        const result = await api.request('POST', '/admin/maintenance/optimize-storage', {body:{step, cursor:run.cursor}});
+        if (state.user?.id !== owner) return;
+        if (typeof result?.done !== 'boolean' || (!result.done && !(result.cursor > run.cursor))) {
+          throw new Error('پاسخ مرحله معتبر نیست. نسخه سرور و وب را بررسی کنید.');
+        }
+        run.affected += result.affected;
+        if (result.affected > 0) run.tables[result.table] = step;
+        run.cursor = result.done ? 0 : result.cursor;
+        if (result.done) run.index++;
+        save();
+        if (run.index < run.jobs.length) await new Promise(resolve => setTimeout(resolve, 550));
+      }
+      try { sessionStorage.removeItem(key); } catch {}
+      state.maintenanceRun = null;
+      state.adminOptimizationResult = run;
       await actions.loadAdminStorageDiagnostics();
+      if (!state.adminStorageError) run.after = state.adminStorageReport?.summary?.totalAllocatedMb;
     } catch (e) {
-      state.adminOptimizationError = e instanceof ApiError ? e.message : 'خطا در بهینه‌سازی پایگاه داده';
-      showToast(state.adminOptimizationError, 'error');
+      if (state.user?.id === owner) state.adminOptimizationError =
+        label + ' — ' + (e.message || 'ارتباط قطع شد') + ' • برای ادامه دوباره دکمه را بزنید.';
     } finally {
       state.adminOptimizationBusy = false;
+      state.maintenanceProgress = '';
       render();
     }
   },
@@ -4242,6 +4287,7 @@ function resetSessionState() {
   state.adminStorageBusy = false;
   state.adminStorageError = null;
   state.adminOptimizationBusy = false;
+  state.maintenanceRun = null;
   state.adminOptimizationResult = null;
   state.adminOptimizationError = null;
   hasHydratedReviewSetup = false;
