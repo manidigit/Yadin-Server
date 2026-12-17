@@ -146,12 +146,12 @@ function verifyMigration017(int $port): void {
             if ((int)$db->query('SELECT MAX(revision_number) FROM vocabulary_revisions')->fetchColumn() !== 141) {
                 throw new RuntimeException('Expected revision 141 after 017');
             }
-            if ((int)$db->query("SELECT COUNT(*) FROM vocabulary_revisions WHERE seed_version = 'rev_audit_017'") !== 1) {
+            if ((int)$db->query("SELECT COUNT(*) FROM vocabulary_revisions WHERE seed_version = 'rev_audit_017'")->fetchColumn() !== 1) {
                 throw new RuntimeException('Expected single rev_audit_017 row');
             }
         }
 
-        if ((int)$db->query("SELECT COUNT(*) FROM concepts WHERE id IN (1,3,5) AND active = 0 AND status = 'archived'") !== 3) {
+        if ((int)$db->query("SELECT COUNT(*) FROM concepts WHERE id IN (1,3,5) AND active = 0 AND status = 'archived'")->fetchColumn() !== 3) {
             throw new RuntimeException('Archived concepts mismatch');
         }
         if ((int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 2") !== 2 ||
