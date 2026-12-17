@@ -594,204 +594,1902 @@ Hora / Minuto / Segundo
 4. موارد مشکوک به‌صورت فهرست برای تأیید دستی آماده شوند.
 5. پیشرفت مرور کاربر هنگام ادغام یا جداسازی حفظ شود.
 
-## ۱۶. فهرست مدخل‌های دارای «/» برای بررسی
+## ۱۶. مدخل‌های دارای «/» برای بررسی
 
-این فهرست خودکار از دیتابیس مخزن گیت‌هاب تهیه شده، تأیید نشده و ممکن است کامل نباشد. برخی موارد در واقع صورت مذکر و مؤنث‌اند.
+از خروجی برنامه تهیه شده و هنوز تأیید نشده است.
 
 ```
 1.
-Estoy resfriado / resfriada
-سرما خورده‌ام
+/ Cena
+شام
 
 2.
-Padrino / madrina
-والدین تعمیدی (پدر خوانده و مادر خوانده تعمیدی)
+/ Desayuno
+/ / صبحانه
 
 3.
-Estoy lleno / llena.
-سیر شده‌ام
+Alerta amarilla / naranja
+هشدار زرد | نارنجی هواشناسی (سطح خطر نسبی و بالا برای شرایط جوی) | پرتقال | نارنجی (رنگ)
 
 4.
-El almuerzo / la comida
-ناهار
+Arrancador / Pinzas de arranque
+جامپ‌استارتر (دستگاه کمکی استارت) | کابل باتری‌به‌باتری (انبرهای اتصال باتری)
 
 5.
-Líquido refrigerante / Anticongelante
-مایع خنک‌کننده
+Buen día / Buenos días
+صبح بخیر | روز بخیر
 
 6.
-El coche / el auto
-خودرو
+Caducar / Renovar
+تمدید کردن | منقضی شدن | تمام شدن تاریخ اعتبار | نوسازی کردن | تازه کردن
 
 7.
-la planilla / el formulario
-فرم
+Caja fuerte / Caja de seguridad
+گاوصندوق | صندوق امانات اتاق
 
 8.
-El desempleo / el paro
-بیکاری
+Caminar / Andar
+راه رفتن | پیاده‌روی کردن | قدم زدن | گام برداشتن | حرکت کردن | کار کردن (ساعت یا دستگاه) | گذشتن | سپری شدن | بودن در وضعیتی (مشغول کاری بودن)
 
 9.
-el sueldo / el salario
-حقوق
+Cilindrada / Centímetros cúbicos
+حجم موتور | حجم سیلندر و موتور | حجم موتور خودرو بر حسب سی‌سی یا لیتر | ظرفیت جابه‌جایی پیستون در سیلندرها | سانتی‌متر مکعب
 
 10.
-Estoy asustado / asustada.
-ترسیده‌ام
+Condiciones favorables / desfavorables
+شرایط مساعد (هوای صاف و جاده خشک) | شرایط نامساعد (باران، برف، مه، یخ‌زدگی یا ترافیک)
 
 11.
-es súper mono / súper mona
-او فوق‌العاده بامزه و جذاب است
+Dar buena / mala impresión
+تأثیر خوب | بد گذاشتن | در نگاه اول خوشایند | ناخوشایند به نظر رسیدن
 
 12.
-Estoy contento / contenta.
-من خشنود
+Desmontar / Cargarse algo
+پیاده کردن و باز کردن قطعات | خراب کردن و از بین بردن چیزی | رد کردن و باطل ساختن یک استدلال یا نظریه | پیاده شدن از دوچرخه یا اسب | پیاده شدن (از دوچرخه، موتور یا اسب) | باز کردن و پیاده کردن قطعات
 
 13.
-Estoy enojado / enojada.
-من عصبانی هستم
+El almuerzo / la comida
+ناهار | وعده غذایی ظهر | غذا | خوراک
 
 14.
-Estoy enfadado / enfadada.
-من عصبانی هستم
+El coche / el auto
+خودرو | ماشین | واگن مسافربری قطار | کالسکه بچه یا اسبی | اتومبیل | کالسکه | واگن قطار
 
 15.
-Estoy preocupado / preocupada.
-من نگران هستم
+En seguida / Enseguida
+فوراً | همین الان | بلافاصله | فوری | الآن | زود
 
 16.
-Estoy agotado / agotada.
-من کاملاً رمق‌بریده
+Estafador / Especulador
+کلاهبردار و شیاد | سوداگر و دلال بازار (کسی که با احتکار یا خریدوفروش کلان به دنبال سود بادآورده است)
 
 17.
 Estoy aburrido / aburrida.
 حوصله‌ام سر رفته است.
 
 18.
-Estoy sorprendido / sorprendida.
-من متعجب شده‌ام
+Estoy agotado / agotada.
+من کاملاً رمق‌بریده | کوفته هستم
 
 19.
+Estoy asustado / asustada.
+ترسیده‌ام
+
+20.
+Estoy cansado / cansada.
+خسته‌ام | من خسته هستم
+
+21.
+Estoy contento / contenta.
+من خشنود | راضی هستم
+
+22.
+Estoy enfadado / enfadada.
+من عصبانی هستم
+
+23.
+Estoy enojado / enojada.
+من عصبانی هستم
+
+24.
+Estoy lleno / llena.
+سیر شده‌ام | من کامل سیر هستم
+
+25.
 Estoy nervioso / nerviosa.
 من مضطرب هستم
 
-20.
-Me siento solo / sola.
-احساس تنهایی می‌کنم
+26.
+Estoy petado / reventado
+داغان و له شده‌ام | کاملاً خالی کرده‌ام | از شدت تمرین از پا افتاده‌ام و رمقی ندارم | خیلی حجیم و بادکرده هستم (معنای دیگر petado در بدنسازی: هیکلی و غول‌شده)
 
-21.
+27.
+Estoy preocupado / preocupada.
+من نگران هستم
+
+28.
+Estoy resfriado / resfriada
+سرما خورده‌ام
+
+29.
+Estoy seco / fibrado
+خشک و کات هستم | بدن تفکیک‌شده و بدون چربی دارم | عضلاتم کاملاً خط‌دار و فیبری است
+
+30.
 Estoy solo / sola.
 تنها هستم
 
-22.
-Práctico / Examen práctico
-عملی
-
-23.
-Estoy cansado / cansada.
-خسته‌ام
-
-24.
-Cilindrada / Centímetros cúbicos
-حجم موتور
-
-25.
-Asimilado de moto / Derivado de moto
-هم‌رده موتورسیکلت (وسایل نقلیه سه‌چرخ یا چهارچرخ معادل موتورسیکلت در آیین‌نامه)
-
-26.
-Llevar mejor / fatal
-بهتر
-
-27.
-Alerta amarilla / naranja
-هشدار زرد
-
-28.
-el complejo / complejo/a
-پیچیده
-
-29.
-Caducar / Renovar
-تمدید کردن
-
-30.
-el vacío / vacío/a
-خلأ و تهیگی
-
 31.
-Tener calor / frío
-گرم/سرد بودن (حس گرما یا سرمای بدن فرد: احساس گرما یا سرما کردن)
+Estoy sorprendido / sorprendida.
+من متعجب شده‌ام
 
 32.
-para vuestros gustos / para gustos, los colores
-سلیقه‌ای است (هر کسی سلیقه‌ای دارد / سلیقه‌ها مثل رنگ‌ها گوناگون‌اند)
+Gasoil / Diésel
+گازوئیل | سوخت دیزل
 
 33.
-Estoy seco / fibrado
-خشک و کات هستم
+Hervidor / Tetera eléctrica
+کتری برقی | آب‌جوش‌کن برقی
 
 34.
-Estoy petado / reventado
-داغان و له شده‌ام
+Hora / Minuto / Segundo
+ساعت | دقیقه | ثانیه
 
 35.
-Gasoil / Diésel
-گازوئیل
+Llevar mejor / fatal
+بهتر | بسیار افتضاح کنار آمدن با شرایط (تحمل کردن بهتر یا وحشتناک یک وضعیت) | مرگبار و مهلک | بسیار بد و افتضاح (در مکالمه) | اجتناب‌ناپذیر
 
 36.
-Arrancador / Pinzas de arranque
-جامپ‌استارتر (دستگاه کمکی استارت)
+Líquido refrigerante / Anticongelante
+مایع خنک‌کننده | ضدیخ | مایع خنک‌کننده رادیاتور (ضدیخ و ضدجوش)
 
 37.
-Condiciones favorables / desfavorables
-شرایط مساعد (هوای صاف و جاده خشک)
+Mal mantenido / Dejado
+بد نگهداری‌شده | رهاشده و رسیدگی‌نشده | فرسوده به دلیل عدم رسیدگی
 
 38.
-Desmontar / Cargarse algo
-پیاده کردن و باز کردن قطعات
+Me siento solo / sola.
+احساس تنهایی می‌کنم
 
 39.
-Resignarse / Conformarse
-تسلیم سرنوشت شدن و کنار آمدن با شرایط
+Nadar en billetes / Estar forrado de dinero
+در پول غلتیدن | بسیار ثروتمند و پولدار بودن
 
 40.
-Nadar en billetes / Estar forrado de dinero
-در پول غلتیدن
+Número de colegiado / Estar colegiado
+شماره نظام (پزشکی، مهندسی، وکالت و غیره) | عضویت رسمی در سازمان نظام صنفی مربوطه | دارای پروانه رسمی فعالیت حرفه‌ای بودن
 
 41.
-Impactos de bala / proyectil
-اصابت گلوله
+Padrino / madrina
+والدین تعمیدی (پدر خوانده و مادر خوانده تعمیدی) | حامیان | پدرخوانده یا مادرخوانده تعمیدی | ساقدوش و شاهد عروسی | حامی | شاهدین عروسی (ساقدوش‌ها)
 
 42.
-Sanidad pública / privada
-نظام سلامت و بهداشت دولتی
+Pedir cita (online / presencial)
+نوبت گرفتن | وقت ملاقات گرفتن (به‌صورت اینترنتی / حضوری)
 
 43.
-Pedir cita (online / presencial)
-نوبت گرفتن
+Práctico / Examen práctico
+عملی | راهنمای راهبری کشتی در بندر (در امور دریانوردی) | آزمون شهری رانندگی | کاربردی | آزمون عملی | آزمون عملی رانندگی
 
 44.
-Número de colegiado / Estar colegiado
-شماره نظام (پزشکی، مهندسی، وکالت و غیره)
+Resignarse / Conformarse
+تسلیم سرنوشت شدن و کنار آمدن با شرایط | قانع شدن و رضایت دادن به وضع موجود
 
 45.
-Estafador / Especulador
-کلاهبردار و شیاد
+Sanidad pública / privada
+نظام سلامت و بهداشت دولتی | خصوصی
 
 46.
-Dar buena / mala impresión
-تأثیر خوب
+Teléfono / Móvil
+تلفن | تلفن همراه | موبایل | شماره تلفن | دستگاه تلفن ثابت یا همراه | شماره تماس | انگیزه ارتکاب جرم (در حقوق) | متحرک
 
 47.
-Caja fuerte / Caja de seguridad
-گاوصندوق
+Tío bueno / Qué pasa, tío
+خوش‌تیپ یا فرد جذاب/خوب / چه خبر رفیق؟ چطوری داداش؟
 
 48.
-Hervidor / Tetera eléctrica
-کتری برقی
+el complejo / complejo/a
+پیچیده | مجتمع ساختمانی (el complejo) | عقده روانی
 
 49.
-Mal mantenido / Dejado
-بد نگهداری‌شده
+el sueldo / el salario
+حقوق | دستمزد
+
+50.
+el vacío / vacío/a
+خالی | خلأ و تهیگی | پوچ | تهی
+
+51.
+es súper mono / súper mona
+او فوق‌العاده بامزه و جذاب است
+
+52.
+para vuestros gustos / para gustos, los colores
+سلیقه‌ای است (هر کسی سلیقه‌ای دارد / سلیقه‌ها مثل رنگ‌ها گوناگون‌اند) | متناسب با علایق شما
 ```
+
+## ۱۷. بررسی خروجی دیتابیس
+
+هیچ داده‌ای تغییر نکرده است.
+
+- تعداد مدخل‌ها: 13499
+- رابطه‌های «اشتباه نگیرید»: 1040
+- مشکوک طبق بخش ۱۴: 358
+- مدخل‌های دارای «/»: 1238
+- متن‌های تکراری پس از حذف حرف تعریف، آکسان و علائم: 53 گروه
+- هم‌پوشانی صورت تکی با صورت دوجنسی: 59
+
+### جفت‌های مشکوک
+
+تشخیص خودکار است. بعضی از این جفت‌ها واقعاً اشتباه گرفته می‌شوند.
+
+```
+Abrir
+cubrir
+
+Algo
+el lago
+
+Alguno / alguna
+La laguna
+
+Aparecer
+Parecer
+
+Aprender
+prender
+
+Aprobar
+Probar
+
+Apto / apta
+el pato / la pata
+
+Arreglar
+regalar
+
+Baca
+Yaca
+
+Balcón
+el halcón
+
+Barrera
+la carrera
+
+Bate
+Yate
+
+Bien
+cien / ciento
+
+Blanco
+Flanco
+
+Boda
+la moda
+
+Cada
+Nada
+
+Cada
+el hada
+
+Callar / Callarse
+fallar
+
+Callar / Callarse
+hallar
+
+Calor
+El valor
+
+Caminar / Andar
+nadar
+
+Carril
+el barril
+
+Cerrar
+herrar
+
+Cima
+Lima
+
+Coco
+loco / loca
+
+Cono
+el mono / la mona
+
+Cono
+el tono
+
+Contar
+montar
+
+Cortar
+portar / portarse
+
+Creer
+Querer
+
+Deber
+beber
+
+Dejar
+alejar
+
+Dejar
+cejar
+
+Dentro
+el centro
+
+Denunciar
+renunciar
+
+Dirigir
+sugerir
+
+Doble
+El roble
+
+Doble
+noble
+
+Dotación
+la votación
+
+Dudar
+Sudar
+
+Dudar
+mudar
+
+El almuerzo / la comida
+comido/a
+
+El coche / el auto
+La noche
+
+El color
+el dolor
+
+El daño
+el baño
+
+El fallo
+el gallo
+
+El faro
+Raro / rara
+
+El faro
+el paro
+
+El fondo
+hondo / honda
+
+El hostal
+la postal
+
+El huerto / la huerta
+La puerta
+
+El huerto / la huerta
+muerto / muerta
+
+El juego
+el fuego
+
+El juego
+luego
+
+El juego
+¡Fuego!
+
+El juez / la jueza
+la nuez
+
+El lado
+Vado
+
+El lugar
+Jugar
+
+El nudo
+rudo / ruda
+
+El piso
+Liso / lisa
+
+El punto
+junto / junta
+
+El rango
+Mango
+
+El recado
+el pecado
+
+El roble
+noble
+
+El robo
+bobo / boba
+
+El rollo
+el pollo
+
+El suelo
+el vuelo
+
+El tiempo
+el campo
+
+El tubo
+el cubo
+
+El tubo
+hubo
+
+El viaje
+el traje
+
+Escribir
+Recibir
+
+Ese / esa
+sea
+
+Fibrar
+Vibrar
+
+Fibrar
+librar
+
+Fideo
+vídeo
+
+Forma
+La norma
+
+Franja
+la granja
+
+Fumar
+sumar / sumarse
+
+Ganadero / ganadera
+Panadero / panadera
+
+Ganar
+sanar
+
+Gato
+el dato
+
+Gato
+el rato
+
+Giro
+el tiro
+
+Haba
+la baba
+
+Hacer
+Nacer
+
+Hacer
+yacer
+
+Helada
+la velada
+
+Helada
+pelada
+
+Hielo
+el cielo
+
+Hijo / hija
+fijo
+
+Hijo / hija
+pijo / pija
+
+Jarra
+la garra
+
+Justo / justa
+el susto
+
+La bota
+la nota
+
+La causa
+la pausa
+
+La copa
+la ropa
+
+La copa
+la sopa
+
+La ducha
+la lucha
+
+La fila
+la pila
+
+La lesión
+la sesión
+
+La letra
+Petra
+
+La llanta
+la planta
+
+La llave
+la calle
+
+La llave
+la clave
+
+La masa
+Pasa
+
+La parte
+el arte
+
+La reparación
+Separación
+
+La sanción
+la canción
+
+La sección
+lección
+
+La tarea
+la marea
+
+La teja
+la reja
+
+La tensión
+la pensión
+
+La tierra
+la guerra
+
+La tierra
+la sierra
+
+La venda
+Senda
+
+Lento / lenta
+Viento
+
+Listo / lista
+visto / vista
+
+Lleno / llena
+pleno / plena
+
+Llevar
+Traer
+
+Matriarca
+Patriarca
+
+Mensual
+sensual
+
+Mirar
+girar
+
+Mirar
+tirar
+
+Mortero
+Portero / portera
+
+Muro
+puro / pura
+
+Nabo
+el cabo
+
+Nabo
+el rabo
+
+Nacer
+yacer
+
+Nada
+anda
+
+Normal
+formal
+
+Nuevo
+el huevo
+
+Otro / otra
+el toro
+
+Paco
+el saco
+
+Pagar
+apagar
+
+Pagar
+cagar
+
+Palma
+la calma
+
+Parecer
+carecer
+
+Pedir
+medir
+
+Pito
+el mito
+
+Piñón
+el riñón
+
+Puente
+fuente
+
+Radar
+nadar
+
+Ramón
+el jamón
+
+Raro / rara
+el paro
+
+Recoger
+coger
+
+Recordar
+acordar
+
+Reducir
+deducir
+
+Reducir
+seducir
+
+Rejilla
+la mejilla
+
+Rueda
+queda
+
+Saber
+caber
+
+Saber
+haber
+
+Santo / santa
+el canto
+
+Secador
+el pecador / la pecadora
+
+Sentir
+mentir
+
+Servir
+hervir
+
+Será
+la cera
+
+Silla
+la milla
+
+Silla
+la villa
+
+Sillón
+el millón
+
+Sobrar
+cobrar
+
+Soler
+doler
+
+Soler
+moler
+
+Solo / Sola
+el bolo
+
+Sudar
+mudar
+
+Sueño
+el dueño / la dueña
+
+Taza
+la raza
+
+Tazón
+la razón
+
+Tienes
+los bienes
+
+Todo / toda
+codo
+
+Todo / toda
+el modo
+
+Toma
+la goma
+
+Turia
+la furia
+
+Valle
+la calle
+
+Vibrar
+librar
+
+Vuestro / vuestra
+nuestro
+
+Yaca
+la vaca
+
+acusar
+causar
+
+bastar
+gastar
+
+batir
+latir
+
+bañar / bañarse
+dañar
+
+bello / bella
+el sello
+
+besar
+cesar
+
+bobo / boba
+el lobo / la loba
+
+botar
+notar
+
+brotar
+frotar
+
+bruto / bruta
+el fruto
+
+caber
+haber
+
+cagar
+vagar
+
+caliente
+valiente
+
+calmar
+el palmar
+
+cargar
+largar
+
+casado / casada
+el pasado / la pasada
+
+casto/a
+vasto/a
+
+ceda
+la seda
+
+cenar
+penar
+
+codo
+el modo
+
+colar
+solar
+
+colar
+volar
+
+colgar
+holgar
+
+cometer
+someter / someterse
+
+culto / culta
+el bulto
+
+curar
+durar
+
+curar
+jurar
+
+curioso / curiosa
+furioso / furiosa
+
+cuyo / cuya
+suyo / suya
+
+cuyo / cuya
+tuyo / tuya
+
+danzar
+lanzar
+
+deducir
+seducir
+
+devolver
+revolver / el revólver
+
+digno / digna
+el signo
+
+doler
+moler
+
+donar
+sonar
+
+donde
+el conde / la condesa
+
+duchar
+luchar
+
+durar
+jurar
+
+el arma
+la rama
+
+el asco
+el saco
+
+el asno / la asna
+sano / sana
+
+el barco
+el marco
+
+el bicho
+el dicho
+
+el billar
+el millar
+
+el bote
+la dote
+
+el buque
+el duque / la duquesa
+
+el burro / la burra
+el curro
+
+el busto
+el gusto
+
+el cable
+el sable
+
+el cabo
+el rabo
+
+el caldo
+el saldo
+
+el canto
+tanto / tanta
+
+el castro
+rastro
+
+el cero
+vero / vera
+
+el ciervo / la cierva
+el siervo / la sierva
+
+el collar
+hollar
+
+el complejo / complejo/a
+el vacío / vacío/a
+
+el coral
+la moral
+
+el corte / la corte
+el norte
+
+el cubo
+hubo
+
+el culo
+el mulo / la mula
+
+el cuñado / la cuñada
+el puñado
+
+el dato
+el rato
+
+el dolor
+el olor
+
+el duelo
+el vuelo
+
+el fuego
+luego
+
+el gancho
+el rancho
+
+el gasto
+el pasto
+
+el gesto
+el resto
+
+el gorro
+el zorro / la zorra
+
+el gusto
+el susto
+
+el hacha
+la racha
+
+el hecho
+el pecho
+
+el hecho
+techo
+
+el hombre
+el nombre
+
+el humor
+el rumor
+
+el humor
+el tumor
+
+el labio
+sabio / sabia
+
+el lago
+el pago
+
+el león / la leona
+el peón
+
+el limón
+el simón
+
+el limón
+el timón
+
+el loro
+moro / mora
+
+el mago / la maga
+el pago
+
+el manto
+tanto / tanta
+
+el maíz
+la raíz
+
+el millar
+pillar
+
+el mozo / la moza
+el pozo
+
+el nene / la nena
+el pene
+
+el nido
+sido
+
+el pacto
+el tacto
+
+el padre
+la madre
+
+el pecho
+techo
+
+el pico
+rico / rica
+
+el portal
+mortal
+
+el queso
+hueso
+
+el rumor
+el tumor
+
+el sabor
+la labor
+
+el saco
+el taco
+
+el tirador / la tiradora
+mirador
+
+el tomo
+romo / roma
+
+el voto
+la foto
+
+el voto
+roto / rota
+
+el vuelto / la vuelta
+suelto / suelta
+
+enseñar
+señalar
+
+fallar
+tallar
+
+faltar
+saltar
+
+fiar / fiarse
+liar
+
+fiar / fiarse
+piar
+
+fiel
+la miel
+
+fiel
+la piel
+
+fijo
+pijo / pija
+
+fuerte
+la suerte
+
+girar
+tirar
+
+giras
+tiras
+
+gordo
+sordo / sorda
+
+grabar
+trabar / trabarse
+
+helar
+pelar
+
+hemos
+vemos
+
+hola
+la cola
+
+hueva
+la cueva
+
+la baja
+la caja
+
+la bala
+la sala
+
+la bata
+la rata
+
+la boca
+la roca
+
+la bola
+la cola
+
+la caja
+la paja
+
+la cantidad
+la santidad
+
+la caza
+la raza
+
+la cena
+la seña
+
+la cinta
+la tinta
+
+la cintura
+la pintura
+
+la cita
+sita
+
+la cocina
+la oficina
+
+la coma / el coma
+la goma
+
+la costura
+la postura
+
+la cuna
+la luna
+
+la daga
+la paga
+
+la danza
+la lanza
+
+la danza
+la panza
+
+la fibra
+la libra
+
+la fiebre
+la liebre
+
+la fiesta
+la siesta
+
+la fruta
+la ruta
+
+la gente
+la mente
+
+la gota
+la nota
+
+la junta
+la punta
+
+la lancha
+la mancha
+
+la lanza
+la panza
+
+la legua
+la yegua
+
+la lira
+¡Mira!
+
+la luca
+la nuca
+
+la miel
+la piel
+
+la milla
+la villa
+
+la mina
+la tina
+
+la misión
+visión
+
+la muerte
+la suerte
+
+la nación
+la ración
+
+la pala
+la sala
+
+la renta
+la venta
+
+la rienda
+la tienda
+
+la ropa
+la sopa
+
+liar
+piar
+
+marcial
+parcial
+
+mascar
+rascar
+
+mentar
+sentar
+
+mentar
+tentar
+
+nacional
+racional
+
+notar
+votar
+
+ocupar
+preocupar
+
+pecar
+secar
+
+peinar / peinarse
+reinar
+
+podar
+rodar
+
+reparar
+separar
+
+riendo
+siendo
+
+sentar
+tentar
+
+solar
+volar
+
+suyo / suya
+tuyo / tuya
+
+tender
+vender
+```
+
+### گروه‌های تکراری
+
+بعضی تفاوت معنایی دارند و نباید ادغام شوند.
+
+```
+Lavaparabrisas**
+Lavaparabrisas
+
+Sé
+se
+
+el ano
+El año
+
+Reventón**
+Reventón
+
+la peña
+la pena
+
+la pala
+pa'la
+
+Antiguamente
+antiguamente**
+
+donde
+dónde
+
+Nube de humo
+Nube de humo**
+
+sonar
+soñar
+
+Cana
+la caña
+
+el ejército
+ejercito
+
+Bolsa
+la bolsa
+
+dirección asistida
+Dirección asistida**
+
+Peaje
+Peaje**
+
+¡Ándale!
+Ándale...
+
+el fuego
+¡Fuego!
+
+El tramo
+tramo**
+
+Vehículo de acompañamiento
+Vehículo de acompañamiento**
+
+que
+qué
+
+¡Dale!
+Dale...
+
+Gravilla**
+Gravilla
+
+cuál
+cual
+
+ordeñar
+ordenar
+
+clave**
+la clave
+
+Tengo ganas de...
+tengo ganas de
+
+¡Jesús!
+Jesús
+
+Piso
+El piso
+
+Alumbrado**
+Alumbrado
+
+quién
+quien
+
+Causa justificada**
+Causa justificada
+
+el cuchillo
+Cuchillo
+
+aun
+aún
+
+pal
+pa'l
+
+la campaña
+la campana
+
+alcancé
+alcance
+
+si
+Sí
+
+Tienda
+la tienda
+
+Autorización B96
+Autorización B-96
+
+Velocímetro
+Velocímetro**
+
+cómo
+Como
+
+Carrocería
+Carrocería**
+
+hacía
+hacia
+
+la culpa
+culpa**
+
+el porqué
+porque
+
+Gravedad**
+La gravedad
+
+Limitación de velocidad
+Limitación de velocidad**
+
+¡Increíble!
+increíble
+
+¡Órale!
+Órale...
+
+Vaso
+el vaso
+
+Seguridad pasiva**
+Seguridad pasiva
+
+Dirección asistida progresiva**
+Dirección asistida progresiva
+
+cuándo
+cuando
+```
+
+### صورت تکی در کنار صورت دوجنسی
+
+```
+la habitación
+Habitación /
+
+el papá
+el papa / la papa
+
+reír
+Reír / Reírse
+
+Positivo
+positivo / positiva
+
+Autopista
+Autopista / Autovía
+
+la llegada
+llegado / llegada
+
+El autobús
+Autobús /
+
+Pareja
+parejo / pareja
+
+¡Tranquila!
+Tranquilo / tranquila
+
+la pata
+el pato / la pata
+
+La entrada
+entrado / entrada
+
+la junta
+junto / junta
+
+cuerda
+cuerdo / cuerda
+
+La pérdida
+perdido / perdida
+
+El segundo
+Hora / Minuto / Segundo
+
+el motivo
+Motivo /
+
+Parada
+parado / parada
+
+El desayuno
+/ Desayuno
+
+Pesado
+Pesado / pesada
+
+Autovía
+Autopista / Autovía
+
+la llamada
+llamado / llamada
+
+Encendido
+encendido / encendida
+
+La casa
+Casa /
+
+¿Tanto?
+tanto / tanta
+
+Mora
+moro / mora
+
+Atrapado
+atrapado/a
+
+¡Magnífico!
+Magnífico/a
+
+la química
+el químico / la química
+
+Heroína
+el héroe / la heroína
+
+La hora
+Hora / Minuto / Segundo
+
+¡Maravilloso!
+maravilloso / maravillosa
+
+Trasero
+Trasero / trasera
+
+Nevada**
+Nevado / nevada
+
+Moño
+el mono / la mona
+
+Último
+Último / última
+
+El minuto
+Hora / Minuto / Segundo
+
+Paralelo
+paralelo/a
+
+la despedida
+despedido / despedida
+
+¡Buenos días!
+Buen día / Buenos días
+
+Tenedor
+Tenedor /
+
+la cara
+Caro / cara
+
+Izquierda
+Izquierdo / izquierda
+
+Rojo
+rojo / roja
+
+Ligero
+Ligero / ligera
+
+Huerto
+El huerto / la huerta
+
+¿Cuánto?
+cuánto / cuánta
+
+Móvil
+Teléfono / Móvil
+
+El tren
+Tren /
+
+Vista
+visto / vista
+
+Delantero
+El delantero / la delantera
+
+La carretera
+el carretero / la carretera
+
+¡Tranquilo!
+Tranquilo / tranquila
+
+la baja
+bajo / baja
+
+la cena
+/ Cena
+
+Retirada
+retirado / retirada
+
+la leche
+Leche /
+
+Allí
+Allí / Ahí
+
+Usuario
+Usuario / usuaria
+
+Bicicleta
+La bicicleta / la bici
+```
+
+## ۱۸. روش اعمال اصلاحات
+
+وضعیت: در انتظار تأیید. تاکنون سرور، برنامه و دیتابیس تغییر نکرده‌اند.
+
+### مراحل
+
+1. اصلاحات تأییدشده در یک فایل جدید برای دیتابیس سرور نوشته می‌شود (مهاجرت ۰۱۸ در `database/migrations/`).
+2. فایل روی سرور بارگذاری و اجرا می‌شود.
+3. کاربر در برنامه «پالایش و ادغام» را می‌زند. برنامه اصلاحات را دریافت و با حفظ تاریخچه اعمال می‌کند. این قابلیت باید به برنامه اضافه شود.
+
+### الزامات
+
+- قبل از اعمال، پیش‌نمایش نشان داده و پشتیبان کامل گرفته شود.
+- هر مورد با شناسهٔ مدخل و متن فعلی مورد انتظار بررسی شود. موردی که کاربر ویرایش کرده، دست‌نخورده بماند و گزارش شود.
+- اجرای دوباره اثری نداشته باشد.
+- همهٔ تغییرات هر مرحله در یک تراکنش انجام شود.
+
+### حفظ تاریخچه
+
+- ویرایش متن: شناسهٔ مدخل ثابت می‌ماند.
+- جداسازی: تاریخچه برای همهٔ واژه‌های جداشده کپی می‌شود (تصمیم کاربر).
+- اگر واژه از قبل مدخل جدا دارد: مدخل تکراری ساخته نشود و تاریخچهٔ موجودش بازنویسی نشود (پیشنهاد).
+- حذف رابطه: به مدخل و تاریخچه دست نمی‌زند.
+
+### مواردی که باید قبل از کدنویسی بررسی شوند
+
+- مسیر ویرایش دستی فعلی محتوا را با شناسهٔ جدید می‌سازد. اصلاح جدید از این مسیر استفاده نکند.
+- دکمهٔ فعلی پالایش و ادغام بدون پیش‌نمایش تغییر اعمال می‌کند.
+- به‌روزرسانی دادهٔ اولیه نباید اصلاحات را برگرداند.
+- تاریخچهٔ کاربرانی که همگام نشده‌اند نیز حفظ شود.
+
+## ۱۹. تصمیم تک‌به‌تک برای ۵۲ مدخل بخش ۱۶
+
+وضعیت: پیشنهاد، در انتظار تأیید. شماره‌ها همان شماره‌های بخش ۱۶ هستند. علامت «+» یعنی مدخل‌های جدا.
+
+### قاعده
+
+تاریخچه برای همهٔ واژه‌های جداشده کپی می‌شود. اگر واژه‌ای از قبل مدخل جدا دارد، مدخل تکراری ساخته نمی‌شود و تاریخچهٔ موجودش بازنویسی نمی‌شود.
+
+### جداسازی و اصلاح
+
+```
+3
+la alerta amarilla : هشدار زرد
++
+la alerta naranja : هشدار نارنجی (حذف «پرتقال»)
+
+4
+el arrancador : جامپ‌استارتر
++
+las pinzas de arranque : کابل باتری‌به‌باتری
+
+5
+buen día : روز بخیر
++
+buenos días : صبح بخیر
+
+6
+caducar : منقضی شدن
++
+renovar : تمدید کردن، نوسازی کردن
+
+7
+la caja fuerte : گاوصندوق
++
+la caja de seguridad : صندوق امانات
+
+8
+caminar : راه رفتن، قدم زدن
++
+andar : راه رفتن، کار کردن دستگاه، سپری شدن
+
+9
+la cilindrada : حجم موتور
++
+los centímetros cúbicos : سانتی‌متر مکعب
+
+10
+condiciones favorables : شرایط مساعد
++
+condiciones desfavorables : شرایط نامساعد
+
+11
+dar buena impresión : تأثیر خوب گذاشتن
++
+dar mala impresión : تأثیر بد گذاشتن
+
+12
+desmontar : پیاده کردن قطعات، پیاده شدن، رد کردن استدلال
++
+cargarse algo : خراب کردن چیزی
+
+13
+el almuerzo : ناهار
++
+la comida : غذا، ناهار
+
+14
+el coche : خودرو، واگن، کالسکه
++
+el auto : خودرو
+
+16
+el estafador : کلاهبردار
++
+el especulador : سوداگر
+
+26
+estoy petado : داغانم، خیلی حجیم شده‌ام
++
+estoy reventado : از پا افتاده‌ام
+
+29
+estoy seco : بدنم خشک و کات است
++
+estoy fibrado : عضلاتم تفکیک‌شده است
+
+32
+el gasoil : گازوئیل
++
+el diésel : گازوئیل، دیزل
+
+33
+el hervidor : کتری برقی
++
+la tetera eléctrica : کتری برقی، قوری برقی
+
+34
+la hora : ساعت
++
+el minuto : دقیقه
++
+el segundo : ثانیه
+
+35
+llevar mejor : بهتر کنار آمدن
++
+llevar fatal : خیلی بد کنار آمدن
+(حذف «مرگبار»، «مهلک»، «اجتناب‌ناپذیر»)
+
+36
+el líquido refrigerante : مایع خنک‌کننده
++
+el anticongelante : ضدیخ
+
+37
+mal mantenido : بد نگهداری‌شده
++
+dejado : رهاشده، رسیدگی‌نشده
+
+39
+nadar en billetes : در پول غلت زدن
++
+estar forrado : پولدار بودن
+
+40
+el número de colegiado : شماره نظام
++
+estar colegiado : عضو رسمی نظام صنفی بودن
+
+42
+pedir cita online : نوبت اینترنتی گرفتن
++
+pedir cita presencial : نوبت حضوری گرفتن
+
+43
+práctico / práctica : عملی، کاربردی
++
+el examen práctico : آزمون عملی
++
+el práctico : راهنمای کشتی در بندر
+
+44
+resignarse : تسلیم شدن
++
+conformarse : قانع شدن
+
+45
+la sanidad pública : بهداشت و درمان دولتی
++
+la sanidad privada : بهداشت و درمان خصوصی
+
+46
+el teléfono : تلفن، شماره تلفن
++
+el móvil : تلفن همراه، انگیزهٔ جرم
+
+47
+tío bueno : مرد جذاب
++
+¿qué pasa, tío? : چه خبر رفیق؟
+
+48
+el complejo : مجتمع، عقدهٔ روانی
++
+complejo / compleja : پیچیده
+
+49
+el sueldo : حقوق
++
+el salario : دستمزد
+
+50
+el vacío : خلأ، تهیگی
++
+vacío / vacía : خالی، پوچ
+
+52
+para gustos, los colores : سلیقه‌ها متفاوت است
++
+para vuestros gustos : مطابق سلیقهٔ شما
+```
+
+### اصلاح بدون جداسازی
+
+```
+1
+la cena : شام (حذف «/»)
+
+2
+el desayuno : صبحانه (حذف «/»)
+
+15
+enseguida : فوراً (en seguida فقط املای دیگر همین واژه است)
+
+41
+el padrino / la madrina : پدرخوانده و مادرخواندهٔ تعمیدی، ساقدوش، حامی
+```
+
+### مذکر و مؤنث، بدون جداسازی
+
+```
+17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 38, 51
+```
+
+نقطهٔ پایان حذف شود. ترجمهٔ شمارهٔ ۱۸ به «خیلی خسته و کوفته‌ام» و شمارهٔ ۲۱ به «خوشحالم، راضی‌ام» اصلاح شود.
+
+## ۲۰. یافته از نسخهٔ سرور
+
+- مخزن سرور یک اصلاح قبلی واژگان دارد (مهاجرت ۰۱۷): ادغام تکراری‌ها، پاک‌سازی رابطه‌ها و افزودن چند جفت. خروجی بررسی‌شده بعد از آن است.
+- برنامه با سرور همگام می‌شود. اصلاح واژهٔ عمومی فقط روی گوشی ممکن است با همگام‌سازی بعدی بازنویسی شود و به کاربران دیگر نمی‌رسد.
+- روش پیشنهادی در بخش ۱۸ آمده است.
+
+## ۲۱. پیشرفت بررسی
+
+- مدخل‌های «/» بخش ۱۶: هر ۵۲ مورد بررسی شده، در انتظار تأیید.
+- رابطه‌های «اشتباه نگیرید»: ۱۰۴۰ مورد، بررسی تک‌به‌تک نشده. ۳۵۸ مورد مشکوک در اولویت است.
+- کل دیتابیس: ۱۳۴۹۹ مدخل، بررسی کامل نشده.
