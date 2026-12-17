@@ -48,12 +48,10 @@ final class AdminUsersController
         if ($this->setupService === null) {
             throw new ApiException('INTERNAL_ERROR', 'Setup service is unavailable.', 500);
         }
+        @set_time_limit(300);
         try {
             return Response::json($this->setupService->applyPendingMigrations());
         } catch (\RuntimeException $error) {
-            if (!preg_match('/^Migration step [0-9]+ failed \\(DB [0-9]+\\)$/D', $error->getMessage())) {
-                throw $error;
-            }
             throw new ApiException('MIGRATION_FAILED', $error->getMessage(), 409);
         }
     }
