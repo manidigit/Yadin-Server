@@ -118,9 +118,11 @@ final class MigrationRunner
                     if ($this->pdo->inTransaction()) {
                         $this->pdo->rollBack();
                     }
-                    // Report only a statement number and driver code. Never return SQL or data.
-                    throw new RuntimeException(sprintf('Migration step %d failed (DB %d)',
-                        $offset + 1, (int)($error->errorInfo[1] ?? 0)), 0, $error);
+                    $driverCode = (int) ($error->errorInfo[1] ?? 0);
+                    $driverMsg = trim((string) ($error->errorInfo[2] ?? $error->getMessage()));
+                    $cleanMsg = preg_replace('/\s+/', ' ', $driverMsg) ?? '';
+                    throw new RuntimeException(sprintf('Migration step %d failed (DB %d: %s)',
+                        $offset + 1, $driverCode, $cleanMsg), 0, $error);
                 }
             }
 

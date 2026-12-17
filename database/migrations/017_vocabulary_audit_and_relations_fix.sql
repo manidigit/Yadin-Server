@@ -19,7 +19,9 @@ CREATE TEMPORARY TABLE y017_merges (
     old_pub CHAR(36) PRIMARY KEY,
     new_pub CHAR(36) NOT NULL,
     old_id BIGINT UNSIGNED NULL,
-    new_id BIGINT UNSIGNED NULL
+    new_id BIGINT UNSIGNED NULL,
+    KEY idx_old_id (old_id),
+    KEY idx_new_id (new_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO y017_merges (old_pub, new_pub) VALUES
@@ -53,12 +55,23 @@ JOIN concepts cn ON cn.public_id = m.new_pub AND cn.owner_user_id IS NULL AND cn
 SET m.old_id = co.id, m.new_id = cn.id;
 
 -- Preserve user progress & review history across merged duplicate concepts
-DELETE uls_old
-FROM user_learning_states uls_old
-JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uls_old.concept_id = m.old_id
+CREATE TEMPORARY TABLE y017_user_dedup (
+    del_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO y017_user_dedup (del_id)
+SELECT uls_old.id
+FROM y017_merges m
+JOIN user_learning_states uls_old ON uls_old.concept_id = m.old_id
 JOIN user_learning_states uls_new ON uls_new.user_id = uls_old.user_id
     AND uls_new.concept_id = m.new_id
-    AND uls_new.direction = uls_old.direction;
+    AND uls_new.direction = uls_old.direction
+WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
+
+DELETE uls FROM user_learning_states uls
+JOIN y017_user_dedup d ON d.del_id = uls.id;
+
+DELETE FROM y017_user_dedup;
 
 UPDATE user_learning_states uls
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uls.concept_id = m.old_id
@@ -66,12 +79,19 @@ SET uls.concept_id = m.new_id,
     uls.concept_public_id = m.new_pub,
     uls.version = uls.version + 1;
 
-DELETE uds_old
-FROM user_difficulty_states uds_old
-JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uds_old.concept_id = m.old_id
+INSERT IGNORE INTO y017_user_dedup (del_id)
+SELECT uds_old.id
+FROM y017_merges m
+JOIN user_difficulty_states uds_old ON uds_old.concept_id = m.old_id
 JOIN user_difficulty_states uds_new ON uds_new.user_id = uds_old.user_id
     AND uds_new.concept_id = m.new_id
-    AND uds_new.direction = uds_old.direction;
+    AND uds_new.direction = uds_old.direction
+WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
+
+DELETE uds FROM user_difficulty_states uds
+JOIN y017_user_dedup d ON d.del_id = uds.id;
+
+DELETE FROM y017_user_dedup;
 
 UPDATE user_difficulty_states uds
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uds.concept_id = m.old_id
@@ -79,11 +99,18 @@ SET uds.concept_id = m.new_id,
     uds.concept_public_id = m.new_pub,
     uds.version = uds.version + 1;
 
-DELETE ufc_old
-FROM user_focus_concepts ufc_old
-JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND ufc_old.concept_id = m.old_id
+INSERT IGNORE INTO y017_user_dedup (del_id)
+SELECT ufc_old.id
+FROM y017_merges m
+JOIN user_focus_concepts ufc_old ON ufc_old.concept_id = m.old_id
 JOIN user_focus_concepts ufc_new ON ufc_new.user_id = ufc_old.user_id
-    AND ufc_new.concept_id = m.new_id;
+    AND ufc_new.concept_id = m.new_id
+WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
+
+DELETE ufc FROM user_focus_concepts ufc
+JOIN y017_user_dedup d ON d.del_id = ufc.id;
+
+DROP TEMPORARY TABLE y017_user_dedup;
 
 UPDATE user_focus_concepts ufc
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND ufc.concept_id = m.old_id
@@ -129,11 +156,9 @@ WHERE c.owner_user_id IS NULL
   AND (c.active = 1 OR c.status <> 'archived');
 
 -- Delete obsolete / junk / duplicate Persian translation rows (no table FKs contents.id)
-DELETE ct
-FROM contents ct
-JOIN concepts c ON c.id = ct.concept_id AND c.owner_user_id IS NULL
+DELETE FROM contents
 WHERE EXISTS (SELECT 1 FROM y017_env)
-  AND ct.public_id IN (
+  AND public_id IN (
     '0c26309c-f389-53f4-ac9e-3f6bfc3ba93a',
     '52a5f552-e62a-4241-873c-65c5bfb6974d',
     '6a2454c9-b60a-4ee2-abf2-84cf88e84856',
@@ -143,7 +168,8 @@ WHERE EXISTS (SELECT 1 FROM y017_env)
     '99bb5fba-84ec-46ab-9057-b2d00a25e273',
     'e82ec615-cdb8-42ba-acef-5f1f04e53f45',
     '7c732c47-c463-46cb-966f-67b16e99af89'
-);
+  )
+  AND concept_id IN (SELECT id FROM concepts WHERE owner_user_id IS NULL);
 
 -- Update refined / corrected Spanish terms and Persian translations
 CREATE TEMPORARY TABLE y017_ct_updates (
