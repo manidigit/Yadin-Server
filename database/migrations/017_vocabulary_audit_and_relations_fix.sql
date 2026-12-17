@@ -55,75 +55,47 @@ JOIN concepts cn ON cn.public_id = m.new_pub AND cn.owner_user_id IS NULL AND cn
 SET m.old_id = co.id, m.new_id = cn.id;
 
 -- Preserve user progress & review history across merged duplicate concepts
-CREATE TEMPORARY TABLE y017_user_dedup (
-    del_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-INSERT IGNORE INTO y017_user_dedup (del_id)
-SELECT uls_old.id
-FROM y017_merges m
-JOIN user_learning_states uls_old ON uls_old.concept_id = m.old_id
-JOIN user_learning_states uls_new ON uls_new.user_id = uls_old.user_id
-    AND uls_new.concept_id = m.new_id
-    AND uls_new.direction = uls_old.direction
-WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
-
-DELETE uls FROM user_learning_states uls
-JOIN y017_user_dedup d ON d.del_id = uls.id;
-
-DELETE FROM y017_user_dedup;
-
-UPDATE user_learning_states uls
+-- 1. User learning states: update non-conflicting rows, then remove conflicting old rows
+UPDATE IGNORE user_learning_states uls
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uls.concept_id = m.old_id
 SET uls.concept_id = m.new_id,
     uls.concept_public_id = m.new_pub,
     uls.version = uls.version + 1;
 
-INSERT IGNORE INTO y017_user_dedup (del_id)
-SELECT uds_old.id
-FROM y017_merges m
-JOIN user_difficulty_states uds_old ON uds_old.concept_id = m.old_id
-JOIN user_difficulty_states uds_new ON uds_new.user_id = uds_old.user_id
-    AND uds_new.concept_id = m.new_id
-    AND uds_new.direction = uds_old.direction
-WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
+DELETE FROM user_learning_states
+WHERE concept_id IN (SELECT old_id FROM y017_merges WHERE old_id IS NOT NULL);
 
-DELETE uds FROM user_difficulty_states uds
-JOIN y017_user_dedup d ON d.del_id = uds.id;
-
-DELETE FROM y017_user_dedup;
-
-UPDATE user_difficulty_states uds
+-- 2. User difficulty states: update non-conflicting rows, then remove conflicting old rows
+UPDATE IGNORE user_difficulty_states uds
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND uds.concept_id = m.old_id
 SET uds.concept_id = m.new_id,
     uds.concept_public_id = m.new_pub,
     uds.version = uds.version + 1;
 
-INSERT IGNORE INTO y017_user_dedup (del_id)
-SELECT ufc_old.id
-FROM y017_merges m
-JOIN user_focus_concepts ufc_old ON ufc_old.concept_id = m.old_id
-JOIN user_focus_concepts ufc_new ON ufc_new.user_id = ufc_old.user_id
-    AND ufc_new.concept_id = m.new_id
-WHERE m.old_id IS NOT NULL AND m.new_id IS NOT NULL;
+DELETE FROM user_difficulty_states
+WHERE concept_id IN (SELECT old_id FROM y017_merges WHERE old_id IS NOT NULL);
 
-DELETE ufc FROM user_focus_concepts ufc
-JOIN y017_user_dedup d ON d.del_id = ufc.id;
-
-DROP TEMPORARY TABLE y017_user_dedup;
-
-UPDATE user_focus_concepts ufc
+-- 3. User focus concepts: update non-conflicting rows, then remove conflicting old rows
+UPDATE IGNORE user_focus_concepts ufc
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND ufc.concept_id = m.old_id
 SET ufc.concept_id = m.new_id,
     ufc.concept_public_id = m.new_pub,
     ufc.version = ufc.version + 1;
 
-UPDATE user_review_session_items ursi
+DELETE FROM user_focus_concepts
+WHERE concept_id IN (SELECT old_id FROM y017_merges WHERE old_id IS NOT NULL);
+
+-- 4. User review session items: update concept references
+UPDATE IGNORE user_review_session_items ursi
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND ursi.concept_id = m.old_id
 SET ursi.concept_id = m.new_id,
     ursi.concept_public_id = m.new_pub,
     ursi.version = ursi.version + 1;
 
+DELETE FROM user_review_session_items
+WHERE concept_id IN (SELECT old_id FROM y017_merges WHERE old_id IS NOT NULL);
+
+-- 5. User review history: update concept references
 UPDATE user_review_history urh
 JOIN y017_merges m ON m.old_id IS NOT NULL AND m.new_id IS NOT NULL AND urh.concept_id = m.old_id
 SET urh.concept_id = m.new_id,
