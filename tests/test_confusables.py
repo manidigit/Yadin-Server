@@ -2,6 +2,7 @@ import csv
 import sqlite3
 import unittest
 
+from pathlib import Path
 from scripts.confusables import CSV, candidates, reference, sql
 
 
@@ -16,12 +17,24 @@ class ContrastTests(unittest.TestCase):
         self.assertEqual(scores[('si','sí')][0], 90)
         self.assertEqual(scores[('calló','cayó')][0], 75)
 
+        filtered = candidates({'oeste', 'peste', 'nueve', 'nuevo'})
+        self.assertNotIn(('oeste', 'peste'), filtered)
+        self.assertEqual(filtered[('nueve', 'nuevo')][0], 60)
+
     def test_database_guards(self):
         with CSV.open(encoding='utf-8-sig', newline='') as f:
             rows = {r['concept_id']: r for r in csv.DictReader(f)}
         edges, report = reference(rows)
-        self.assertTrue({'cuarto ↔ cuatro', 'pero ↔ perro', 'preciso ↔ precio'} <= set(edges.values()))
+        self.assertTrue({
+            'cuarto ↔ cuatro',
+            'pero ↔ perro',
+            'preciso ↔ precio',
+            'nueve ↔ nuevo',
+            'noble ↔ nube',
+            'mientras ↔ mentira',
+        } <= set(edges.values()))
         self.assertIn(('ambiguous', 'peso', 'piso'), report)
+        self.assertIn(('matched', 'noble', 'nube'), report)
         self.assertTrue(all(a < b for a,b in edges))
         db = sqlite3.connect(':memory:')
         db.executescript("""
@@ -50,3 +63,57 @@ class ContrastTests(unittest.TestCase):
         db.execute(statement)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM concept_relations").fetchone()[0],
                          sum(a not in pair and b not in pair for pair in edges))
+
+    def test_migration_017_integrity(self):
+        mig = Path(__file__).resolve().parents[1] / 'database/migrations/017_vocabulary_audit_and_relations_fix.sql'
+        text = mig.read_text(encoding='utf8')
+        self.assertIn('FROM (SELECT GREATEST(140, COALESCE(MAX(revision_number), 0)) + 1 AS n FROM vocabulary_revisions) v', text)
+        self.assertNotIn('DELIMITER', text.upper())
+        for forbidden in ('\u0633\u0627\u0645\u0627\u0646\u0647', '\u0628\u0627\u0633\u0646'):
+            self.assertNotIn(forbidden, text)
+        # Verify balanced single/double quotes and statement count matching MigrationRunner::splitSqlStatements
+        stmts, cur = [], []
+        in_s = in_d = in_lc = in_bc = False
+        i, n = 0, len(text)
+        while i < n:
+            ch = text[i]
+            nxt = text[i + 1] if i + 1 < n else ''
+            if in_lc:
+                if ch == '\n':
+                    in_lc = False
+                i += 1
+                continue
+            if in_bc:
+                if ch == '*' and nxt == '/':
+                    in_bc = False
+                    i += 2
+                    continue
+                i += 1
+                continue
+            if not in_s and not in_d:
+                if ch == '-' and nxt == '-':
+                    in_lc = True
+                    i += 2
+                    continue
+                if ch == '/' and nxt == '*':
+                    in_bc = True
+                    i += 2
+                    continue
+            if ch == "'" and not in_d and (i == 0 or text[i - 1] != '\\'):
+                in_s = not in_s
+            elif ch == '"' and not in_s and (i == 0 or text[i - 1] != '\\'):
+                in_d = not in_d
+            elif ch == ';' and not in_s and not in_d:
+                t = ''.join(cur).strip()
+                if t:
+                    stmts.append(t)
+                cur = []
+                i += 1
+                continue
+            cur.append(ch)
+            i += 1
+        self.assertFalse(in_s or in_d or in_lc or in_bc)
+        self.assertGreaterEqual(len(stmts), 50)
+        self.assertEqual(stmts[0], 'START TRANSACTION')
+        self.assertEqual(stmts[-1], 'COMMIT')
+

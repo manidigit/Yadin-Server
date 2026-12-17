@@ -16,6 +16,9 @@
 | pared · padre | دیوار · پدر |
 | piel · pie | پوست · پا از مچ به پایین |
 | nube · nueve | ابر · نه |
+| nueve · nuevo | نُه · جدید |
+| noble · nube | شریف · ابر |
+| mientras · mentira | در حالی که · دروغ |
 | pueblo · prueba | روستا یا مردم · امتحان یا مدرک |
 | cielo · celo | آسمان · غیرت، اشتیاق یا چسب نواری |
 | casa · cosa | خانه · چیز |

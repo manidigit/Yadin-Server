@@ -13,6 +13,7 @@ DOC = ROOT / 'docs/CONFUSABLE_WORDS_ARCHITECTURE.md'
 CSV = ROOT / 'docs/learning-priority/priority-matches-20-stages.csv'
 ARTICLE = re.compile(r'^(?:el\s*/\s*la|la\s*/\s*el|los\s*/\s*las|las\s*/\s*los|un\s*/\s*una|el|la|los|las|un|una)\s+')
 ACCENTS = str.maketrans('áéíóú', 'aeiou')
+VOWELS = set('aeiouáéíóúü')
 
 
 def norm(s):
@@ -59,7 +60,8 @@ def candidates(words):
                 offer(word, short, 60, 'edit')
             mask = (i, short)
             for other in masks[mask]:
-                offer(word, other, 60, 'edit')
+                if (word[i] in VOWELS) == (other[i] in VOWELS):
+                    offer(word, other, 60, 'edit')
             masks[mask].append(word)
             if i:
                 swapped = word[:i-1] + word[i] + word[i-1] + word[i+1:]

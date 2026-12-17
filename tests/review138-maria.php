@@ -18,6 +18,8 @@ for ($run=1;$run<=2;$run++) {
     }
 }
 
+verifyMigration017($port);
+
 if (!is_file('snapshot138.json')) exit;
 $input=json_decode(file_get_contents('snapshot138.json'),true,512,JSON_THROW_ON_ERROR);
 if ($input['revision']!==139) exit;
@@ -59,4 +61,133 @@ foreach (['concept_relations','vocabulary_changes','vocabulary_revisions'] as $t
 echo 'Projected updated ', $db->query("SELECT COUNT(*) FROM concept_relations WHERE version=2")->fetchColumn(),PHP_EOL;
 if ((int)$db->query('SELECT COUNT(*) FROM concept_relations WHERE version=2')->fetchColumn()!==1013) {
     throw new RuntimeException('Unexpected number of revised notes');
+}
+
+function verifyMigration017(int $port): void {
+    $root = new PDO("mysql:host=127.0.0.1;port=$port;charset=utf8mb4", 'root', 'fixture-only',
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $root->exec('DROP DATABASE IF EXISTS yadin_m017_test');
+    $root->exec('CREATE DATABASE yadin_m017_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    try {
+        $db = new PDO("mysql:host=127.0.0.1;port=$port;dbname=yadin_m017_test;charset=utf8mb4", 'root', 'fixture-only',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $runner = new MigrationRunner($db, __DIR__ . '/../database/migrations');
+        $applied = $runner->migratePending();
+        if (!in_array('017_vocabulary_audit_and_relations_fix.sql', $applied, true)) {
+            throw new RuntimeException('017 was not applied cleanly on fresh MariaDB schema');
+        }
+        if ((int)$db->query('SELECT COUNT(*) FROM vocabulary_revisions')->fetchColumn() !== 0) {
+            throw new RuntimeException('017 must be a no-op on empty database');
+        }
+
+        // Seed representative rev-140 live fixture exercising merges, ghost archival, contents, and relations
+        $db->exec("INSERT INTO users (id, public_id, username, email, password_hash, display_name, role, status)
+            VALUES (1, '10000000-0000-4000-8000-000000000001', 'm017', 'm017@example.com', 'x', 'M017', 'member', 'active')");
+        $db->exec("INSERT INTO vocabulary_revisions (id, revision_number, seed_version, concept_count) VALUES (1, 140, 'rev_140', 14)");
+
+        $concepts = [
+            [1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'el ante'],
+            [2, '40f912fa-92ef-5352-a5a5-ae2d8b8794c6', 'El delantero'],
+            [3, '00d283de-5b0a-404b-aef4-a6addad3e75c', 'mineria dup'],
+            [4, 'a203e563-4586-55d5-b057-dbe4d733ea1c', 'Minería'],
+            [5, '877c362e-8982-4a17-89eb-6336cffcb68f', 'ghost'],
+            [6, '10a1eb04-7e7b-4b67-9f56-b96b630cec69', 'la cadera'],
+            [7, '2ee77e0b-bf8a-5fd5-bc8e-48269925a198', 'subió'],
+            [8, 'c516c941-e578-49cc-bc4b-be10f296a365', 'Subir'],
+            [9, '99f647a2-72c0-5a09-8996-4a1c477379c9', 'nueve'],
+            [10, '786bf28c-9780-4f07-ad6b-c4ed69c9efef', 'Nuevo'],
+            [11, '743b7537-85ba-538e-94af-06a73d60be8f', 'noble'],
+            [12, 'aeead18d-3ec3-461e-a50c-f16ad1971bad', 'Nube'],
+            [13, 'f54d30d8-30e3-5f23-876f-8376a6c01aa0', 'mientras'],
+            [14, 'e0ac880f-0ba7-4f14-973d-2462b6110d40', 'la mentira'],
+        ];
+        $insConcept = $db->prepare("INSERT INTO concepts (id, public_id, owner_user_id, entry_type, status, active) VALUES (?, ?, NULL, 'WORD', 'published', 1)");
+        $insContent = $db->prepare("INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, translation_index) VALUES (?, ?, 'es', 'term', ?, LOWER(?), 0)");
+        foreach ($concepts as [$id, $pub, $es]) {
+            $insConcept->execute([$id, $pub]);
+            $insContent->execute([sprintf('20000000-0000-4000-8000-%012d', $id), $id, $es, $es]);
+        }
+        // Content edit + delete fixture on concept 6
+        $db->exec("INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, translation_index) VALUES
+            ('036e0e09-b510-55a6-a893-40d63da7ebc6', 6, 'fa', 'translation', 'bad_old', 'bad_old', 0),
+            ('0c26309c-f389-53f4-ac9e-3f6bfc3ba93a', 6, 'fa', 'translation', 'to_remove', 'to_remove', 1)");
+
+        // User FKs on colliding (1 & 2) and non-colliding (1 REVERSE, 3 focus) concepts
+        $db->exec("INSERT INTO user_learning_states (public_id, user_id, concept_id, concept_public_id, direction, stage) VALUES
+            ('30000000-0000-4000-8000-000000000001', 1, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'NORMAL', 'DAILY'),
+            ('30000000-0000-4000-8000-000000000002', 1, 2, '40f912fa-92ef-5352-a5a5-ae2d8b8794c6', 'NORMAL', 'WEEKLY'),
+            ('30000000-0000-4000-8000-000000000003', 1, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'REVERSE', 'MONTHLY')");
+        $db->exec("INSERT INTO user_difficulty_states (public_id, user_id, concept_id, concept_public_id, direction, current_difficulty) VALUES
+            ('40000000-0000-4000-8000-000000000001', 1, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'NORMAL', 'HARD'),
+            ('40000000-0000-4000-8000-000000000002', 1, 2, '40f912fa-92ef-5352-a5a5-ae2d8b8794c6', 'NORMAL', 'MEDIUM'),
+            ('40000000-0000-4000-8000-000000000003', 1, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'REVERSE', 'HARD')");
+        $db->exec("INSERT INTO user_focus_concepts (public_id, user_id, concept_id, concept_public_id, priority) VALUES
+            ('50000000-0000-4000-8000-000000000001', 1, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 1),
+            ('50000000-0000-4000-8000-000000000002', 1, 2, '40f912fa-92ef-5352-a5a5-ae2d8b8794c6', 2),
+            ('50000000-0000-4000-8000-000000000003', 1, 3, '00d283de-5b0a-404b-aef4-a6addad3e75c', 1)");
+        $db->exec("INSERT INTO user_review_sessions (id, public_id, user_id, started_at, review_type, mode, direction, status) VALUES
+            (1, '60000000-0000-4000-8000-000000000001', 1, 1700000000000, 'DAILY', 'FLASHCARD', 'NORMAL', 'ACTIVE')");
+        $db->exec("INSERT INTO user_review_session_items (public_id, user_id, session_id, session_public_id, position, concept_id, concept_public_id, direction) VALUES
+            ('61000000-0000-4000-8000-000000000001', 1, 1, '60000000-0000-4000-8000-000000000001', 0, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'NORMAL')");
+        $db->exec("INSERT INTO user_review_history (public_id, user_id, session_id, session_public_id, review_attempt_id, concept_id, concept_public_id, direction, reviewed_at, reviewed_day, is_correct, review_type, mode, stage_before) VALUES
+            ('62000000-0000-4000-8000-000000000001', 1, 1, '60000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000001', 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 'NORMAL', 1700000001000, '2026-12-16', 1, 'DAILY', 'FLASHCARD', 'DAILY')");
+
+        // Relations: delete, remap (1 -> 2), inflected CONTRAST -> INFLECTED_FORM
+        $db->exec("INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, source, note) VALUES
+            ('00ceba27-ec09-4aee-b9da-e7359d4b02c9', NULL, 9, '99f647a2-72c0-5a09-8996-4a1c477379c9', 11, '743b7537-85ba-538e-94af-06a73d60be8f', 'CONTRAST', 1, 'SEED', 'bad'),
+            ('ad3e2435-7096-460d-af80-c1698e67b454', NULL, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 11, '743b7537-85ba-538e-94af-06a73d60be8f', 'RELATED_TO', 0, 'SEED', 'remap'),
+            ('0b0eb7c7-ff7d-435c-b013-34390bdaecaa', NULL, 7, '2ee77e0b-bf8a-5fd5-bc8e-48269925a198', 8, 'c516c941-e578-49cc-bc4b-be10f296a365', 'CONTRAST', 1, 'SEED', 'inflected')");
+
+        $m017 = file_get_contents(__DIR__ . '/../database/migrations/017_vocabulary_audit_and_relations_fix.sql');
+        for ($run = 1; $run <= 2; $run++) {
+            foreach (MigrationRunner::splitSqlStatements($m017) as $stmt) {
+                $db->exec($stmt);
+            }
+            if ((int)$db->query('SELECT MAX(revision_number) FROM vocabulary_revisions')->fetchColumn() !== 141) {
+                throw new RuntimeException('Expected revision 141 after 017');
+            }
+            if ((int)$db->query("SELECT COUNT(*) FROM vocabulary_revisions WHERE seed_version = 'rev_audit_017'") !== 1) {
+                throw new RuntimeException('Expected single rev_audit_017 row');
+            }
+        }
+
+        if ((int)$db->query("SELECT COUNT(*) FROM concepts WHERE id IN (1,3,5) AND active = 0 AND status = 'archived'") !== 3) {
+            throw new RuntimeException('Archived concepts mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 2") !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 1") !== 0) {
+            throw new RuntimeException('Learning state merge mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (2,4)") !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (1,3)") !== 0) {
+            throw new RuntimeException('Focus concept merge mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM user_review_history WHERE concept_id = 2") !== 1) {
+            throw new RuntimeException('Review history merge mismatch');
+        }
+        if ((string)$db->query("SELECT content_text FROM contents WHERE public_id = '036e0e09-b510-55a6-a893-40d63da7ebc6'")->fetchColumn() !== 'لگن و پهلو') {
+            throw new RuntimeException('Content update mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM contents WHERE public_id = '0c26309c-f389-53f4-ac9e-3f6bfc3ba93a'")->fetchColumn() !== 0) {
+            throw new RuntimeException('Content delete mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM contents WHERE public_id = '3ebf7444-9b3e-5b49-933f-bc62d3b85c90' AND concept_id = 4")->fetchColumn() !== 1) {
+            throw new RuntimeException('Content insert mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM concept_relations WHERE public_id = '00ceba27-ec09-4aee-b9da-e7359d4b02c9' AND deleted_at IS NOT NULL")->fetchColumn() !== 1) {
+            throw new RuntimeException('Relation soft-delete mismatch');
+        }
+        if ((int)$db->query("SELECT source_concept_id FROM concept_relations WHERE public_id = 'ad3e2435-7096-460d-af80-c1698e67b454'")->fetchColumn() !== 2) {
+            throw new RuntimeException('Relation remap mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM concept_relations WHERE public_id = '0b0eb7c7-ff7d-435c-b013-34390bdaecaa' AND relation_type = 'INFLECTED_FORM' AND is_bidirectional = 0")->fetchColumn() !== 1) {
+            throw new RuntimeException('Inflected form relation update mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM concept_relations WHERE public_id IN ('5d3ab13a-62ac-591e-935e-40c407c71028','4733964b-475b-5bc7-b461-2b02198abd2a','5e30bb33-2dac-5567-959b-277f1d881d8b') AND relation_type = 'CONTRAST' AND deleted_at IS NULL")->fetchColumn() !== 3) {
+            throw new RuntimeException('Curated CONTRAST insert mismatch');
+        }
+        echo "MariaDB 017 end-to-end verification passed\n";
+    } finally {
+        $root->exec('DROP DATABASE IF EXISTS yadin_m017_test');
+    }
 }
