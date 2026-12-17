@@ -154,15 +154,23 @@ function verifyMigration017(int $port): void {
         if ((int)$db->query("SELECT COUNT(*) FROM concepts WHERE id IN (1,3,5) AND active = 0 AND status = 'archived'")->fetchColumn() !== 3) {
             throw new RuntimeException('Archived concepts mismatch');
         }
-        if ((int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 2") !== 2 ||
-            (int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 1") !== 0) {
+        if ((int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 2")->fetchColumn() !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_learning_states WHERE concept_id = 1")->fetchColumn() !== 0) {
             throw new RuntimeException('Learning state merge mismatch');
         }
-        if ((int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (2,4)") !== 2 ||
-            (int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (1,3)") !== 0) {
+        if ((int)$db->query("SELECT COUNT(*) FROM user_difficulty_states WHERE concept_id = 2")->fetchColumn() !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_difficulty_states WHERE concept_id = 1")->fetchColumn() !== 0) {
+            throw new RuntimeException('Difficulty state merge mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (2,4)")->fetchColumn() !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_focus_concepts WHERE concept_id IN (1,3)")->fetchColumn() !== 0) {
             throw new RuntimeException('Focus concept merge mismatch');
         }
-        if ((int)$db->query("SELECT COUNT(*) FROM user_review_history WHERE concept_id = 2") !== 1) {
+        if ((int)$db->query("SELECT COUNT(*) FROM user_review_session_items WHERE concept_id = 2")->fetchColumn() !== 1 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_review_session_items WHERE concept_id = 1")->fetchColumn() !== 0) {
+            throw new RuntimeException('Review session item merge mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM user_review_history WHERE concept_id = 2")->fetchColumn() !== 1) {
             throw new RuntimeException('Review history merge mismatch');
         }
         if ((string)$db->query("SELECT content_text FROM contents WHERE public_id = '036e0e09-b510-55a6-a893-40d63da7ebc6'")->fetchColumn() !== 'لگن و پهلو') {
