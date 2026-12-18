@@ -112,7 +112,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val cloudSyncManager = CloudSyncManager(db, cloudAuthStore, cloudApiClient)
 
     private val settingsRepo = SettingsRepository(db.settingsDao(), syncOutboxRecorder)
-    val vocabularyRepo = VocabularyRepository(db, db.conceptDao(), db.learningDao(), db.reviewSessionDao(), syncOutboxRecorder)
+    val vocabularyRepo = VocabularyRepository(
+        db, db.conceptDao(), db.learningDao(), db.reviewSessionDao(), syncOutboxRecorder,
+        correctionBundleLoader = {
+            val am = application.assets
+            (am.list("corrections") ?: emptyArray()).filter { it.endsWith(".json") }.sorted().map { name ->
+                am.open("corrections/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+        }
+    )
     val reviewRepo = ReviewRepository(
         conceptDao = db.conceptDao(),
         learningDao = db.learningDao(),
