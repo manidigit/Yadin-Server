@@ -51,8 +51,13 @@ class VocabularyRepository(
     private val conceptDao: ConceptDao,
     private val learningDao: LearningDao,
     private val reviewSessionDao: ReviewSessionDao,
-    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null,
+    private val correctionBundleLoader: () -> List<String> = { emptyList() }
 ) {
+    private val corrections by lazy {
+        VocabularyCorrectionRepository(database, conceptDao, learningDao, syncOutboxRecorder, correctionBundleLoader)
+    }
+
 
     private val focusConceptDao by lazy { database.focusConceptDao() }
     private val conceptRelationDao by lazy { database.conceptRelationDao() }
@@ -1536,7 +1541,9 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
-        return auditService.scanLibraryForAudit(direction, onProgress)
+        val report = auditService.scanLibraryForAudit(direction, onProgress)
+        val pending = runCatching { corrections.preview().pendingTargets }.getOrDefault(0)
+        return report.copy(pendingHistoryCopies = pending)
     }
 
     suspend fun applyAuditFixes(
@@ -1544,7 +1551,10 @@ class VocabularyRepository(
         approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem> = emptyList(),
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
-        return auditService.applyAuditFixes(direction, approvedReviewItems, onProgress)
+        // کپی تاریخچهٔ واژه‌های جداشده، قبل از ادغام‌های معمول؛ فقط اضافه می‌کند و چیزی حذف نمی‌کند
+        val copied = runCatching { corrections.apply() }.getOrDefault(0)
+        val report = auditService.applyAuditFixes(direction, approvedReviewItems, onProgress)
+        return report.copy(copiedHistoryCount = copied)
     }
 
     suspend fun auditAndMergeLibrary(
