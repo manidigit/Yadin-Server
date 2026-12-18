@@ -159,6 +159,12 @@ class TextUtilitiesTest {
         assertFalse(TextUtilities.areSpanishNearSpellingVariants("casa", "cama"))
         assertFalse(TextUtilities.areSpanishNearSpellingVariants("sol", "sal")) // Too short (< 4 chars)
     }
+
+    @Test
+    fun isFalseSpanishGenderPair_protectsRetiradoAndRetirada() {
+        assertTrue(TextUtilities.isFalseSpanishGenderPair("retirado", "retirada"))
+        assertFalse(TextUtilities.areSpanishNearSpellingVariants("retirado", "retirada"))
+    }
 }
 
 

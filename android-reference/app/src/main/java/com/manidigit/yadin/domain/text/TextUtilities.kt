@@ -1455,6 +1455,7 @@ object TextUtilities {
         "llegado" to "llegada",
         "despedido" to "despedida",
         "llamado" to "llamada",
+        "retirado" to "retirada",
         "bajo" to "baja",
         "junto" to "junta",
         "caro" to "cara",
