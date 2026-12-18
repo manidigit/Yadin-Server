@@ -373,6 +373,8 @@
     <string name="audit_in_progress">در حال بررسی کلمات، ادغام تکراری‌ها و پالایش یادداشت‌ها...</string>
     <string name="audit_result_title">گزارش نتیجه پالایش و ادغام:</string>
     <string name="audit_total_scanned">کل کلمات بررسی‌شده:</string>
+    <string name="audit_history_pending">واژه‌های جداشده در انتظار دریافت تاریخچه:</string>
+    <string name="audit_history_copied">واژه‌های جداشده که تاریخچه گرفتند:</string>
     <string name="audit_merged_count">کلمات تکراری ادغام‌شده:</string>
     <string name="audit_cleaned_count">کلمات پالایش‌شده (پرانتز و علائم):</string>
     <string name="audit_remaining_count">تعداد خالص نهایی در کتابخانه:</string>
