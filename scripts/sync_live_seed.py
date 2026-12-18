@@ -11,8 +11,10 @@ import argparse
 import datetime
 import gzip
 import hashlib
+import http.client
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -37,7 +39,7 @@ def clean_seed_field(text: str) -> str:
     return clean if any(c.isalpha() for c in clean) else original
 
 
-def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
+def fetch_json(url: str, retries: int = 8, timeout: int = 45) -> Any:
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         req = urllib.request.Request(
@@ -45,6 +47,7 @@ def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
             headers={
                 "Accept": "application/json",
                 "Cache-Control": "no-cache",
+                "Connection": "close",
                 "User-Agent": "Yadin-Live-Seed-Sync/1.0",
             },
         )
@@ -52,7 +55,14 @@ def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8")
                 return json.loads(raw)
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as err:
+        except (
+            urllib.error.HTTPError,
+            urllib.error.URLError,
+            http.client.HTTPException,
+            OSError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+        ) as err:
             if isinstance(err, urllib.error.HTTPError) and err.code < 500 and err.code not in (404, 408, 429):
                 raise
             # Production may briefly return 404 during a simultaneous deployment.
@@ -60,8 +70,49 @@ def fetch_json(url: str, retries: int = 8, timeout: int = 30) -> Any:
                 raise
             last_err = err
             if attempt < retries:
-                time.sleep(min(3.0 * attempt, 15.0))
+                delay = min(2.0 * (1.5 ** (attempt - 1)), 20.0) + random.uniform(0.1, 0.7)
+                print(
+                    f"Warning: transient fetch error on attempt {attempt}/{retries} for {url} "
+                    f"({type(err).__name__}: {err}); retrying in {delay:.1f}s ...",
+                    file=sys.stderr,
+                )
+                time.sleep(delay)
     raise RuntimeError(f"Failed to fetch {url}: {last_err}")
+
+
+def fetch_paginated(
+    endpoint_url: str,
+    initial_limit: int,
+    min_limit: int = 100,
+    page_delay_s: float = 0.05,
+) -> list[dict[str, Any]]:
+    collected: list[dict[str, Any]] = []
+    cursor = "0"
+    current_limit = initial_limit
+    while True:
+        qs = urllib.parse.urlencode({"cursor": cursor, "limit": current_limit})
+        page_url = f"{endpoint_url}?{qs}"
+        try:
+            page = fetch_json(page_url)
+        except RuntimeError:
+            if current_limit <= min_limit:
+                raise
+            next_limit = max(min_limit, current_limit // 2)
+            print(
+                f"Warning: reducing page limit from {current_limit} to {next_limit} for {endpoint_url} at cursor={cursor} ...",
+                file=sys.stderr,
+            )
+            current_limit = next_limit
+            continue
+
+        items = page.get("items") or []
+        collected.extend(items)
+        if not page.get("hasMore") or not page.get("nextCursor"):
+            break
+        cursor = str(page["nextCursor"])
+        if page_delay_s > 0:
+            time.sleep(page_delay_s)
+    return collected
 
 
 def iso_to_epoch_ms(iso_str: str | None, fallback_ms: int) -> int:
@@ -133,28 +184,10 @@ def main() -> int:
     ]
 
     print(f"Fetching full snapshot from {api_base}/vocabulary/snapshot ...")
-    raw_concepts: list[dict[str, Any]] = []
-    cursor = "0"
-    while True:
-        qs = urllib.parse.urlencode({"cursor": cursor, "limit": 500})
-        page = fetch_json(f"{api_base}/vocabulary/snapshot?{qs}")
-        items = page.get("items") or []
-        raw_concepts.extend(items)
-        if not page.get("hasMore") or not page.get("nextCursor"):
-            break
-        cursor = str(page["nextCursor"])
+    raw_concepts = fetch_paginated(f"{api_base}/vocabulary/snapshot", initial_limit=500)
 
     print(f"Fetched {len(raw_concepts)} concepts. Fetching global relations ...")
-    raw_relations: list[dict[str, Any]] = []
-    rel_cursor = "0"
-    while True:
-        qs = urllib.parse.urlencode({"cursor": rel_cursor, "limit": 1000})
-        rel_page = fetch_json(f"{api_base}/vocabulary/relations?{qs}")
-        items = rel_page.get("items") or []
-        raw_relations.extend(items)
-        if not rel_page.get("hasMore") or not rel_page.get("nextCursor"):
-            break
-        rel_cursor = str(rel_page["nextCursor"])
+    raw_relations = fetch_paginated(f"{api_base}/vocabulary/relations", initial_limit=500)
 
     now_ms = int(time.time() * 1000)
     concepts: list[dict[str, Any]] = []
