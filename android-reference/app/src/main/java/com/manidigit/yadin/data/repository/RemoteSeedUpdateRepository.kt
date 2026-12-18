@@ -340,7 +340,8 @@ class RemoteSeedUpdateRepository(
     private val manifestUrl: String = DEFAULT_MANIFEST_URL,
     private val cloudApiClient: CloudApiClient? = null,
     private val database: YadinDatabase? = null,
-    private val cloudSyncManager: CloudSyncManager? = null
+    private val cloudSyncManager: CloudSyncManager? = null,
+    private val vocabularyCorrectionRepository: VocabularyCorrectionRepository? = null
 ) {
 
     companion object {
@@ -609,6 +610,10 @@ class RemoteSeedUpdateRepository(
                 settingsDao.setSetting(SettingEntity(SeedImporter.SETTING_SEED_VERSION, manifest.seedVersion))
                 settingsDao.setSetting(SettingEntity(SeedImporter.SETTING_SEED_REVISION, latestRevision.toString()))
             }
+
+            try {
+                vocabularyCorrectionRepository?.apply()
+            } catch (_: Exception) {}
 
             onApplying(1.0f, context.getString(R.string.seed_update_applying))
             val totalActive = conceptDao.getActiveConceptCount()

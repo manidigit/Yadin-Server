@@ -28,6 +28,7 @@ import com.manidigit.yadin.data.repository.ReviewRepository
 import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedUpdateState
 import com.manidigit.yadin.data.repository.SettingsRepository
+import com.manidigit.yadin.data.repository.VocabularyCorrectionRepository
 import com.manidigit.yadin.data.repository.VocabularyRepository
 import com.manidigit.yadin.data.sync.CloudSyncManager
 import com.manidigit.yadin.data.sync.SyncOutboxRecorder
@@ -109,17 +110,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val syncOutboxRecorder = SyncOutboxRecorder(db.syncDao())
     private val cloudAuthStore = CloudAuthStore(application)
     private val cloudApiClient = CloudApiClient(cloudAuthStore)
-    private val cloudSyncManager = CloudSyncManager(db, cloudAuthStore, cloudApiClient)
+
+    private val correctionBundleLoader: () -> List<String> = {
+        val am = application.assets
+        (am.list("corrections") ?: emptyArray()).filter { it.endsWith(".json") }.sorted().map { name ->
+            am.open("corrections/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+    }
+    private val vocabularyCorrections = VocabularyCorrectionRepository(
+        db, db.conceptDao(), db.learningDao(), syncOutboxRecorder, correctionBundleLoader
+    )
+
+    private val cloudSyncManager = CloudSyncManager(
+        database = db,
+        authStore = cloudAuthStore,
+        apiClient = cloudApiClient,
+        vocabularyCorrectionRepository = vocabularyCorrections
+    )
 
     private val settingsRepo = SettingsRepository(db.settingsDao(), syncOutboxRecorder)
     val vocabularyRepo = VocabularyRepository(
-        db, db.conceptDao(), db.learningDao(), db.reviewSessionDao(), syncOutboxRecorder,
-        correctionBundleLoader = {
-            val am = application.assets
-            (am.list("corrections") ?: emptyArray()).filter { it.endsWith(".json") }.sorted().map { name ->
-                am.open("corrections/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }
-        }
+        database = db,
+        conceptDao = db.conceptDao(),
+        learningDao = db.learningDao(),
+        reviewSessionDao = db.reviewSessionDao(),
+        syncOutboxRecorder = syncOutboxRecorder,
+        corrections = vocabularyCorrections,
+        correctionBundleLoader = correctionBundleLoader
     )
     val reviewRepo = ReviewRepository(
         conceptDao = db.conceptDao(),
@@ -136,7 +153,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         conceptDao = db.conceptDao(),
         learningDao = db.learningDao(),
         achievementDao = db.achievementDao(),
-        syncOutboxRecorder = syncOutboxRecorder
+        syncOutboxRecorder = syncOutboxRecorder,
+        vocabularyCorrectionRepository = vocabularyCorrections
     )
     val backupRepo = BackupRepository(
         application,
@@ -154,7 +172,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         backupRepository = backupRepo,
         cloudApiClient = cloudApiClient,
         database = db,
-        cloudSyncManager = cloudSyncManager
+        cloudSyncManager = cloudSyncManager,
+        vocabularyCorrectionRepository = vocabularyCorrections
     )
 
     private val remoteAppUpdateRepo = RemoteAppUpdateRepository(
@@ -342,6 +361,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (recoveredFromBackup > 0) {
                     cloudSyncManager.cleanUpOutboxQueue()
                 }
+                try {
+                    val copied = vocabularyRepo.applyPendingVocabularyCorrections()
+                    if (copied > 0) {
+                        cloudSyncManager.cleanUpOutboxQueue()
+                    }
+                } catch (_: Exception) {}
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -624,8 +649,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun scanLibrary() = libraryVm.scanLibrary(appLanguageDirection.value)
     fun applyAuditFixes(approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem>) =
-        libraryVm.applyAuditFixes(appLanguageDirection.value, approvedReviewItems)
-    fun runLibraryAuditAndMerge() = libraryVm.runLibraryAuditAndMerge(appLanguageDirection.value)
+        libraryVm.applyAuditFixes(appLanguageDirection.value, approvedReviewItems) {
+            statisticsVm.refreshStatistics()
+            triggerSilentCloudSync()
+        }
+    fun runLibraryAuditAndMerge() =
+        libraryVm.runLibraryAuditAndMerge(appLanguageDirection.value) {
+            statisticsVm.refreshStatistics()
+            triggerSilentCloudSync()
+        }
     fun clearAuditReport() = libraryVm.clearAuditReport()
 
     fun selectWordDetail(conceptId: String) {

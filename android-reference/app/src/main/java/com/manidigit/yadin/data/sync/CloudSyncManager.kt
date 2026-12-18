@@ -74,7 +74,8 @@ data class CloudSyncSummary(
 class CloudSyncManager(
     private val database: YadinDatabase,
     private val authStore: CloudAuthStore,
-    private val apiClient: CloudApiClient
+    private val apiClient: CloudApiClient,
+    private val vocabularyCorrectionRepository: com.manidigit.yadin.data.repository.VocabularyCorrectionRepository? = null
 ) {
 
     companion object {
@@ -237,6 +238,24 @@ class CloudSyncManager(
                 totalPulled += pullRes.pulledCount
                 if (pullRes.serverTime.isNotBlank()) {
                     latestServerTime = pullRes.serverTime
+                }
+
+                // ۶. اعمال خودکار اصلاحات و تفکیک واژگان بذر و ارسال فوری تغییرات جدید به سرور
+                val copiedCount = try {
+                    vocabularyCorrectionRepository?.apply() ?: 0
+                } catch (_: Exception) {
+                    0
+                }
+                if (copiedCount > 0) {
+                    val postPush = drainOutboxToServer(userId = userId, initialCursor = cursor)
+                    totalPushed += postPush.pushedCount
+                    if (postPush.serverTime.isNotBlank()) {
+                        latestServerTime = postPush.serverTime
+                    }
+                    if (postPush.advancedCursor > cursor) {
+                        cursor = postPush.advancedCursor
+                        syncDao.setMeta(SyncMetadataEntity(cursorKey, cursor.toString()))
+                    }
                 }
 
                 val remainingPending = syncDao.getPendingCount()

@@ -54,8 +54,22 @@ class SeedImporter(
     private val learningDao: LearningDao,
     private val achievementDao: AchievementDao,
     private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao = database.settingsDao(),
-    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
+    private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null,
+    private val vocabularyCorrectionRepository: VocabularyCorrectionRepository? = null
 ) {
+    private val corrections by lazy {
+        vocabularyCorrectionRepository ?: VocabularyCorrectionRepository(
+            database,
+            conceptDao,
+            learningDao,
+            syncOutboxRecorder
+        ) {
+            val am = context.assets
+            (am.list("corrections") ?: emptyArray()).filter { it.endsWith(".json") }.sorted().map { name ->
+                am.open("corrections/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+        }
+    }
 
     companion object {
         val CURRENT_SEED_VERSION: String = BuildConfig.BUNDLED_SEED_VERSION
@@ -814,18 +828,6 @@ class SeedImporter(
                     }
                 }
 
-                if (obsoleteToDelete.isNotEmpty()) {
-                    obsoleteToDelete.chunked(500).forEach { chunkIds ->
-                        learningDao.deleteLearningStatesForConcepts(chunkIds)
-                        learningDao.deleteDifficultyStatesForConcepts(chunkIds)
-                        conceptDao.deleteContentsForConcepts(chunkIds)
-                        conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
-                        conceptRelationDao.deleteRelationsForConcepts(chunkIds)
-                        focusConceptDao.deleteFocusConceptsForConcepts(chunkIds)
-                        conceptDao.deleteConceptsPermanently(chunkIds)
-                    }
-                }
-
                 if (conceptsToUpdateCat.isNotEmpty()) {
                     conceptsToUpdateCat.chunked(500).forEach { chunk ->
                         conceptDao.updateConcepts(chunk)
@@ -850,6 +852,23 @@ class SeedImporter(
 
                 mergedSeedContents.chunked(1000).forEach { chunk ->
                     conceptDao.insertContents(chunk)
+                }
+
+                // کپی تاریخچه واژگان تفکیک‌شده به واژگان جدید بذر پیش از هرگونه پاک‌سازی شناسه‌های منسوخ
+                try {
+                    corrections.apply()
+                } catch (_: Exception) {}
+
+                if (obsoleteToDelete.isNotEmpty()) {
+                    obsoleteToDelete.chunked(500).forEach { chunkIds ->
+                        learningDao.deleteLearningStatesForConcepts(chunkIds)
+                        learningDao.deleteDifficultyStatesForConcepts(chunkIds)
+                        conceptDao.deleteContentsForConcepts(chunkIds)
+                        conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
+                        conceptRelationDao.deleteRelationsForConcepts(chunkIds)
+                        focusConceptDao.deleteFocusConceptsForConcepts(chunkIds)
+                        conceptDao.deleteConceptsPermanently(chunkIds)
+                    }
                 }
 
                 onProgress(0.85f, context.getString(R.string.seed_categorizing_topics))

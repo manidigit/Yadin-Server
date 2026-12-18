@@ -1053,18 +1053,20 @@ export class YadinSyncManager {
         stageErrors.push({ stage: 'pull_changes', message: e?.message || String(e) });
       }
 
-      try {
-        const corrResult = await this.applyVocabularyCorrections(userId);
-        if (corrResult.appliedTargets > 0) {
-          const postPush = await this.pushPendingOperations(userId);
-          pushResult = {
-            pushed: pushResult.pushed + postPush.pushed,
-            conflicts: pushResult.conflicts + postPush.conflicts,
-            quarantined: (pushResult.quarantined || 0) + (postPush.quarantined || 0),
-          };
+      if (!stageErrors.some((err) => err.stage === 'pull_changes')) {
+        try {
+          const corrResult = await this.applyVocabularyCorrections(userId);
+          if (corrResult.appliedTargets > 0) {
+            const postPush = await this.pushPendingOperations(userId);
+            pushResult = {
+              pushed: pushResult.pushed + postPush.pushed,
+              conflicts: pushResult.conflicts + postPush.conflicts,
+              quarantined: (pushResult.quarantined || 0) + (postPush.quarantined || 0),
+            };
+          }
+        } catch (e) {
+          stageErrors.push({ stage: 'vocabulary_corrections', message: e?.message || String(e) });
         }
-      } catch (e) {
-        stageErrors.push({ stage: 'vocabulary_corrections', message: e?.message || String(e) });
       }
 
       try {

@@ -52,10 +52,11 @@ class VocabularyRepository(
     private val learningDao: LearningDao,
     private val reviewSessionDao: ReviewSessionDao,
     private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null,
+    private val corrections: VocabularyCorrectionRepository? = null,
     private val correctionBundleLoader: () -> List<String> = { emptyList() }
 ) {
-    private val corrections by lazy {
-        VocabularyCorrectionRepository(database, conceptDao, learningDao, syncOutboxRecorder, correctionBundleLoader)
+    private val effectiveCorrections by lazy {
+        corrections ?: VocabularyCorrectionRepository(database, conceptDao, learningDao, syncOutboxRecorder, correctionBundleLoader)
     }
 
 
@@ -1542,7 +1543,7 @@ class VocabularyRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
         val report = auditService.scanLibraryForAudit(direction, onProgress)
-        val summary = corrections.preview()
+        val summary = effectiveCorrections.preview()
         return report.copy(
             pendingHistoryCopies = summary.pendingTargets,
             waitingForSyncHistoryCount = summary.waitingForSync
@@ -1555,7 +1556,7 @@ class VocabularyRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
         // کپی تاریخچهٔ واژه‌های جداشده، قبل از ادغام‌های معمول؛ فقط پیشرفت واقعی را کپی می‌کند و تاریخچهٔ مقصد را بازنویسی نمی‌کند
-        val copied = corrections.apply()
+        val copied = effectiveCorrections.apply()
         val report = auditService.applyAuditFixes(direction, approvedReviewItems, onProgress)
         return report.copy(copiedHistoryCount = copied)
     }
@@ -1564,9 +1565,16 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
-        val copied = corrections.apply()
+        val copied = effectiveCorrections.apply()
         val report = auditService.auditAndMergeLibrary(direction, onProgress)
         return report.copy(copiedHistoryCount = copied)
+    }
+
+    /**
+     * کپی مستقل و خودکار پیشرفت واژگان تفکیک‌شده بدون نیاز به اجرای بازرسی کامل کتابخانه.
+     */
+    suspend fun applyPendingVocabularyCorrections(): Int {
+        return effectiveCorrections.apply()
     }
 
     suspend fun getRetentionMetrics(direction: CardDirection): com.manidigit.yadin.domain.model.RetentionMetrics {

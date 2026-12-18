@@ -719,7 +719,8 @@ class LibraryViewModel(
      */
     fun applyAuditFixes(
         direction: CardDirection = CardDirection.NORMAL,
-        approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem> = emptyList()
+        approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem> = emptyList(),
+        onComplete: (() -> Unit)? = null
     ) {
         scope.launch {
             _isAuditing.value = true
@@ -733,6 +734,7 @@ class LibraryViewModel(
                 }
                 _auditReport.value = report
                 performSearch(_searchQuery.value, _selectedCategoryFilter.value, _selectedStageFilter.value, direction)
+                onComplete?.invoke()
             } catch (e: Exception) {
                 _libraryErrorMessage.value = formatError(R.string.err_library_apply_audit_fmt, e.message, "خطا در اعمال اصلاحات کلمات")
             } finally {
@@ -744,8 +746,11 @@ class LibraryViewModel(
     /**
      * اجرای کامل عملیات بررسی، پالایش، ادغام واژگان تکراری و رفرش پایگاه داده
      */
-    fun runLibraryAuditAndMerge(direction: CardDirection = CardDirection.NORMAL) {
-        applyAuditFixes(direction, emptyList())
+    fun runLibraryAuditAndMerge(
+        direction: CardDirection = CardDirection.NORMAL,
+        onComplete: (() -> Unit)? = null
+    ) {
+        applyAuditFixes(direction, emptyList(), onComplete)
     }
 
     /**

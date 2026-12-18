@@ -1203,16 +1203,28 @@ fun LibraryAuditDialog(
                         Text(stringResource(R.string.audit_btn_scan))
                     }
                 } else if (!fixesApplied) {
-                    Button(
-                        onClick = {
-                            fixesApplied = true
-                            val allToApply = (resolvedItemsState + reviewItemsState).distinctBy { it.conceptId }
-                            reviewItemsState.clear()
-                            onApplyAuditFixes(allToApply)
-                        },
-                        shape = RoundedCornerShape(dimensions.cornerMedium)
-                    ) {
-                        Text(stringResource(R.string.audit_btn_apply_fixes))
+                    val hasActionableFixes = auditReport.actions.isNotEmpty() ||
+                        reviewItemsState.isNotEmpty() ||
+                        auditReport.pendingHistoryCopies > 0
+                    if (hasActionableFixes) {
+                        Button(
+                            onClick = {
+                                fixesApplied = true
+                                val allToApply = (resolvedItemsState + reviewItemsState).distinctBy { it.conceptId }
+                                reviewItemsState.clear()
+                                onApplyAuditFixes(allToApply)
+                            },
+                            shape = RoundedCornerShape(dimensions.cornerMedium)
+                        ) {
+                            Text(stringResource(R.string.audit_btn_apply_fixes))
+                        }
+                    } else {
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(dimensions.cornerMedium)
+                        ) {
+                            Text(stringResource(R.string.action_confirm_close))
+                        }
                     }
                 } else {
                     Button(
