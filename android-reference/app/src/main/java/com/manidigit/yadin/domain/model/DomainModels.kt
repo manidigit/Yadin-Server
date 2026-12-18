@@ -389,5 +389,7 @@ data class LibraryAuditReport(
     val totalRemaining: Int,
     val actions: List<AuditActionDetail>,
     val needsReviewCount: Int = 0,
-    val reviewItems: List<AuditReviewItem> = emptyList()
+    val reviewItems: List<AuditReviewItem> = emptyList(),
+    val pendingHistoryCopies: Int = 0,
+    val copiedHistoryCount: Int = 0
 )
