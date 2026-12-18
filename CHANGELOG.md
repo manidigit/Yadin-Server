@@ -2,6 +2,26 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.2 and Web — 2026-12-18
+
+<!-- android:3.2:fa -->
+بهینه‌سازی برچسب تنظیمات مرور کلمات مرتبط به «اولویت با مرور کلمات مرتبط پشت سر هم»، رفع خطای تایید تغییر تب در پنل مدیریت، و ارتقای نسخه.
+<!-- /android -->
+
+<!-- android:3.2:en -->
+Optimized related review setting label to "Prioritize reviewing related words together", fixed admin tab dirty confirmation bug, and version bump.
+<!-- /android -->
+
+## Android 3.1 and Web — 2026-12-18
+
+<!-- android:3.1:fa -->
+جداسازی مدخل‌های ترکیبی و ارتقای بانک واژگان، حفظ هوشمند و کامل پیشرفت یادگیری در واژه‌های چندتکه‌ای، پالایش خودکار کتابخانه و هماهنگی بلادرنگ آمار، و افزایش پایداری همگام‌سازی و ارتباطات شبکه.
+<!-- /android -->
+
+<!-- android:3.1:en -->
+Vocabulary split and cleanup migration, intelligent learning progress preservation across multi-part concepts, automated library audit and real-time statistics synchronization, and improved network sync resilience.
+<!-- /android -->
+
 ## 018 - جداسازی مدخل‌های ترکیبی و اصلاح نگارش
 - مهاجرت `018_vocabulary_split_and_cleanup.sql`: جداسازی مدخل‌های دارای «/»، اصلاح نگارش، ساخت مدخل‌های جدید با شناسهٔ ثابت و غیرفعال‌سازی یک مدخل تکراری.
 - جداول کاربران تغییر نمی‌کنند. هر مدخل فقط در صورت یکی بودن متن فعلی با متن مورد انتظار تغییر می‌کند. اجرای دوباره اثری ندارد.

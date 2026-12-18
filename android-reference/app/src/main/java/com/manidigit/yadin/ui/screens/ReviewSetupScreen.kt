@@ -704,7 +704,7 @@ fun ReviewSetupScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.related_review_current_queue) + "\n" + stringResource(R.string.related_queue_hint),
+                    text = stringResource(R.string.related_review_current_queue),
                     modifier = Modifier.weight(1f)
                 )
                 Switch(

@@ -207,7 +207,8 @@ export function adminTabs(ctx, parts, options, duration) {
     content.style.display=key==='content'?'':'none';
     tabs.replaceChildren(...[['users','کاربران و اشتراک‌ها'],['content','محتوا و انتشار']].map(([id,t])=>{
       const b=button(t,()=>{
-        if(id===key || (dirty.size && !window.confirm('فرم ذخیره‌نشده دارید. تب عوض شود؟')))return;
+        if(id===key)return;
+        if(dirty.size && !window.confirm('فرم ذخیره‌نشده دارید. تب عوض شود؟'))return;
         activate(id);
         tabs.querySelector('[aria-pressed="true"]').focus();
       },id===key);
