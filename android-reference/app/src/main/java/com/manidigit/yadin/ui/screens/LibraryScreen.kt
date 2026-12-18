@@ -954,6 +954,27 @@ fun LibraryAuditDialog(
                                 Text(stringResource(R.string.audit_total_scanned), fontSize = 12.sp, color = colors.onSurfaceVariant)
                                 Text(stringResource(R.string.library_total_count, auditReport.totalScanned.formatDigits()), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
                             }
+                            if (auditReport.pendingHistoryCopies > 0 || auditReport.copiedHistoryCount > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (fixesApplied || auditReport.copiedHistoryCount > 0) R.string.audit_history_copied
+                                            else R.string.audit_history_pending
+                                        ),
+                                        fontSize = 12.sp,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                    Text(
+                                        (if (auditReport.copiedHistoryCount > 0) auditReport.copiedHistoryCount else auditReport.pendingHistoryCopies).formatDigits(),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface
+                                    )
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
