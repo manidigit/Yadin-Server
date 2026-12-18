@@ -72,7 +72,7 @@ class VocabularyCorrectionRepository(
         for (entry in parseEntries()) {
             if (conceptDao.getConceptById(entry.sourceId) == null) continue
             val srcEs = conceptDao.getContentsForConcept(entry.sourceId)
-                .firstOrNull { it.languageCode == "es" && it.contentType == "term" }
+                .firstOrNull { it.languageCode == "es" }
                 ?.text
             val selfTargetEs = entry.targets.firstOrNull { it.id == entry.sourceId }?.es.orEmpty()
             if (!CorrectionPlanner.looseSpanishMatch(srcEs, entry.expectedEs, selfTargetEs)) continue
@@ -98,7 +98,7 @@ class VocabularyCorrectionRepository(
                 }
                 if (!targetConcept.active) continue
                 val targetEs = conceptDao.getContentsForConcept(target.id)
-                    .firstOrNull { it.languageCode == "es" && it.contentType == "term" }
+                    .firstOrNull { it.languageCode == "es" }
                     ?.text
                 if (!CorrectionPlanner.looseSpanishMatch(targetEs, target.es)) continue
 
