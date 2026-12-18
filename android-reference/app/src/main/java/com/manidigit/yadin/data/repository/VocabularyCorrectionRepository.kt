@@ -71,26 +71,68 @@ class VocabularyCorrectionRepository(
         val now = System.currentTimeMillis()
         for (entry in parseEntries()) {
             if (conceptDao.getConceptById(entry.sourceId) == null) continue
+            val srcEs = conceptDao.getContentsForConcept(entry.sourceId)
+                .firstOrNull { it.languageCode == "es" && it.contentType == "term" }
+                ?.text
+            val selfTargetEs = entry.targets.firstOrNull { it.id == entry.sourceId }?.es.orEmpty()
+            if (!CorrectionPlanner.looseSpanishMatch(srcEs, entry.expectedEs, selfTargetEs)) continue
+
             val srcLearning = learningDao.getLearningStatesForConcept(entry.sourceId)
             val srcDifficulty = learningDao.getDifficultyStatesForConcept(entry.sourceId)
             val srcFocus = focusDao.getFocusConcept(entry.sourceId)
-            if (srcLearning.isEmpty() && srcDifficulty.isEmpty() && srcFocus == null) continue
+            val practicedSrcDirs = srcLearning
+                .filter { CorrectionPlanner.isPracticedLearning(it) }
+                .map { it.direction }
+                .toSet()
+            val hasCopyableSrc = practicedSrcDirs.isNotEmpty() ||
+                srcDifficulty.any { CorrectionPlanner.isModifiedDifficulty(it, practicedSrcDirs) } ||
+                srcFocus?.isFocused == true
+            if (!hasCopyableSrc) continue
+
             for (target in entry.targets) {
                 if (target.id == entry.sourceId) continue
-                if (conceptDao.getConceptById(target.id) == null) {
+                val targetConcept = conceptDao.getConceptById(target.id)
+                if (targetConcept == null) {
                     waiting++
                     continue
                 }
+                if (!targetConcept.active) continue
+                val targetEs = conceptDao.getContentsForConcept(target.id)
+                    .firstOrNull { it.languageCode == "es" && it.contentType == "term" }
+                    ?.text
+                if (!CorrectionPlanner.looseSpanishMatch(targetEs, target.es)) continue
+
+                val targetLearning = learningDao.getLearningStatesForConcept(target.id)
+                val targetDifficulty = learningDao.getDifficultyStatesForConcept(target.id)
+                val practicedTargetDirs = targetLearning
+                    .filter { CorrectionPlanner.isPracticedLearning(it) }
+                    .map { it.direction }
+                    .toSet()
+
+                val learningNow = maxOf(
+                    now,
+                    (targetLearning.maxOfOrNull { it.updatedAt } ?: 0L) + 1L,
+                    (srcLearning.maxOfOrNull { it.updatedAt } ?: 0L) + 1L
+                )
+                val difficultyNow = maxOf(
+                    now,
+                    (targetDifficulty.maxOfOrNull { it.updatedAt } ?: 0L) + 1L,
+                    (srcDifficulty.maxOfOrNull { it.updatedAt } ?: 0L) + 1L
+                )
+                val focusNow = maxOf(now, (srcFocus?.updatedAt ?: 0L) + 1L)
+
                 val plan = Plan(
                     learning = CorrectionPlanner.copyLearning(
-                        srcLearning, learningDao.getLearningStatesForConcept(target.id),
-                        target.id, { UUID.randomUUID().toString() }, now
+                        srcLearning, targetLearning,
+                        target.id, { UUID.randomUUID().toString() }, learningNow
                     ),
                     difficulty = CorrectionPlanner.copyDifficulty(
-                        srcDifficulty, learningDao.getDifficultyStatesForConcept(target.id),
-                        target.id, { UUID.randomUUID().toString() }, now
+                        srcDifficulty, targetDifficulty,
+                        target.id, { UUID.randomUUID().toString() }, difficultyNow,
+                        practicedSourceDirections = practicedSrcDirs,
+                        practicedExistingDirections = practicedTargetDirs
                     ),
-                    focus = CorrectionPlanner.copyFocus(srcFocus, focusDao.getFocusConcept(target.id), target.id, now)
+                    focus = CorrectionPlanner.copyFocus(srcFocus, focusDao.getFocusConcept(target.id), target.id, focusNow)
                 )
                 if (!plan.isEmpty) plans += plan
             }
@@ -104,19 +146,16 @@ class VocabularyCorrectionRepository(
         return CorrectionSummary(pendingTargets = r.plans.size, waitingForSync = r.waitingForSync)
     }
 
-    /** اعمال کپی تاریخچه. تعداد واژه‌هایی را برمی‌گرداند که تاریخچه گرفتند. */
+    /** اعمال کپی تاریخچه و ثبت هم‌زمان در صف همگام‌سازی. تعداد واژه‌هایی را برمی‌گرداند که تاریخچه گرفتند. */
     suspend fun apply(): Int {
         val r = buildPlans()
         if (r.plans.isEmpty()) return 0
         database.withTransaction {
             for (p in r.plans) {
-                if (p.learning.isNotEmpty()) learningDao.insertLearningStatesIgnore(p.learning)
-                if (p.difficulty.isNotEmpty()) learningDao.insertDifficultyStatesIgnore(p.difficulty)
+                if (p.learning.isNotEmpty()) learningDao.insertLearningStates(p.learning)
+                if (p.difficulty.isNotEmpty()) learningDao.insertDifficultyStates(p.difficulty)
                 p.focus?.let { focusDao.upsertFocusConcept(it) }
             }
-        }
-        // ثبت برای همگام‌سازی؛ خطای آن نباید کپی انجام‌شده را خراب کند
-        runCatching {
             for (p in r.plans) {
                 p.learning.forEach { syncOutboxRecorder?.recordLearningState(it) }
                 p.difficulty.forEach { syncOutboxRecorder?.recordDifficultyState(it) }

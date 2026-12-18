@@ -4,7 +4,9 @@
  * settings sync, and idempotent multi-device learning sync (push + pull).
  */
 
-import { addDays, todayDayString } from '../domain/clock.js';
+import { addDays, todayDayString, uuidV4 } from '../domain/clock.js';
+import { CORRECTION_018_BUNDLE } from '../domain/correction018Data.js';
+import { planCorrectionCopies } from '../domain/correctionPlanner.js';
 
 const ENTITY_PUSH_PRIORITY = {
   personal_category: 0,
@@ -938,6 +940,82 @@ export class YadinSyncManager {
   }
 
   /**
+   * Copies practiced learning/difficulty/focus state from split combined concepts
+   * to newly split target concepts that have not been practiced yet (idempotent).
+   */
+  async applyVocabularyCorrections(userId, entries = CORRECTION_018_BUNDLE.entries) {
+    const globalConcepts = await this.db.getAllGlobalConcepts();
+    if (!Array.isArray(globalConcepts) || globalConcepts.length === 0) {
+      return { appliedTargets: 0, waitingForSync: 0 };
+    }
+    const globalConceptsById = new Map();
+    for (const c of globalConcepts) {
+      if (c?.id) globalConceptsById.set(c.id, c);
+    }
+
+    const [learningRecords, difficultyRecords, focusRecords] = await Promise.all([
+      this.db.getUserRecords('learningStates', userId),
+      this.db.getUserRecords('difficultyStates', userId),
+      this.db.getUserRecords('focusConcepts', userId),
+    ]);
+
+    const plan = planCorrectionCopies({
+      entries,
+      globalConceptsById,
+      learningRecords,
+      difficultyRecords,
+      focusRecords,
+      nowMs: Date.now(),
+      newId: uuidV4,
+    });
+
+    if (plan.appliedTargets === 0) {
+      return { appliedTargets: 0, waitingForSync: plan.waitingForSync };
+    }
+
+    for (const item of plan.learningWrites) {
+      const rec = item.record;
+      await this.db.putUserRecord('learningStates', userId, `${rec.conceptId}:${rec.direction}`, rec);
+      await this.db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'learning_state',
+        entityId: rec.id,
+        operation: 'upsert',
+        baseVersion: item.baseVersion,
+        payload: rec,
+      });
+    }
+
+    for (const item of plan.difficultyWrites) {
+      const rec = item.record;
+      await this.db.putUserRecord('difficultyStates', userId, `${rec.conceptId}:${rec.direction}`, rec);
+      await this.db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'difficulty_state',
+        entityId: rec.id,
+        operation: 'upsert',
+        baseVersion: item.baseVersion,
+        payload: rec,
+      });
+    }
+
+    for (const item of plan.focusWrites) {
+      const rec = item.record;
+      await this.db.putUserRecord('focusConcepts', userId, rec.conceptId, rec);
+      await this.db.enqueueSyncOp(userId, {
+        operationId: uuidV4(),
+        entityType: 'focus_concept',
+        entityId: rec.conceptId,
+        operation: 'upsert',
+        baseVersion: item.baseVersion,
+        payload: rec,
+      });
+    }
+
+    return { appliedTargets: plan.appliedTargets, waitingForSync: plan.waitingForSync };
+  }
+
+  /**
    * Executes full two-way sync for an authenticated user with per-stage fault isolation (AUD-12).
    */
   async syncAll(userId, onProgress = null, cache = null) {
@@ -973,6 +1051,20 @@ export class YadinSyncManager {
         completedStages++;
       } catch (e) {
         stageErrors.push({ stage: 'pull_changes', message: e?.message || String(e) });
+      }
+
+      try {
+        const corrResult = await this.applyVocabularyCorrections(userId);
+        if (corrResult.appliedTargets > 0) {
+          const postPush = await this.pushPendingOperations(userId);
+          pushResult = {
+            pushed: pushResult.pushed + postPush.pushed,
+            conflicts: pushResult.conflicts + postPush.conflicts,
+            quarantined: (pushResult.quarantined || 0) + (postPush.quarantined || 0),
+          };
+        }
+      } catch (e) {
+        stageErrors.push({ stage: 'vocabulary_corrections', message: e?.message || String(e) });
       }
 
       try {

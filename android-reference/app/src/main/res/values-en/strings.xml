@@ -375,6 +375,9 @@
     <string name="audit_total_scanned">Total Scanned Words:</string>
     <string name="audit_history_pending">Split words waiting for history copy:</string>
     <string name="audit_history_copied">Split words that received history:</string>
+    <string name="audit_history_waiting_sync">Split words waiting for server sync:</string>
+    <string name="audit_history_ready_note">Progress from combined words is ready to copy to split entries. Tap below to apply.</string>
+    <string name="audit_history_sync_first_note">Some split words have not synced from the server yet. Sync first, then scan again.</string>
     <string name="audit_merged_count">Merged Duplicate Words:</string>
     <string name="audit_cleaned_count">Cleaned Words (Symbols &amp; Parentheses):</string>
     <string name="audit_remaining_count">Net Words in Library:</string>

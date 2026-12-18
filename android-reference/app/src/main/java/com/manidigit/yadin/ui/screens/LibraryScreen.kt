@@ -975,6 +975,24 @@ fun LibraryAuditDialog(
                                     )
                                 }
                             }
+                            if (auditReport.waitingForSyncHistoryCount > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        stringResource(R.string.audit_history_waiting_sync),
+                                        fontSize = 12.sp,
+                                        color = colors.warning
+                                    )
+                                    Text(
+                                        auditReport.waitingForSyncHistoryCount.formatDigits(),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.warning
+                                    )
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1068,7 +1086,7 @@ fun LibraryAuditDialog(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                    } else if (auditReport.actions.isEmpty() && reviewItemsState.isEmpty()) {
+                    } else if (auditReport.actions.isEmpty() && reviewItemsState.isEmpty() && auditReport.pendingHistoryCopies == 0 && auditReport.waitingForSyncHistoryCount == 0) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1081,6 +1099,26 @@ fun LibraryAuditDialog(
                             Icon(YadinIcons.statusSuccess, contentDescription = null, tint = colors.success)
                             Text(
                                 text = stringResource(R.string.audit_no_issues),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurface
+                            )
+                        }
+                    } else if (auditReport.actions.isEmpty() && reviewItemsState.isEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.primary.copy(alpha = 0.10f))
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(YadinIcons.smartAudit, contentDescription = null, tint = colors.primary)
+                            Text(
+                                text = stringResource(
+                                    if (auditReport.pendingHistoryCopies > 0) R.string.audit_history_ready_note
+                                    else R.string.audit_history_sync_first_note
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurface
                             )

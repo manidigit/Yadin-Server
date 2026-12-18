@@ -1542,8 +1542,11 @@ class VocabularyRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
         val report = auditService.scanLibraryForAudit(direction, onProgress)
-        val pending = runCatching { corrections.preview().pendingTargets }.getOrDefault(0)
-        return report.copy(pendingHistoryCopies = pending)
+        val summary = corrections.preview()
+        return report.copy(
+            pendingHistoryCopies = summary.pendingTargets,
+            waitingForSyncHistoryCount = summary.waitingForSync
+        )
     }
 
     suspend fun applyAuditFixes(
@@ -1551,8 +1554,8 @@ class VocabularyRepository(
         approvedReviewItems: List<com.manidigit.yadin.domain.model.AuditReviewItem> = emptyList(),
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
-        // کپی تاریخچهٔ واژه‌های جداشده، قبل از ادغام‌های معمول؛ فقط اضافه می‌کند و چیزی حذف نمی‌کند
-        val copied = runCatching { corrections.apply() }.getOrDefault(0)
+        // کپی تاریخچهٔ واژه‌های جداشده، قبل از ادغام‌های معمول؛ فقط پیشرفت واقعی را کپی می‌کند و تاریخچهٔ مقصد را بازنویسی نمی‌کند
+        val copied = corrections.apply()
         val report = auditService.applyAuditFixes(direction, approvedReviewItems, onProgress)
         return report.copy(copiedHistoryCount = copied)
     }
@@ -1561,7 +1564,9 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): com.manidigit.yadin.domain.model.LibraryAuditReport {
-        return auditService.auditAndMergeLibrary(direction, onProgress)
+        val copied = corrections.apply()
+        val report = auditService.auditAndMergeLibrary(direction, onProgress)
+        return report.copy(copiedHistoryCount = copied)
     }
 
     suspend fun getRetentionMetrics(direction: CardDirection): com.manidigit.yadin.domain.model.RetentionMetrics {

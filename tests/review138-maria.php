@@ -19,6 +19,7 @@ for ($run=1;$run<=2;$run++) {
 }
 
 verifyMigration017($port);
+verifyMigration018($port);
 
 if (!is_file('snapshot138.json')) exit;
 $input=json_decode(file_get_contents('snapshot138.json'),true,512,JSON_THROW_ON_ERROR);
@@ -199,3 +200,136 @@ function verifyMigration017(int $port): void {
         $root->exec('DROP DATABASE IF EXISTS yadin_m017_test');
     }
 }
+
+function verifyMigration018(int $port): void {
+    $root = new PDO("mysql:host=127.0.0.1;port=$port;charset=utf8mb4", 'root', 'fixture-only',
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $root->exec('DROP DATABASE IF EXISTS yadin_m018_test');
+    $root->exec('CREATE DATABASE yadin_m018_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    try {
+        $db = new PDO("mysql:host=127.0.0.1;port=$port;dbname=yadin_m018_test;charset=utf8mb4", 'root', 'fixture-only',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $runner = new MigrationRunner($db, __DIR__ . '/../database/migrations');
+        $applied = $runner->migratePending();
+        if (!in_array('018_vocabulary_split_and_cleanup.sql', $applied, true)) {
+            throw new RuntimeException('018 was not applied cleanly on fresh MariaDB schema');
+        }
+        if ((int)$db->query('SELECT COUNT(*) FROM vocabulary_revisions')->fetchColumn() !== 0) {
+            throw new RuntimeException('018 must be a no-op on empty database');
+        }
+
+        $db->exec("INSERT INTO users (id, public_id, username, email, password_hash, display_name, role, status)
+            VALUES (1, '10000000-0000-4000-8000-000000000001', 'm018', 'm018@example.com', 'x', 'M018', 'member', 'active')");
+        $db->exec("INSERT INTO categories (id, public_id, slug, name) VALUES (1, 'cat-0000-4000-8000-000000000001', 'general', 'General')");
+        $db->exec("INSERT INTO vocabulary_revisions (id, revision_number, seed_version, concept_count) VALUES (1, 141, 'rev_audit_017', 7)");
+
+        $seedConcepts = [
+            [1, 'd34e8e32-3541-5856-a29d-5af1f3b36173', 'Alerta amarilla / naranja', 'old split note', 'هشدار زرد و نارنجی'],
+            [2, '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', 'Buen día / Buenos días', null, 'روز بخیر / صبح بخیر'],
+            [3, '517d74dd-453b-4eb7-bea7-d361f03346e7', '¡Buenos días!', null, 'صبح بخیر'],
+            [4, 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2', 'Hora / Minuto / Segundo', null, 'ساعت / دقیقه / ثانیه'],
+            [5, '8dbcea22-59ba-44b6-958e-000c44e3965f', 'la hora', null, 'ساعت'],
+            [6, 'a1495605-c528-47d4-a9df-d8de8f5028fc', 'En seguida / Enseguida', 'keep spelling note', 'فوراً'],
+            [7, 'da27e4d1-3a15-5dad-ae8d-176fe0a17751', 'already custom edited', 'keep custom', 'متن ویرایش‌شده'],
+        ];
+        $insConcept = $db->prepare("INSERT INTO concepts (id, public_id, owner_user_id, entry_type, primary_category_id, status, active) VALUES (?, ?, NULL, 'WORD', 1, 'published', 1)");
+        $insTerm = $db->prepare("INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index) VALUES (?, ?, 'es', 'term', ?, LOWER(?), ?, 0)");
+        $insFa = $db->prepare("INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, translation_index) VALUES (?, ?, 'fa', 'translation', ?, ?, 0)");
+        foreach ($seedConcepts as [$id, $pub, $es, $note, $fa]) {
+            $insConcept->execute([$id, $pub]);
+            $insTerm->execute([sprintf('21000000-0000-4000-8000-%012d', $id), $id, $es, $es, $note]);
+            $insFa->execute([sprintf('22000000-0000-4000-8000-%012d', $id), $id, $fa, $fa]);
+        }
+        $db->exec("INSERT INTO concept_categories (concept_id, category_id) VALUES (1, 1)");
+
+        // User progress rows must stay untouched by 018
+        $db->exec("INSERT INTO user_learning_states (public_id, user_id, concept_id, concept_public_id, direction, stage, sm2_repetitions) VALUES
+            ('31000000-0000-4000-8000-000000000001', 1, 1, 'd34e8e32-3541-5856-a29d-5af1f3b36173', 'NORMAL', 'WEEKLY', 4),
+            ('31000000-0000-4000-8000-000000000002', 1, 4, 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2', 'NORMAL', 'MONTHLY', 7)");
+        $db->exec("INSERT INTO user_difficulty_states (public_id, user_id, concept_id, concept_public_id, direction, current_difficulty) VALUES
+            ('41000000-0000-4000-8000-000000000001', 1, 1, 'd34e8e32-3541-5856-a29d-5af1f3b36173', 'NORMAL', 'HARD')");
+        $db->exec("INSERT INTO user_focus_concepts (public_id, user_id, concept_id, concept_public_id, priority) VALUES
+            ('51000000-0000-4000-8000-000000000001', 1, 1, 'd34e8e32-3541-5856-a29d-5af1f3b36173', 2)");
+
+        $m018 = file_get_contents(__DIR__ . '/../database/migrations/018_vocabulary_split_and_cleanup.sql');
+        $snapshot = null;
+        for ($run = 1; $run <= 2; $run++) {
+            foreach (MigrationRunner::splitSqlStatements($m018) as $stmt) {
+                $db->exec($stmt);
+            }
+            $cur = [
+                'rev' => (int)$db->query('SELECT MAX(revision_number) FROM vocabulary_revisions')->fetchColumn(),
+                'rev018' => (int)$db->query("SELECT COUNT(*) FROM vocabulary_revisions WHERE seed_version = 'rev_split_018'")->fetchColumn(),
+                'concepts' => (int)$db->query('SELECT COUNT(*) FROM concepts')->fetchColumn(),
+                'contents' => (int)$db->query('SELECT COUNT(*) FROM contents')->fetchColumn(),
+                'changes' => (int)$db->query('SELECT COUNT(*) FROM vocabulary_changes')->fetchColumn(),
+                'obsolete' => (int)$db->query('SELECT COUNT(*) FROM vocabulary_obsolete_ids')->fetchColumn(),
+            ];
+            if ($cur['rev'] !== 142 || $cur['rev018'] !== 1) {
+                throw new RuntimeException('Expected single rev_split_018 revision 142');
+            }
+            if ($snapshot === null) {
+                $snapshot = $cur;
+            } elseif ($cur !== $snapshot) {
+                throw new RuntimeException('018 rerun was not idempotent');
+            }
+        }
+
+        if ((string)$db->query("SELECT content_text FROM contents WHERE concept_id = 1 AND language_code = 'es' AND content_type = 'term'")->fetchColumn() !== 'la alerta amarilla') {
+            throw new RuntimeException('018 op Spanish update mismatch');
+        }
+        if ($db->query("SELECT note FROM contents WHERE concept_id = 1 AND language_code = 'es' AND content_type = 'term'")->fetchColumn() !== null) {
+            throw new RuntimeException('018 clear_note failed');
+        }
+        if ((string)$db->query("SELECT content_text FROM contents WHERE concept_id = 1 AND language_code = 'fa' AND content_type = 'translation'")->fetchColumn() !== 'هشدار زرد') {
+            throw new RuntimeException('018 FA rewrite mismatch');
+        }
+
+        $newId = (int)$db->query("SELECT id FROM concepts WHERE public_id = '57dd5ede-43b9-5bee-ae22-29bac1ff730a' AND active = 1 AND status = 'published'")->fetchColumn();
+        if ($newId <= 0) {
+            throw new RuntimeException('018 split target 57dd5ede not created');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM concept_categories WHERE concept_id = $newId AND category_id = 1")->fetchColumn() !== 1) {
+            throw new RuntimeException('018 split target category copy mismatch');
+        }
+        if ((string)$db->query("SELECT content_text FROM contents WHERE concept_id = $newId AND language_code = 'fa' AND content_type = 'translation'")->fetchColumn() !== 'هشدار نارنجی') {
+            throw new RuntimeException('018 split target FA mismatch');
+        }
+
+        // Preserve FA & note when rewrite_fa = 0 and clear_note = 0
+        if ((string)$db->query("SELECT content_text FROM contents WHERE concept_id = 6 AND language_code = 'es' AND content_type = 'term'")->fetchColumn() !== 'enseguida' ||
+            (string)$db->query("SELECT note FROM contents WHERE concept_id = 6 AND language_code = 'es' AND content_type = 'term'")->fetchColumn() !== 'keep spelling note' ||
+            (string)$db->query("SELECT content_text FROM contents WHERE concept_id = 6 AND language_code = 'fa' AND content_type = 'translation'")->fetchColumn() !== 'فوراً') {
+            throw new RuntimeException('018 preserve note/fa mismatch on a1495605');
+        }
+
+        // Expected-text guard must skip custom-edited concept 7 and not create its split target
+        if ((string)$db->query("SELECT content_text FROM contents WHERE concept_id = 7 AND language_code = 'es' AND content_type = 'term'")->fetchColumn() !== 'already custom edited' ||
+            (int)$db->query("SELECT COUNT(*) FROM concepts WHERE public_id = '1a2aad75-2e76-5957-a76c-635353b0369a'")->fetchColumn() !== 0) {
+            throw new RuntimeException('018 expected_es guard failed');
+        }
+
+        // Deactivated concept must set active = 0, status = 'archived', deleted_at != NULL, and populate vocabulary_obsolete_ids + vocabulary_changes
+        if ((int)$db->query("SELECT COUNT(*) FROM concepts WHERE id = 4 AND active = 0 AND status = 'archived' AND deleted_at IS NOT NULL")->fetchColumn() !== 1) {
+            throw new RuntimeException('018 archival mismatch on aca38c3c');
+        }
+        if ((string)$db->query("SELECT merged_into_public_id FROM vocabulary_obsolete_ids WHERE public_id = 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2'")->fetchColumn() !== '8dbcea22-59ba-44b6-958e-000c44e3965f') {
+            throw new RuntimeException('018 vocabulary_obsolete_ids mismatch');
+        }
+        if ((int)$db->query("SELECT COUNT(*) FROM vocabulary_changes WHERE concept_public_id = 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2' AND operation = 'delete'")->fetchColumn() !== 1 ||
+            (int)$db->query("SELECT COUNT(*) FROM vocabulary_changes WHERE concept_public_id = '57dd5ede-43b9-5bee-ae22-29bac1ff730a' AND operation = 'upsert'")->fetchColumn() !== 1) {
+            throw new RuntimeException('018 vocabulary_changes mismatch');
+        }
+
+        // User progress tables untouched
+        if ((int)$db->query("SELECT COUNT(*) FROM user_learning_states")->fetchColumn() !== 2 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_difficulty_states")->fetchColumn() !== 1 ||
+            (int)$db->query("SELECT COUNT(*) FROM user_focus_concepts")->fetchColumn() !== 1) {
+            throw new RuntimeException('018 unexpectedly modified user tables');
+        }
+        echo "MariaDB 018 end-to-end verification passed\n";
+    } finally {
+        $root->exec('DROP DATABASE IF EXISTS yadin_m018_test');
+    }
+}
+

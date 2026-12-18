@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { buildReviewSession } from '../web/js/core/reviewEngine.js';
 import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
@@ -14,6 +15,13 @@ import {
 import {
   normalizeForSearch,
 } from '../web/js/domain/spanishMorphology.js';
+import { CORRECTION_018_BUNDLE } from '../web/js/domain/correction018Data.js';
+import {
+  isModifiedDifficultyState,
+  isPracticedLearningState,
+  looseSpanishMatch,
+  planCorrectionCopies,
+} from '../web/js/domain/correctionPlanner.js';
 import {
   ReviewAction,
   extractSecondTextToNote,
@@ -2832,4 +2840,118 @@ test('related display studySections deduplication, grouping, interference, and d
     'due tier'
   );
 });
+
+test('correctionPlanner copies practiced progress idempotently and preserves practiced targets', () => {
+  assert.equal(looseSpanishMatch('¡Buenos días!', ['buenos días']), true);
+  assert.equal(looseSpanishMatch('la alerta amarilla', ['Alerta amarilla / naranja', 'la alerta amarilla']), true);
+  assert.equal(looseSpanishMatch('otra cosa', ['buenos días']), false);
+
+  assert.equal(isPracticedLearningState({ stage: 'DAILY', sm2Repetitions: 0, fsrsReps: 0, lastReviewedDay: null }), false);
+  assert.equal(isPracticedLearningState({ stage: 'WEEKLY', sm2Repetitions: 1, lastReviewedDay: '2026-12-10' }), true);
+  assert.equal(isModifiedDifficultyState({ direction: 'NORMAL', consecutiveCorrect: 0, consecutiveWrong: 0 }, new Set()), false);
+  assert.equal(isModifiedDifficultyState({ direction: 'NORMAL', consecutiveCorrect: 0, consecutiveWrong: 0 }, new Set(['NORMAL'])), true);
+
+  let seq = 0;
+  const newId = () => `new-${++seq}`;
+
+  const globals = new Map([
+    ['5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', { id: '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', active: true, contents: [{ languageCode: 'es', contentType: 'term', text: 'buen día' }] }],
+    ['517d74dd-453b-4eb7-bea7-d361f03346e7', { id: '517d74dd-453b-4eb7-bea7-d361f03346e7', active: true, contents: [{ languageCode: 'es', contentType: 'term', text: '¡Buenos días!' }] }],
+    // Deactivated source aca38c3c removed from globalConcepts by delta delete, while targets exist:
+    ['8dbcea22-59ba-44b6-958e-000c44e3965f', { id: '8dbcea22-59ba-44b6-958e-000c44e3965f', active: true, contents: [{ languageCode: 'es', contentType: 'term', text: 'la hora' }] }],
+    ['db582a7f-8d22-458b-9f7a-c2556920a3f0', { id: 'db582a7f-8d22-458b-9f7a-c2556920a3f0', active: true, contents: [{ languageCode: 'es', contentType: 'term', text: 'el minuto' }] }],
+    // Intentionally omit 5d526be0 to verify waitingForSync counting.
+    // Inactive target should be skipped:
+    ['d34e8e32-3541-5856-a29d-5af1f3b36173', { id: 'd34e8e32-3541-5856-a29d-5af1f3b36173', active: true, contents: [{ languageCode: 'es', contentType: 'term', text: 'la alerta amarilla' }] }],
+    ['57dd5ede-43b9-5bee-ae22-29bac1ff730a', { id: '57dd5ede-43b9-5bee-ae22-29bac1ff730a', active: false, contents: [{ languageCode: 'es', contentType: 'term', text: 'la alerta naranja' }] }],
+  ]);
+
+  const learningRecords = [
+    // Practiced NORMAL on 5bcee5cd -> should upgrade existing unpracticed row on 517d74dd
+    { id: 'ls-src-1', conceptId: '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', direction: 'NORMAL', stage: 'WEEKLY', sm2Repetitions: 3, lastReviewedDay: '2026-12-11', clientUpdatedAt: 1000, version: 2 },
+    // Unpracticed default row on 517d74dd -> should be upgraded preserving id & version, bumping clientUpdatedAt
+    { id: 'ls-tgt-default', conceptId: '517d74dd-453b-4eb7-bea7-d361f03346e7', direction: 'NORMAL', stage: 'DAILY', sm2Repetitions: 0, fsrsReps: 0, lastReviewedDay: null, clientUpdatedAt: 2500, version: 4 },
+    // Deactivated source aca38c3c practiced -> copy to db582a7f (new), skip practiced 8dbcea22
+    { id: 'ls-src-deact', conceptId: 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2', direction: 'NORMAL', stage: 'MONTHLY', sm2Repetitions: 6, lastReviewedDay: '2026-12-09', clientUpdatedAt: 900, version: 1 },
+    { id: 'ls-tgt-practiced', conceptId: '8dbcea22-59ba-44b6-958e-000c44e3965f', direction: 'NORMAL', stage: 'DAILY', sm2Repetitions: 1, lastReviewedDay: '2026-12-12', clientUpdatedAt: 1500, version: 1 },
+    // Active source with practiced state targeting inactive 57dd5ede (must skip inactive)
+    { id: 'ls-src-inact', conceptId: 'd34e8e32-3541-5856-a29d-5af1f3b36173', direction: 'NORMAL', stage: 'WEEKLY', sm2Repetitions: 2, lastReviewedDay: '2026-12-10', clientUpdatedAt: 1000, version: 1 },
+  ];
+
+  const difficultyRecords = [
+    { id: 'ds-src-1', conceptId: '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', direction: 'NORMAL', currentDifficulty: 'HARD', consecutiveWrong: 2, hasReachedVeryHard: false, clientUpdatedAt: 1000, version: 1 },
+    { id: 'ds-tgt-default', conceptId: '517d74dd-453b-4eb7-bea7-d361f03346e7', direction: 'NORMAL', currentDifficulty: 'EASY', consecutiveCorrect: 0, consecutiveWrong: 0, clientUpdatedAt: 2600, version: 3 },
+  ];
+
+  const focusRecords = [
+    { id: '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', conceptId: '5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca', isFocused: true, priority: 2, note: 'important' },
+    // Unfocused record should not copy
+    { id: 'd34e8e32-3541-5856-a29d-5af1f3b36173', conceptId: 'd34e8e32-3541-5856-a29d-5af1f3b36173', isFocused: false, priority: 1 },
+  ];
+
+  const plan = planCorrectionCopies({
+    entries: CORRECTION_018_BUNDLE.entries,
+    globalConceptsById: globals,
+    learningRecords,
+    difficultyRecords,
+    focusRecords,
+    nowMs: 2000,
+    newId,
+  });
+
+  assert.equal(plan.appliedTargets, 2);
+  assert.equal(plan.waitingForSync, 1);
+  assert.equal(plan.learningWrites.length, 2);
+  assert.equal(plan.difficultyWrites.length, 1);
+  assert.equal(plan.focusWrites.length, 1);
+
+  const upgradedLs = plan.learningWrites.find((w) => w.record.conceptId === '517d74dd-453b-4eb7-bea7-d361f03346e7');
+  assert.equal(upgradedLs.record.id, 'ls-tgt-default');
+  assert.equal(upgradedLs.record.version, 4);
+  assert.equal(upgradedLs.baseVersion, 4);
+  assert.equal(upgradedLs.record.stage, 'WEEKLY');
+  assert.ok(upgradedLs.record.clientUpdatedAt > 2500);
+
+  const deactCopy = plan.learningWrites.find((w) => w.record.conceptId === 'db582a7f-8d22-458b-9f7a-c2556920a3f0');
+  assert.ok(deactCopy);
+  assert.equal(deactCopy.record.stage, 'MONTHLY');
+
+  const upgradedDs = plan.difficultyWrites[0];
+  assert.equal(upgradedDs.record.id, 'ds-tgt-default');
+  assert.equal(upgradedDs.record.currentDifficulty, 'HARD');
+  assert.equal(upgradedDs.baseVersion, 3);
+  assert.ok(upgradedDs.record.clientUpdatedAt > 2600);
+
+  assert.equal(plan.focusWrites[0].record.conceptId, '517d74dd-453b-4eb7-bea7-d361f03346e7');
+  assert.equal(plan.focusWrites[0].record.priority, 2);
+
+  // Re-running with written records applied must be an exact no-op on targets already written
+  const nextPlan = planCorrectionCopies({
+    entries: CORRECTION_018_BUNDLE.entries,
+    globalConceptsById: globals,
+    learningRecords: [
+      ...learningRecords.filter((r) => r.id !== 'ls-tgt-default'),
+      ...plan.learningWrites.map((w) => w.record),
+    ],
+    difficultyRecords: [
+      ...difficultyRecords.filter((r) => r.id !== 'ds-tgt-default'),
+      ...plan.difficultyWrites.map((w) => w.record),
+    ],
+    focusRecords: [...focusRecords, ...plan.focusWrites.map((w) => w.record)],
+    nowMs: 3000,
+    newId,
+  });
+  assert.equal(nextPlan.appliedTargets, 0);
+  assert.equal(nextPlan.learningWrites.length, 0);
+  assert.equal(nextPlan.difficultyWrites.length, 0);
+  assert.equal(nextPlan.focusWrites.length, 0);
+
+  const docsBundle = JSON.parse(fs.readFileSync(new URL('../docs/corrections_018.json', import.meta.url), 'utf8'));
+  const androidBundle = JSON.parse(
+    fs.readFileSync(new URL('../android-reference/app/src/main/assets/corrections/018.json', import.meta.url), 'utf8')
+  );
+  assert.deepEqual(CORRECTION_018_BUNDLE, docsBundle);
+  assert.deepEqual(CORRECTION_018_BUNDLE, androidBundle);
+});
+
 

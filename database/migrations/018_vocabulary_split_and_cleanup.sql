@@ -233,7 +233,7 @@ CREATE TEMPORARY TABLE y018_ok_deact (concept_pub CHAR(36) PRIMARY KEY) ENGINE=I
 INSERT INTO y018_ok_deact (concept_pub)
 SELECT d.concept_pub
 FROM y018_deact d
-JOIN concepts c ON c.public_id = d.concept_pub AND c.owner_user_id IS NULL
+JOIN concepts c ON c.public_id = d.concept_pub AND c.owner_user_id IS NULL AND c.active = 1
 JOIN contents t ON t.concept_id = c.id AND t.language_code = 'es' AND t.content_type = 'term'
 WHERE t.content_text = d.expected_es;
 DELETE FROM y018_deact WHERE concept_pub NOT IN (SELECT concept_pub FROM y018_ok_deact);
@@ -262,7 +262,7 @@ JOIN concept_categories cc ON cc.concept_id = s.id
 WHERE EXISTS (SELECT 1 FROM y018_env);
 
 INSERT IGNORE INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index)
-SELECT UUID(), c.id, 'es', 'term', n.new_es, LEFT(LOWER(TRIM(n.new_es)), 512), NULL, 0
+SELECT UUID(), c.id, 'es', 'term', n.new_es, LEFT(LOWER(TRIM(REPLACE(REPLACE(REPLACE(n.new_es, 'ي', 'ی'), 'ى', 'ی'), 'ك', 'ک'))), 512), NULL, 0
 FROM y018_new n JOIN concepts c ON c.public_id = n.concept_pub
 WHERE EXISTS (SELECT 1 FROM y018_env)
   AND NOT EXISTS (SELECT 1 FROM contents t WHERE t.concept_id = c.id AND t.language_code = 'es' AND t.content_type = 'term');
@@ -272,7 +272,7 @@ UPDATE contents t
 JOIN concepts c ON c.id = t.concept_id
 JOIN y018_ops o ON o.concept_pub = c.public_id
 SET t.content_text = o.new_es,
-    t.canonical_key = LEFT(LOWER(TRIM(o.new_es)), 512),
+    t.canonical_key = LEFT(LOWER(TRIM(REPLACE(REPLACE(REPLACE(o.new_es, 'ي', 'ی'), 'ى', 'ی'), 'ك', 'ک'))), 512),
     t.note = IF(o.clear_note = 1, NULL, t.note)
 WHERE EXISTS (SELECT 1 FROM y018_env)
   AND t.language_code = 'es' AND t.content_type = 'term';
@@ -291,7 +291,7 @@ WHERE language_code = 'fa' AND content_type = 'translation'
   AND concept_id IN (SELECT concept_id FROM y018_fa_targets);
 
 INSERT INTO contents (public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index)
-SELECT UUID(), c.id, 'fa', 'translation', f.txt, LEFT(LOWER(TRIM(f.txt)), 512), NULL, f.idx
+SELECT UUID(), c.id, 'fa', 'translation', f.txt, LEFT(LOWER(TRIM(REPLACE(REPLACE(REPLACE(f.txt, 'ي', 'ی'), 'ى', 'ی'), 'ك', 'ک'))), 512), NULL, f.idx
 FROM y018_fa f
 JOIN concepts c ON c.public_id = f.concept_pub AND c.owner_user_id IS NULL
 WHERE EXISTS (SELECT 1 FROM y018_env)
@@ -301,8 +301,13 @@ WHERE EXISTS (SELECT 1 FROM y018_env)
 
 -- ۵. غیرفعال‌سازی مدخل ترکیبی که همهٔ واژه‌هایش از قبل مدخل جدا دارند (تاریخچه حذف نمی‌شود)
 UPDATE concepts c JOIN y018_deact d ON d.concept_pub = c.public_id
-SET c.active = 0, c.version = c.version + 1
-WHERE EXISTS (SELECT 1 FROM y018_env);
+SET c.active = 0,
+    c.status = 'archived',
+    c.deleted_at = COALESCE(c.deleted_at, UTC_TIMESTAMP()),
+    c.version = c.version + 1
+WHERE EXISTS (SELECT 1 FROM y018_env)
+  AND c.owner_user_id IS NULL
+  AND (c.active = 1 OR c.status <> 'archived');
 
 INSERT IGNORE INTO vocabulary_obsolete_ids (public_id, merged_into_public_id, revision_number, created_at)
 SELECT d.concept_pub, d.merged_into, e.rev_num, UTC_TIMESTAMP()
@@ -314,7 +319,8 @@ SELECT concept_pub FROM y018_ops UNION SELECT concept_pub FROM y018_new;
 
 UPDATE concepts c JOIN y018_ops o ON o.concept_pub = c.public_id
 SET c.version = c.version + 1
-WHERE EXISTS (SELECT 1 FROM y018_env);
+WHERE EXISTS (SELECT 1 FROM y018_env)
+  AND c.owner_user_id IS NULL;
 
 INSERT INTO vocabulary_revisions (revision_number, seed_version, concept_count, changelog_fa, changelog_en, published_at)
 SELECT e.rev_num, 'rev_split_018',
@@ -329,13 +335,15 @@ SELECT vr.id, c.id, c.public_id, 'delete', NULL, UTC_TIMESTAMP()
 FROM y018_deact d
 JOIN concepts c ON c.public_id = d.concept_pub
 JOIN vocabulary_revisions vr ON vr.seed_version = 'rev_split_018'
-WHERE c.active = 0;
+WHERE EXISTS (SELECT 1 FROM y018_env)
+  AND c.active = 0;
 
 INSERT IGNORE INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json, created_at)
 SELECT vr.id, c.id, c.public_id, 'upsert', NULL, UTC_TIMESTAMP()
 FROM y018_touched t
 JOIN concepts c ON c.public_id = t.concept_pub AND c.owner_user_id IS NULL AND c.active = 1 AND c.status = 'published'
-JOIN vocabulary_revisions vr ON vr.seed_version = 'rev_split_018';
+JOIN vocabulary_revisions vr ON vr.seed_version = 'rev_split_018'
+WHERE EXISTS (SELECT 1 FROM y018_env);
 
 DROP TEMPORARY TABLE y018_touched;
 DROP TEMPORARY TABLE y018_deact;

@@ -1,9 +1,55 @@
 import csv
+import json
+import re
 import sqlite3
 import unittest
 
 from pathlib import Path
 from scripts.confusables import CSV, candidates, reference, sql
+
+
+def split_sql_statements(text: str):
+    stmts, cur = [], []
+    in_s = in_d = in_lc = in_bc = False
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ''
+        if in_lc:
+            if ch == '\n':
+                in_lc = False
+            i += 1
+            continue
+        if in_bc:
+            if ch == '*' and nxt == '/':
+                in_bc = False
+                i += 2
+                continue
+            i += 1
+            continue
+        if not in_s and not in_d:
+            if ch == '-' and nxt == '-':
+                in_lc = True
+                i += 2
+                continue
+            if ch == '/' and nxt == '*':
+                in_bc = True
+                i += 2
+                continue
+        if ch == "'" and not in_d and (i == 0 or text[i - 1] != '\\'):
+            in_s = not in_s
+        elif ch == '"' and not in_s and (i == 0 or text[i - 1] != '\\'):
+            in_d = not in_d
+        elif ch == ';' and not in_s and not in_d:
+            t = ''.join(cur).strip()
+            if t:
+                stmts.append(t)
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    return stmts, (in_s or in_d or in_lc or in_bc)
 
 
 class ContrastTests(unittest.TestCase):
@@ -71,49 +117,60 @@ class ContrastTests(unittest.TestCase):
         self.assertNotIn('DELIMITER', text.upper())
         for forbidden in ('\u0633\u0627\u0645\u0627\u0646\u0647', '\u0628\u0627\u0633\u0646'):
             self.assertNotIn(forbidden, text)
-        # Verify balanced single/double quotes and statement count matching MigrationRunner::splitSqlStatements
-        stmts, cur = [], []
-        in_s = in_d = in_lc = in_bc = False
-        i, n = 0, len(text)
-        while i < n:
-            ch = text[i]
-            nxt = text[i + 1] if i + 1 < n else ''
-            if in_lc:
-                if ch == '\n':
-                    in_lc = False
-                i += 1
-                continue
-            if in_bc:
-                if ch == '*' and nxt == '/':
-                    in_bc = False
-                    i += 2
-                    continue
-                i += 1
-                continue
-            if not in_s and not in_d:
-                if ch == '-' and nxt == '-':
-                    in_lc = True
-                    i += 2
-                    continue
-                if ch == '/' and nxt == '*':
-                    in_bc = True
-                    i += 2
-                    continue
-            if ch == "'" and not in_d and (i == 0 or text[i - 1] != '\\'):
-                in_s = not in_s
-            elif ch == '"' and not in_s and (i == 0 or text[i - 1] != '\\'):
-                in_d = not in_d
-            elif ch == ';' and not in_s and not in_d:
-                t = ''.join(cur).strip()
-                if t:
-                    stmts.append(t)
-                cur = []
-                i += 1
-                continue
-            cur.append(ch)
-            i += 1
-        self.assertFalse(in_s or in_d or in_lc or in_bc)
+        stmts, unclosed = split_sql_statements(text)
+        self.assertFalse(unclosed)
         self.assertGreaterEqual(len(stmts), 50)
         self.assertEqual(stmts[0], 'START TRANSACTION')
         self.assertEqual(stmts[-1], 'COMMIT')
+
+    def test_migration_018_integrity_and_bundles(self):
+        root = Path(__file__).resolve().parents[1]
+        mig_text = (root / 'database/migrations/018_vocabulary_split_and_cleanup.sql').read_text(encoding='utf8')
+        self.assertNotIn('DELIMITER', mig_text.upper())
+        for forbidden in ('\u0633\u0627\u0645\u0627\u0646\u0647', '\u0628\u0627\u0633\u0646'):
+            self.assertNotIn(forbidden, mig_text)
+        self.assertIn("c.status = 'archived'", mig_text)
+        self.assertIn('c.deleted_at = COALESCE(c.deleted_at, UTC_TIMESTAMP())', mig_text)
+        stmts, unclosed = split_sql_statements(mig_text)
+        self.assertFalse(unclosed)
+        self.assertGreaterEqual(len(stmts), 20)
+        self.assertEqual(stmts[0], 'SET NAMES utf8mb4')
+        self.assertEqual(stmts[1], 'START TRANSACTION')
+        self.assertEqual(stmts[-1], 'COMMIT')
+
+        docs_bundle = json.loads((root / 'docs/corrections_018.json').read_text(encoding='utf8'))
+        android_bundle = json.loads(
+            (root / 'android-reference/app/src/main/assets/corrections/018.json').read_text(encoding='utf8')
+        )
+        self.assertEqual(docs_bundle, android_bundle)
+
+        web_js_text = (root / 'web/js/domain/correction018Data.js').read_text(encoding='utf8')
+        for entry in docs_bundle['entries']:
+            self.assertIn(entry['sourceId'], web_js_text)
+            for tgt in entry['targets']:
+                self.assertIn(tgt['id'], web_js_text)
+                self.assertIn(tgt['es'], web_js_text)
+
+        ops_ids = set(re.findall(r"\('([0-9a-f-]{36})',\s*'[^']+',\s*'[^']+',\s*[01],\s*[01]\)", mig_text))
+        new_ids = set(re.findall(r"\('([0-9a-f-]{36})',\s*'[0-9a-f-]{36}',\s*'[^']+'\)", mig_text))
+        deact_ids = set(re.findall(r"\('([0-9a-f-]{36})',\s*'[^']+',\s*'[0-9a-f-]{36}'\)", mig_text))
+        self.assertEqual(len(new_ids), 32)
+        preexisting_targets = {'517d74dd-453b-4eb7-bea7-d361f03346e7'}
+        for entry in docs_bundle['entries']:
+            sid = entry['sourceId']
+            if entry.get('deactivated'):
+                self.assertIn(sid, deact_ids)
+            else:
+                self.assertIn(sid, ops_ids)
+            for tgt in entry['targets']:
+                if tgt['id'] != sid and not entry.get('deactivated'):
+                    self.assertTrue(tgt['id'] in new_ids or tgt['id'] in preexisting_targets, tgt['id'])
+
+        for fa_txt in re.findall(r"\('[0-9a-f-]{36}',\s*\d+,\s*'([^']+)'\)", mig_text):
+            self.assertNotIn('\u200b', fa_txt)
+            self.assertNotIn('\u064a', fa_txt)
+            self.assertNotIn('\u0649', fa_txt)
+            self.assertNotIn('\u0643', fa_txt)
+            self.assertNotIn('  ', fa_txt)
+
 

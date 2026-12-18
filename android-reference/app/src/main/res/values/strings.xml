@@ -375,6 +375,9 @@
     <string name="audit_total_scanned">کل کلمات بررسی‌شده:</string>
     <string name="audit_history_pending">واژه‌های جداشده در انتظار دریافت تاریخچه:</string>
     <string name="audit_history_copied">واژه‌های جداشده که تاریخچه گرفتند:</string>
+    <string name="audit_history_waiting_sync">واژه‌های در انتظار به‌روزرسانی از سرور:</string>
+    <string name="audit_history_ready_note">تاریخچهٔ واژه‌های جداشده آمادهٔ انتقال است. برای اعمال، دکمهٔ پایین را بزنید.</string>
+    <string name="audit_history_sync_first_note">برخی واژه‌های جداشده هنوز از سرور دریافت نشده‌اند. پس از همگام‌سازی دوباره اسکن کنید.</string>
     <string name="audit_merged_count">کلمات تکراری ادغام‌شده:</string>
     <string name="audit_cleaned_count">کلمات پالایش‌شده (پرانتز و علائم):</string>
     <string name="audit_remaining_count">تعداد خالص نهایی در کتابخانه:</string>
