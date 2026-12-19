@@ -108,7 +108,7 @@ c73c9cad-6ec6-43e6-8606-24b01c0c088e,1,Pregunta,WORD,EASY,حمل و نقل
 4dc0cfe8-c789-4105-9754-e5cebf0dfbca,1,respuesta,WORD,MEDIUM,حمل و نقل
 58acb565-6183-40b5-9a02-764e626771d6,1,Niño / niña,WORD,EASY,حمل و نقل
 e7bda686-d8aa-4c01-b4a0-21908889c0e3,1,Salir,WORD,HARD,عمومی
-e2ca4f13-3001-466a-acaa-a276393ad322,1,El/La mañana,WORD,EASY,اعداد و تاریخ
+e2ca4f13-3001-466a-acaa-a276393ad322,1,El mañana / la mañana,WORD,EASY,اعداد و تاریخ
 8dbcea22-59ba-44b6-958e-000c44e3965f,1,La hora,WORD,EASY,مکالمه روزمره
 c3668ef0-ed05-4f36-98bd-97faebc20272,1,Ser,WORD,EASY,افعال پایه
 52f37175-203c-4507-a938-5d16122db4bd,1,Estar,WORD,MEDIUM,افعال پایه
@@ -232,7 +232,7 @@ d28fd848-824f-5dc0-91c4-d2d6a5bd86b9,1,once,WORD,MEDIUM,اعداد و تاریخ
 c4086ed2-3da9-5c6b-9b00-83290f06bfd9,1,el apellido,WORD,MEDIUM,خانواده
 62979c19-1392-5afd-a4de-a4704d96a67c,1,catorce,WORD,HARD,اعداد و تاریخ
 2c6fe760-21e5-5c90-8d1c-ea980c1673d3,1,el cero,WORD,HARD,اعداد و تاریخ
-a532368f-13d3-5abc-a1cc-49b861fd5423,1,comido/a,WORD,HARD,غذا
+a532368f-13d3-5abc-a1cc-49b861fd5423,1,comido / comida,WORD,HARD,غذا
 86cccccf-037d-5f0e-a560-7d044d5965c8,1,trece,WORD,HARD,اعداد و تاریخ
 8195c666-2273-44e0-960a-c9d904f2ca84,1,Como,WORD,HARD,مکالمه روزمره
 027048ba-ecd2-4bdc-b827-5f7dc018e9e7,1,Gracias,WORD,EASY,مکالمه روزمره
@@ -254,9 +254,9 @@ fde9fde7-1aac-4056-806d-c70539e0a12a,1,Vaso,WORD,EASY,
 cb7a449b-6b6d-5381-9771-00403bebc208,1,la comida,WORD,HARD,حمل و نقل
 0f6e0859-1b96-5e7e-89e8-f5eb1ca2a8a7,1,el auto,WORD,HARD,حمل و نقل
 43c48d77-42d3-59fa-8752-f35709d524e5,1,el móvil,WORD,EASY,مکالمه روزمره
-c63d93ff-f418-46a7-ad35-06b125fbbb4d,2,El/La dentista,WORD,EASY,مکالمه روزمره
-156ba44b-0c73-4bcd-9325-bd18f668a990,2,El/La gimnasta,WORD,EASY,مکالمه روزمره
-e76592c1-13ee-40a7-98f1-5582da9016dd,2,El/La cantante,WORD,EASY,مکالمه روزمره
+c63d93ff-f418-46a7-ad35-06b125fbbb4d,2,El dentista / la dentista,WORD,EASY,مکالمه روزمره
+156ba44b-0c73-4bcd-9325-bd18f668a990,2,El gimnasta / la gimnasta,WORD,EASY,مکالمه روزمره
+e76592c1-13ee-40a7-98f1-5582da9016dd,2,El cantante / la cantante,WORD,EASY,مکالمه روزمره
 394599a0-4c9f-4f05-96e7-1c99e498be46,2,Buenos días. ¿Su nombre?,SENTENCE,MEDIUM,بدن و پزشکی
 53d8b157-f2e5-4c39-8bb3-48a107b1a01e,2,Tenedor,WORD,HARD,وسایل خانه
 bd0f11d0-7045-422c-b45d-6dec4846c80b,2,Alegría,WORD,EASY,خانواده
@@ -626,7 +626,7 @@ d23048c0-3735-52f8-9eb6-13f564cf3747,2,el jugo,WORD,HARD,غذا
 71efd65b-6b44-58e4-9169-a34e00c169f3,2,el lápiz,WORD,HARD,کار و شغل
 53b50e68-9e35-5c8c-9d3a-04e844aaca20,2,sesenta,WORD,HARD,اعداد و تاریخ
 11eeae58-3a63-538c-921a-6ebb4fd3afbe,2,el tomate,WORD,HARD,غذا
-d8a249e3-495c-580a-b008-c3e4f0a9fcf1,2,Corto/a,WORD,HARD,عمومی
+d8a249e3-495c-580a-b008-c3e4f0a9fcf1,2,Corto / corta,WORD,HARD,عمومی
 00fdb11f-eb77-51ff-852b-44722c55642f,2,la cebolla,WORD,HARD,غذا
 c66e5cf8-ecc8-5e9b-9599-1b49babe1f96,2,el ajo,WORD,HARD,غذا
 6f420ece-d573-5b06-81ae-c82e03650eff,2,el limón,WORD,HARD,غذا
@@ -673,7 +673,7 @@ ea9cb817-e72a-4243-acf4-1e151c1fbdd2,2,A tiempo,PHRASE,EASY,
 6be2bcab-4c13-4c65-92f7-e7ee152ba281,2,Cuchillo,WORD,EASY,
 b3b7dc52-d193-525f-9cd0-130e6d400334,2,andar,WORD,EASY,افعال پایه
 9c565a2a-dc91-57b4-80cb-b194b5e0fbe2,2,vacío / vacía,WORD,HARD,عمومی
-baa49a7e-3b93-54dd-81c2-ca17a4e3b1eb,3,el / la piloto,WORD,EASY,حمل و نقل
+baa49a7e-3b93-54dd-81c2-ca17a4e3b1eb,3,el piloto / la piloto,WORD,EASY,حمل و نقل
 c01da3c2-64d0-49b1-bf16-9d8da5178f99,3,Cabeza,WORD,EASY,بدن و پزشکی
 921e3fba-ad9d-4c29-8d5d-f1348e1677db,3,Dedo,WORD,EASY,بدن و پزشکی
 2942df5a-7a96-4227-b5cb-1063250e7883,3,La lengua,WORD,EASY,بدن و پزشکی
@@ -711,7 +711,7 @@ f4cea01c-0088-4031-8174-704610eea4ba,3,Me duelen los oídos,PHRASE,MEDIUM,بدن
 a0e8b732-7695-477e-aa21-a682b7f6f934,3,Estoy resfriado / resfriada,PHRASE,HARD,بدن و پزشکی
 0e6a2ba6-3d71-43e6-8eab-8e9324b17fba,3,No puedo dormir.,SENTENCE,HARD,بدن و پزشکی
 bed36233-a6a6-4a9b-baf6-e9d92235fe9a,3,No me encuentro bien,PHRASE,MEDIUM,بدن و پزشکی
-d1ce8d27-6de1-4d52-99d2-10f453fc1662,3,El/La paciente,WORD,HARD,بدن و پزشکی
+d1ce8d27-6de1-4d52-99d2-10f453fc1662,3,El paciente / la paciente,WORD,HARD,بدن و پزشکی
 d59ae036-122e-4ae8-989d-4a250edd2d0f,3,La barriga,WORD,HARD,بدن و پزشکی
 aeec78a8-db01-4171-b5d6-a386caee9501,3,Camión,WORD,MEDIUM,حمل و نقل
 33b95eb5-a632-4caf-9b0f-1a186e18f4e5,3,Jarra,WORD,EASY,وسایل خانه
@@ -1000,10 +1000,10 @@ ddee4e20-7c89-4b4b-948b-8a290628e75e,3,A ver si...,SENTENCE,EASY,
 fe11f799-4095-460b-9ce8-ffb7f524258a,3,Se ve que...,SENTENCE,EASY,
 43990637-8b6d-461a-b3c8-36ef66054f48,3,Menos mal que...,SENTENCE,EASY,
 640d1078-9aa0-41c8-80a9-e63eff7c57fa,3,Bolsa,WORD,EASY,
-3fe58a36-81e2-518f-946c-23694ff4ef0c,4,el / la militar,WORD,EASY,کار و شغل
-67f7da30-2cff-5b6f-bcfa-0e646de2bf7b,4,el / la cobarde,WORD,MEDIUM,مکالمه روزمره
-f70e7ea2-02bb-524d-a4fc-0b311d228818,4,el / la árabe,WORD,MEDIUM,مکالمه روزمره
-ba89ca4c-d9d0-5250-8d18-ac46409afbb4,4,el / la canalla,WORD,MEDIUM,مکالمه روزمره
+3fe58a36-81e2-518f-946c-23694ff4ef0c,4,el militar / la militar,WORD,EASY,کار و شغل
+67f7da30-2cff-5b6f-bcfa-0e646de2bf7b,4,el cobarde / la cobarde,WORD,MEDIUM,مکالمه روزمره
+f70e7ea2-02bb-524d-a4fc-0b311d228818,4,el árabe / la árabe,WORD,MEDIUM,مکالمه روزمره
+ba89ca4c-d9d0-5250-8d18-ac46409afbb4,4,el canalla / la canalla,WORD,MEDIUM,مکالمه روزمره
 d45607cb-0fd6-4e73-8de6-a21339a3f360,4,Pasa,WORD,HARD,غذا
 8b173dea-1af8-4537-87a1-54c0d9a0843d,4,Corea,WORD,EASY,سفر و ورزش
 60b80b7d-ee5d-4bd3-bdbf-8b2b5eb05b76,4,Egipto,WORD,EASY,سفر و ورزش
@@ -1389,7 +1389,7 @@ fe1ce814-5c73-48d3-890e-f53f97f5c343,4,el cajero,WORD,MEDIUM,مکالمه روز
 24249756-e701-48c1-92d4-75b5f5661192,4,El servicio,WORD,MEDIUM,مکالمه روزمره
 c2e9b20a-3da3-4e87-85b8-829385bcea75,4,La marca,WORD,MEDIUM,مکالمه روزمره
 4f2b092d-53d0-4c11-b732-b85666d40868,4,la oferta,WORD,MEDIUM,مکالمه روزمره
-c6667d96-1aa2-400e-bc52-39762501a7d1,4,El/La cliente,WORD,MEDIUM,مکالمه روزمره
+c6667d96-1aa2-400e-bc52-39762501a7d1,4,El cliente / la cliente,WORD,MEDIUM,مکالمه روزمره
 cf91a064-a1f0-4e3e-bc02-ba6bce61809f,4,El comprador / la compradora,WORD,MEDIUM,مکالمه روزمره
 94e5ce79-f0ad-4de0-a37d-efa723150588,4,te toca,PHRASE,MEDIUM,مکالمه روزمره
 513705e1-862b-4354-afba-d11d7d2c7f8d,4,me toca,PHRASE,MEDIUM,مکالمه روزمره
@@ -2079,7 +2079,7 @@ cb4cbea5-1c9f-4049-b905-9b67c073f19f,5,pues no le puedo dar cambio,SENTENCE,HARD
 23c72351-2dcd-4d6e-9034-9f007a04e39f,5,¿por qué quieres dejar el trabajo ahora?,SENTENCE,HARD,مکالمه روزمره
 e4ffdd67-9e98-496c-9285-75fe0aac08c5,5,tienes mucho potencial,PHRASE,MEDIUM,مکالمه روزمره
 d9045ee1-b34f-4fb9-8685-fbb0dd55fc9c,5,¿qué podemos hacer para respetar los tiempos?,SENTENCE,HARD,مکالمه روزمره
-5800d0c9-6fed-4f39-b550-28bc4151c422,5,El/La estudiante,WORD,EASY,مکالمه روزمره
+5800d0c9-6fed-4f39-b550-28bc4151c422,5,El estudiante / la estudiante,WORD,EASY,مکالمه روزمره
 789bb5a2-f86a-404a-a4a0-0608e962adcb,5,El abogado / la abogada,WORD,HARD,مکالمه روزمره
 d43b1506-2819-4ce8-88fe-6a99dab068d8,5,el agente de policía,PHRASE,MEDIUM,مکالمه روزمره
 ac50e13b-8638-4a0e-958d-887f1f18182f,5,¿Me puedes ayudar?,SENTENCE,MEDIUM,مکالمه روزمره
@@ -2539,7 +2539,7 @@ a5dce17e-5b2f-5558-ada3-06a988513400,5,activar,WORD,MEDIUM,افعال پایه
 f6b17b85-41f1-565d-b046-d262f4274ce0,5,desarrollar,WORD,MEDIUM,افعال پایه
 cbefa958-f910-5b12-acf2-ab78cd785e65,5,Reducir,WORD,MEDIUM,افعال پایه
 07ddd775-3f8b-5575-b03f-f2c9a512c36a,5,Aconsejar,WORD,MEDIUM,افعال پایه
-46451b78-84e0-5339-98fd-223e7ecd3993,5,el / la periodista,WORD,MEDIUM,کار و شغل
+46451b78-84e0-5339-98fd-223e7ecd3993,5,el periodista / la periodista,WORD,MEDIUM,کار و شغل
 c005c7d0-eca0-5806-896e-8c15715c81e6,5,Ceder,WORD,MEDIUM,افعال پایه
 01f6455e-8c36-5e8e-8181-ef0fc2a4149d,5,el pulso,WORD,MEDIUM,بدن و پزشکی
 b2d60dcb-9f02-53d8-ac7c-0280fa9550bb,5,charlar,WORD,MEDIUM,افعال پایه
@@ -2717,14 +2717,14 @@ ca8a0eea-efba-4eb1-b8c9-65a5c1197ff4,5,De inflado,PHRASE,MEDIUM,حمل و نقل
 f0bf03e2-5a2c-47d3-8827-4663c5c11eb1,5,De seguridad,PHRASE,MEDIUM,حمل و نقل
 e3d2f3da-5f64-411a-a186-548a47110f9f,5,A diario,PHRASE,EASY,
 db3deeac-0e05-43da-92a9-b406e9585633,5,Cada vez,PHRASE,EASY,
-a44427fc-35da-59ee-a781-0449aaba647a,6,El/La amante,WORD,MEDIUM,خانواده
-8e30b5d4-cda5-5c0d-9169-5c3a23d7df3d,6,el / la virgen,WORD,MEDIUM,عمومی
-d4574ff3-6b75-501d-ac8c-2a34a5050e8e,6,el / la criminal,WORD,MEDIUM,عمومی
-dd955e26-1f31-54c4-bae1-9a1abcb222d9,6,el / la adolescente,WORD,MEDIUM,خانواده
-06b62948-0367-535e-ab80-1cd69abd7ba6,6,El / la pirata,WORD,MEDIUM,عمومی
-a97566dc-c339-5b0f-9a35-aea1019c81ec,6,el / la rebelde,WORD,MEDIUM,عمومی
-0db94e58-b9be-5349-9b9d-3e43a0e9722f,6,el / la habitante,WORD,MEDIUM,وسایل خانه
-95d679e0-8930-5d3a-9f69-0b08f4fa8de1,6,el / la delincuente,WORD,MEDIUM,عمومی
+a44427fc-35da-59ee-a781-0449aaba647a,6,El amante / la amante,WORD,MEDIUM,خانواده
+8e30b5d4-cda5-5c0d-9169-5c3a23d7df3d,6,el virgen / la virgen,WORD,MEDIUM,عمومی
+d4574ff3-6b75-501d-ac8c-2a34a5050e8e,6,el criminal / la criminal,WORD,MEDIUM,عمومی
+dd955e26-1f31-54c4-bae1-9a1abcb222d9,6,el adolescente / la adolescente,WORD,MEDIUM,خانواده
+06b62948-0367-535e-ab80-1cd69abd7ba6,6,El pirata / la pirata,WORD,MEDIUM,عمومی
+a97566dc-c339-5b0f-9a35-aea1019c81ec,6,el rebelde / la rebelde,WORD,MEDIUM,عمومی
+0db94e58-b9be-5349-9b9d-3e43a0e9722f,6,el habitante / la habitante,WORD,MEDIUM,وسایل خانه
+95d679e0-8930-5d3a-9f69-0b08f4fa8de1,6,el delincuente / la delincuente,WORD,MEDIUM,عمومی
 123395ec-acb1-4736-af2e-056fe76fe5b2,6,Tengo una erupción.,SENTENCE,HARD,بدن و پزشکی
 64327bec-184c-4699-bc9d-1e1a4955d8fb,6,Tengo diarrea,PHRASE,HARD,بدن و پزشکی
 fa3bcb4e-73e4-439a-9f4f-6a25cfd28dc7,6,Tengo insomnio.,SENTENCE,HARD,بدن و پزشکی
@@ -3930,19 +3930,19 @@ b64a79e4-f66c-4167-8c81-b9917a251d9a,6,Abróchate,WORD,MEDIUM,
 63077c84-43b2-498e-bede-c27d33d2924b,6,Irregularidades del pavimento,PHRASE,EASY,حمل و نقل
 463c6dc6-7c0b-4553-b2c7-6308d389a52c,6,Ángulo de iluminación,PHRASE,EASY,حمل و نقل
 a13e2054-a665-50db-8ec9-2439502e9f0b,6,dejado,PHRASE,MEDIUM,
-a87fe190-66bb-522f-8d41-ca29457fd831,7,El/La orden,WORD,MEDIUM,کار و شغل
-1983391c-a607-5dc2-8230-0941d9bf1e18,7,el / la modelo,WORD,MEDIUM,کار و شغل
-d1deb250-d5e5-5f01-92a0-990a5a549351,7,el / la sargento,WORD,MEDIUM,کار و شغل
-76a12920-f6e4-5067-990f-c368949f8d3f,7,el / la poeta,WORD,MEDIUM,کار و شغل
-d1448e63-8616-5186-a024-8ee266a3e109,7,el / la responsable,WORD,MEDIUM,کار و شغل
-3f1f372b-04d9-55cc-973f-b6a6e0435dc6,7,El / la profesional,WORD,MEDIUM,کار و شغل
-ca0cc8d8-18e5-530d-9836-d8421753d55b,7,El / la colega,WORD,MEDIUM,کار و شغل
-7fb40993-5d93-523a-8bdb-40b70dde7b4e,7,el / la asistente,WORD,MEDIUM,کار و شغل
-52c21927-a7a2-5848-85a4-8e9306073964,7,el / la guarda,WORD,MEDIUM,کار و شغل
-8d24eb77-9bb6-5c74-a5ca-ef23a614e920,7,el / la rival,WORD,MEDIUM,سفر و ورزش
-1e68d5f1-1417-520a-bc5b-fbbafdeb1d1e,7,el / la representante,WORD,MEDIUM,کار و شغل
-40c61a02-f364-5c23-b926-025508b439dc,7,el / la ayudante,WORD,MEDIUM,کار و شغل
-b9c6a479-f0eb-5e4c-8797-567b86bd2381,7,el / la comercial,WORD,MEDIUM,کار و شغل
+a87fe190-66bb-522f-8d41-ca29457fd831,7,El orden / la orden,WORD,MEDIUM,کار و شغل
+1983391c-a607-5dc2-8230-0941d9bf1e18,7,el modelo / la modelo,WORD,MEDIUM,کار و شغل
+d1deb250-d5e5-5f01-92a0-990a5a549351,7,el sargento / la sargento,WORD,MEDIUM,کار و شغل
+76a12920-f6e4-5067-990f-c368949f8d3f,7,el poeta / la poeta,WORD,MEDIUM,کار و شغل
+d1448e63-8616-5186-a024-8ee266a3e109,7,el responsable / la responsable,WORD,MEDIUM,کار و شغل
+3f1f372b-04d9-55cc-973f-b6a6e0435dc6,7,El profesional / la profesional,WORD,MEDIUM,کار و شغل
+ca0cc8d8-18e5-530d-9836-d8421753d55b,7,El colega / la colega,WORD,MEDIUM,کار و شغل
+7fb40993-5d93-523a-8bdb-40b70dde7b4e,7,el asistente / la asistente,WORD,MEDIUM,کار و شغل
+52c21927-a7a2-5848-85a4-8e9306073964,7,el guarda / la guarda,WORD,MEDIUM,کار و شغل
+8d24eb77-9bb6-5c74-a5ca-ef23a614e920,7,el rival / la rival,WORD,MEDIUM,سفر و ورزش
+1e68d5f1-1417-520a-bc5b-fbbafdeb1d1e,7,el representante / la representante,WORD,MEDIUM,کار و شغل
+40c61a02-f364-5c23-b926-025508b439dc,7,el ayudante / la ayudante,WORD,MEDIUM,کار و شغل
+b9c6a479-f0eb-5e4c-8797-567b86bd2381,7,el comercial / la comercial,WORD,MEDIUM,کار و شغل
 a02c1d12-d88f-4773-a9b0-10faa2a6035c,7,actualizar el currículum,PHRASE,HARD,افعال پایه
 2f45944d-3728-45ef-af78-f3cb3442a139,7,el sistema de salud,PHRASE,MEDIUM,بدن و پزشکی
 3d8a4f5d-f5cb-4692-b934-0622c68d8dbd,7,mover la lengua,PHRASE,MEDIUM,بدن و پزشکی
@@ -4008,7 +4008,7 @@ b41aaf74-7871-4635-8422-cd9904d6ed18,7,¿Está retrasado el vuelo?,SENTENCE,HARD
 8cb76e04-ede4-4086-a253-10c5f8bda88b,7,la aduana,WORD,HARD,سفر و ورزش
 db12e821-fe75-4a76-a975-cb6dfedecf0d,7,El visado,WORD,MEDIUM,سفر و ورزش
 b672dd24-472b-4762-8a97-415780062aa1,7,El pasaporte,WORD,EASY,سفر و ورزش
-9bcffe9b-fa82-4649-9bec-ffa2d77e19f4,7,El/La turista,WORD,EASY,سفر و ورزش
+9bcffe9b-fa82-4649-9bec-ffa2d77e19f4,7,El turista / la turista,WORD,EASY,سفر و ورزش
 28f34db8-cdb6-434e-bc3d-14d30c6d7c6d,7,El equipaje,WORD,HARD,سفر و ورزش
 ef2e4369-0021-4581-a065-ce21b5fd7099,7,La reserva,WORD,MEDIUM,سفر و ورزش
 5c688e36-9963-48cd-b0e1-e0fbdb90b247,7,¡Buen trabajo!,SENTENCE,MEDIUM,کار و شغل
@@ -4179,7 +4179,7 @@ f55046d4-f59f-51a9-95d2-673f2a3f871c,7,la crisis,WORD,MEDIUM,کار و شغل
 38fe7dc8-f766-5d6f-8657-d460a313157b,7,el perfil,WORD,MEDIUM,کار و شغل
 564cf83f-7f1b-556e-91a4-7890586d01cf,7,la nota,WORD,MEDIUM,کار و شغل
 528c30e8-065d-56d4-9dee-2d97483afb2c,7,el laboratorio,WORD,MEDIUM,کار و شغل
-8e7b3e5c-a22a-52dd-a2b7-db13ec63dd81,7,el / la guía,WORD,MEDIUM,سفر و ورزش
+8e7b3e5c-a22a-52dd-a2b7-db13ec63dd81,7,el guía / la guía,WORD,MEDIUM,سفر و ورزش
 9941f972-f9f8-58a1-9535-308a121726e7,7,la central,WORD,MEDIUM,کار و شغل
 4ed18765-234b-54d4-85a6-540bdcbbb5ab,7,remoto / remota,WORD,MEDIUM,سفر و ورزش
 1e622e30-e1e8-5651-874d-c1cf5d9000de,7,la posesión,WORD,MEDIUM,کار و شغل
@@ -4277,7 +4277,7 @@ ad596bdb-c3f3-5653-afe8-b36708fe91e4,7,el paisaje,WORD,MEDIUM,سفر و ورزش
 9dfb8290-c401-5406-99d5-f6b573024e92,7,el circo,WORD,MEDIUM,سفر و ورزش
 cc9344bc-8bc6-5078-8f4f-a879774929ac,7,la posada,WORD,MEDIUM,سفر و ورزش
 b58cd2f3-134f-5185-9fbf-260f99118b61,7,legítimo / legítima,WORD,MEDIUM,کار و شغل
-f88bdfe8-d846-56fc-a794-baff295d7391,7,Internet (el / la internet),WORD,MEDIUM,کار و شغل
+f88bdfe8-d846-56fc-a794-baff295d7391,7,Internet (el internet / la internet),WORD,MEDIUM,کار و شغل
 f7b682c8-de60-5c16-bbe2-d53a08fb1c0f,7,notable,WORD,MEDIUM,کار و شغل
 67013f7f-6e89-50be-9157-f4308aa7e5a5,7,el ministerio,WORD,MEDIUM,کار و شغل
 dce90907-ca51-51a8-a52a-abdb8283ea87,7,la labor,WORD,MEDIUM,کار و شغل
@@ -4651,9 +4651,9 @@ a3f5e0fc-1365-5552-bc7f-e04462e1236c,8,emocionado / emocionada,WORD,MEDIUM,مک�
 2a2414bc-efc0-5a13-8bde-f38a7f76085a,8,moro / mora,WORD,MEDIUM,عمومی
 46cacae6-b47c-58cb-851d-a93b84df3ea7,8,pleno / plena,WORD,MEDIUM,عمومی
 97e86e2c-d0c6-5071-a662-8dd0621ca25b,8,impaciente,WORD,HARD,عمومی
-2bf3e083-e969-563e-8b05-55c66b31576e,8,perezoso/a,WORD,HARD,عمومی
-4baf5f63-efda-52dd-a987-f5e13577f4aa,8,sorprendido/a,WORD,HARD,عمومی
-30f63332-7de6-50df-9e05-c4923a57bb51,8,Limpio/a,WORD,HARD,وسایل خانه
+2bf3e083-e969-563e-8b05-55c66b31576e,8,perezoso / perezosa,WORD,HARD,عمومی
+4baf5f63-efda-52dd-a987-f5e13577f4aa,8,sorprendido / sorprendida,WORD,HARD,عمومی
+30f63332-7de6-50df-9e05-c4923a57bb51,8,Limpio / limpia,WORD,HARD,وسایل خانه
 556cf1a2-85a3-5c25-bde4-348e7b733cbf,8,el contrabando,WORD,HARD,عمومی
 c567f11f-e3eb-5858-b99b-a69e78a40727,8,puntual,WORD,HARD,کار و شغل
 34633814-7e6a-477c-88fd-62999a7ecb2f,8,Llevo / lleva,WORD,MEDIUM,
@@ -4790,17 +4790,17 @@ cac43fe5-b04c-4113-bfe9-6fc23a9d99bb,9,he metido la pata,PHRASE,VERY_HARD,مکا
 dd686d5a-202c-4aa0-8502-a4baf6f3aa43,9,has,WORD,HARD,
 895dd8fc-4a37-46bf-9d04-3879ed9c4dd3,9,habéis,WORD,VERY_HARD,
 ff18786a-ccf3-4ccd-863a-4af0bb80ea5e,9,se me ha pegado,PHRASE,HARD,
-3f51fdfe-f990-4b1d-afee-9a592fba535a,10,El/La remitente,WORD,HARD,مکالمه روزمره
-6e9dc0a0-13aa-4f14-a7c3-11924d124b10,10,El/La conserje,WORD,HARD,مکالمه روزمره
-910ce096-2690-4ed1-8778-d1445ba23974,10,El/La astronauta,WORD,HARD,مکالمه روزمره
-6f188bea-b3ec-4760-92d7-a2a6cca9aba0,10,El/La principiante,WORD,HARD,مکالمه روزمره
-15eafb43-c55e-4bff-9c58-1c1a920649b5,10,El/La especialista,WORD,HARD,مکالمه روزمره
-670a8a12-ec41-4f23-b6e7-5cb25b4c4734,10,El/La gilipollas,WORD,HARD,مکالمه روزمره
-bb716ad2-973e-45cd-ac20-fbaad1fd654f,10,El/La acompañante,WORD,HARD,مکالمه روزمره
-1a88bf3b-0d80-594f-8405-92fe37809020,10,el / la familiar,WORD,HARD,خانواده
-5d4d01a0-bc97-5c8c-ad3e-9dc0c162f820,10,el / la pariente,WORD,HARD,خانواده
-7066926f-ebfd-58c8-baeb-349eb2353744,10,el/la residente,WORD,HARD,وسایل خانه
-40c4cbf8-b944-5e54-8e85-1642a1e99719,10,el/la pretendiente,WORD,HARD,خانواده
+3f51fdfe-f990-4b1d-afee-9a592fba535a,10,El remitente / la remitente,WORD,HARD,مکالمه روزمره
+6e9dc0a0-13aa-4f14-a7c3-11924d124b10,10,El conserje / la conserje,WORD,HARD,مکالمه روزمره
+910ce096-2690-4ed1-8778-d1445ba23974,10,El astronauta / la astronauta,WORD,HARD,مکالمه روزمره
+6f188bea-b3ec-4760-92d7-a2a6cca9aba0,10,El principiante / la principiante,WORD,HARD,مکالمه روزمره
+15eafb43-c55e-4bff-9c58-1c1a920649b5,10,El especialista / la especialista,WORD,HARD,مکالمه روزمره
+670a8a12-ec41-4f23-b6e7-5cb25b4c4734,10,El gilipollas / la gilipollas,WORD,HARD,مکالمه روزمره
+bb716ad2-973e-45cd-ac20-fbaad1fd654f,10,El acompañante / la acompañante,WORD,HARD,مکالمه روزمره
+1a88bf3b-0d80-594f-8405-92fe37809020,10,el familiar / la familiar,WORD,HARD,خانواده
+5d4d01a0-bc97-5c8c-ad3e-9dc0c162f820,10,el pariente / la pariente,WORD,HARD,خانواده
+7066926f-ebfd-58c8-baeb-349eb2353744,10,el residente / la residente,WORD,HARD,وسایل خانه
+40c4cbf8-b944-5e54-8e85-1642a1e99719,10,el pretendiente / la pretendiente,WORD,HARD,خانواده
 5bcbeed0-7737-40f9-a1ca-24d3797a7f1e,10,añadir vino,PHRASE,MEDIUM,افعال پایه
 5b4f0053-f11c-4b51-975c-33a0ec095e4e,10,Abrelatas,WORD,HARD,وسایل خانه
 a56252bd-2576-4968-849a-f3100bd6c72d,10,Bandeja plegable,PHRASE,HARD,وسایل خانه
@@ -5688,7 +5688,7 @@ efe752a3-1442-5175-aa57-0dd18f6ff57a,10,el amado / la amada,WORD,HARD,خانوا
 ce38afb6-43e9-5be4-aaa2-85dc2f6299b6,10,la invitación,WORD,HARD,مکالمه روزمره
 2136a7e4-1a6a-5960-a560-3ee42f35c85f,10,los modales,WORD,HARD,مکالمه روزمره
 15f1b00d-34c1-5628-bad2-2d15afc79e9c,10,el hacha,WORD,HARD,وسایل خانه
-33d97a40-8925-5570-8b7b-a92492f9860d,10,tinto/a,WORD,HARD,غذا
+33d97a40-8925-5570-8b7b-a92492f9860d,10,tinto / tinta,WORD,HARD,غذا
 d8504e96-0e73-5073-9390-c015bd24c26f,10,la seña,WORD,HARD,مکالمه روزمره
 5bd4c506-cf6a-58ac-8cc6-59f6d0e76cb9,10,el entierro,WORD,HARD,خانواده
 aa2a5292-cffa-5d4c-af44-f91954bfefae,10,el aposento,WORD,HARD,وسایل خانه
@@ -5704,10 +5704,10 @@ e2cb68c2-c63e-59b5-9039-a6f928796fe2,10,El tubo,WORD,HARD,وسایل خانه
 32a3e9ef-006e-5f24-a836-c6e4fcc25749,10,conque,WORD,HARD,مکالمه روزمره
 3560aa5c-df02-5819-9f06-274fdd804bd3,10,la cuna,WORD,HARD,وسایل خانه
 35bdbd55-8790-5bbc-a3bb-07dc6f483bdf,10,el caramelo,WORD,HARD,غذا
-27269914-b477-5f03-9635-3a39806a50f8,10,usado/a,WORD,HARD,وسایل خانه
-2e783b97-f327-5720-af22-8c2022ae2a9c,10,gastado/a,WORD,HARD,وسایل خانه
+27269914-b477-5f03-9635-3a39806a50f8,10,usado / usada,WORD,HARD,وسایل خانه
+2e783b97-f327-5720-af22-8c2022ae2a9c,10,gastado / gastada,WORD,HARD,وسایل خانه
 7f76a79f-ee6f-517c-8c3a-cb099677e6c1,10,la semilla,WORD,HARD,غذا
-c76dc97c-a5c9-59ec-8fee-fb292a3a7cd4,10,bebido/a,WORD,HARD,غذا
+c76dc97c-a5c9-59ec-8fee-fb292a3a7cd4,10,bebido / bebida,WORD,HARD,غذا
 726a5768-5729-531d-a263-707db5c7640f,10,la mierda,WORD,HARD,مکالمه روزمره
 9f01bba8-f363-5dba-bea4-d9ce3fce56b5,10,la gratitud,WORD,HARD,مکالمه روزمره
 b158475f-e8c3-51ec-9800-1368e75badfd,10,¡caramba!,WORD,HARD,مکالمه روزمره
@@ -5718,25 +5718,25 @@ bb03bc05-6cda-5395-971f-ae20d598bdb1,10,el adulto / la adulta,WORD,HARD,خانو
 3f9f4f11-4f13-5c5a-b457-180a737518b6,10,la vara,WORD,HARD,وسایل خانه
 cd0537a9-8adf-5268-b94d-27c8583a09b5,10,el velo,WORD,HARD,وسایل خانه
 d34e8e32-3541-5856-a29d-5af1f3b36173,10,la alerta amarilla,WORD,HARD,غذا
-a3245f4c-4b6d-56dd-b1b8-2bca82ad7e62,10,sabroso/a,WORD,HARD,غذا
+a3245f4c-4b6d-56dd-b1b8-2bca82ad7e62,10,sabroso / sabrosa,WORD,HARD,غذا
 df42b073-3a95-5919-9171-6331eee14c13,10,la porción,WORD,HARD,غذا
 e8de3eb0-246f-5b27-bab0-a3ef26668f56,10,picante,WORD,HARD,غذا
-801f6417-0317-54da-ae0c-11a4641fdacb,10,construido/a,WORD,HARD,وسایل خانه
-eb76f4c4-e2ff-57c4-a7b9-b690465f9e8c,10,entusiasmado/a,WORD,HARD,مکالمه روزمره
+801f6417-0317-54da-ae0c-11a4641fdacb,10,construido / construida,WORD,HARD,وسایل خانه
+eb76f4c4-e2ff-57c4-a7b9-b690465f9e8c,10,entusiasmado / entusiasmada,WORD,HARD,مکالمه روزمره
 32809ffd-b34e-5f4b-a5ea-51bf7427e88f,10,el plástico,WORD,HARD,وسایل خانه
 e1413211-c156-5203-b7b5-2a4a37e3e249,10,Afortunadamente,WORD,HARD,مکالمه روزمره
 b5de0e72-2203-56ac-a085-708b158ed690,10,la espina,WORD,HARD,غذا
 be92b69a-adb8-54a0-9b18-01b75dd424af,10,el apodo,WORD,HARD,خانواده
 d03b3805-7b43-57b1-af2a-562ad729ed37,10,juvenil,WORD,HARD,خانواده
 237dfdaa-f3f4-52b4-9acd-7bf35eb62a99,10,el aroma,WORD,HARD,غذا
-16c78fb7-211e-51d4-897d-ca24765aaf18,10,nacido/a,WORD,HARD,خانواده
+16c78fb7-211e-51d4-897d-ca24765aaf18,10,nacido / nacida,WORD,HARD,خانواده
 de579d8c-0a83-51ec-89a8-80a46fe084da,10,¡ji!,WORD,HARD,مکالمه روزمره
 19864fcd-c5e1-5fe5-9483-77285cf66c58,10,la granja,WORD,HARD,وسایل خانه
 b6a6df26-a11b-509d-b15b-8a067eb9b1bf,10,la bóveda,WORD,HARD,وسایل خانه
-a646c801-5758-5de8-841f-4541f483ac4d,10,crudo/a,WORD,HARD,غذا
+a646c801-5758-5de8-841f-4541f483ac4d,10,crudo / cruda,WORD,HARD,غذا
 5c1c73b5-28b5-5e13-be60-f788af8f4aa4,10,el casamiento,WORD,HARD,خانواده
 3cf5cfac-e475-5f53-91b4-57c163f32d47,10,el agradecimiento,WORD,HARD,مکالمه روزمره
-c36f93ff-31da-529d-9c19-1ed6aa9c264c,10,frito/a,WORD,HARD,غذا
+c36f93ff-31da-529d-9c19-1ed6aa9c264c,10,frito / frita,WORD,HARD,غذا
 83cf85d8-4e5d-537a-a226-003b00d06163,10,efectivamente,WORD,HARD,مکالمه روزمره
 d14d657e-5cda-58ad-ad88-94ff348f3933,10,la galleta,WORD,HARD,غذا
 66220de2-8f48-594f-a2f3-c90dfc1ced07,10,el algodón,WORD,HARD,وسایل خانه
@@ -5753,12 +5753,12 @@ a130b25d-0848-5f70-be57-2e0ab58d4a1b,10,el aprecio,WORD,HARD,مکالمه روز
 bfd145b9-042a-583f-87a9-9c5c78ff23f8,10,el tirador / la tiradora,WORD,HARD,وسایل خانه
 9bd73082-adea-52d1-bffd-dc62a51ec8c4,10,el escalón,WORD,HARD,وسایل خانه
 782798a4-e0b9-5dfc-9ea2-9c2e6c4ab7d9,10,la niñera,WORD,HARD,خانواده
-cff6018f-e1a2-5bc5-9fa0-f79ec421cad6,10,pintado/a,WORD,HARD,وسایل خانه
+cff6018f-e1a2-5bc5-9fa0-f79ec421cad6,10,pintado / pintada,WORD,HARD,وسایل خانه
 4a6983be-91ae-5aef-8b35-237ea7dddbd0,10,la nuez,WORD,HARD,غذا
 490d23e7-9c66-5b55-a7d5-2ff28aa8b206,10,la simpatía,WORD,HARD,مکالمه روزمره
 493c215c-c9d0-5521-b1aa-a5d59e9fcf3e,10,la ma,WORD,HARD,خانواده
 ea00e255-6036-5daa-a453-124fe63b3958,10,"bla, bla, bla",WORD,HARD,مکالمه روزمره
-4c1ae0b4-29f1-514a-bcde-1a2f6bed8b2e,10,amplio/a,WORD,HARD,وسایل خانه
+4c1ae0b4-29f1-514a-bcde-1a2f6bed8b2e,10,amplio / amplia,WORD,HARD,وسایل خانه
 2a1caf37-1783-54ad-8c8b-a28c97278a97,10,La leña,WORD,HARD,وسایل خانه
 023e89fa-9768-582a-a6b9-f20649de4b3f,10,el farol,WORD,HARD,وسایل خانه
 850f9abe-98d9-567e-af3d-cc55c77b5b08,10,La vivienda,WORD,HARD,وسایل خانه
@@ -5770,7 +5770,7 @@ a622b77b-1560-5e57-b6de-5ba938854355,10,la soga,WORD,HARD,وسایل خانه
 261034d1-433a-5dd3-b482-334c531539d2,10,la araña,WORD,HARD,وسایل خانه
 c061bbe1-1f89-5595-82ab-25c32f6939bf,10,normalmente,WORD,HARD,مکالمه روزمره
 8bd836d6-ed64-5a85-8337-13f54aba1d4e,10,la torta,WORD,HARD,غذا
-0615bb07-d089-5ab0-a2de-9edbe6283f82,10,tostado/a,WORD,HARD,غذا
+0615bb07-d089-5ab0-a2de-9edbe6283f82,10,tostado / tostada,WORD,HARD,غذا
 a77db202-271b-50ab-be7b-615cf60c1016,10,el whisky,WORD,HARD,غذا
 3d0823c8-eec5-5021-bfcc-441d56bd2c6c,10,la hermandad,WORD,HARD,خانواده
 0403738e-1ac4-56a0-8e14-eafb4302edfb,10,el establo,WORD,HARD,وسایل خانه
@@ -5780,11 +5780,11 @@ ea201af3-83cc-5568-9048-0bff1a583224,10,el diálogo,WORD,HARD,مکالمه رو�
 bce2a3c7-f0f8-5f55-826f-03ecb75fc19d,10,La amabilidad,WORD,HARD,مکالمه روزمره
 592e1b79-e998-5f86-88d4-7e7108917b83,10,el corral,WORD,HARD,وسایل خانه
 b40e981d-8eb2-52a9-b701-9267b0b9f294,10,el man,WORD,HARD,مکالمه روزمره
-8027a722-d7d2-565b-9e97-fbacaa56248d,10,exquisito/a,WORD,HARD,غذا
+8027a722-d7d2-565b-9e97-fbacaa56248d,10,exquisito / exquisita,WORD,HARD,غذا
 b3ec9bcf-e4c0-5a8d-b11a-249313f815e5,10,la navaja,WORD,HARD,وسایل خانه
 804fc4f0-9981-594b-8aa3-a62a78c34b5e,10,el calzón,WORD,HARD,وسایل خانه
 22594de2-1242-5e7d-8854-3ecdc86d3d52,10,la zapatilla,WORD,HARD,وسایل خانه
-4f512a81-aad2-5474-9135-e8183b42f050,10,Travieso/a,WORD,HARD,خانواده
+4f512a81-aad2-5474-9135-e8183b42f050,10,Travieso / traviesa,WORD,HARD,خانواده
 45a30ceb-157b-5dc9-b930-e2a3dbd83763,10,el bocado,WORD,HARD,غذا
 85818cdb-ce6f-5074-b3a8-8efa0f637799,10,el gorro,WORD,HARD,وسایل خانه
 32871757-3919-5130-a6b1-2e415442a0ab,10,atentamente,WORD,HARD,مکالمه روزمره
@@ -5819,32 +5819,32 @@ e52c64fb-fcfa-5556-9474-1b0f3e511cf4,10,la grieta,WORD,HARD,وسایل خانه
 6f77b59a-b1bc-5549-b48c-265cc6f408b8,10,el mármol,WORD,HARD,وسایل خانه
 70f0f536-411b-5030-ba48-d8b719b8404a,10,la dote,WORD,HARD,خانواده
 510308f5-39e3-5666-837b-b9080c1e7857,10,hey,WORD,HARD,مکالمه روزمره
-93e5cb3b-005f-50d3-9125-81c17187306c,10,apurado/a,WORD,HARD,مکالمه روزمره
-f8cae847-42cf-53c8-8c28-c38784a8feab,10,ajustado/a,WORD,HARD,وسایل خانه
+93e5cb3b-005f-50d3-9125-81c17187306c,10,apurado / apurada,WORD,HARD,مکالمه روزمره
+f8cae847-42cf-53c8-8c28-c38784a8feab,10,ajustado / ajustada,WORD,HARD,وسایل خانه
 01589581-451e-595e-b88b-a318784b94d5,10,la delicia,WORD,HARD,غذا
 a55ca106-2cb4-5e9c-a3c2-287ffb691420,10,infiel,WORD,HARD,خانواده
 f0a628c1-d1a9-582d-b4a2-2deb0c445e8d,10,la intimidad,WORD,HARD,خانواده
 7cbe7a9c-1292-58c9-90de-110506ea288b,10,la electricidad,WORD,HARD,وسایل خانه
-80510089-a50e-5a7f-ac41-0996ae01a686,10,revuelto/a,WORD,HARD,غذا
-990d91e1-7f2a-5f46-963f-f756c01edab6,10,manchado/a,WORD,HARD,وسایل خانه
+80510089-a50e-5a7f-ac41-0996ae01a686,10,revuelto / revuelta,WORD,HARD,غذا
+990d91e1-7f2a-5f46-963f-f756c01edab6,10,manchado / manchada,WORD,HARD,وسایل خانه
 544c0481-c89c-5c46-baa7-a08e76dd3181,10,el antojo,WORD,HARD,غذا
-f883eb3b-ffbc-5398-88c1-2d39f74816fc,10,amistoso/a,WORD,HARD,مکالمه روزمره
+f883eb3b-ffbc-5398-88c1-2d39f74816fc,10,amistoso / amistosa,WORD,HARD,مکالمه روزمره
 20e31e78-ce25-5af2-8757-97b59f739859,10,la crema,WORD,HARD,غذا
 df8a7a9d-6792-52e7-ac5c-9bdac9be9787,10,el prometido / la prometida,WORD,HARD,خانواده
 abb08950-8cef-574f-a00f-a5589ab89f2d,10,la pepita,WORD,HARD,غذا
 a8f7c2d2-f1f5-58b6-b706-1b5e2b8e3b43,10,el estanque,WORD,HARD,وسایل خانه
 a7953615-e339-5e63-acdc-5dfa5f0f94ef,10,la magdalena,WORD,HARD,غذا
-f9aa78fe-6bf5-57a1-86c2-18df90fcdaeb,10,afilado/a,WORD,HARD,وسایل خانه
+f9aa78fe-6bf5-57a1-86c2-18df90fcdaeb,10,afilado / afilada,WORD,HARD,وسایل خانه
 98ba1071-bfd5-5d8c-a748-3313dc8a02e7,10,el taco,WORD,HARD,غذا
 c9b873bc-4873-5702-ac19-7fa0306a0bd7,10,el balde,WORD,HARD,وسایل خانه
-08e29ff6-95d2-5d4a-910b-5883b8a8ffc0,10,podrido/a,WORD,HARD,غذا
+08e29ff6-95d2-5d4a-910b-5883b8a8ffc0,10,podrido / podrida,WORD,HARD,غذا
 488f650e-cd10-5f1e-922b-318ee93d2853,10,el elogio,WORD,HARD,مکالمه روزمره
 128523b7-a173-507d-891c-b50d816fe700,10,el manto,WORD,HARD,وسایل خانه
 1489f7fa-93d7-5225-b4ea-964c49d3231d,10,OK,WORD,HARD,مکالمه روزمره
 05e52bed-454b-53cc-bd30-18810d45778c,10,el caldo,WORD,HARD,غذا
 4dc5dbda-2fe1-5447-b0c2-4c77522e0f05,10,honestamente,WORD,HARD,مکالمه روزمره
 f1394c0c-a059-5e37-8a33-e356c3900e19,10,el alambre,WORD,HARD,وسایل خانه
-c9cb5668-99bf-5585-a6ce-3d18689f0dcd,10,salado/a,WORD,HARD,غذا
+c9cb5668-99bf-5585-a6ce-3d18689f0dcd,10,salado / salada,WORD,HARD,غذا
 5d08c4ff-b0e0-55d6-a181-3e279f796e2a,10,la ración,WORD,HARD,غذا
 02c1d61a-bd44-5be9-b19d-1459977a61eb,10,la caricia,WORD,HARD,خانواده
 82616005-e3ce-5664-a5e6-0912ec05e67e,10,¡jo!,WORD,HARD,مکالمه روزمره
@@ -5876,8 +5876,8 @@ a1fefa53-6c4c-5f20-ac9b-30cae399a121,10,el wey,WORD,HARD,مکالمه روزمر
 96595815-1dc7-552a-b5a4-fcc0b4d13485,10,La reparación,WORD,HARD,وسایل خانه
 268e3da9-22b9-5e7d-9ca8-f63b0a1a35b3,10,el hall,WORD,HARD,وسایل خانه
 2aa3e687-c3ea-5688-b821-5ef42ffdb951,10,la fraternidad,WORD,HARD,خانواده
-875417f6-6879-5116-a7ab-4ed3f832e00b,10,congelado/a,WORD,HARD,غذا
-ac6f4dae-abe9-5bee-ab96-c04f7d9dfa23,10,estropeado/a,WORD,HARD,وسایل خانه
+875417f6-6879-5116-a7ab-4ed3f832e00b,10,congelado / congelada,WORD,HARD,غذا
+ac6f4dae-abe9-5bee-ab96-c04f7d9dfa23,10,estropeado / estropeada,WORD,HARD,وسایل خانه
 b9fa867c-4032-52af-93f7-d87644eac0db,10,El inquilino / la inquilina,WORD,HARD,وسایل خانه
 ac015472-86e8-5286-b94b-c26a975cf11d,10,el recinto,WORD,HARD,وسایل خانه
 6a028bca-cfed-55f2-9a1d-67555b333d0e,10,El chaval / la chavala,WORD,HARD,خانواده
@@ -5890,13 +5890,13 @@ e186a0d9-f22f-5e8f-b99b-68c00a0538de,10,la campanilla,WORD,HARD,وسایل خا�
 dbeb5619-c5d1-5dcd-a2d8-e40eadeda331,10,la velada,WORD,HARD,مکالمه روزمره
 add2ae92-b402-5ba6-9b83-6f6bb72f6285,10,el umbral,WORD,HARD,وسایل خانه
 9d15041d-120d-5923-a042-e305ba8d1cdc,10,el molde,WORD,HARD,وسایل خانه
-079c3d8f-460b-58e4-9f11-4d9263d70c29,10,lujoso/a,WORD,HARD,وسایل خانه
+079c3d8f-460b-58e4-9f11-4d9263d70c29,10,lujoso / lujosa,WORD,HARD,وسایل خانه
 1845f0f5-8ead-50a3-b5b8-c05843d912e4,10,el sostén,WORD,HARD,وسایل خانه
 210e1d34-08c8-593d-9fdd-a7fda2269612,10,el cocido,WORD,HARD,غذا
 28d6d7f4-0306-54e2-9fdc-adb48c284561,10,la estaca,WORD,HARD,وسایل خانه
 4e31ee20-d971-591f-a495-02cee3a08268,10,el brazalete,WORD,HARD,وسایل خانه
 a6a5a49a-19d1-503f-8bd6-798e92ad2750,10,la barbaridad,WORD,HARD,مکالمه روزمره
-08896c56-a7b8-5e83-9f35-32d3f77b08f9,10,grato/a,WORD,HARD,مکالمه روزمره
+08896c56-a7b8-5e83-9f35-32d3f77b08f9,10,grato / grata,WORD,HARD,مکالمه روزمره
 9b997fa4-a1b4-5df3-9612-9c5894a89443,10,el obsequio,WORD,HARD,مکالمه روزمره
 056e2a5f-3352-55db-907c-14ef0f000d37,10,la travesura,WORD,HARD,خانواده
 11d1b601-f540-5e70-8a36-2070fe4b6cef,10,el cofre,WORD,HARD,وسایل خانه
@@ -5905,7 +5905,7 @@ a6a5a49a-19d1-503f-8bd6-798e92ad2750,10,la barbaridad,WORD,HARD,مکالمه ر�
 de8530fe-d378-55fa-90f1-6d21cf0eaeaa,10,la esponja,WORD,HARD,وسایل خانه
 d6bafeb1-a595-5625-8514-46b4f4f94704,10,el calzado,WORD,HARD,وسایل خانه
 981b57ab-6ae1-5817-af94-fcc711e8a141,10,el refresco,WORD,HARD,غذا
-aaacf30c-4bc2-5004-8de0-49f6f1a420c5,10,adoptado/a,WORD,HARD,خانواده
+aaacf30c-4bc2-5004-8de0-49f6f1a420c5,10,adoptado / adoptada,WORD,HARD,خانواده
 b559570e-6c94-56d1-8eaf-2c4f1ec17a59,10,la librería,WORD,HARD,وسایل خانه
 e1adfd45-d18e-5f19-8ac3-39f91d12ad1b,10,la servilleta,WORD,HARD,غذا
 a1a4e55e-2aeb-588c-8f15-82aa26d035ae,10,la escoba,WORD,HARD,وسایل خانه
@@ -5938,7 +5938,7 @@ a7b5c809-6968-5e8c-933b-93c1868c952b,10,el anfitrión / la anfitriona,WORD,HARD,
 93617fbb-aafb-570b-9691-733132745236,10,el granero,WORD,HARD,وسایل خانه
 55d98a5d-febe-5f49-b4b1-36ed90f3542a,10,el cartón,WORD,HARD,وسایل خانه
 cf74902b-bc5e-5d5d-a807-68d6a3a8b66e,10,la tina,WORD,HARD,وسایل خانه
-c7a8952a-2904-50b2-b63e-47aea8f95c3d,10,alcohólico/a,WORD,HARD,غذا
+c7a8952a-2904-50b2-b63e-47aea8f95c3d,10,alcohólico / alcohólica,WORD,HARD,غذا
 d6df8508-8e52-5554-910b-cfef3e4f26ee,10,tristemente,WORD,HARD,مکالمه روزمره
 801ddb1e-8d23-5056-97fe-0785fb9fdb8b,10,mentalmente,WORD,HARD,مکالمه روزمره
 8d52d956-d517-57f0-a082-3c0aec1a023e,10,el cepillo,WORD,HARD,وسایل خانه
@@ -5951,7 +5951,7 @@ ed9a0538-468c-5488-ada9-50dbe9d2a377,10,el cangrejo,WORD,HARD,غذا
 e4b2335c-70b5-5428-8af6-9a9293fa7cf9,10,el tacón,WORD,HARD,مکالمه روزمره
 69a0ce26-df15-5519-95f9-05b2e76949a6,10,desesperadamente,WORD,HARD,مکالمه روزمره
 3440128b-26cb-5fcc-9ac3-1bff88b28add,10,la salchicha,WORD,HARD,غذا
-e90b3c33-a457-566e-b0c4-91cba8a5c8c7,10,orgánico/a,WORD,HARD,غذا
+e90b3c33-a457-566e-b0c4-91cba8a5c8c7,10,orgánico / orgánica,WORD,HARD,غذا
 f56750a3-c490-5885-a75a-65fcd6fbc3f5,10,voluntariamente,WORD,HARD,مکالمه روزمره
 6efe499c-a2b7-538e-b605-d956c804a0a6,10,¡ca!,WORD,HARD,مکالمه روزمره
 45b79029-a305-45b7-b572-82d51a822de0,10,Manchas de sangre,PHRASE,MEDIUM,
@@ -5977,23 +5977,23 @@ dc3ea15b-db0c-4614-a17b-1493a64ce1bc,10,Cambio de domicilio,PHRASE,MEDIUM,
 14813dc6-eb95-45e7-b73f-e1c6fbe8525d,10,Demanda de pisos,PHRASE,MEDIUM,
 fc9a61a8-5a8e-46aa-8da1-6f11b9691e3e,10,En mal estado,PHRASE,EASY,
 57dd5ede-43b9-5bee-ae22-29bac1ff730a,10,la alerta naranja,WORD,HARD,غذا
-eeeb2b14-43dd-51ed-8bd1-43453287060b,11,el / la culpable,WORD,HARD,عمومی
-60d402bb-37ef-572c-bcb4-6206aba6edf1,11,el/la cómplice,WORD,HARD,عمومی
-87f4322c-dc00-573c-8593-bbd0ea9d6e26,11,el/la hipócrita,WORD,HARD,عمومی
-94937189-921c-5c84-9014-06ef561a7f86,11,el/la terrorista,WORD,HARD,عمومی
-b8a57228-d368-568c-afda-7914d9378f79,11,el/la sinvergüenza,WORD,HARD,عمومی
-2044a4eb-82cb-53cc-8f10-67cd54ab20f3,11,el/la profeta,WORD,HARD,عمومی
-dcc0e313-ed4f-5551-badf-f681c4ab8619,11,el/la entusiasta,WORD,HARD,عمومی
-330a3c1d-ab64-570c-9442-f81989114de4,11,El/la mártir,WORD,HARD,عمومی
-1e656208-8abe-543c-93e8-52377b30a6b3,11,el/la espía,WORD,HARD,عمومی
-9b1668e9-ef33-5f43-97c0-b8d672e60da5,11,el/la traficante,WORD,HARD,عمومی
-72dbab3e-354c-5360-9d61-43a8a63ad782,11,el/la centinela,WORD,HARD,عمومی
-b5cd9cb1-a1f5-5d54-89bf-bd35b2b0ed98,11,el/la creyente,WORD,HARD,عمومی
-8d8d185e-ac9a-5ce1-895b-c536a7661c72,11,el/la homicida,WORD,HARD,عمومی
-9dcca128-9d05-57c3-b504-4f14ba46a392,11,el/la patriota,WORD,HARD,عمومی
-5df0e23e-c956-5880-8d21-d197d00b076b,11,el/la granuja,WORD,HARD,عمومی
-6cd64798-b622-54c3-85c0-9139ecec63b8,11,el/la lila,WORD,HARD,عمومی
-f378f953-7985-577a-a4a5-a8624911a4d4,11,el/la maya,WORD,HARD,عمومی
+eeeb2b14-43dd-51ed-8bd1-43453287060b,11,el culpable / la culpable,WORD,HARD,عمومی
+60d402bb-37ef-572c-bcb4-6206aba6edf1,11,el cómplice / la cómplice,WORD,HARD,عمومی
+87f4322c-dc00-573c-8593-bbd0ea9d6e26,11,el hipócrita / la hipócrita,WORD,HARD,عمومی
+94937189-921c-5c84-9014-06ef561a7f86,11,el terrorista / la terrorista,WORD,HARD,عمومی
+b8a57228-d368-568c-afda-7914d9378f79,11,el sinvergüenza / la sinvergüenza,WORD,HARD,عمومی
+2044a4eb-82cb-53cc-8f10-67cd54ab20f3,11,el profeta / la profeta,WORD,HARD,عمومی
+dcc0e313-ed4f-5551-badf-f681c4ab8619,11,el entusiasta / la entusiasta,WORD,HARD,عمومی
+330a3c1d-ab64-570c-9442-f81989114de4,11,El mártir / la mártir,WORD,HARD,عمومی
+1e656208-8abe-543c-93e8-52377b30a6b3,11,el espía / la espía,WORD,HARD,عمومی
+9b1668e9-ef33-5f43-97c0-b8d672e60da5,11,el traficante / la traficante,WORD,HARD,عمومی
+72dbab3e-354c-5360-9d61-43a8a63ad782,11,el centinela / la centinela,WORD,HARD,عمومی
+b5cd9cb1-a1f5-5d54-89bf-bd35b2b0ed98,11,el creyente / la creyente,WORD,HARD,عمومی
+8d8d185e-ac9a-5ce1-895b-c536a7661c72,11,el homicida / la homicida,WORD,HARD,عمومی
+9dcca128-9d05-57c3-b504-4f14ba46a392,11,el patriota / la patriota,WORD,HARD,عمومی
+5df0e23e-c956-5880-8d21-d197d00b076b,11,el granuja / la granuja,WORD,HARD,عمومی
+6cd64798-b622-54c3-85c0-9139ecec63b8,11,el lila / la lila,WORD,HARD,عمومی
+f378f953-7985-577a-a4a5-a8624911a4d4,11,el maya / la maya,WORD,HARD,عمومی
 e1c5f229-b586-4e20-98a3-eb4fecbffcae,11,Bandeja,WORD,HARD,عمومی
 85fc3041-9de3-4b00-a9bb-675ae9a2e42e,11,Táper,WORD,HARD,وسایل خانه
 2d3e4eae-4ef1-4f29-a9d4-6898dfe2b469,11,criar a los hijos,PHRASE,MEDIUM,خانواده
@@ -6005,7 +6005,7 @@ d7bbcc17-6752-4d13-9301-55aea77e8543,11,criar al hijo adoptivo,PHRASE,MEDIUM,خ�
 d4b10c62-525f-496a-9ff5-e0c9e60af21e,11,convivir en armonía,PHRASE,HARD,خانواده
 5aab7ef3-0011-401e-8a0f-46b707eb84d5,11,criar a un niño,PHRASE,MEDIUM,خانواده
 07ee9264-7881-4183-9363-87fc9c420473,11,Judía verde,PHRASE,HARD,غذا
-7b425dd1-facd-489f-a5d4-ee8bff777552,11,chino/a,WORD,HARD,عمومی
+7b425dd1-facd-489f-a5d4-ee8bff777552,11,chino / china,WORD,HARD,عمومی
 ff0165db-6e3b-4825-9bfc-78c0a5dd673f,11,Driblar,WORD,HARD,سفر و ورزش
 2f2b9bd7-74eb-4929-9e0b-9c25171d4972,11,abordar,WORD,HARD,افعال پایه
 7109676d-a2bb-4c5a-8910-ae224abd8f1b,11,acampar,WORD,HARD,افعال پایه
@@ -6961,7 +6961,7 @@ ff5afa04-da59-50e0-825e-b65cbc494c84,11,suspirar,WORD,HARD,افعال پایه
 1f773aa2-421f-5b7c-99f6-9baca2d9f026,11,la filosofía,WORD,MEDIUM,کار و شغل
 54a4e260-97f6-519d-839e-ccf84d6ef099,11,la sabiduría,WORD,MEDIUM,عمومی
 33142ffd-a4c9-5019-8bc8-4fa32a784265,11,respetable,WORD,HARD,عمومی
-09410455-f3b4-5a05-87e5-9ea6a543304b,11,relacionado/a,WORD,HARD,عمومی
+09410455-f3b4-5a05-87e5-9ea6a543304b,11,relacionado / relacionada,WORD,HARD,عمومی
 f45d728a-17a0-5842-8587-c0a10c1c0bcd,11,el ramo,WORD,HARD,عمومی
 a10f680a-798d-59fe-8359-79d22b1ce382,11,generalmente,WORD,HARD,عمومی
 a30d60f5-268e-536b-81d3-7e04f24a0a2b,11,tentar,WORD,HARD,افعال پایه
@@ -6974,15 +6974,15 @@ bad4c91b-3d1b-5844-b05b-1eaac555bbea,11,el azar,WORD,HARD,عمومی
 ad7b159b-2226-593f-8f4f-1c0a8134893e,11,únicamente,WORD,HARD,عمومی
 42f76d08-71eb-5b9b-9fb9-8e3871baa87b,11,admirable,WORD,HARD,عمومی
 36299201-d578-574f-afe9-8ea62685047d,11,capturar,WORD,HARD,افعال پایه
-145c8657-f857-55da-9392-182340b2b25d,11,deseado/a,WORD,HARD,عمومی
+145c8657-f857-55da-9392-182340b2b25d,11,deseado / deseada,WORD,HARD,عمومی
 e71cc550-9f67-59a8-8371-3639632bd813,11,el barón / la baronesa,WORD,HARD,عمومی
-01c99a5d-8780-55c6-9079-8b8b15e8693f,11,impresionado/a,WORD,HARD,عمومی
+01c99a5d-8780-55c6-9079-8b8b15e8693f,11,impresionado / impresionada,WORD,HARD,عمومی
 32ffc63a-cb5f-5dbe-b613-98a394815b56,11,el brillo,WORD,HARD,عمومی
 19b12476-20f7-5896-a306-2cb6c7b203fa,11,Invadir,WORD,HARD,افعال پایه
-825a73a7-5afc-51a7-9683-38f8db9f0c58,11,adelantado/a,WORD,HARD,عمومی
-53ad91f2-51c4-5327-ae33-9022728723c4,11,Obvio/a,WORD,HARD,عمومی
+825a73a7-5afc-51a7-9683-38f8db9f0c58,11,adelantado / adelantada,WORD,HARD,عمومی
+53ad91f2-51c4-5327-ae33-9022728723c4,11,Obvio / obvia,WORD,HARD,عمومی
 e9c93a43-edf8-5ac3-868b-b14862a2ebf2,11,tallar,WORD,HARD,افعال پایه
-dc629823-7833-5a37-8af3-2fabc831a4d8,11,artístico/a,WORD,HARD,عمومی
+dc629823-7833-5a37-8af3-2fabc831a4d8,11,artístico / artística,WORD,HARD,عمومی
 a3c886bf-fa75-5f86-a8df-72ed60b3f6e6,11,el re,WORD,HARD,عمومی
 ae46fe0b-1aee-5db8-afd2-861bd9e3919f,11,reflexionar,WORD,HARD,افعال پایه
 a0160422-53d4-5ee4-a080-2d16e03297eb,11,pastar,WORD,HARD,افعال پایه
@@ -7000,11 +7000,11 @@ c46a056c-8d19-5a4b-865b-dfa4bc295b0b,11,batallar,WORD,HARD,افعال پایه
 54f5becf-d62d-57d5-baa1-6bba9b5d51dd,11,el reverendo / la reverenda,WORD,HARD,عمومی
 5ce896d6-4590-582f-acf4-b6fa428872fc,11,la salvación,WORD,HARD,عمومی
 804725a3-154e-5745-a9d9-6f46b44d655d,11,prohibir,WORD,HARD,افعال پایه
-d11bd3a2-0bf2-595c-9025-cd87e9860ae1,11,italiano/a,WORD,HARD,عمومی
+d11bd3a2-0bf2-595c-9025-cd87e9860ae1,11,italiano / italiana,WORD,HARD,عمومی
 ab16f38e-3c02-58f9-9719-ec87c44369dc,11,Catalina,WORD,HARD,عمومی
 58817ce5-45ab-5566-b7e0-0c4e0daea2d9,11,triunfar,WORD,HARD,افعال پایه
 c26385a7-d3af-57de-93c3-372b749411f1,11,la cuba,WORD,HARD,عمومی
-3c4b5f89-8c0a-5e9b-9000-f80b9159c8c3,11,sangriento/a,WORD,HARD,عمومی
+3c4b5f89-8c0a-5e9b-9000-f80b9159c8c3,11,sangriento / sangrienta,WORD,HARD,عمومی
 85967ed1-b919-530e-ab00-6598bd1aae3b,11,repasar,WORD,HARD,افعال پایه
 c640c432-c965-54a4-9858-45e72601e295,11,comentar,WORD,HARD,افعال پایه
 d1f2ba1d-02cb-57e0-8eee-4b8bdd8a5489,11,adquirir,WORD,HARD,افعال پایه
@@ -7019,31 +7019,31 @@ d2a342d7-a56e-522e-9a9e-8a165088863d,11,el can,WORD,HARD,عمومی
 d6bdda5a-34cf-56ba-9f62-773d64e20c44,11,el ansia,WORD,HARD,عمومی
 1c5d6983-652c-5a9a-8695-d1164d959c16,11,el hoyo,WORD,HARD,عمومی
 114607aa-f443-54b2-8359-d9815149891c,11,la rata,WORD,HARD,عمومی
-26ac9414-1f87-530a-abb3-6ebda8792601,11,devoto/a,WORD,HARD,عمومی
+26ac9414-1f87-530a-abb3-6ebda8792601,11,devoto / devota,WORD,HARD,عمومی
 10805d8b-e4d6-5584-8c3e-f74874b77ee9,11,el mago / la maga,WORD,HARD,عمومی
 ffb492fb-e1d4-5582-bec4-a46c773d29d8,11,el asilo,WORD,HARD,عمومی
 5edcf486-7902-5481-9eba-e6bc80fb81b2,11,el tiburón,WORD,HARD,عمومی
 07e3083d-d051-575a-9296-f1fa8af908eb,11,la violeta,WORD,HARD,عمومی
-b1d3cb66-120b-5124-ba8f-8b6c3802a5bb,11,sombrío/a,WORD,HARD,عمومی
-af7e8ebc-f205-5105-a20c-0c0fcbe52edd,11,escaso/a,WORD,HARD,عمومی
+b1d3cb66-120b-5124-ba8f-8b6c3802a5bb,11,sombrío / sombría,WORD,HARD,عمومی
+af7e8ebc-f205-5105-a20c-0c0fcbe52edd,11,escaso / escasa,WORD,HARD,عمومی
 b970d657-83b1-57e0-9b24-1232b36d10de,11,el tambor,WORD,HARD,عمومی
-6cdc641b-8a17-5d30-9499-1e81b36b18e7,11,confiado/a,WORD,HARD,عمومی
-31b373cc-2ead-5974-8f89-efc110b81e5c,11,corrido/a,WORD,HARD,عمومی
+6cdc641b-8a17-5d30-9499-1e81b36b18e7,11,confiado / confiada,WORD,HARD,عمومی
+31b373cc-2ead-5974-8f89-efc110b81e5c,11,corrido / corrida,WORD,HARD,عمومی
 5efa7e0d-0c2c-5dd1-9abc-10390f39b7cb,11,la inspiración,WORD,HARD,عمومی
 e71e6ecf-b242-51f3-889d-a886bda5fa82,11,seducir,WORD,HARD,افعال پایه
 af085f91-ad00-526d-8f57-a9157e50ce22,11,desvanecer,WORD,HARD,افعال پایه
 68948da9-21cb-5a44-8088-dfc61334a218,11,Deslizar,WORD,HARD,افعال پایه
-daa3e203-8dc1-57f4-bb7c-acbf79c7f9f7,11,apropiado/a,WORD,HARD,عمومی
+daa3e203-8dc1-57f4-bb7c-acbf79c7f9f7,11,apropiado / apropiada,WORD,HARD,عمومی
 35ed7ff9-d645-5859-940b-87fb37d19ee0,11,presumir,WORD,HARD,افعال پایه
 a2a9e01b-f09b-5a20-ba32-a9d2a7789825,11,maldecir,WORD,HARD,افعال پایه
 a05cdd06-1c2d-5ac9-9777-4186111d99ac,11,el continente,WORD,HARD,عمومی
 de207980-1593-5776-895d-a6a6d60ac6b8,11,aplastar,WORD,HARD,افعال پایه
 d5f27a95-f577-55ba-9694-be881be4bce2,11,negociar,WORD,HARD,افعال پایه
-6ef36800-2ec9-5165-bd26-b1bb95fab42b,11,destruido/a,WORD,HARD,عمومی
-f8390a8e-cb49-5999-81f0-6d25344f346b,11,tomado/a,WORD,HARD,عمومی
+6ef36800-2ec9-5165-bd26-b1bb95fab42b,11,destruido / destruida,WORD,HARD,عمومی
+f8390a8e-cb49-5999-81f0-6d25344f346b,11,tomado / tomada,WORD,HARD,عمومی
 3e255a30-00ec-56f9-baaf-e8f1519cea92,11,el carbón,WORD,HARD,عمومی
 9df69146-1527-5d1d-bc41-c19f347c0950,11,La mezcla,WORD,HARD,عمومی
-d45ede29-92fd-5d8b-afd2-f0cad1c5ad8a,11,ruidoso/a,WORD,HARD,عمومی
+d45ede29-92fd-5d8b-afd2-f0cad1c5ad8a,11,ruidoso / ruidosa,WORD,HARD,عمومی
 cfa4fbb4-ec73-5e12-bc2a-c4320912d3e6,11,la abeja,WORD,HARD,عمومی
 be24c93d-b584-5d86-86ed-26d6dd5b91cb,11,la eternidad,WORD,HARD,عمومی
 33b0afd9-d1a2-50eb-94e5-1a0116b7f1ec,11,sorprendente,WORD,HARD,عمومی
@@ -7058,19 +7058,19 @@ cd1662d8-a0ad-5ff8-a70f-a9388486bd4e,11,la rana,WORD,HARD,عمومی
 d35c4687-1dbb-5373-a055-cf245b41e784,11,el capricho,WORD,HARD,عمومی
 532c2c12-544a-5caa-9e63-adc1ae553f4f,11,motivar,WORD,HARD,افعال پایه
 022d96e6-a2d6-5ef0-a4c0-b8e1fb09fad9,11,presenciar,WORD,HARD,افعال پایه
-e2da04b0-ce09-5c2d-8e94-dc89a8636a80,11,mezclado/a,WORD,HARD,عمومی
-a4d41c83-be06-5095-a075-e03a9dff32e5,11,ofrecido/a,WORD,HARD,عمومی
-6a7a1578-5333-5295-9da8-04e8c08e3430,11,descuidado/a,WORD,HARD,عمومی
+e2da04b0-ce09-5c2d-8e94-dc89a8636a80,11,mezclado / mezclada,WORD,HARD,عمومی
+a4d41c83-be06-5095-a075-e03a9dff32e5,11,ofrecido / ofrecida,WORD,HARD,عمومی
+6a7a1578-5333-5295-9da8-04e8c08e3430,11,descuidado / descuidada,WORD,HARD,عمومی
 205d34b7-3ba0-5f40-ab4f-b1dbaf603e79,11,marear,WORD,HARD,افعال پایه
 30d21448-550b-5ae1-8d22-b68fd3461c3a,11,la ironía,WORD,HARD,عمومی
 b1baa093-eabf-57a0-99cf-cf2a0f9e1eb6,11,intervenir,WORD,HARD,افعال پایه
-a9905898-baed-5419-b58a-20267da118ea,11,ebrio/a,WORD,HARD,عمومی
+a9905898-baed-5419-b58a-20267da118ea,11,ebrio / ebria,WORD,HARD,عمومی
 b4443b5e-f2e9-5ab8-a261-20adfe2dca33,11,el mendigo / la mendiga,WORD,HARD,عمومی
 2254c8f5-d388-5416-b75b-7862132c923a,11,ligar,WORD,HARD,افعال پایه
-bcfe3822-958b-5691-9d5f-0f686e22f2c5,11,reducido/a,WORD,HARD,عمومی
+bcfe3822-958b-5691-9d5f-0f686e22f2c5,11,reducido / reducida,WORD,HARD,عمومی
 79bcefce-1a4e-532a-bd89-92059392a667,11,particularmente,WORD,HARD,عمومی
 2819a21c-1b26-53da-89e3-6f0903309fab,11,el exceso,WORD,HARD,عمومی
-e21d3814-4c68-56cd-966f-e9108564c0ba,11,negativo/a,WORD,HARD,عمومی
+e21d3814-4c68-56cd-966f-e9108564c0ba,11,negativo / negativa,WORD,HARD,عمومی
 2e5217c4-0b28-5d79-9882-66c97f8e7fc3,11,arar,WORD,HARD,افعال پایه
 1e70d944-530a-589a-b30e-5c907a310a94,11,extremadamente,WORD,HARD,عمومی
 92097a65-56ca-5b21-9a43-de480d558b2d,11,competir,WORD,HARD,افعال پایه
@@ -7081,7 +7081,7 @@ e21d3814-4c68-56cd-966f-e9108564c0ba,11,negativo/a,WORD,HARD,عمومی
 9208c965-5b50-59ba-a2dd-6cd2b8c4d14d,11,constar,WORD,HARD,افعال پایه
 dc17b8ab-8973-5cff-a4d0-a9c26a75dca7,11,devorar,WORD,HARD,افعال پایه
 3c60df6a-f43e-5ea5-9527-0c7185bcdcea,11,el pato / la pata,WORD,HARD,عمومی
-3e60f157-ad39-5a3d-8e0f-ff007c967ce3,11,aislado/a,WORD,HARD,عمومی
+3e60f157-ad39-5a3d-8e0f-ff007c967ce3,11,aislado / aislada,WORD,HARD,عمومی
 23ecb873-777f-55ed-86d4-484e3cd8c94a,11,la persecución,WORD,HARD,عمومی
 16875cac-393d-5275-99b2-387e02046b7a,11,cancelar,WORD,HARD,افعال پایه
 edc0ddee-5e86-543c-9333-cff133c9d7a7,11,el cachorro / la cachorra,WORD,HARD,عمومی
@@ -7089,11 +7089,11 @@ c2544084-bc91-534e-8c3d-faefc92debaf,11,pecar,WORD,HARD,افعال پایه
 7ae05ebb-0814-5c56-8fd2-f98a41ea8f06,11,limitar,WORD,HARD,افعال پایه
 5a09a26a-97db-5cf6-9408-4f53a5293266,11,suavemente,WORD,HARD,عمومی
 7d821f02-1b46-5726-bab4-2efd2a7940c6,11,El abuso,WORD,HARD,عمومی
-5e99444a-a658-5ade-b075-e33d5c6f0f1e,11,diverso/a,WORD,HARD,عمومی
+5e99444a-a658-5ade-b075-e33d5c6f0f1e,11,diverso / diversa,WORD,HARD,عمومی
 12db0fb4-64b0-565d-9116-aec5075b04b7,11,el delfín,WORD,HARD,عمومی
 7fc14225-8afc-5756-ab89-d05141a00f7b,11,el alba,WORD,HARD,اعداد و تاریخ
 70b89bbe-a695-5016-98fe-652c0c15d6bb,11,transportar,WORD,HARD,افعال پایه
-f566bbfe-5450-5d81-9bf8-826bed6361c6,11,inventado/a,WORD,HARD,عمومی
+f566bbfe-5450-5d81-9bf8-826bed6361c6,11,inventado / inventada,WORD,HARD,عمومی
 e050b914-dcfd-5ef1-a4e7-f1b39cdd933e,11,la aparición,WORD,HARD,عمومی
 44528f86-6e9f-5387-b126-27be6a26daee,11,cavar,WORD,HARD,افعال پایه
 9ea5894a-6d7a-5c1f-a43a-355bbc9e20b7,11,la diosa,WORD,HARD,عمومی
@@ -7103,13 +7103,13 @@ e050b914-dcfd-5ef1-a4e7-f1b39cdd933e,11,la aparición,WORD,HARD,عمومی
 189017cd-a401-594f-888e-a97cbedaabdf,11,provenir,WORD,HARD,افعال پایه
 32d316c0-fec7-514f-a1e6-02016486c455,11,el bando,WORD,HARD,عمومی
 d0325859-25e1-557e-92b4-288d4de4b5f4,11,visible,WORD,HARD,عمومی
-6e502242-2768-53b8-bfd1-53241d4999df,11,arrastrado/a,WORD,HARD,عمومی
+6e502242-2768-53b8-bfd1-53241d4999df,11,arrastrado / arrastrada,WORD,HARD,عمومی
 aadfc558-f809-50ac-b8bc-d3bf2c5bf90b,11,la devoción,WORD,HARD,عمومی
-51e983ce-7ab5-59bb-b8b5-337c546559ca,11,alterado/a,WORD,HARD,عمومی
+51e983ce-7ab5-59bb-b8b5-337c546559ca,11,alterado / alterada,WORD,HARD,عمومی
 a65b664e-da22-55d9-b780-b41cfdaf6219,11,el caos,WORD,HARD,عمومی
 65604e90-d355-5407-883c-ed168203bc6e,11,la madrugada,WORD,HARD,اعداد و تاریخ
-7a345eb8-4e76-53ea-960c-ca4fdf8b21f7,11,agitado/a,WORD,HARD,عمومی
-8b4b26a5-5da8-5079-b64d-e87419743777,11,presto/a,WORD,HARD,عمومی
+7a345eb8-4e76-53ea-960c-ca4fdf8b21f7,11,agitado / agitada,WORD,HARD,عمومی
+8b4b26a5-5da8-5079-b64d-e87419743777,11,presto / presta,WORD,HARD,عمومی
 d9ac500a-b180-5873-ae99-376bbe8cee02,11,Mari,WORD,HARD,عمومی
 25877c6e-2a0f-500e-9f54-db64e5169667,11,ensayar,WORD,HARD,افعال پایه
 754f4502-f906-518b-b411-e4c02a96b693,11,la lotería,WORD,HARD,عمومی
@@ -7118,22 +7118,22 @@ f7993292-74e8-5364-9d96-1e925fad1c47,11,imprimir,WORD,HARD,افعال پایه
 549468cd-d6e5-590e-89b0-db57294f696d,11,el kilo,WORD,HARD,اعداد و تاریخ
 ed488609-5832-564c-bee8-c2e23eac28ea,11,el relato,WORD,HARD,عمومی
 f53525fc-0e92-597d-a37d-374e69f697ab,11,la destrucción,WORD,HARD,عمومی
-5efcb6fe-77e0-59b0-82af-d154332bda3e,11,cálido/a,WORD,HARD,عمومی
+5efcb6fe-77e0-59b0-82af-d154332bda3e,11,cálido / cálida,WORD,HARD,عمومی
 be0b4dd3-48f0-5b86-8c85-d34d88edea50,11,moler,WORD,HARD,افعال پایه
 31749a91-0da5-5f47-8a06-5b69c81a5201,11,asaltar,WORD,HARD,افعال پایه
 fdd73f47-8741-5987-a3e5-b23030bc5ca0,11,el bulto,WORD,HARD,عمومی
-d6a5c96c-ff7e-524e-81fb-c3e061e45a23,11,envuelto/a,WORD,HARD,عمومی
+d6a5c96c-ff7e-524e-81fb-c3e061e45a23,11,envuelto / envuelta,WORD,HARD,عمومی
 68d2266e-f75d-516d-bce9-a4388ea936ec,11,la hostia,WORD,HARD,عمومی
 8e483db5-3a12-5a29-a86a-a753f5f5e1ee,11,conmover,WORD,HARD,افعال پایه
 3107637a-3150-59df-a302-cc5fa74bace6,11,espantar,WORD,HARD,افعال پایه
 2e19ee3d-e86f-52c1-a54e-90e9ea79632e,11,la admiración,WORD,HARD,عمومی
-06b50139-a844-58c2-b932-332048ced765,11,montado/a,WORD,HARD,عمومی
+06b50139-a844-58c2-b932-332048ced765,11,montado / montada,WORD,HARD,عمومی
 0725019d-14e5-5a79-8c2e-8a2c2ec0900f,11,roncar,WORD,HARD,افعال پایه
-de4541dc-069e-5ad2-9656-e85c55dc5070,11,africano/a,WORD,HARD,عمومی
+de4541dc-069e-5ad2-9656-e85c55dc5070,11,africano / africana,WORD,HARD,عمومی
 2333778a-b5aa-59d2-9bc7-cdbe97a5175d,11,ejercer,WORD,HARD,افعال پایه
 788f48b8-8c8f-548a-aed6-c71652391e8f,11,prevenir,WORD,HARD,افعال پایه
-1773eb80-f707-5138-915c-220bf95779cd,11,limitado/a,WORD,HARD,عمومی
-59a238f7-d769-514f-b239-e772e72aaee7,11,doscientos/as,WORD,HARD,اعداد و تاریخ
+1773eb80-f707-5138-915c-220bf95779cd,11,limitado / limitada,WORD,HARD,عمومی
+59a238f7-d769-514f-b239-e772e72aaee7,11,doscientos / doscientas,WORD,HARD,اعداد و تاریخ
 5cd58759-0cc0-51c3-8802-09ca5eaa4411,11,ascender,WORD,HARD,افعال پایه
 94fe4666-a89f-58ff-aba5-79ab68521f39,11,el plomo,WORD,HARD,عمومی
 0338b7bd-e37d-5ad6-8669-7ac5572f5384,11,transmitir,WORD,HARD,افعال پایه
@@ -7143,11 +7143,11 @@ bc7f23ff-11ee-5586-ad51-141fbccbb2dc,11,abusar,WORD,HARD,افعال پایه
 4bd2c068-c866-50c4-b799-95eda0ec27dc,11,rayar,WORD,HARD,افعال پایه
 0150dbe1-6155-563e-a2cb-bbf36c925951,11,infame,WORD,HARD,عمومی
 3d89ad26-9331-5db6-812e-b97dc062845c,11,la perfección,WORD,HARD,عمومی
-9c137888-610f-5a3a-96da-41b8fecbbaf5,11,escogido/a,WORD,HARD,عمومی
+9c137888-610f-5a3a-96da-41b8fecbbaf5,11,escogido / escogida,WORD,HARD,عمومی
 46dbe103-c9bf-502a-9334-124d859595d5,11,Identificar,WORD,HARD,افعال پایه
 85092eeb-acc9-5893-8e69-839977369615,11,la hazaña,WORD,HARD,عمومی
 d197c8de-d0f8-5364-aed5-aefa50fcdd0c,11,la hermosura,WORD,HARD,عمومی
-35c70f21-dad9-5ce9-bc35-db114baff739,11,ofendido/a,WORD,HARD,عمومی
+35c70f21-dad9-5ce9-bc35-db114baff739,11,ofendido / ofendida,WORD,HARD,عمومی
 1c1c1a15-4527-5fb2-a19d-60c9bc8a44f8,11,el mulo / la mula,WORD,HARD,عمومی
 c087553d-3d13-5acf-a43e-4a0407db6481,11,el forastero / la forastera,WORD,HARD,عمومی
 ecc121cb-1d39-57c8-9049-581ce0bb9f1f,11,el anhelo,WORD,HARD,عمومی
@@ -7158,7 +7158,7 @@ a3dc9566-88c1-5531-85f2-ae4bddbcd95c,11,la limosna,WORD,HARD,عمومی
 ea880d39-36e0-5bfd-a13b-3db51bb5170c,11,la independencia,WORD,HARD,عمومی
 ebc64d88-3ea5-51aa-9308-e70219a162ad,11,reinar,WORD,HARD,افعال پایه
 4ef3ce72-2084-5ce5-9e7b-a2fe35ef3f9c,11,el revolucionario / la revolucionaria,WORD,HARD,عمومی
-1d2d07a8-9ad4-5c34-a078-f3c511b5ed49,11,excitado/a,WORD,HARD,عمومی
+1d2d07a8-9ad4-5c34-a078-f3c511b5ed49,11,excitado / excitada,WORD,HARD,عمومی
 68860c98-aa4e-5723-a2ff-fe6f1bada4fd,11,resbalar,WORD,HARD,افعال پایه
 738773b9-6e5b-5840-b96a-0b7dced78c27,11,formidable,WORD,HARD,عمومی
 66d2f873-e903-53ab-9334-4c15014a4806,11,concertar,WORD,HARD,افعال پایه
@@ -7174,25 +7174,25 @@ bef98ce3-177e-56ea-bacb-a6667d16cc78,11,honrar,WORD,HARD,افعال پایه
 69f436eb-20dc-5882-807d-4bf00edb8db4,11,el cuervo,WORD,HARD,عمومی
 3a4e5157-1891-5b9d-832c-0ed3ff951a10,11,la simonía,WORD,HARD,عمومی
 d899e3e9-644e-5997-ab2b-b829210d1006,11,la vanidad,WORD,HARD,عمومی
-3fc75199-41f5-5fcb-a4a9-6083c4172b9f,11,galo/a,WORD,HARD,عمومی
+3fc75199-41f5-5fcb-a4a9-6083c4172b9f,11,galo / gala,WORD,HARD,عمومی
 5556770d-b873-5cfc-9699-1fc7a10870c2,11,anteriormente,WORD,HARD,عمومی
 80a3ea7b-4339-5fa5-9077-970fba3dc483,11,analizar,WORD,HARD,افعال پایه
-19398f05-4f1b-5337-850a-b82acc84538f,11,caído/a,WORD,HARD,عمومی
+19398f05-4f1b-5337-850a-b82acc84538f,11,caído / caída,WORD,HARD,عمومی
 ce1a1f30-7406-5128-bc53-ddaecb875b36,11,carecer,WORD,HARD,افعال پایه
 ff109b02-8fef-56dc-afd1-6f54d1ddcc8f,11,celestial,WORD,HARD,عمومی
-e423cb0d-3bd8-540d-b280-ad2379926a3b,11,alcanzado/a,WORD,HARD,عمومی
+e423cb0d-3bd8-540d-b280-ad2379926a3b,11,alcanzado / alcanzada,WORD,HARD,عمومی
 4d751cac-6bcd-595b-b59d-a63257a9045e,11,escalar,WORD,HARD,افعال پایه
 1d5153b3-cb24-595b-803b-7a33f6afd9f2,11,inevitable,WORD,HARD,عمومی
 5f6ce42e-5223-501f-914c-1bcaccaa6097,11,el enojo,WORD,HARD,عمومی
 b2418ab5-c42f-5123-bce9-07e6615ca67d,11,la bofetada,WORD,HARD,عمومی
-1a634d1c-0d4d-56f6-8cc0-4d13bc3184eb,11,místico/a,WORD,HARD,عمومی
+1a634d1c-0d4d-56f6-8cc0-4d13bc3184eb,11,místico / mística,WORD,HARD,عمومی
 3b54d701-0041-5578-bd9d-ed3ece436119,11,empeorar,WORD,HARD,افعال پایه
-ab5111a5-e6f3-56f4-8b97-1c46b520e5f6,11,robado/a,WORD,HARD,عمومی
+ab5111a5-e6f3-56f4-8b97-1c46b520e5f6,11,robado / robada,WORD,HARD,عمومی
 0dddf533-7d50-54c2-a231-862a7f4cf733,11,conformar,WORD,HARD,افعال پایه
-3ef416f4-71e6-5569-bd13-6e724d4b480f,11,dichoso/a,WORD,HARD,عمومی
+3ef416f4-71e6-5569-bd13-6e724d4b480f,11,dichoso / dichosa,WORD,HARD,عمومی
 76242e18-a82e-5368-a93a-b9def5f49184,11,el disgusto,WORD,HARD,عمومی
 e8879f8a-eeef-54d5-b15e-70845f3f7927,11,recrear,WORD,HARD,افعال پایه
-40f912fa-92ef-5352-a5a5-ae2d8b8794c6,11,atrapado/a,WORD,HARD,عمومی
+40f912fa-92ef-5352-a5a5-ae2d8b8794c6,11,atrapado / atrapada,WORD,HARD,عمومی
 573554d8-93ad-538b-bd8b-fb7104525f13,11,el disfraz,WORD,HARD,عمومی
 2c3bba60-6afe-53b4-8314-374293c1644c,11,literalmente,WORD,HARD,عمومی
 a0c4b1b6-eac8-5782-99c7-41165e84eccc,11,Napoleón,WORD,HARD,عمومی
@@ -7206,39 +7206,39 @@ f4ea1e9b-529e-5b62-b895-9b9d38b84f85,11,el payaso / la payasa,WORD,HARD,عموم
 f091f376-eaef-5020-8bc0-b3c6fa1e90f6,11,cuidadosamente,WORD,HARD,عمومی
 f5cddb39-4e5b-590c-a895-09aecf8b7a45,11,basar,WORD,HARD,افعال پایه
 a3c53527-322d-5c8b-a138-9749fcd7d0ab,11,vil,WORD,HARD,عمومی
-cc3a6991-a462-5346-8579-13613decb915,11,masculino/a,WORD,HARD,عمومی
+cc3a6991-a462-5346-8579-13613decb915,11,masculino / masculina,WORD,HARD,عمومی
 57d15886-c642-5c48-bf0e-49627966e828,11,la aurora,WORD,HARD,عمومی
 a131356d-317d-56ec-b5ce-c6507537514a,11,desplegar,WORD,HARD,افعال پایه
-a1e25f83-3685-5ddf-8f6d-39d685d570f6,11,flojo/a,WORD,HARD,عمومی
+a1e25f83-3685-5ddf-8f6d-39d685d570f6,11,flojo / floja,WORD,HARD,عمومی
 86799c4e-a514-5f9d-a018-e7ea3ba49a45,11,Fluir,WORD,HARD,افعال پایه
-93a06f54-2304-560f-8bc9-044293a973ae,11,basado/a,WORD,HARD,عمومی
-bfc45ca2-027d-5179-a2b4-6d139e2c60be,11,torcido/a,WORD,HARD,عمومی
+93a06f54-2304-560f-8bc9-044293a973ae,11,basado / basada,WORD,HARD,عمومی
+bfc45ca2-027d-5179-a2b4-6d139e2c60be,11,torcido / torcida,WORD,HARD,عمومی
 f75adbf0-50de-582e-b1d8-557c6b120c62,11,la corazonada,WORD,HARD,عمومی
 6859ba3e-9177-5f3e-822e-e4be1e955cbc,11,enfriar,WORD,HARD,افعال پایه
-703343d4-cfec-53cf-8f32-b82268952241,11,heroico/a,WORD,HARD,عمومی
-18792448-6443-5add-8c9e-f0081413cb52,11,vasto/a,WORD,HARD,عمومی
+703343d4-cfec-53cf-8f32-b82268952241,11,heroico / heroica,WORD,HARD,عمومی
+18792448-6443-5add-8c9e-f0081413cb52,11,vasto / vasta,WORD,HARD,عمومی
 1c256187-7894-598d-a0fd-6cb799d69d84,11,justamente,WORD,HARD,عمومی
 afeb7df5-e813-5e33-8540-d02a7622e05e,11,la valentía,WORD,HARD,عمومی
 9b86f3bc-2b4c-5502-9948-c12e3deacc98,11,empeñar,WORD,HARD,افعال پایه
 b6a2e8c6-1822-5d8c-a803-ded33445d83d,11,rellenar,WORD,HARD,افعال پایه
 99708320-e2d9-5029-8cfe-11b29825d51e,11,el arca,WORD,HARD,عمومی
-0e38de40-5864-5580-8255-dfef1d4331fa,11,estudiado/a,WORD,HARD,عمومی
+0e38de40-5864-5580-8255-dfef1d4331fa,11,estudiado / estudiada,WORD,HARD,عمومی
 11715621-c7c5-569a-9644-7ec7efd97192,11,desperdiciar,WORD,HARD,افعال پایه
 63474cea-13d9-5bc4-b3bc-3aa65a22ddbc,11,permanente,WORD,HARD,عمومی
 5ebcf588-b621-5bf3-bc90-cfbff399f9c4,11,la Pascua,WORD,HARD,عمومی
 dfbf11f9-3fd1-5eee-8293-17db11f7a722,11,el buey,WORD,HARD,عمومی
 0a14d93b-fc6c-56c4-a05b-db094f2b1674,11,la rienda,WORD,HARD,عمومی
-39ef5de6-d12a-5297-998a-b9a4a11a0df5,11,temeroso/a,WORD,HARD,عمومی
+39ef5de6-d12a-5297-998a-b9a4a11a0df5,11,temeroso / temerosa,WORD,HARD,عمومی
 727569ea-ab97-5c80-999b-d630c1134f2a,11,la ignorancia,WORD,HARD,عمومی
 a92deb0d-ce89-56fe-b072-5871267b17b3,11,Petra,WORD,HARD,عمومی
 46d07ebd-7210-54c1-97b7-d8209d3a486b,11,distante,WORD,HARD,عمومی
 8e4e4e44-d432-55c7-bcf1-e6ec409adaf5,11,la munición,WORD,HARD,عمومی
 b55b16eb-4738-578c-b51d-84aed094ddee,11,el pretexto,WORD,HARD,عمومی
-ddb7e7a6-2cad-58ed-bd56-77ac259f5c3e,11,atrasado/a,WORD,HARD,عمومی
+ddb7e7a6-2cad-58ed-bd56-77ac259f5c3e,11,atrasado / atrasada,WORD,HARD,عمومی
 83afb34e-e0ea-597f-9ac3-c98a0611cbe4,11,prácticamente,WORD,HARD,عمومی
 ee70c8e1-1835-5049-9d2c-29e4da010e3a,11,vital,WORD,HARD,عمومی
 571ea803-9b76-59db-993f-9a50b3e86c37,11,el rifle,WORD,HARD,عمومی
-81c19c37-6cd6-5a20-a12d-1dd819ee5e68,11,lanzado/a,WORD,HARD,عمومی
+81c19c37-6cd6-5a20-a12d-1dd819ee5e68,11,lanzado / lanzada,WORD,HARD,عمومی
 3a8f6ed8-24b9-5a11-9d11-54f96e15e9cd,11,rondar,WORD,HARD,افعال پایه
 a57bfbdb-e642-556c-a970-cb324df8c5ea,11,viviente,WORD,HARD,عمومی
 858f626f-99db-5ff5-8dd8-ed9a8f4e0a48,11,hostil,WORD,HARD,عمومی
@@ -7247,19 +7247,19 @@ fbbf5d39-8007-5f69-8efb-ba3f8c9156b8,11,el laberinto,WORD,HARD,عمومی
 779c6e00-6888-5d90-84dd-631f0cf045f9,11,el monje / la monja,WORD,HARD,عمومی
 332b8d29-8c99-5f31-9f08-7970349a2a07,11,misar,WORD,HARD,افعال پایه
 5b5e0b2f-22e9-5603-99bd-89b16d5c95cf,11,Frágil,WORD,HARD,عمومی
-ea561e9d-286e-5734-8346-2b8dfef54e31,11,cuidadoso/a,WORD,HARD,عمومی
+ea561e9d-286e-5734-8346-2b8dfef54e31,11,cuidadoso / cuidadosa,WORD,HARD,عمومی
 b73d5fd2-9013-5376-ae8b-9cf6a0a6d6e7,11,el latín,WORD,HARD,عمومی
 51120f14-ff0a-52a2-b758-7dd3fbdaaec3,11,el trance,WORD,HARD,عمومی
-b199280b-d428-5fa7-9a32-8bbbdea7a98a,11,irlandés/a,WORD,HARD,عمومی
+b199280b-d428-5fa7-9a32-8bbbdea7a98a,11,irlandés / irlandesa,WORD,HARD,عمومی
 5d4c2c47-3071-5493-8e14-03890eadf725,11,posar,WORD,HARD,افعال پایه
 ff2139cd-18cb-5273-89bb-8140828c5532,11,contribuir,WORD,HARD,افعال پایه
-03586e55-c657-5649-9e6e-86177bdf4e5f,11,anónimo/a,WORD,HARD,عمومی
+03586e55-c657-5649-9e6e-86177bdf4e5f,11,anónimo / anónima,WORD,HARD,عمومی
 6adf590e-484b-5309-81f8-873b59beb199,11,la ficción,WORD,HARD,عمومی
-e5444304-b0d5-517c-b231-582ca2c8aca0,11,sexto/a,WORD,HARD,اعداد و تاریخ
+e5444304-b0d5-517c-b231-582ca2c8aca0,11,sexto / sexta,WORD,HARD,اعداد و تاریخ
 47693829-62d2-59fa-8de1-cfb50ced7d42,11,tumbar,WORD,HARD,افعال پایه
-1cd2a9cc-fe9d-576d-8dd0-0e6f164294fe,11,mexicano/a,WORD,HARD,عمومی
-3fd95369-678c-58bb-b035-1c79a400b7d9,11,suizo/a,WORD,HARD,عمومی
-51385fe3-77ff-5d83-87e0-6fefe1f84b86,11,numeroso/a,WORD,HARD,عمومی
+1cd2a9cc-fe9d-576d-8dd0-0e6f164294fe,11,mexicano / mexicana,WORD,HARD,عمومی
+3fd95369-678c-58bb-b035-1c79a400b7d9,11,suizo / suiza,WORD,HARD,عمومی
+51385fe3-77ff-5d83-87e0-6fefe1f84b86,11,numeroso / numerosa,WORD,HARD,عمومی
 7f16f5d2-c2d1-59ce-a079-c273e12ecaa8,11,insoportable,WORD,HARD,عمومی
 51c7c9fd-2ab9-5eaf-923a-83face61de4e,11,el fragmento,WORD,HARD,عمومی
 1b6c9db1-999c-5eff-874a-365f70d5662d,11,enloquecer,WORD,HARD,افعال پایه
@@ -7269,10 +7269,10 @@ e5444304-b0d5-517c-b231-582ca2c8aca0,11,sexto/a,WORD,HARD,اعداد و تاری
 dd6ad582-dd57-5256-864d-90f3f90997a4,11,extra,WORD,HARD,عمومی
 9d31fcaa-7e59-5c30-8349-3228241e12d6,11,el intruso / la intrusa,WORD,HARD,عمومی
 ff4f6f27-13e2-5d20-9388-e1136411e8f7,11,el asno / la asna,WORD,HARD,عمومی
-94d90f65-10d1-506c-b663-62f8022e94c2,11,inspirado/a,WORD,HARD,عمومی
-2b32405f-028b-50d0-8f80-e0362572ee21,11,Luminoso/a,WORD,HARD,عمومی
-e2bd1f6b-ba44-5d7d-9ad3-1be55894c52d,11,previo/a,WORD,HARD,عمومی
-addd48ae-3db1-51a5-b85e-cf74a34f3ba1,11,gigantesco/a,WORD,HARD,عمومی
+94d90f65-10d1-506c-b663-62f8022e94c2,11,inspirado / inspirada,WORD,HARD,عمومی
+2b32405f-028b-50d0-8f80-e0362572ee21,11,Luminoso / luminosa,WORD,HARD,عمومی
+e2bd1f6b-ba44-5d7d-9ad3-1be55894c52d,11,previo / previa,WORD,HARD,عمومی
+addd48ae-3db1-51a5-b85e-cf74a34f3ba1,11,gigantesco / gigantesca,WORD,HARD,عمومی
 6369b970-bf8c-52ae-9782-4d40ca71d0f7,11,lamentable,WORD,HARD,عمومی
 332e51a9-1931-5b02-9680-dca5257abb8a,11,estropear,WORD,HARD,افعال پایه
 9fc4fd90-ff6a-5fab-a9a8-04cb5c121c2c,11,el capellán,WORD,HARD,عمومی
@@ -7287,15 +7287,15 @@ c2bd8768-42c2-5331-9fec-8714c8268b63,11,la categoría,WORD,HARD,عمومی
 85e8131a-5aaf-5978-8ebb-7665b472435c,11,el hierro,WORD,HARD,عمومی
 7b4f7c2a-5170-501b-8490-e03a7fd23dac,11,la variedad,WORD,HARD,عمومی
 22b9ccbd-be7a-5970-ae97-8b3f406baba1,11,el hechicero / la hechicera,WORD,HARD,عمومی
-9d354ec7-1315-5bff-b672-6f610796b63d,11,idéntico/a,WORD,HARD,عمومی
+9d354ec7-1315-5bff-b672-6f610796b63d,11,idéntico / idéntica,WORD,HARD,عمومی
 a31cfab6-26ff-520e-a689-a71913f3b95a,11,la muralla,WORD,HARD,عمومی
 77f66ccc-5011-5b6a-81d4-0e3d8014fd70,11,la crueldad,WORD,HARD,عمومی
 1df795c8-bba3-5ce9-b894-d463d1e1f9eb,11,el escondite,WORD,HARD,عمومی
-ac2aa601-7008-5dfc-b11e-4bb5bc3ad684,11,necio/a,WORD,HARD,عمومی
+ac2aa601-7008-5dfc-b11e-4bb5bc3ad684,11,necio / necia,WORD,HARD,عمومی
 83286daf-3b0f-5934-90a6-7ea0a3b47528,11,el verdugo,WORD,HARD,عمومی
 e997ba7e-24e1-5a95-83a1-551c56110739,11,la venia,WORD,HARD,عمومی
 a1c7fc75-0048-576b-86fb-47754cdbb1f2,11,el capullo,WORD,HARD,عمومی
-5b5130a9-9e48-57ba-95bf-63bfc26f5c18,11,necesitado/a,WORD,HARD,عمومی
+5b5130a9-9e48-57ba-95bf-63bfc26f5c18,11,necesitado / necesitada,WORD,HARD,عمومی
 9b8fa65e-2986-5dec-84be-8d29e5f1a1fb,11,el aparecido / la aparecida,WORD,HARD,عمومی
 bb0d7f1f-424d-5fc6-a1f7-ddbd0adcabd2,11,desatar,WORD,HARD,افعال پایه
 b0bc440b-2611-5a1d-ae9d-b65d8b3d6187,11,el arbusto,WORD,HARD,عمومی
@@ -7304,28 +7304,28 @@ bba89ba8-e3c7-51dd-a309-a8b88cca67fe,11,infernal,WORD,HARD,عمومی
 e9bfc995-00a0-5b18-9c18-e7dd0d8f085c,11,oscurecer,WORD,HARD,افعال پایه
 e88f0179-6c6d-57d5-802a-8b938794065c,11,el desfile,WORD,HARD,عمومی
 f345d7f8-5bd0-5fc4-ab8e-d741e3522dcb,11,liberal,WORD,HARD,عمومی
-b935a1fd-2571-50d2-9a83-34bb7523be8c,11,espeso/a,WORD,HARD,عمومی
+b935a1fd-2571-50d2-9a83-34bb7523be8c,11,espeso / espesa,WORD,HARD,عمومی
 40a53334-305c-54fd-b916-6973c131e66b,11,el barro,WORD,HARD,عمومی
 1a440400-de6d-5c00-b059-5982be72fb14,11,la injusticia,WORD,HARD,عمومی
 c513ade7-ecc4-5501-9e03-8093566295e1,11,la marea,WORD,HARD,عمومی
 c92b93ca-2d3d-5b1b-b5ec-f294a84737a4,11,reaccionar,WORD,HARD,افعال پایه
-c9831042-9dbb-5a1d-8625-e85122ba91a7,11,descubierto/a,WORD,HARD,عمومی
+c9831042-9dbb-5a1d-8625-e85122ba91a7,11,descubierto / descubierta,WORD,HARD,عمومی
 6c54411b-4a57-583e-b255-9efc250dae86,11,estirar,WORD,HARD,افعال پایه
 e5b40b95-e089-511c-9a36-f02d9cc314b3,11,el tanque,WORD,HARD,عمومی
 1527236d-fffe-5d4f-9a59-4fee98319147,11,el ros,WORD,HARD,عمومی
 3a6e27f0-3310-5bcd-9dbc-97fdd351aa27,11,rentar,WORD,HARD,افعال پایه
 9c54557e-1572-5e18-9520-7478009723eb,11,fijamente,WORD,HARD,عمومی
 70ec5e0b-72c6-578b-ba16-63c84959bc10,11,interminable,WORD,HARD,عمومی
-626a6f7e-5bee-5880-86a1-417b416a4f18,11,aterrador/a,WORD,HARD,عمومی
+626a6f7e-5bee-5880-86a1-417b416a4f18,11,aterrador / aterradora,WORD,HARD,عمومی
 d76e8fe2-4d65-5c35-b8ff-38e069d11316,11,Ramón,WORD,HARD,عمومی
 3fe4e702-2401-5497-a29e-52f6b3c7b4f9,11,desayunar,WORD,HARD,افعال پایه
 45f8863c-71d9-5fd9-8316-7817566d6165,11,universal,WORD,HARD,عمومی
 74dcb300-8794-596b-8643-5027530184a8,11,el sujeto / la sujeta,WORD,HARD,عمومی
-78099d9d-4e19-5465-9db3-6b1b989fcfb7,11,Metálico/a,WORD,HARD,عمومی
+78099d9d-4e19-5465-9db3-6b1b989fcfb7,11,Metálico / metálica,WORD,HARD,عمومی
 c066155e-38d1-5d3b-af10-b99e9af6fe9a,11,solucionar,WORD,HARD,افعال پایه
-57f82cb1-b49e-5c30-8ad4-2e626a7e0be0,11,disfrazado/a,WORD,HARD,عمومی
+57f82cb1-b49e-5c30-8ad4-2e626a7e0be0,11,disfrazado / disfrazada,WORD,HARD,عمومی
 397ad589-3554-50e4-8346-7eb22ac6384b,11,el alboroto,WORD,HARD,عمومی
-ef2ab274-2a56-5386-927c-b11fc4267a94,11,Exclusivo/a,WORD,HARD,عمومی
+ef2ab274-2a56-5386-927c-b11fc4267a94,11,Exclusivo / exclusiva,WORD,HARD,عمومی
 9577af7e-f054-56cf-96b5-96197c51a11c,11,gemir,WORD,HARD,افعال پایه
 b63f00c1-1a0d-5f8d-b328-ae261d5aad17,11,la miss,WORD,HARD,عمومی
 302bece8-d7f4-5960-a63c-58b41ec670d1,11,la víspera,WORD,HARD,اعداد و تاریخ
@@ -7335,7 +7335,7 @@ acf3a47d-cfb5-5bd3-ba44-cdc3f6d299f2,11,ligeramente,WORD,HARD,عمومی
 a882b063-617c-5608-b7a7-59309d39b638,11,el rebaño,WORD,HARD,عمومی
 f9ae2199-1f4e-54da-a276-d1e43420c9f8,11,el matón / la matona,WORD,HARD,عمومی
 da27e4d1-3a15-5dad-ae8d-176fe0a17751,11,caducar,WORD,HARD,افعال پایه
-0f6f1586-33a7-50f2-9011-9726c47edd75,11,expulsado/a,WORD,HARD,عمومی
+0f6f1586-33a7-50f2-9011-9726c47edd75,11,expulsado / expulsada,WORD,HARD,عمومی
 17823e81-f78b-569f-888d-ff16618ccad4,11,el monasterio,WORD,HARD,عمومی
 afd51500-883b-5e93-a71b-ad51a82bf532,11,el rasgo,WORD,HARD,عمومی
 1004ef9a-0924-57a5-b2c3-c61f1e2952a1,11,la tortura,WORD,HARD,عمومی
@@ -7348,15 +7348,15 @@ e7329dd7-61d0-59bb-9d1a-93d6df3483f4,11,variar,WORD,HARD,افعال پایه
 91333986-f980-50ab-bfdf-5a2e2df7f716,11,la generosidad,WORD,HARD,عمومی
 d963b255-273a-5eb7-8881-1e409be3b793,11,la desaparición,WORD,HARD,عمومی
 7f283e38-72d0-510d-881c-1824df42d7f1,11,israelí,WORD,HARD,عمومی
-d547e6f0-0eaa-5e4b-9c0a-a007d6dcdd2f,11,retorcido/a,WORD,HARD,عمومی
-dacb1b24-75eb-5e37-addd-ce4d8b175fa2,11,latino/a,WORD,HARD,عمومی
+d547e6f0-0eaa-5e4b-9c0a-a007d6dcdd2f,11,retorcido / retorcida,WORD,HARD,عمومی
+dacb1b24-75eb-5e37-addd-ce4d8b175fa2,11,latino / latina,WORD,HARD,عمومی
 5aa17d90-b87c-5278-8fcf-b4e765561c90,11,el tomo,WORD,HARD,عمومی
-1a066cdf-ca07-5947-8db3-66a3f847dc03,11,exagerado/a,WORD,HARD,عمومی
+1a066cdf-ca07-5947-8db3-66a3f847dc03,11,exagerado / exagerada,WORD,HARD,عمومی
 56e67a64-7a91-5275-af94-a664615e551b,11,la ventura,WORD,HARD,عمومی
 e29f3eee-8e61-58ce-a2c4-5db66e9c6827,11,la farsa,WORD,HARD,عمومی
 663ed82a-de35-5c28-ae6d-6b7ae3ab7311,11,la tiniebla,WORD,HARD,عمومی
 96ede546-3701-5926-97e8-d137fca68aee,11,el lodo,WORD,HARD,عمومی
-b5eb1e42-be57-54f4-a9d5-29dc6643ec94,11,salido/a,WORD,HARD,عمومی
+b5eb1e42-be57-54f4-a9d5-29dc6643ec94,11,salido / salida,WORD,HARD,عمومی
 92170c49-ce0b-539d-9226-25fb402ef548,11,desviar,WORD,HARD,افعال پایه
 6c067ced-4b5a-550f-be94-d31cb9023616,11,emitir,WORD,HARD,افعال پایه
 d15f5a7a-c612-5e95-b7bf-8870376d1c26,11,la convicción,WORD,HARD,عمومی
@@ -7364,32 +7364,32 @@ d15f5a7a-c612-5e95-b7bf-8870376d1c26,11,la convicción,WORD,HARD,عمومی
 f3a56c9d-28e1-5b0c-be94-0e58327e68db,11,el golfo,WORD,HARD,عمومی
 7c4fe3d0-b767-5321-8109-035542b88621,11,el refugiado / la refugiada,WORD,HARD,عمومی
 cc666ff8-5bdc-5a40-9750-6fb50c363d88,11,pinchar,WORD,HARD,افعال پایه
-16d61481-5c82-5dac-bb71-f5ff3c306e32,11,arrepentido/a,WORD,HARD,عمومی
-82a8660b-042f-520e-aeaf-05fb55e4d39d,11,violado/a,WORD,HARD,عمومی
-c31a0dd6-2470-5edc-97f0-bae02d702d05,11,avisado/a,WORD,HARD,عمومی
-1992d144-08a8-5b5e-97d3-5a00ebbde34f,11,arrojado/a,WORD,HARD,عمومی
+16d61481-5c82-5dac-bb71-f5ff3c306e32,11,arrepentido / arrepentida,WORD,HARD,عمومی
+82a8660b-042f-520e-aeaf-05fb55e4d39d,11,violado / violada,WORD,HARD,عمومی
+c31a0dd6-2470-5edc-97f0-bae02d702d05,11,avisado / avisada,WORD,HARD,عمومی
+1992d144-08a8-5b5e-97d3-5a00ebbde34f,11,arrojado / arrojada,WORD,HARD,عمومی
 62d23b4b-0952-5d14-b364-5e3c24d48d58,11,singular,WORD,HARD,عمومی
 7676b37d-8e87-5974-91bf-e764ccce2ac9,11,la rapidez,WORD,HARD,عمومی
 f7185a85-4378-5dcb-9b59-81e30ceacf23,11,Disminuir,WORD,HARD,افعال پایه
 dc42d303-f92b-541a-a2b7-46ad3bbbf73b,11,la fiera,WORD,HARD,عمومی
 79f2f68a-f804-5c1d-b6ea-3a99e722585b,11,el himno,WORD,HARD,عمومی
-f6401b84-430b-536b-bde8-70ece44ba6d6,11,republicano/a,WORD,HARD,عمومی
+f6401b84-430b-536b-bde8-70ece44ba6d6,11,republicano / republicana,WORD,HARD,عمومی
 a8c33232-2d07-53a4-a13c-d86068507e3e,11,la be,WORD,HARD,عمومی
-261b2aea-0f4b-52d9-b458-f85a70b96e1b,11,Agresivo/a,WORD,HARD,عمومی
+261b2aea-0f4b-52d9-b458-f85a70b96e1b,11,Agresivo / agresiva,WORD,HARD,عمومی
 1b98f942-2730-52de-b562-9099c5dc8367,11,indiferente,WORD,HARD,عمومی
 358ef0ed-24a7-5df3-8825-4203960a14fb,11,turbar,WORD,HARD,افعال پایه
-b3fe61c0-3fcb-5353-a4be-793db809a585,11,rosado/a,WORD,HARD,عمومی
-69dcf39a-428d-5d4e-ab43-2681fec51462,11,cubano/a,WORD,HARD,عمومی
-2bfa889d-4c2e-58ac-979c-99611924314e,11,mezquino/a,WORD,HARD,عمومی
-749566b5-8dae-589f-877a-eb669e1a8fae,11,borrado/a,WORD,HARD,عمومی
+b3fe61c0-3fcb-5353-a4be-793db809a585,11,rosado / rosada,WORD,HARD,عمومی
+69dcf39a-428d-5d4e-ab43-2681fec51462,11,cubano / cubana,WORD,HARD,عمومی
+2bfa889d-4c2e-58ac-979c-99611924314e,11,mezquino / mezquina,WORD,HARD,عمومی
+749566b5-8dae-589f-877a-eb669e1a8fae,11,borrado / borrada,WORD,HARD,عمومی
 f411afc6-b8a3-5dcc-9839-d865f5f08cd5,11,la revelación,WORD,HARD,عمومی
-d10d4ec9-9361-584f-b70e-de67931de030,11,Característico/a,WORD,HARD,عمومی
+d10d4ec9-9361-584f-b70e-de67931de030,11,Característico / característica,WORD,HARD,عمومی
 a3061159-5ec1-500d-a131-0ac040f683cf,11,la imitación,WORD,HARD,عمومی
 b5069866-2054-56d8-87ef-4e8f42a354ab,11,resucitar,WORD,HARD,افعال پایه
 64691b51-dede-5456-9d09-9da144d36b25,11,refrescar,WORD,HARD,افعال پایه
-055ca6e5-a0d9-5dc5-b2d3-c9ee3eb32d94,11,derrotado/a,WORD,HARD,عمومی
-59186d58-3d07-5221-a5a2-da3c4d5d035c,11,nativo/a,WORD,HARD,عمومی
-96039a41-df89-5bc1-91ad-8a8b07a88b1e,11,poético/a,WORD,HARD,عمومی
+055ca6e5-a0d9-5dc5-b2d3-c9ee3eb32d94,11,derrotado / derrotada,WORD,HARD,عمومی
+59186d58-3d07-5221-a5a2-da3c4d5d035c,11,nativo / nativa,WORD,HARD,عمومی
+96039a41-df89-5bc1-91ad-8a8b07a88b1e,11,poético / poética,WORD,HARD,عمومی
 a17a13f0-3200-51ff-9bfd-dc5c91c7b8c4,11,andante,WORD,HARD,عمومی
 9870d6ee-aea6-5e48-95d7-aa35a38c44ec,11,fuertemente,WORD,HARD,عمومی
 cb8efb33-faa0-521f-8449-65d8187dbcf5,11,della,WORD,HARD,عمومی
@@ -7422,25 +7422,25 @@ e8cd9e53-25e9-5f42-b9f1-027d50e907a9,11,el calabozo,WORD,HARD,عمومی
 ddcc6eab-2d5d-590a-8d63-7c52e0738386,11,la esfera,WORD,HARD,عمومی
 e10aedac-ca8b-508a-80b7-05094d1e2dc6,11,la ballena,WORD,HARD,عمومی
 2c8e55b6-8684-505c-802c-be1bbea15ca9,11,el pícaro / la pícara,WORD,HARD,عمومی
-999c9277-bae3-5d92-a8d1-93ed4ffbb0d5,11,tibio/a,WORD,HARD,عمومی
+999c9277-bae3-5d92-a8d1-93ed4ffbb0d5,11,tibio / tibia,WORD,HARD,عمومی
 1da62706-f87b-5ec2-b4c7-b520fbdcd598,11,la nobleza,WORD,HARD,عمومی
 acc356a0-3a9f-5857-bf43-b6344c3094c6,11,atroz,WORD,HARD,عمومی
 84252ec5-1aa6-5ece-85dc-f06d1ba708a7,11,cultivar,WORD,HARD,افعال پایه
 770b60ec-2b84-528a-80ee-078d290d26be,11,el masón / la masona,WORD,HARD,عمومی
-9e63dafe-0f44-57cb-afb1-52df9bd5384a,11,arrancado/a,WORD,HARD,عمومی
+9e63dafe-0f44-57cb-afb1-52df9bd5384a,11,arrancado / arrancada,WORD,HARD,عمومی
 1d250a33-fa5a-5d68-9414-c28f42254bbf,11,remar,WORD,HARD,افعال پایه
 05f230f1-30cc-5f5b-95df-7bb5138e0ca4,11,arañar,WORD,HARD,افعال پایه
 6c5a1c2d-1ec3-5294-9447-f04e41a2dbd4,11,la burla,WORD,HARD,عمومی
 c6678e0f-5bd2-5938-8f53-c94a9ef3c751,11,destacar,WORD,HARD,افعال پایه
-ac2a11e0-c172-5673-b7f6-e8e6c65a9813,11,escocés/a,WORD,HARD,عمومی
+ac2a11e0-c172-5673-b7f6-e8e6c65a9813,11,escocés / escocesa,WORD,HARD,عمومی
 b93664b3-b1f4-5fff-8a7a-ee657a74fa93,11,el tormento,WORD,HARD,عمومی
 b01db0fd-fb05-56d4-893c-8cd35577871d,11,la trompeta,WORD,HARD,عمومی
-0513efdd-24d4-5751-b2d8-dd57b29b09d6,11,sobrio/a,WORD,HARD,عمومی
+0513efdd-24d4-5751-b2d8-dd57b29b09d6,11,sobrio / sobria,WORD,HARD,عمومی
 b855801a-e8a1-5e9c-ac32-26e91f098922,11,audaz,WORD,HARD,عمومی
 ef899aa8-dd0a-5fde-876b-6ed05e9d3d57,11,susurrar,WORD,HARD,افعال پایه
 f9a8a473-41d8-5a3d-8052-5b10ff59b5d4,11,la armadura,WORD,HARD,عمومی
 77cb0231-6d1e-52de-84c7-8d4386a9eb34,11,invertir,WORD,HARD,افعال پایه
-c3ae690b-c02b-530a-9283-f6fb7a1f3beb,11,advertido/a,WORD,HARD,عمومی
+c3ae690b-c02b-530a-9283-f6fb7a1f3beb,11,advertido / advertida,WORD,HARD,عمومی
 bcf4e5df-dd33-5d07-a279-a43265737cda,11,El santuario,WORD,HARD,عمومی
 76bc6713-6ea0-5513-8097-46a431242368,11,visual,WORD,HARD,عمومی
 b2bbc7f8-877c-5aee-84e7-98b1a992b791,11,la determinación,WORD,HARD,عمومی
@@ -7450,21 +7450,21 @@ eb5fa333-bb7f-5922-bc71-23660b78013f,11,la conquista,WORD,HARD,عمومی
 bab57c67-c77c-513e-8e07-6e97a965b917,11,Berlín,WORD,HARD,عمومی
 6e1512f8-f6da-54bd-a9fc-0092164537a3,11,el pantano,WORD,HARD,عمومی
 b23a47c8-0291-54ce-bcca-e1bea6f681b5,11,florecer,WORD,HARD,افعال پایه
-d245cc66-4bd4-55a9-8fd2-ae9472de99c9,11,arrestado/a,WORD,HARD,عمومی
+d245cc66-4bd4-55a9-8fd2-ae9472de99c9,11,arrestado / arrestada,WORD,HARD,عمومی
 f03c96ac-3a1c-57d4-9075-1d85728e8ded,11,la inquietud,WORD,HARD,عمومی
-21eb2c8d-ecd7-579a-87eb-0c423cff8b96,11,granado/a,WORD,HARD,عمومی
+21eb2c8d-ecd7-579a-87eb-0c423cff8b96,11,granado / granada,WORD,HARD,عمومی
 7f86f97c-e17c-502a-9251-49f320762476,11,el regimiento,WORD,HARD,عمومی
 69627db1-90ac-5426-841b-ceb0e5af7288,11,bloquear,WORD,HARD,افعال پایه
 6df36311-6c8a-5ba0-b308-3b3a0d499771,11,embarcar,WORD,HARD,افعال پایه
 f3350fb0-f75d-5c8d-a698-2ba53c17a005,11,el éxtasis,WORD,HARD,عمومی
 1563b5cb-6704-554b-90d3-9a0445a1fe3b,11,la hoguera,WORD,HARD,عمومی
 19e84c51-ccb9-59be-83d5-bc1e70e259ee,11,la invasión,WORD,HARD,عمومی
-5fc33fae-4efc-5d1a-ad34-e66abe1ce34a,11,chiflado/a,WORD,HARD,عمومی
+5fc33fae-4efc-5d1a-ad34-e66abe1ce34a,11,chiflado / chiflada,WORD,HARD,عمومی
 d6abc16e-d49f-559d-91f5-d709319a6218,11,el gemido,WORD,HARD,عمومی
 622dd5eb-c791-5ca7-a908-882888809fe1,11,consciente,WORD,HARD,عمومی
 02f9e13c-c661-5d00-8885-388f84a9d9b6,11,la plaga,WORD,HARD,عمومی
 0b7aadb2-2c70-5fd3-b4b3-4c276aa231a4,11,invencible,WORD,HARD,عمومی
-eed15dc9-2715-5d2c-b42c-ba69849b8c5d,11,desdichado/a,WORD,HARD,عمومی
+eed15dc9-2715-5d2c-b42c-ba69849b8c5d,11,desdichado / desdichada,WORD,HARD,عمومی
 7f2a4855-ea14-5504-bb49-2942b33cabfa,11,criticar,WORD,HARD,افعال پایه
 76c7122d-91bf-5259-8e88-b5425a325cb6,11,la trama,WORD,HARD,عمومی
 d011a0ec-7a1c-579f-a34a-3edc25cab587,11,depositar,WORD,HARD,افعال پایه
@@ -7479,12 +7479,12 @@ c3275e2b-2da6-5dd2-8b0c-e570eacd4361,11,tornar,WORD,HARD,افعال پایه
 cfc3e728-9c75-54a0-b84e-843f935051b0,11,el vampiro / la vampira,WORD,HARD,عمومی
 b8c0dfe7-9a4a-57b0-9d8e-65bcf8d58b07,11,humillar,WORD,HARD,افعال پایه
 f49001ff-78fc-583e-89b5-1dbc92ded6ef,11,necesariamente,WORD,HARD,عمومی
-0f5088e5-4528-5ee4-b52b-46c0308c4f45,11,diabólico/a,WORD,HARD,عمومی
+0f5088e5-4528-5ee4-b52b-46c0308c4f45,11,diabólico / diabólica,WORD,HARD,عمومی
 f5934449-01ce-585f-9d8f-de7275210585,11,meditar,WORD,HARD,افعال پایه
-a036d532-d51a-565c-806e-7d1037a505da,11,acertado/a,WORD,HARD,عمومی
+a036d532-d51a-565c-806e-7d1037a505da,11,acertado / acertada,WORD,HARD,عمومی
 8d33d986-f354-549e-bed1-53cd623138e7,11,interponer,WORD,HARD,افعال پایه
-c11a2c75-71d1-5dd5-8dbd-d26c4cc28a1b,11,repetido/a,WORD,HARD,عمومی
-43fa7862-6d90-549b-8ace-9e665ffb1109,11,terco/a,WORD,HARD,عمومی
+c11a2c75-71d1-5dd5-8dbd-d26c4cc28a1b,11,repetido / repetida,WORD,HARD,عمومی
+43fa7862-6d90-549b-8ace-9e665ffb1109,11,terco / terca,WORD,HARD,عمومی
 e0ea2fdf-2051-580b-a8bb-2251d416701b,11,liar,WORD,HARD,افعال پایه
 f49e9a0d-451a-5918-927a-353ed0293000,11,el puerco / la puerca,WORD,HARD,عمومی
 a39bec45-e834-562f-a7f2-6890d108b7b9,11,derretir,WORD,HARD,افعال پایه
@@ -7492,49 +7492,49 @@ a39bec45-e834-562f-a7f2-6890d108b7b9,11,derretir,WORD,HARD,افعال پایه
 7115bc3c-e0f5-5b65-aef1-00580be501f6,11,coronar,WORD,HARD,افعال پایه
 6785566a-a758-5513-8113-4907c178db96,11,el temperamento,WORD,HARD,عمومی
 0bb32948-e0ff-51fa-a7bc-3ae11dea6a5a,11,despejar,WORD,HARD,افعال پایه
-a7ecca48-22b6-550c-9d1b-11bf55428e20,11,mutuo/a,WORD,HARD,عمومی
+a7ecca48-22b6-550c-9d1b-11bf55428e20,11,mutuo / mutua,WORD,HARD,عمومی
 962c60fa-a784-57fb-9f36-ce275fc8fd44,11,mutuamente,WORD,HARD,عمومی
 1229653b-e960-5ca5-ac14-04b86c682b55,11,solemne,WORD,HARD,عمومی
 2249d77d-aecd-5e77-944a-7600cef091f7,11,el satélite,WORD,HARD,عمومی
-11ff7b87-8684-53b2-9fa4-fdf9e0631838,11,humillado/a,WORD,HARD,عمومی
+11ff7b87-8684-53b2-9fa4-fdf9e0631838,11,humillado / humillada,WORD,HARD,عمومی
 aa7cdc98-a30e-5a2b-bd3e-39d2709ad38b,11,el aldeano / la aldeana,WORD,HARD,عمومی
 c7231b2b-b8b8-52d1-9de8-3fb55c964827,11,impulsar,WORD,HARD,افعال پایه
-9badaacc-465f-57d4-b781-0bb275cc9504,11,holandés/a,WORD,HARD,عمومی
-70ca8c4d-81ab-5284-a3c7-95cf7dfd8cf1,11,frontero/a,WORD,HARD,عمومی
+9badaacc-465f-57d4-b781-0bb275cc9504,11,holandés / holandesa,WORD,HARD,عمومی
+70ca8c4d-81ab-5284-a3c7-95cf7dfd8cf1,11,frontero / frontera,WORD,HARD,عمومی
 e96392cf-ffe2-5d5f-9d44-5d27f2ba9c97,11,espumar,WORD,HARD,افعال پایه
 2fe42294-5793-5259-9a0c-ba80ccc0164d,11,el violín,WORD,HARD,عمومی
 d7dea743-5c62-5516-950f-e84b81838f95,11,el terremoto,WORD,HARD,عمومی
 f01c094e-1c80-5f0f-a232-722148592af6,11,Posterior,WORD,HARD,عمومی
 4ae79b3a-d4ce-5f4e-8357-56ab427bf52f,11,el resplandor,WORD,HARD,عمومی
 38ba74b4-3271-5915-aca8-23698b6fb29e,11,el murmullo,WORD,HARD,عمومی
-50b1662b-c5a8-5201-9a16-5f0076e8ae2d,11,opuesto/a,WORD,HARD,عمومی
-0b843269-6d07-57d3-b8af-518beba3a3aa,11,calmado/a,WORD,HARD,عمومی
-b8fd49f2-6af3-5bd3-99c1-39c9b8d10dc2,11,ingrato/a,WORD,HARD,عمومی
+50b1662b-c5a8-5201-9a16-5f0076e8ae2d,11,opuesto / opuesta,WORD,HARD,عمومی
+0b843269-6d07-57d3-b8af-518beba3a3aa,11,calmado / calmada,WORD,HARD,عمومی
+b8fd49f2-6af3-5bd3-99c1-39c9b8d10dc2,11,ingrato / ingrata,WORD,HARD,عمومی
 6c2a6fad-5416-524e-b047-316a7c047a48,11,Derrumbar,WORD,HARD,افعال پایه
 a32937f8-d408-509e-8ce0-b2a0e0e82d45,11,la abundancia,WORD,HARD,عمومی
 481f465a-ebf4-5e2f-9b61-5ca4da0d15eb,11,la identidad,WORD,HARD,عمومی
-600b8cda-bbc0-5216-98a3-1124d216d268,11,británico/a,WORD,HARD,عمومی
-04c67581-10fa-5bc5-ada6-b44ad232ce39,11,perverso/a,WORD,HARD,عمومی
+600b8cda-bbc0-5216-98a3-1124d216d268,11,británico / británica,WORD,HARD,عمومی
+04c67581-10fa-5bc5-ada6-b44ad232ce39,11,perverso / perversa,WORD,HARD,عمومی
 ab1b40ae-f7e2-529a-8502-8506bdec5764,11,el pro,WORD,HARD,عمومی
 e5c764e4-dd77-511f-ae9e-b27a69ca849a,11,la melodía,WORD,HARD,عمومی
-c1f58975-8116-5e28-8672-d6a1d4e6def4,11,asombrado/a,WORD,HARD,عمومی
+c1f58975-8116-5e28-8672-d6a1d4e6def4,11,asombrado / asombrada,WORD,HARD,عمومی
 43fc8103-3a19-5e84-9bb1-7b2f4b3d61d3,11,la humildad,WORD,HARD,عمومی
 ffd0aa98-4dd7-53f9-8ae2-526e4078801d,11,la procesión,WORD,HARD,عمومی
 4c54687e-c14b-530d-b561-b93d63ee9883,11,insensible,WORD,HARD,عمومی
 d49f5d30-627b-5af0-9c4e-5d065894326f,11,la pirámide,WORD,HARD,عمومی
 00d0b2d7-f079-5c75-a9c6-0c5f5590b820,11,persuadir,WORD,HARD,افعال پایه
 3e98a1c9-babf-5ca1-a0d4-7b0448a704cb,11,la penitencia,WORD,HARD,عمومی
-c601f855-37bf-5dfe-8867-b95efed561ad,11,sonoro/a,WORD,HARD,عمومی
-91e54624-71e1-5537-b141-9e831e9908de,11,ofensivo/a,WORD,HARD,عمومی
+c601f855-37bf-5dfe-8867-b95efed561ad,11,sonoro / sonora,WORD,HARD,عمومی
+91e54624-71e1-5537-b141-9e831e9908de,11,ofensivo / ofensiva,WORD,HARD,عمومی
 6f5c379d-bdca-5a35-a92d-879048621bd0,11,la órbita,WORD,HARD,عمومی
 6b98be3f-3870-5a60-a7e2-f5f2edd081eb,11,quienquiera,WORD,HARD,عمومی
 6530421c-cf92-5109-bdf7-5f0ca28b4b18,11,el núcleo,WORD,HARD,عمومی
 fa6977a6-84ff-50e0-ac25-af0250f3c3b4,11,suministrar,WORD,HARD,افعال پایه
 7a2f62a6-39fd-5902-8a52-3854b3701e0d,11,acomodar,WORD,HARD,افعال پایه
 4bc94ca1-0716-5d69-93d2-7b8e3029bf7a,11,sumamente,WORD,HARD,عمومی
-903f0b31-63be-562e-b3e5-b14dc49f7ab2,11,áspero/a,WORD,HARD,عمومی
+903f0b31-63be-562e-b3e5-b14dc49f7ab2,11,áspero / áspera,WORD,HARD,عمومی
 d8f01b70-7bb2-5262-b032-53b138ce12b2,11,el espectro,WORD,HARD,عمومی
-62144faf-e595-52bd-a625-7194e96ad6a0,11,amenazado/a,WORD,HARD,عمومی
+62144faf-e595-52bd-a625-7194e96ad6a0,11,amenazado / amenazada,WORD,HARD,عمومی
 73aadb74-c966-528b-bcc5-198c42cebd7d,11,veinticinco,WORD,HARD,اعداد و تاریخ
 c3e58d9e-5724-51dd-94b0-b2afbeed33f5,11,lamer,WORD,HARD,افعال پایه
 fc8e4f3a-cad2-5b9b-9684-4b7fddeb647d,11,el empuje,WORD,HARD,عمومی
@@ -7545,18 +7545,18 @@ c097459f-8bfd-56fe-944b-5c9058959eb1,11,insolente,WORD,HARD,عمومی
 12573606-3c14-5cc4-963f-0f15d63f4ec3,11,almacenar,WORD,HARD,افعال پایه
 dea204f8-badc-5a8e-9618-6780d02fb967,11,libremente,WORD,HARD,عمومی
 9131befa-4786-50b4-bb16-ee1e1152cacd,11,Sustituir,WORD,HARD,افعال پایه
-b4f30fc8-a760-54dd-8307-cf917bb59c78,11,escandaloso/a,WORD,HARD,عمومی
-ee1a7fca-a61a-564f-a5d5-3736998c5449,11,venenoso/a,WORD,HARD,عمومی
+b4f30fc8-a760-54dd-8307-cf917bb59c78,11,escandaloso / escandalosa,WORD,HARD,عمومی
+ee1a7fca-a61a-564f-a5d5-3736998c5449,11,venenoso / venenosa,WORD,HARD,عمومی
 59e57ed7-7ef4-51f5-af98-95056eeb8662,11,radical,WORD,HARD,عمومی
 0cfb6dc7-f969-560e-af86-4e8503de45c2,11,la agresión,WORD,HARD,عمومی
 2b40d987-175d-59b6-a614-f034dfcc042c,11,la codicia,WORD,HARD,عمومی
 9ec2677e-3184-58ff-9390-bd26278df774,11,reposar,WORD,HARD,افعال پایه
 65a83372-10b0-5571-8e31-a5404607d0f8,11,la humillación,WORD,HARD,عمومی
 cd2be3c9-c77a-5cba-927c-8e0a3e4f67ff,11,la lady,WORD,HARD,عمومی
-20b837de-800f-50ce-b187-b6143fef5c62,11,literario/a,WORD,HARD,عمومی
+20b837de-800f-50ce-b187-b6143fef5c62,11,literario / literaria,WORD,HARD,عمومی
 e9c4ba96-8da3-56cb-aac9-7b9f0f52a311,11,la víbora,WORD,HARD,عمومی
 9c022449-75c4-537f-abfb-ba31a59cc9d5,11,el secuestrado / la secuestrada,WORD,HARD,عمومی
-251fb985-a6b9-5ca7-8de6-6da3c839c528,11,piadoso/a,WORD,HARD,عمومی
+251fb985-a6b9-5ca7-8de6-6da3c839c528,11,piadoso / piadosa,WORD,HARD,عمومی
 38eb39b9-efa9-592e-9d69-5eda78b56f89,11,la elegancia,WORD,HARD,عمومی
 f06486f2-201d-5d29-99fc-d4ca6ab4d162,11,favorecer,WORD,HARD,افعال پایه
 0821d0c4-8fd1-58a2-8b50-cc50b91b6e50,11,imprudente,WORD,HARD,عمومی
@@ -7565,47 +7565,47 @@ f494dc0d-eb4e-52da-9258-05cde336d187,11,el marica,WORD,HARD,عمومی
 c4d85029-39ad-53e1-b9bd-57bf30f386bb,11,el bribón / la bribona,WORD,HARD,عمومی
 5da4d14d-d638-53e7-b68a-ffca20d2fb99,11,condicional,WORD,HARD,عمومی
 9f26c5f8-049b-5158-88a0-ecf35c75264c,11,el polo,WORD,HARD,عمومی
-f243f80e-16ab-53e8-9106-1d561735de41,11,mediano/a,WORD,HARD,عمومی
+f243f80e-16ab-53e8-9106-1d561735de41,11,mediano / mediana,WORD,HARD,عمومی
 e27f6c7a-5744-5ae7-b95c-9fdaa458e196,11,enteramente,WORD,HARD,عمومی
 64165570-03e2-535c-80a4-13940fe674aa,11,el bloqueo,WORD,HARD,عمومی
 6f9679f9-2cba-5a5e-a9e6-4e8cd2bb1da9,11,la burbuja,WORD,HARD,عمومی
 124af188-5fe4-5562-9293-62e2ae0c213b,11,ahorcar,WORD,HARD,افعال پایه
 0f7d8ff0-ead3-57af-bd4b-545c079226d4,11,empacar,WORD,HARD,افعال پایه
 01f9b75a-58f6-54d3-a006-a6129f0c4ef5,11,la ofensa,WORD,HARD,عمومی
-ceec4e5d-7eaf-56d3-a40b-801a1a68104c,11,irónico/a,WORD,HARD,عمومی
+ceec4e5d-7eaf-56d3-a40b-801a1a68104c,11,irónico / irónica,WORD,HARD,عمومی
 c2b222cd-834a-5e4f-bf64-b908f81249c9,11,la liberación,WORD,HARD,عمومی
 fba5f616-48a6-56e9-8a57-79704db78b18,11,gay,WORD,HARD,عمومی
-6b6b02c8-8ae0-5088-8b61-fadce26fae81,11,sensato/a,WORD,HARD,عمومی
+6b6b02c8-8ae0-5088-8b61-fadce26fae81,11,sensato / sensata,WORD,HARD,عمومی
 351abd61-a577-5784-a15a-e321ea8ba57c,11,continuamente,WORD,HARD,عمومی
 f6266c58-1609-5cea-bfd8-05e039c9c559,11,la muchedumbre,WORD,HARD,عمومی
-43001ede-1877-5d78-9666-d16707c054fa,11,rabioso/a,WORD,HARD,عمومی
-fce791d9-4dc5-562e-8082-00740817bbba,11,relativo/a,WORD,HARD,عمومی
+43001ede-1877-5d78-9666-d16707c054fa,11,rabioso / rabiosa,WORD,HARD,عمومی
+fce791d9-4dc5-562e-8082-00740817bbba,11,relativo / relativa,WORD,HARD,عمومی
 5249c59c-98d0-53d0-9827-5fd8f1d9a27a,11,individual,WORD,HARD,عمومی
-b24e9897-d17e-584f-a3bb-e5945483a74c,11,pegajoso/a,WORD,HARD,عمومی
-3d79432c-20b4-5145-886c-938fa9a32825,11,monstruoso/a,WORD,HARD,عمومی
+b24e9897-d17e-584f-a3bb-e5945483a74c,11,pegajoso / pegajosa,WORD,HARD,عمومی
+3d79432c-20b4-5145-886c-938fa9a32825,11,monstruoso / monstruosa,WORD,HARD,عمومی
 c6f1500a-1534-55ec-ac01-ec3d883df25f,11,la flora,WORD,HARD,عمومی
 95af8645-ecba-5420-88cd-01a7e0b91a04,11,La inclinación,WORD,HARD,عمومی
 4300f95b-c00c-5b28-995b-3c4513b5530a,11,el sapo,WORD,HARD,عمومی
-273bffee-99ec-55e6-aeb3-0baace51fd45,11,quinientos/as,WORD,HARD,اعداد و تاریخ
+273bffee-99ec-55e6-aeb3-0baace51fd45,11,quinientos / quinientas,WORD,HARD,اعداد و تاریخ
 528cd3aa-8a71-5390-bbee-62777a66e715,11,acosar,WORD,HARD,افعال پایه
 8f06cf68-3012-55bb-ba22-cd1dcbee393f,11,el gatillo,WORD,HARD,عمومی
 ce20912e-6f1b-5f08-90af-92c857d781f6,11,rascar,WORD,HARD,افعال پایه
 2c8d90fa-347b-58a0-bdac-b3d02522d75f,11,frotar,WORD,HARD,افعال پایه
 392c3823-1138-5d56-aae9-3ef8cc168101,11,anotar,WORD,HARD,افعال پایه
 9874124f-2be6-5b16-bf90-b0edfae96db7,11,sensual,WORD,HARD,عمومی
-89627b5a-74a4-5716-92fa-08adc39f0177,11,séptimo/a,WORD,HARD,اعداد و تاریخ
-8fad3e64-7d82-592a-8472-05e85fa7e32a,11,disgustado/a,WORD,HARD,عمومی
+89627b5a-74a4-5716-92fa-08adc39f0177,11,séptimo / séptima,WORD,HARD,اعداد و تاریخ
+8fad3e64-7d82-592a-8472-05e85fa7e32a,11,disgustado / disgustada,WORD,HARD,عمومی
 e7b8ecef-bcdd-5c42-adbf-8d94fbd76503,11,la tempestad,WORD,HARD,عمومی
-ec475b9c-bd55-5d7c-88cd-0af0da2c2827,11,excesivo/a,WORD,HARD,عمومی
+ec475b9c-bd55-5d7c-88cd-0af0da2c2827,11,excesivo / excesiva,WORD,HARD,عمومی
 de412445-1ed9-5c94-a984-78bdf45bb064,11,implacable,WORD,HARD,عمومی
 c8d676f8-217c-56dd-8e62-aea9fc32284c,11,asombrar,WORD,HARD,افعال پایه
 392ec3c4-a1f9-544b-a6b3-d36c176a7180,11,la transformación,WORD,HARD,عمومی
-de43434b-410e-50be-bd98-4b63fccefedb,11,inofensivo/a,WORD,HARD,عمومی
+de43434b-410e-50be-bd98-4b63fccefedb,11,inofensivo / inofensiva,WORD,HARD,عمومی
 c7877ad1-d4b7-559f-bec6-2d207de400a1,11,abundante,WORD,HARD,عمومی
-5ca1a014-dc8c-5a79-9872-b3122174f504,11,agarrado/a,WORD,HARD,عمومی
-093c0170-0e87-556e-b08c-9c144e8117b0,11,indigno/a,WORD,HARD,عمومی
+5ca1a014-dc8c-5a79-9872-b3122174f504,11,agarrado / agarrada,WORD,HARD,عمومی
+093c0170-0e87-556e-b08c-9c144e8117b0,11,indigno / indigna,WORD,HARD,عمومی
 1f0d22b9-dd61-5a0e-bf1b-a61b35576fa2,11,la pulga,WORD,HARD,عمومی
-29c76e07-c3c9-58af-91fd-d621ee2fa53b,11,concreto/a,WORD,HARD,عمومی
+29c76e07-c3c9-58af-91fd-d621ee2fa53b,11,concreto / concreta,WORD,HARD,عمومی
 cbf7170d-261e-595c-87be-7ce80507b678,11,la intriga,WORD,HARD,عمومی
 4d59c3bf-6d03-5318-a2b5-c1e351ec79e5,11,sublime,WORD,HARD,عمومی
 a09a9130-36de-503b-bc85-ee9982de9407,11,en pos de,WORD,HARD,عمومی
@@ -7615,34 +7615,34 @@ c65af02d-fee2-5a6c-80a8-d02a6d6f1e25,11,la ilustración,WORD,HARD,عمومی
 4fef6ada-23a2-537f-82d4-a62a804dc3e0,11,disfrazar,WORD,HARD,افعال پایه
 21c8f451-a3f3-57c8-9371-0d3cc23495fa,11,el lienzo,WORD,HARD,عمومی
 e2294764-25d4-578c-aab6-8cd569770936,11,el escudero,WORD,HARD,عمومی
-5f0dc3a9-3095-5614-9443-c7b3aa843843,11,melancólico/a,WORD,HARD,عمومی
+5f0dc3a9-3095-5614-9443-c7b3aa843843,11,melancólico / melancólica,WORD,HARD,عمومی
 889a8af2-947f-5210-8360-3a26a4abefc8,11,Extraer,WORD,HARD,افعال پایه
-46e7329c-60d2-5d78-8761-1da297a08085,11,décimo/a,WORD,HARD,اعداد و تاریخ
-0b459e66-d7f4-5668-9136-9f8e99775912,11,Portugués/a,WORD,HARD,عمومی
-c754f53a-748f-554a-b54c-1147fdc6df53,11,sumo/a,WORD,HARD,عمومی
+46e7329c-60d2-5d78-8761-1da297a08085,11,décimo / décima,WORD,HARD,اعداد و تاریخ
+0b459e66-d7f4-5668-9136-9f8e99775912,11,Portugués / portuguesa,WORD,HARD,عمومی
+c754f53a-748f-554a-b54c-1147fdc6df53,11,sumo / suma,WORD,HARD,عمومی
 6dc69a90-3053-5cf4-b4a7-ce113e6a6d23,11,desempeñar,WORD,HARD,افعال پایه
 0fe4f9ce-bd03-5e33-9bb2-e5e028f0d719,11,fallecer,WORD,HARD,افعال پایه
 c999f738-5b4f-5245-abbd-32484743a6ee,11,recurrir,WORD,HARD,افعال پایه
 1ec92667-d27f-5900-a7f7-dad791d5c894,11,el patricio / la patricia,WORD,HARD,عمومی
 e9a3cd41-0a8b-5b80-a3ff-c3d263ad2561,11,engendrar,WORD,HARD,افعال پایه
-5e0f7e2a-1905-5280-80ff-2157ecd51bd2,11,retrasado/a,WORD,HARD,عمومی
+5e0f7e2a-1905-5280-80ff-2157ecd51bd2,11,retrasado / retrasada,WORD,HARD,عمومی
 3e11fa7f-bb75-542a-b110-ea915d94ac96,11,el cartucho,WORD,HARD,عمومی
 9a817717-1fa9-5cad-b50a-258493e74b21,11,bautista,WORD,HARD,عمومی
 61539cb3-c8cb-57af-bcea-ff908e5ff2e2,11,el mosquito,WORD,HARD,عمومی
 42f2d101-64ef-5171-82ff-4e39b8948ffa,11,terriblemente,WORD,HARD,عمومی
 831372b4-f7c7-5b02-afe4-7c50807c2bbd,11,esquivar,WORD,HARD,افعال پایه
-53b42950-d3a7-53b0-864b-b1797a5bcce1,11,paralelo/a,WORD,HARD,عمومی
+53b42950-d3a7-53b0-864b-b1797a5bcce1,11,paralelo / paralela,WORD,HARD,عمومی
 027d5f94-a411-51ca-a50c-770f2ffc50c4,11,trepar,WORD,HARD,افعال پایه
 3a01f206-d926-5994-a005-a7d1eab14911,11,Bob,WORD,HARD,عمومی
 bfbd5b7d-54a9-5d96-9b9a-e84454598536,11,la serenidad,WORD,HARD,عمومی
-b4dda9d5-37a6-5789-ab14-3915ddbacec2,11,Brusco/a,WORD,HARD,عمومی
+b4dda9d5-37a6-5789-ab14-3915ddbacec2,11,Brusco / brusca,WORD,HARD,عمومی
 2a8ed691-7e70-50d3-895f-5dc9da1c07a1,11,la legua,WORD,HARD,اعداد و تاریخ
-413cc2b1-cdfd-509e-ac4e-0b238e1935d0,11,intacto/a,WORD,HARD,عمومی
-bb4f8b6c-96d6-58ef-a2dd-2ad8269c5310,11,plateado/a,WORD,HARD,عمومی
+413cc2b1-cdfd-509e-ac4e-0b238e1935d0,11,intacto / intacta,WORD,HARD,عمومی
+bb4f8b6c-96d6-58ef-a2dd-2ad8269c5310,11,plateado / plateada,WORD,HARD,عمومی
 66a5948a-4a56-5b97-92c7-faedff820d4e,11,el murciélago,WORD,HARD,عمومی
 3a7c2884-29d6-572d-a446-6856a95e618f,11,el cisne,WORD,HARD,عمومی
 bd487d9c-6447-5c3a-a00d-2cd0e0374d9c,11,predicar,WORD,HARD,افعال پایه
-7c3b20ff-1a7e-5e4a-9ddd-d7fad2aacd28,11,externo/a,WORD,HARD,عمومی
+7c3b20ff-1a7e-5e4a-9ddd-d7fad2aacd28,11,externo / externa,WORD,HARD,عمومی
 153c2747-d387-5047-8cb9-c101e86f802a,11,Desembarcar,WORD,HARD,افعال پایه
 ad94400e-4d34-570e-b913-7d644f61d990,11,aproximadamente,WORD,HARD,عمومی
 a9678be6-c0ca-5461-9f51-8c516cd12663,11,La ráfaga,WORD,HARD,عمومی
@@ -7650,16 +7650,16 @@ f092c3d8-b8a9-5a3f-9bcc-dc6ed5456646,11,la puñalada,WORD,HARD,عمومی
 dd9bfe72-658d-5c0d-a1fe-98a8aceeefb6,11,súper,WORD,HARD,مکالمه روزمره
 c4b0380d-e20c-5e83-8487-9d747f38e032,11,célebre,WORD,HARD,عمومی
 307f61ad-2a54-5d65-bfcf-8d9172aede0e,11,aprisa,WORD,HARD,عمومی
-0215a8e3-af0b-5942-90eb-c139fe3ec030,11,odioso/a,WORD,HARD,عمومی
-40bbffb3-cbad-56b4-afd8-425df8a1a2b4,11,Rígido/a,WORD,HARD,عمومی
+0215a8e3-af0b-5942-90eb-c139fe3ec030,11,odioso / odiosa,WORD,HARD,عمومی
+40bbffb3-cbad-56b4-afd8-425df8a1a2b4,11,Rígido / rígida,WORD,HARD,عمومی
 5aea86a8-58f5-55ed-bbba-1d7b3d90665e,11,el átomo,WORD,HARD,عمومی
 3256071d-79a9-5271-a09f-b47ddfd9657f,11,el centímetro,WORD,HARD,اعداد و تاریخ
 0193c8e0-a494-5911-a1cd-2baab512dec3,11,retrasar,WORD,HARD,افعال پایه
 5b281e9f-9c13-5cb1-87a7-f6c83d40ebd4,11,legar,WORD,HARD,افعال پایه
-eadddeeb-1b81-50f0-bf35-a0c4a100ca2a,11,imaginario/a,WORD,HARD,عمومی
-5c5450cd-637c-51eb-b9e4-f33dabb4eec6,11,asiático/a,WORD,HARD,عمومی
+eadddeeb-1b81-50f0-bf35-a0c4a100ca2a,11,imaginario / imaginaria,WORD,HARD,عمومی
+5c5450cd-637c-51eb-b9e4-f33dabb4eec6,11,asiático / asiática,WORD,HARD,عمومی
 e83c3ff6-a783-5452-b468-796dc9b2c605,11,altamente,WORD,HARD,عمومی
-2f8d885e-b830-5e7e-8ac7-a9298af07d78,11,penoso/a,WORD,HARD,عمومی
+2f8d885e-b830-5e7e-8ac7-a9298af07d78,11,penoso / penosa,WORD,HARD,عمومی
 507e1c0e-5934-5581-b693-060288055358,11,traducir,WORD,HARD,افعال پایه
 055eb113-9d32-5231-851a-51a2752a941d,11,irresistible,WORD,HARD,عمومی
 b0614804-6845-55fa-84a4-6e0317ce0bfb,11,realista,WORD,HARD,عمومی
@@ -7671,14 +7671,14 @@ dffd4a24-ce0b-5d6f-8c8b-2e9436d02721,11,soldar,WORD,HARD,افعال پایه
 d300cfd0-5efe-52cd-be7b-bffffe16de0e,11,Agotar,WORD,HARD,افعال پایه
 da4ef6d9-29f7-5327-b166-47afb8af9a4f,11,la llanura,WORD,HARD,عمومی
 2b64fcb4-616a-5447-a57c-a7b59c642e2f,11,la antorcha,WORD,HARD,عمومی
-cfcf7c11-71ca-5fdb-9848-8ecac6825589,11,movido/a,WORD,HARD,عمومی
-ff55c8de-3123-566b-8e93-f48b4dd6dd94,11,vago/a,WORD,HARD,عمومی
+cfcf7c11-71ca-5fdb-9848-8ecac6825589,11,movido / movida,WORD,HARD,عمومی
+ff55c8de-3123-566b-8e93-f48b4dd6dd94,11,vago / vaga,WORD,HARD,عمومی
 d555c51c-7ca7-5973-b61b-28a011ab1637,11,ilustre,WORD,HARD,عمومی
 bec6d6d3-e0e8-5922-830e-396db74cdc39,11,el vicario / la vicaria,WORD,HARD,عمومی
 2ab326ed-414d-5b28-b6d3-4cc5ca185bbf,11,acechar,WORD,HARD,افعال پایه
 64869f02-eb01-5ff3-b4be-997d767ef0c7,11,conferenciar,WORD,HARD,افعال پایه
 00da038b-b373-53f1-9395-796a58d03740,11,contraer,WORD,HARD,افعال پایه
-53284354-41d0-505e-be8a-56232ad5546f,11,regalado/a,WORD,HARD,عمومی
+53284354-41d0-505e-be8a-56232ad5546f,11,regalado / regalada,WORD,HARD,عمومی
 3b3c3953-fcc3-5099-8fa2-21b075459c9d,11,Autorizar,WORD,HARD,افعال پایه
 a0784525-c4a1-5cfe-880d-39954e2ef4f1,11,maltratar,WORD,HARD,افعال پایه
 0c61a66e-80ef-5d04-8de7-8749eda0b639,11,extravagante,WORD,HARD,عمومی
@@ -7691,21 +7691,21 @@ f145aadc-7412-5944-b99a-0059e19b494d,11,la reliquia,WORD,HARD,عمومی
 ae81932c-189b-5f55-b710-b597fb07de0f,11,el compás,WORD,HARD,عمومی
 e1c559bb-d5c2-59a0-966b-01efaaa0330a,11,púrpura,WORD,HARD,عمومی
 42e8c958-446a-51ba-bbba-b93616ba2a8e,11,el canario / la canaria,WORD,HARD,عمومی
-ef14cc0c-9849-54d4-9ab2-71ba014cc7e9,11,exótico/a,WORD,HARD,عمومی
+ef14cc0c-9849-54d4-9ab2-71ba014cc7e9,11,exótico / exótica,WORD,HARD,عمومی
 d2a8c82d-3bd1-5624-954e-9a4b956429a5,11,el castellano,WORD,HARD,عمومی
 13b0226f-eb13-5093-8208-5f62967aede3,11,expulsar,WORD,HARD,افعال پایه
-809c204f-ebf2-55b8-8f21-4de31b299c64,11,quebrado/a,WORD,HARD,عمومی
+809c204f-ebf2-55b8-8f21-4de31b299c64,11,quebrado / quebrada,WORD,HARD,عمومی
 1fbba123-a41d-54de-9f40-be974bd83c09,11,mascar,WORD,HARD,افعال پایه
 a9f7578a-44bf-5655-82b0-4dadb7fcded8,11,la suposición,WORD,HARD,عمومی
-daa07b0e-3a06-5278-bd12-a5df08784322,11,aplastado/a,WORD,HARD,عمومی
+daa07b0e-3a06-5278-bd12-a5df08784322,11,aplastado / aplastada,WORD,HARD,عمومی
 c28e0206-d429-50fc-9cad-c4dd69c136f0,11,fatigar,WORD,HARD,افعال پایه
 0ed92dcb-423d-558c-bde8-5e992b4e379b,11,descifrar,WORD,HARD,افعال پایه
 c7a0871b-8cae-5db9-99ce-3b2bc457e9f2,11,aterrar,WORD,HARD,افعال پایه
 fd13ea34-1671-5b6f-93cf-22acb7d61849,11,el charco,WORD,HARD,عمومی
 eac76369-b7c5-5051-be27-ed2f6826c62e,11,mayormente,WORD,HARD,عمومی
-ea63c8d8-aacc-5636-96a1-7ce7fa21c165,11,expuesto/a,WORD,HARD,عمومی
+ea63c8d8-aacc-5636-96a1-7ce7fa21c165,11,expuesto / expuesta,WORD,HARD,عمومی
 5d584405-66f0-5de6-81de-496e81bb3491,11,El salvo / la salva,WORD,HARD,عمومی
-5610bbe0-e2c2-53ea-949e-24f181f35748,11,arriesgado/a,WORD,HARD,عمومی
+5610bbe0-e2c2-53ea-949e-24f181f35748,11,arriesgado / arriesgada,WORD,HARD,عمومی
 8df6356b-9630-578d-b7a3-228716bbd1fa,11,la pureza,WORD,HARD,عمومی
 c4e377dc-9d7d-571f-9106-adb39f99a772,11,creciente,WORD,HARD,عمومی
 3fda1354-9afb-5aa5-a509-a1d3c84b649d,11,graduar,WORD,HARD,افعال پایه
@@ -7719,12 +7719,12 @@ c4e377dc-9d7d-571f-9106-adb39f99a772,11,creciente,WORD,HARD,عمومی
 56caac4f-2360-5fa5-9a14-96d1bdeff628,11,abortar,WORD,HARD,افعال پایه
 9f064026-d911-5562-8246-c90e739db9a6,11,duchar,WORD,HARD,افعال پایه
 345d236f-741f-58aa-9da5-ba0cc552efcc,11,el gruñido,WORD,HARD,عمومی
-34fa03f0-5c27-5316-8f8a-9dac9d796376,11,extenso/a,WORD,HARD,عمومی
+34fa03f0-5c27-5316-8f8a-9dac9d796376,11,extenso / extensa,WORD,HARD,عمومی
 261906b1-612f-5e21-89a8-4367557692a6,11,remover,WORD,HARD,افعال پایه
-95648271-32a9-500b-8265-af3545097b02,11,gallardo/a,WORD,HARD,عمومی
-7e9d2c91-ac78-5707-a158-ee921ffc5f77,11,milagroso/a,WORD,HARD,عمومی
+95648271-32a9-500b-8265-af3545097b02,11,gallardo / gallarda,WORD,HARD,عمومی
+7e9d2c91-ac78-5707-a158-ee921ffc5f77,11,milagroso / milagrosa,WORD,HARD,عمومی
 8f8c631a-5601-5df9-be59-526d97a2afc2,11,el abad / la abadesa,WORD,HARD,عمومی
-92c05745-82fb-5305-ae1b-5552ff6f62dc,11,mentido/a,WORD,HARD,عمومی
+92c05745-82fb-5305-ae1b-5552ff6f62dc,11,mentido / mentida,WORD,HARD,عمومی
 f866953b-5d0b-5ed5-ac0e-84ce295f3ea6,11,el pervertido / la pervertida,WORD,HARD,عمومی
 51f7c79b-0917-575a-b8ca-47f01ed933a0,11,alegar,WORD,HARD,افعال پایه
 62950e65-080b-5e3f-8d69-62524ea0a359,11,la pulgada,WORD,HARD,اعداد و تاریخ
@@ -7732,10 +7732,10 @@ f866953b-5d0b-5ed5-ac0e-84ce295f3ea6,11,el pervertido / la pervertida,WORD,HARD,
 09e49c09-d1e9-54d6-875f-2add86d1a02f,11,cabalgar,WORD,HARD,افعال پایه
 7f3caeff-dc5e-502b-8d19-ef1be755fab3,11,el pasto,WORD,HARD,عمومی
 5fc9a110-101a-5d5d-9e35-19d4a59fb30f,11,La vibración,WORD,HARD,عمومی
-d785f12c-1440-5461-a912-1247b04c8611,11,repleto/a,WORD,HARD,عمومی
+d785f12c-1440-5461-a912-1247b04c8611,11,repleto / repleta,WORD,HARD,عمومی
 6396451f-5851-5341-944d-2e5e82869c63,11,la matanza,WORD,HARD,عمومی
-83a65182-0d5f-5e42-987a-33e98eb65842,11,compuesto/a,WORD,HARD,عمومی
-53c3cd8f-253d-5b6c-ad2c-d5cfbcd938b0,11,polaco/a,WORD,HARD,عمومی
+83a65182-0d5f-5e42-987a-33e98eb65842,11,compuesto / compuesta,WORD,HARD,عمومی
+53c3cd8f-253d-5b6c-ad2c-d5cfbcd938b0,11,polaco / polaca,WORD,HARD,عمومی
 e3ba04d4-5aec-5424-82f3-e7bf3b37451e,11,el ciervo / la cierva,WORD,HARD,عمومی
 665dde45-b3a6-59a4-b821-f9601c33282b,11,la tortuga,WORD,HARD,عمومی
 bcbb746b-5093-575d-a9e5-d007c62d4fb6,11,el elegido / la elegida,WORD,HARD,عمومی
@@ -7744,32 +7744,32 @@ fb41c89e-0d28-52fb-9057-05e042428c6b,11,el asombro,WORD,HARD,عمومی
 a2f23fa0-2bfe-5343-a712-fb4ebc49479c,11,la disputa,WORD,HARD,عمومی
 6267d20b-81c0-5a34-ba9c-252f0458a672,11,silbar,WORD,HARD,افعال پایه
 d7a2674b-ee41-5b52-b46d-53acb192521a,11,otorgar,WORD,HARD,افعال پایه
-5f80eee6-1617-5967-9e02-f0be0120cd39,11,abatido/a,WORD,HARD,عمومی
+5f80eee6-1617-5967-9e02-f0be0120cd39,11,abatido / abatida,WORD,HARD,عمومی
 8ddaa81c-6020-513d-bcc9-f07207ca2169,11,el indiano / la indiana,WORD,HARD,عمومی
-66ff3130-8d8b-53ae-b9d1-21b9496889c3,11,afligido/a,WORD,HARD,عمومی
+66ff3130-8d8b-53ae-b9d1-21b9496889c3,11,afligido / afligida,WORD,HARD,عمومی
 a77a1880-0bb1-5bba-9473-91c84a799c4b,11,el camello,WORD,HARD,عمومی
 f69ec081-a00a-5dbf-9641-1e7eab6f44ac,11,el látigo,WORD,HARD,عمومی
 7b69c6b1-6052-518c-a994-5319966a5e7d,11,programar,WORD,HARD,افعال پایه
-b359ca06-ebf1-5c0d-af90-db186f683bdc,11,fiero/a,WORD,HARD,عمومی
+b359ca06-ebf1-5c0d-af90-db186f683bdc,11,fiero / fiera,WORD,HARD,عمومی
 eb679974-1768-5b9c-ab72-10f776491e49,11,La rebelión,WORD,HARD,عمومی
-138027c4-f5e0-5d4d-834b-eaef954e934e,11,cínico/a,WORD,HARD,عمومی
+138027c4-f5e0-5d4d-834b-eaef954e934e,11,cínico / cínica,WORD,HARD,عمومی
 281058ac-13c0-59ba-badf-4b41c7343544,11,envejecer,WORD,HARD,افعال پایه
 3a103ff1-1c59-50de-89e8-7e266ee8b8ce,11,la profecía,WORD,HARD,عمومی
 ab04b2cf-a876-5ad8-8c50-47f7f7736d5b,11,asomar,WORD,HARD,افعال پایه
 4aa8e5c6-80e5-5e63-916b-01b6def20412,11,definir,WORD,HARD,افعال پایه
-3f683806-fdc5-518b-823c-6aa02b03a3e3,11,identificado/a,WORD,HARD,عمومی
+3f683806-fdc5-518b-823c-6aa02b03a3e3,11,identificado / identificada,WORD,HARD,عمومی
 3612f1a6-12e4-51f7-9c0a-f0c97b967c68,11,silvestre,WORD,HARD,عمومی
 cff8e67f-814d-5111-a6aa-7c8bbdf58df4,11,dictar,WORD,HARD,افعال پایه
 3674200b-b2ba-5314-826b-04d951e70d93,11,la violación,WORD,HARD,عمومی
-bf091639-f19c-52e3-b3f8-f46edae05dad,11,provocado/a,WORD,HARD,عمومی
-5b41c330-23c6-58dc-a2ab-8e7f0ed74227,11,golpeado/a,WORD,HARD,عمومی
+bf091639-f19c-52e3-b3f8-f46edae05dad,11,provocado / provocada,WORD,HARD,عمومی
+5b41c330-23c6-58dc-a2ab-8e7f0ed74227,11,golpeado / golpeada,WORD,HARD,عمومی
 e1690009-6938-51c2-9668-7859b31a675c,11,dispersar,WORD,HARD,افعال پایه
 91f56658-7275-51f0-a9d3-d2579f3182c9,11,la milicia,WORD,HARD,عمومی
 a35674fb-4857-578e-b64f-a8a25d2cd716,11,influir,WORD,HARD,افعال پایه
-e17f2eeb-4be3-599f-9c9f-9069c016d099,11,trescientos/as,WORD,HARD,اعداد و تاریخ
+e17f2eeb-4be3-599f-9c9f-9069c016d099,11,trescientos / trescientas,WORD,HARD,اعداد و تاریخ
 43c0ffa4-5b9e-5f13-99cf-13d21a74f133,11,la alabanza,WORD,HARD,عمومی
-fc29759d-07a7-5473-befe-6a3d1c0b48e5,11,dudoso/a,WORD,HARD,عمومی
-5713c2cd-5044-5e8c-87f1-9c1735cd2a91,11,creado/a,WORD,HARD,عمومی
+fc29759d-07a7-5473-befe-6a3d1c0b48e5,11,dudoso / dudosa,WORD,HARD,عمومی
+5713c2cd-5044-5e8c-87f1-9c1735cd2a91,11,creado / creada,WORD,HARD,عمومی
 a8a0a62f-65de-54cc-b6c7-4b776c66c77e,11,ora,WORD,HARD,عمومی
 49cefcc0-63ea-5ce7-a2af-04437fe6d66b,11,la horca,WORD,HARD,عمومی
 b18e2be6-0627-5849-befd-9e3ba2435edc,11,el renegado / la renegada,WORD,HARD,عمومی
@@ -7783,18 +7783,18 @@ b85e25e0-d965-50b6-866d-95fc08400296,11,constituir,WORD,HARD,افعال پایه
 b73e5142-385a-5be2-95c7-57bb468363df,11,presentir,WORD,HARD,افعال پایه
 9526ac46-8043-59f5-924f-509ecfa51187,11,el duende,WORD,HARD,عمومی
 742c8ef4-83f7-5a2e-8429-d32072eae963,11,May,WORD,HARD,عمومی
-23f36ebc-8cf6-56e8-b185-c0ad839f47eb,11,horroroso/a,WORD,HARD,عمومی
+23f36ebc-8cf6-56e8-b185-c0ad839f47eb,11,horroroso / horrorosa,WORD,HARD,عمومی
 ca30559d-1156-56d8-b41c-0d24ac275944,11,el aburrimiento,WORD,HARD,عمومی
 375e0a25-5b8b-5d89-981b-5af7fd5c9270,11,incendiar,WORD,HARD,افعال پایه
 89f46e5a-eec9-5f54-9889-57effbb6149f,11,bullir,WORD,HARD,افعال پایه
 64812274-12b3-5cb5-a182-d756bf247e82,11,cursi,WORD,HARD,عمومی
 a368f149-81f9-5b84-b253-73dd78b6ac03,11,la pradera,WORD,HARD,عمومی
 c51e0f67-f00b-562f-b179-a8639b1b3d28,11,danzar,WORD,HARD,افعال پایه
-41cc9457-b13f-51fc-bbb0-763bb45e8d00,11,codicioso/a,WORD,HARD,عمومی
+41cc9457-b13f-51fc-bbb0-763bb45e8d00,11,codicioso / codiciosa,WORD,HARD,عمومی
 3fc439c9-1f06-5839-a4de-9292a3e09c58,11,occidental,WORD,HARD,عمومی
-8e8d8cf0-3e91-5bcf-95d3-3255f7d4dca4,11,mantenido/a,WORD,HARD,عمومی
+8e8d8cf0-3e91-5bcf-95d3-3255f7d4dca4,11,mantenido / mantenida,WORD,HARD,عمومی
 a73cd188-3eb9-5892-83f0-6b280ce2f943,11,Hércules,WORD,HARD,عمومی
-b8cefc32-269d-57b3-8514-b6bca92b547a,11,seductor/a,WORD,HARD,عمومی
+b8cefc32-269d-57b3-8514-b6bca92b547a,11,seductor / seductora,WORD,HARD,عمومی
 4cc0c7bc-154d-533e-88b6-610ca4b1d0d3,11,enmendar,WORD,HARD,افعال پایه
 59a611a3-221c-549d-850a-b7f0a6db1fda,11,el centenar,WORD,HARD,اعداد و تاریخ
 5ac2c6e0-a80e-5dfb-830b-ed933d085107,11,despreciable,WORD,HARD,عمومی
@@ -7810,7 +7810,7 @@ e97bbdaf-93c1-5bae-b53b-f6da63c140a5,11,la arrogancia,WORD,HARD,عمومی
 2906a6ed-7e3c-5f6d-9496-70af9078bbdc,11,la legión,WORD,HARD,عمومی
 a2935603-e30b-518d-9be4-943b2527d106,11,combinar,WORD,HARD,افعال پایه
 068d8b27-b549-5cd8-8232-8ae84d8e0b82,11,la esmeralda,WORD,HARD,عمومی
-7ec5464e-7b15-55f7-8f60-3fe6c3aece34,11,benéfico/a,WORD,HARD,عمومی
+7ec5464e-7b15-55f7-8f60-3fe6c3aece34,11,benéfico / benéfica,WORD,HARD,عمومی
 3612ef46-e17f-5429-a4b2-42eaca4a878a,11,el susurro,WORD,HARD,عمومی
 e70cc8b6-4669-5e61-b485-8c9b9a680e26,11,el millar,WORD,HARD,عمومی
 d798e1de-d3ad-53c4-a3fa-b16b22b22bcc,11,comerciar,WORD,HARD,افعال پایه
@@ -7827,13 +7827,13 @@ ae267654-7a70-58d9-b6e9-150d010e5898,11,retar,WORD,HARD,افعال پایه
 8c9cf234-3611-509b-821d-9e0d558556cd,11,desechar,WORD,HARD,افعال پایه
 eda340a5-d9f0-56b0-bd7e-9e1c3856bc6a,11,Demorar / demorarse,WORD,HARD,افعال پایه
 fbccaa0c-9715-564d-9963-6b2c83832efc,11,la patrulla,WORD,HARD,عمومی
-78e4a391-129f-5c3d-9cff-decb99a343ea,11,oculto/a,WORD,HARD,عمومی
+78e4a391-129f-5c3d-9cff-decb99a343ea,11,oculto / oculta,WORD,HARD,عمومی
 ddf5eda1-3bd9-532f-9a00-aee204c2941a,11,la insignia,WORD,HARD,عمومی
 0b72e156-fa5b-573d-9367-681449dc577a,11,flexible,WORD,HARD,عمومی
 4a074f8e-f2cf-53a5-8e63-7fe2959ee65c,11,gruñir,WORD,HARD,افعال پایه
-06a7a54f-3dbe-5407-87aa-187a0f8a439a,11,aturdido/a,WORD,HARD,عمومی
+06a7a54f-3dbe-5407-87aa-187a0f8a439a,11,aturdido / aturdida,WORD,HARD,عمومی
 924f3039-f6f2-5f1f-9a77-3774d562eb07,11,la esclavitud,WORD,HARD,عمومی
-17adb697-3c08-5165-846c-1d27fc8836bb,11,atravesado/a,WORD,HARD,عمومی
+17adb697-3c08-5165-846c-1d27fc8836bb,11,atravesado / atravesada,WORD,HARD,عمومی
 57b4e9de-67df-5ad4-88e7-5c8396c5f3b4,11,modelar,WORD,HARD,افعال پایه
 4b18a05a-8ce4-5f26-98f8-e9e095c1cdc8,11,involucrar / involucrarse,WORD,HARD,افعال پایه
 0fa42a55-0798-5742-8419-d27e26060bab,11,inundar,WORD,HARD,افعال پایه
@@ -7842,34 +7842,34 @@ ddf5eda1-3bd9-532f-9a00-aee204c2941a,11,la insignia,WORD,HARD,عمومی
 bbc363b3-7cb8-573d-a79c-01c928ec7ee6,11,la delicadeza,WORD,HARD,عمومی
 b698c11e-1b56-5dae-a0c6-623bb5e5fb72,11,adornar,WORD,HARD,افعال پایه
 cbe0015d-6653-51fa-93d1-59d8cc947f3e,11,intimidar,WORD,HARD,افعال پایه
-a853c43e-d88d-5fbe-939e-6d5701a3d90c,11,virtuoso/a,WORD,HARD,عمومی
+a853c43e-d88d-5fbe-939e-6d5701a3d90c,11,virtuoso / virtuosa,WORD,HARD,عمومی
 e051a252-5fa9-561a-a0f4-1a4fec2f89c6,11,el partidario / la partidaria,WORD,HARD,عمومی
 57dad0c0-2467-5dab-b3b8-3e3aa735f0a3,11,bombardear,WORD,HARD,افعال پایه
-d6fecc19-96da-558e-bf79-b85c6afe80ad,11,doblado/a,WORD,HARD,عمومی
+d6fecc19-96da-558e-bf79-b85c6afe80ad,11,doblado / doblada,WORD,HARD,عمومی
 ace8059c-a0e7-5352-a424-f64979689444,11,enredar / enredarse,WORD,HARD,افعال پایه
-116b6aab-5168-56d2-83ed-40062ce3d5d5,11,secundario/a,WORD,HARD,عمومی
+116b6aab-5168-56d2-83ed-40062ce3d5d5,11,secundario / secundaria,WORD,HARD,عمومی
 9a15fa60-60eb-548a-b018-0591ea08496c,11,el fraile,WORD,HARD,عمومی
 bdb1436f-c870-5774-aefe-ad962c92f992,11,maniobrar,WORD,HARD,افعال پایه
 1a59e763-eea8-5b6b-924a-d97c40b7c0bf,11,la madame,WORD,HARD,عمومی
 03a8f6c6-944b-59f4-8ab5-0cb5cfa16636,11,la partícula,WORD,HARD,عمومی
-fd98c40e-caa6-5417-ad0c-8da5441820fd,11,mero/a,WORD,HARD,عمومی
+fd98c40e-caa6-5417-ad0c-8da5441820fd,11,mero / mera,WORD,HARD,عمومی
 8921143b-6bb3-5703-b67d-58ed5c3bdb30,11,la guarida,WORD,HARD,عمومی
-a127a027-a75f-52a1-a263-7bfb15066fba,11,espontáneo/a,WORD,HARD,عمومی
+a127a027-a75f-52a1-a263-7bfb15066fba,11,espontáneo / espontánea,WORD,HARD,عمومی
 b2e97adb-1d08-561d-a212-0bbcb8fc74f3,11,soñador / soñadora,WORD,HARD,عمومی
-6a124ed2-85ad-57fb-86c4-d5279f22e5c1,11,dotado/a,WORD,HARD,عمومی
+6a124ed2-85ad-57fb-86c4-d5279f22e5c1,11,dotado / dotada,WORD,HARD,عمومی
 725b57db-8f06-5489-ab98-5e0ba966da01,11,el régimen,WORD,HARD,عمومی
 228b602a-a40c-5f77-8619-13c361b80792,11,el secuestro,WORD,HARD,عمومی
 f17bb6e1-9486-5166-979b-349f2f5d3a06,11,la cascada,WORD,HARD,عمومی
-3fcf421f-e543-516f-ab42-cf401db25d8b,11,alejado/a,WORD,HARD,عمومی
-4a799c70-eb00-56d3-8ffb-e1f8c1c19966,11,morado/a,WORD,HARD,عمومی
+3fcf421f-e543-516f-ab42-cf401db25d8b,11,alejado / alejada,WORD,HARD,عمومی
+4a799c70-eb00-56d3-8ffb-e1f8c1c19966,11,morado / morada,WORD,HARD,عمومی
 9dda2f4d-332e-5bf5-a092-7539784cadc2,11,la obsesión,WORD,HARD,عمومی
 4663c6ee-5f76-57cc-8866-eaf19542b2a9,11,la distinción,WORD,HARD,عمومی
 4fb2561d-53e5-5af8-b15b-4eda92ee1dd0,11,la celebridad,WORD,HARD,عمومی
-7d5824e1-630c-56ee-90aa-fde09c4dddc9,11,mordido/a,WORD,HARD,عمومی
+7d5824e1-630c-56ee-90aa-fde09c4dddc9,11,mordido / mordida,WORD,HARD,عمومی
 b09508a4-ca4a-5342-bee3-08c7c199d661,11,conservador / conservadora,WORD,HARD,عمومی
-2bff5937-ede6-53ea-8ac5-1b631a1b5244,11,sediento/a,WORD,HARD,عمومی
+2bff5937-ede6-53ea-8ac5-1b631a1b5244,11,sediento / sedienta,WORD,HARD,عمومی
 b25f2134-d24b-5db0-a094-8dbb6cb393bf,11,el halcón,WORD,HARD,عمومی
-bf75a6ce-e26c-583e-bfeb-da22240d0868,11,pisado/a,WORD,HARD,عمومی
+bf75a6ce-e26c-583e-bfeb-da22240d0868,11,pisado / pisada,WORD,HARD,عمومی
 c2ad1395-5ce6-5e19-bd5c-92f857cca6e1,11,la decencia,WORD,HARD,عمومی
 4c868c73-f783-5f3f-af24-63b16f57029e,11,el comendador / la comendadora,WORD,HARD,عمومی
 f0784130-3bc3-52e6-b93f-3ebfe131ba18,11,el sable,WORD,HARD,عمومی
@@ -7879,7 +7879,7 @@ f5b9e6ca-2d3b-54f3-a6b4-88958619fa65,11,apelar,WORD,HARD,افعال پایه
 b86820f1-dacc-5c24-baa5-9d01ea172600,11,la melancolía,WORD,HARD,عمومی
 985b21a9-7ada-571f-bd97-61a100922d35,11,La intensidad,WORD,HARD,عمومی
 749c8f95-0de4-5229-90b9-4c76d8b4ac37,11,la racha,WORD,HARD,عمومی
-5b04d8c8-c0d3-5d63-b5be-f556be47599e,11,guardado/a,WORD,HARD,عمومی
+5b04d8c8-c0d3-5d63-b5be-f556be47599e,11,guardado / guardada,WORD,HARD,عمومی
 29bbdbfe-a34a-5420-971b-f05f3b8f77e6,11,descuidar / descuidarse,WORD,HARD,افعال پایه
 06b90f34-0682-5979-812b-87c910090bf5,11,indecente,WORD,HARD,عمومی
 7f8fac62-95c8-50a9-9a5b-876f93194bdf,11,el egipcio / la egipcia,WORD,HARD,عمومی
@@ -7887,7 +7887,7 @@ b9dee5a2-29ce-54e2-b5ee-efeeb6ee1f6a,11,someter / someterse,WORD,HARD,افعال
 792738f1-ff86-5673-a07c-f61b2517d1e4,11,potente,WORD,HARD,عمومی
 c0b178ba-ad49-5e53-b676-d6b5fe0df8e6,11,remontar / remontarse,WORD,HARD,افعال پایه
 0049a84b-8810-5aa1-a1c1-55b31e8e5b9f,11,El residuo,WORD,HARD,عمومی
-cf687546-1297-5630-8c5d-b9b92dcf625d,11,inseguro/a,WORD,HARD,عمومی
+cf687546-1297-5630-8c5d-b9b92dcf625d,11,inseguro / insegura,WORD,HARD,عمومی
 470c9b4f-76cd-59b7-9976-ef8c804b3117,11,la amargura,WORD,HARD,عمومی
 b996b4a3-519f-5d3f-98ee-113fbaef0f87,11,excitante,WORD,HARD,عمومی
 b22b1ffe-9787-5048-bac8-eb086f0a0ab7,11,el monseñor,WORD,HARD,عمومی
@@ -7896,16 +7896,16 @@ b22b1ffe-9787-5048-bac8-eb086f0a0ab7,11,el monseñor,WORD,HARD,عمومی
 ed383c65-a665-5322-8373-d463d1b4776d,11,trabar / trabarse,WORD,HARD,افعال پایه
 df69a6fc-7455-59d1-930c-b4ee3697de98,11,la orquesta,WORD,HARD,عمومی
 8c042109-37d6-545e-900e-98c7fe8db762,11,inexplicable,WORD,HARD,عمومی
-2f78f4e0-323f-514e-b15e-905fa67dce6c,11,avenido/a,WORD,HARD,عمومی
-67b993c6-6803-59c4-92fb-e6894f173a9d,11,desarmado/a,WORD,HARD,عمومی
-3b8f78fd-d59c-5056-9616-1fc0f96d698a,11,combinado/a,WORD,HARD,عمومی
+2f78f4e0-323f-514e-b15e-905fa67dce6c,11,avenido / avenida,WORD,HARD,عمومی
+67b993c6-6803-59c4-92fb-e6894f173a9d,11,desarmado / desarmada,WORD,HARD,عمومی
+3b8f78fd-d59c-5056-9616-1fc0f96d698a,11,combinado / combinada,WORD,HARD,عمومی
 4d481a09-7df4-58cb-9674-08526b4def13,11,temible,WORD,HARD,عمومی
-e4eb33c3-3470-5e4b-94a9-f5ad1ac130da,11,erótico/a,WORD,HARD,عمومی
+e4eb33c3-3470-5e4b-94a9-f5ad1ac130da,11,erótico / erótica,WORD,HARD,عمومی
 0a18ae98-54c8-55a5-b03e-616094271f23,11,reproducir / reproducirse,WORD,HARD,افعال پایه
 35dab8a3-06b0-5a74-9021-bfc53efbf066,11,el arzobispo,WORD,HARD,عمومی
-b2e23a50-9905-531c-b0d3-07fbda91d363,11,pardo/a,WORD,HARD,عمومی
-78d62995-7d9c-5e60-bf9a-1ee82881543e,11,pintoresco/a,WORD,HARD,عمومی
-b4961e68-8f76-52f6-a8f2-cd04f5fed5e6,11,casto/a,WORD,HARD,عمومی
+b2e23a50-9905-531c-b0d3-07fbda91d363,11,pardo / parda,WORD,HARD,عمومی
+78d62995-7d9c-5e60-bf9a-1ee82881543e,11,pintoresco / pintoresca,WORD,HARD,عمومی
+b4961e68-8f76-52f6-a8f2-cd04f5fed5e6,11,casto / casta,WORD,HARD,عمومی
 f3fc051d-a924-568b-8730-57867cac2c9d,11,saborear,WORD,HARD,افعال پایه
 0fd58536-97bf-5602-909e-e0f270f89e9b,11,traspasar,WORD,HARD,افعال پایه
 1335c94c-0aa1-50f4-805b-3526d5580329,11,el descuido,WORD,HARD,عمومی
@@ -7918,11 +7918,11 @@ d9063f2b-89fb-5203-9174-7c8cc306f182,11,el lacayo,WORD,HARD,عمومی
 e1d3b2b0-969a-5618-acd5-5cdcb10dac8d,11,asentar / asentarse,WORD,HARD,افعال پایه
 23585477-bd8b-57ad-9144-8a5c92381e0f,11,el navarro / la navarra,WORD,HARD,عمومی
 192f164a-1c4f-516d-9487-af1d54d6c52b,11,emprender,WORD,HARD,افعال پایه
-546f0a2b-b1cc-5543-8e07-648fd5eacf44,11,indeciso/a,WORD,HARD,عمومی
+546f0a2b-b1cc-5543-8e07-648fd5eacf44,11,indeciso / indecisa,WORD,HARD,عمومی
 18c5e88c-14fd-5ef2-a329-c5a444d8c81b,11,la superstición,WORD,HARD,عمومی
 66b3565f-51fe-5114-b574-6cf4bcf0803b,11,el loro,WORD,HARD,عمومی
 3f8b149f-f769-5b91-b12e-40673dfff192,11,evolucionar,WORD,HARD,افعال پایه
-9a5f51c3-8891-5371-bd63-aeb0dd4d8d7e,11,encubierto/a,WORD,HARD,عمومی
+9a5f51c3-8891-5371-bd63-aeb0dd4d8d7e,11,encubierto / encubierta,WORD,HARD,عمومی
 f587948d-c143-58be-bd35-707f7244a96c,11,el empujón,WORD,HARD,عمومی
 3a3e6685-53a6-5341-9b9f-d67400c12052,11,el caracol,WORD,HARD,عمومی
 d90cf7ce-af09-5134-945c-09b6de4acac2,11,la perdición,WORD,HARD,عمومی
@@ -7930,14 +7930,14 @@ d90cf7ce-af09-5134-945c-09b6de4acac2,11,la perdición,WORD,HARD,عمومی
 f29b2c0d-d51d-5abc-bdfc-9438eb75b0fd,11,alojar / alojarse,WORD,HARD,افعال پایه
 9ab1921d-9a58-5f28-8e2d-acb0683c3f6b,11,peculiar,WORD,HARD,عمومی
 d5bf2117-64ab-54d6-835c-78484a1123ed,11,la deshonra,WORD,HARD,عمومی
-d4605426-f5d6-514d-9578-3f8885553f3e,11,indefenso/a,WORD,HARD,عمومی
-a7ec9be3-846e-53c7-91cf-905f935e0281,11,señalado/a,WORD,HARD,عمومی
+d4605426-f5d6-514d-9578-3f8885553f3e,11,indefenso / indefensa,WORD,HARD,عمومی
+a7ec9be3-846e-53c7-91cf-905f935e0281,11,señalado / señalada,WORD,HARD,عمومی
 9517e081-fd5c-5aac-9ce8-79b448391cf3,11,el hocico,WORD,HARD,عمومی
 0abd73bd-fbc2-5cc8-a5ea-a54e1c4416a3,11,reforzar,WORD,HARD,افعال پایه
 5b9e585d-d5dc-5171-bbc9-594f477a63a9,11,el mandamiento,WORD,HARD,عمومی
 c53bb883-9a0c-545c-9504-a56aaa1b6cc4,11,alargar / alargarse,WORD,HARD,افعال پایه
 59e23afa-4049-5d64-958d-066415f0a418,11,la atrocidad,WORD,HARD,عمومی
-e7d4f375-57b7-5106-8891-26985b4c835d,11,aliviado/a,WORD,HARD,عمومی
+e7d4f375-57b7-5106-8891-26985b4c835d,11,aliviado / aliviada,WORD,HARD,عمومی
 7b1c0645-4567-521c-87dd-cc600d61a2f9,11,la igualdad,WORD,HARD,عمومی
 7478bdfb-7f37-5701-90ef-96427984264f,11,fascinar,WORD,HARD,افعال پایه
 5095fd08-b8d1-5912-8f48-7754f4aaee14,11,la verga,WORD,HARD,عمومی
@@ -7963,13 +7963,13 @@ ecca5436-0316-5a27-9b59-48aaf9de3b11,11,optimista,WORD,HARD,عمومی
 d92f12d0-8d05-5b2d-880d-c7c3af93641f,11,similar,WORD,HARD,عمومی
 ab73a575-e5e0-5292-a156-f4c74943ab75,11,debilitar / debilitarse,WORD,HARD,افعال پایه
 449b7734-c70e-5fe3-9f59-c51cbb2ac13b,11,chillar,WORD,HARD,افعال پایه
-bf404134-8c16-5a35-9aef-84cc2a0a49c3,11,empeñado/a,WORD,HARD,عمومی
+bf404134-8c16-5a35-9aef-84cc2a0a49c3,11,empeñado / empeñada,WORD,HARD,عمومی
 cbfb3b81-956a-53c0-9639-f2dc8136aa6e,11,sumar / sumarse,WORD,HARD,افعال پایه
 03a517dc-dba2-5599-932f-64989ce9b2f5,11,ensuciar / ensuciarse,WORD,HARD,افعال پایه
 c2f1eb56-5dc1-5c69-bfe6-bb02d70aeb26,11,la indignación,WORD,HARD,عمومی
 1f2b1307-c81a-5b8b-b632-a969976f770e,11,el egoísmo,WORD,HARD,عمومی
-4cbdb576-bd2e-581d-91b7-b4681fe96a1d,11,borroso/a,WORD,HARD,عمومی
-4e505d43-cae2-575e-8e0e-49c87ce85fc1,11,obstinado/a,WORD,HARD,عمومی
+4cbdb576-bd2e-581d-91b7-b4681fe96a1d,11,borroso / borrosa,WORD,HARD,عمومی
+4e505d43-cae2-575e-8e0e-49c87ce85fc1,11,obstinado / obstinada,WORD,HARD,عمومی
 f0e58ce4-ed4c-5411-b776-71bb4627d375,11,el marfil,WORD,HARD,عمومی
 c30ee7b3-811b-4cb7-a1a4-9f1da37b4423,11,Comprobar el nivel,PHRASE,MEDIUM,حمل و نقل
 81d41771-367c-440f-b4e7-565f31aeca6d,11,Echar abajo,PHRASE,HARD,
@@ -7995,11 +7995,11 @@ b5e1d1b1-7b65-41c0-93c0-74ee46bc3220,11,Del tiempo,PHRASE,HARD,
 df9ef974-5eb7-4070-92fd-2d84c19dfd38,11,Morcilla,WORD,HARD,
 1d2d1f9c-b850-498a-a542-ea74db7d5304,11,Peatonalizada,WORD,HARD,
 a5b9a092-c169-5983-9120-c98e64655a43,11,la esperanza,WORD,HARD,عمومی
-87bdd0e3-f0fe-5cf6-87cc-3baa71ceb9ea,11,Magnífico/a,WORD,HARD,عمومی
-f6a058dd-7c60-5768-9ce3-23687f6fa0ce,11,Pegado/a,WORD,HARD,عمومی
-84a2f18a-62a7-5bf1-8c8f-1f8d19f48628,11,Mojado/a,WORD,HARD,عمومی
-0c8073ee-ba52-5ade-8c5b-d18adcefbf57,11,Automático/a,WORD,HARD,عمومی
-28463aaa-2b97-5b22-a747-8ef8153768dc,11,Ingenuo/a,WORD,HARD,عمومی
+87bdd0e3-f0fe-5cf6-87cc-3baa71ceb9ea,11,Magnífico / magnífica,WORD,HARD,عمومی
+f6a058dd-7c60-5768-9ce3-23687f6fa0ce,11,Pegado / pegada,WORD,HARD,عمومی
+84a2f18a-62a7-5bf1-8c8f-1f8d19f48628,11,Mojado / mojada,WORD,HARD,عمومی
+0c8073ee-ba52-5ade-8c5b-d18adcefbf57,11,Automático / automática,WORD,HARD,عمومی
+28463aaa-2b97-5b22-a747-8ef8153768dc,11,Ingenuo / ingenua,WORD,HARD,عمومی
 9ae53079-7c13-42ad-9c38-cb8f4f93dabf,11,No aguantar,PHRASE,HARD,
 40af1056-4bbe-4fa4-8ead-9731034dff6e,11,Mantener una conversación,PHRASE,MEDIUM,
 1718ffb3-7ed4-4e29-b7de-782152db5fa6,11,Calor agobiante,PHRASE,HARD,
@@ -8230,22 +8230,22 @@ f4f15639-619a-4357-b1aa-887a8c002fa4,11,centrífuga,WORD,HARD,
 d5c7543b-5438-59b0-86bd-43de38253152,11,estar colegiado,SENTENCE,HARD,
 7cd11588-80c8-53c1-8a8a-80a9316bec0a,11,pedir cita presencial,PHRASE,MEDIUM,
 523b0b76-7632-5b16-8670-1a0e7921643b,11,conformarse,WORD,HARD,
-923ef6a8-9a13-4e14-bc78-73f23741740a,12,El/La psiquiatra,WORD,HARD,بدن و پزشکی
-18007dab-b851-4bfe-b6bd-495b51f24df0,12,El/La terapeuta,WORD,HARD,بدن و پزشکی
-7687de89-9f92-46d5-ae0a-916c467e1f5a,12,El/La surfista,WORD,HARD,سفر و ورزش
-7411b984-edaa-536e-8237-db2d3b62b45f,12,el / la comandante,WORD,HARD,کار و شغل
-5a6d9ac0-05cd-5126-a171-dcda842dfc3e,12,el / la coronel,WORD,HARD,کار و شغل
-203c32c6-fad3-592b-b972-00db03314e58,12,el / la teniente,WORD,HARD,کار و شغل
-e87a1c07-f1ee-5a0a-a4f6-870df9389b73,12,el / la camarada,WORD,HARD,کار و شغل
-81b24c61-f1bc-5d4a-b2a8-acb181a34a2b,12,El / la escolar,WORD,HARD,کار و شغل
-2b633c29-4332-5725-bc30-ed35f75f87cc,12,el/la almirante,WORD,HARD,کار و شغل
-a6fa5177-b15f-5640-971f-847c94214fdd,12,el/la intelectual,WORD,HARD,کار و شغل
-7e6af2b0-9954-5db1-8310-6adc30c55ee6,12,el/la visitante,WORD,HARD,سفر و ورزش
-ad5024a5-cf73-56c3-865c-8e2e34d4658e,12,el/la alférez,WORD,HARD,کار و شغل
-f6597f33-2710-5ad6-8b59-9b3031da3b68,12,el/la atleta,WORD,HARD,سفر و ورزش
-a26c11eb-be96-55ed-a295-a37b45bbd9e0,12,el/la aprendiz,WORD,HARD,کار و شغل
-a22757f8-61af-5095-9eea-96a9271a0a4b,12,el/la auxiliar,WORD,HARD,کار و شغل
-df5fa30c-35e7-5d35-8d5a-50a815105e26,12,el/la dependiente,WORD,HARD,کار و شغل
+923ef6a8-9a13-4e14-bc78-73f23741740a,12,El psiquiatra / la psiquiatra,WORD,HARD,بدن و پزشکی
+18007dab-b851-4bfe-b6bd-495b51f24df0,12,El terapeuta / la terapeuta,WORD,HARD,بدن و پزشکی
+7687de89-9f92-46d5-ae0a-916c467e1f5a,12,El surfista / la surfista,WORD,HARD,سفر و ورزش
+7411b984-edaa-536e-8237-db2d3b62b45f,12,el comandante / la comandante,WORD,HARD,کار و شغل
+5a6d9ac0-05cd-5126-a171-dcda842dfc3e,12,el coronel / la coronel,WORD,HARD,کار و شغل
+203c32c6-fad3-592b-b972-00db03314e58,12,el teniente / la teniente,WORD,HARD,کار و شغل
+e87a1c07-f1ee-5a0a-a4f6-870df9389b73,12,el camarada / la camarada,WORD,HARD,کار و شغل
+81b24c61-f1bc-5d4a-b2a8-acb181a34a2b,12,El escolar / la escolar,WORD,HARD,کار و شغل
+2b633c29-4332-5725-bc30-ed35f75f87cc,12,el almirante / la almirante,WORD,HARD,کار و شغل
+a6fa5177-b15f-5640-971f-847c94214fdd,12,el intelectual / la intelectual,WORD,HARD,کار و شغل
+7e6af2b0-9954-5db1-8310-6adc30c55ee6,12,el visitante / la visitante,WORD,HARD,سفر و ورزش
+ad5024a5-cf73-56c3-865c-8e2e34d4658e,12,el alférez / la alférez,WORD,HARD,کار و شغل
+f6597f33-2710-5ad6-8b59-9b3031da3b68,12,el atleta / la atleta,WORD,HARD,سفر و ورزش
+a26c11eb-be96-55ed-a295-a37b45bbd9e0,12,el aprendiz / la aprendiz,WORD,HARD,کار و شغل
+a22757f8-61af-5095-9eea-96a9271a0a4b,12,el auxiliar / la auxiliar,WORD,HARD,کار و شغل
+df5fa30c-35e7-5d35-8d5a-50a815105e26,12,el dependiente / la dependiente,WORD,HARD,کار و شغل
 b9021434-bf7f-4fb4-b64e-94b529df6aa5,12,cortar las uñas,PHRASE,HARD,افعال پایه
 ccb4332a-d714-4a0d-a3b2-e691e8e23be7,12,Cabello,WORD,HARD,بدن و پزشکی
 230a8611-fd29-4a84-9631-af917a270267,12,Dorso,WORD,HARD,بدن و پزشکی
@@ -8736,7 +8736,7 @@ e77df096-ea51-5bd9-97d6-898deb833e4d,12,la diana,WORD,HARD,سفر و ورزش
 debb7986-5913-500e-a08c-f160cedde621,12,la costilla,WORD,HARD,بدن و پزشکی
 cfe751b6-5ee2-5fab-bc17-f52f8007e85f,12,La práctica,WORD,HARD,کار و شغل
 45b031b2-8594-5296-bb2e-732808f2ecbd,12,el comité,WORD,HARD,کار و شغل
-944a6373-34ac-5a80-a3b6-8466fb6e1a0b,12,agotado/a,WORD,HARD,بدن و پزشکی
+944a6373-34ac-5a80-a3b6-8466fb6e1a0b,12,agotado / agotada,WORD,HARD,بدن و پزشکی
 d60a82c0-1613-5167-a557-32d407dc321b,12,el musical,WORD,HARD,سفر و ورزش
 efe930e5-bf34-5b18-a011-9be527dd8ee1,12,la cintura,WORD,HARD,بدن و پزشکی
 f8fdbe25-9093-5e96-a602-b772b89d1995,12,la academia,WORD,HARD,کار و شغل
@@ -8744,44 +8744,44 @@ f8fdbe25-9093-5e96-a602-b772b89d1995,12,la academia,WORD,HARD,کار و شغل
 8d8a6cbf-3c51-597c-9790-1af2af35808b,12,la agencia,WORD,HARD,کار و شغل
 32691477-b52f-5b3b-a92b-86583c17a852,12,el dominio,WORD,HARD,کار و شغل
 b121923a-3e92-5277-a37c-7a498f3d6f60,12,el seso,WORD,HARD,بدن و پزشکی
-3798bf2e-4fb0-59fd-8553-ed581da3d9be,12,económico/a,WORD,HARD,کار و شغل
+3798bf2e-4fb0-59fd-8553-ed581da3d9be,12,económico / económica,WORD,HARD,کار و شغل
 396df158-eb40-53f2-8def-39bcc1d9d0e6,12,el campeón / la campeona,WORD,HARD,سفر و ورزش
 05a9f170-21db-56ff-843b-16188f701a99,12,La catedral,WORD,HARD,سفر و ورزش
 df3e4381-643d-53eb-9676-c2c6169fbd0b,12,el embajador / la embajadora,WORD,HARD,کار و شغل
 28510adb-8f4a-5e9c-abff-0f47a5b76395,12,el tratado,WORD,HARD,کار و شغل
 c1617e6e-918f-515b-b0e2-5ea46541c0ba,12,el trastorno,WORD,HARD,بدن و پزشکی
 536b7640-9f30-5124-91aa-db1d36fe2077,12,el cáncer,WORD,HARD,بدن و پزشکی
-54cf9067-5b1b-54ed-9069-4564ee5981ae,12,declarado/a,WORD,HARD,کار و شغل
-9327fbfe-9a0f-516a-a544-cc1e7d8d4c24,12,traducido/a,WORD,HARD,کار و شغل
-51dbf8fb-1944-54d1-acbd-abb77e4ba25c,12,clavado/a,WORD,HARD,سفر و ورزش
+54cf9067-5b1b-54ed-9069-4564ee5981ae,12,declarado / declarada,WORD,HARD,کار و شغل
+9327fbfe-9a0f-516a-a544-cc1e7d8d4c24,12,traducido / traducida,WORD,HARD,کار و شغل
+51dbf8fb-1944-54d1-acbd-abb77e4ba25c,12,clavado / clavada,WORD,HARD,سفر و ورزش
 80b778b6-6988-5a36-96ee-63638e9826e3,12,la cólera / el cólera,WORD,HARD,بدن و پزشکی
-9a28ac67-8f10-5cfd-a961-35b4c7949ccd,12,ingenioso/a,WORD,HARD,کار و شغل
+9a28ac67-8f10-5cfd-a961-35b4c7949ccd,12,ingenioso / ingeniosa,WORD,HARD,کار و شغل
 9ca364d8-55fa-541e-9781-821e07ea231a,12,conforme,WORD,HARD,کار و شغل
 7b3e24dd-838c-5d50-a1b9-046458b8248a,12,la derrota,WORD,HARD,سفر و ورزش
 5488599a-9b20-5c81-ac9d-08bc1df079a9,12,La expedición,WORD,HARD,سفر و ورزش
-df48462a-2fc7-5843-bfb6-22e487224a1e,12,reconocido/a,WORD,HARD,کار و شغل
+df48462a-2fc7-5843-bfb6-22e487224a1e,12,reconocido / reconocida,WORD,HARD,کار و شغل
 75186687-86b5-5bea-8a51-ffffc37cee79,12,la ambición,WORD,HARD,کار و شغل
 1357b28c-e640-555a-8d31-ea0479e1f47c,12,el obrero / la obrera,WORD,HARD,کار و شغل
 064ccf0f-e380-5dcd-a4ea-a56a5b561364,12,el descubrimiento,WORD,HARD,کار و شغل
-9076c377-d852-5209-b8c1-b9ee5a3352c7,12,dedicado/a,WORD,HARD,کار و شغل
+9076c377-d852-5209-b8c1-b9ee5a3352c7,12,dedicado / dedicada,WORD,HARD,کار و شغل
 8859b185-ba68-5e0a-ac52-e0eb42c15dd6,12,Leve,WORD,HARD,بدن و پزشکی
 2cf3f846-4e0a-58ef-89ca-0ece2315ba39,12,el tejido,WORD,HARD,بدن و پزشکی
 a6fe933a-1f30-5f85-a47d-cd33a4512400,12,el área,WORD,HARD,کار و شغل
 c9a55e28-9dd9-55cd-9669-29411b36273c,12,el apartado,WORD,HARD,کار و شغل
 cf23cb2b-7ac6-53f6-a90d-e28178a32592,12,la fórmula,WORD,HARD,کار و شغل
 4e214adf-2c24-5715-a542-5bf391e0a89d,12,independiente,WORD,HARD,کار و شغل
-3a2e58f8-7694-55e1-b890-2399516c6288,12,establecido/a,WORD,HARD,کار و شغل
+3a2e58f8-7694-55e1-b890-2399516c6288,12,establecido / establecida,WORD,HARD,کار و شغل
 6015408d-673f-52ed-8b3f-6cc6fc838212,12,el petróleo,WORD,HARD,کار و شغل
 4f6c32a3-9589-52d9-93fd-45015470043d,12,la facilidad,WORD,HARD,کار و شغل
-dfd4cb26-a552-59cb-9388-a5540fa5d9f1,12,modesto/a,WORD,HARD,عمومی
+dfd4cb26-a552-59cb-9388-a5540fa5d9f1,12,modesto / modesta,WORD,HARD,عمومی
 33563681-018d-50e5-aea1-f837f9b970fe,12,la cadera,WORD,HARD,بدن و پزشکی
 33e904a2-8306-57d3-9c19-7c09b25f3a81,12,sexual,WORD,HARD,بدن و پزشکی
 055f14ea-316a-5b85-b357-7b20a0d95352,12,el sendero,WORD,HARD,سفر و ورزش
 f0ae6496-b574-50f0-a987-99f9c454cc11,12,la medalla,WORD,HARD,سفر و ورزش
 d5e4705e-72e3-54ee-82e9-e56db96fead8,12,la danza,WORD,HARD,سفر و ورزش
 864a9c61-5ef4-5428-8a64-b1789c6ddb05,12,el centavo,WORD,HARD,کار و شغل
-db4860da-a41f-5725-856b-ab356dddd942,12,afectado/a,WORD,HARD,بدن و پزشکی
-4f0cfbfe-2dfd-5135-b0d6-e6dc9ff4bbe7,12,valioso/a,WORD,HARD,کار و شغل
+db4860da-a41f-5725-856b-ab356dddd942,12,afectado / afectada,WORD,HARD,بدن و پزشکی
+4f0cfbfe-2dfd-5135-b0d6-e6dc9ff4bbe7,12,valioso / valiosa,WORD,HARD,کار و شغل
 b6e93bc3-ea7e-5688-959b-f400e022c1bb,12,la ópera,WORD,HARD,سفر و ورزش
 73d05640-c7f5-5245-83cb-bfceecd02435,12,el iris,WORD,HARD,بدن و پزشکی
 99498c40-7372-58f3-902d-e03b5c40e023,12,el bienestar,WORD,HARD,بدن و پزشکی
@@ -8793,8 +8793,8 @@ e1936c74-fd97-54e1-a3fb-894913200cab,12,los jacks,WORD,HARD,سفر و ورزش
 abc58edb-b512-5842-a5db-a2fbf92497b8,12,el admirador / la admiradora,WORD,HARD,سفر و ورزش
 f1c1408a-2d77-5dc7-a545-843d9b1c93e7,12,la institución,WORD,HARD,کار و شغل
 e6c374f0-74ff-526f-8320-7ffa6e771b4b,12,el remo,WORD,HARD,سفر و ورزش
-1e9bf2ab-df9f-57ed-8bf8-250c94faed5c,12,estimado/a,WORD,HARD,کار و شغل
-d5321d5c-6a70-5566-9da8-9d746d4ad795,12,desnudo/a,WORD,HARD,بدن و پزشکی
+1e9bf2ab-df9f-57ed-8bf8-250c94faed5c,12,estimado / estimada,WORD,HARD,کار و شغل
+d5321d5c-6a70-5566-9da8-9d746d4ad795,12,desnudo / desnuda,WORD,HARD,بدن و پزشکی
 d052590a-edc1-5376-b583-3210e7897f73,12,el ano,WORD,HARD,بدن و پزشکی
 317fac9b-aeb3-579e-bd74-5ab9a476cd41,12,la disciplina,WORD,HARD,کار و شغل
 11da38fa-c7eb-5bb8-a50d-a697c8dd3bee,12,la presentación,WORD,HARD,کار و شغل
@@ -8807,21 +8807,21 @@ d2aa13b4-521b-5420-88d7-cb8994d26038,12,La cumbre,WORD,HARD,سفر و ورزش
 75231b52-ff47-5142-be75-a00b24f1859f,12,el complejo,WORD,HARD,کار و شغل
 e1ce16ce-5ca3-5c79-992e-931f2893750b,12,la píldora,WORD,HARD,بدن و پزشکی
 0f0d534c-c2a2-5ae5-b467-d73efea72a9f,12,el senador / la senadora,WORD,HARD,کار و شغل
-93a60ce9-9c64-574b-83fc-9a08474b1f02,12,organizado/a,WORD,HARD,کار و شغل
+93a60ce9-9c64-574b-83fc-9a08474b1f02,12,organizado / organizada,WORD,HARD,کار و شغل
 28788126-4234-5775-bc3c-24d28598f284,12,el guardián / la guardiana,WORD,HARD,کار و شغل
-ddc00c0a-19ac-52c5-a316-9e4faeaaace5,12,castaño/a,WORD,HARD,بدن و پزشکی
-9b81d7c7-af17-50b5-affb-d5253f7aa2f9,12,civilizado/a,WORD,HARD,عمومی
+ddc00c0a-19ac-52c5-a316-9e4faeaaace5,12,castaño / castaña,WORD,HARD,بدن و پزشکی
+9b81d7c7-af17-50b5-affb-d5253f7aa2f9,12,civilizado / civilizada,WORD,HARD,عمومی
 730701a3-1c02-5947-9fe6-cd98d6d6142f,12,la pensión,WORD,HARD,کار و شغل
 c4e670d8-e436-5972-9bbc-fd6e5c5d3697,12,la exposición,WORD,HARD,کار و شغل
-8c8c22f7-dca8-5a09-94c3-2586b36fdddb,12,producido/a,WORD,HARD,کار و شغل
+8c8c22f7-dca8-5a09-94c3-2586b36fdddb,12,producido / producida,WORD,HARD,کار و شغل
 f1979e1d-b65e-5cd8-bdf0-62df021bfe6d,12,el editor / la editora,WORD,HARD,کار و شغل
 ba461800-ffca-5dca-ba0d-49f5497c91d5,12,el fundador / la fundadora,WORD,HARD,کار و شغل
 1fd39536-23f8-5e63-86b5-bb4cd535b7fc,12,la continuación,WORD,HARD,کار و شغل
 e50daf58-0eb5-589a-9247-122e70812fe2,12,el experimento,WORD,HARD,کار و شغل
 247a060d-f952-54b7-9f9a-c138747a285a,12,el peón,WORD,HARD,کار و شغل
-1d1e78dc-37f6-54c4-8b50-eef6800fd7f9,12,autorizado/a,WORD,HARD,کار و شغل
+1d1e78dc-37f6-54c4-8b50-eef6800fd7f9,12,autorizado / autorizada,WORD,HARD,کار و شغل
 079d0bc5-dba3-5808-802f-f42789c27130,12,el estrado,WORD,HARD,کار و شغل
-e523597d-4cf4-5c9d-b2c3-40d944cd640e,12,oportuno/a,WORD,HARD,کار و شغل
+e523597d-4cf4-5c9d-b2c3-40d944cd640e,12,oportuno / oportuna,WORD,HARD,کار و شغل
 af689947-8f1e-52dc-8953-e2762edc355f,12,la comparación,WORD,HARD,کار و شغل
 cecd58c8-aa76-56c8-8375-f68858217087,12,la corrección,WORD,HARD,کار و شغل
 7ed16348-d383-5533-9d0e-83ba35d1e848,12,la extensión,WORD,HARD,کار و شغل
@@ -8831,30 +8831,30 @@ d8064b37-576c-5db6-85cd-7670f53e53bc,12,el seno,WORD,HARD,بدن و پزشکی
 ce8ec680-41c9-5fd6-96d4-2f1b8e9fd786,12,la referencia,WORD,HARD,کار و شغل
 62b679db-a732-5ec9-911c-8c47c0eecf6d,12,el empeño,WORD,HARD,کار و شغل
 63af63a6-4fea-542b-a4d2-ebaa86e0e54a,12,El entorno,WORD,HARD,کار و شغل
-346672d0-ec13-5bf6-96bc-7c7c310809e2,12,moribundo/a,WORD,HARD,بدن و پزشکی
+346672d0-ec13-5bf6-96bc-7c7c310809e2,12,moribundo / moribunda,WORD,HARD,بدن و پزشکی
 3f4d0b9d-8efc-5a59-8b4e-ca7aa558319b,12,el reconocimiento,WORD,HARD,کار و شغل
 5b9be5b9-ef9e-5fd2-87c4-ddcef3bfc34f,12,la tripa,WORD,HARD,بدن و پزشکی
 d4cc60d5-68af-5fa3-93b6-4e8d348b332b,12,La urgencia,WORD,HARD,بدن و پزشکی
-5c987f66-d7f8-5d7d-97da-a78475b1e005,12,comparado/a,WORD,HARD,کار و شغل
+5c987f66-d7f8-5d7d-97da-a78475b1e005,12,comparado / comparada,WORD,HARD,کار و شغل
 0eb85a57-ceaa-5af5-95ad-26529471251f,12,el adicto / la adicta,WORD,HARD,بدن و پزشکی
 f5d6b5fd-dda7-5324-84b1-d28365f11191,12,La tensión,WORD,HARD,بدن و پزشکی
 6351d1e9-f127-5e1a-bb66-8d68b9f75bd9,12,la representación,WORD,HARD,کار و شغل
 f547bb9b-4055-52bb-9f28-4027f461b450,12,el mensajero / la mensajera,WORD,HARD,کار و شغل
-fde4d6f2-97a1-5a79-8cba-518ba4a5a24b,12,indicado/a,WORD,HARD,کار و شغل
+fde4d6f2-97a1-5a79-8cba-518ba4a5a24b,12,indicado / indicada,WORD,HARD,کار و شغل
 8223782b-a3ca-5c86-a0db-c26cbd3c667f,12,el entretenimiento,WORD,HARD,سفر و ورزش
-0acbeea9-e89c-58dc-9384-76f54f7a8f00,12,definitivo/a,WORD,HARD,کار و شغل
-cf1b67a7-12aa-588a-be3c-e1e8ab3f2ae7,12,distinguido/a,WORD,HARD,کار و شغل
+0acbeea9-e89c-58dc-9384-76f54f7a8f00,12,definitivo / definitiva,WORD,HARD,کار و شغل
+cf1b67a7-12aa-588a-be3c-e1e8ab3f2ae7,12,distinguido / distinguida,WORD,HARD,کار و شغل
 04654c10-742f-5794-9b24-cbaf4121426a,12,el puñetazo,WORD,HARD,سفر و ورزش
 c67db3e3-9deb-57f6-a5c1-35da73589b44,12,la garantía,WORD,HARD,کار و شغل
-6b72e3f8-89ba-5bed-8f58-79fd4481113b,12,suspendido/a,WORD,HARD,کار و شغل
+6b72e3f8-89ba-5bed-8f58-79fd4481113b,12,suspendido / suspendida,WORD,HARD,کار و شغل
 1af919e5-2b4b-5a4a-ac19-5c81b94b2eb0,12,la objeción,WORD,HARD,کار و شغل
 a7ba5b48-9b86-5957-a143-4363755c205d,12,hábil,WORD,HARD,کار و شغل
-0026a162-12a4-5f34-98d6-a71877e3ce2a,12,asegurado/a,WORD,HARD,کار و شغل
-f10bb192-f7b4-58b6-93ab-d0c9e251d142,12,maligno/a,WORD,HARD,بدن و پزشکی
+0026a162-12a4-5f34-98d6-a71877e3ce2a,12,asegurado / asegurada,WORD,HARD,کار و شغل
+f10bb192-f7b4-58b6-93ab-d0c9e251d142,12,maligno / maligna,WORD,HARD,بدن و پزشکی
 2bbd6f90-4c56-52eb-a281-e33ec365e58e,12,La conexión,WORD,HARD,کار و شغل
 e9e73a0d-b2a3-5db7-ba24-f5f17e8eeff8,12,el show,WORD,HARD,سفر و ورزش
-0d0b72c0-ac51-5f63-8588-8dad366b0e28,12,desmayado/a,WORD,HARD,بدن و پزشکی
-620bf30c-9f81-56ca-a518-31bff73a5a4e,12,hinchado/a,WORD,HARD,بدن و پزشکی
+0d0b72c0-ac51-5f63-8588-8dad366b0e28,12,desmayado / desmayada,WORD,HARD,بدن و پزشکی
+620bf30c-9f81-56ca-a518-31bff73a5a4e,12,hinchado / hinchada,WORD,HARD,بدن و پزشکی
 bd79e96f-0ff3-5ed6-87cf-31e4fce07520,12,el establecimiento,WORD,HARD,کار و شغل
 31be5884-fadb-5ec8-ba06-3e133d9046c7,12,El rodeo,WORD,HARD,سفر و ورزش
 c6f64875-292e-5657-b500-15b59d789947,12,la peste,WORD,HARD,بدن و پزشکی
@@ -8877,7 +8877,7 @@ a70c6832-dec4-5b7f-8ae7-e24f227957a5,12,El fallo,WORD,HARD,کار و شغل
 550d1e33-9dec-5afb-a2c7-a13a3d739620,12,el diputado / la diputada,WORD,HARD,کار و شغل
 7385cb5d-250c-5ba3-b819-15bf663e1eaf,12,la cocaína,WORD,HARD,بدن و پزشکی
 f1061b15-7fdb-576e-96a5-d0830bd36ad3,12,el alivio,WORD,HARD,بدن و پزشکی
-31ff63fc-9f3f-5438-9e59-ccb2fce3dcf2,12,entretenido/a,WORD,HARD,سفر و ورزش
+31ff63fc-9f3f-5438-9e59-ccb2fce3dcf2,12,entretenido / entretenida,WORD,HARD,سفر و ورزش
 38683806-97f4-51c2-8843-60a9fc6d43f6,12,emocionante,WORD,HARD,سفر و ورزش
 a79d5012-1c53-519c-9d7d-0a56f38886b9,12,El peregrino / la peregrina,WORD,HARD,سفر و ورزش
 7f560c41-fd25-5de3-914c-1b48f4e0c054,12,la demostración,WORD,HARD,کار و شغل
@@ -8885,16 +8885,16 @@ a79d5012-1c53-519c-9d7d-0a56f38886b9,12,El peregrino / la peregrina,WORD,HARD,س
 b74ab283-481b-5093-a166-0bc68b1773e3,12,el busto,WORD,HARD,بدن و پزشکی
 a5121bc2-2d0c-5725-9784-e40af745d75a,12,la aplicación,WORD,HARD,کار و شغل
 cf908bc2-4534-5e28-8409-6794cc5e2e2e,12,la portada,WORD,HARD,کار و شغل
-29e2613b-06f7-5f5e-9931-b8599239a4b2,12,peludo/a,WORD,HARD,بدن و پزشکی
+29e2613b-06f7-5f5e-9931-b8599239a4b2,12,peludo / peluda,WORD,HARD,بدن و پزشکی
 6be6f284-3f8b-51aa-bdf7-caeb1460edbf,12,el administrador / la administradora,WORD,HARD,کار و شغل
 069fe314-4afa-54ea-994b-f7f8f217f546,12,el escalofrío,WORD,HARD,بدن و پزشکی
 b91e0255-9a0d-546a-9a20-d47137f3449a,12,el filósofo / la filósofa,WORD,HARD,کار و شغل
 ec203bd6-db95-55e4-b001-821432040a43,12,la publicidad,WORD,HARD,کار و شغل
-7ecf01f2-326d-5231-bc51-626d3ece66ea,12,envenenado/a,WORD,HARD,بدن و پزشکی
+7ecf01f2-326d-5231-bc51-626d3ece66ea,12,envenenado / envenenada,WORD,HARD,بدن و پزشکی
 7f3146e3-b8c7-5884-b814-87f6c36bb1c4,12,la afición,WORD,HARD,سفر و ورزش
 f702c667-c555-5d8f-b75e-556a2a5ecc71,12,el discípulo / la discípula,WORD,HARD,کار و شغل
 b0a0ae7e-b9e5-5c0f-a62e-10f26d276e4b,12,el millonario / la millonaria,WORD,HARD,کار و شغل
-f7d1fe26-5da3-59a9-ac11-8a3a5250baa5,12,calvo/a,WORD,HARD,بدن و پزشکی
+f7d1fe26-5da3-59a9-ac11-8a3a5250baa5,12,calvo / calva,WORD,HARD,بدن و پزشکی
 128c2784-3f37-58a6-a392-7a8849aa18d9,12,el pellejo,WORD,HARD,بدن و پزشکی
 d9750b75-5a80-5929-a5c2-c3c3751c6951,12,el trofeo,WORD,HARD,سفر و ورزش
 a3cf82aa-68f9-559f-b6a4-8433540418bc,12,el defensor / la defensora,WORD,HARD,سفر و ورزش
@@ -8918,14 +8918,14 @@ e0dde03f-5bea-595d-8fd2-9f39ab5cc46a,12,la copia,WORD,HARD,کار و شغل
 0996c8fb-f330-5298-83e6-54559f356bf6,12,la especialidad,WORD,HARD,کار و شغل
 01201340-c80e-56e0-92d0-aa881c35c113,12,la iniciativa,WORD,HARD,کار و شغل
 85d438a4-5567-5579-b22f-a36a94ea938e,12,la invención,WORD,HARD,کار و شغل
-36920c38-3197-5428-91bf-16c7eb6f597b,12,experimentado/a,WORD,HARD,کار و شغل
+36920c38-3197-5428-91bf-16c7eb6f597b,12,experimentado / experimentada,WORD,HARD,کار و شغل
 f0c4e193-a350-524d-90a7-437c2f0ac71c,12,corporal,WORD,HARD,بدن و پزشکی
 fefc733c-9c4b-5209-a989-c19c9e348d80,12,las cosquillas,WORD,HARD,بدن و پزشکی
 3d7c4727-ea89-5570-a4db-b4c35fa0a68d,12,el peinado,WORD,HARD,بدن و پزشکی
 b730a7f3-f158-5c98-895c-775391652efc,12,la agonía,WORD,HARD,بدن و پزشکی
 2c67de11-e8c5-5969-a0f5-4191a8b7a2dd,12,la dosis,WORD,HARD,بدن و پزشکی
 6bedd5ae-20bd-5019-95dd-7ac440b21338,12,la cicatriz,WORD,HARD,بدن و پزشکی
-9cfed4b4-e727-5679-89aa-878a352f8b59,12,psicológico/a,WORD,HARD,بدن و پزشکی
+9cfed4b4-e727-5679-89aa-878a352f8b59,12,psicológico / psicológica,WORD,HARD,بدن و پزشکی
 63befc6b-1a07-558e-8653-cdec45c5319b,12,la fianza,WORD,HARD,کار و شغل
 1d0fd706-f416-52c0-8a1f-cb315ba8aa79,12,la peluca,WORD,HARD,بدن و پزشکی
 410bf5f7-e690-583e-bc71-739faafc4d3f,12,el cultivo,WORD,HARD,کار و شغل
@@ -8937,12 +8937,12 @@ d8dc83f8-6ce0-5c8e-803a-e8c0a53c6c20,12,el carnicero / la carnicera,WORD,HARD,ک
 3c514b74-2cfd-5652-9f7d-ab73fd3b078d,12,la formalidad,WORD,HARD,کار و شغل
 fad02792-44af-54d4-ba43-dbec71415570,12,la renta,WORD,HARD,کار و شغل
 317ea2bb-6fff-53de-9d81-d6fd6161b99b,12,la mandíbula,WORD,HARD,بدن و پزشکی
-6bf28dcb-6152-5f77-8154-230be438c335,12,previsto/a,WORD,HARD,کار و شغل
+6bf28dcb-6152-5f77-8154-230be438c335,12,previsto / prevista,WORD,HARD,کار و شغل
 57cad7a1-ca8c-54d7-92a5-4d6f726d5b98,12,la identificación,WORD,HARD,کار و شغل
 8d54983a-7f2d-5a38-bd81-8ac0f572d46a,12,el fraude,WORD,HARD,کار و شغل
 bc81859e-f774-5d27-85ba-39b2f96b9158,12,el observador / la observadora,WORD,HARD,کار و شغل
 dacf4fd6-8fd2-54e7-bd3f-aa69e148555a,12,el ejecutivo / la ejecutiva,WORD,HARD,کار و شغل
-f6d1b1c5-4656-5b51-9d2a-0042f8fbfe59,12,nombrado/a,WORD,HARD,کار و شغل
+f6d1b1c5-4656-5b51-9d2a-0042f8fbfe59,12,nombrado / nombrada,WORD,HARD,کار و شغل
 e1530d5a-4fab-558b-b787-520e1202b66f,12,El consentimiento,WORD,HARD,کار و شغل
 7497836d-31bd-5657-b9dd-059d32ab0422,12,la enfermería,WORD,HARD,بدن و پزشکی
 0ae427fa-84fd-5834-8a2b-f9e97018ea1b,12,disimular,WORD,HARD,افعال پایه
@@ -8959,8 +8959,8 @@ c06842f2-32b9-5e47-b27d-bd7d43243e9e,12,la constitución,WORD,HARD,کار و ش�
 3fdcb793-d4fb-5b48-8e78-20f853775385,12,el soplo,WORD,HARD,عمومی
 b96a056c-3173-5775-93d0-934bcb2275a9,12,la votación,WORD,HARD,کار و شغل
 41a5030c-47e8-5222-95c6-84f06a4096d1,12,el latido,WORD,HARD,بدن و پزشکی
-b60605df-8456-5fe4-970a-9d9003133854,12,financiero/a,WORD,HARD,کار و شغل
-6a5912c9-20af-52c6-8b8d-a2891a0a1f1c,12,citado/a,WORD,HARD,کار و شغل
+b60605df-8456-5fe4-970a-9d9003133854,12,financiero / financiera,WORD,HARD,کار و شغل
+6a5912c9-20af-52c6-8b8d-a2891a0a1f1c,12,citado / citada,WORD,HARD,کار و شغل
 3a7f0606-a662-58a6-b1fb-5512f68b608e,12,el cheque,WORD,HARD,کار و شغل
 37b00384-5de1-5511-bd12-c5fd385bdf1c,12,El cansancio,WORD,HARD,بدن و پزشکی
 b0297636-42bb-5ddf-bdb0-4f7360bff5c2,12,la oposición,WORD,HARD,کار و شغل
@@ -8972,7 +8972,7 @@ a203e563-4586-55d5-b057-dbe4d733ea1c,12,el minero / la minera,WORD,HARD,کار �
 0511f551-9452-58f0-a13e-271c3fbe8e40,12,el pasatiempo,WORD,HARD,سفر و ورزش
 d3d2f375-c0d3-5410-8370-a4fdcd5217da,12,el pabellón,WORD,HARD,سفر و ورزش
 61420dd5-a1e8-5dd5-b47f-6619cd99b14e,12,la baba,WORD,HARD,بدن و پزشکی
-397c4608-c57e-5295-9824-700ac83df866,12,sellado/a,WORD,HARD,کار و شغل
+397c4608-c57e-5295-9824-700ac83df866,12,sellado / sellada,WORD,HARD,کار و شغل
 f4813ab9-cbbe-5135-9126-3f4f712a22be,12,eficaz,WORD,HARD,کار و شغل
 f80a703d-5d20-5983-b6f0-628261b78aa3,12,La mercancía,WORD,HARD,کار و شغل
 6190dba4-affa-5b54-97be-bb219e99f298,12,la intervención,WORD,HARD,بدن و پزشکی
@@ -8988,7 +8988,7 @@ f80a703d-5d20-5983-b6f0-628261b78aa3,12,La mercancía,WORD,HARD,کار و شغل
 92effff7-e01d-5599-a6d7-63e1e52586b9,12,la etiqueta,WORD,HARD,کار و شغل
 830d9290-7c04-52ad-a8b3-fea82f70c8d0,12,El rango,WORD,HARD,کار و شغل
 07de7ca8-4f4d-5e14-8ca1-31d332e1f0f3,12,el céntimo,WORD,HARD,کار و شغل
-faa9df35-8cf5-542c-84af-1954f02b3545,12,ambicioso/a,WORD,HARD,کار و شغل
+faa9df35-8cf5-542c-84af-1954f02b3545,12,ambicioso / ambiciosa,WORD,HARD,کار و شغل
 e886fa64-8f6b-592f-a452-9a7d6d07a606,12,el reposo,WORD,HARD,بدن و پزشکی
 9019db25-2e26-53e9-aeb8-b0734d2779be,12,la química,WORD,HARD,کار و شغل
 59d7ac8c-42bf-5770-aa5f-a94f08d7db74,12,el seminario,WORD,HARD,کار و شغل
@@ -9012,15 +9012,15 @@ adb1b6f9-6a9c-551c-911b-fb095bcbba65,12,El tutor / la tutora,WORD,HARD,کار و
 171a2159-4bb2-5a05-93a0-19453556511e,12,el torneo,WORD,HARD,سفر و ورزش
 396dd8bc-901c-5aba-8033-5257cc511230,12,el senado,WORD,HARD,کار و شغل
 6ad08545-140d-570f-85fe-742a51a84487,12,confidencial,WORD,HARD,کار و شغل
-3197d963-7483-5aba-ac25-911b057cd121,12,adquirido/a,WORD,HARD,کار و شغل
+3197d963-7483-5aba-ac25-911b057cd121,12,adquirido / adquirida,WORD,HARD,کار و شغل
 2364e130-554d-545b-a3fa-24290d4a3a33,12,la preparación,WORD,HARD,کار و شغل
 18c63c17-74fa-5e1d-b3d5-85d3f41bcaed,12,la contribución,WORD,HARD,کار و شغل
 ff16529e-28bf-5325-877e-5783f39f3567,12,el alojamiento,WORD,HARD,سفر و ورزش
 514a559f-3634-5d2b-91a9-2deba83ad1bd,12,la saliva,WORD,HARD,بدن و پزشکی
 0e1e7942-146d-5f8a-afc0-4f5fc3b9b3a0,12,el carnaval,WORD,HARD,سفر و ورزش
-1bedaa8a-1c56-5d59-8e07-6fc4fd7ba642,12,mejorado/a,WORD,HARD,کار و شغل
+1bedaa8a-1c56-5d59-8e07-6fc4fd7ba642,12,mejorado / mejorada,WORD,HARD,کار و شغل
 50f5e30a-3b8b-5ac6-b76b-b84b47d1ea79,12,los lentes / las lentes,WORD,HARD,بدن و پزشکی
-fdbd7316-ae91-5a7b-a76e-fe1eb2df88c6,12,significativo/a,WORD,HARD,کار و شغل
+fdbd7316-ae91-5a7b-a76e-fe1eb2df88c6,12,significativo / significativa,WORD,HARD,کار و شغل
 cf94bb8f-2369-5b8f-84e0-9b1a160ca2b6,12,el manuscrito,WORD,HARD,کار و شغل
 d23227d2-f2fb-5483-843b-4205e2963163,12,el universitario / la universitaria,WORD,HARD,کار و شغل
 777a4724-d979-5021-b4e4-373e0c2fb0b4,12,La indicación,WORD,HARD,کار و شغل
@@ -9041,16 +9041,16 @@ cb0f84fb-0ee2-5b68-b790-ebbd0f3f264b,12,el cuaderno,WORD,HARD,کار و شغل
 9150068b-aa32-5223-84e8-6fcc235e08ce,12,el carpintero / la carpintera,WORD,HARD,کار و شغل
 b9fa871c-03f9-568b-99fe-167e4549ec15,12,el aislamiento,WORD,HARD,بدن و پزشکی
 dcfd9e88-1553-5a04-b281-28530e24fad7,12,el ascenso,WORD,HARD,کار و شغل
-2b8a67d5-80a1-58fe-b0ad-095f9979ed52,12,pagado/a,WORD,HARD,کار و شغل
+2b8a67d5-80a1-58fe-b0ad-095f9979ed52,12,pagado / pagada,WORD,HARD,کار و شغل
 5c1470ff-fa5c-5a33-88a7-5b808ac3e2b6,12,el adversario / la adversaria,WORD,HARD,سفر و ورزش
 d68124c5-2a91-5733-adcf-8ebe8ff50b80,12,el tacto,WORD,HARD,بدن و پزشکی
 0fd8a3c1-3e6d-5731-bb68-577f3e6957fd,12,el fundamento,WORD,HARD,کار و شغل
 60eab0ca-b04a-5993-b481-6a31aecf6ef4,12,el banquero / la banquera,WORD,HARD,کار و شغل
-ed8052eb-d5e4-5580-9d7f-4fff2a90340f,12,robusto/a,WORD,HARD,بدن و پزشکی
+ed8052eb-d5e4-5580-9d7f-4fff2a90340f,12,robusto / robusta,WORD,HARD,بدن و پزشکی
 fcfda49d-120e-58be-ac78-546508e2e337,12,el rol,WORD,HARD,کار و شغل
 01e30a56-0ed4-5467-9ba9-921ef4119faa,12,oficialmente,WORD,HARD,کار و شغل
 7c49a383-d826-5114-b6f4-34e0c41c769c,12,el concejal / la concejala,WORD,HARD,کار و شغل
-75ff89bb-29ce-547f-bb1c-2f62a383054e,12,costoso/a,WORD,HARD,کار و شغل
+75ff89bb-29ce-547f-bb1c-2f62a383054e,12,costoso / costosa,WORD,HARD,کار و شغل
 e90fdfde-2699-5034-a673-5021f7d47f0b,12,el mandato,WORD,HARD,کار و شغل
 959d72c2-0338-56e3-8795-2da217b8194f,12,el vómito,WORD,HARD,بدن و پزشکی
 27c1d4d5-dd6c-5729-85f0-22c1c049700e,12,el parásito,WORD,HARD,بدن و پزشکی
@@ -9067,11 +9067,11 @@ aad5a404-e886-5b56-857e-2d5e56b7ce04,12,la propuesta,WORD,HARD,کار و شغل
 fd624fe2-636a-53b5-a1a4-2063db07ea95,12,la expansión,WORD,HARD,کار و شغل
 d51fe9b9-c5b9-52d2-a8fa-bba956b9c8cd,12,estéril,WORD,HARD,بدن و پزشکی
 f3f1d17a-a4df-55f7-a860-3b296477e726,12,la fractura,WORD,HARD,بدن و پزشکی
-ee8439e7-adfd-50c4-86df-0ad312f601c6,12,cardíaco/a,WORD,HARD,بدن و پزشکی
+ee8439e7-adfd-50c4-86df-0ad312f601c6,12,cardíaco / cardíaca,WORD,HARD,بدن و پزشکی
 085fc50d-a113-566a-b612-0494fc6c6e61,12,la cabellera,WORD,HARD,بدن و پزشکی
-ef9425c6-53b8-5024-84a3-09f96ae47b5c,12,vendido/a,WORD,HARD,کار و شغل
+ef9425c6-53b8-5024-84a3-09f96ae47b5c,12,vendido / vendida,WORD,HARD,کار و شغل
 98c6031a-f2ae-5601-ae27-abdd12f46c93,12,la expectativa,WORD,HARD,کار و شغل
-5e60dd22-aba5-5eef-8080-9bc4c8a6a279,12,dolorido/a,WORD,HARD,بدن و پزشکی
+5e60dd22-aba5-5eef-8080-9bc4c8a6a279,12,dolorido / dolorida,WORD,HARD,بدن و پزشکی
 23055660-e95a-584e-a3f7-f22fa75bb5f4,12,el hallazgo,WORD,HARD,کار و شغل
 3dea9ca7-0465-57ed-8f9f-8cb999741cce,12,el magistrado / la magistrada,WORD,HARD,کار و شغل
 8ea54b01-9543-5267-b86f-4c55bf45aa17,12,la patente,WORD,HARD,کار و شغل
@@ -10131,8 +10131,8 @@ c8e52b98-3b20-4a86-9a61-835294d5d7a1,13,Remanso de paz,PHRASE,HARD,
 bcf53bd7-9628-4283-a3c4-52ce47ea5cec,13,Vete a saber,PHRASE,HARD,
 a90c5eb5-68ff-5fb9-9b6f-cf50ccfcbf63,13,dar mala impresión,SENTENCE,HARD,
 1e594b62-8494-5d16-99ba-bf957ab7dfbb,13,para vuestros gustos,SENTENCE,HARD,
-6fa61de3-e05d-4e85-93c4-836e2cea8315,14,El/La ciclista,WORD,HARD,حمل و نقل
-dfc1ea27-8b08-43d8-a886-e23da61b2832,14,El/La motorista,WORD,HARD,حمل و نقل
+6fa61de3-e05d-4e85-93c4-836e2cea8315,14,El ciclista / la ciclista,WORD,HARD,حمل و نقل
+dfc1ea27-8b08-43d8-a886-e23da61b2832,14,El motorista / la motorista,WORD,HARD,حمل و نقل
 73e00ac1-3ee4-432b-9fc1-3c9c350203b5,14,túmbese en la camilla,PHRASE,VERY_HARD,بدن و پزشکی
 0901f921-195e-41ca-a814-1b66b8edf9fc,14,Quisiera una segunda opinión,PHRASE,VERY_HARD,بدن و پزشکی
 b58bf3f9-908e-47d3-b2d9-1cd7b3bbd39a,14,Canoa,WORD,HARD,حمل و نقل
@@ -11787,27 +11787,27 @@ a76acb62-623f-542a-9d06-aade1cf46bf4,14,la proa,WORD,HARD,حمل و نقل
 b89c6a09-57aa-5d08-b24a-c7fe43fcf599,14,el navío,WORD,HARD,حمل و نقل
 6037e207-b95e-53f6-a651-5d21e6153222,14,el paradero,WORD,HARD,حمل و نقل
 e711d51c-9680-58d1-b744-a7d2cd0be82c,14,El combustible,WORD,HARD,حمل و نقل
-c375518a-8e21-52c5-94b0-ccb4ef79f663,14,atascado/a,WORD,HARD,حمل و نقل
+c375518a-8e21-52c5-94b0-ccb4ef79f663,14,atascado / atascada,WORD,HARD,حمل و نقل
 06ef14c0-bb36-5305-97a7-ea37a5320c24,14,el letrero,WORD,HARD,حمل و نقل
 006b3a43-bcc9-5ab8-8f4e-4bf6627c3283,14,la flota,WORD,HARD,حمل و نقل
 a637b92e-dc4d-5572-8905-cb877f9d813b,14,la navegación,WORD,HARD,حمل و نقل
 4046958f-a94a-5079-8e6f-84f576c17905,14,la cacería,WORD,HARD,سفر و ورزش
 e7816303-61d6-521f-b41c-f8433fa16c9a,14,naval,WORD,HARD,حمل و نقل
 cbfe99a2-019d-5acc-83e2-0ac289a1994b,14,el cargamento,WORD,HARD,حمل و نقل
-96cfef9f-34c9-56cc-97f3-0e1c45ee1e4a,14,situado/a,WORD,HARD,حمل و نقل
+96cfef9f-34c9-56cc-97f3-0e1c45ee1e4a,14,situado / situada,WORD,HARD,حمل و نقل
 dd065c7b-2ea6-5476-9920-df6da3f3230e,14,el poste,WORD,HARD,حمل و نقل
 5e94e68c-92de-53a2-bcc5-725f7f928d4b,14,veloz,WORD,HARD,حمل و نقل
 8d117845-d969-5a77-b4b5-9948a8133a08,14,el cochero / la cochera,WORD,HARD,حمل و نقل
 8777dfa0-93cd-5037-945f-bdd7916266f5,14,el arranque,WORD,HARD,حمل و نقل
 53a02b48-1107-564c-a72d-8c0b6f073f95,14,el tránsito,WORD,HARD,حمل و نقل
-761bd668-a2ac-5697-8eb2-9fe072672dd2,14,callejero/a,WORD,HARD,حمل و نقل
+761bd668-a2ac-5697-8eb2-9fe072672dd2,14,callejero / callejera,WORD,HARD,حمل و نقل
 6cddc7a5-6592-524b-8cd4-cbf8814f07f0,14,la infantería,WORD,HARD,عمومی
 efde74fd-7af6-5537-8f17-6e63ed251b3d,14,el timón,WORD,HARD,حمل و نقل
 6d0586fe-1f02-5c3b-b73b-cab3f9b1034f,14,El tramo,WORD,HARD,حمل و نقل
 631499c3-8bc6-50c9-80b4-895736bf7b39,14,el camarote,WORD,HARD,حمل و نقل
 4b10177a-49c2-508e-8e0d-8037923ef17d,14,el ancla,WORD,HARD,حمل و نقل
 20211fb2-14d9-554c-80fe-7c04818a9b06,14,el estribor,WORD,HARD,حمل و نقل
-91644f13-09e3-552a-ab71-80db48baee80,14,atropellado/a,WORD,HARD,حمل و نقل
+91644f13-09e3-552a-ab71-80db48baee80,14,atropellado / atropellada,WORD,HARD,حمل و نقل
 6a286408-49de-4b3e-8a88-0f4103b0cef7,14,Varilla del aceite,PHRASE,HARD,حمل و نقل
 02c73b86-464b-452e-828d-a3348dfed468,14,Flanco,WORD,HARD,حمل و نقل
 0edfb371-d11f-4055-8029-7038944440f3,14,Código de carga,PHRASE,HARD,حمل و نقل
@@ -11815,7 +11815,7 @@ efde74fd-7af6-5537-8f17-6e63ed251b3d,14,el timón,WORD,HARD,حمل و نقل
 fe4affe3-eac2-4a57-bf1c-7b27108a7df1,14,Carril continuo,PHRASE,HARD,حمل و نقل
 ae66ea4d-cf88-4603-adcc-88a026a21246,14,Reducir velocidad,PHRASE,HARD,حمل و نقل
 496f12c2-170a-431d-b591-dd5766b14232,14,cuerda,WORD,HARD,حمل و نقل
-5791d53a-6bf8-53c2-91dc-4633d6bddafe,14,Subterráneo/a,WORD,HARD,حمل و نقل
+5791d53a-6bf8-53c2-91dc-4633d6bddafe,14,Subterráneo / subterránea,WORD,HARD,حمل و نقل
 a8314276-1a1b-5f20-b38c-9fde1948879c,14,las afueras,WORD,HARD,حمل و نقل
 cf2c3235-ba61-57ef-8e57-a93ec380f1e5,14,el carretero / la carretera,WORD,HARD,حمل و نقل
 802ff45b-eca6-47d0-9e4e-bc16b86469b8,14,Carro tirado por un caballo,SENTENCE,MEDIUM,
@@ -12456,7 +12456,7 @@ ae3452a2-0938-439e-9bd5-9abcb4e19277,16,Respecto a,PHRASE,EASY,
 fd0ffbf3-34cd-4083-99ad-0c62360c6b9b,16,Convertirse en,PHRASE,EASY,
 726e4971-0bc7-4549-8089-b937fc7236bd,16,Fijarse en,PHRASE,EASY,
 bc289ab7-b758-4ed2-83ad-c5cb5d5ced85,16,Darse cuenta,PHRASE,EASY,
-d2346f1d-777f-5099-a94f-6922ebcb7f85,17,el / la imbécil,WORD,VERY_HARD,مکالمه روزمره
+d2346f1d-777f-5099-a94f-6922ebcb7f85,17,el imbécil / la imbécil,WORD,VERY_HARD,مکالمه روزمره
 867021cb-9ca7-494a-9fd1-f75f87ba5db4,17,Alacena,WORD,VERY_HARD,وسایل خانه
 32864c11-9ba9-44aa-949a-63890182637a,17,Bayeta,WORD,VERY_HARD,وسایل خانه
 33ce5212-45fa-47cd-8be5-114d373f9567,17,Cuenco,WORD,VERY_HARD,وسایل خانه
@@ -12732,8 +12732,8 @@ e11ef31c-a6d9-4527-b308-19ece082db39,17,tío bueno,SENTENCE,EASY,
 0b88397e-06eb-4305-8c34-e75780fba43f,17,Mola,WORD,EASY,
 649f43b5-4b5a-41bb-bcc5-2b76d41ec83d,17,Ni idea,PHRASE,EASY,
 fc5c7f3b-0586-5a3a-a934-e03fb9efdd94,17,"¿qué pasa, tío?",SENTENCE,EASY,
-3b534d52-df9d-5d54-8e65-e7b43b22d845,18,el / la fiscal,WORD,VERY_HARD,کار و شغل
-97584a76-8443-5ad6-8853-3ba87477e6c8,18,el / la alguacil,WORD,VERY_HARD,کار و شغل
+3b534d52-df9d-5d54-8e65-e7b43b22d845,18,el fiscal / la fiscal,WORD,VERY_HARD,کار و شغل
+97584a76-8443-5ad6-8853-3ba87477e6c8,18,el alguacil / la alguacil,WORD,VERY_HARD,کار و شغل
 59239ddd-af6b-4bff-b7c0-3eda49c294a9,18,"Tener gemelos es una bendición, pero también el doble de trabajo y de pañales",SENTENCE,HARD,خانواده
 78f78f9f-8415-4970-8cb2-664b7d82a9e1,18,Antártida,WORD,VERY_HARD,سفر و ورزش
 db01290d-c55c-476a-b8c5-b2a74c77dca0,18,El acantilado,WORD,VERY_HARD,سفر و ورزش

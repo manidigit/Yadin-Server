@@ -1,6 +1,5 @@
 package com.manidigit.yadin.domain.subscription
 
-import com.manidigit.yadin.domain.algorithm.PriorityPilot
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -588,7 +587,7 @@ object SubscriptionEntitlement {
         isFullAccess: Boolean,
         maxNewPublicStage: Int,
         practicedConceptIds: Set<String>,
-        stageResolver: (String) -> Int? = { PriorityPilot.stageOf(it) }
+        stageResolver: (String) -> Int?
     ): Boolean {
         if (isFullAccess) return true
         if (scope == "personal") return true

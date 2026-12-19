@@ -1,37 +1,27 @@
 package com.manidigit.yadin.domain.algorithm
 
-/** Published vocabulary revision 135. Full 20-stage staged-selection catalog (13,465 concepts). */
+/**
+ * Data-driven 20-stage priority resolver.
+ * Runtime stage resolution reads `concepts.priorityStage` from Room (populated via migration 019 / API / seed)
+ * and falls back to [StageClassifier] only for global concepts whose `priorityStage` is still null.
+ * Personal concepts always resolve to `null` (placed at `userStage` by the review selection engine).
+ */
 internal object PriorityPilot {
-    private val stages: List<List<String>> by lazy {
-        listOf(
-            stage01(),
-            stage02(),
-            stage03(),
-            stage04(),
-            stage05(),
-            stage06(),
-            stage07(),
-            stage08(),
-            stage09(),
-            stage10(),
-            stage11(),
-            stage12(),
-            stage13(),
-            stage14(),
-            stage15(),
-            stage16(),
-            stage17(),
-            stage18(),
-            stage19(),
-            stage20()
+    const val MAX_STAGE = 20
+
+    // Frozen legacy v14->v15 migration & pre-v15 backup scope IDs ONLY.
+    // Never used for runtime priority stage resolution or review queue selection.
+    val historicalGlobalIds: Set<String> by lazy {
+        val allLegacy = listOf(
+            stage01(), stage02(), stage03(), stage04(), stage05(),
+            stage06(), stage07(), stage08(), stage09(), stage10(),
+            stage11(), stage12(), stage13(), stage14(), stage15(),
+            stage16(), stage17(), stage18(), stage19(), stage20()
         )
-    }
-
-    val allStages: List<List<String>>
-        get() = stages
-
-    val allConceptIds: Set<String> by lazy {
-        stages.flatten().toHashSet()
+        HashSet<String>(13500).apply {
+            allLegacy.forEach { addAll(it) }
+            addAll(legacyArchivedGlobalIds)
+        }
     }
 
     private val legacyArchivedGlobalIds: Set<String> = setOf(
@@ -63,35 +53,18 @@ internal object PriorityPilot {
         "aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"
     )
 
-    val historicalGlobalIds: Set<String> by lazy {
-        HashSet<String>(allConceptIds.size + legacyArchivedGlobalIds.size).apply {
-            addAll(allConceptIds)
-            addAll(legacyArchivedGlobalIds)
-        }
-    }
-
-    private val stageById: Map<String, Int> by lazy {
-        buildMap(13465) {
-            stages.forEachIndexed { index, ids ->
-                val stage = index + 1
-                ids.forEach { put(it, stage) }
-            }
-        }
-    }
-
-    fun stageOf(conceptId: String): Int? = stageById[conceptId]
-
-    fun stageOf(
-        conceptId: String,
-        spanishText: String?,
+    fun resolveStage(
+        priorityStage: Int?,
+        scope: String = "global",
+        spanishText: String? = null,
         entryType: String? = "WORD",
         defaultDifficulty: String? = "MEDIUM",
         categoryName: String? = null,
-        grammarRole: String? = null,
-        scope: String = "global"
+        grammarRole: String? = null
     ): Int? {
-        stageById[conceptId]?.let { return it }
         if (scope == "personal") return null
+        if (priorityStage != null && priorityStage in 1..MAX_STAGE) return priorityStage
+        if (spanishText.isNullOrBlank()) return null
         return StageClassifier.classify(
             spanishText = spanishText,
             entryType = entryType,
@@ -100,8 +73,6 @@ internal object PriorityPilot {
             grammarRole = grammarRole
         )
     }
-
-    fun openStages(@Suppress("UNUSED_PARAMETER") unlockedCount: Int = stages.size): List<List<String>> = stages
 
     private fun stage01(): List<String> = buildList(255) {
         addAll("411923f7-38a2-47ea-bbeb-aa101e76a086,517d74dd-453b-4eb7-bea7-d361f03346e7,2f982119-959a-491a-a0f7-093f16829e8b,b8d61a32-ebca-41f4-9289-f8a0e40400d4,45b4ff9b-8457-43d4-8188-94fb9c102400,27d3113c-4a1b-4060-8bb2-f02f0009966c,de20ce64-8c84-4a65-8ee0-0085b5148287,29d57254-588a-483b-9f3f-f4aa100e36cb,5126fbcd-e888-4d07-b032-657c335c32d1,66b19eca-871e-46f5-8e58-f58e2b67db91,8fc1f8c2-b080-48b7-b616-442ea0acb1e3,b083e0ea-1671-41c1-811e-c7aeca3f43e9,2d2730ba-698f-487a-996b-34c712a785fd,6fcf1621-b7de-4cad-96f0-8ac31b279b09,4b1a5cb2-9220-4d3d-9e3e-f6ed75ffca95,9c42fb68-b382-4f7c-908f-f25d987b78d6,ac064aab-7ce8-401f-8aa7-3f97fdc33be6,0f507506-e59e-4f2f-a09e-88e1c778b834,c53fcc30-fb2a-4c63-a4bd-ab34416a11bb,c516c941-e578-49cc-bc4b-be10f296a365,a66241c1-5bf4-4500-8d71-8f3c6be533b3,01d2dcd9-fc3e-4705-af01-32f2729ec314,5b647611-64fd-40fd-bf66-856b78a5a41e,108c0059-ab74-4ddf-bc8f-1ee41c15ee12,c096146b-c994-4288-813b-0aa8959ee042,9adfb92a-cf7a-4db8-a8a5-d5232b819951,a7a46518-9d3a-4e0f-950f-7fe1be538b6c,836d416e-4d95-43c2-af37-071c751e9d66,0f72a654-c0bf-402e-aa28-8cbaf4039af4,ea68c283-8156-42af-be23-b2cd7e10ca39,99f51126-0195-4db5-a018-8e91ec0478a7,894a1ad2-6251-4ccf-9678-ed9738f17b1b,3a732909-c7fa-4aeb-abef-06560038eb36,ba15c4d6-782d-4142-91f0-25458c714704,5a823b32-07ae-40f2-b876-c5ca442bd9a8,a14bf43a-557b-48a9-8784-1752442aa458,4d272775-6577-4d80-a0a7-ba55043b7514,98daa048-d8f4-48cf-bf08-228953a2060f,5ce81f41-9578-48eb-8015-e6437e035263,e91ce26e-90db-483b-b6bc-9a2b2a665406,3b30982f-3a20-442e-967a-df4f8c6415fe,62c50b17-48d6-4924-a239-cffb170b98a5,ad32bae0-1cd4-42bf-be06-f5e41864e18d,d8f3af16-6276-4ed5-a09c-3bed1f62d14a,b90ec71b-53a0-47b9-885c-e5e7d6757290,24ac505a-5d7e-4d3e-814e-ec40be532a0f,dacf1d52-e759-40f8-9004-3d0c90769577,619c2a8b-72f4-47ba-9b30-c73e4b16dc2e,24b2895e-4af0-4861-8fa8-3acbed108185,72c8bffd-80f3-4521-9554-cac6a34ff75c,7a2b3f96-cb01-448f-8cb3-05aa64990ab5,8d8678c0-5206-4546-b745-f708ec00b164,92b6b38c-ac94-495e-8bfd-5c503bea07ad,d8578bc8-2ef2-44f9-9232-d7a4a59e682b,6131c93d-0fce-419f-b671-1a9b4575474e,bd9091ff-9b2c-40a3-8f93-2bf9f26efa17,c1a0e72a-4c6a-45ae-9e14-f23ef0975083,33d55a44-fc28-47bf-8b20-c055d511ddb6,53008de2-a23c-48c4-8d97-49ff13fd8261,e2f2d785-d0d1-45f8-b1f5-1a8d27107272,742b7fdd-b00d-4ac0-bcd1-8f1991f4008e,ba46f9e1-9dae-4fea-85cb-7eec76db7b59,ac7461be-4a2c-4589-99d5-1b6dc8e9e496,f75b9837-400c-4904-a82b-d882e5c257eb,c00c68e1-4a23-41bb-8cde-bd48d42f240a,fc0192e6-3567-4eab-964b-efa306f275ae,101ac3fe-ae95-48d8-bc07-ffb4e916f23e,aa1f4ead-7eff-4c51-bbab-5c75060a4325,f27e4d0b-2b6e-4d49-bead-81f8f02c89ca,cf60159e-4f52-4517-8e3c-c873c44add0a,cf6b8292-0d00-4b06-85b0-6f5831332329,94fadd28-ff4f-4b76-ab1e-7be7ace708a8,0712ef1c-931e-4e77-9ffc-0da15a92410f,dbd59e08-0e6c-475a-89e9-17c3c8b0eb0a,31361a9f-a63c-431b-9563-05aa44ba48c7,0f156140-cd7b-49df-b8a7-a8109fb94db1,05dc0125-9897-4af0-8910-74fc6ba2579c,a9a19267-49bb-4510-af7b-e7eaa462169d,f551608c-b8b0-4413-8fc4-16640002e8c9,861d250c-fe3b-49b3-a287-b2356bd1d0d0,ca3d15df-cab6-406a-8a48-5a020cfd5f34,09eb9e44-7a35-4c84-91cc-6b1ddc6b7707,00b834da-0f66-4cf5-b8e7-dc7f41a27e1e,beb72dd9-ee4c-495e-a60d-1e7ad3fdff19,1a1960fb-4a59-4eb5-b4af-463eefb314d0,d6988b31-235f-47c1-b1c3-e8d1058f50a5,732af5ee-0fbb-4ab3-bb81-d418b4e27606,7b61b7d4-06d0-45d3-8d0e-5934556fab5b,f13e18af-17b8-4d80-92a1-26406102ce4a,203f69ff-09df-4c53-bdc4-062448739826,a627a986-1270-4f71-aa74-ed589642770c,fd8faf7a-af8e-43ad-8385-18ea87579a5b,3f24eb8c-fe9a-49e3-ac7c-f92771f294f8,b5516ce4-9597-4187-97d1-349659fd3cc7,18a44c9e-2eda-4d99-b427-e06138c4b463,195c9931-93b5-458f-80ed-634af07cc7c3,675147f4-68e5-4412-bb35-6b1959aac0ce,3f667488-1f17-47e8-b0b0-09eecf4b3019,db582a7f-8d22-458b-9f7a-c2556920a3f0,5d526be0-2183-4cbc-9acd-b1a4bf40a002,b2a39c69-8017-40f2-abd4-1acd1ea3fc30,35931cae-f303-4d4e-96df-326464a69595,c004087a-045e-498d-bad0-56240713ec06,48d229e7-4a24-478f-8fc8-2f5193e39560,74592f88-c9e8-4d79-92c9-302cc73519c7,c73c9cad-6ec6-43e6-8606-24b01c0c088e,4dc0cfe8-c789-4105-9754-e5cebf0dfbca,58acb565-6183-40b5-9a02-764e626771d6,e7bda686-d8aa-4c01-b4a0-21908889c0e3,e2ca4f13-3001-466a-acaa-a276393ad322,8dbcea22-59ba-44b6-958e-000c44e3965f,c3668ef0-ed05-4f36-98bd-97faebc20272,52f37175-203c-4507-a938-5d16122db4bd,91b208c6-6c10-41e0-b480-e953ea4f6e96,5d53c131-2fc7-4077-b39a-dbb3ff032877,c14ffcf4-3e26-43d1-8062-8900ae595db7,06948a13-d66d-4896-b8d9-dfbdaa97a79f,8d773e54-4542-4ab2-9fd0-a1436f506ce5,0880a663-589b-48f5-a454-c8a53f07a70d,8608c023-9b05-41be-be9e-6bf37a0808f9,a16a06a7-50f3-4098-bbef-e7d81087d81a,cba74904-3ac1-45a0-a3f0-82d7450aed0d,713b9c8d-cc83-4a58-a896-081db744ef7d,f278a1ab-7a31-4b46-b7b7-6b3f49933595,dd047070-a0f7-42d2-b23a-f6828f0f55dd,263d6ddf-22ac-4f6c-b0c7-5fcf2fab9638,56985f39-70e4-414a-9d28-9c63a4589386,1ba4aaa6-a0d4-471a-a2f6-dc7d1347a248,2b0c5b05-c430-4fe5-b7e7-661f07ea88ed,809e335d-64c9-444c-852d-fba2957f454c,94fbb8e8-d494-4ccc-96be-eba4b58cf27f,bb33e1d4-77c0-4e5e-8c2e-34e17e4a3c55,1854c6c6-5e13-4117-bac3-f44aef2052f5,f379b4bb-da19-4a11-8db6-8f3c740897f3,a7643cf9-4b58-4359-8f0d-74052a225b20,c71012bd-801a-4d5d-a84d-31ca32e59c4d,ba57e059-9d80-4cad-9da3-6852a0ce53ea,85b60ec2-4ed6-4a41-a92c-7188f0d2cc46,9fedc01c-d7cb-4867-9173-aaba0ffbf820,4697ce6d-1042-4c8b-8704-cb6837ea047f,39d71a7c-afd1-4cb2-95df-aaab1e9127d5,3ca16d94-14d9-420b-96f5-f139edc6f12b,5ed2bd42-1288-45a2-b268-fa0569733b7b,55ca9076-c0e9-444e-85d5-a9123b909e2a,e700c9b7-c7ca-426a-b3fb-20fd8497227d,a59b07eb-9902-43b6-b625-c1d51a1817ae,06919cf6-8532-4b6b-8a14-c1d228251c8f,e488edb6-4c0b-4e10-936d-de985079be3e,e9e22eb4-c9aa-4778-b78f-7682698c4dd8,c120e18c-f44d-4613-b98d-388d30551c73,6ffa0cca-a683-4c0d-a01d-0451826fc3a9,79e1c07c-52ff-4679-9c98-d227e09ff484,12d6265b-6a53-4bec-8644-87baabadb757,ab4d211a-a5b5-4b85-b55c-04077930e742,d0dae460-8111-4197-86ac-d6475f82de15,bdc0159e-f215-4d49-aa41-8ead85dfc14e,5bd6d29c-457d-47ef-830a-86faf52104be,2b92ee4d-177c-4f0d-9eab-a278301986b6,0187517e-7b4b-4ba2-a223-fea1fe3a382c,512adb86-3517-4887-abe6-7bb5663199e0,9a8496b7-92a2-49d7-8778-545ebf5beb78,473614ef-0655-43ca-b96a-a471f940903d,98e95f1a-7aa6-4367-8c46-cef405f17cca,a8f1d020-1e62-4638-ae0a-7e4251ea4ed2,4df27606-4348-41e4-bdab-30e61264bf4d,1cf431bc-5cdc-404c-b79f-e3a08811494b,a0ca9353-ee9f-416c-ba55-90493820de6a,14b49fc7-2f78-4f33-a5a8-55c5a4850712,011322e5-b310-49f0-bf23-7a1e3e7d3a05,a25267c8-1385-42ad-9159-cee2c27d01fb,a10d53fd-7abd-551d-ae4c-13c204a3a337,8c3fd33a-6375-5340-9b99-b7790aab0ff9,7060ac4b-6bd5-576c-82dc-9fb45f71a672,e20d95f4-fcc5-5b75-a2e3-9cba36d840ce,b6d7c3fe-9d26-5f20-839d-8e3f44de1ca4,81eb0bdc-6a3f-5c84-9686-cddbe3b6704b,898fe673-1880-5f0f-98f6-de6a72e5ea73,9ac9b800-8da0-576d-a6f7-0efd4ea34fb9,1ac3a08a-3ac6-5f18-b3f5-81ee6e947566,2107dd9d-2973-5ab9-96cb-c6a3da7e8fb4,51adea37-c01d-5f52-a70b-0345bce264cf,6498d4c0-1453-56f3-848d-d36b213c80e0,9d156a27-99bf-55c3-b9d9-e619e519dddb,dacc98c0-ff57-5974-9ac3-f2f424820efa,5ed0acf2-2115-5b6f-aaf6-63533791832e,3478a58b-41d2-5050-b544-c096a89a09e2,f10ec261-029a-5197-a479-18a8f1d9bd68,96b77229-0fd7-5ae5-9d38-7211dc185c67,b95ca505-e563-5a7a-bc4c-11161612703a,bb711818-0e38-5de3-a718-dbfd70a3f368,2c56dc4a-d20d-5944-9836-06af1c404039,1974e513-ef95-5d3f-b509-52d9ee5e0afe,1e9bd389-e42d-5ff3-a587-7ee74b7f711e,b465cfbc-29f2-5e9f-b368-36f31c0aacd6,fcd80c70-8b6d-588e-bf26-0d61b7dbfdd7,786b41e9-d766-5bba-8ca5-71e976b6c81a,7d26f547-685f-5d46-8f8d-45e5359f8bd3,df367bd1-8244-5ad3-a42f-48fb6b3a297f,706fd902-4f32-5fda-a28d-eb0724863d73,0aeaf43b-3850-53e1-b56d-6fe450a33a59,8328f607-bd6e-56fa-839c-d504c02812ea,69a4e23c-f554-5796-964d-824066607393,5faa24bf-ab6b-5b44-a584-a622f9962d85,40603d9f-e56b-52ce-884f-e22d2e2bd7e0,8638b825-907c-58d3-b527-b1c192969bae,9203d6b9-452d-52d0-98f1-efba92488a7d,cb344561-cee0-5cdd-aad5-d2a530aea288,a11ce56f-aa3e-5116-8901-9d71c2fd8311,09da657a-f88e-5d0c-964f-df89615cd55b,7e247f56-c4c7-546f-aad1-7ffbf8b77a4f,b7a991ad-2516-501f-90bc-532db623831a,269cbb7f-8cbc-5d98-abca-70474c3d3189,ccdeeb82-bb18-5c70-9f96-df3ad4757b8f,da098261-0601-5a74-8b49-af4be8c023bd,8222af94-022c-5dac-a6d0-f4578771e304,3dc9ad07-642d-5184-9524-14de6f312222,81e412aa-d1c6-5217-9f97-ddf5cd26dc13,15b9ee30-fbba-57e5-86cc-cd764a186d92,a8a4aab4-b77d-5f0b-83db-fc0903b46267,3e885ea8-2fb3-5c2f-86b7-c60fe3fd08d8,99f647a2-72c0-5a09-8996-4a1c477379c9,64efdcd1-ddb4-50d1-9942-c4cf05289c8c,0eae497c-9831-50d4-b01b-f512904b79fc,5d6e14d9-b55c-59d5-8701-1f50d44689fb,5894a9b5-9557-564b-9194-a1a7ef2498c5,ddf5da6a-683c-5c53-889d-9f2abb5ea80e,8ab77996-29ef-52d2-8aae-0179a4f025af,dea1ca04-ae92-5cc1-af6d-f9feb1af6872,8708194b-a366-5e15-8013-fe02c8ac9696,d28fd848-824f-5dc0-91c4-d2d6a5bd86b9,c4086ed2-3da9-5c6b-9b00-83290f06bfd9,62979c19-1392-5afd-a4de-a4704d96a67c,2c6fe760-21e5-5c90-8d1c-ea980c1673d3,a532368f-13d3-5abc-a1cc-49b861fd5423,86cccccf-037d-5f0e-a560-7d044d5965c8,8195c666-2273-44e0-960a-c9d904f2ca84,027048ba-ecd2-4bdc-b827-5f7dc018e9e7,f562dfaf-9d80-50ce-b4d6-99c68e7a8c8e,3bd8f56c-0199-5c0c-a98d-ec542fba897e,b320b47a-5295-54b9-8c27-4b66c856ca18,6d4113d0-9c41-5792-af6f-73f87c1aa6f7,8a0972fe-6728-57b2-8cee-209c0d166fb9,b9f391cc-b451-5f71-b5c7-37480ee3a430,23f76a3b-5af4-5e1a-bb72-a5ff3f0bc817,5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca,49eedfcf-9011-49a6-b954-f34e2fc4fcd9,c9225854-70df-4dfb-85c5-2daf602369b9,b2f723af-4a04-4719-a01d-9ee852a1b06d,474481dd-29f0-4611-9ba0-75be691f9687,f4c25b76-e18f-4958-8bd7-3e547c4eba07,707a36e1-5d3e-472e-9ab2-468f91a11cc3,fde9fde7-1aac-4056-806d-c70539e0a12a,cb7a449b-6b6d-5381-9771-00403bebc208,0f6e0859-1b96-5e7e-89e8-f5eb1ca2a8a7,43c48d77-42d3-59fa-8752-f35709d524e5".split(','))

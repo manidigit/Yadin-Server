@@ -45,12 +45,14 @@ data class ActiveConceptCategoryMeta(
 
 data class ConceptScopeRaw(
     val id: String,
-    val scope: String
+    val scope: String,
+    val priorityStage: Int? = null
 )
 
 data class ConceptClassificationMeta(
     val id: String,
     val scope: String,
+    val priorityStage: Int? = null,
     val entryType: String,
     val grammarRole: String?,
     val categoryName: String?,
@@ -94,7 +96,7 @@ interface ConceptDao {
     @Query("SELECT * FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptsByIds(conceptIds: List<String>): List<ConceptEntity>
 
-    @Query("SELECT id, scope FROM concepts WHERE id IN (:conceptIds)")
+    @Query("SELECT id, scope, priorityStage FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptScopes(conceptIds: List<String>): List<ConceptScopeRaw>
 
     @Query("SELECT id FROM concepts WHERE active = 1 AND scope = 'global'")
@@ -104,6 +106,7 @@ interface ConceptDao {
         SELECT
             c.id AS id,
             c.scope AS scope,
+            c.priorityStage AS priorityStage,
             c.entryType AS entryType,
             c.grammarRole AS grammarRole,
             COALESCE(

@@ -46,11 +46,12 @@ class StageTest(unittest.TestCase):
         return classify_item(item, {1: 'کار و شغل'}, {}, {}, {'plutonio': 20})
 
     def test_articles(self):
-        for word in ['el / la alguacil', 'El/La alguacil', 'el alguacil', 'alguacil']:
+        for word in ['el / la alguacil', 'El/La alguacil', 'el alguacil / la alguacil', 'el alguacil', 'alguacil']:
             self.assertEqual(self.stage(word), 18)
         for word in ['el', 'él / ella', 'un / una']:
             self.assertEqual(self.stage(word), 1)
         self.assertEqual(self.stage('El/La paciente'), 3)
+        self.assertEqual(self.stage('El paciente / la paciente'), 3)
 
     def test_ceiling(self):
         self.assertEqual(self.stage('añadir agua plutonio', True), 20)
@@ -80,4 +81,28 @@ class StageTest(unittest.TestCase):
 
         for archived_id in LEGACY_ARCHIVED_GLOBAL_IDS:
             self.assertNotIn(archived_id, stage_by_id)
+
+    def test_migration_020_expands_all_abbreviated_gender_forms(self):
+        mig20 = (ROOT / "database" / "migrations" / "020_expand_abbreviated_gender_forms.sql").read_text(encoding="utf-8")
+        pairs = re.findall(r"\('([0-9a-f-]{36})',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)'\)", mig20)
+        self.assertEqual(len(pairs), 400)
+
+        with CSV_PATH.open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        text_by_id = {row["concept_id"]: row["spanish_text"] for row in rows}
+
+        self.assertEqual(text_by_id["ab5111a5-e6f3-56f4-8b97-1c46b520e5f6"], "robado / robada")
+        self.assertEqual(text_by_id["6e9dc0a0-13aa-4f14-a7c3-11924d124b10"], "El conserje / la conserje")
+        self.assertEqual(text_by_id["b199280b-d428-5fa7-9a32-8bbbdea7a98a"], "irlandés / irlandesa")
+        self.assertEqual(text_by_id["59a238f7-d769-514f-b239-e772e72aaee7"], "doscientos / doscientas")
+
+        for cid, old_es, new_es in pairs:
+            old_es = old_es.replace("''", "'")
+            new_es = new_es.replace("''", "'")
+            self.assertNotEqual(old_es, new_es)
+            self.assertEqual(text_by_id.get(cid), new_es)
+
+        compact = [r["spanish_text"] for r in rows if re.search(r"\S/\S", r["spanish_text"]) and "km/h" not in r["spanish_text"]]
+        self.assertEqual(compact, [])
+
 

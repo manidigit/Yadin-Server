@@ -1658,6 +1658,7 @@ test('YadinSyncManager.syncGlobalVocabulary attaches /vocabulary/relations and r
   const meta = new Map([
     ['global_vocab_revision', 126],
     ['global_relations_synced_rev', 0],
+    ['global_priority_stage_rev', 126],
   ]);
   const globalConcepts = new Map([
     ['g1', { id: 'g1', grammarRole: 'ADJECTIVE', contents: [{ languageCode: 'es', text: 'amable' }], relations: [] }],
@@ -2146,21 +2147,24 @@ test('Markdown boundary decorations are removed from Spanish headwords and audit
 // =============================================================================
 // 22. Waterfall Learning Priority & 2-Stage Related Tolerance
 // =============================================================================
-test('buildReviewSession applies lock-free waterfall stage priority without achievement gating or out-of-table hijack', async () => {
-  const { matchesReviewPilot } = await import('../web/js/core/reviewEngine.js');
-  const { pilotStage, MAX_PILOT_STAGE, TOTAL_STAGED_CONCEPTS } = await import('../web/js/domain/priorityPilot.js');
+test('buildReviewSession applies DB-backed priorityStage with userStage, personal-at-userStage, and reverse tier priority', async () => {
+  const { matchesReviewPilot, resolveUserStage } = await import('../web/js/core/reviewEngine.js');
+  const { pilotStage, MAX_PILOT_STAGE } = await import('../web/js/domain/priorityPilot.js');
   const { todayDayString, addDays } = await import('../web/js/domain/clock.js');
 
   assert.equal(MAX_PILOT_STAGE, 20);
-  assert.equal(TOTAL_STAGED_CONCEPTS, 13465);
+  assert.equal(resolveUserStage([]), 1);
+  assert.equal(resolveUserStage([{ id: 'a', unlockedAt: 1 }, { id: 'b', unlockedAt: 2 }, { id: 'b', unlockedAt: 3 }]), 3);
+  assert.equal(resolveUserStage(25), 20);
 
   const today = todayDayString();
   const yesterday = addDays(today, -1);
   const future30d = addDays(today, 30);
 
-  const makeConcept = (id, es, fa, scope = 'global') => ({
+  const makeConcept = (id, es, fa, scope = 'global', priorityStage = null) => ({
     id,
     scope,
+    priorityStage,
     active: true,
     categoryId: 'cat-1',
     entryType: 'WORD',
@@ -2170,29 +2174,22 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     ],
   });
 
-  // Real IDs from priorityPilot.js stages 1, 2, 3, 4, 14, 20 + archived + unclassified personal IDs
-  const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086'; // hola (Stage 1)
-  const s1b = 'cf6b8292-0d00-4b06-85b0-6f5831332329'; // Adiós (Stage 1)
-  const s2a = '71fb6872-6795-493a-a396-a8e41578d2db'; // Pasar (Stage 2)
-  const s3a = 'c01da3c2-64d0-49b1-bf16-9d8da5178f99'; // Cabeza (Stage 3)
-  const s4a = 'ac7332ab-328c-4c6a-bb28-c52ad63c9719'; // España (Stage 4)
-  const s20a = 'af64dd93-5eb9-4acf-9268-d0b7b8b42f7f'; // Disco intervertebral (Stage 20)
+  const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086'; // Stage 1
+  const s1b = 'cf6b8292-0d00-4b06-85b0-6f5831332329'; // Stage 1
+  const s2a = '71fb6872-6795-493a-a396-a8e41578d2db'; // Stage 2
+  const s3a = 'c01da3c2-64d0-49b1-bf16-9d8da5178f99'; // Stage 3
+  const s4a = 'ac7332ab-328c-4c6a-bb28-c52ad63c9719'; // Stage 4
+  const s20a = 'af64dd93-5eb9-4acf-9268-d0b7b8b42f7f'; // Stage 20
   const outPersonal1 = 'personal-unclassified-1';
   const outPersonal2 = 'personal-unclassified-2';
   const outPersonal3 = 'personal-unclassified-3';
 
-  assert.equal(pilotStage(s1a), 1);
-  assert.equal(pilotStage(s2a), 2);
-  assert.equal(pilotStage(s3a), 3);
-  assert.equal(pilotStage(s4a), 4);
-  assert.equal(pilotStage('6944ab72-722d-52d5-a5ff-a1be8474d844'), 12); // La caída
-  assert.equal(pilotStage('64571de6-dc98-4247-9701-63044c283d0a'), 3); // Oído
-  assert.equal(pilotStage('126505a0-59fd-41a2-95ea-c326762484c3'), 10); // el hecho
-  assert.equal(pilotStage('5c67ca75-7cfc-5335-ab2a-35460ba29af1'), 14); // condiciones desfavorables (018)
-  assert.equal(pilotStage('517d74dd-453b-4eb7-bea7-d361f03346e7'), 1); // buenos días (018)
-  assert.equal(pilotStage('aca38c3c-f6e3-4845-a48d-40b35ebbf2b2'), null); // archived 018 split source
-  assert.equal(pilotStage(s20a), 20);
-  assert.equal(pilotStage(outPersonal1), null);
+  assert.equal(pilotStage({ id: s1a, scope: 'global', priorityStage: 1 }), 1);
+  assert.equal(pilotStage({ id: s2a, scope: 'global', priorityStage: 2 }), 2);
+  assert.equal(pilotStage({ id: s3a, scope: 'global', priorityStage: 3 }), 3);
+  assert.equal(pilotStage({ id: s4a, scope: 'global', priorityStage: 4 }), 4);
+  assert.equal(pilotStage({ id: s20a, scope: 'global', priorityStage: 20 }), 20);
+  assert.equal(pilotStage(s1a), null, 'String-only ID lookup removed; reads concept.priorityStage');
   assert.equal(pilotStage({
     id: 'dynamic-future-global',
     scope: 'global',
@@ -2203,6 +2200,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(pilotStage({
     id: 'dynamic-personal-unclassified',
     scope: 'personal',
+    priorityStage: 1,
     entryType: 'WORD',
     defaultDifficulty: 'EASY',
     contents: [{ languageCode: 'es', text: 'hola' }],
@@ -2210,18 +2208,18 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(matchesReviewPilot(), true);
 
   const concepts = [
-    makeConcept(outPersonal1, 'Mi nota uno', 'یادداشت یک', 'personal'),
-    makeConcept(outPersonal2, 'Mi nota dos', 'یادداشت دو', 'personal'),
-    makeConcept(outPersonal3, 'Mi nota tres', 'یادداشت سه', 'personal'),
-    makeConcept(s20a, 'Disco intervertebral', 'دیسک بین‌مهره‌ای'),
-    makeConcept(s4a, 'España', 'اسپانیا'),
-    makeConcept(s3a, 'Cabeza', 'سر'),
-    makeConcept(s2a, 'Pasar', 'گذراندن'),
-    makeConcept(s1a, 'hola', 'سلام'),
-    makeConcept(s1b, 'Adiós', 'خداحافظ'),
+    makeConcept(outPersonal1, 'Mi nota uno', 'یادداشت یک', 'personal', null),
+    makeConcept(outPersonal2, 'Mi nota dos', 'یادداشت دو', 'personal', null),
+    makeConcept(outPersonal3, 'Mi nota tres', 'یادداشت سه', 'personal', null),
+    makeConcept(s20a, 'Disco intervertebral', 'دیسک بین‌مهره‌ای', 'global', 20),
+    makeConcept(s4a, 'España', 'اسپانیا', 'global', 4),
+    makeConcept(s3a, 'Cabeza', 'سر', 'global', 3),
+    makeConcept(s2a, 'Pasar', 'گذراندن', 'global', 2),
+    makeConcept(s1a, 'hola', 'سلام', 'global', 1),
+    makeConcept(s1b, 'Adiós', 'خداحافظ', 'global', 1),
   ];
 
-  // 1. Fresh account (0 achievements, empty learningMap): waterfall flows 1 -> 2 -> 3 -> 4 -> ... -> 20 -> unclassified without locking
+  // 1. Fresh account (userStage = 1): personal concepts are treated at userStage (1), followed by higher stages consecutively (2 -> 3 -> 4 -> 20)
   const freshFlash = buildReviewSession({
     concepts,
     learningMap: new Map(),
@@ -2234,14 +2232,13 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   });
   const freshIds = freshFlash.items.map((i) => i.conceptId);
   assert.equal(freshIds.length, 9);
-  assert.deepEqual(new Set(freshIds.slice(0, 2)), new Set([s1a, s1b]));
-  assert.equal(freshIds[2], s2a);
-  assert.equal(freshIds[3], s3a);
-  assert.equal(freshIds[4], s4a);
-  assert.equal(freshIds[5], s20a);
-  assert.deepEqual(new Set(freshIds.slice(6)), new Set([outPersonal1, outPersonal2, outPersonal3]));
+  assert.deepEqual(new Set(freshIds.slice(0, 5)), new Set([s1a, s1b, outPersonal1, outPersonal2, outPersonal3]));
+  assert.equal(freshIds[5], s2a);
+  assert.equal(freshIds[6], s3a);
+  assert.equal(freshIds[7], s4a);
+  assert.equal(freshIds[8], s20a);
 
-  // 2. Out-of-table practiced due cards do NOT hijack Stage 1..20 in NORMAL FSRS/QUIZ; they appear as fallback or in PRACTICED
+  // 2. Practiced personal due concepts appear in priority bucket (userStage = 1) and respect PRACTICED filter
   const dueMap = new Map([
     [`${outPersonal1}:NORMAL`, { conceptId: outPersonal1, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
     [`${outPersonal2}:NORMAL`, { conceptId: outPersonal2, direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterday, nextReviewDay: today, fsrsReps: 1 }],
@@ -2258,10 +2255,9 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   });
   const quizIds = quizSession.items.map((i) => i.conceptId);
   assert.equal(quizIds.length, 6);
-  assert.equal(quizIds.includes(outPersonal1), false);
-  assert.equal(quizIds.includes(outPersonal2), false);
-  assert.deepEqual(new Set(quizIds.slice(0, 2)), new Set([s1a, s1b]));
-  assert.equal(quizIds[5], s20a);
+  assert.equal(quizIds.includes(outPersonal1), true);
+  assert.equal(quizIds.includes(outPersonal2), true);
+  assert.equal(quizIds.includes(s20a), false);
 
   const practicedOnly = buildReviewSession({
     concepts,
@@ -2276,7 +2272,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   });
   assert.deepEqual(new Set(practicedOnly.items.map((i) => i.conceptId)), new Set([outPersonal1, outPersonal2]));
 
-  // 3. REVERSE direction preserves Tier 1 (NORMAL LEARNED) > Tier 2 (NORMAL PRACTICED) > Tier 3 (Waterfall 1 -> ... -> 20 -> unclassified)
+  // 3. REVERSE direction preserves Tier 1 (NORMAL LEARNED) > Tier 2 (NORMAL PRACTICED) > Tier 3 (stage priority with personal at userStage)
   const reverseMap = new Map([
     [`${outPersonal3}:NORMAL`, { conceptId: outPersonal3, direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterday, nextReviewDay: null }],
     [`${outPersonal2}:NORMAL`, { conceptId: outPersonal2, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: today }],
@@ -2294,28 +2290,33 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   const revIds = reverseSess.items.map((i) => i.conceptId);
   assert.equal(revIds[0], outPersonal3);
   assert.equal(revIds[1], outPersonal2);
-  assert.deepEqual(new Set(revIds.slice(2, 4)), new Set([s1a, s1b]));
-  assert.equal(revIds[4], s2a);
-  assert.equal(revIds[5], s3a);
-  assert.equal(revIds[6], s4a);
-  assert.equal(revIds[7], s20a);
-  assert.equal(revIds[8], outPersonal1);
+  assert.deepEqual(new Set(revIds.slice(2, 5)), new Set([s1a, s1b, outPersonal1]));
+  assert.equal(revIds[5], s2a);
+  assert.equal(revIds[6], s3a);
+  assert.equal(revIds[7], s4a);
+  assert.equal(revIds[8], s20a);
 
   // 4. Related review with 2-stage tolerance:
   //    Stage 1 anchor promotes Stage 2 & Stage 3 (<= 1 + 2), does NOT promote Stage 4 (> 1 + 2), unclassified, or future-scheduled (30d) cards
   const s1c = 'cf60159e-4f52-4517-8e3c-c873c44add0a';
   const s2b = '65bb7694-d68b-4cb0-8a1d-983092791854'; // Stage 2, scheduled 30 days in future
+  const s1d = '97b81034-5572-4a28-a38c-2593bc46c192';
   const toleranceConcepts = [
-    makeConcept(s1a, 'uno', 'یک'),
-    makeConcept(s1b, 'dos', 'دو'),
-    makeConcept(s1c, 'tres', 'سه'),
-    makeConcept(s2a, 'cuatro', 'چهار'),
-    makeConcept(s2b, 'cinco', 'پنج'),
-    makeConcept(s3a, 'seis', 'شش'),
-    makeConcept(s4a, 'siete', 'هفت'),
-    makeConcept(outPersonal1, 'nota', 'یادداشت', 'personal'),
+    makeConcept(s1a, 'uno', 'یک', 'global', 1),
+    makeConcept(s1b, 'dos', 'دو', 'global', 1),
+    makeConcept(s1c, 'tres', 'سه', 'global', 1),
+    makeConcept(s1d, 'cero', 'صفر', 'global', 1),
+    makeConcept(s2a, 'cuatro', 'چهار', 'global', 2),
+    makeConcept(s2b, 'cinco', 'پنج', 'global', 2),
+    makeConcept(s3a, 'seis', 'شش', 'global', 3),
+    makeConcept(s4a, 'siete', 'هفت', 'global', 4),
+    makeConcept(outPersonal1, 'nota', 'یادداشت', 'personal', null),
   ];
   const toleranceMap = new Map([
+    [`${s1a}:NORMAL`, { conceptId: s1a, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: yesterday, fsrsReps: 2 }],
+    [`${s1b}:NORMAL`, { conceptId: s1b, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: yesterday, fsrsReps: 2 }],
+    [`${s1c}:NORMAL`, { conceptId: s1c, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: yesterday, fsrsReps: 2 }],
+    [`${s1d}:NORMAL`, { conceptId: s1d, direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday, nextReviewDay: yesterday, fsrsReps: 2 }],
     [`${s2b}:NORMAL`, { conceptId: s2b, direction: 'NORMAL', stage: 'MONTHLY', lastReviewedDay: yesterday, nextReviewDay: future30d, fsrsReps: 3 }],
   ]);
   const relSess = buildReviewSession({
@@ -2327,7 +2328,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     direction: 'NORMAL',
     limit: 5,
     relatedReview: true,
-    relatedScores: (id) => (id === s1a || id === s1b || id === s1c)
+    relatedScores: (id) => (id === s1a || id === s1b || id === s1c || id === s1d)
       ? new Map([[s2a, 0.9], [s2b, 0.95], [s3a, 0.85], [s4a, 0.99], [outPersonal1, 0.99]])
       : new Map(),
     achievements: [],
@@ -2337,8 +2338,123 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(relIds.includes(s2a), true, 'Stage 2 (+1) related word must be promoted');
   assert.equal(relIds.includes(s3a), true, 'Stage 3 (+2) related word must be promoted');
   assert.equal(relIds.includes(s4a), false, 'Stage 4 (+3) exceeds 2-stage tolerance and must NOT be promoted');
-  assert.equal(relIds.includes(outPersonal1), false, 'Unclassified word must NOT be promoted');
+  assert.equal(relIds.includes(outPersonal1), false, 'Personal word (null pilotStage) must NOT be promoted via relation tolerance');
   assert.equal(relIds.includes(s2b), false, 'Future-scheduled (30d) related word must NOT be pulled into session');
+});
+
+test('ReviewSelectionSystem: 70/30 split, backlog minFresh=1, overdue-first, consecutive fresh fallback, and WEEKLY/MONTHLY/LEARNED + filter ordering', () => {
+  const mk = (id, es, fa, priorityStage, scope = 'global', categoryId = 'cat-a') => ({
+    id,
+    scope,
+    priorityStage,
+    categoryId,
+    active: true,
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: es, translationIndex: 0 },
+      { languageCode: 'fa', text: fa, translationIndex: 0 },
+    ],
+  });
+
+  const due = (id, stage = 'WEEKLY', nextReviewDay = '2026-01-01') => [
+    `${id}:NORMAL`,
+    { conceptId: id, direction: 'NORMAL', stage, lastReviewedDay: '2025-12-01', nextReviewDay, fsrsReps: 2 },
+  ];
+
+  // 1. 70/30 split with backlog: 8 priority due (stage 1), 3 priority fresh (stage 1), 5 higher due (stage 5)
+  const concepts = [
+    ...Array.from({ length: 8 }, (_, i) => mk(`p-due-${i}`, `pd${i}`, `پ${i}`, 1)),
+    ...Array.from({ length: 3 }, (_, i) => mk(`p-fresh-${i}`, `pf${i}`, `ت${i}`, 1)),
+    ...Array.from({ length: 5 }, (_, i) => mk(`h-due-${i}`, `hd${i}`, `ب${i}`, 5)),
+    mk('h-fresh-6', 'hf6', 'ج۶', 6),
+    mk('h-fresh-10', 'hf10', 'ج۱۰', 10),
+  ];
+  const learningMap = new Map([
+    ...Array.from({ length: 8 }, (_, i) => due(`p-due-${i}`, 'WEEKLY', i === 7 ? '2020-01-01' : `2026-01-0${i + 1}`)),
+    ...Array.from({ length: 5 }, (_, i) => due(`h-due-${i}`, 'WEEKLY', `2026-01-0${i + 1}`)),
+  ]);
+
+  const sess = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 10,
+    achievements: [], // userStage = 1
+  });
+  const ids = sess.items.map((i) => i.conceptId);
+  assert.equal(ids.length, 10);
+  const higherDueCount = ids.filter((id) => id.startsWith('h-due-')).length;
+  const freshCount = ids.filter((id) => id.startsWith('p-fresh-')).length;
+  assert.equal(higherDueCount, 3, 'Higher-stage practiced due cards get ~30% share (3 of 10)');
+  assert.equal(freshCount, 1, 'Backlog must still guarantee at least minFreshOnBacklog=1 fresh card');
+  assert.equal(ids[0], 'p-due-7', 'Oldest overdue priority card must appear first within stage 1');
+
+  // 2. When fresh in 1..userStage is exhausted, pull consecutive next-stage fresh (stage 6 before stage 10)
+  const freshOnly = [
+    mk('f-10', 'diez', 'ده', 10),
+    mk('f-6', 'seis', 'شش', 6),
+    mk('f-2', 'dos', 'دو', 2),
+  ];
+  const fallbackSess = buildReviewSession({
+    concepts: freshOnly,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 3,
+    achievements: [], // userStage = 1
+  });
+  assert.deepEqual(fallbackSess.items.map((i) => i.conceptId), ['f-2', 'f-6', 'f-10']);
+
+  // 3. WEEKLY / MONTHLY / LEARNED keep stage asc + overdue-first ordering
+  const weeklyConcepts = [
+    mk('w-5', 'cinco', 'پنج', 5),
+    mk('w-1-newer', 'uno', 'یک', 1),
+    mk('w-1-older', 'dos', 'دو', 1),
+  ];
+  const weeklyMap = new Map([
+    due('w-5', 'WEEKLY', '2020-01-01'),
+    due('w-1-newer', 'WEEKLY', '2026-01-05'),
+    due('w-1-older', 'WEEKLY', '2026-01-01'),
+  ]);
+  const weeklySess = buildReviewSession({
+    concepts: weeklyConcepts,
+    learningMap: weeklyMap,
+    difficultyMap: new Map(),
+    reviewType: 'WEEKLY',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 10,
+    achievements: [],
+  });
+  assert.deepEqual(weeklySess.items.map((i) => i.conceptId), ['w-1-older', 'w-1-newer', 'w-5']);
+
+  // 4. Active user filter bypasses userStage split while keeping stage asc + overdue-first
+  const filteredConcepts = [
+    mk('fc-due-1', 'uno', 'یک', 1, 'global', 'cat-x'),
+    mk('fc-due-5', 'cinco', 'پنج', 5, 'global', 'cat-x'),
+  ];
+  const filteredMap = new Map([
+    due('fc-due-1', 'WEEKLY', '2026-01-02'),
+    due('fc-due-5', 'WEEKLY', '2026-01-01'),
+  ]);
+  const filteredSess = buildReviewSession({
+    concepts: filteredConcepts,
+    learningMap: filteredMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    categoryId: 'cat-x',
+    limit: 10,
+    achievements: [],
+  });
+  assert.deepEqual(filteredSess.items.map((i) => i.conceptId), ['fc-due-1', 'fc-due-5']);
 });
 
 // =============================================================================
@@ -2554,16 +2670,17 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
   const unclassifiedPublicId = '00000000-0000-4000-8000-000000000901';
   const personalId = '00000000-0000-4000-8000-000000000902';
 
-  assert.equal(pilotStage(s1a), 1);
-  assert.equal(pilotStage(s3a), 3);
-  assert.equal(pilotStage(s4a), 4);
-  assert.equal(pilotStage(s5a), 5);
-  assert.equal(pilotStage(s20a), 20);
+  assert.equal(pilotStage({ id: s1a, scope: 'global', priorityStage: 1 }), 1);
+  assert.equal(pilotStage({ id: s3a, scope: 'global', priorityStage: 3 }), 3);
+  assert.equal(pilotStage({ id: s4a, scope: 'global', priorityStage: 4 }), 4);
+  assert.equal(pilotStage({ id: s5a, scope: 'global', priorityStage: 5 }), 5);
+  assert.equal(pilotStage({ id: s20a, scope: 'global', priorityStage: 20 }), 20);
   assert.equal(pilotStage(unclassifiedPublicId), null);
 
-  const mkConcept = (id, es, fa, scope = 'global', defaultDifficulty = 'EASY') => ({
+  const mkConcept = (id, es, fa, scope = 'global', defaultDifficulty = 'EASY', priorityStage = null) => ({
     id,
     scope,
+    priorityStage,
     active: true,
     entryType: 'WORD',
     defaultDifficulty,
@@ -2574,13 +2691,13 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
   });
 
   const concepts = [
-    mkConcept(s1a, 'uno', 'یک'),
-    mkConcept(s3a, 'tres', 'سه'),
-    mkConcept(s4a, 'cuatro', 'چهار'),
-    mkConcept(s5a, 'cinco', 'پنج'),
-    mkConcept(s20a, 'veinte', 'بیست'),
-    mkConcept(unclassifiedPublicId, 'esdrújulo', 'کلمه', 'global', 'HARD'),
-    mkConcept(personalId, 'mi palabra', 'واژه من', 'personal'),
+    mkConcept(s1a, 'uno', 'یک', 'global', 'EASY', 1),
+    mkConcept(s3a, 'tres', 'سه', 'global', 'EASY', 3),
+    mkConcept(s4a, 'cuatro', 'چهار', 'global', 'EASY', 4),
+    mkConcept(s5a, 'cinco', 'پنج', 'global', 'EASY', 5),
+    mkConcept(s20a, 'veinte', 'بیست', 'global', 'EASY', 20),
+    mkConcept(unclassifiedPublicId, 'esdrújulo', 'کلمه', 'global', 'HARD', null),
+    mkConcept(personalId, 'mi palabra', 'واژه من', 'personal', 'EASY', null),
   ];
 
   // s4a practiced in NORMAL, s20a practiced via history in REVERSE -> both entitled even in REVERSE/NORMAL
@@ -2618,7 +2735,11 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
 
   // Related review +2 tolerance from s3a must NOT promote unpracticed s5a (Stage 3 + 2 = 5 > maxFreeStage 3)
   const relBasicSess = buildReviewSession({
-    concepts: [mkConcept(s3a, 'tres', 'سه'), mkConcept(s5a, 'cinco', 'پنج'), mkConcept(personalId, 'mi palabra', 'واژه من', 'personal')],
+    concepts: [
+      mkConcept(s3a, 'tres', 'سه', 'global', 'EASY', 3),
+      mkConcept(s5a, 'cinco', 'پنج', 'global', 'EASY', 5),
+      mkConcept(personalId, 'mi palabra', 'واژه من', 'personal', 'EASY', null),
+    ],
     learningMap: new Map(),
     difficultyMap: new Map(),
     reviewType: 'FSRS',
@@ -2669,7 +2790,7 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
   assert.equal(stoppedByQuota.stopReason, 'DAILY_QUOTA_REACHED');
 
   const stoppedByStage = buildReviewSession({
-    concepts: [mkConcept(s5a, 'cinco', 'پنج')],
+    concepts: [mkConcept(s5a, 'cinco', 'پنج', 'global', 'EASY', 5)],
     learningMap: new Map(),
     difficultyMap: new Map(),
     reviewType: 'FSRS',
@@ -2709,7 +2830,7 @@ test('Unlimited to timed plan shows the effective days, including custom duratio
 
 test('Warm startup reuses hydrated vocabulary without re-reading all local records', async () => {
   const { YadinSyncManager } = await import('../web/js/core/sync.js');
-  const meta = {global_vocab_revision:136,global_relations_synced_rev:136,global_relations_synced_count:1};
+  const meta = {global_vocab_revision:136,global_relations_synced_rev:136,global_relations_synced_count:1,global_priority_stage_rev:136};
   const db = {getMeta: async key=>meta[key], getAllGlobalConcepts:async()=>assert.fail('duplicate read')};
   const api = {vocabularyManifest:async()=>({revisionNumber:136,conceptCount:2,relationsCount:1})};
   const manager = new YadinSyncManager(api,db);

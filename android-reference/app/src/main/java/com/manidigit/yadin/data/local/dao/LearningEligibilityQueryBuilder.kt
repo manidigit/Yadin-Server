@@ -1,0 +1,548 @@
+package com.manidigit.yadin.data.local.dao
+
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
+import com.manidigit.yadin.domain.model.CardDirection
+import com.manidigit.yadin.domain.model.Stage
+
+data class SqlQuerySpec(
+    val sql: String,
+    val args: List<Any>
+) {
+    fun toSupportSQLiteQuery(): SupportSQLiteQuery = SimpleSQLiteQuery(sql, args.toTypedArray())
+}
+
+/**
+ * منبع واحد ساخت شرط‌های سررسید و فیلترهای صف مرور در SQLite.
+ * تمام متدهای شمارش و انتخاب کارت در [LearningDao] از همین سازنده استفاده می‌کنند تا
+ * هرگز میان شمارنده‌های رابط کاربری و صف واقعی جلسه ناهماهنگی رخ ندهد.
+ */
+object LearningEligibilityQueryBuilder {
+
+    private const val IS_PRACTICED_SQL =
+        "(ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)"
+
+    private fun appendPlaceholders(sql: StringBuilder, values: List<String>, args: MutableList<Any>) {
+        values.forEachIndexed { index, value ->
+            if (index > 0) sql.append(", ")
+            sql.append("?")
+            args.add(value)
+        }
+    }
+
+    private fun appendDuePredicate(
+        sql: StringBuilder,
+        args: MutableList<Any>,
+        reviewType: String,
+        todayDayString: String,
+        practiceFilter: String,
+        freePracticeFocus: Int,
+        exactStage: Stage? = null
+    ) {
+        if (freePracticeFocus == 1) {
+            sql.append("EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)")
+            return
+        }
+
+        if (exactStage == Stage.LEARNED) {
+            sql.append(
+                "ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+            )
+            args.add(todayDayString)
+            args.add(todayDayString)
+            return
+        }
+
+        when (reviewType) {
+            "DAILY", "WEEKLY", "MONTHLY" -> {
+                sql.append(
+                    "ls.stage = ? AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                )
+                args.add(reviewType)
+                args.add(todayDayString)
+                args.add(todayDayString)
+            }
+
+            "LEARNED" -> {
+                sql.append(
+                    "ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) " +
+                        "AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
+                )
+                args.add(todayDayString)
+                args.add(todayDayString)
+            }
+
+            "RANDOM" -> {
+                sql.append(
+                    "ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                )
+                args.add(todayDayString)
+                args.add(todayDayString)
+            }
+
+            "SM2", "FSRS" -> {
+                sql.append(
+                    "(ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (" +
+                        "(ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) OR " +
+                        "(ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?)" +
+                        ")"
+                )
+                args.add(todayDayString)
+                args.add(todayDayString)
+                args.add(todayDayString)
+
+                when (practiceFilter) {
+                    "ALL" -> Unit
+                    "PRACTICED" -> sql.append(" AND ls.lastReviewedDay IS NOT NULL")
+                    "UNPRACTICED" -> sql.append(" AND ls.lastReviewedDay IS NULL")
+                    else -> sql.append(" AND 1 = 0")
+                }
+            }
+
+            else -> sql.append("1 = 0")
+        }
+    }
+
+    private fun appendEligibilityWhere(
+        sql: StringBuilder,
+        args: MutableList<Any>,
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        practiceFilter: String = "ALL",
+        freePracticeFocus: Int = 0,
+        onlyFocused: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        hasDifficultyFilter: Int = 0,
+        difficulties: List<String> = emptyList(),
+        hasCategoryFilter: Int = 0,
+        categoryIds: List<String> = emptyList(),
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        priorityTier: Int? = null,
+        pilotBucket: Int = 0,
+        pilotIds: List<String> = emptyList(),
+        allowGlobalFreshFallback: Int = 1,
+        pilotEnabled: Int? = null,
+        exactStage: Stage? = null
+    ) {
+        sql.append(" WHERE c.active = 1 AND ls.direction = ? AND (")
+        args.add(direction.name)
+        appendDuePredicate(
+            sql = sql,
+            args = args,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            exactStage = exactStage
+        )
+        sql.append(")")
+
+        if (onlyFocused != 0) {
+            sql.append(" AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)")
+        }
+
+        if (hasGrammarRoleFilter != 0) {
+            if (grammarRoles.isEmpty()) {
+                sql.append(" AND 1 = 0")
+            } else {
+                sql.append(" AND c.grammarRole IN (")
+                appendPlaceholders(sql, grammarRoles, args)
+                sql.append(")")
+            }
+        }
+
+        if (onlyNegatives != 0) {
+            sql.append(" AND c.isNegative = 1")
+        }
+
+        if (hasDifficultyFilter != 0) {
+            if (difficulties.isEmpty()) {
+                sql.append(" AND 1 = 0")
+            } else {
+                sql.append(" AND COALESCE(ds.current, 'EASY') IN (")
+                appendPlaceholders(sql, difficulties, args)
+                sql.append(")")
+            }
+        }
+
+        if (hasCategoryFilter != 0) {
+            if (categoryIds.isEmpty()) {
+                sql.append(" AND 1 = 0")
+            } else {
+                sql.append(" AND (c.categoryId IN (")
+                appendPlaceholders(sql, categoryIds, args)
+                sql.append(") OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (")
+                appendPlaceholders(sql, categoryIds, args)
+                sql.append(")))")
+            }
+        }
+
+        if (hasEntryTypeFilter != 0) {
+            if (entryTypes.isEmpty()) {
+                sql.append(" AND 1 = 0")
+            } else {
+                sql.append(" AND c.entryType IN (")
+                appendPlaceholders(sql, entryTypes, args)
+                sql.append(")")
+            }
+        }
+
+        if (priorityTier != null) {
+            when (priorityTier) {
+                1 -> sql.append(" AND ls_opp.stage = 'LEARNED'")
+                2 -> sql.append(" AND ls_opp.stage != 'LEARNED' AND ls_opp.lastReviewedDay IS NOT NULL")
+                3 -> sql.append(" AND (ls_opp.conceptId IS NULL OR (ls_opp.stage != 'LEARNED' AND ls_opp.lastReviewedDay IS NULL))")
+                else -> sql.append(" AND 1 = 0")
+            }
+        }
+
+        when (pilotBucket) {
+            0 -> Unit
+            1 -> {
+                if (pilotIds.isEmpty()) {
+                    sql.append(" AND 1 = 0")
+                } else {
+                    sql.append(" AND ").append(IS_PRACTICED_SQL).append(" AND ls.conceptId IN (")
+                    appendPlaceholders(sql, pilotIds, args)
+                    sql.append(")")
+                }
+            }
+
+            2 -> {
+                if (pilotIds.isEmpty()) {
+                    sql.append(" AND 1 = 0")
+                } else {
+                    sql.append(" AND NOT ").append(IS_PRACTICED_SQL).append(" AND ls.conceptId IN (")
+                    appendPlaceholders(sql, pilotIds, args)
+                    sql.append(")")
+                }
+            }
+
+            3 -> sql.append(" AND ").append(IS_PRACTICED_SQL)
+            4 -> {
+                sql.append(" AND (? = 1 OR c.scope = 'personal') AND NOT ").append(IS_PRACTICED_SQL)
+                args.add(allowGlobalFreshFallback)
+            }
+
+            5 -> {
+                if (pilotIds.isEmpty()) {
+                    sql.append(" AND 1 = 0")
+                } else {
+                    sql.append(" AND ls.conceptId IN (")
+                    appendPlaceholders(sql, pilotIds, args)
+                    sql.append(")")
+                }
+            }
+
+            else -> sql.append(" AND 1 = 0")
+        }
+
+        if (pilotEnabled != null && pilotEnabled != 0 && pilotEnabled != 1) {
+            if (pilotIds.isEmpty()) {
+                sql.append(" AND 1 = 0")
+            } else {
+                sql.append(" AND ls.conceptId IN (")
+                appendPlaceholders(sql, pilotIds, args)
+                sql.append(")")
+            }
+        }
+    }
+
+    fun buildDueCountSpec(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        practiceFilter: String = "ALL",
+        exactStage: Stage? = null
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val sql = StringBuilder(
+            "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id"
+        )
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            exactStage = exactStage
+        )
+        return SqlQuerySpec(sql.toString(), args)
+    }
+
+    fun buildFilteredCandidateIdsSpec(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasDifficultyFilter: Int,
+        difficulties: List<String>,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        limit: Int,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        pilotBucket: Int = 0,
+        pilotIds: List<String> = emptyList(),
+        allowGlobalFreshFallback: Int = 1
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val sql = StringBuilder(
+            "SELECT ls.conceptId FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+        )
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            onlyFocused = onlyFocused,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            pilotBucket = pilotBucket,
+            pilotIds = pilotIds,
+            allowGlobalFreshFallback = allowGlobalFreshFallback
+        )
+        sql.append(" ORDER BY RANDOM() LIMIT ?")
+        args.add(limit)
+        return SqlQuerySpec(sql.toString(), args)
+    }
+
+    fun buildFilteredCandidateIdsByOppositeTierSpec(
+        direction: CardDirection,
+        oppositeDirection: CardDirection,
+        priorityTier: Int,
+        reviewType: String,
+        todayDayString: String,
+        hasDifficultyFilter: Int,
+        difficulties: List<String>,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        limit: Int,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        pilotBucket: Int = 0,
+        pilotIds: List<String> = emptyList(),
+        allowGlobalFreshFallback: Int = 1
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val sql = StringBuilder(
+            "SELECT ls.conceptId FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction) " +
+                "LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = ls.conceptId AND ls_opp.direction = ?)"
+        )
+        args.add(oppositeDirection.name)
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            onlyFocused = onlyFocused,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            priorityTier = priorityTier,
+            pilotBucket = pilotBucket,
+            pilotIds = pilotIds,
+            allowGlobalFreshFallback = allowGlobalFreshFallback
+        )
+        sql.append(" ORDER BY RANDOM() LIMIT ?")
+        args.add(limit)
+        return SqlQuerySpec(sql.toString(), args)
+    }
+
+    fun buildCountFilteredCandidatesSpec(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasDifficultyFilter: Int,
+        difficulties: List<String>,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        pilotEnabled: Int = 0,
+        pilotIds: List<String> = emptyList()
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val sql = StringBuilder(
+            "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+        )
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            onlyFocused = onlyFocused,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            pilotIds = pilotIds,
+            pilotEnabled = pilotEnabled
+        )
+        return SqlQuerySpec(sql.toString(), args)
+    }
+
+    fun buildFilteredDifficultyBreakdownSpec(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        pilotEnabled: Int = 0,
+        pilotIds: List<String> = emptyList()
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val sql = StringBuilder(
+            "SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT ls.conceptId) AS count " +
+                "FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+        )
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            onlyFocused = onlyFocused,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            pilotIds = pilotIds,
+            pilotEnabled = pilotEnabled
+        )
+        sql.append(" GROUP BY COALESCE(ds.current, 'EASY')")
+        return SqlQuerySpec(sql.toString(), args)
+    }
+
+    fun buildFilteredCandidateMetasSpec(
+        direction: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = emptyList(),
+        onlyNegatives: Int = 0,
+        oppositeDirection: CardDirection? = null
+    ): SqlQuerySpec {
+        val args = mutableListOf<Any>()
+        val oppTierSelect = if (oppositeDirection != null) {
+            "CASE " +
+                "WHEN ls_opp.stage = 'LEARNED' THEN 1 " +
+                "WHEN ls_opp.stage != 'LEARNED' AND ls_opp.lastReviewedDay IS NOT NULL THEN 2 " +
+                "ELSE 3 END"
+        } else {
+            "3"
+        }
+        val sql = StringBuilder(
+            "SELECT DISTINCT ls.conceptId AS conceptId, " +
+                "c.scope AS scope, " +
+                "COALESCE(ds.current, 'EASY') AS current, " +
+                "c.priorityStage AS priorityStage, " +
+                "ls.nextReviewDay AS nextReviewDay, " +
+                "CASE WHEN $IS_PRACTICED_SQL THEN 1 ELSE 0 END AS isPracticed, " +
+                "$oppTierSelect AS oppositeTier " +
+                "FROM learning_states ls " +
+                "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+        )
+        if (oppositeDirection != null) {
+            sql.append(" LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = ls.conceptId AND ls_opp.direction = ?)")
+            args.add(oppositeDirection.name)
+        }
+        appendEligibilityWhere(
+            sql = sql,
+            args = args,
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            practiceFilter = practiceFilter,
+            freePracticeFocus = freePracticeFocus,
+            onlyFocused = onlyFocused,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes
+        )
+        return SqlQuerySpec(sql.toString(), args)
+    }
+}

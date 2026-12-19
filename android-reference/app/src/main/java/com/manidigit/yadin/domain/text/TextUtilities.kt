@@ -1626,6 +1626,36 @@ object TextUtilities {
     }
 
     /**
+     * Expands abbreviated Spanish masculine/feminine slash forms to full spaced forms
+     * (e.g., "robado/a" -> "robado / robada", "El/La conserje" -> "El conserje / la conserje").
+     */
+    fun expandAbbreviatedGenderSlash(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed == "Internet (el / la internet)") return "Internet (el internet / la internet)"
+        Regex("^([Ee]l)\\s*/\\s*([Ll]a)\\s+(.+)$").matchEntire(trimmed)?.let { m ->
+            val rest = m.groupValues[3].trim()
+            return "${m.groupValues[1]} $rest / la $rest"
+        }
+        Regex("^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)o/a$").matchEntire(trimmed)?.let { m ->
+            val stem = m.groupValues[1]
+            return "${stem}o / ${stem.lowercase(Locale.ROOT)}a"
+        }
+        Regex("^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)os/as$").matchEntire(trimmed)?.let { m ->
+            val stem = m.groupValues[1]
+            return "${stem}os / ${stem.lowercase(Locale.ROOT)}as"
+        }
+        Regex("^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)és/a$").matchEntire(trimmed)?.let { m ->
+            val stem = m.groupValues[1]
+            return "${stem}és / ${stem.lowercase(Locale.ROOT)}esa"
+        }
+        Regex("^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)or/a$").matchEntire(trimmed)?.let { m ->
+            val stem = m.groupValues[1]
+            return "${stem}or / ${stem.lowercase(Locale.ROOT)}ora"
+        }
+        return trimmed
+    }
+
+    /**
      * Formats a Spanish masculine and feminine pair using a slash ("/"):
      * - With definite articles: "El director / la directora", "El niño / la niña"
      * - With indefinite articles: "Un niño / una niña"
@@ -1688,7 +1718,7 @@ object TextUtilities {
                 score
             }
         if (bestSlashDual != null) {
-            val rawSlash = bestSlashDual.originalText
+            val rawSlash = expandAbbreviatedGenderSlash(bestSlashDual.originalText)
             return if (rawSlash.isNotEmpty() && rawSlash.first().isLowerCase()) {
                 rawSlash.first().titlecase(Locale.ROOT) + rawSlash.substring(1)
             } else {
@@ -1765,6 +1795,9 @@ object TextUtilities {
                 bestCore.first().lowercase(Locale.ROOT) + bestCore.substring(1)
             } else {
                 bestCore
+            }
+            if (chosenPrefix == "El/La" && loweredCoreFirst.isNotEmpty()) {
+                return "El $loweredCoreFirst / la $loweredCoreFirst"
             }
             return "$chosenPrefix $loweredCoreFirst".trim()
         }

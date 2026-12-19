@@ -103,7 +103,7 @@ const STAGE1_CORE = new Set([
   'todo', 'todo / toda', 'otro', 'otro / otra', 'muy', 'mucho', 'un poco', 'bien', 'mal',
   'ya', 'solo', 'solo / sola', 'también', 'tampoco', 'ahora', 'siempre', 'nunca',
   'aquí', 'allí', 'ahí', 'allí / ahí', 'hoy', 'ayer', 'mañana',
-  'el hoy', 'el ayer', 'el/la mañana',
+  'el hoy', 'el ayer', 'el/la mañana', 'el mañana / la mañana',
   'cero', 'uno', 'un / una', 'uno / una', 'dos', 'tres', 'cuatro', 'cinco', 'seis',
   'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince',
   'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'cien',

@@ -2,6 +2,57 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## 020 - یکدست‌سازی ۴۰۰ مدخل مذکر و مؤنث کوتاه‌شده به فرم کامل دارای فاصله — 2026-12-19
+
+- **مهاجرت دیتابیس (`database/migrations/020_expand_abbreviated_gender_forms.sql`):**
+  - گسترش **۴۰۰** مدخل عمومی فعال دارای شکل کوتاه‌شدهٔ مذکر و مؤنث به فرم کامل دارای فاصله (مانند `robado/a` ← `robado / robada`، `El/La conserje` ← `El conserje / la conserje`، `irlandés/a` ← `irlandés / irlandesa` و `doscientos/as` ← `doscientos / doscientas`)؛ شامل ۳۰۵ مورد `o/a`، ۳ مورد `os/as`، ۶ مورد `és/a`/`or/a`، ۴۸ مورد `el/la <اسم>`، ۳۷ مورد `el / la <اسم>` و `Internet (el / la internet)`.
+  - شناسه‌ها، `priority_stage`، ترجمه‌های فارسی، یادداشت‌ها، روابط و جداول پیشرفت کاربران کاملاً دست‌نخورده می‌مانند؛ مدخل مستقل `El / la`، `Un / una` و ۶ عبارت سرعت `km/h` مستثنی هستند. اجرای دوباره بی‌اثر است و تغییرات با نسخهٔ انتشار `rev_gender_format_020` برای همگام‌سازی خودکار وب و اندروید ثبت می‌شوند.
+- **هم‌ترازی کاتالوگ، پالایش و آزمون‌ها:**
+  - به‌روزرسانی `docs/learning-priority/priority-matches-20-stages.csv` (صفر برخورد و صفر فرم کوتاه باقی‌مانده).
+  - جلوگیری از تولید مجدد فرم کوتاه `El/La` و `o/a` در `TextUtilities.kt` (`expandAbbreviatedGenderSlash`) و `spanishMorphology.js` (`selectPreferredSpanishHeadword`)؛ افزودن `"el mañana / la mañana"` در واژه‌نامه‌های مرحلهٔ اول `classify_20_stages.py`، `StageClassifierLexicons.kt` و `stageClassifier.js`.
+  - افزودن آزمون `test_migration_020_expands_all_abbreviated_gender_forms` در `tests/test_classification.py` و به‌روزرسانی `docs/Yadin-Specification.md`.
+
+## Android 3.5 — 2026-12-19
+
+<!-- android:3.5:fa -->
+داده‌محور کردن مراحل ۲۰گانهٔ یادگیری در دیتابیس و همگام‌سازی (`priority_stage` / `priorityStage`)، حذف فهرست‌های ثابت UUID از زمان اجرای وب و اندروید، و پیاده‌سازی کامل قوانین انتخاب مرور ۷۰/۳۰، تعادل انباشت و جهت معکوس مطابق سند طراحی مرور.
+<!-- /android -->
+
+<!-- android:3.5:en -->
+Moved the 20-stage learning progression into a database-backed column (`priority_stage` / `priorityStage`), removed hardcoded runtime UUID catalogs from Web and Android, and implemented the approved 70/30 priority split, backlog balancing, and reverse-direction selection rules.
+<!-- /android -->
+
+- **مهاجرت دیتابیس و سرور (`database/migrations/019_priority_stage_column.sql`، `src/Support/StageClassifier.php`، `src/Services/`):**
+  - افزودن ستون قابل‌تهی `priority_stage TINYINT UNSIGNED NULL DEFAULT NULL` همراه با ایندکس `idx_concepts_priority_stage` در `concepts` (مقادیر `1..20` برای ۱۳٬۴۶۵ واژهٔ عمومی فعال شامل ۳۲ مدخل مهاجرت ۰۱۸ و `NULL` برای واژگان شخصی).
+  - افزودن پشتیبانی خواندن/نوشتن و طبقه‌بندی خودکار جایگزین در `VocabularyQueryService`، `VocabularyPublisherService`، `SeedImportService`، `PersonalVocabularyService` و `scripts/sync_live_seed.py`.
+- **ذخیره‌سازی غیرمخرب اندروید (`YadinDatabase.kt` نسخه ۱۶، `ConceptEntity.kt`، `SeedImporter.kt`، `CloudSyncManager.kt`، `BackupRepository.kt`):**
+  - افزودن مهاجرت غیرمخرب `MIGRATION_15_16` (`ALTER TABLE concepts ADD COLUMN priorityStage INTEGER DEFAULT NULL` و ایندکس)، همگام‌سازی ابری و بکاپ/بازیابی فیلد `priorityStage` بدون `INSERT OR REPLACE` روی `concepts`.
+  - حذف فهرست‌های ثابت اجرایی از `PriorityPilot.kt` و `web/js/domain/priorityPilot.js`؛ حفظ `historicalGlobalIds` صرفاً برای مهاجرت قدیمی `14->15` و پشتیبان‌های قدیمی.
+- **موتور انتخاب صف مرور (`ReviewRepository.kt`، `LearningEligibilityQueryBuilder.kt`، `LearningDao.kt`، `web/js/core/reviewEngine.js`، `web/js/core/sync.js`):**
+  - محاسبهٔ `userStage = min(20, max(1, totalUnlockedMedals + 1))` با شمارش همهٔ ۵ شاخهٔ دستاورد (۲۰ مدال).
+  - اجرای تقسیم ۷۰/۳۰ (قابل‌پیکربندی)، اولویت قدیمی‌ترین معوقه (`nextReviewDay` صعودی)، تضمین حداقل `MIN_FRESH_ON_BACKLOG = 1` کارت تازه هنگام انباشت، تکمیل مرحله‌به‌مرحله از مراحل پیوستهٔ بعدی در صورت تمام شدن کارت‌های تازه، جای‌گیری واژگان شخصی در سطح `userStage`، و اجرای همین اولویت‌بندی درون هر سه لایهٔ جهت معکوس.
+  - حفظ ترتیب مرحله و معوقه بدون سقف `userStage` هنگام فعال بودن فیلترهای کاربر یا حالت‌های `WEEKLY` / `MONTHLY` / `LEARNED`.
+  - افزودن نشانگر `global_priority_stage_rev` در همگام‌سازی وب جهت به‌روزرسانی یک‌بارهٔ مفاهیم عمومی کش‌شدهٔ فاقد `priorityStage`.
+- **به‌روزرسانی مستندات و آزمون‌ها:**
+  - به‌روزرسانی `docs/REVIEW_SELECTION_SYSTEM.md`، `docs/Yadin-Specification.md`، تست‌های وب (`tests/domain-algorithms.test.mjs`) و تست‌های واحد اندروید (`ReviewQueueLogicTest.kt`، `ReviewRepositoryQueueTest.kt`).
+
+## Android 3.4 — 2026-12-19
+
+<!-- android:3.4:fa -->
+یکپارچه‌سازی کامل شرط‌های سررسید و انتخاب صف مرور در یک سازندهٔ واحد SQL، حذف توابع و تست‌های غیرفعال جهت معکوس و جایگزینی آن‌ها با آزمون‌های واقعی ساخت صف، و هم‌ترازسازی بخش ۶٫۵ سند مشخصات با پیاده‌سازی اندروید و وب.
+<!-- /android -->
+
+<!-- android:3.4:en -->
+Consolidated due-eligibility and queue-filtering SQL into a single canonical builder, removed unused reverse-tier test-only helpers in favor of real queue/count parity tests, and aligned Section 6.5 of the specification with actual Android and Web behavior.
+<!-- /android -->
+
+- **منبع واحد شرط‌های SQL (`LearningEligibilityQueryBuilder.kt`، `LearningDao.kt`):**
+  - حذف ۵ نسخهٔ تکراری شرط‌های سررسید و فیلترها از متدهای `@Query` در `LearningDao` و تجمیع شمارنده‌های `Flow` و کوئری‌های کاندید/شمارش (`getFilteredCandidateConceptIds`، `getFilteredCandidateConceptIdsByOppositeTier`، `countFilteredCandidates`، `getFilteredDifficultyBreakdown`، `getFilteredCandidateMetas`) روی `LearningEligibilityQueryBuilder` با استفاده از `@RawQuery` در Room همراه با محافظت صریح از لیست‌های خالی در عملگرهای `IN (...)`.
+- **پاک‌سازی کدهای غیرفعال و ارتقای آزمون‌ها (`ReviewRepository.kt`، `ReviewQueueLogicTest.kt`، `ReviewRepositoryQueueTest.kt`):**
+  - حذف توابع بدون کاربرد `resolveOppositeProgressTier` و `selectPrioritizedInterleavedTiers` از `ReviewRepository` و حذف ۵ تست وابسته به آن‌ها از `ReviewQueueLogicTest`؛ افزودن تست‌های رفتاری مستقیم روی `ReviewRepository.createFilteredSession` و `evaluateCandidateAvailability` (جهت معکوس سه‌لایه، آبشار ۲۰ مرحله‌ای، دسته‌بند پویا و محدودیت نسخهٔ پایه) و هم‌خوانی خروجی `LearningEligibilityQueryBuilder`.
+- **به‌روزرسانی مستندات فنی (`docs/Yadin-Specification.md`):**
+  - هم‌ترازسازی کامل بخش `6.5` با فصل `15` و کد واقعی (`maxCards = 20`، قواعد `SM2` / `FSRS` / `RANDOM` / `LEARNED` / `freePracticeFocus`، اولویت جهت معکوس، هم‌جواری `+2` مرحله‌ای و محدودیت پایه).
+
 ## Android 3.3 and Web — 2026-12-19
 
 <!-- android:3.3:fa -->

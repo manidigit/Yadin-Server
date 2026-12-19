@@ -812,67 +812,98 @@ COMMIT
 
 ## 6.5 انتخاب صف مرور (SelectReviewQueue)
 
-صف دائمی در دیتابیس وجود ندارد. هر بار از وضعیت واقعی محاسبه می‌شود.
+صف دائمی در دیتابیس وجود ندارد. هر بار از وضعیت واقعی و با منبع واحد شرط‌های SQL (`LearningEligibilityQueryBuilder` در اندروید و `buildReviewSession` در وب) محاسبه می‌شود.
 
 ### ورودی
 
 ```kotlin
 data class ReviewFilters(
-    val reviewType: ReviewType,
-    val direction: Direction,
-    val activePair: LanguagePair,         // مبدأ و مقصد
-    val difficulties: Set<VocabularyDifficulty> = emptySet(),  // خالی یعنی همه
-    val categoryIds: Set<String> = emptySet(),                 // خالی یعنی همه
-    val maxCards: Int = 30
+    val reviewType: ReviewType = ReviewType.DAILY,
+    val mode: ReviewMode = ReviewMode.FLASHCARD,
+    val direction: CardDirection = CardDirection.NORMAL,
+    val quizLevel: QuizLevel? = null,
+    val difficulties: Set<VocabularyDifficulty> = emptySet(), // خالی یا همگی یعنی همه
+    val categoryIds: Set<String> = emptySet(),                // خالی یعنی همه
+    val entryTypes: Set<EntryType> = emptySet(),              // خالی یعنی همه (PHRASE/IDIOM با COLLOCATION/STRUCTURE بسط می‌یابد)
+    val maxCards: Int = 20,                                   // پیش‌فرض ۲۰ کارت
+    val algorithm: SpacedRepetitionAlgorithm = SpacedRepetitionAlgorithm.YADIN,
+    val fsrsDesiredRetention: Double = FsrsAlgorithm.DEFAULT_DESIRED_RETENTION,
+    val practiceFilter: SmartPracticeFilter = SmartPracticeFilter.ALL, // ALL | PRACTICED | UNPRACTICED
+    val onlyFocused: Boolean = false,
+    val freePracticeFocus: Boolean = false,                   // تمرین آزاد مخزن مهم‌ها بدون قفل زمان‌بندی
+    val grammarRoles: Set<GrammarRole> = emptySet(),
+    val onlyNegatives: Boolean = false,
+    val relatedReview: Boolean = false                        // اولویت با مرور کلمات مرتبط در فلش‌کارت
 )
 ```
 
 ### مجموعه کاندید بر اساس نوع مرور
 
-همه شرط‌ها روی کارت‌هایی هستند که direction برابر direction ورودی دارند:
+تمام شرط‌ها روی مفاهیم فعال (`concepts.active = 1`) و ردیف‌های `learning_states` با `direction` برابر جهت ورودی اعمال می‌شوند:
 
 ```text
-DAILY   : stage = DAILY   AND nextReviewDay <= today
-WEEKLY  : stage = WEEKLY  AND nextReviewDay <= today
-MONTHLY : stage = MONTHLY AND nextReviewDay <= today
-RANDOM  : stage IN (DAILY, WEEKLY, MONTHLY) AND nextReviewDay <= today
-LEARNED : stage = LEARNED
+اگر freePracticeFocus = true (با onlyFocused = true):
+    تنها شرط زمانی/مرحله‌ای: EXISTS (conceptId در focus_concepts با isFocused = 1)
+    (بدون قفل هم‌روز و بدون شرط nextReviewDay)
+
+در غیر این صورت (با قفل هم‌روز: lastReviewedDay IS NULL OR lastReviewedDay != today):
+    DAILY   : stage = DAILY   AND (nextReviewDay IS NULL OR nextReviewDay <= today)
+    WEEKLY  : stage = WEEKLY  AND (nextReviewDay IS NULL OR nextReviewDay <= today)
+    MONTHLY : stage = MONTHLY AND (nextReviewDay IS NULL OR nextReviewDay <= today)
+    RANDOM  : stage != LEARNED AND (nextReviewDay IS NULL OR nextReviewDay <= today)
+    LEARNED : stage = LEARNED AND ((nextReviewDay IS NULL AND sm2Repetitions = 0 AND fsrsReps = 0)
+                                    OR (nextReviewDay IS NOT NULL AND nextReviewDay <= today))
+    SM2 / FSRS : (
+        (stage != LEARNED AND (nextReviewDay IS NULL OR nextReviewDay <= today)) OR
+        (stage = LEARNED AND (sm2Repetitions > 0 OR fsrsReps > 0) AND nextReviewDay IS NOT NULL AND nextReviewDay <= today)
+    ) به همراه فیلتر practiceFilter:
+        ALL         : بدون قید اضافه
+        PRACTICED   : lastReviewedDay IS NOT NULL
+        UNPRACTICED : lastReviewedDay IS NULL
 ```
 
 ### شرط‌های مشترک (همه با AND)
 
 ```text
-۱. مفهوم active باشد
-۲. lastReviewedDay != today  (قفل هم‌روز)
-۳. مفهوم هم برای زبان مبدأ و هم برای زبان مقصد جفت فعال، حداقل یک محتوای غیرخالی داشته باشد
-۴. اگر difficulties خالی نیست: difficulty کارت (همان جهت) در مجموعه باشد
-۵. اگر categoryIds خالی نیست: مفهوم حداقل یکی از آن دسته‌ها را داشته باشد
-(توضیح: شرط برچسب/tagId طبق دستور کارفرما در ISS-98/ISS-119 منسوخ و حذف گردید)
+۱. مفهوم active = 1 باشد و هم برای مبدأ و هم برای مقصد جفت فعال محتوای غیرخالی داشته باشد.
+۲. اگر onlyFocused = true: مفهوم در focus_concepts با isFocused = 1 باشد.
+۳. اگر difficulties زیرمجموعه‌ای غیرتهی و کوچکتر از کل سطوح باشد: COALESCE(ds.current, 'EASY') در مجموعه باشد.
+۴. اگر categoryIds خالی نیست: categoryId مستقیم مفهوم یا جدول concept_categories یکی از آن دسته‌ها را داشته باشد.
+۵. اگر entryTypes خالی نیست: entryType در مجموعه بسط‌یافته باشد.
+۶. اگر grammarRoles خالی نیست: grammarRole در مجموعه باشد؛ و اگر onlyNegatives = true: isNegative = 1 باشد.
+۷. کنترل دسترسی اشتراک پایه (!isFullAccess): مفاهیم personal، قبلاً تمرین‌شده، یا global در مراحل 1..maxNewPublicStage (پیش‌فرض ۳) مجازند.
 ```
 
-### ترتیب و برش
+### ترتیب، تقسیم اولویت ۷۰/۳۰ و برش
 
-ابتدا شرایط زمانی و فیلترها اعمال می‌شوند. [اولویت مراحل](#s15) و سقف مجاز جلسه در مرحلهٔ بعد اعمال می‌شوند.
+۱. **مرحلهٔ کاربر (`userStage`):** برابر `min(20, max(1, totalUnlockedMedals + 1))` با شمارش همهٔ ۵ شاخهٔ دستاورد (شامل مداومت، مجموع ۲۰ مدال).
+۲. **منبع مرحله (`priority_stage` / `priorityStage`):** به‌صورت داده‌محور از ستون قابل‌تهی `concepts` خوانده می‌شود (مهاجرت `019_priority_stage_column.sql` و `MIGRATION_15_16` در Room نسخه ۱۶). اگر مدخل عمومی فاقد مقدار باشد، طبقه‌بند پویا (`StageClassifier` / `stageClassifier.js`) به‌عنوان جایگزین عمل می‌کند. مدخل‌های شخصی (`scope = 'personal'`) همیشه مقدار `NULL` در دیتابیس دارند و هنگام انتخاب در سطح `userStage` قرار می‌گیرند.
+۳. **حالت خودکار بدون فیلتر کاربر (`DAILY`، `RANDOM`، `FSRS`، `SM2`):**
+   - حدود **۷۰٪** سهم اولویت برای کارت‌های `stage <= userStage` (ابتدا سررسیدها به ترتیب مرحله و قدیمی‌ترین معوقه `nextReviewDay`، سپس تازه‌ها).
+   - حدود **۳۰٪** سهم بالاتر برای کارت‌های تمرین‌شدهٔ سررسیدشده با `stage > userStage`.
+   - هنگام انباشت سررسیدها، سهم کارت‌های تازه کوچک می‌شود اما در صورت وجود کارت تازهٔ مجاز **هرگز صفر نمی‌شود** (`MIN_FRESH_ON_BACKLOG = 1`).
+   - کارت‌های تازهٔ `stage > userStage` فقط پس از تمام شدن تازه‌های `1..userStage` و از **مرحلهٔ پیوستهٔ بعدی** وارد صف می‌شوند.
+   - اگر ظرفیتی باقی بماند، به ترتیب از سررسید اولویت → تازهٔ اولویت → سررسید بالاتر → تازهٔ پیوستهٔ بعدی پر می‌شود تا کاربر دست‌خالی نماند.
+۴. **فیلترهای فعال کاربر و حالت‌های `WEEKLY` / `MONTHLY` / `LEARNED`:** فیلترها در دیتابیس اعمال می‌شوند، سقف `userStage` برداشته می‌شود و ترتیب مرحله‌صعودی و قدیمی‌ترین معوقه حفظ می‌گردد.
+۵. **جهت معکوس (`REVERSE`):** سلسله‌مراتب سه‌لایهٔ جهت مقابل حفظ می‌شود: (۱) `NORMAL.stage = LEARNED`، (۲) `NORMAL.stage != LEARNED AND NORMAL.lastReviewedDay IS NOT NULL`، (۳) سایر واژگان واجد شرایط؛ و **درون هر لایه** دقیقاً همان منطق اولویت‌بندی مرحله و معوقهٔ بالا اعمال می‌گردد.
+۶. **مرور مرتبط (`relatedReview = true` در `FLASHCARD`):** واژگان مرتبط مجاز با حداکثر `+2` مرحله تلرانس (`relStage <= anchorStage + 2`) می‌توانند تا سقف `maxCards` بلافاصله پس از لنگر قرار گیرند.
+۷. **کنترل دسترسی پایه:** سقف `maxNewPublicStage = 3` و سهمیهٔ روزانه برای حساب‌های پایه بدون تغییر پابرجاست.
 
-هر مفهوم فقط یک‌بار در یک جلسه می‌آید (در یک جهت فقط یک کارت وجود دارد، پس تکرار رخ نمی‌دهد).
+هر مفهوم فقط یک‌بار در یک جلسه می‌آید و برش نهایی حداکثر به اندازهٔ `maxCards` (پیش‌فرض ۲۰) است.
 
-### خروجی
+### خروجی و ناوردا
 
-لیست ReviewCandidate (کارت، مفهوم، سختی، دسته‌ها). اگر خالی بود، لیست خالی برمی‌گردد (خطا نیست).
+- خروجی، شیء `ReviewSession` به همراه فهرست یکتای `ReviewSessionItem` (با حالت `PENDING`) است؛ اگر کاندیدی نباشد جلسهٔ خالی در دیتابیس ذخیره نمی‌شود (`totalItems = 0`).
+- محاسبهٔ کاندیدها فقط خواندنی است (به‌جز بستن نشست‌های نیمه‌کاره قبلی با `abandonOrphanActiveSessions` هنگام شروع جلسهٔ جدید).
 
-### ناوردا
+### شمارش (منبع واحد حقیقت)
 
-این الگوریتم فقط خواندنی است و هیچ داده‌ای را تغییر نمی‌دهد.
-
-### شمارش
-
-شمارنده صفحه خانه و تنظیمات مرور باید دقیقاً از همین تابع شرط‌ها (بدون برش maxCards) استفاده کند تا هرگز عددی نمایش داده نشود که صف واقعی آن را رد کند.
-برای صفحه خانه، سه نوع DAILY و WEEKLY و MONTHLY در یک بار خواندن جدول‌ها شمرده می‌شوند.
+شمارنده‌های صفحه خانه (`getDueCountFlow`، `getPracticedDueCountFlow`، `getDueCountByStageFlow`، `getLearnedAvailableCountFlow`) و تنظیم مرور (`evaluateCandidateAvailability` و `countFilteredCandidates`) همگی در اندروید از یک سازندهٔ مشترک SQL (`LearningEligibilityQueryBuilder`) استفاده می‌کنند تا هرگز میان عدد نمایش‌داده‌شده و صف واقعی تفاوتی ایجاد نشود.
 
 ### کارایی
 
-۱. فیلتر روز و مرحله باید در SQL انجام شود (روی ایندکس direction، stage، nextReviewDay) نه در حافظه.
-۲. برای 6000 مفهوم نباید همه جدول‌ها در حافظه بارگذاری شوند مگر برای فیلترهای دسته و برچسب.
+۱. فیلتر تاریخ، مرحله، تیِر جهت مقابل و فیلترهای مشترک با `@RawQuery` مستقیماً در SQLite اجرا می‌شوند.
+۲. برای جلوگیری از عبور از سقف متغیرهای SQLite (`999`) در شرط `:pilotIds IN (...)`، شناسه‌های مراحل بزرگ با دستهٔ حداکثر ۲۵۰تایی (`chunked(250)`) پرس‌وجو می‌شوند.
 
 ---
 
@@ -3250,18 +3281,21 @@ Client Sync & Security Architecture
 
 ## Session selection
 
-- **Dynamic runtime fallback classification (Android 3.3 & Web):** Static staged catalogs (`priorityPilot.js`, `PriorityPilot.kt`, `docs/learning-priority/priority-matches-20-stages.csv`) hold **13,465** active global concepts synced with migrations `017` and `018` (26 archived UUIDs removed from active stages while retained in `PriorityPilot.historicalGlobalIds` for historical backup/DB accounting, and 32 new `018` concepts added). Any unseen `global` concept added after snapshot publication resolves dynamically at runtime through `classifySpanishStage` (`web/js/domain/stageClassifier.js`) and `StageClassifier.classify` (`StageClassifier.kt` / `StageClassifierLexicons.kt`, joined via `ConceptDao.getClassificationMetaByIds` in `ReviewRepository.kt`), while `personal` concepts remain unclassified (`null`).
-- **Lock-free waterfall progression:** All 20 priority stages (`1 -> 2 -> ... -> 20`) are open without achievement locks. In automatic sources (`DAILY`, `RANDOM`, `FSRS`, `SM2` when not `PRACTICED`-only or Focus-only), the engine prioritizes staged due cards (`1..20`), then staged fresh cards (`1 -> 2 -> ... -> 20`), and waterfalls seamlessly into unclassified/personal practiced and fresh vocabulary whenever staged capacity runs out up to the number of eligible cards.
-- **SQLite & JVM scale safety (Android):** `PriorityPilot.kt` splits stage lists across 20 lazy helper functions (`<= 700` UUIDs per string literal) to stay well below JVM constant-pool and bytecode limits, and `ReviewRepository.kt` chunks Room `:pilotIds` queries at `250` IDs (`250 * 3 < 999` SQLite bind variables) after shuffling large stages so sampling stays uniform without risking `SQLiteException`.
-- **Web asset cache busting:** `src/App.php` includes `/web/js/domain/priorityPilot.js` in the `__YADIN_ASSET_VER__` SHA-256 hash list so clients receive catalog updates immediately.
-- **Unrestricted Review Setup counts:** Review Setup source totals, difficulty breakdowns, and start-button candidate counts reflect all eligible concepts in the active filters rather than truncating to Stage 1 (`332`).
-- **Reverse direction hierarchy:** Reverse review (`Persian -> Spanish`) preserves `NORMAL LEARNED > NORMAL PRACTICED > NEW`, applying the staged waterfall (`1 -> 2 -> ... -> 20 -> unclassified`) inside the `NEW` tier without conflicting with learned/practiced priorities.
-- **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Cards scheduled for future dates (`nextReviewDay > today`) are never pulled out of SRS scheduling and remain visible on the back of the card for comparison.
-- Flashcards and quizzes share target priority ordering. Explicit `PRACTICED`, Focus, Category, Difficulty, and EntryType filters honor user choices directly.
+- **Data-driven 20-stage progression (Android 3.5, Web & Migration 019):** The 20-stage assignment (`1..20`) lives directly on `concepts.priority_stage` (MariaDB) / `concepts.priorityStage` (Room v16, non-destructive `MIGRATION_15_16`), synced through API, seed export (`scripts/sync_live_seed.py`), cloud sync (`global_priority_stage_rev`), and backups. Hardcoded 13,465-UUID runtime lookup lists were removed from `PriorityPilot.kt` and `web/js/domain/priorityPilot.js`; `PriorityPilot.historicalGlobalIds` is retained solely for legacy `MIGRATION_14_15` and pre-v15 backups. Unseen `global` concepts with `NULL` stage fall back to `StageClassifier` / `stageClassifier.js`, while `personal` concepts stay `NULL` in storage and are placed at `userStage` during selection.
+- **70/30 priority split & backlog balance (`docs/REVIEW_SELECTION_SYSTEM.md` Sections 5, 11, 13):**
+  - `userStage = min(20, max(1, totalUnlockedMedals + 1))` counting all 5 achievement branches (20 medals total).
+  - In split-eligible automatic modes (`DAILY`, `RANDOM`, `FSRS`, `SM2` without active user filters): ~70% priority bucket (`effectiveStage <= userStage`, due oldest-overdue first then fresh) and ~30% higher practiced due bucket (`effectiveStage > userStage`). Constants (`0.70`, `0.30`, `MIN_FRESH_ON_BACKLOG = 1`) are configurable.
+  - On due backlog, fresh share shrinks but never drops to zero (`MIN_FRESH_ON_BACKLOG = 1`) when eligible fresh cards exist; when due cards are scarce, fresh cards fill the remaining capacity.
+  - Fresh cards from `stage > userStage` enter only after fresh cards in `1..userStage` are exhausted, taken from the next consecutive stage.
+  - Active user filters and `WEEKLY` / `MONTHLY` / `LEARNED` modes remove the `userStage` cap while preserving ascending stage and overdue-first ordering.
+- **Reverse direction hierarchy (Section 12):** Reverse review (`Persian -> Spanish`) preserves `NORMAL LEARNED > NORMAL PRACTICED > NEW`, running the exact same Section 11 stage/overdue selection inside each of Tiers 1, 2, and 3 via the unified SQL metadata query (`getFilteredCandidateMetasByOppositeTier`).
+- **Unrestricted Review Setup counts & Basic gating:** Review Setup totals and difficulty breakdowns reflect all eligible concepts in the active filters. Basic-tier `maxNewPublicStage = 3` and daily quotas remain enforced identically in counts and session creation.
+- **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Future-scheduled cards (`nextReviewDay > today`) are never pulled out of SRS scheduling.
+- **Web asset cache busting:** `src/App.php` hashes `/web/js/domain/priorityPilot.js` and `/web/js/core/reviewEngine.js` in `__YADIN_ASSET_VER__`.
 
 ## Verification
 
-Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test tests/domain-algorithms.test.mjs`, and `sh android-reference/gradlew -p android-reference :app:testDebugUnitTest --no-daemon --console=plain` to verify Python/Web/Kotlin parity across the 13,465-concept catalog, dynamic runtime fallback classification, waterfall flow, reverse tier ordering, Basic-tier stage gating, and `+2` stage related tolerance.
+Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test tests/domain-algorithms.test.mjs`, and `sh android-reference/gradlew -p android-reference :app:testDebugUnitTest --no-daemon --console=plain` to verify DB-backed `priorityStage`, `StageClassifier` fallback, `userStage` calculation, 70/30 split with `minFreshOnBacklog = 1`, consecutive next-stage fresh fallback, reverse-tier ordering, Basic-tier stage gating, and `+2` stage related tolerance.
 
 ## مبنای آموزشی طبقه‌بندی
 
@@ -4248,6 +4282,10 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 ## همگام‌سازی پس از مهاجرت‌های ۰۱۷ و ۰۱۸ و طبقه‌بندی پویا (نسخهٔ ۳.۳)
 
 پس از اعمال مهاجرت‌های `017` و `018`، فهرست مرجع CSV، کاتالوگ وب (`priorityPilot.js`) و اندروید (`PriorityPilot.kt`) به **۱۳٬۴۶۵** شناسهٔ فعال همگام‌سازی شدند (حذف ۲۶ شناسهٔ بایگانی‌شده از جدول فعال با نگهداری در `historicalGlobalIds` و افزودن ۳۲ شناسهٔ تازهٔ مهاجرت ۰۱۸ در مراحل متناظر). علاوه بر این، پیاده‌سازی هم‌تراز قوانین طبقه‌بندی اسپانیایی‌محور در وب (`stageClassifier.js`) و اندروید (`StageClassifier.kt` و `StageClassifierLexicons.kt`) افزوده شد تا هر واژهٔ عمومی جدید بدون نیاز به انتشار فوری کاتالوگ ایستا، در زمان اجرا وارد مراحل ۱ تا ۲۰ شود.
+
+## یکدست‌سازی ۴۰۰ فرم کوتاه‌شدهٔ مذکر و مؤنث (مهاجرت ۰۲۰)
+
+با مهاجرت `database/migrations/020_expand_abbreviated_gender_forms.sql`، تمام ۴۰۰ مدخل عمومی دارای شکل کوتاه‌شدهٔ مذکر و مؤنث (`۳۰۵` مورد `o/a`، `۳` مورد `os/as`، `۶` مورد `és/a`/`or/a`، `۴۸` مورد `el/la <اسم>`، `۳۷` مورد `el / la <اسم>` و `Internet (el / la internet)`) به فرم کامل دارای فاصله تبدیل می‌شوند (مانند `robado / robada`، `El conserje / la conserje` و `irlandés / irlandesa`). شناسه‌ها، `priority_stage`، ترجمه‌های فارسی، روابط و سوابق یادگیری تغییر نمی‌کنند؛ مدخل‌های مستقل `El / la`، `Un / una` و ۶ عبارت سرعت `km/h` مستثنی‌اند. `TextUtilities.kt` و `spanishMorphology.js` نیز از تولید مجدد فرم کوتاه در ادغام‌ها جلوگیری می‌کنند.
 
 </details>
 

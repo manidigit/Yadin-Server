@@ -593,7 +593,15 @@ export function selectPreferredSpanishHeadwordFromStrings(candidates) {
       return score(b) - score(a);
     });
     const rawSlash = dualSlash[0].originalText;
-    return rawSlash ? rawSlash.charAt(0).toUpperCase() + rawSlash.slice(1) : rawSlash;
+    const expanded = rawSlash === 'Internet (el / la internet)'
+      ? 'Internet (el internet / la internet)'
+      : rawSlash
+      .replace(/^([Ee]l)\s*\/\s*([Ll]a)\s+(.+)$/, (_, artM, _artF, rest) => `${artM} ${rest.trim()} / la ${rest.trim()}`)
+      .replace(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)o\/a$/, (_, stem) => `${stem}o / ${stem.toLowerCase()}a`)
+      .replace(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)os\/as$/, (_, stem) => `${stem}os / ${stem.toLowerCase()}as`)
+      .replace(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)és\/a$/, (_, stem) => `${stem}és / ${stem.toLowerCase()}esa`)
+      .replace(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)or\/a$/, (_, stem) => `${stem}or / ${stem.toLowerCase()}ora`);
+    return expanded ? expanded.charAt(0).toUpperCase() + expanded.slice(1) : expanded;
   }
 
   // 2. Non-plural subset

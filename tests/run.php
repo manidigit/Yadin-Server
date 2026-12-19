@@ -3153,5 +3153,85 @@ test('Storage retention: attempts, audit logs, admin requests and rate limits pr
     }
 });
 
+test('Priority stage: migration 019, publish validation/auto-classification, snapshot/changes, and personal NULL', function (): void {
+    $m019 = file_get_contents(YADIN_ROOT . '/database/migrations/019_priority_stage_column.sql');
+    assertTrue(is_string($m019) && str_contains($m019, 'ADD COLUMN IF NOT EXISTS priority_stage TINYINT UNSIGNED NULL'), '019 must add priority_stage column');
+    assertTrue(str_contains($m019, 'idx_concepts_priority_stage'), '019 must index priority_stage');
+    assertTrue(str_contains($m019, 'owner_user_id IS NULL AND priority_stage IS NULL'), '019 must only backfill global concepts');
+
+    $env = makeApp();
+    $router = $env['router'];
+    $db = $env['db'];
+    $admin = seedUser($db, 'stage_admin', 'Pass123456!', 'admin', 'Stage Admin');
+    $member = seedUser($db, 'stage_member', 'Pass123456!', 'user', 'Stage Member');
+    $adminHeaders = bearer(loginUser($router, 'stage_admin', 'Pass123456!')['accessToken']);
+    $memberHeaders = bearer(loginUser($router, 'stage_member', 'Pass123456!')['accessToken']);
+
+    // Out-of-range priorityStage must fail validation
+    $badResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'upserts' => [[
+            'id' => Uuid::v4(),
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'EASY',
+            'priorityStage' => 21,
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'prueba'],
+                ['languageCode' => 'fa', 'text' => 'آزمایش'],
+            ],
+        ]],
+    ], $adminHeaders);
+    assertEquals(422, $badResp->statusCode, 'priorityStage > 20 must be rejected with 422');
+
+    // Publish one concept with explicit stage and one without (auto-classified)
+    $explicitId = Uuid::v4();
+    $autoId = Uuid::v4();
+    $pubResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'upserts' => [
+            [
+                'id' => $explicitId,
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'MEDIUM',
+                'priorityStage' => 7,
+                'contents' => [
+                    ['languageCode' => 'es', 'text' => 'ejemplo'],
+                    ['languageCode' => 'fa', 'text' => 'مثال'],
+                ],
+            ],
+            [
+                'id' => $autoId,
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'EASY',
+                'contents' => [
+                    ['languageCode' => 'es', 'text' => 'hola'],
+                    ['languageCode' => 'fa', 'text' => 'سلام'],
+                ],
+            ],
+        ],
+    ], $adminHeaders);
+    assertEquals(200, $pubResp->statusCode, 'Publish with priorityStage must succeed');
+
+    $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot?cursor=0&limit=50', null, [])->jsonBody();
+    $byId = [];
+    foreach ($snap['items'] as $it) {
+        $byId[$it['id']] = $it;
+    }
+    assertEquals(7, $byId[$explicitId]['priorityStage'] ?? null, 'Explicit priorityStage preserved in snapshot');
+    assertEquals(1, $byId[$autoId]['priorityStage'] ?? null, 'Auto-classified priorityStage assigned for hola');
+
+    // Personal concept must keep priorityStage = null
+    $personalResp = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
+        'entryType' => 'WORD',
+        'defaultDifficulty' => 'EASY',
+        'contents' => [
+            ['languageCode' => 'es', 'text' => 'hola'],
+            ['languageCode' => 'fa', 'text' => 'سلام شخصی'],
+        ],
+    ], $memberHeaders);
+    assertEquals(201, $personalResp->statusCode, 'Personal concept creation succeeds');
+    $pBody = $personalResp->jsonBody();
+    $pItem = $pBody['concept'] ?? $pBody;
+    assertEquals(null, $pItem['priorityStage'] ?? null, 'Personal concept must keep priorityStage NULL');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

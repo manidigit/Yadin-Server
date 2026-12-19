@@ -163,6 +163,7 @@ CREATE TABLE concepts (
     is_negative INTEGER NOT NULL DEFAULT 0,
     primary_category_id INTEGER NULL,
     default_difficulty TEXT NOT NULL DEFAULT 'EASY',
+    priority_stage INTEGER NULL,
     status TEXT NOT NULL DEFAULT 'draft',
     active INTEGER NOT NULL DEFAULT 1,
     version INTEGER NOT NULL DEFAULT 1,

@@ -5,6 +5,7 @@ namespace Yadin\Services;
 
 use PDO;
 use RuntimeException;
+use Yadin\Support\StageClassifier;
 use Yadin\Support\TextNormalizer;
 use Yadin\Support\Uuid;
 
@@ -326,9 +327,24 @@ final class SeedImportService
                 ];
             }
 
+            $esTextByConceptPub = [];
+            foreach ($contents as $ct) {
+                if (!is_array($ct)) {
+                    continue;
+                }
+                $ctConceptPub = strtolower(trim((string) ($ct['conceptId'] ?? '')));
+                $lang = strtolower(trim((string) ($ct['languageCode'] ?? '')));
+                if ($ctConceptPub !== '' && $lang === 'es' && !isset($esTextByConceptPub[$ctConceptPub])) {
+                    $txt = trim((string) ($ct['text'] ?? ''));
+                    if ($txt !== '') {
+                        $esTextByConceptPub[$ctConceptPub] = $txt;
+                    }
+                }
+            }
+
             $insConcept = $this->pdo->prepare(
-                'INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:public_id, NULL, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
+                'INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES (:public_id, NULL, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :priority_stage, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
             );
             $updConcept = $this->pdo->prepare(
                 'UPDATE concepts
@@ -337,6 +353,7 @@ final class SeedImportService
                      is_negative = :is_negative,
                      primary_category_id = :primary_category_id,
                      default_difficulty = :default_difficulty,
+                     priority_stage = :priority_stage,
                      status = :status,
                      active = :active,
                      version = version + 1,
@@ -376,6 +393,14 @@ final class SeedImportService
                 $catPub = isset($c['categoryId']) && is_string($c['categoryId']) ? strtolower(trim($c['categoryId'])) : null;
                 $primaryCatId = ($catPub !== null && isset($catPublicToInternal[$catPub])) ? $catPublicToInternal[$catPub] : null;
                 $defaultDiff = $difficultyByConceptPub[$pubId] ?? 'EASY';
+                $rawStage = $c['priorityStage'] ?? null;
+                if (is_numeric($rawStage) && (int) $rawStage >= 1 && (int) $rawStage <= 20) {
+                    $priorityStage = (int) $rawStage;
+                } else {
+                    $esText = $esTextByConceptPub[$pubId] ?? '';
+                    $fallbackContents = $esText !== '' ? [['languageCode' => 'es', 'text' => $esText]] : [];
+                    $priorityStage = StageClassifier::classify($fallbackContents, $entryType, $defaultDiff, $grammarRole);
+                }
                 $active = array_key_exists('active', $c) ? (!empty($c['active']) ? 1 : 0) : 1;
                 $status = $active === 1 ? 'published' : 'archived';
                 $deletedAt = $active === 1 ? null : $now;
@@ -390,6 +415,7 @@ final class SeedImportService
                         'is_negative' => $isNegative,
                         'primary_category_id' => $primaryCatId,
                         'default_difficulty' => $defaultDiff,
+                        'priority_stage' => $priorityStage,
                         'status' => $status,
                         'active' => $active,
                         'client_updated_at' => $cUpdatedAt,
@@ -405,6 +431,7 @@ final class SeedImportService
                         'is_negative' => $isNegative,
                         'primary_category_id' => $primaryCatId,
                         'default_difficulty' => $defaultDiff,
+                        'priority_stage' => $priorityStage,
                         'status' => $status,
                         'active' => $active,
                         'client_created_at' => $cCreatedAt,

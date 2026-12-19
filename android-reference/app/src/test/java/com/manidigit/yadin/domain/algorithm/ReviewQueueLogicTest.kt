@@ -91,183 +91,59 @@ class ReviewQueueLogicTest {
     }
 
     @Test
-    fun `resolveOppositeProgressTier classifies learned, practiced, and new words in exact priority order`() {
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_LEARNED,
-            ReviewRepository.resolveOppositeProgressTier(Stage.LEARNED, "2026-10-01")
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_LEARNED,
-            ReviewRepository.resolveOppositeProgressTier(Stage.LEARNED, null)
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_PRACTICED,
-            ReviewRepository.resolveOppositeProgressTier(Stage.DAILY, "2026-10-04")
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_PRACTICED,
-            ReviewRepository.resolveOppositeProgressTier(Stage.WEEKLY, "2026-10-02")
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_PRACTICED,
-            ReviewRepository.resolveOppositeProgressTier(Stage.MONTHLY, "2026-09-20")
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_NEW,
-            ReviewRepository.resolveOppositeProgressTier(Stage.DAILY, null)
-        )
-        assertEquals(
-            ReviewRepository.REVERSE_PRIORITY_TIER_NEW,
-            ReviewRepository.resolveOppositeProgressTier(null, null)
-        )
-    }
-
-    @Test
-    fun `selectPrioritizedInterleavedTiers fills exclusively from tier 1 when learned pool meets maxCards`() {
-        val tier1 = (1..120).map { i ->
-            ReviewRepository.InterleaveCandidate("learned_$i", "cat_${i % 4}", "WORD")
-        }
-        val tier2 = (1..50).map { i ->
-            ReviewRepository.InterleaveCandidate("practiced_$i", "cat_${i % 4}", "WORD")
-        }
-        val tier3 = (1..200).map { i ->
-            ReviewRepository.InterleaveCandidate("new_$i", "cat_${i % 4}", "WORD")
+    fun `interleaveCandidateItems avoids adjacent categories and respects maxCards`() {
+        val candidates = (1..30).map { i ->
+            ReviewRepository.InterleaveCandidate("word_$i", "cat_${i % 4}", if (i % 2 == 0) "WORD" else "PHRASE")
         }
 
-        val selected = ReviewRepository.selectPrioritizedInterleavedTiers(
-            tierCandidateGroups = listOf(tier1, tier2, tier3),
-            maxCards = 100,
+        val selected = ReviewRepository.interleaveCandidateItems(
+            candidates = candidates,
+            maxCards = 20,
             random = Random(42L)
         )
 
-        assertEquals(100, selected.size)
-        assertEquals(100, selected.distinct().size)
-        assertTrue("All 100 selected items must come from tier 1", selected.all { it.startsWith("learned_") })
+        assertEquals(20, selected.size)
+        assertEquals(20, selected.distinct().size)
 
-        val catMap = tier1.associate { it.conceptId to it.categoryKey }
+        val catMap = candidates.associate { it.conceptId to it.categoryKey }
         for (i in 1 until selected.size) {
-            assertNotEquals("Adjacent tier-1 cards should avoid same category", catMap[selected[i - 1]], catMap[selected[i]])
+            assertNotEquals("Adjacent cards should avoid same category", catMap[selected[i - 1]], catMap[selected[i]])
         }
+
+        assertTrue(ReviewRepository.interleaveCandidateItems(candidates, 0).isEmpty())
     }
 
     @Test
-    fun `selectPrioritizedInterleavedTiers cascades from learned to practiced to new words`() {
-        val tier1 = (1..20).map { i ->
-            ReviewRepository.InterleaveCandidate("learned_$i", "cat_${i % 4}", "WORD")
-        }
-        val tier2 = (1..30).map { i ->
-            ReviewRepository.InterleaveCandidate("practiced_$i", "cat_${i % 4}", "PHRASE")
-        }
-        val tier3 = (1..100).map { i ->
-            ReviewRepository.InterleaveCandidate("new_$i", "cat_${i % 4}", "SENTENCE")
-        }
-
-        val selected = ReviewRepository.selectPrioritizedInterleavedTiers(
-            tierCandidateGroups = listOf(tier1, tier2, tier3),
-            maxCards = 100,
-            random = Random(7L)
+    fun `PriorityPilot resolveStage prefers DB priorityStage, falls back to StageClassifier, and skips personal`() {
+        assertEquals(
+            7,
+            PriorityPilot.resolveStage(
+                priorityStage = 7,
+                scope = "global",
+                spanishText = "hola",
+                entryType = "WORD",
+                defaultDifficulty = "EASY"
+            )
         )
-
-        assertEquals(100, selected.size)
-        assertEquals(100, selected.distinct().size)
-
-        val first20 = selected.subList(0, 20)
-        val next30 = selected.subList(20, 50)
-        val last50 = selected.subList(50, 100)
-
-        assertTrue("First 20 must all be learned in NORMAL", first20.all { it.startsWith("learned_") })
-        assertTrue("Next 30 must all be practiced in NORMAL", next30.all { it.startsWith("practiced_") })
-        assertTrue("Remaining 50 must all come from new words", last50.all { it.startsWith("new_") })
-    }
-
-    @Test
-    fun `selectPrioritizedInterleavedTiers falls back cleanly when learned and practiced pools are empty`() {
-        val tier3 = (1..40).map { i ->
-            ReviewRepository.InterleaveCandidate("new_$i", "cat_${i % 3}", "WORD")
-        }
-
-        val selected = ReviewRepository.selectPrioritizedInterleavedTiers(
-            tierCandidateGroups = listOf(emptyList(), emptyList(), tier3),
-            maxCards = 25,
-            random = Random(13L)
-        )
-
-        assertEquals(25, selected.size)
-        assertEquals(25, selected.distinct().size)
-        assertTrue(selected.all { it.startsWith("new_") })
-    }
-
-    @Test
-    fun `selectPrioritizedInterleavedTiers deduplicates across tiers and respects maxCards`() {
-        val tier1 = listOf(
-            ReviewRepository.InterleaveCandidate("shared_1", "cat_a", "WORD"),
-            ReviewRepository.InterleaveCandidate("t1_2", "cat_b", "WORD")
-        )
-        val tier2 = listOf(
-            ReviewRepository.InterleaveCandidate("shared_1", "cat_a", "WORD"),
-            ReviewRepository.InterleaveCandidate("t2_1", "cat_c", "WORD")
-        )
-        val tier3 = listOf(
-            ReviewRepository.InterleaveCandidate("t3_1", "cat_d", "WORD")
-        )
-
-        val selected = ReviewRepository.selectPrioritizedInterleavedTiers(
-            tierCandidateGroups = listOf(tier1, tier2, tier3),
-            maxCards = 10,
-            random = Random(1L)
-        )
-
-        assertEquals(4, selected.size)
-        assertEquals(4, selected.distinct().size)
-        assertEquals(setOf("shared_1", "t1_2"), selected.take(2).toSet())
-        assertEquals("t2_1", selected[2])
-        assertEquals("t3_1", selected[3])
-        assertTrue(ReviewRepository.selectPrioritizedInterleavedTiers(listOf(tier1), 0).isEmpty())
-    }
-
-    @Test
-    fun `PriorityPilot covers all 20 stages and 13465 active concepts without duplicates`() {
-        val stages = PriorityPilot.allStages
-        assertEquals(20, stages.size)
-        val flattened = stages.flatten()
-        assertEquals(13465, flattened.size)
-        assertEquals(13465, PriorityPilot.allConceptIds.size)
-        assertEquals(1, PriorityPilot.stageOf("411923f7-38a2-47ea-bbeb-aa101e76a086")) // hola
-        assertEquals(2, PriorityPilot.stageOf("71fb6872-6795-493a-a396-a8e41578d2db")) // Pasar
-        assertEquals(3, PriorityPilot.stageOf("ec18249c-01b0-4d6d-9909-b0430a28cdf8")) // Me duele la cabeza
-        assertEquals(4, PriorityPilot.stageOf("ac7332ab-328c-4c6a-bb28-c52ad63c9719")) // España
-        assertEquals(9, PriorityPilot.stageOf("eb2ecc8e-a905-4324-87e3-005bbda7b93f")) // He cogido un resfriado
-        assertEquals(14, PriorityPilot.stageOf("5c67ca75-7cfc-5335-ab2a-35460ba29af1")) // condiciones desfavorables (018)
-        assertEquals(1, PriorityPilot.stageOf("517d74dd-453b-4eb7-bea7-d361f03346e7")) // buenos días (018)
-        assertEquals(20, PriorityPilot.stageOf("af64dd93-5eb9-4acf-9268-d0b7b8b42f7f")) // Disco intervertebral
-        assertEquals(null, PriorityPilot.stageOf("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2")) // archived split source
-        assertFalse(PriorityPilot.allConceptIds.contains("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"))
-        assertTrue(PriorityPilot.historicalGlobalIds.contains("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"))
-        assertEquals(null, PriorityPilot.stageOf("personal-unclassified-id"))
-        assertEquals(20, PriorityPilot.openStages().size)
-    }
-
-    @Test
-    fun `StageClassifier and PriorityPilot fallback classify unseen global concepts and skip personal`() {
         assertEquals(
             13,
-            PriorityPilot.stageOf(
-                conceptId = "future-global-future-tense",
+            PriorityPilot.resolveStage(
+                priorityStage = null,
+                scope = "global",
                 spanishText = "Mañana viajaré a Madrid",
                 entryType = "PHRASE",
                 defaultDifficulty = "HARD",
-                categoryName = "سفر و ورزش",
-                scope = "global"
+                categoryName = "سفر و ورزش"
             )
         )
         assertEquals(
             14,
-            PriorityPilot.stageOf(
-                conceptId = "future-global-conditional",
+            PriorityPilot.resolveStage(
+                priorityStage = null,
+                scope = "global",
                 spanishText = "Yo hablaría español",
                 entryType = "PHRASE",
-                defaultDifficulty = "MEDIUM",
-                scope = "global"
+                defaultDifficulty = "MEDIUM"
             )
         )
         assertEquals(
@@ -281,14 +157,153 @@ class ReviewQueueLogicTest {
         )
         assertEquals(
             null,
-            PriorityPilot.stageOf(
-                conceptId = "personal-unclassified-id",
+            PriorityPilot.resolveStage(
+                priorityStage = 1,
+                scope = "personal",
                 spanishText = "hola",
                 entryType = "WORD",
-                defaultDifficulty = "EASY",
-                scope = "personal"
+                defaultDifficulty = "EASY"
             )
         )
+        assertTrue(PriorityPilot.historicalGlobalIds.contains("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"))
+    }
+
+    @Test
+    fun `resolveUserStage counts distinct unlocked achievements across all branches and clamps to 1 to 20`() {
+        val none = ReviewRepository.resolveUserStage(emptyList())
+        assertEquals(1, none)
+
+        val fiveDistinctPlusDup = listOf(
+            com.manidigit.yadin.data.local.entity.AchievementEntity("words_1", unlockedAt = 100L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("words_1", unlockedAt = 200L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("streak_1", unlockedAt = 100L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("learned_1", unlockedAt = 100L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("progress_1", unlockedAt = 100L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("hard_1", unlockedAt = 100L),
+            com.manidigit.yadin.data.local.entity.AchievementEntity("locked_1", unlockedAt = null)
+        )
+        assertEquals(6, ReviewRepository.resolveUserStage(fiveDistinctPlusDup))
+
+        val twentyFive = (1..25).map {
+            com.manidigit.yadin.data.local.entity.AchievementEntity("m_$it", unlockedAt = it.toLong())
+        }
+        assertEquals(20, ReviewRepository.resolveUserStage(twentyFive))
+    }
+
+    @Test
+    fun `selectCandidatesWithPrioritySplit enforces 70-30 split, backlog minFresh=1, overdue-first, consecutive fallback, personal, and split-disabled mode`() {
+        // 1. Backlog: 8 priority due + 3 priority fresh + 5 higher due, maxCards = 10, userStage = 1
+        // Expect: 3 higher due (~30%), 1 fresh (minFreshOnBacklog), 6 oldest-overdue priority due
+        val backlogCandidates = buildList {
+            for (i in 1..8) {
+                add(
+                    ReviewRepository.SelectionCandidate(
+                        conceptId = "pd_$i",
+                        scope = "global",
+                        priorityStage = 1,
+                        isPracticed = true,
+                        nextReviewDay = "2026-12-%02d".format(i)
+                    )
+                )
+            }
+            for (i in 1..3) {
+                add(
+                    ReviewRepository.SelectionCandidate(
+                        conceptId = "pf_$i",
+                        scope = "global",
+                        priorityStage = 1,
+                        isPracticed = false,
+                        nextReviewDay = null
+                    )
+                )
+            }
+            for (i in 1..5) {
+                add(
+                    ReviewRepository.SelectionCandidate(
+                        conceptId = "hd_$i",
+                        scope = "global",
+                        priorityStage = 4,
+                        isPracticed = true,
+                        nextReviewDay = "2026-12-%02d".format(i)
+                    )
+                )
+            }
+        }
+        val backlogSelected = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = backlogCandidates,
+            maxCards = 10,
+            userStage = 1,
+            applyUserStageSplit = true,
+            random = Random(42L)
+        )
+        assertEquals(10, backlogSelected.size)
+        assertEquals(6, backlogSelected.count { it.startsWith("pd_") })
+        assertEquals(1, backlogSelected.count { it.startsWith("pf_") })
+        assertEquals(3, backlogSelected.count { it.startsWith("hd_") })
+        assertEquals(listOf("pd_1", "pd_2", "pd_3", "pd_4", "pd_5", "pd_6"), backlogSelected.filter { it.startsWith("pd_") })
+        assertEquals(listOf("hd_1", "hd_2", "hd_3"), backlogSelected.filter { it.startsWith("hd_") })
+
+        // 2. Scarce due filled by fresh cards
+        val scarceDue = listOf(
+            ReviewRepository.SelectionCandidate("d1", "global", 1, true, "2026-12-01"),
+            ReviewRepository.SelectionCandidate("f1", "global", 1, false, null),
+            ReviewRepository.SelectionCandidate("f2", "global", 1, false, null),
+            ReviewRepository.SelectionCandidate("f3", "global", 1, false, null)
+        )
+        val scarceSelected = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = scarceDue,
+            maxCards = 4,
+            userStage = 1,
+            applyUserStageSplit = true,
+            random = Random(7L)
+        )
+        assertEquals(4, scarceSelected.size)
+        assertEquals("d1", scarceSelected.first())
+
+        // 3. Consecutive next-stage fresh fallback when stages <= userStage are exhausted
+        val fallbackCandidates = listOf(
+            ReviewRepository.SelectionCandidate("s10", "global", 10, false, null),
+            ReviewRepository.SelectionCandidate("s6", "global", 6, false, null),
+            ReviewRepository.SelectionCandidate("s2", "global", 2, false, null)
+        )
+        val fallbackSelected = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = fallbackCandidates,
+            maxCards = 3,
+            userStage = 1,
+            applyUserStageSplit = true,
+            random = Random(1L)
+        )
+        assertEquals(listOf("s2", "s6", "s10"), fallbackSelected)
+
+        // 4. Personal concepts placed at userStage (not pushed to end after stage 20)
+        val personalMix = listOf(
+            ReviewRepository.SelectionCandidate("s20_due", "global", 20, true, "2026-12-01"),
+            ReviewRepository.SelectionCandidate("personal_due", "personal", null, true, "2026-12-05"),
+            ReviewRepository.SelectionCandidate("s1_due", "global", 1, true, "2026-12-02")
+        )
+        val personalSelected = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = personalMix,
+            maxCards = 3,
+            userStage = 3,
+            applyUserStageSplit = false,
+            random = Random(5L)
+        )
+        assertEquals(listOf("s1_due", "personal_due", "s20_due"), personalSelected)
+
+        // 5. Split-disabled (WEEKLY/MONTHLY/LEARNED or active user filter) keeps stage ASC + overdue-first with no userStage cap
+        val filterCandidates = listOf(
+            ReviewRepository.SelectionCandidate("s5_new", "global", 5, true, "2026-12-10"),
+            ReviewRepository.SelectionCandidate("s5_old", "global", 5, true, "2026-12-01"),
+            ReviewRepository.SelectionCandidate("s2_due", "global", 2, true, "2026-12-15"),
+            ReviewRepository.SelectionCandidate("s9_fresh", "global", 9, false, null)
+        )
+        val filterSelected = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = filterCandidates,
+            maxCards = 4,
+            userStage = 1,
+            applyUserStageSplit = false,
+            random = Random(9L)
+        )
+        assertEquals(listOf("s2_due", "s5_old", "s5_new", "s9_fresh"), filterSelected)
     }
 }
-

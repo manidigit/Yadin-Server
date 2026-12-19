@@ -218,6 +218,11 @@ class BackupRepository(
                 jsonWriter.name("grammarRole").value(c.grammarRole?.name)
                 jsonWriter.name("isNegative").value(c.isNegative)
                 jsonWriter.name("scope").value(c.scope)
+                if (c.priorityStage != null) {
+                    jsonWriter.name("priorityStage").value(c.priorityStage)
+                } else {
+                    jsonWriter.name("priorityStage").nullValue()
+                }
                 jsonWriter.name("createdAt").value(c.createdAt)
                 jsonWriter.name("updatedAt").value(c.updatedAt)
                 jsonWriter.endObject()
@@ -1012,6 +1017,13 @@ class BackupRepository(
                     val scope = co.optString("scope", "")
                         .takeIf { it == "global" || it == "personal" }
                         ?: if (cid in PriorityPilot.historicalGlobalIds) "global" else "personal"
+                    val priorityStage = if (scope == "personal") {
+                        null
+                    } else if (co.has("priorityStage") && !co.isNull("priorityStage")) {
+                        co.optInt("priorityStage", 0).takeIf { it in 1..20 }
+                    } else {
+                        null
+                    }
                     incomingConcepts.add(
                         ConceptEntity(
                             id = cid,
@@ -1022,7 +1034,8 @@ class BackupRepository(
                             updatedAt = co.optLong("updatedAt", System.currentTimeMillis()),
                             grammarRole = grammarRole,
                             isNegative = co.optBoolean("isNegative", false),
-                            scope = scope
+                            scope = scope,
+                            priorityStage = priorityStage
                         )
                     )
                 }

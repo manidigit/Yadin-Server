@@ -315,6 +315,7 @@ class SeedImporter(
                                 var uAt = fallbackNow
                                 var grammarRoleStr: String? = null
                                 var isNeg = false
+                                var priorityStage: Int? = null
                                 while (reader.hasNext()) {
                                     when (reader.nextName()) {
                                         "id" -> id = reader.nextString()
@@ -343,6 +344,14 @@ class SeedImporter(
                                                 isNeg = reader.nextBoolean()
                                             }
                                         }
+                                        "priorityStage" -> {
+                                            if (reader.peek() == android.util.JsonToken.NULL) {
+                                                reader.nextNull()
+                                            } else {
+                                                val parsed = reader.nextInt()
+                                                if (parsed in 1..20) priorityStage = parsed
+                                            }
+                                        }
                                         else -> reader.skipValue()
                                     }
                                 }
@@ -350,7 +359,7 @@ class SeedImporter(
                                 if (id.isNotEmpty()) {
                                     val eType = try { EntryType.valueOf(entryTypeStr) } catch (_: Exception) { EntryType.WORD }
                                     val gRole = GrammarRole.fromString(grammarRoleStr)
-                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg, scope = "global"))
+                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg, scope = "global", priorityStage = priorityStage))
                                 }
                             }
                             reader.endArray()
@@ -732,18 +741,21 @@ class SeedImporter(
                 val existing = existingConceptsMap[seedConcept.id]
                 if (existing != null && seedConcept.id in activeExistingConceptIds) {
                     val newCatId = seedConcept.categoryId ?: existing.categoryId
+                    val newPriorityStage = seedConcept.priorityStage ?: existing.priorityStage
                     if (newCatId != existing.categoryId ||
                         existing.entryType != seedConcept.entryType ||
                         existing.grammarRole != seedConcept.grammarRole ||
                         existing.isNegative != seedConcept.isNegative ||
-                        existing.scope != "global"
+                        existing.scope != "global" ||
+                        newPriorityStage != existing.priorityStage
                     ) {
                         existing.copy(
                             categoryId = newCatId,
                             entryType = seedConcept.entryType,
                             grammarRole = seedConcept.grammarRole,
                             isNegative = seedConcept.isNegative,
-                            scope = "global"
+                            scope = "global",
+                            priorityStage = newPriorityStage
                         )
                     } else {
                         null

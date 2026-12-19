@@ -118,6 +118,7 @@ data class ServerConceptDto(
     val clientUpdatedAt: Long?,
     val grammarRole: String? = null,
     val isNegative: Boolean = false,
+    val priorityStage: Int? = null,
     val relations: List<ServerRelationDto> = emptyList()
 )
 
@@ -400,6 +401,7 @@ object CloudJsonCodec {
             clientUpdatedAt = item.longOrNull("clientUpdatedAt"),
             grammarRole = item.str("grammarRole")?.trim()?.takeIf { it.isNotBlank() },
             isNegative = item.boolVal("isNegative", false),
+            priorityStage = item.intOrNull("priorityStage")?.takeIf { it in 1..20 },
             relations = relations
         )
     }

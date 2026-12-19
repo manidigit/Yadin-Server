@@ -216,6 +216,11 @@ def main() -> int:
         if not isinstance(updated_ms, int):
             updated_ms = iso_to_epoch_ms(c.get("updatedAt"), created_ms)
 
+        raw_stage = c.get("priorityStage")
+        priority_stage: int | None = None
+        if isinstance(raw_stage, int) and not isinstance(raw_stage, bool) and 1 <= raw_stage <= 20:
+            priority_stage = raw_stage
+
         concepts.append(
             {
                 "id": cid,
@@ -223,6 +228,7 @@ def main() -> int:
                 "entryType": str(c.get("entryType") or "WORD").upper(),
                 "grammarRole": c.get("grammarRole"),
                 "isNegative": bool(c.get("isNegative", False)),
+                "priorityStage": priority_stage,
                 "active": bool(c.get("active", True)),
                 "createdAt": int(created_ms),
                 "updatedAt": int(updated_ms),

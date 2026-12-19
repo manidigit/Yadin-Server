@@ -6,6 +6,7 @@ namespace Yadin\Services;
 use PDO;
 use Yadin\Http\ApiException;
 use Yadin\Security\AuditLogger;
+use Yadin\Support\StageClassifier;
 use Yadin\Support\TextNormalizer;
 use Yadin\Support\Uuid;
 
@@ -177,8 +178,8 @@ final class VocabularyPublisherService
 
                 if ($existing === false) {
                     $this->pdo->prepare(
-                        "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, deleted_at, created_at, updated_at)
-                         VALUES (:pub, NULL, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, NULL, :now, :now2)"
+                        "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, deleted_at, created_at, updated_at)
+                         VALUES (:pub, NULL, :etype, :grole, :isneg, :pcat, :diff, :pstage, 'published', 1, 1, NULL, :now, :now2)"
                     )->execute([
                         'pub' => $pubId,
                         'etype' => $item['entryType'],
@@ -186,6 +187,7 @@ final class VocabularyPublisherService
                         'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
+                        'pstage' => $item['priorityStage'],
                         'now' => $now,
                         'now2' => $now,
                     ]);
@@ -199,6 +201,7 @@ final class VocabularyPublisherService
                              is_negative = :isneg,
                              primary_category_id = :pcat,
                              default_difficulty = :diff,
+                             priority_stage = :pstage,
                              status = 'published',
                              active = 1,
                              deleted_at = NULL,
@@ -211,6 +214,7 @@ final class VocabularyPublisherService
                         'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
+                        'pstage' => $item['priorityStage'],
                         'now' => $now,
                         'id' => $conceptInternalId,
                     ]);
@@ -471,12 +475,27 @@ final class VocabularyPublisherService
             }
         }
 
+        $priorityStage = null;
+        if (array_key_exists('priorityStage', $item) && $item['priorityStage'] !== null && $item['priorityStage'] !== '') {
+            if (!is_numeric($item['priorityStage'])) {
+                throw new ApiException('VALIDATION_ERROR', "Invalid priorityStage at upsert index {$idx}.", 422);
+            }
+            $parsedStage = (int) $item['priorityStage'];
+            if ($parsedStage < 1 || $parsedStage > 20 || (float) $item['priorityStage'] !== (float) $parsedStage) {
+                throw new ApiException('VALIDATION_ERROR', "priorityStage must be an integer between 1 and 20 at upsert index {$idx}.", 422);
+            }
+            $priorityStage = $parsedStage;
+        } else {
+            $priorityStage = StageClassifier::classify($validatedContents, $entryType, $defaultDiff, $grammarRole);
+        }
+
         return [
             'id' => $pubId,
             'entryType' => $entryType,
             'grammarRole' => $grammarRole,
             'isNegative' => $isNegative,
             'defaultDifficulty' => $defaultDiff,
+            'priorityStage' => $priorityStage,
             'categoryId' => $categoryId,
             'categoryIds' => array_values(array_unique($categoryIds)),
             'contents' => $validatedContents,
@@ -578,7 +597,7 @@ final class VocabularyPublisherService
         $stmt = $this->pdo->prepare(
             "SELECT
                 c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
-                c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL

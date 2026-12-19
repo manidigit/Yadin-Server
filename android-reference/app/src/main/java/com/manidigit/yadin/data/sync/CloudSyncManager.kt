@@ -1418,7 +1418,8 @@ class CloudSyncManager(
             updatedAt = dto.clientUpdatedAt?.takeIf { it > 0L } ?: now,
             grammarRole = GrammarRole.fromString(dto.grammarRole),
             isNegative = dto.isNegative,
-            scope = resolvedScope
+            scope = resolvedScope,
+            priorityStage = if (resolvedScope == "personal") null else dto.priorityStage?.takeIf { it in 1..20 } ?: existingConcept?.priorityStage
         )
         if (existingConcept == null) {
             conceptDao.insertConcept(conceptEntity)

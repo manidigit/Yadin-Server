@@ -590,50 +590,208 @@ function oppositeReviewTier(normal) {
 
 const RELATED_STAGE_TOLERANCE = 2;
 
-export function reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, _achievements = null) {
+export const REVIEW_SELECTION_CONFIG = {
+  priorityShare: 0.70,
+  higherShare: 0.30,
+  minFreshOnBacklog: 1,
+  maxStage: 20,
+};
+
+/**
+ * Computes userStage = min(20, max(1, totalUnlockedMedals + 1)) counting all 5 branches.
+ */
+export function resolveUserStage(achievements) {
+  if (!achievements) return 1;
+  let unlocked = 0;
+  if (Array.isArray(achievements)) {
+    const seen = new Set();
+    for (const a of achievements) {
+      if (!a || !a.unlockedAt) continue;
+      const key = a.id || a.achievementId;
+      if (key) {
+        if (!seen.has(key)) {
+          seen.add(key);
+          unlocked++;
+        }
+      } else {
+        unlocked++;
+      }
+    }
+  } else if (typeof achievements === 'number' && Number.isFinite(achievements)) {
+    unlocked = Math.max(0, Math.floor(achievements));
+  }
+  return Math.min(REVIEW_SELECTION_CONFIG.maxStage, Math.max(1, unlocked + 1));
+}
+
+export function reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements = null) {
   if (onlyFocused || freePracticeFocus || practiceFilter === 'PRACTICED'
       || !['DAILY', 'RANDOM', 'FSRS', 'SM2'].includes(reviewType)) return null;
-  return Infinity;
+  return resolveUserStage(achievements);
 }
 
 export function matchesReviewPilot() {
   return true;
 }
 
-function sortWaterfallByStage(items, learningMap, direction, categoryMap = null) {
-  const stagedDue = new Map();
-  const stagedFresh = new Map();
-  const unclassifiedDue = [];
-  const unclassifiedFresh = [];
+function hasActiveUserFilters({
+  onlyFocused = false,
+  freePracticeFocus = false,
+  grammarRoleFilter = 'ALL',
+  onlyNegatives = false,
+  scope = 'ALL',
+  categoryId = 'ALL',
+  entryTypeFilter = 'ALL',
+  diffSet = null,
+  practiceFilter = 'ALL',
+}) {
+  return Boolean(
+    onlyFocused
+    || freePracticeFocus
+    || (grammarRoleFilter && grammarRoleFilter !== 'ALL')
+    || onlyNegatives
+    || (scope && scope !== 'ALL')
+    || (categoryId && categoryId !== 'ALL')
+    || (entryTypeFilter && entryTypeFilter !== 'ALL')
+    || (diffSet && diffSet.size > 0 && !diffSet.has('ALL'))
+    || (practiceFilter && practiceFilter !== 'ALL')
+  );
+}
 
-  for (const concept of items) {
-    const practiced = isPracticed(learningMap.get(`${concept.id}:${direction}`));
-    const stage = pilotStage(concept, Infinity, { categoryMap });
-    if (stage !== null) {
-      const bucket = practiced ? stagedDue : stagedFresh;
-      if (!bucket.has(stage)) bucket.set(stage, []);
-      bucket.get(stage).push(concept);
-    } else if (practiced) {
-      unclassifiedDue.push(concept);
-    } else {
-      unclassifiedFresh.push(concept);
+function effectiveStageForSelection(concept, userStage, categoryMap = null) {
+  if (concept?.scope === 'personal') return userStage;
+  const stage = pilotStage(concept, Infinity, { categoryMap });
+  return stage !== null ? stage : userStage;
+}
+
+function overdueSortKey(state) {
+  const day = state?.nextReviewDay;
+  return (typeof day === 'string' && day.trim().length > 0) ? day.trim() : '0000-00-00';
+}
+
+function sortStageOverdue(entries, isDueGroup) {
+  return entries.sort((a, b) => {
+    if (a.stage !== b.stage) return a.stage - b.stage;
+    if (isDueGroup && a.overdueKey !== b.overdueKey) {
+      return a.overdueKey < b.overdueKey ? -1 : 1;
+    }
+    return a.tieBreak - b.tieBreak;
+  });
+}
+
+function selectWithPrioritySplit(items, {
+  learningMap,
+  direction,
+  userStage,
+  categoryMap = null,
+  limit = items.length,
+  applyUserStageSplit = true,
+  config = REVIEW_SELECTION_CONFIG,
+}) {
+  if (items.length === 0 || limit <= 0) return [];
+
+  const decorated = items.map((concept, idx) => {
+    const state = learningMap.get(`${concept.id}:${direction}`);
+    return {
+      concept,
+      stage: effectiveStageForSelection(concept, userStage, categoryMap),
+      practiced: isPracticed(state),
+      overdueKey: overdueSortKey(state),
+      tieBreak: idx,
+    };
+  });
+
+  if (!applyUserStageSplit) {
+    const due = sortStageOverdue(decorated.filter((d) => d.practiced), true);
+    const fresh = sortStageOverdue(decorated.filter((d) => !d.practiced), false);
+    return [...due, ...fresh].map((d) => d.concept);
+  }
+
+  const priorityDue = sortStageOverdue(decorated.filter((d) => d.practiced && d.stage <= userStage), true);
+  const priorityFresh = sortStageOverdue(decorated.filter((d) => !d.practiced && d.stage <= userStage), false);
+  const higherDue = sortStageOverdue(decorated.filter((d) => d.practiced && d.stage > userStage), true);
+  const higherFresh = sortStageOverdue(decorated.filter((d) => !d.practiced && d.stage > userStage), false);
+
+  const selected = [];
+  const usedIds = new Set();
+  const takeFrom = (list, count) => {
+    let added = 0;
+    for (const item of list) {
+      if (selected.length >= limit || added >= count) break;
+      if (usedIds.has(item.concept.id)) continue;
+      usedIds.add(item.concept.id);
+      selected.push(item.concept);
+      added++;
+    }
+    return added;
+  };
+
+  // Compute target priority (~70%) and higher (~30%) quotas when both buckets have candidates
+  const hasHigher = higherDue.length > 0;
+  const targetHigher = hasHigher ? Math.min(higherDue.length, Math.max(1, Math.round(limit * config.higherShare))) : 0;
+  const targetPriority = Math.max(0, limit - targetHigher);
+
+  // Reserve minimum fresh slots on backlog so fresh introductions never drop to zero when eligible
+  const minFresh = (priorityFresh.length > 0 && targetPriority > 0)
+    ? Math.min(config.minFreshOnBacklog, priorityFresh.length, targetPriority)
+    : 0;
+  const dueAllowance = Math.max(0, targetPriority - minFresh);
+
+  // 1. Priority bucket: due (stage asc, overdue first), then fresh (min guarantee + fill gap if due scarce)
+  takeFrom(priorityDue, dueAllowance);
+  if (minFresh > 0) {
+    takeFrom(priorityFresh, minFresh);
+  }
+  const priorityRemaining = Math.max(0, targetPriority - selected.length);
+  if (priorityRemaining > 0) {
+    takeFrom(priorityFresh, priorityRemaining);
+  }
+  const priorityStillLeft = Math.max(0, targetPriority - selected.length);
+  if (priorityStillLeft > 0) {
+    takeFrom(priorityDue, priorityStillLeft);
+  }
+
+  // 2. Higher bucket: already-practiced due concepts above userStage
+  if (targetHigher > 0) {
+    takeFrom(higherDue, targetHigher);
+  }
+
+  // 3. Fill any remaining slots without leaving the user empty-handed:
+  //    extra priority due -> extra priority fresh -> extra higher due -> consecutive next-stage fresh
+  takeFrom(priorityDue, limit - selected.length);
+  takeFrom(priorityFresh, limit - selected.length);
+  takeFrom(higherDue, limit - selected.length);
+  takeFrom(higherFresh, limit - selected.length);
+
+  // Keep remainder in deterministic priority order for quiz distractor/filtering fallbacks
+  for (const list of [priorityDue, priorityFresh, higherDue, higherFresh]) {
+    for (const item of list) {
+      if (!usedIds.has(item.concept.id)) {
+        usedIds.add(item.concept.id);
+        selected.push(item.concept);
+      }
     }
   }
 
-  const flattenStages = (map) =>
-    Array.from(map.keys()).sort((a, b) => a - b).flatMap((stage) => map.get(stage));
-
-  return [
-    ...flattenStages(stagedDue),
-    ...flattenStages(stagedFresh),
-    ...unclassifiedDue,
-    ...unclassifiedFresh,
-  ];
+  return selected;
 }
 
-function prioritizeReviewPool(pool, learningMap, direction, useStagePriority, categoryMap = null) {
+function prioritizeReviewPool(pool, learningMap, direction, options = {}) {
+  const {
+    userStage = 1,
+    categoryMap = null,
+    limit = pool.length,
+    applyUserStageSplit = true,
+  } = options;
+
   if (direction !== 'REVERSE') {
-    return useStagePriority ? sortWaterfallByStage(pool, learningMap, direction, categoryMap) : pool;
+    return selectWithPrioritySplit(pool, {
+      learningMap,
+      direction,
+      userStage,
+      categoryMap,
+      limit,
+      applyUserStageSplit,
+    });
   }
 
   const normalLearned = [];
@@ -651,11 +809,21 @@ function prioritizeReviewPool(pool, learningMap, direction, useStagePriority, ca
     }
   }
 
-  const orderedNew = useStagePriority
-    ? sortWaterfallByStage(normalNew, learningMap, direction, categoryMap)
-    : normalNew;
+  const result = [];
+  for (const group of [normalLearned, normalPracticed, normalNew]) {
+    if (group.length === 0) continue;
+    const remaining = Math.max(0, limit - result.length);
+    result.push(...selectWithPrioritySplit(group, {
+      learningMap,
+      direction,
+      userStage,
+      categoryMap,
+      limit: remaining > 0 ? remaining : group.length,
+      applyUserStageSplit,
+    }));
+  }
 
-  return [...normalLearned, ...normalPracticed, ...orderedNew];
+  return result;
 }
 
 function selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap, direction, relatedScores, categoryMap = null) {
@@ -865,11 +1033,6 @@ export function buildReviewSession({
   }
   const entitledPoolLength = pool.length;
 
-  const useStagePriority = reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements) !== null;
-  if (useStagePriority || direction === 'REVERSE') {
-    pool = prioritizeReviewPool(pool, learningMap, direction, useStagePriority, categoryNameMap);
-  }
-
   const quotaInfo = (usedBasicToday != null && entitlement?.entitlements?.maxDailyReviews != null)
     ? {
         limit: Number(entitlement.entitlements.maxDailyReviews),
@@ -882,6 +1045,29 @@ export function buildReviewSession({
   const effectiveLimit = Number.isFinite(quotaInfo.remaining)
     ? Math.max(0, Math.min(requestedLimit, quotaInfo.remaining))
     : requestedLimit;
+
+  const userStage = resolveUserStage(achievements);
+  const filtersActive = hasActiveUserFilters({
+    onlyFocused,
+    freePracticeFocus,
+    grammarRoleFilter,
+    onlyNegatives,
+    scope,
+    categoryId,
+    entryTypeFilter,
+    diffSet,
+    practiceFilter,
+  });
+  const isSplitEligibleReviewType = ['DAILY', 'RANDOM', 'FSRS', 'SM2'].includes(reviewType);
+  const applyUserStageSplit = isSplitEligibleReviewType && !filtersActive;
+
+  // Always order candidates by stage ascending and overdue-first; apply 70/30 userStage split only when no user filter is active on smart/daily/random queues.
+  pool = prioritizeReviewPool(pool, learningMap, direction, {
+    userStage,
+    categoryMap: categoryNameMap,
+    limit: effectiveLimit > 0 ? effectiveLimit : requestedLimit,
+    applyUserStageSplit,
+  });
   const sessionId = uuidV4();
   const usedDistractorCounts = new Map();
 

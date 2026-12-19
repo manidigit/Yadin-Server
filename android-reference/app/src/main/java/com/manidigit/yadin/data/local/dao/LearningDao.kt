@@ -4,7 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteQuery
+import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.domain.model.CardDirection
@@ -35,7 +38,11 @@ data class DayScheduledRaw(
 data class CandidateMetaRaw(
     val conceptId: String,
     val scope: String,
-    val current: VocabularyDifficulty
+    val current: VocabularyDifficulty,
+    val priorityStage: Int? = null,
+    val nextReviewDay: String? = null,
+    val isPracticed: Int = 0,
+    val oppositeTier: Int = 3
 )
 
 @Dao
@@ -109,43 +116,49 @@ interface LearningDao {
 
     // Due cards for review:
     // Respects same-day lock (lastReviewedDay != today), Leitner scheduling, and mature SM-2/FSRS scheduled cards
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString)
-        AND (
-            (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-        )
-    """)
-    fun getDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int>
+    @RawQuery(observedEntities = [LearningStateEntity::class, ConceptEntity::class])
+    fun observeDueCountRaw(query: SupportSQLiteQuery): Flow<Int>
 
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND ls.lastReviewedDay IS NOT NULL
-        AND ls.lastReviewedDay != :todayDayString
-        AND (
-            (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-            (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-        )
-    """)
-    fun getPracticedDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int>
+    @RawQuery
+    suspend fun queryCandidateIdsRaw(query: SupportSQLiteQuery): List<String>
 
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString)
-        AND ls.stage != 'LEARNED'
-        AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)
-    """)
-    fun getRandomDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int>
+    @RawQuery
+    suspend fun queryFilteredCandidateCountRaw(query: SupportSQLiteQuery): Int
+
+    @RawQuery
+    suspend fun queryFilteredDifficultyBreakdownRaw(query: SupportSQLiteQuery): List<DifficultyCount>
+
+    @RawQuery
+    suspend fun queryFilteredCandidateMetasRaw(query: SupportSQLiteQuery): List<CandidateMetaRaw>
+
+    fun getDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+        observeDueCountRaw(
+            LearningEligibilityQueryBuilder.buildDueCountSpec(
+                direction = direction,
+                reviewType = "FSRS",
+                todayDayString = todayDayString,
+                practiceFilter = "ALL"
+            ).toSupportSQLiteQuery()
+        )
+
+    fun getPracticedDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+        observeDueCountRaw(
+            LearningEligibilityQueryBuilder.buildDueCountSpec(
+                direction = direction,
+                reviewType = "FSRS",
+                todayDayString = todayDayString,
+                practiceFilter = "PRACTICED"
+            ).toSupportSQLiteQuery()
+        )
+
+    fun getRandomDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+        observeDueCountRaw(
+            LearningEligibilityQueryBuilder.buildDueCountSpec(
+                direction = direction,
+                reviewType = "RANDOM",
+                todayDayString = todayDayString
+            ).toSupportSQLiteQuery()
+        )
 
     @Query("""
         SELECT COUNT(*) 
@@ -188,71 +201,25 @@ interface LearningDao {
     """)
     suspend fun getStageBreakdown(direction: CardDirection): List<StageCount>
 
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND ls.stage = :stage
-        AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString)
-        AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)
-    """)
-    fun getDueCountByStageFlow(direction: CardDirection, stage: Stage, todayDayString: String): Flow<Int>
+    fun getDueCountByStageFlow(direction: CardDirection, stage: Stage, todayDayString: String): Flow<Int> =
+        observeDueCountRaw(
+            LearningEligibilityQueryBuilder.buildDueCountSpec(
+                direction = direction,
+                reviewType = stage.name,
+                todayDayString = todayDayString,
+                exactStage = stage
+            ).toSupportSQLiteQuery()
+        )
 
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND ls.stage = 'LEARNED'
-        AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString)
-        AND (
-            (ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR
-            (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
+    fun getLearnedAvailableCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+        observeDueCountRaw(
+            LearningEligibilityQueryBuilder.buildDueCountSpec(
+                direction = direction,
+                reviewType = "LEARNED",
+                todayDayString = todayDayString
+            ).toSupportSQLiteQuery()
         )
-    """)
-    fun getLearnedAvailableCountFlow(direction: CardDirection, todayDayString: String): Flow<Int>
 
-    @Query("""
-        SELECT ls.conceptId FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (
-            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
-                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-                ) AND (
-                    :practiceFilter = 'ALL' OR
-                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-                ))
-            )
-        )
-        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
-        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
-        AND (:onlyNegatives = 0 OR c.isNegative = 1)
-        AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
-        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
-        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (
-            :pilotBucket = 0 OR
-            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
-            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
-            (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 4 AND (:allowGlobalFreshFallback = 1 OR c.scope = 'personal') AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
-        )
-        ORDER BY RANDOM()
-        LIMIT :limit
-    """)
     suspend fun getFilteredCandidateConceptIds(
         direction: CardDirection,
         reviewType: String,
@@ -273,54 +240,30 @@ interface LearningDao {
         pilotBucket: Int = 0,
         pilotIds: List<String> = listOf(""),
         allowGlobalFreshFallback: Int = 1
-    ): List<String>
+    ): List<String> = queryCandidateIdsRaw(
+        LearningEligibilityQueryBuilder.buildFilteredCandidateIdsSpec(
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            limit = limit,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            pilotBucket = pilotBucket,
+            pilotIds = pilotIds,
+            allowGlobalFreshFallback = allowGlobalFreshFallback
+        ).toSupportSQLiteQuery()
+    )
 
-    @Query("""
-        SELECT ls.conceptId FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
-        LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = ls.conceptId AND ls_opp.direction = :oppositeDirection)
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (
-            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
-                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-                ) AND (
-                    :practiceFilter = 'ALL' OR
-                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-                ))
-            )
-        )
-        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
-        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
-        AND (:onlyNegatives = 0 OR c.isNegative = 1)
-        AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
-        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
-        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (
-            (:priorityTier = 1 AND ls_opp.stage = 'LEARNED') OR
-            (:priorityTier = 2 AND ls_opp.stage != 'LEARNED' AND ls_opp.lastReviewedDay IS NOT NULL) OR
-            (:priorityTier = 3 AND (ls_opp.conceptId IS NULL OR (ls_opp.stage != 'LEARNED' AND ls_opp.lastReviewedDay IS NULL)))
-        )
-        AND (
-            :pilotBucket = 0 OR
-            (:pilotBucket = 1 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
-            (:pilotBucket = 2 AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.conceptId IN (:pilotIds)) OR
-            (:pilotBucket = 3 AND (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 4 AND (:allowGlobalFreshFallback = 1 OR c.scope = 'personal') AND NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)) OR
-            (:pilotBucket = 5 AND ls.conceptId IN (:pilotIds))
-        )
-        ORDER BY RANDOM()
-        LIMIT :limit
-    """)
     suspend fun getFilteredCandidateConceptIdsByOppositeTier(
         direction: CardDirection,
         oppositeDirection: CardDirection,
@@ -343,39 +286,32 @@ interface LearningDao {
         pilotBucket: Int = 0,
         pilotIds: List<String> = listOf(""),
         allowGlobalFreshFallback: Int = 1
-    ): List<String>
+    ): List<String> = queryCandidateIdsRaw(
+        LearningEligibilityQueryBuilder.buildFilteredCandidateIdsByOppositeTierSpec(
+            direction = direction,
+            oppositeDirection = oppositeDirection,
+            priorityTier = priorityTier,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            limit = limit,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            pilotBucket = pilotBucket,
+            pilotIds = pilotIds,
+            allowGlobalFreshFallback = allowGlobalFreshFallback
+        ).toSupportSQLiteQuery()
+    )
 
-    @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (
-            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
-                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-                ) AND (
-                    :practiceFilter = 'ALL' OR
-                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-                ))
-            )
-        )
-        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
-        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
-        AND (:onlyNegatives = 0 OR c.isNegative = 1)
-        AND (:hasDifficultyFilter = 0 OR COALESCE(ds.current, 'EASY') IN (:difficulties))
-        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
-        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (:pilotEnabled = 0 OR :pilotEnabled = 1 OR ls.conceptId IN (:pilotIds))
-    """)
     suspend fun countFilteredCandidates(
         direction: CardDirection,
         reviewType: String,
@@ -394,40 +330,28 @@ interface LearningDao {
         onlyNegatives: Int = 0,
         pilotEnabled: Int = 0,
         pilotIds: List<String> = listOf("")
-    ): Int
+    ): Int = queryFilteredCandidateCountRaw(
+        LearningEligibilityQueryBuilder.buildCountFilteredCandidatesSpec(
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasDifficultyFilter = hasDifficultyFilter,
+            difficulties = difficulties,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            pilotEnabled = pilotEnabled,
+            pilotIds = pilotIds
+        ).toSupportSQLiteQuery()
+    )
 
-    @Query("""
-        SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT ls.conceptId) AS count
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (
-            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
-                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-                ) AND (
-                    :practiceFilter = 'ALL' OR
-                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-                ))
-            )
-        )
-        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
-        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
-        AND (:onlyNegatives = 0 OR c.isNegative = 1)
-        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
-        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-        AND (:pilotEnabled = 0 OR :pilotEnabled = 1 OR ls.conceptId IN (:pilotIds))
-        GROUP BY COALESCE(ds.current, 'EASY')
-    """)
     suspend fun getFilteredDifficultyBreakdown(
         direction: CardDirection,
         reviewType: String,
@@ -444,38 +368,26 @@ interface LearningDao {
         onlyNegatives: Int = 0,
         pilotEnabled: Int = 0,
         pilotIds: List<String> = listOf("")
-    ): List<DifficultyCount>
+    ): List<DifficultyCount> = queryFilteredDifficultyBreakdownRaw(
+        LearningEligibilityQueryBuilder.buildFilteredDifficultyBreakdownSpec(
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            pilotEnabled = pilotEnabled,
+            pilotIds = pilotIds
+        ).toSupportSQLiteQuery()
+    )
 
-    @Query("""
-        SELECT DISTINCT ls.conceptId AS conceptId, c.scope AS scope, COALESCE(ds.current, 'EASY') AS current
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)
-        WHERE c.active = 1
-        AND ls.direction = :direction
-        AND (
-            (:freePracticeFocus = 1 AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)) OR (
-                (:reviewType = 'DAILY' AND ls.stage = 'DAILY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'WEEKLY' AND ls.stage = 'WEEKLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'MONTHLY' AND ls.stage = 'MONTHLY' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                (:reviewType = 'LEARNED' AND ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString))) OR
-                (:reviewType = 'RANDOM' AND ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                ((:reviewType = 'SM2' OR :reviewType = 'FSRS') AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != :todayDayString) AND (
-                    (ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= :todayDayString)) OR
-                    (ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= :todayDayString)
-                ) AND (
-                    :practiceFilter = 'ALL' OR
-                    (:practiceFilter = 'PRACTICED' AND ls.lastReviewedDay IS NOT NULL) OR
-                    (:practiceFilter = 'UNPRACTICED' AND ls.lastReviewedDay IS NULL)
-                ))
-            )
-        )
-        AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
-        AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
-        AND (:onlyNegatives = 0 OR c.isNegative = 1)
-        AND (:hasCategoryFilter = 0 OR c.categoryId IN (:categoryIds) OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId IN (:categoryIds)))
-        AND (:hasEntryTypeFilter = 0 OR c.entryType IN (:entryTypes))
-    """)
     suspend fun getFilteredCandidateMetas(
         direction: CardDirection,
         reviewType: String,
@@ -490,7 +402,57 @@ interface LearningDao {
         hasGrammarRoleFilter: Int = 0,
         grammarRoles: List<String> = listOf(""),
         onlyNegatives: Int = 0
-    ): List<CandidateMetaRaw>
+    ): List<CandidateMetaRaw> = queryFilteredCandidateMetasRaw(
+        LearningEligibilityQueryBuilder.buildFilteredCandidateMetasSpec(
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives
+        ).toSupportSQLiteQuery()
+    )
+
+    suspend fun getFilteredCandidateMetasByOppositeTier(
+        direction: CardDirection,
+        oppositeDirection: CardDirection,
+        reviewType: String,
+        todayDayString: String,
+        hasCategoryFilter: Int,
+        categoryIds: List<String>,
+        hasEntryTypeFilter: Int = 0,
+        entryTypes: List<String> = emptyList(),
+        practiceFilter: String = "ALL",
+        onlyFocused: Int = 0,
+        freePracticeFocus: Int = 0,
+        hasGrammarRoleFilter: Int = 0,
+        grammarRoles: List<String> = listOf(""),
+        onlyNegatives: Int = 0
+    ): List<CandidateMetaRaw> = queryFilteredCandidateMetasRaw(
+        LearningEligibilityQueryBuilder.buildFilteredCandidateMetasSpec(
+            direction = direction,
+            reviewType = reviewType,
+            todayDayString = todayDayString,
+            hasCategoryFilter = hasCategoryFilter,
+            categoryIds = categoryIds,
+            hasEntryTypeFilter = hasEntryTypeFilter,
+            entryTypes = entryTypes,
+            practiceFilter = practiceFilter,
+            onlyFocused = onlyFocused,
+            freePracticeFocus = freePracticeFocus,
+            hasGrammarRoleFilter = hasGrammarRoleFilter,
+            grammarRoles = grammarRoles,
+            onlyNegatives = onlyNegatives,
+            oppositeDirection = oppositeDirection
+        ).toSupportSQLiteQuery()
+    )
 
     @Query("""
         SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count

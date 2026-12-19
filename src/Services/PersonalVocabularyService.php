@@ -29,7 +29,7 @@ final class PersonalVocabularyService
     {
         $sql = 'SELECT
                     c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
-                    c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                    c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                     cat.public_id AS primary_category_public_id
                 FROM concepts c
                 LEFT JOIN categories cat ON cat.id = c.primary_category_id
@@ -607,7 +607,7 @@ final class PersonalVocabularyService
         $stmt = $this->pdo->prepare(
             'SELECT
                 c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
-                c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id

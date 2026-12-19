@@ -101,6 +101,7 @@ export class YadinSyncManager {
     }
 
     const relSyncedRev = Number(await this.db.getMeta('global_relations_synced_rev', 0));
+    const priorityStageSyncedRev = Number(await this.db.getMeta('global_priority_stage_rev', 0));
 
     if (localRev === serverRev && localRev > 0) {
       // Reuse the records just read at startup. A new revision always goes through IndexedDB.
@@ -109,7 +110,9 @@ export class YadinSyncManager {
       // Some valid libraries have no grammar tags. Only require the legacy upgrade once.
       const verified = Number(await this.db.getMeta('global_complete_snapshot_rev', 0)) === localRev;
       const hasGrammarMetadata = verified || existing.some((c) => Boolean(c.grammarRole));
-      if (existing.length >= expectedCount && (hasGrammarMetadata || expectedCount === 0)) {
+      const hasPriorityStageMetadata = priorityStageSyncedRev === localRev
+        || existing.some((c) => Number.isInteger(c.priorityStage) && c.priorityStage >= 1 && c.priorityStage <= 20);
+      if (existing.length >= expectedCount && (hasGrammarMetadata || expectedCount === 0) && (hasPriorityStageMetadata || expectedCount === 0)) {
         const cachedCount = await this.db.getMeta('global_relations_synced_count', null);
         if (relSyncedRev !== serverRev || (Number.isInteger(expectedRelationsCount) && cachedCount !== expectedRelationsCount)) {
           await this._syncGlobalRelations(serverRev, onProgress);
@@ -119,10 +122,11 @@ export class YadinSyncManager {
       }
     }
 
-    // Force full snapshot refresh when crossing baseline rev 126 so all refined grammarRole & relation updates arrive
+    // Force full snapshot refresh when crossing baseline rev 126 or when cached concepts lack priorityStage
     const needsBaselineSnapshotUpgrade = localRev > 0 && localRev < 126 && serverRev >= 126;
+    const needsPriorityStageUpgrade = localRev > 0 && priorityStageSyncedRev === 0 && expectedCount > 0;
 
-    if (localRev > 0 && localRev < serverRev && !needsBaselineSnapshotUpgrade) {
+    if (localRev > 0 && localRev < serverRev && !needsBaselineSnapshotUpgrade && !needsPriorityStageUpgrade) {
       // Incremental delta sync via /api/v1/vocabulary/changes
       let cursor = 0;
       let hasMore = true;
@@ -150,6 +154,7 @@ export class YadinSyncManager {
       if (cats?.items) await this.db.putGlobalCategories(cats.items);
       await this._syncGlobalRelations(serverRev, onProgress);
       await this.db.setMeta('global_vocab_revision', serverRev);
+      await this.db.setMeta('global_priority_stage_rev', serverRev);
       await this.db.setMeta('global_snapshot_progress', null);
       return { revision: serverRev, conceptCount: expectedCount, updated: true };
     }
@@ -197,7 +202,10 @@ export class YadinSyncManager {
 
     await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
-    if (loaded >= expectedCount) await this.db.setMeta('global_complete_snapshot_rev', serverRev);
+    if (loaded >= expectedCount) {
+      await this.db.setMeta('global_complete_snapshot_rev', serverRev);
+      await this.db.setMeta('global_priority_stage_rev', serverRev);
+    }
     await this.db.setMeta('global_relations_synced_count', Number.isInteger(expectedRelationsCount) ? expectedRelationsCount : null);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
     return { revision: serverRev, conceptCount: loaded, updated: true };

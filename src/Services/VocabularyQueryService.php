@@ -121,7 +121,7 @@ final class VocabularyQueryService
         $stmt = $this->pdo->prepare(
             "SELECT
                 c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
-                c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 cat.public_id AS primary_category_public_id
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
@@ -210,7 +210,7 @@ final class VocabularyQueryService
             $cStmt = $this->pdo->prepare(
                 "SELECT
                     c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
-                    c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                    c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                     cat.public_id AS primary_category_public_id
                  FROM concepts c
                  LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
@@ -347,6 +347,7 @@ final class VocabularyQueryService
                 'categoryId' => $primaryCatPub,
                 'categoryIds' => $catIds,
                 'defaultDifficulty' => (string) $row['default_difficulty'],
+                'priorityStage' => isset($row['priority_stage']) && $row['priority_stage'] !== null ? (int) $row['priority_stage'] : null,
                 'active' => ((int) $row['active']) === 1,
                 'version' => (int) $row['version'],
                 'contents' => $contentsByConcept[$cid] ?? [],
