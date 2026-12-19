@@ -3153,34 +3153,68 @@ test('Storage retention: attempts, audit logs, admin requests and rate limits pr
     }
 });
 
-test('Priority stage: migration 019, publish validation/auto-classification, snapshot/changes, and personal NULL', function (): void {
+test('Priority stage: migration 019, publish validation/auto-classification, snapshot/changes, update preservation, and personal NULL', function () use ($bootstrapToken): void {
     $m019 = file_get_contents(YADIN_ROOT . '/database/migrations/019_priority_stage_column.sql');
     assertTrue(is_string($m019) && str_contains($m019, 'ADD COLUMN IF NOT EXISTS priority_stage TINYINT UNSIGNED NULL'), '019 must add priority_stage column');
     assertTrue(str_contains($m019, 'idx_concepts_priority_stage'), '019 must index priority_stage');
     assertTrue(str_contains($m019, 'owner_user_id IS NULL AND priority_stage IS NULL'), '019 must only backfill global concepts');
 
-    $env = makeApp();
-    $router = $env['router'];
-    $db = $env['db'];
-    $admin = seedUser($db, 'stage_admin', 'Pass123456!', 'admin', 'Stage Admin');
-    $member = seedUser($db, 'stage_member', 'Pass123456!', 'user', 'Stage Member');
-    $adminHeaders = bearer(loginUser($router, 'stage_admin', 'Pass123456!')['accessToken']);
-    $memberHeaders = bearer(loginUser($router, 'stage_member', 'Pass123456!')['accessToken']);
+    $db = TestDatabase::createPdo();
+    $router = App::createRouter(static fn(): PDO => $db, ['https://yadin.manico.es']);
 
-    // Out-of-range priorityStage must fail validation
-    $badResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
-        'upserts' => [[
-            'id' => Uuid::v4(),
-            'entryType' => 'WORD',
-            'defaultDifficulty' => 'EASY',
-            'priorityStage' => 21,
-            'contents' => [
-                ['languageCode' => 'es', 'text' => 'prueba'],
-                ['languageCode' => 'fa', 'text' => 'آزمایش'],
-            ],
-        ]],
+    $boot = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
+        'username' => 'stage_admin',
+        'email' => 'stage_admin@yadin.test',
+        'displayName' => 'Stage Admin',
+        'password' => 'StageAdminPass!2026',
+    ], ['X-Bootstrap-Token' => $bootstrapToken]);
+    assertEquals(201, $boot->status(), 'Admin bootstrap succeeds for priority stage test');
+
+    $adminLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'stage_admin@yadin.test',
+        'password' => 'StageAdminPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Stage Admin Web',
+        'platform' => 'web',
+    ]);
+    assertEquals(200, $adminLogin->status(), 'Stage admin login succeeds');
+    $adminHeaders = ['Authorization' => 'Bearer ' . $adminLogin->jsonBody()['accessToken']];
+
+    $createMember = dispatch($router, 'POST', '/api/v1/admin/users', [
+        'username' => 'stage_member',
+        'email' => 'stage_member@yadin.test',
+        'displayName' => 'Stage Member',
+        'password' => 'StageMemberPass!2026',
+        'role' => 'member',
     ], $adminHeaders);
-    assertEquals(422, $badResp->statusCode, 'priorityStage > 20 must be rejected with 422');
+    assertEquals(201, $createMember->status(), 'Stage member account created');
+
+    $memberLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'stage_member@yadin.test',
+        'password' => 'StageMemberPass!2026',
+        'deviceUuid' => Uuid::v4(),
+        'deviceName' => 'Stage Member Web',
+        'platform' => 'web',
+    ]);
+    assertEquals(200, $memberLogin->status(), 'Stage member login succeeds');
+    $memberHeaders = ['Authorization' => 'Bearer ' . $memberLogin->jsonBody()['accessToken']];
+
+    // Out-of-range, non-integer, and boolean priorityStage values must fail validation
+    foreach ([21, 0, 1.5, true] as $invalidStage) {
+        $badResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+            'upserts' => [[
+                'id' => Uuid::v4(),
+                'entryType' => 'WORD',
+                'defaultDifficulty' => 'EASY',
+                'priorityStage' => $invalidStage,
+                'contents' => [
+                    ['languageCode' => 'es', 'text' => 'prueba'],
+                    ['languageCode' => 'fa', 'text' => 'آزمایش'],
+                ],
+            ]],
+        ], $adminHeaders);
+        assertEquals(422, $badResp->status(), 'Invalid priorityStage must be rejected with 422');
+    }
 
     // Publish one concept with explicit stage and one without (auto-classified)
     $explicitId = Uuid::v4();
@@ -3208,15 +3242,62 @@ test('Priority stage: migration 019, publish validation/auto-classification, sna
             ],
         ],
     ], $adminHeaders);
-    assertEquals(200, $pubResp->statusCode, 'Publish with priorityStage must succeed');
+    assertEquals(201, $pubResp->status(), 'Publish with priorityStage must return 201');
+    $pubRev = (int) ($pubResp->jsonBody()['revisionNumber'] ?? 0);
 
-    $snap = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot?cursor=0&limit=50', null, [])->jsonBody();
+    $snapResp = dispatch($router, 'GET', '/api/v1/vocabulary/snapshot', null, [], ['cursor' => '0', 'limit' => '50']);
+    assertEquals(200, $snapResp->status(), 'Snapshot returns 200');
     $byId = [];
-    foreach ($snap['items'] as $it) {
+    foreach ($snapResp->jsonBody()['items'] ?? [] as $it) {
         $byId[$it['id']] = $it;
     }
     assertEquals(7, $byId[$explicitId]['priorityStage'] ?? null, 'Explicit priorityStage preserved in snapshot');
     assertEquals(1, $byId[$autoId]['priorityStage'] ?? null, 'Auto-classified priorityStage assigned for hola');
+
+    $changesResp = dispatch($router, 'GET', '/api/v1/vocabulary/changes', null, [], ['sinceRevision' => (string) ($pubRev - 1), 'limit' => '50']);
+    assertEquals(200, $changesResp->status(), 'Changes endpoint returns 200');
+    $changesById = [];
+    foreach ($changesResp->jsonBody()['changes'] ?? [] as $ch) {
+        if (($ch['operation'] ?? null) === 'upsert' && is_array($ch['concept'] ?? null)) {
+            $changesById[$ch['conceptId']] = $ch['concept'];
+        }
+    }
+    assertEquals(7, $changesById[$explicitId]['priorityStage'] ?? null, 'Explicit priorityStage preserved in changes');
+    assertEquals(1, $changesById[$autoId]['priorityStage'] ?? null, 'Auto-classified priorityStage preserved in changes');
+
+    // Updating an existing global concept without priorityStage must preserve its stored stage
+    $preserveResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'upserts' => [[
+            'id' => $explicitId,
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'MEDIUM',
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'ejemplo actualizado'],
+                ['languageCode' => 'fa', 'text' => 'مثال به‌روزشده'],
+            ],
+        ]],
+    ], $adminHeaders);
+    assertEquals(201, $preserveResp->status(), 'Update without priorityStage must succeed');
+    $storedStage = $db->prepare('SELECT priority_stage FROM concepts WHERE public_id = ?');
+    $storedStage->execute([$explicitId]);
+    assertEquals(7, (int) $storedStage->fetchColumn(), 'Update without priorityStage must preserve existing stage');
+
+    // Explicit override on update must apply the new priorityStage
+    $overrideResp = dispatch($router, 'POST', '/api/v1/admin/vocabulary/publish', [
+        'upserts' => [[
+            'id' => $explicitId,
+            'entryType' => 'WORD',
+            'defaultDifficulty' => 'MEDIUM',
+            'priorityStage' => 12,
+            'contents' => [
+                ['languageCode' => 'es', 'text' => 'ejemplo actualizado'],
+                ['languageCode' => 'fa', 'text' => 'مثال به‌روزشده'],
+            ],
+        ]],
+    ], $adminHeaders);
+    assertEquals(201, $overrideResp->status(), 'Update with explicit priorityStage must succeed');
+    $storedStage->execute([$explicitId]);
+    assertEquals(12, (int) $storedStage->fetchColumn(), 'Explicit priorityStage override must update stored stage');
 
     // Personal concept must keep priorityStage = null
     $personalResp = dispatch($router, 'POST', '/api/v1/me/vocabulary', [
@@ -3227,10 +3308,12 @@ test('Priority stage: migration 019, publish validation/auto-classification, sna
             ['languageCode' => 'fa', 'text' => 'سلام شخصی'],
         ],
     ], $memberHeaders);
-    assertEquals(201, $personalResp->statusCode, 'Personal concept creation succeeds');
+    assertEquals(201, $personalResp->status(), 'Personal concept creation succeeds');
     $pBody = $personalResp->jsonBody();
     $pItem = $pBody['concept'] ?? $pBody;
     assertEquals(null, $pItem['priorityStage'] ?? null, 'Personal concept must keep priorityStage NULL');
+    $storedStage->execute([$pItem['id']]);
+    assertEquals(null, $storedStage->fetchColumn(), 'Personal concept DB column priority_stage must stay NULL');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

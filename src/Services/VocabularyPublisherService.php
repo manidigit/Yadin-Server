@@ -149,7 +149,7 @@ final class VocabularyPublisherService
             foreach ($validatedUpserts as $item) {
                 $pubId = $item['id'];
 
-                $existingStmt = $this->pdo->prepare('SELECT id, owner_user_id FROM concepts WHERE public_id = :pub LIMIT 1');
+                $existingStmt = $this->pdo->prepare('SELECT id, owner_user_id, priority_stage FROM concepts WHERE public_id = :pub LIMIT 1');
                 $existingStmt->execute(['pub' => $pubId]);
                 $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -176,6 +176,13 @@ final class VocabularyPublisherService
                     $resolvedCatIds[$primaryCatId] = true;
                 }
 
+                $existingStage = ($existing !== false && $existing['priority_stage'] !== null)
+                    ? (int) $existing['priority_stage']
+                    : null;
+                $effectivePriorityStage = $item['priorityStage']
+                    ?? $existingStage
+                    ?? StageClassifier::classify($item['contents'], $item['entryType'], $item['defaultDifficulty'], $item['grammarRole']);
+
                 if ($existing === false) {
                     $this->pdo->prepare(
                         "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, deleted_at, created_at, updated_at)
@@ -187,7 +194,7 @@ final class VocabularyPublisherService
                         'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
-                        'pstage' => $item['priorityStage'],
+                        'pstage' => $effectivePriorityStage,
                         'now' => $now,
                         'now2' => $now,
                     ]);
@@ -214,7 +221,7 @@ final class VocabularyPublisherService
                         'isneg' => $item['isNegative'] ? 1 : 0,
                         'pcat' => $primaryCatId,
                         'diff' => $item['defaultDifficulty'],
-                        'pstage' => $item['priorityStage'],
+                        'pstage' => $effectivePriorityStage,
                         'now' => $now,
                         'id' => $conceptInternalId,
                     ]);
@@ -485,8 +492,6 @@ final class VocabularyPublisherService
                 throw new ApiException('VALIDATION_ERROR', "priorityStage must be an integer between 1 and 20 at upsert index {$idx}.", 422);
             }
             $priorityStage = $parsedStage;
-        } else {
-            $priorityStage = StageClassifier::classify($validatedContents, $entryType, $defaultDiff, $grammarRole);
         }
 
         return [

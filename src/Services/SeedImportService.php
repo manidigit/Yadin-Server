@@ -319,11 +319,12 @@ final class SeedImportService
 
             // 2. Load existing global concepts map (NEVER touch concepts where owner_user_id IS NOT NULL)
             $conceptPublicToInternal = [];
-            $existingConceptsStmt = $this->pdo->query('SELECT id, public_id, owner_user_id FROM concepts');
+            $existingConceptsStmt = $this->pdo->query('SELECT id, public_id, owner_user_id, priority_stage FROM concepts');
             foreach ($existingConceptsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $conceptPublicToInternal[strtolower((string) $row['public_id'])] = [
                     'id' => (int) $row['id'],
                     'owner' => $row['owner_user_id'],
+                    'priority_stage' => $row['priority_stage'] !== null ? (int) $row['priority_stage'] : null,
                 ];
             }
 
@@ -394,8 +395,11 @@ final class SeedImportService
                 $primaryCatId = ($catPub !== null && isset($catPublicToInternal[$catPub])) ? $catPublicToInternal[$catPub] : null;
                 $defaultDiff = $difficultyByConceptPub[$pubId] ?? 'EASY';
                 $rawStage = $c['priorityStage'] ?? null;
-                if (is_numeric($rawStage) && (int) $rawStage >= 1 && (int) $rawStage <= 20) {
+                $existingStage = $conceptPublicToInternal[$pubId]['priority_stage'] ?? null;
+                if (is_numeric($rawStage) && (float) $rawStage === (float) (int) $rawStage && (int) $rawStage >= 1 && (int) $rawStage <= 20) {
                     $priorityStage = (int) $rawStage;
+                } elseif ($existingStage !== null) {
+                    $priorityStage = $existingStage;
                 } else {
                     $esText = $esTextByConceptPub[$pubId] ?? '';
                     $fallbackContents = $esText !== '' ? [['languageCode' => 'es', 'text' => $esText]] : [];
@@ -441,7 +445,7 @@ final class SeedImportService
                         'updated_at' => $now,
                     ]);
                     $internalId = (int) $this->pdo->lastInsertId();
-                    $conceptPublicToInternal[$pubId] = ['id' => $internalId, 'owner' => null];
+                    $conceptPublicToInternal[$pubId] = ['id' => $internalId, 'owner' => null, 'priority_stage' => $priorityStage];
                 }
 
                 $importedConceptInternalIds[$internalId] = true;

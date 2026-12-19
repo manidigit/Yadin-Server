@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Backend CI - اصلاح تست مراحل ۲۰گانه و حفظ `priority_stage` هنگام ویرایش — 2026-12-19
+
+- **اصلاح آزمون `tests/run.php` (تست `Priority stage`):**
+  - جایگزینی توابع کمکی تعریف‌نشده (`makeApp`، `seedUser`، `loginUser`، `bearer`) با الگوی استاندارد ایزولهٔ `TestDatabase::createPdo()` و `App::createRouter(...)`.
+  - اصلاح `->statusCode` به `->status()`، اصلاح کد وضعیت `publish` از `200` به `201`، انتقال پارامترهای `snapshot` به آرگومان `$query` به‌جای قرار دادن در `$path` و اصلاح نقش کاربری از `'user'` به `'member'`.
+  - افزودن پوشش کامل برای اعتبارسنجی مقادیر نامعتبر (`21`، `0`، `1.5`، `true`)، مسیر `/api/v1/vocabulary/changes`، حفظ `priority_stage` هنگام ویرایش بدون ارسال فیلد، جایگزینی صریح آن و اطمینان از `NULL` ماندن ستون `priority_stage` برای واژگان شخصی.
+- **اصلاح حفظ `priority_stage` در سرویس‌های سرور (`src/Services/VocabularyPublisherService.php`، `src/Services/SeedImportService.php`):**
+  - در `VocabularyPublisherService` و `AdminVocabularyDraftService`، حذف فراخوانی زودهنگام `StageClassifier::classify(...)` از `validateConceptPayload()` و محاسبهٔ مرحلهٔ مؤثر فقط در زمان درج یا به‌روزرسانی تا ویرایش یک مفهوم عمومی موجود بدون ارسال `priorityStage` باعث بازنویسی مقدار تأیید‌شدهٔ قبلی نشود (و فقط مفاهیم جدید یا دارای `NULL` طبقه‌بندی خودکار شوند).
+  - در `SeedImportService`، افزودن کنترل دقیق عدد صحیح (`1..20` با رد مقادیر اعشاری) و حفظ مقدار فعلی `priority_stage` در به‌روزرسانی‌هایی که seed مقدار جدید ارائه نکرده است.
+- **بهبود دقت `src/Support/StageClassifier.php`:**
+  - جایگزینی `strlen($stripped)` با `mb_strlen($stripped, 'UTF-8')` برای محاسبهٔ صحیح طول واژه‌های اسپانیایی دارای کاراکترهای لهجه‌دار.
+
 ## 020 - یکدست‌سازی ۴۰۰ مدخل مذکر و مؤنث کوتاه‌شده به فرم کامل دارای فاصله — 2026-12-19
 
 - **مهاجرت دیتابیس (`database/migrations/020_expand_abbreviated_gender_forms.sql`):**

@@ -89,7 +89,7 @@ final class StageClassifier
 
         // Imperfect subjunctive
         if (preg_match('/(?:ara|aras|áramos|arais|aran|iera|ieras|iéramos|ierais|ieran|ase|ases|ásemos|aseis|asen|iese|ieses|iésemos|ieseis|iesen)$/iu', $stripped) === 1
-            && strlen($stripped) >= 6
+            && mb_strlen($stripped, 'UTF-8') >= 6
             && str_contains($clean, ' ')) {
             return 19;
         }
