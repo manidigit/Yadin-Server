@@ -22,7 +22,7 @@ c516c941-e578-49cc-bc4b-be10f296a365,1,Subir,WORD,HARD,افعال پایه
 a66241c1-5bf4-4500-8d71-8f3c6be533b3,1,llegar,WORD,HARD,افعال پایه
 01d2dcd9-fc3e-4705-af01-32f2729ec314,1,La tarjeta,WORD,HARD,سفر و ورزش
 5b647611-64fd-40fd-bf66-856b78a5a41e,1,La cuenta,WORD,HARD,غذا
-108c0059-ab74-4ddf-bc8f-1ee41c15ee12,1,El almuerzo / la comida,WORD,HARD,حمل و نقل
+108c0059-ab74-4ddf-bc8f-1ee41c15ee12,1,el almuerzo,WORD,HARD,حمل و نقل
 c096146b-c994-4288-813b-0aa8959ee042,1,el pan,WORD,EASY,غذا
 9adfb92a-cf7a-4db8-a8a5-d5232b819951,1,la leche,WORD,MEDIUM,غذا
 a7a46518-9d3a-4e0f-950f-7fe1be538b6c,1,La casa,WORD,EASY,مکالمه روزمره
@@ -36,7 +36,7 @@ ba15c4d6-782d-4142-91f0-25458c714704,1,El autobús,WORD,EASY,حمل و نقل
 5a823b32-07ae-40f2-b876-c5ca442bd9a8,1,El tren,WORD,EASY,حمل و نقل
 a14bf43a-557b-48a9-8784-1752442aa458,1,el metro,WORD,EASY,حمل و نقل
 4d272775-6577-4d80-a0a7-ba55043b7514,1,El taxi,WORD,EASY,حمل و نقل
-98daa048-d8f4-48cf-bf08-228953a2060f,1,El coche / el auto,WORD,HARD,حمل و نقل
+98daa048-d8f4-48cf-bf08-228953a2060f,1,el coche,WORD,HARD,حمل و نقل
 5ce81f41-9578-48eb-8015-e6437e035263,1,la tienda,WORD,HARD,سفر و ورزش
 e91ce26e-90db-483b-b6bc-9a2b2a665406,1,El billete,WORD,HARD,سفر و ورزش
 3b30982f-3a20-442e-967a-df4f8c6415fe,1,la habitación,WORD,EASY,سفر و ورزش
@@ -81,7 +81,7 @@ f551608c-b8b0-4413-8fc4-16640002e8c9,1,el país,WORD,EASY,مکالمه روزم�
 861d250c-fe3b-49b3-a287-b2356bd1d0d0,1,el precio,WORD,EASY,مکالمه روزمره
 ca3d15df-cab6-406a-8a48-5a020cfd5f34,1,el dinero,WORD,EASY,مکالمه روزمره
 09eb9e44-7a35-4c84-91cc-6b1ddc6b7707,1,La dirección,WORD,HARD,مکالمه روزمره
-00b834da-0f66-4cf5-b8e7-dc7f41a27e1e,1,Teléfono / Móvil,WORD,EASY,مکالمه روزمره
+00b834da-0f66-4cf5-b8e7-dc7f41a27e1e,1,el teléfono,WORD,EASY,مکالمه روزمره
 beb72dd9-ee4c-495e-a60d-1e7ad3fdff19,1,El número,WORD,EASY,مکالمه روزمره
 1a1960fb-4a59-4eb5-b4af-463eefb314d0,1,el nombre,WORD,MEDIUM,مکالمه روزمره
 d6988b31-235f-47c1-b1c3-e8d1058f50a5,1,La fecha,WORD,MEDIUM,مکالمه روزمره
@@ -243,16 +243,17 @@ b320b47a-5295-54b9-8c27-4b66c856ca18,1,Él / ella,WORD,EASY,مکالمه روز�
 8a0972fe-6728-57b2-8cee-209c0d166fb9,1,Nosotros / nosotras,WORD,EASY,مکالمه روزمره
 b9f391cc-b451-5f71-b5c7-37480ee3a430,1,porque,WORD,EASY,مکالمه روزمره
 23f76a3b-5af4-5e1a-bb72-a5ff3f0bc817,1,cuándo,WORD,EASY,مکالمه روزمره
-31abe1fc-5378-4bc9-bc20-c0aec9d417c1,1,Rojo,WORD,EASY,
-5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca,1,Buen día / Buenos días,SENTENCE,EASY,
+5bcee5cd-fffb-4b6b-9dc0-078ca26ea0ca,1,buen día,SENTENCE,EASY,
 49eedfcf-9011-49a6-b954-f34e2fc4fcd9,1,¿Cómo está?,SENTENCE,EASY,
 c9225854-70df-4dfb-85c5-2daf602369b9,1,No sé,PHRASE,EASY,
 b2f723af-4a04-4719-a01d-9ee852a1b06d,1,Ellos / Ellas,WORD,EASY,
 474481dd-29f0-4611-9ba0-75be691f9687,1,Sin problema,PHRASE,EASY,
 f4c25b76-e18f-4958-8bd7-3e547c4eba07,1,Ya veo,PHRASE,EASY,
-aca38c3c-f6e3-4845-a48d-40b35ebbf2b2,1,Hora / Minuto / Segundo,WORD,EASY,
 707a36e1-5d3e-472e-9ab2-468f91a11cc3,1,Tienda,WORD,EASY,
 fde9fde7-1aac-4056-806d-c70539e0a12a,1,Vaso,WORD,EASY,
+cb7a449b-6b6d-5381-9771-00403bebc208,1,la comida,WORD,HARD,حمل و نقل
+0f6e0859-1b96-5e7e-89e8-f5eb1ca2a8a7,1,el auto,WORD,HARD,حمل و نقل
+43c48d77-42d3-59fa-8752-f35709d524e5,1,el móvil,WORD,EASY,مکالمه روزمره
 c63d93ff-f418-46a7-ad35-06b125fbbb4d,2,El/La dentista,WORD,EASY,مکالمه روزمره
 156ba44b-0c73-4bcd-9325-bd18f668a990,2,El/La gimnasta,WORD,EASY,مکالمه روزمره
 e76592c1-13ee-40a7-98f1-5582da9016dd,2,El/La cantante,WORD,EASY,مکالمه روزمره
@@ -286,7 +287,7 @@ ae20c045-5d32-498d-9928-5f88a56c83d9,2,tú sales,PHRASE,MEDIUM,افعال پای
 0e12a86d-4530-4405-803c-a5363c242959,2,El libro,WORD,EASY,سفر و ورزش
 4fe5b19e-fc51-4483-ba23-626aa5cc59ec,2,Tengo hambre,PHRASE,HARD,غذا
 e9dced7b-270f-4291-ad12-9d6944628ef2,2,Tengo sed,PHRASE,MEDIUM,غذا
-3eb57a43-306c-40c1-bf67-9de1c8f83668,2,Estoy lleno / llena.,SENTENCE,MEDIUM,غذا
+3eb57a43-306c-40c1-bf67-9de1c8f83668,2,Estoy lleno / llena,SENTENCE,MEDIUM,غذا
 9b4febba-574d-4937-97da-c6d5d2cc34e7,2,el plato,WORD,HARD,غذا
 eba606d7-f763-4e75-81a7-bf7b6ec0080c,2,la carne,WORD,EASY,غذا
 8a25302d-496a-423d-8829-2cf8c781aec4,2,el pescado,WORD,EASY,غذا
@@ -311,8 +312,8 @@ d7cacdbe-2adb-4fd4-ba18-dcddad7cdde5,2,de noche,PHRASE,EASY,مکالمه روز�
 409b8564-3d9d-4e52-a503-626dfe5925c9,2,El cumpleaños,WORD,EASY,مکالمه روزمره
 495e9ed9-dfaf-442e-984c-6330f3efb0f5,2,hasta ahora,PHRASE,MEDIUM,مکالمه روزمره
 dbd717e0-af50-4b27-a0a9-e0ee952c96a9,2,para siempre,PHRASE,EASY,مکالمه روزمره
-7ba83dce-dd05-41c6-ae80-cce9a34cc4df,2,Me siento solo / sola.,SENTENCE,HARD,مکالمه روزمره
-e98ce62d-c141-4694-8cd8-d14d314db881,2,Estoy solo / sola.,SENTENCE,HARD,مکالمه روزمره
+7ba83dce-dd05-41c6-ae80-cce9a34cc4df,2,Me siento solo / sola,SENTENCE,HARD,مکالمه روزمره
+e98ce62d-c141-4694-8cd8-d14d314db881,2,Estoy solo / sola,SENTENCE,HARD,مکالمه روزمره
 64c3cf9a-3b18-4fbb-8636-79b47411d6ac,2,Chao,WORD,EASY,مکالمه روزمره
 2fceca5b-d55d-4081-a3f6-40e247a14988,2,¡Enhorabuena!,WORD,EASY,مکالمه روزمره
 8cb80116-20ce-4e92-ae5e-334443101cf2,2,¡Felicidades!,WORD,EASY,مکالمه روزمره
@@ -461,13 +462,13 @@ a0e97fbb-e679-4a77-b153-37e80f121b80,2,Hasta pronto.,PHRASE,EASY,مکالمه ر
 fc1c7212-cc66-4980-9749-88b17d86ceb8,2,¡Cuídate!,WORD,EASY,مکالمه روزمره
 60936c7b-9739-481d-8a4c-17090cee9e89,2,¿En serio?,SENTENCE,EASY,مکالمه روزمره
 89b9d15e-f3c4-452f-90d4-1ad18b77e15a,2,¿De verdad?,PHRASE,EASY,مکالمه روزمره
-e75eb0d5-5d10-46ec-8b3d-7f96faf4df78,2,Estoy cansado / cansada.,PHRASE,MEDIUM,مکالمه روزمره
+e75eb0d5-5d10-46ec-8b3d-7f96faf4df78,2,Estoy cansado / cansada,PHRASE,MEDIUM,مکالمه روزمره
 7840a71c-c93c-4953-817c-457bf9a58710,2,Tengo sueño,PHRASE,HARD,مکالمه روزمره
 e8184a49-1009-476f-85de-eed3c2a2e204,2,Tengo frío,PHRASE,MEDIUM,مکالمه روزمره
 e696c7dc-764f-4412-904e-86029a0b7690,2,Tengo calor,PHRASE,MEDIUM,مکالمه روزمره
 d9c20d62-c4c2-409c-b00e-2737657a764c,2,¿Quieres?,SENTENCE,EASY,مکالمه روزمره
 958527b8-4b0b-4e2b-a40f-6228c5d9a629,2,¿Puedes?,SENTENCE,EASY,مکالمه روزمره
-a1495605-c528-47d4-a9df-d8de8f5028fc,2,En seguida / Enseguida,WORD,HARD,مکالمه روزمره
+a1495605-c528-47d4-a9df-d8de8f5028fc,2,enseguida,WORD,HARD,مکالمه روزمره
 249ce538-1db1-4dfa-acec-65543d8422d7,2,Más tarde,PHRASE,EASY,مکالمه روزمره
 526244c8-c975-4a8b-8a2f-9bd068a14836,2,Autocar,WORD,EASY,حمل و نقل
 31a372da-4bc9-4190-bf2a-a9719afcd822,2,Remolcar,WORD,EASY,حمل و نقل
@@ -559,7 +560,7 @@ ab484b75-fa71-598d-b9a5-06f42f2dbb74,2,contestar,WORD,HARD,افعال پایه
 45bc4b26-731c-5ec2-8df3-2238ce762055,2,querido / querida,WORD,EASY,خانواده
 d739ff64-f82d-5bbb-a83d-3f449425ee8b,2,funcionar,WORD,MEDIUM,افعال پایه
 fda50b69-6934-5e9a-800a-0b257a4454cb,2,Imposible,WORD,EASY,عمومی
-95c9b54f-ddf5-52cc-8242-aacf11148291,2,Caminar / Andar,WORD,EASY,افعال پایه
+95c9b54f-ddf5-52cc-8242-aacf11148291,2,caminar,WORD,EASY,افعال پایه
 e12298d6-04d0-562a-8528-333371d5e585,2,saltar,WORD,HARD,افعال پایه
 44833d14-2250-5703-ab09-cdb9ff3ba9d3,2,preferir,WORD,EASY,افعال پایه
 25d17dd1-a881-50be-9811-3f0a77109ddc,2,el millón,WORD,EASY,اعداد و تاریخ
@@ -631,7 +632,7 @@ c66e5cf8-ecc8-5e9b-9599-1b49babe1f96,2,el ajo,WORD,HARD,غذا
 6f420ece-d573-5b06-81ae-c82e03650eff,2,el limón,WORD,HARD,غذا
 a804769a-fce4-5f90-8ceb-c8827fecc314,2,ochenta,WORD,HARD,اعداد و تاریخ
 0cb6b00c-5daa-572c-b9c8-613d7dbffefe,2,setenta,WORD,HARD,اعداد و تاریخ
-9acc0bae-a06d-5636-ba60-559baa747362,2,el vacío / vacío/a,WORD,HARD,عمومی
+9acc0bae-a06d-5636-ba60-559baa747362,2,el vacío,WORD,HARD,عمومی
 ddee938e-54e1-4cd8-839d-71f4388b51c9,2,la baja,WORD,HARD,کار و شغل
 838fd0b4-048e-4b37-8053-1245cecd5fb1,2,Antes,WORD,EASY,مکالمه روزمره
 2229ecb7-f107-552c-a436-1a0ffb6332a4,2,Alguno / alguna,WORD,EASY,مکالمه روزمره
@@ -646,9 +647,6 @@ a1dd37dd-5218-413c-b044-9401fe06981d,2,Entrenar,WORD,EASY,
 5d16fab0-5dfa-4771-8022-4fbacd63188b,2,Finalizar,WORD,EASY,
 b6749dad-0e5c-43ee-bd2a-cb911b7059b4,2,Izquierda,WORD,EASY,
 883241fd-6fc3-4444-8579-a0f04447a246,2,Libre,WORD,EASY,
-8ee1ac79-3864-4912-a3e0-d8350ea8377c,2,Pesado,WORD,MEDIUM,
-7e9a8589-e5a9-4cdc-931a-b4636621282a,2,Último,WORD,EASY,
-f9e175f0-6c6e-4dc0-bf27-9731a38855a1,2,Ligero,WORD,EASY,
 f115d6dc-2065-4cbe-83d1-c8d53179dc2b,2,Minibar,WORD,EASY,
 13e2c536-1c99-4d47-acae-f182fa7a3e4f,2,Salpicar,WORD,EASY,حمل و نقل
 89d1028c-a4e1-479d-9234-4afe728a2645,2,Proyectar,WORD,EASY,افعال پایه
@@ -662,7 +660,6 @@ da4eb9b5-656c-49a6-b49d-0a7c0666f1c9,2,Pocos / Pocas,WORD,EASY,
 22c07adf-06a1-418c-89ec-ec94d79956f9,2,Por ejemplo,PHRASE,EASY,
 014c3e41-5a60-4791-9a1e-68c9adff69b9,2,Sentirse,WORD,EASY,
 bf5ae5ae-a1e7-4add-9478-bf3ca526ba16,2,Juntos / Juntas,WORD,EASY,
-3245bebf-2eca-4cdb-a154-78a9a3620d8f,2,Vacío / Vacía,WORD,EASY,
 43d8fe0d-404f-4930-b2ad-8a9fe1eb21cf,2,Al final,PHRASE,EASY,
 48d2d2aa-b591-4789-8fc9-119a785cc1ed,2,Sobre todo,PHRASE,EASY,
 b335416f-aaa7-4699-a19c-f70fefe22f1c,2,Moverse,WORD,EASY,
@@ -673,8 +670,9 @@ b335416f-aaa7-4699-a19c-f70fefe22f1c,2,Moverse,WORD,EASY,
 ea9cb817-e72a-4243-acf4-1e151c1fbdd2,2,A tiempo,PHRASE,EASY,
 140dd292-8343-43b5-bdc7-0a7f8f007bb6,2,Poco a poco,PHRASE,EASY,
 82e3499e-a5e7-483d-aced-ef5fa428a294,2,Volverse,WORD,EASY,
-d30dcf18-a755-4c38-9589-6ba3777094c5,2,Reír / Reírse,WORD,EASY,
 6be2bcab-4c13-4c65-92f7-e7ee152ba281,2,Cuchillo,WORD,EASY,
+b3b7dc52-d193-525f-9cd0-130e6d400334,2,andar,WORD,EASY,افعال پایه
+9c565a2a-dc91-57b4-80cb-b194b5e0fbe2,2,vacío / vacía,WORD,HARD,عمومی
 baa49a7e-3b93-54dd-81c2-ca17a4e3b1eb,3,el / la piloto,WORD,EASY,حمل و نقل
 c01da3c2-64d0-49b1-bf16-9d8da5178f99,3,Cabeza,WORD,EASY,بدن و پزشکی
 921e3fba-ad9d-4c29-8d5d-f1348e1677db,3,Dedo,WORD,EASY,بدن و پزشکی
@@ -955,7 +953,6 @@ b9109209-917a-5ee7-97b2-7b3742bd5275,3,Vivo / viva,WORD,EASY,بدن و پزشک�
 9b9707f0-e209-4454-889c-16cf20d5ef9b,3,Es un problema de espalda,SENTENCE,MEDIUM,
 6090b0a0-39c1-44e2-981f-dec1a8f9eaa7,3,¿Con qué exactamente?,SENTENCE,EASY,
 4eda8346-2cb6-4c77-a75f-780a2d039fd5,3,¿Está libre?,SENTENCE,HARD,سفر و ورزش
-cf9f0b43-11e7-407c-886e-2bfeaad3fba8,3,Bicicleta,WORD,EASY,
 398bce30-ac05-45df-8e84-52c8ce01167b,3,Salidas de colegio,PHRASE,EASY,
 eee3b92c-b22d-49ea-9af0-1c941a5711b7,3,Hacer las maletas,PHRASE,EASY,
 83a9422a-3149-46bb-bfb1-a83076bba1d0,3,Comida para llevar,PHRASE,EASY,
@@ -1780,7 +1777,7 @@ f303e6ee-48b3-5536-af52-f98c3247013f,4,confundido / confundida,WORD,MEDIUM,مک�
 dd997956-c461-55dd-98cd-3766fc6c19bf,4,reciente,WORD,MEDIUM,مکالمه روزمره
 9d0409da-5426-564e-8194-24cbbdc1f8f3,4,asombroso / asombrosa,WORD,MEDIUM,مکالمه روزمره
 d8836ad0-16f5-578b-b6c5-4a4156dc9c0b,4,el aviso,WORD,MEDIUM,مکالمه روزمره
-5fe0b00c-8351-5916-b826-93f49dc197db,4,Llevar mejor / fatal,WORD,MEDIUM,مکالمه روزمره
+5fe0b00c-8351-5916-b826-93f49dc197db,4,llevar mejor,WORD,MEDIUM,مکالمه روزمره
 e8283bf6-90c0-5f61-b163-b198124b041a,4,la confusión,WORD,MEDIUM,مکالمه روزمره
 8a51f11a-9224-5c97-913d-0eeacc7ea132,4,la cortesía,WORD,MEDIUM,مکالمه روزمره
 88982013-e97f-534b-895b-655c3158c9ca,4,el engaño,WORD,MEDIUM,مکالمه روزمره
@@ -1920,7 +1917,7 @@ ac0d181b-f141-4dd9-9062-f556ff2c429a,4,Tráiler,WORD,EASY,
 2464cf6b-ab06-4f58-bbe9-501b9d653c32,4,Cabina,WORD,EASY,
 46ddde86-c181-4742-911b-835e11618990,4,Camioneta,WORD,EASY,
 51986ae8-5eb8-4dfa-943d-cb63a464c3dd,4,Gasolina,WORD,EASY,
-740a0e97-bda1-4e26-a646-e8f537753932,4,Gasoil / Diésel,WORD,EASY,
+740a0e97-bda1-4e26-a646-e8f537753932,4,el gasoil,WORD,EASY,
 897ea494-0b7c-4639-a3dd-765223d45c4f,4,Vehículo eléctrico,PHRASE,EASY,
 dd10cea1-d220-4d7d-b147-95da27767b11,4,Kilovatios,WORD,EASY,
 89a868e6-7fa5-45c7-93e4-c9ae3dbfdace,4,Actualizado,WORD,EASY,
@@ -1930,10 +1927,7 @@ a2ad2154-2509-47c0-bf4f-b0cb4b1fc180,4,Filtro,WORD,EASY,
 2ac23b95-3fcb-4d4b-b35b-787474b834a4,4,Fotocopia,WORD,EASY,
 5aaa1909-27cb-46d3-8ec5-35e0ee234a56,4,Híbrido,WORD,EASY,
 e9d2568d-983c-444e-8410-f520014eb14e,4,Panel,WORD,EASY,
-07d95ff5-17d8-410d-8451-bf2dc52f2a4f,4,Paralelo,WORD,EASY,
-a6cab207-5c66-4ea5-a120-0967ad4b960e,4,Positivo,WORD,EASY,
 472658bb-c9e8-4855-806d-4ea8f6b6dd46,4,Relajado,WORD,EASY,
-a2121db6-c4e4-4431-abe6-420c08946bc1,4,Usuario,WORD,EASY,
 2f8685a1-cb63-43b3-b93c-bba36641662e,4,Válido,WORD,EASY,
 c610e610-41e2-44f2-b63b-d46702c5922e,4,Gasolinera,WORD,EASY,
 baf9133c-cd06-4720-a585-0f5933445601,4,Milímetros,WORD,EASY,
@@ -2012,6 +2006,8 @@ e6467410-094e-4f71-bc44-64faf69977a4,4,tas,WORD,EASY,
 24c8aaa0-d344-4779-b18b-c6018e670fbc,4,dígame usted,PHRASE,EASY,
 6d43eaf9-48a2-410d-894b-c5d2212e36b9,4,mira tú,PHRASE,EASY,
 7b7f4882-46c8-480d-a982-4c79239e52c5,4,oye tú,PHRASE,EASY,
+530bb348-3c02-5579-9e32-fe95da5e5c8b,4,el diésel,WORD,EASY,
+e3be32cf-3f77-57a7-accf-48aaa2dfd677,4,llevar fatal,WORD,MEDIUM,مکالمه روزمره
 c9b1f829-6709-4269-a748-cb5b9e765f7a,5,Tengo tos seca,PHRASE,HARD,بدن و پزشکی
 a8f0195c-5e1b-41f6-9021-58856f7994c1,5,Tengo cita a las...,SENTENCE,HARD,بدن و پزشکی
 d09ad870-5153-4007-b607-02e893f92345,5,nadie quiere salir conmigo,PHRASE,HARD,خانواده
@@ -2091,7 +2087,7 @@ ac50e13b-8638-4a0e-958d-887f1f18182f,5,¿Me puedes ayudar?,SENTENCE,MEDIUM,مک�
 422695cd-17b3-4a7f-bd78-788c7042baed,5,¿Puede ayudarme?,SENTENCE,MEDIUM,مکالمه روزمره
 b13b3def-d552-4a8d-8db0-ac8df555f9e2,5,¿Llamamos a la policía?,SENTENCE,MEDIUM,مکالمه روزمره
 8f1d131c-6921-4b4b-95fe-79adee29f40e,5,La policía está en camino.,SENTENCE,MEDIUM,مکالمه روزمره
-fdba67ba-498d-4429-a7b7-cdb386139803,5,Estoy asustado / asustada.,SENTENCE,MEDIUM,مکالمه روزمره
+fdba67ba-498d-4429-a7b7-cdb386139803,5,Estoy asustado / asustada,SENTENCE,MEDIUM,مکالمه روزمره
 36f47508-518e-44f4-abe7-ab07e46cdb67,5,soy más de playa,PHRASE,MEDIUM,مکالمه روزمره
 1a657ac2-7574-4be5-af70-3d842766b4cb,5,Estoy en contra.,SENTENCE,MEDIUM,مکالمه روزمره
 02a5eec1-dff3-49b3-9190-a4f95a5e95e5,5,estoy seguro de que,PHRASE,MEDIUM,مکالمه روزمره
@@ -2104,18 +2100,18 @@ c70ad789-905a-4b40-b323-6de7ee34cf39,5,Los lunes no puedo.,SENTENCE,MEDIUM,مک�
 dab0ea23-7480-4829-a39d-5ba0747576e7,5,Los martes sí puedo.,SENTENCE,HARD,مکالمه روزمره
 260ca680-bd98-4db4-9d93-2d22222b31b6,5,hace dos semanas,PHRASE,MEDIUM,مکالمه روزمره
 5674e745-c0ad-4503-9f82-bc3a906361ec,5,hace tres semanas,PHRASE,MEDIUM,مکالمه روزمره
-1069feed-606e-4156-9ef9-51036f940794,5,Estoy contento / contenta.,SENTENCE,MEDIUM,مکالمه روزمره
+1069feed-606e-4156-9ef9-51036f940794,5,Estoy contento / contenta,SENTENCE,MEDIUM,مکالمه روزمره
 96f75bc3-bd8a-48eb-a1b3-24cd57b6ed03,5,Estoy feliz.,SENTENCE,MEDIUM,مکالمه روزمره
 696ca22b-f06c-4007-bf30-739773f6288e,5,Estoy triste.,SENTENCE,MEDIUM,مکالمه روزمره
-63f7f734-d625-4bcf-a4f6-974765410856,5,Estoy enojado / enojada.,SENTENCE,MEDIUM,مکالمه روزمره
-3d61386d-747b-46a5-b35d-ecbb810ff941,5,Estoy enfadado / enfadada.,SENTENCE,MEDIUM,مکالمه روزمره
-7ccd9eb1-0f40-4c6e-a369-de521de067fe,5,Estoy preocupado / preocupada.,SENTENCE,MEDIUM,مکالمه روزمره
-b0990107-5bc8-4f0a-b189-1a08261813ab,5,Estoy agotado / agotada.,SENTENCE,MEDIUM,مکالمه روزمره
-df2dc145-e7b9-4ae2-8862-8e661521ac22,5,Estoy aburrido / aburrida.,SENTENCE,MEDIUM,مکالمه روزمره
+63f7f734-d625-4bcf-a4f6-974765410856,5,Estoy enojado / enojada,SENTENCE,MEDIUM,مکالمه روزمره
+3d61386d-747b-46a5-b35d-ecbb810ff941,5,Estoy enfadado / enfadada,SENTENCE,MEDIUM,مکالمه روزمره
+7ccd9eb1-0f40-4c6e-a369-de521de067fe,5,Estoy preocupado / preocupada,SENTENCE,MEDIUM,مکالمه روزمره
+b0990107-5bc8-4f0a-b189-1a08261813ab,5,Estoy agotado / agotada,SENTENCE,MEDIUM,مکالمه روزمره
+df2dc145-e7b9-4ae2-8862-8e661521ac22,5,Estoy aburrido / aburrida,SENTENCE,MEDIUM,مکالمه روزمره
 7bac2e3d-4ced-4aa3-84c6-f66daface584,5,Estoy animado.,SENTENCE,MEDIUM,مکالمه روزمره
 2997f459-4668-41bb-977a-ca2d750f1573,5,Estoy emocionado.,SENTENCE,MEDIUM,مکالمه روزمره
-8702e371-6c83-4a16-a474-ee3b4a0ed2a1,5,Estoy sorprendido / sorprendida.,SENTENCE,MEDIUM,مکالمه روزمره
-06902b71-e0e1-4007-bc53-1be9eb0d3152,5,Estoy nervioso / nerviosa.,SENTENCE,MEDIUM,مکالمه روزمره
+8702e371-6c83-4a16-a474-ee3b4a0ed2a1,5,Estoy sorprendido / sorprendida,SENTENCE,MEDIUM,مکالمه روزمره
+06902b71-e0e1-4007-bc53-1be9eb0d3152,5,Estoy nervioso / nerviosa,SENTENCE,MEDIUM,مکالمه روزمره
 e42cdb1b-ff18-4d9c-bde1-7c67b8431351,5,estoy un poco confusa,PHRASE,MEDIUM,مکالمه روزمره
 08d79cde-75ad-4f97-9465-7faf612e2ff7,5,quiere estar solo,PHRASE,MEDIUM,مکالمه روزمره
 cc55bcba-d309-4d5c-930c-1dfd8af11152,5,Ya estoy mejor.,SENTENCE,HARD,مکالمه روزمره
@@ -2209,7 +2205,6 @@ f38c04c4-3dd0-44c7-9174-ec799417cbbf,5,Despacio,WORD,MEDIUM,حمل و نقل
 7d6ea3d0-d6f1-4167-a7d2-069d60050e36,5,Conducción,WORD,MEDIUM,حمل و نقل
 ccd26ddf-2ba4-4d0c-aab7-d64fa6d751f9,5,preventiva,WORD,MEDIUM,حمل و نقل
 5272d892-6cb1-4f78-95ee-9e095cb92d5b,5,Utilización,WORD,MEDIUM,حمل و نقل
-071d9972-0066-448c-9035-950b67a35ade,5,Secundario / secundaria,WORD,MEDIUM,حمل و نقل
 31094a35-f388-49da-b47b-4a83240d6fd9,5,Longitudinales,WORD,MEDIUM,حمل و نقل
 e8505b5c-e04c-457a-b334-3726d7679693,5,Reglajes,WORD,MEDIUM,حمل و نقل
 9c2370ac-2296-45f0-9d65-d324f7911a3b,5,Genérica,WORD,MEDIUM,حمل و نقل
@@ -3693,7 +3688,6 @@ ab17d59c-85d3-4c0c-974c-2ccf19554fd3,6,Mientras tanto,PHRASE,MEDIUM,
 b199a1c3-b504-45b6-9485-b16fb7c62aad,6,Entregar premios,PHRASE,MEDIUM,
 4a4bffa9-6b09-47b7-b96a-d9eee1fccb17,6,Sobresalir,WORD,MEDIUM,
 f39329a2-0d80-4062-9f04-26c06f84749d,6,A continuación,PHRASE,MEDIUM,
-fe0e877d-45f9-4568-af0d-76eab12cfb95,6,Huerto,WORD,MEDIUM,
 4ffbfef7-c62a-4cfb-ab71-8ea530b5e4c6,6,Acampados,WORD,MEDIUM,
 96d516d1-22d9-4e3d-975b-dec54740026a,6,Directrices,WORD,MEDIUM,
 761f549c-d4d3-49a4-acab-0294b0fbfe3f,6,Atracción turística,PHRASE,MEDIUM,
@@ -3759,11 +3753,10 @@ eda74c49-8c4d-4e84-b5bd-5b05884c6aa4,6,hospedarse,WORD,MEDIUM,
 87ffcc11-0c16-4b3d-859c-b7527f2fb285,6,farolas,WORD,MEDIUM,
 4a4c83af-b4a8-477c-aa8e-c9fa2f13fc1c,6,bocata,WORD,MEDIUM,
 655b292c-7bf0-4b5c-b0b4-c1d40a8f4504,6,descafeinado,WORD,MEDIUM,
-00837d80-3bd7-40ff-a610-b7d2a1ed03d5,6,Estoy seco / fibrado,PHRASE,HARD,سفر و ورزش
+00837d80-3bd7-40ff-a610-b7d2a1ed03d5,6,estoy seco,PHRASE,HARD,سفر و ورزش
 35be0ab4-20e9-48b4-bc4a-18859ead4d92,6,rider,WORD,MEDIUM,
 ca56e76f-4104-45cc-bbdb-1caad7843a2a,6,Temario,WORD,MEDIUM,
 c4aeeed5-3354-4fbd-9c1b-014f476b04fe,6,Preguntas clave,PHRASE,MEDIUM,
-d12cda86-9f2c-44bf-bdfe-df11d3f2c23f,6,Autopista,WORD,MEDIUM,
 8a453424-0ad2-4a67-b0e0-5cc9cf006fb1,6,Autovía,WORD,MEDIUM,
 bc25d850-739d-478f-ab22-887916bee114,6,Accidente lateral,PHRASE,MEDIUM,
 866981d1-b5c5-4845-85ed-ebff3ff55492,6,Nueva normativa,PHRASE,MEDIUM,
@@ -3774,7 +3767,6 @@ f4f768b6-3773-4d5b-8188-5ad9752e0f1e,6,Territorio nacional,PHRASE,MEDIUM,
 6305d7a9-d9a9-4172-b136-6cee7c528f23,6,Todo terreno,PHRASE,MEDIUM,
 2854d4c1-25a8-4594-b73d-0ec5d2298243,6,Heroína,WORD,MEDIUM,
 bbe35cf1-3991-4f27-9b2e-619af9c68fb2,6,Arruga,WORD,MEDIUM,
-21a9bd73-040a-4f55-9c4e-8f2bc361df51,6,Encendido,WORD,MEDIUM,
 9be5bd50-dfed-449e-a0a3-b066f43c688b,6,Condensación,WORD,MEDIUM,
 a3c59a09-e6ae-4394-ae00-f28051d24193,6,aumentada,WORD,MEDIUM,
 1302b6ff-c322-4e36-b836-9fa26eb9a284,6,fijo,WORD,MEDIUM,
@@ -3792,7 +3784,6 @@ f27448b4-ed87-49bd-a67e-5a69545984ed,6,Consumo,WORD,MEDIUM,
 516de242-1acb-4598-9da2-5ddc4ddad5ab,6,Contenedor,WORD,MEDIUM,
 8c3b3f1a-02ba-4365-ab51-f8c391a9ce2c,6,Coordinador,WORD,MEDIUM,
 b25e7f6d-f3b4-47fa-9455-327415b562ca,6,Definición,WORD,MEDIUM,
-32eacec1-3d9d-486c-a39d-083179ac4bd0,6,Delantero,WORD,MEDIUM,
 06592747-0ebd-4e2c-9b69-75e99a782b19,6,Detector,WORD,MEDIUM,
 7c8458d7-9c2b-485c-abdb-9392040ef400,6,Deterioro,WORD,MEDIUM,
 9a2c11bc-128b-4202-8621-1ccb11594e9f,6,Discapacidad,WORD,MEDIUM,
@@ -3832,7 +3823,6 @@ ce3c3c3a-03fc-40db-97a0-0684155976ae,6,Simultáneo,WORD,MEDIUM,
 45fa6e6d-fb73-4b43-b2dc-c6456f20de84,6,Soporte,WORD,MEDIUM,
 6b7e5183-843c-4e94-8b48-06ff02317d54,6,Tapón,WORD,MEDIUM,
 70e4854e-045c-4324-ad36-902c9532dca1,6,Tolerancia,WORD,MEDIUM,
-6fd4739b-d4bc-42ae-a942-fe82dbca731c,6,Trasero,WORD,MEDIUM,
 3ae40d79-ba8c-4f51-8abb-e68e7690e36d,6,Triciclo,WORD,MEDIUM,
 4341c991-d772-47b8-807a-115d772b2bd1,6,Ubicación,WORD,MEDIUM,
 ebf70560-f9b0-4e17-b7e8-263b2d5b0ca6,6,Variación,WORD,MEDIUM,
@@ -3840,7 +3830,6 @@ a93bae30-2195-49e6-a1ac-3f9d13f1b8c7,6,Vestimenta,WORD,MEDIUM,
 fd79fda0-6edf-4bb7-a71c-1c16ecbeaa0a,6,Adaptar,WORD,MEDIUM,
 a9b093c0-f922-474a-b8bd-2eefc830fb28,6,Anticipación,WORD,MEDIUM,
 4fc4e056-e715-41e9-a4c9-3cf5cb7b29ec,6,Aproximación,WORD,MEDIUM,
-27bc6876-2c5c-499b-86cd-3b9aad6bad5f,6,Atrapado,WORD,MEDIUM,
 099e2c20-5125-4a5c-b3ee-aec11fdd4fa6,6,Compartido,WORD,MEDIUM,
 70de8780-d5de-4168-98fb-16ca04846717,6,Complementario,WORD,MEDIUM,
 e0d81243-8492-40bc-8c2a-69b04a1b1821,6,Habilitado,WORD,MEDIUM,
@@ -3940,6 +3929,7 @@ a13b9b09-6a34-47eb-a8ad-9c5a00a94ec6,6,Contraoferta,WORD,MEDIUM,
 b64a79e4-f66c-4167-8c81-b9917a251d9a,6,Abróchate,WORD,MEDIUM,
 63077c84-43b2-498e-bede-c27d33d2924b,6,Irregularidades del pavimento,PHRASE,EASY,حمل و نقل
 463c6dc6-7c0b-4553-b2c7-6308d389a52c,6,Ángulo de iluminación,PHRASE,EASY,حمل و نقل
+a13e2054-a665-50db-8ec9-2439502e9f0b,6,dejado,PHRASE,MEDIUM,
 a87fe190-66bb-522f-8d41-ca29457fd831,7,El/La orden,WORD,MEDIUM,کار و شغل
 1983391c-a607-5dc2-8230-0941d9bf1e18,7,el / la modelo,WORD,MEDIUM,کار و شغل
 d1deb250-d5e5-5f01-92a0-990a5a549351,7,el / la sargento,WORD,MEDIUM,کار و شغل
@@ -4043,7 +4033,7 @@ ef4a9e2a-3696-497b-b1ba-5a0dcb905da0,7,la empresa,WORD,HARD,کار و شغل
 9bdd531b-ec7c-47e8-a4f1-05638cdd541d,7,la industria,WORD,MEDIUM,کار و شغل
 842a3f4d-d752-48c1-b560-2f02b03e886f,7,el empleo,WORD,MEDIUM,کار و شغل
 701cc749-5f60-4826-9c53-b3430b4c5119,7,el puesto,WORD,MEDIUM,کار و شغل
-02d152f0-8105-44b4-aa79-1d3fdb3a9545,7,el sueldo / el salario,WORD,MEDIUM,کار و شغل
+02d152f0-8105-44b4-aa79-1d3fdb3a9545,7,el sueldo,WORD,MEDIUM,کار و شغل
 4599e0f6-b184-420b-8b57-001c15e4dc8f,7,El horario,WORD,MEDIUM,کار و شغل
 5ae04652-860e-4415-a0c9-4b63a3289c8e,7,¿Cuál es el horario de oficina?,SENTENCE,HARD,کار و شغل
 170af381-2c92-40af-b1cb-6d5106f7087f,7,el turno,WORD,HARD,کار و شغل
@@ -4344,22 +4334,25 @@ d297e1b9-6c29-4aac-94c0-637e35d82f41,7,Número de plazas,PHRASE,MEDIUM,
 876e4855-62a5-4566-b3ba-6a1458f6b81a,7,Zona de servicio,PHRASE,MEDIUM,
 04792ad3-977d-4282-84dd-31db477e1d23,7,Transporte de viajeros,PHRASE,MEDIUM,
 49966d59-c820-4395-bfdc-6af4b937fda0,7,Estar de turista,PHRASE,MEDIUM,
-978c32c8-bbf8-4725-a2a6-9bc919595cc3,7,Sanidad pública / privada,PHRASE,MEDIUM,
+978c32c8-bbf8-4725-a2a6-9bc919595cc3,7,la sanidad pública,PHRASE,MEDIUM,
 0a9324d5-161b-4fa9-b5ba-751ae62dc4b3,7,Listas de espera,PHRASE,MEDIUM,
 6f2b4a6a-a76a-4555-85f0-809e8e2faa20,7,Médico de cabecera,PHRASE,MEDIUM,
 f97e4ac1-58fe-43cf-b66a-59827519cae8,7,Facturar la maleta,PHRASE,MEDIUM,
 a847eab2-47e2-4fce-a505-23c9db5c0995,7,Puerta de embarque,PHRASE,MEDIUM,
 3eb31a32-e30c-4f9f-a3f8-e4785dc280d7,7,Servicio de socorrista,PHRASE,MEDIUM,
 ac7d3bbc-cd88-4c83-ad06-bb31e44e5aa0,7,Ducha de la piscina,PHRASE,MEDIUM,
-74e633c6-c60f-4254-86ce-b71bdb8b0e25,7,Hervidor / Tetera eléctrica,PHRASE,MEDIUM,
+74e633c6-c60f-4254-86ce-b71bdb8b0e25,7,el hervidor,PHRASE,MEDIUM,
 6df077d3-8c24-423d-ad12-b5b11f04e4a2,7,Espejo de aumento,PHRASE,MEDIUM,
 3e0ebc0d-5bbf-4511-9591-5cab3b5f0c59,7,Fregar el suelo,PHRASE,MEDIUM,
-c36d51ee-5821-425e-b6ab-78db730714e7,7,Mal mantenido / Dejado,PHRASE,MEDIUM,
+c36d51ee-5821-425e-b6ab-78db730714e7,7,mal mantenido,PHRASE,MEDIUM,
 b286a8c1-3859-475a-8aa1-f5f81c302e2a,7,Rebajar el precio,PHRASE,MEDIUM,
 435aa81e-fe0d-4bf1-9a6b-c7dadc093126,7,Mayoría de edad,PHRASE,MEDIUM,
 42c7c75b-0913-40cd-9de8-ca41de72b6aa,7,coloco la carga,PHRASE,MEDIUM,
 40fe55d8-89f5-455f-a507-d65da3156af3,7,Edificios de inmediato acceso,PHRASE,MEDIUM,حمل و نقل
 4f5bda44-0cf1-4a87-b158-33fd262ad19e,7,Profundidad del dibujo,PHRASE,EASY,حمل و نقل
+7f468d39-4ada-5d19-a000-1bc78d1f8bae,7,la tetera eléctrica,PHRASE,MEDIUM,
+992bc4f4-4035-5456-a10b-e4f86faa52ea,7,la sanidad privada,PHRASE,MEDIUM,
+c3c7558a-0e84-5b64-98e9-baba9e9138ea,7,el salario,WORD,MEDIUM,کار و شغل
 bc3e788a-156e-450d-95ad-c6a7d0c98f7b,8,Cómodo / cómoda,WORD,HARD,وسایل خانه
 16018fa4-5e2d-466b-88ff-04455473e503,8,mi familia es muy religiosa,SENTENCE,MEDIUM,خانواده
 84955cf4-867c-48ad-98ab-f898d73e9f3f,8,Quiero avisar a mi familia.,SENTENCE,HARD,خانواده
@@ -4692,7 +4685,6 @@ bd248af5-76c4-47d9-94eb-fb35829af895,8,Hoy es un día curioso,SENTENCE,HARD,
 e955b587-b916-48fa-a90f-698b34f916c8,8,salir corriendo,PHRASE,HARD,
 67f3e553-af30-4dff-b937-3a4aa65d8b5b,8,"Tío, lo estás haciendo mal",SENTENCE,HARD,سفر و ورزش
 9cdef734-8a10-4c8e-866d-2cffdaf8e6b6,8,me estoy siguiendo,PHRASE,HARD,
-44ff3c5e-4b60-453d-98ff-cccef0c22367,8,Tutor / tutora,WORD,MEDIUM,
 e246997b-a982-4b5b-95b2-6384ff6bf215,8,Estética,WORD,MEDIUM,
 c36be5ee-9e00-4eb8-83c7-24ca83b5d89e,8,Funcionamiento,WORD,MEDIUM,
 cf3f33c5-43fd-4d0a-a192-180d3a92925f,8,Insuficiente,WORD,MEDIUM,
@@ -5422,7 +5414,6 @@ c8b73ed6-6dbe-4959-b994-f07afd75e7b9,10,El siglo,WORD,HARD,مکالمه روزم
 9e91a1bc-fd5a-4528-a6cd-717f0e2ed37a,10,perder peso,PHRASE,HARD,مکالمه روزمره
 d6326e1e-bf8e-4027-ad7a-5c581c62b3ed,10,Es desagradable.,SENTENCE,MEDIUM,مکالمه روزمره
 6fe4692a-1b5c-451f-9d06-b813d8727df8,10,Es un desastre de persona.,SENTENCE,MEDIUM,مکالمه روزمره
-950176db-a162-40c2-94f6-8dcd4913ace6,10,veterano / veterana,WORD,HARD,مکالمه روزمره
 22699fef-d13d-4d43-93ce-91e1aa3d7ed6,10,La molestia,WORD,HARD,مکالمه روزمره
 86359009-5465-43dd-848f-1dcb9e624df2,10,ponerse nervioso,PHRASE,HARD,مکالمه روزمره
 17630658-7cd8-412d-9333-06d0b8690e1f,10,ponen nervioso,PHRASE,HARD,مکالمه روزمره
@@ -5726,7 +5717,7 @@ bb03bc05-6cda-5395-971f-ae20d598bdb1,10,el adulto / la adulta,WORD,HARD,خانو
 29ddec51-e7d1-55e5-a04c-a9525a92bf05,10,la palmada,WORD,HARD,مکالمه روزمره
 3f9f4f11-4f13-5c5a-b457-180a737518b6,10,la vara,WORD,HARD,وسایل خانه
 cd0537a9-8adf-5268-b94d-27c8583a09b5,10,el velo,WORD,HARD,وسایل خانه
-d34e8e32-3541-5856-a29d-5af1f3b36173,10,Alerta amarilla / naranja,WORD,HARD,غذا
+d34e8e32-3541-5856-a29d-5af1f3b36173,10,la alerta amarilla,WORD,HARD,غذا
 a3245f4c-4b6d-56dd-b1b8-2bca82ad7e62,10,sabroso/a,WORD,HARD,غذا
 df42b073-3a95-5919-9171-6331eee14c13,10,la porción,WORD,HARD,غذا
 e8de3eb0-246f-5b27-bab0-a3ef26668f56,10,picante,WORD,HARD,غذا
@@ -5985,6 +5976,7 @@ dc3ea15b-db0c-4614-a17b-1493a64ce1bc,10,Cambio de domicilio,PHRASE,MEDIUM,
 46174d0c-9f5a-4d5c-a9ed-3286ab167f59,10,Gorro de ducha,PHRASE,EASY,
 14813dc6-eb95-45e7-b73f-e1c6fbe8525d,10,Demanda de pisos,PHRASE,MEDIUM,
 fc9a61a8-5a8e-46aa-8da1-6f11b9691e3e,10,En mal estado,PHRASE,EASY,
+57dd5ede-43b9-5bee-ae22-29bac1ff730a,10,la alerta naranja,WORD,HARD,غذا
 eeeb2b14-43dd-51ed-8bd1-43453287060b,11,el / la culpable,WORD,HARD,عمومی
 60d402bb-37ef-572c-bcb4-6206aba6edf1,11,el/la cómplice,WORD,HARD,عمومی
 87f4322c-dc00-573c-8593-bbd0ea9d6e26,11,el/la hipócrita,WORD,HARD,عمومی
@@ -7342,7 +7334,7 @@ acf3a47d-cfb5-5bd3-ba44-cdc3f6d299f2,11,ligeramente,WORD,HARD,عمومی
 93dbab8c-7fb0-5e2f-96f2-3b566936fecf,11,Nelson,WORD,HARD,عمومی
 a882b063-617c-5608-b7a7-59309d39b638,11,el rebaño,WORD,HARD,عمومی
 f9ae2199-1f4e-54da-a276-d1e43420c9f8,11,el matón / la matona,WORD,HARD,عمومی
-da27e4d1-3a15-5dad-ae8d-176fe0a17751,11,Caducar / Renovar,WORD,HARD,افعال پایه
+da27e4d1-3a15-5dad-ae8d-176fe0a17751,11,caducar,WORD,HARD,افعال پایه
 0f6f1586-33a7-50f2-9011-9726c47edd75,11,expulsado/a,WORD,HARD,عمومی
 17823e81-f78b-569f-888d-ff16618ccad4,11,el monasterio,WORD,HARD,عمومی
 afd51500-883b-5e93-a71b-ad51a82bf532,11,el rasgo,WORD,HARD,عمومی
@@ -8065,7 +8057,6 @@ c82f5212-0e0a-4cdc-ab3c-e4e3943d4d68,11,Productos perecederos,PHRASE,HARD,
 3cc8cb5c-0510-4940-b08f-bb1f839228aa,11,Descendente,WORD,HARD,
 6b9c7c4b-c82c-4584-915b-27ca85346bfa,11,Ascendente,WORD,HARD,
 49ac06aa-a0ad-4189-93a3-8ebc1991bf08,11,Arcen intransitable,PHRASE,HARD,
-4afc1033-4cac-4e5b-95a8-c7cc45f7c40e,11,Ojo oja,PHRASE,HARD,
 7326f748-99b2-4614-abe6-e2f8ff3e22cf,11,Inyectores,WORD,HARD,
 8b052f12-58a3-423d-95c1-a228c094dc22,11,Bornes (positivo y negativo),WORD,HARD,
 8ad1df2a-64f1-40d6-98cf-7121c52d68a0,11,Agua destilada,PHRASE,HARD,
@@ -8198,10 +8189,10 @@ b7a259b8-4890-4e0b-81d1-c428b112a34f,11,Marcas longitudinales,PHRASE,HARD,
 b5a5d4aa-e436-48b3-ac52-7703b903ffbc,11,Distancia prudencial,PHRASE,HARD,
 673318ff-b66f-4b5e-8501-88af07bb4423,11,Sin titubear,PHRASE,HARD,
 8fe1560b-e37f-447c-b750-e4c078e37aa5,11,Sentirse aislado,PHRASE,HARD,
-d9615f75-4d35-4416-92de-bfd9dad6ca4f,11,Resignarse / Conformarse,WORD,HARD,
+d9615f75-4d35-4416-92de-bfd9dad6ca4f,11,resignarse,WORD,HARD,
 cf54504f-3fb4-465c-b7a2-d0462f032c8e,11,Estar ingresado,PHRASE,HARD,
 7d1e28a9-3e32-4a7a-8628-a65e0b4e06f1,11,Tocar madera,PHRASE,HARD,
-633f9a2f-1599-434c-959d-d9a7b6bbf00e,11,Pedir cita (online / presencial),PHRASE,MEDIUM,
+633f9a2f-1599-434c-959d-d9a7b6bbf00e,11,pedir cita online,PHRASE,MEDIUM,
 08c98a33-3e22-4094-883f-78bb06779061,11,Atender de inmediato,PHRASE,MEDIUM,
 aa7a313b-40dd-46e1-9c41-1484a35399ab,11,Traspapelarse,WORD,HARD,
 547a6e18-1043-479a-b855-b1fbeb169ded,11,Ser asequible,PHRASE,HARD,
@@ -8212,7 +8203,7 @@ a0b10a07-eacd-434f-9cff-8fa06af4bfc8,11,Para reventar,PHRASE,HARD,
 7c7cbc04-cb8b-4043-a396-18e1b342efeb,11,Asentamientos,WORD,HARD,
 d867757e-3223-47e2-aad9-35f0b23b3d80,11,Gentilicio,WORD,HARD,
 bf0d9fff-8257-4149-aea4-eb76dac8eb78,11,Burofax,WORD,HARD,
-06fb0d70-045b-4566-8e13-3dfaf8ba39fb,11,Estafador / Especulador,WORD,HARD,
+06fb0d70-045b-4566-8e13-3dfaf8ba39fb,11,el estafador,WORD,HARD,
 20b40bcc-49e4-4c93-8a7c-a2c067eaaf5e,11,Meter miedo,PHRASE,HARD,
 02b2944c-a8a1-443c-b518-77cd05301765,11,Plantar cara,PHRASE,HARD,
 1b53719d-ae9d-4052-9cdf-3cb762bc9b00,11,Pleno derecho,PHRASE,HARD,
@@ -8232,6 +8223,13 @@ f4f15639-619a-4357-b1aa-887a8c002fa4,11,centrífuga,WORD,HARD,
 4d4d30bf-539b-4aa6-81be-c1445a06b9fe,11,Plomos de equilibrado,PHRASE,EASY,حمل و نقل
 43f477ed-60fe-4e86-a53e-8ca792216a78,11,asistir,WORD,HARD,افعال پایه
 88097426-a9ed-4fb4-89b2-e00109a63efe,11,el nudo de la previa,PHRASE,MEDIUM,
+1a2aad75-2e76-5957-a76c-635353b0369a,11,renovar,WORD,HARD,افعال پایه
+9adc720f-08c4-508a-98f8-9a6cfdfc972d,11,cargarse algo,PHRASE,HARD,
+4d3201d6-832a-5a26-ba67-f76775276e3b,11,el especulador,WORD,HARD,
+68f8b5ab-316f-5628-9854-d9fbd5e1fdf8,11,estar forrado,SENTENCE,HARD,
+d5c7543b-5438-59b0-86bd-43de38253152,11,estar colegiado,SENTENCE,HARD,
+7cd11588-80c8-53c1-8a8a-80a9316bec0a,11,pedir cita presencial,PHRASE,MEDIUM,
+523b0b76-7632-5b16-8670-1a0e7921643b,11,conformarse,WORD,HARD,
 923ef6a8-9a13-4e14-bc78-73f23741740a,12,El/La psiquiatra,WORD,HARD,بدن و پزشکی
 18007dab-b851-4bfe-b6bd-495b51f24df0,12,El/La terapeuta,WORD,HARD,بدن و پزشکی
 7687de89-9f92-46d5-ae0a-916c467e1f5a,12,El/La surfista,WORD,HARD,سفر و ورزش
@@ -8806,7 +8804,7 @@ d2aa13b4-521b-5420-88d7-cb8994d26038,12,La cumbre,WORD,HARD,سفر و ورزش
 3480c46d-43c0-5f47-b8fc-031a78106d62,12,el ejemplar,WORD,HARD,کار و شغل
 7538c568-ce3f-57cb-a2a3-990adf92c0c0,12,el indicio,WORD,HARD,کار و شغل
 81300a17-4219-5283-b5ea-694dc626f734,12,el ahorro,WORD,HARD,کار و شغل
-75231b52-ff47-5142-be75-a00b24f1859f,12,el complejo / complejo/a,WORD,HARD,کار و شغل
+75231b52-ff47-5142-be75-a00b24f1859f,12,el complejo,WORD,HARD,کار و شغل
 e1ce16ce-5ca3-5c79-992e-931f2893750b,12,la píldora,WORD,HARD,بدن و پزشکی
 0f0d534c-c2a2-5ae5-b467-d73efea72a9f,12,el senador / la senadora,WORD,HARD,کار و شغل
 93a60ce9-9c64-574b-83fc-9a08474b1f02,12,organizado/a,WORD,HARD,کار و شغل
@@ -9110,7 +9108,7 @@ d8b27af7-410d-5fc4-963a-2fb3debd0a74,12,el labrador / la labradora,WORD,HARD,ک�
 175f143c-c920-4a12-881d-a4cf91f815e3,12,Número asociado a la aplicación,SENTENCE,MEDIUM,
 b1ead597-a50f-4414-9227-5e9cd2a92a1c,12,"Lily está en el apartamento de Lucy, sentada frente a la computadora. Lucy le ha pedido ayuda con una aplicación de citas.",SENTENCE,VERY_HARD,
 d52d8120-f43f-45cd-9960-ce752de28b23,12,vale la pena,PHRASE,MEDIUM,
-d1005d25-8f1b-4b18-ab43-3c23b7a80ab2,12,Estoy petado / reventado,PHRASE,HARD,سفر و ورزش
+d1005d25-8f1b-4b18-ab43-3c23b7a80ab2,12,estoy petado,PHRASE,HARD,سفر و ورزش
 5d0313a2-18ca-47c3-8304-1901dc7362fc,12,Congestión brutal,PHRASE,HARD,سفر و ورزش
 5a54745f-2b2f-44b4-a103-0487b27ddcea,12,Hasta el fallo,PHRASE,HARD,سفر و ورزش
 2eb5a98e-4e2f-4b42-b4fa-1f501bcc9eb8,12,Drop set,PHRASE,HARD,سفر و ورزش
@@ -9125,6 +9123,9 @@ f7854250-632d-4c0b-a004-c2efc4dbb754,12,1RM (Una repetición máxima),WORD,HARD,
 906c69c7-a562-449a-87bf-46a415703180,12,Revisar los lunares,PHRASE,MEDIUM,
 a89845a9-6c79-4591-8f66-0f9b0b4c5515,12,Análisis de sangre,PHRASE,MEDIUM,
 ed3edb40-21fe-44e2-8442-52ac24216f47,12,Índice de carga,PHRASE,EASY,حمل و نقل
+0e6cb12a-c7cc-51eb-8ef7-57a01b019120,12,estoy reventado,PHRASE,HARD,سفر و ورزش
+77570b1a-5d6c-511a-bfd7-a235138c2483,12,estoy fibrado,PHRASE,HARD,سفر و ورزش
+b3a6d39c-b733-52ae-834d-04f99547342d,12,complejo / compleja,WORD,HARD,کار و شغل
 c79d053d-40fb-4493-93c4-ca43e04b73b5,13,mi hija quiere ser una estrella del pop,SENTENCE,HARD,خانواده
 57ffd005-a603-489f-9b32-6978ad06c7b5,13,mi hija va a la guardería,SENTENCE,HARD,خانواده
 2ae842a2-b034-44de-98ae-51de8cd3474b,13,mis hijos no necesitan otro videojuego,SENTENCE,HARD,خانواده
@@ -9994,7 +9995,7 @@ dd982451-5980-40ff-8d0a-8cfd35b899f4,13,Lucy. Tienes doscientos cuarenta y tres 
 4c4ec66d-afe3-4352-81cb-cd26a667fde9,13,Lily mira los doscientos cuarenta y tres mensajes. Suspira.,SENTENCE,HARD,
 609f8d1b-3738-49b1-aa86-0e00fe298328,13,echar el último tiro,PHRASE,HARD,
 a2e2054c-e139-4779-b931-bb8cdb68cb2a,13,en lo alto de una colina,SENTENCE,HARD,
-be382848-b11a-4493-967a-1513614762a4,13,"para vuestros gustos / para gustos, los colores",SENTENCE,HARD,
+be382848-b11a-4493-967a-1513614762a4,13,"para gustos, los colores",SENTENCE,HARD,
 0ae79983-ca04-4c81-b6bc-61cb7c8a20f4,13,entrar por el ojo,PHRASE,HARD,
 d8e50015-831f-405a-855f-64a78952b956,13,amor a primera vista,PHRASE,HARD,
 07ff67e8-8623-4e97-9097-345bc1c264c6,13,dejar plantado / dejar plantada,SENTENCE,HARD,
@@ -10031,7 +10032,7 @@ d7b30b67-6185-4122-9024-d048a70d1e64,13,Balanceo de luz roja,PHRASE,HARD,
 a7421f79-b31c-401a-8dd8-1336c19fb846,13,Semáforo amarillo fijo,PHRASE,HARD,
 b1f2d590-ed6d-458b-a20a-1928835d2e99,13,Semáforo con flecha negra sobre fondo amarillo,SENTENCE,HARD,
 982fedc5-8201-4be9-8501-ce3ac9071bbd,13,Semáforo con flecha verde sobre fondo negro,SENTENCE,HARD,
-e8562486-906c-4a31-b4d7-e68fd84bc50c,13,Desmontar / Cargarse algo,PHRASE,HARD,
+e8562486-906c-4a31-b4d7-e68fd84bc50c,13,desmontar,PHRASE,HARD,
 b61c94a8-238a-4b98-b279-cfd86b7e00d1,13,Columna de dos,PHRASE,HARD,
 9cbdc1fa-e392-4992-8805-6d0d340f34c8,13,Teléfono de emergencia,PHRASE,HARD,
 248e5432-2703-4d90-96db-b97e50b73508,13,Cumplir la norma,PHRASE,HARD,
@@ -10059,7 +10060,7 @@ b01a134c-bcf6-48dc-99ab-b2bb8c2c8da3,13,Permisos de conducción,PHRASE,HARD,
 221444b2-ac26-4d98-8bf8-e8e180eb38eb,13,Echar un vistazo,PHRASE,HARD,
 d8d79813-0a9c-40c0-b83e-8728f2821133,13,Tener un dilema gordo,PHRASE,HARD,
 b20da1c4-4611-45e2-a5ec-aa192d058406,13,Pasar la novedad,PHRASE,HARD,
-88672e7d-cd79-452a-a3c8-7fc2032cd649,13,Nadar en billetes / Estar forrado de dinero,SENTENCE,HARD,
+88672e7d-cd79-452a-a3c8-7fc2032cd649,13,nadar en billetes,SENTENCE,HARD,
 da07ab17-6a1c-45c3-811d-daa40cad0078,13,De aquí a cien años todos calvos,SENTENCE,HARD,
 3eb77cc7-b150-4ba1-8a8a-32b7acde5411,13,No comerse la cabeza,PHRASE,HARD,
 3d337c34-7f20-484a-b670-e5acadea8dca,13,Bien de Interés Cultural,PHRASE,HARD,
@@ -10080,7 +10081,7 @@ b9f29aec-e69e-4f3c-99b2-d67b2bb1c048,13,De por sí,PHRASE,HARD,
 3a2f3277-79ca-49fc-b337-e3279d1fffcd,13,No ser moco de pago,SENTENCE,HARD,
 d14dc549-e0f3-4451-ac19-34594ff8dd35,13,Pasar por alto,PHRASE,HARD,
 0809b8a7-7e81-4a80-a876-b12ce74c2dbe,13,Tomar medidas legales,PHRASE,HARD,
-33868b29-bc29-46d4-aeb5-6292e7f75f1f,13,Número de colegiado / Estar colegiado,SENTENCE,HARD,
+33868b29-bc29-46d4-aeb5-6292e7f75f1f,13,el número de colegiado,SENTENCE,HARD,
 6bd37ff9-638d-4eb4-8aea-a3089b439b07,13,Hacerse pasar por,PHRASE,HARD,
 7211964b-eb86-4e53-84a5-4b796ae153cd,13,Atenerse a las consecuencias,PHRASE,HARD,
 82ae1e13-2ac9-4765-a897-fe592cd789f4,13,Tener validez legal,PHRASE,HARD,
@@ -10090,7 +10091,7 @@ ffa1ede8-c19f-4f79-b54b-bce6ad5a47d9,13,No tener recorrido,PHRASE,HARD,
 bf8fa2b8-96f7-4a8f-8f8a-868cdbfd3d94,13,Pasar por encima de los demás,SENTENCE,HARD,
 1e4fd21b-7316-4fb5-86f1-26929b44731b,13,Dar con la horma de su zapato,SENTENCE,HARD,
 ee0e4358-f272-4577-bbd6-6ac5414e617f,13,Al fin y al cabo,SENTENCE,HARD,
-6becd011-5e27-44c2-acc3-f25a7aec3ce3,13,Dar buena / mala impresión,SENTENCE,HARD,
+6becd011-5e27-44c2-acc3-f25a7aec3ce3,13,dar buena impresión,SENTENCE,HARD,
 af4d238c-7930-4a11-bda4-269fff2beb64,13,Hacer buenas migas,PHRASE,HARD,
 aa3d0673-df27-4093-a5df-131ad1ac25a2,13,Aprovecharse al máximo,PHRASE,HARD,
 2a661e12-488c-4e0a-8ffc-e668aa2c6d49,13,De todo hay en la viña del Señor,SENTENCE,HARD,
@@ -10128,6 +10129,8 @@ dd256324-2722-48b9-8c26-9a240f382b07,13,Dar su brazo a torcer,SENTENCE,HARD,
 85b945a2-f8d2-4f65-865f-acbde94e47df,13,Aunque la mona se vista de seda,SENTENCE,HARD,
 c8e52b98-3b20-4a86-9a61-835294d5d7a1,13,Remanso de paz,PHRASE,HARD,
 bcf53bd7-9628-4283-a3c4-52ce47ea5cec,13,Vete a saber,PHRASE,HARD,
+a90c5eb5-68ff-5fb9-9b6f-cf50ccfcbf63,13,dar mala impresión,SENTENCE,HARD,
+1e594b62-8494-5d16-99ba-bf957ab7dfbb,13,para vuestros gustos,SENTENCE,HARD,
 6fa61de3-e05d-4e85-93c4-836e2cea8315,14,El/La ciclista,WORD,HARD,حمل و نقل
 dfc1ea27-8b08-43d8-a886-e23da61b2832,14,El/La motorista,WORD,HARD,حمل و نقل
 73e00ac1-3ee4-432b-9fc1-3c9c350203b5,14,túmbese en la camilla,PHRASE,VERY_HARD,بدن و پزشکی
@@ -10861,7 +10864,7 @@ dcc7d545-7549-479f-bae9-f71f476ba07f,14,controlador,WORD,HARD,حمل و نقل
 8a422eed-7037-4b72-80d7-99602297cc0f,14,instructor,WORD,HARD,حمل و نقل
 350c4684-03bd-4238-80f9-fb9ba569bf08,14,Autoescuela,WORD,HARD,حمل و نقل
 2159d162-965c-4f29-a694-d9481a297715,14,Examen teórico,PHRASE,HARD,حمل و نقل
-68aec384-8a03-4508-a4c2-8b0d65d41ed4,14,Práctico / Examen práctico,PHRASE,HARD,حمل و نقل
+68aec384-8a03-4508-a4c2-8b0d65d41ed4,14,práctico / práctica,PHRASE,HARD,حمل و نقل
 e4ac2946-2831-409e-8375-7f4b21f00cfd,14,aprobado,WORD,HARD,حمل و نقل
 7190ab34-fb3d-4b1e-af18-5a7353226d34,14,suspenso,WORD,HARD,حمل و نقل
 4ac4d331-098a-4df5-9ca7-0e3da3e1bee1,14,El punto,WORD,HARD,حمل و نقل
@@ -11507,7 +11510,7 @@ a3e0a292-0ef1-476b-a6c2-dbdb4c215bbd,14,Viento lateral,PHRASE,HARD,حمل و ن�
 045314bf-19dd-499c-b6ae-c9fc73aeb468,14,Animales en libertad,PHRASE,HARD,حمل و نقل
 2a502ef2-7453-4243-99bf-fe6d7c8c243a,14,Población,WORD,HARD,حمل و نقل
 f11b34b1-babe-4688-af8e-89a683aff6ec,14,Vehículo a motor,PHRASE,HARD,حمل و نقل
-5a5acf4f-f163-44e8-8a4d-d1344d6a9181,14,Cilindrada / Centímetros cúbicos,PHRASE,HARD,حمل و نقل
+5a5acf4f-f163-44e8-8a4d-d1344d6a9181,14,la cilindrada,PHRASE,HARD,حمل و نقل
 593644c7-7707-44f7-960c-be31dfe69072,14,Mercancía peligrosa,PHRASE,HARD,حمل و نقل
 85268936-f55f-4ccd-b0f1-c3f31fcdfb2f,14,Materia inflamable,PHRASE,HARD,حمل و نقل
 e1763d09-2c37-4abd-b1f2-b0e67e2c065c,14,Materia explosiva,PHRASE,HARD,حمل و نقل
@@ -11811,7 +11814,6 @@ efde74fd-7af6-5537-8f17-6e63ed251b3d,14,el timón,WORD,HARD,حمل و نقل
 411da918-750b-4cc9-9b2d-e0d2a3a1526c,14,Inmovilizar el vehículo,PHRASE,HARD,حمل و نقل
 fe4affe3-eac2-4a57-bf1c-7b27108a7df1,14,Carril continuo,PHRASE,HARD,حمل و نقل
 ae66ea4d-cf88-4603-adcc-88a026a21246,14,Reducir velocidad,PHRASE,HARD,حمل و نقل
-00d283de-5b0a-404b-aef4-a6addad3e75c,14,Minero / Minería,WORD,MEDIUM,
 496f12c2-170a-431d-b591-dd5766b14232,14,cuerda,WORD,HARD,حمل و نقل
 5791d53a-6bf8-53c2-91dc-4633d6bddafe,14,Subterráneo/a,WORD,HARD,حمل و نقل
 a8314276-1a1b-5f20-b38c-9fde1948879c,14,las afueras,WORD,HARD,حمل و نقل
@@ -11852,7 +11854,7 @@ c1d70fcb-0a9a-433e-954f-df14a3234bb1,14,Línea de ferrocarril,PHRASE,HARD,
 3c295777-83c6-41e3-9191-356eb4a1b120,14,Artefacto con ruedas,PHRASE,HARD,
 3bce40c2-6543-4a16-a3af-6a9674fae4ef,14,Maquinaria para obras y servicios,SENTENCE,HARD,
 e2160f79-e386-476c-8666-d62f1d85d7b4,14,Reserva de combustible,PHRASE,HARD,
-46e07ed9-7b87-4d6a-bbda-59f921f28573,14,Arrancador / Pinzas de arranque,SENTENCE,HARD,
+46e07ed9-7b87-4d6a-bbda-59f921f28573,14,el arrancador,SENTENCE,HARD,
 7c17a5b3-cd82-4116-9c85-665c2035e00d,14,Sistema de lubricación,PHRASE,HARD,
 90692bce-213c-4720-bd73-0d25385419af,14,Presión de aceite,PHRASE,HARD,
 e415ef03-fec7-47de-9c30-7d041895bace,14,Testigo de presión de aceite,SENTENCE,HARD,
@@ -11861,7 +11863,7 @@ fa136894-04b5-401e-8c84-601797a98240,14,Vehículo de tracción,PHRASE,HARD,
 47cd4ca8-05b8-4ade-b5e2-33da22cf76f7,14,Vehículo de tres ruedas asimilado a motocicleta,SENTENCE,HARD,
 075ba367-f2f8-4617-9889-9f68b8c60976,14,Vehículos de ensayo,PHRASE,HARD,
 aff02c5b-c0f9-48d9-9e75-f4435ac55f97,14,Velocidad de diseño,PHRASE,HARD,
-e7688601-040a-4e6f-8037-ebb63aa09cf5,14,Condiciones favorables / desfavorables,PHRASE,MEDIUM,
+e7688601-040a-4e6f-8037-ebb63aa09cf5,14,condiciones favorables,PHRASE,MEDIUM,
 6b189183-2716-4474-94f1-3619bbad7c06,14,Vehículos para personas de movilidad reducida,SENTENCE,HARD,
 1f607502-7588-450a-8027-246766115839,14,Antigüedad del permiso,PHRASE,HARD,
 79e93286-f219-4ae7-87e4-8d5f7f8d3128,14,Detector de radares,PHRASE,HARD,
@@ -11905,7 +11907,7 @@ ba896488-9dd8-4c74-a2d5-33ae81688fa8,14,Vía de acceso,PHRASE,MEDIUM,
 a8e284a5-75fb-4b96-a0f4-b65fbb69ab54,14,Poner una denuncia,PHRASE,HARD,
 a4977489-cf0d-4488-9256-023a8b0a511a,14,Arco de seguridad,PHRASE,MEDIUM,
 825b1e6d-3e90-4865-9e12-af0f44c2a3f4,14,Mando del climatizador,PHRASE,MEDIUM,
-84e5784d-3418-4b86-9acc-9bbdb1a9f99d,14,Caja fuerte / Caja de seguridad,SENTENCE,MEDIUM,
+84e5784d-3418-4b86-9acc-9bbdb1a9f99d,14,la caja fuerte,SENTENCE,MEDIUM,
 935ecd97-9f5d-4ed0-a0ca-cefd46d29c05,14,Mando a distancia,PHRASE,EASY,
 caa955f3-bfb3-4c96-b223-dfa2e961dc55,14,Haber gato encerrado,PHRASE,HARD,
 1c7086ac-023a-4a3c-a068-5ab5a99a975d,14,Tuberías,WORD,MEDIUM,
@@ -11920,6 +11922,12 @@ caa955f3-bfb3-4c96-b223-dfa2e961dc55,14,Haber gato encerrado,PHRASE,HARD,
 e1113dfc-d394-44f4-9045-8d37dbd3e49c,14,Testigos de desgaste,PHRASE,EASY,حمل و نقل
 cd6646b4-ace1-4f32-852e-4a1208555894,14,Presión de inflado,PHRASE,EASY,حمل و نقل
 abc18d53-43f2-48a3-a86d-8dbcaada0331,14,Zapatas de freno,PHRASE,EASY,حمل و نقل
+3b28ab5a-b43c-52a3-942e-f495ced86a20,14,las pinzas de arranque,SENTENCE,HARD,
+a860cf63-9f74-5836-8002-0513d7d87bf2,14,la caja de seguridad,SENTENCE,MEDIUM,
+96f5f448-558b-541d-84b7-dc6d00fb2375,14,los centímetros cúbicos,PHRASE,HARD,حمل و نقل
+5c67ca75-7cfc-5335-ab2a-35460ba29af1,14,condiciones desfavorables,PHRASE,MEDIUM,
+0110d247-da67-531a-94c3-ba7542c2ae75,14,el examen práctico,PHRASE,HARD,حمل و نقل
+2fc1f16e-42a1-5b26-8528-7124a7072fbd,14,el práctico,PHRASE,HARD,حمل و نقل
 7545853d-d5d2-4181-b573-c7650c20ed6b,15,Debe guardar reposo,PHRASE,HARD,بدن و پزشکی
 7786c1e9-72d4-4416-86ee-9a0bb23cba5d,15,Tengo congestión nasal,PHRASE,HARD,بدن و پزشکی
 3b7e4b48-9822-4fc0-9501-5d5bf3d0ec68,15,Me pica la piel.,SENTENCE,HARD,بدن و پزشکی
@@ -12010,7 +12018,7 @@ bc889535-93dc-420f-8930-d880b9d38e93,15,¿eres de perros o de gatos?,SENTENCE,HA
 cae67db6-cc98-4e96-a218-1177495dbbaa,15,Abróchate el cinturón de seguridad,SENTENCE,HARD,حمل و نقل
 590c3c6d-a0fa-4e60-9c43-4923ce2eaf21,15,"Llena el depósito, por favor.",SENTENCE,HARD,حمل و نقل
 625d1720-eeb8-42ae-b30f-aec35410f95d,15,el coche contamina mucho,PHRASE,VERY_HARD,حمل و نقل
-ea4e441a-11e6-474b-9d89-2bc5bbbfb847,15,Líquido refrigerante / Anticongelante,PHRASE,VERY_HARD,حمل و نقل
+ea4e441a-11e6-474b-9d89-2bc5bbbfb847,15,el líquido refrigerante,PHRASE,VERY_HARD,حمل و نقل
 3968f4ff-3d70-4404-9b0c-61bb898f174d,15,la última vez tomamos un taxi,SENTENCE,HARD,حمل و نقل
 83d67442-8cdf-46d2-8d94-b214c2711b15,15,¿Cuánto cuesta el taxi al centro?,SENTENCE,HARD,حمل و نقل
 0fa78aa9-0627-46e1-9135-b5a7e41fdb1b,15,Está a dos calles.,SENTENCE,VERY_HARD,حمل و نقل
@@ -12474,7 +12482,7 @@ d1abdcb8-b957-440c-8b0b-8647f86caf6f,17,Viudo / viuda,WORD,VERY_HARD,خانوا�
 359f0197-b697-46e9-8bb7-73e6621250e8,17,Abolengo,WORD,VERY_HARD,خانواده
 118fa993-4944-42de-8911-cb7a022e4739,17,Antepasado / antepasada,WORD,VERY_HARD,خانواده
 690a6898-d319-446a-8b4f-30e3a0be2565,17,Consuegro / consuegra,WORD,VERY_HARD,خانواده
-2629712c-391e-4911-802a-1ba930b77865,17,Padrino / madrina,WORD,VERY_HARD,خانواده
+2629712c-391e-4911-802a-1ba930b77865,17,el padrino / la madrina,WORD,VERY_HARD,خانواده
 89078586-42dd-4912-8cef-176883a7a442,17,Amorío,WORD,VERY_HARD,خانواده
 508cb0db-38b5-4086-9e36-97aadea4f918,17,Atento / atenta,WORD,VERY_HARD,خانواده
 6f8a4cad-be3e-4138-b2e2-917d16d24fa4,17,Compasivo / compasiva,WORD,VERY_HARD,خانواده
@@ -12720,9 +12728,10 @@ a6824941-8980-488c-acf5-ed412236d742,17,No tener ni idea de,SENTENCE,HARD,
 9b04f3ec-7c44-4e6b-b4ca-f2a069408e52,17,¡Increíble!,SENTENCE,MEDIUM,اصطلاح
 eeefcc3f-e5fd-411b-8b53-53b0e7e7504c,17,¡Ay!,SENTENCE,MEDIUM,اصطلاح
 6a8499ff-85cc-4a39-a568-2e067da4d16a,17,Ponerse las pilas,PHRASE,HARD,
-e11ef31c-a6d9-4527-b308-19ece082db39,17,"Tío bueno / Qué pasa, tío",SENTENCE,EASY,
+e11ef31c-a6d9-4527-b308-19ece082db39,17,tío bueno,SENTENCE,EASY,
 0b88397e-06eb-4305-8c34-e75780fba43f,17,Mola,WORD,EASY,
 649f43b5-4b5a-41bb-bcc5-2b76d41ec83d,17,Ni idea,PHRASE,EASY,
+fc5c7f3b-0586-5a3a-a934-e03fb9efdd94,17,"¿qué pasa, tío?",SENTENCE,EASY,
 3b534d52-df9d-5d54-8e65-e7b43b22d845,18,el / la fiscal,WORD,VERY_HARD,کار و شغل
 97584a76-8443-5ad6-8853-3ba87477e6c8,18,el / la alguacil,WORD,VERY_HARD,کار و شغل
 59239ddd-af6b-4bff-b7c0-3eda49c294a9,18,"Tener gemelos es una bendición, pero también el doble de trabajo y de pañales",SENTENCE,HARD,خانواده
@@ -12987,14 +12996,11 @@ c3ae71f1-8fc7-45a7-bf2f-20cc815eb3c5,18,ornamentales,WORD,VERY_HARD,
 235dd39f-068c-42f3-878f-9f858dd7f21e,18,Grial,WORD,VERY_HARD,
 ee5f1a69-097d-48c5-aa53-4513ceb1cb5c,18,campanario,WORD,VERY_HARD,
 41d155a3-2fb1-4bd7-bd42-1b8075fadbe1,18,niguete,WORD,VERY_HARD,
-877c362e-8982-4a17-89eb-6336cffcb68f,18,galer,WORD,VERY_HARD,
 4b3fc5bb-1aaf-44f1-90f4-3f03b9e6f09e,18,Manolo,WORD,VERY_HARD,
 d96c7d55-3cc0-4eb8-a0f7-93a0ab44adb4,18,Escobar,WORD,VERY_HARD,
 bec5216b-477c-4656-bfff-1aceda9fd2b1,18,hueva,WORD,VERY_HARD,
 564219ea-e86d-4a47-be19-c34e55c0970d,18,bilingüey,WORD,VERY_HARD,
 6fc33556-f1cd-4908-bd60-5e9ad347bc80,18,apoyáis,WORD,VERY_HARD,
-569327be-7849-47e1-abd4-dda2b6f22dde,18,listreo,WORD,VERY_HARD,
-bc7600d0-dcd1-48c7-9637-5609eee257fc,18,olice,WORD,VERY_HARD,
 b3e3f9bf-1f12-4319-b1b2-9b375d944324,18,sintonías,WORD,VERY_HARD,
 edf201d2-b90d-5d40-9496-bdf06fe6305d,18,penar,WORD,VERY_HARD,افعال پایه
 d92bbfaf-33f5-5ff8-bd32-f3687b006e1e,18,dolar / el dólar,WORD,VERY_HARD,افعال پایه
@@ -13429,7 +13435,6 @@ a0c02f3c-8bca-47b3-877b-c22e6485aff1,20,Aperos agrícolas,PHRASE,VERY_HARD,حم�
 f4d7872a-cae0-54e0-9f1a-c4d2b68352a2,20,el hígado,WORD,HARD,بدن و پزشکی
 24545a1b-1b69-4044-8256-b568ed81253f,20,Neumático liso,PHRASE,HARD,حمل و نقل
 20ee2a02-ac82-401b-8bd4-f92fd7fa3570,20,Neumático con surcos,PHRASE,HARD,حمل و نقل
-f13e2b3b-eb4e-40f6-8705-14d452de9875,20,Sistema de motorización de ángulos muertos,SENTENCE,VERY_HARD,
 c9b9271c-c48c-42b5-933a-a5b1c079e919,20,Inmovilización del vehículo,PHRASE,HARD,حمل و نقل
 f00c4255-7248-4f3b-a154-ef748339cf3a,20,Calzada estrecha,PHRASE,HARD,
 e79bf556-fae7-46cb-9776-4eb4976372f3,20,Curva de visibilidad reducida,PHRASE,HARD,حمل و نقل
@@ -13458,3 +13463,4 @@ beed0438-d5d1-4f58-ab7a-3d2169c8e767,20,Neumático diagonal cinturado,PHRASE,EAS
 5f6551f4-9040-48ac-b467-8c8ff553f474,20,Neumático sin cámara (Tubeless),PHRASE,MEDIUM,حمل و نقل
 090042cd-0f3a-4422-a3ce-89013981e666,20,Neumáticos con clavos,PHRASE,EASY,حمل و نقل
 c50ea46e-7540-49b6-9389-790197502da4,20,Neumáticos con tacos,PHRASE,EASY,حمل و نقل
+0e1653b2-a57a-5f05-90ee-eaa263fb7c34,20,el anticongelante,PHRASE,VERY_HARD,حمل و نقل

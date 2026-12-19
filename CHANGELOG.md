@@ -2,6 +2,22 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.3 and Web — 2026-12-19
+
+<!-- android:3.3:fa -->
+همگام‌سازی کامل جدول ۲۰ مرحله‌ای مسیر یادگیری با مهاجرت‌های ۰۱۷ و ۰۱۸ (۱۳٬۴۶۵ واژه فعال) و افزودن طبقه‌بندی خودکار پویا در لحظه اجرا برای جای‌گیری خودکار واژگان عمومی جدید در مراحل ۱ تا ۲۰.
+<!-- /android -->
+
+<!-- android:3.3:en -->
+Synced the 20-stage learning progression catalog with migrations 017 and 018 (13,465 active concepts) and added dynamic runtime stage classification so newly added global vocabulary automatically maps to Stages 1–20.
+<!-- /android -->
+
+- **همگام‌سازی جدول ۲۰ مرحله‌ای (`docs/learning-priority/priority-matches-20-stages.csv`، `scripts/rebuild_priority_snapshot.py`، `web/js/domain/priorityPilot.js`، `PriorityPilot.kt`):**
+  - حذف ۲۶ شناسهٔ بایگانی‌شده در مهاجرت‌های `017` و `018` از جدول مراحل فعال همراه با نگهداری آن‌ها در `PriorityPilot.historicalGlobalIds` (`YadinDatabase` و `BackupRepository` جهت حفظ اعتبار ردیابی تاریخچهٔ قبلی).
+  - به‌روزرسانی متن ۴۹ مدخل ویرایش‌شده و دسته‌بندی ۳۲ مدخل جدید ساخته‌شده در مهاجرت `018_vocabulary_split_and_cleanup.sql` و تثبیت جدول مرجع روی **۱۳٬۴۶۵** مفهوم فعال.
+- **موتور طبقه‌بندی پویا در وب و اندروید (`web/js/domain/stageClassifier.js`، `StageClassifierLexicons.kt`، `StageClassifier.kt`، `ConceptDao.kt`، `ReviewRepository.kt`، `subscriptionEntitlement.js`، `reviewEngine.js`):**
+  - پیاده‌سازی هم‌تراز قواعد اسپانیایی‌محور `scripts/classify_20_stages.py` در وب و اندروید تا هر مدخل عمومی جدیدِ اضافه‌شده به دیتابیس که هنوز در جدول ایستا ثبت نشده باشد، به‌صورت خودکار در یکی از مراحل ۱ تا ۲۰ برای اولویت آبشاری صف مرور، هم‌جواری `+2` مرحله‌ای مرور مرتبط و کنترل دسترسی نسخهٔ پایه قرار گیرد (با مستثنی‌کردن کامل واژگان شخصی `personal`).
+
 ## Android 3.2 and Web — 2026-12-18
 
 <!-- android:3.2:fa -->

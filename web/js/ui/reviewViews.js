@@ -4,6 +4,7 @@ import { studySections } from '../domain/relatedReview.js';
  */
 
 import { el, formatDaysFa, formatFaNumber, speakSpanish, svgIcon } from '../core/dom.js';
+import { pilotStage } from '../domain/priorityPilot.js';
 import { isDue, todayDayString } from '../domain/clock.js';
 import {
   buildPracticedConceptSet,
@@ -87,6 +88,11 @@ export function computeReviewSetupCounts(state, entitlement = null) {
 
   const quota = getRemainingDailyQuota(entitlement, state.historyRows);
   const practicedSet = buildPracticedConceptSet(state.learningMap, state.historyRows);
+  const categoryMap = new Map(
+    (Array.isArray(state.categories) ? state.categories : [])
+      .filter((c) => c && c.id && c.name)
+      .map((c) => [c.id, c.name])
+  );
 
   const byDiff = { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
   const practice = {
@@ -124,7 +130,7 @@ export function computeReviewSetupCounts(state, entitlement = null) {
     if (isFocused) focusedTotal++;
     if (setup.onlyFocused && !isFocused) continue;
 
-    const entitled = isConceptEntitled(c, entitlement, practicedSet);
+    const entitled = isConceptEntitled(c, entitlement, practicedSet, pilotStage, categoryMap);
 
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';

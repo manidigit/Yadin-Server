@@ -226,19 +226,69 @@ class ReviewQueueLogicTest {
     }
 
     @Test
-    fun `PriorityPilot covers all 20 stages and 13459 revision 135 concepts without duplicates`() {
+    fun `PriorityPilot covers all 20 stages and 13465 active concepts without duplicates`() {
         val stages = PriorityPilot.allStages
         assertEquals(20, stages.size)
         val flattened = stages.flatten()
-        assertEquals(13459, flattened.size)
-        assertEquals(13459, PriorityPilot.allConceptIds.size)
+        assertEquals(13465, flattened.size)
+        assertEquals(13465, PriorityPilot.allConceptIds.size)
         assertEquals(1, PriorityPilot.stageOf("411923f7-38a2-47ea-bbeb-aa101e76a086")) // hola
         assertEquals(2, PriorityPilot.stageOf("71fb6872-6795-493a-a396-a8e41578d2db")) // Pasar
         assertEquals(3, PriorityPilot.stageOf("ec18249c-01b0-4d6d-9909-b0430a28cdf8")) // Me duele la cabeza
         assertEquals(4, PriorityPilot.stageOf("ac7332ab-328c-4c6a-bb28-c52ad63c9719")) // España
         assertEquals(9, PriorityPilot.stageOf("eb2ecc8e-a905-4324-87e3-005bbda7b93f")) // He cogido un resfriado
+        assertEquals(14, PriorityPilot.stageOf("5c67ca75-7cfc-5335-ab2a-35460ba29af1")) // condiciones desfavorables (018)
+        assertEquals(1, PriorityPilot.stageOf("517d74dd-453b-4eb7-bea7-d361f03346e7")) // buenos días (018)
         assertEquals(20, PriorityPilot.stageOf("af64dd93-5eb9-4acf-9268-d0b7b8b42f7f")) // Disco intervertebral
+        assertEquals(null, PriorityPilot.stageOf("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2")) // archived split source
+        assertFalse(PriorityPilot.allConceptIds.contains("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"))
+        assertTrue(PriorityPilot.historicalGlobalIds.contains("aca38c3c-f6e3-4845-a48d-40b35ebbf2b2"))
         assertEquals(null, PriorityPilot.stageOf("personal-unclassified-id"))
         assertEquals(20, PriorityPilot.openStages().size)
     }
+
+    @Test
+    fun `StageClassifier and PriorityPilot fallback classify unseen global concepts and skip personal`() {
+        assertEquals(
+            13,
+            PriorityPilot.stageOf(
+                conceptId = "future-global-future-tense",
+                spanishText = "Mañana viajaré a Madrid",
+                entryType = "PHRASE",
+                defaultDifficulty = "HARD",
+                categoryName = "سفر و ورزش",
+                scope = "global"
+            )
+        )
+        assertEquals(
+            14,
+            PriorityPilot.stageOf(
+                conceptId = "future-global-conditional",
+                spanishText = "Yo hablaría español",
+                entryType = "PHRASE",
+                defaultDifficulty = "MEDIUM",
+                scope = "global"
+            )
+        )
+        assertEquals(
+            18,
+            StageClassifier.classify(
+                spanishText = "el / la alguacil",
+                entryType = "WORD",
+                defaultDifficulty = "VERY_HARD",
+                categoryName = "کار و شغل"
+            )
+        )
+        assertEquals(
+            null,
+            PriorityPilot.stageOf(
+                conceptId = "personal-unclassified-id",
+                spanishText = "hola",
+                entryType = "WORD",
+                defaultDifficulty = "EASY",
+                scope = "personal"
+            )
+        )
+    }
 }
+

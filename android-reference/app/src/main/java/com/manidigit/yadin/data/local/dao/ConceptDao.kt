@@ -48,6 +48,16 @@ data class ConceptScopeRaw(
     val scope: String
 )
 
+data class ConceptClassificationMeta(
+    val id: String,
+    val scope: String,
+    val entryType: String,
+    val grammarRole: String?,
+    val categoryName: String?,
+    val spanishText: String?,
+    val defaultDifficulty: String?
+)
+
 @Dao
 interface ConceptDao {
 
@@ -86,6 +96,36 @@ interface ConceptDao {
 
     @Query("SELECT id, scope FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptScopes(conceptIds: List<String>): List<ConceptScopeRaw>
+
+    @Query("SELECT id FROM concepts WHERE active = 1 AND scope = 'global'")
+    suspend fun getActiveGlobalConceptIds(): List<String>
+
+    @Query("""
+        SELECT
+            c.id AS id,
+            c.scope AS scope,
+            c.entryType AS entryType,
+            c.grammarRole AS grammarRole,
+            COALESCE(
+                cat.name,
+                (SELECT cat2.name FROM categories cat2
+                 INNER JOIN concept_categories cc ON cc.categoryId = cat2.id
+                 WHERE cc.conceptId = c.id
+                 ORDER BY cat2.sortOrder ASC, cat2.name ASC
+                 LIMIT 1)
+            ) AS categoryName,
+            (SELECT cnt.text FROM contents cnt
+             WHERE cnt.conceptId = c.id AND cnt.languageCode = 'es'
+             ORDER BY cnt.translationIndex ASC
+             LIMIT 1) AS spanishText,
+            (SELECT ds.current FROM difficulty_states ds
+             WHERE ds.conceptId = c.id AND ds.direction = 'NORMAL'
+             LIMIT 1) AS defaultDifficulty
+        FROM concepts c
+        LEFT JOIN categories cat ON cat.id = c.categoryId
+        WHERE c.id IN (:conceptIds)
+    """)
+    suspend fun getClassificationMetaByIds(conceptIds: List<String>): List<ConceptClassificationMeta>
 
     @Query("SELECT * FROM concepts WHERE active = 1 ORDER BY createdAt DESC")
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>>

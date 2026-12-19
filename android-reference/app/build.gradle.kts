@@ -66,7 +66,7 @@ if (refreshLiveSeed || !seedAssetFile.exists() || !seedMetaFile.exists() || !see
 val seedMetaRaw = if (seedMetaFile.exists()) seedMetaFile.readText(Charsets.UTF_8) else ""
 val bundledSeedRevision = Regex("\"seedRevision\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 135
 val bundledSeedVersion = Regex("\"seedVersion\"\\s*:\\s*\"([^\"]+)\"").find(seedMetaRaw)?.groupValues?.get(1) ?: "rev_$bundledSeedRevision"
-val bundledSeedConceptCount = Regex("\"conceptCount\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 13459
+val bundledSeedConceptCount = Regex("\"conceptCount\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 13465
 
 android {
     namespace = "com.manidigit.yadin"

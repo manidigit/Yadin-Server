@@ -528,7 +528,7 @@ abstract class YadinDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `concepts` ADD COLUMN `scope` TEXT NOT NULL DEFAULT 'personal'")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_concepts_scope` ON `concepts` (`scope`)")
-                PriorityPilot.allConceptIds.chunked(500).forEach { chunk ->
+                PriorityPilot.historicalGlobalIds.chunked(500).forEach { chunk ->
                     val placeholders = chunk.joinToString(",") { "?" }
                     db.execSQL(
                         "UPDATE `concepts` SET `scope` = 'global' WHERE `id` IN ($placeholders)",

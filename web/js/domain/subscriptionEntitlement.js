@@ -519,7 +519,8 @@ export function isConceptEntitled(
   concept,
   entitlement,
   practicedSet = null,
-  resolveStageFn = pilotStage
+  resolveStageFn = pilotStage,
+  categoryMap = null
 ) {
   if (!concept || concept.active === false) return false;
   if (!entitlement || entitlement.isFullAccess !== false) return true;
@@ -527,7 +528,11 @@ export function isConceptEntitled(
   if (practicedSet && practicedSet.has(concept.id)) return true;
 
   const maxStage = Math.max(1, Math.min(20, Number(entitlement.entitlements?.maxNewPublicStage ?? 3)));
-  const stage = typeof resolveStageFn === 'function' ? resolveStageFn(concept.id) : null;
+  const stage = typeof resolveStageFn === 'function'
+    ? (resolveStageFn === pilotStage
+      ? resolveStageFn(concept, Infinity, { categoryMap })
+      : resolveStageFn(concept.id, concept))
+    : null;
   return stage != null && stage >= 1 && stage <= maxStage;
 }
 

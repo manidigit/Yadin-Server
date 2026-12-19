@@ -600,7 +600,7 @@ export function matchesReviewPilot() {
   return true;
 }
 
-function sortWaterfallByStage(items, learningMap, direction) {
+function sortWaterfallByStage(items, learningMap, direction, categoryMap = null) {
   const stagedDue = new Map();
   const stagedFresh = new Map();
   const unclassifiedDue = [];
@@ -608,7 +608,7 @@ function sortWaterfallByStage(items, learningMap, direction) {
 
   for (const concept of items) {
     const practiced = isPracticed(learningMap.get(`${concept.id}:${direction}`));
-    const stage = pilotStage(concept.id);
+    const stage = pilotStage(concept, Infinity, { categoryMap });
     if (stage !== null) {
       const bucket = practiced ? stagedDue : stagedFresh;
       if (!bucket.has(stage)) bucket.set(stage, []);
@@ -631,9 +631,9 @@ function sortWaterfallByStage(items, learningMap, direction) {
   ];
 }
 
-function prioritizeReviewPool(pool, learningMap, direction, useStagePriority) {
+function prioritizeReviewPool(pool, learningMap, direction, useStagePriority, categoryMap = null) {
   if (direction !== 'REVERSE') {
-    return useStagePriority ? sortWaterfallByStage(pool, learningMap, direction) : pool;
+    return useStagePriority ? sortWaterfallByStage(pool, learningMap, direction, categoryMap) : pool;
   }
 
   const normalLearned = [];
@@ -652,13 +652,13 @@ function prioritizeReviewPool(pool, learningMap, direction, useStagePriority) {
   }
 
   const orderedNew = useStagePriority
-    ? sortWaterfallByStage(normalNew, learningMap, direction)
+    ? sortWaterfallByStage(normalNew, learningMap, direction, categoryMap)
     : normalNew;
 
   return [...normalLearned, ...normalPracticed, ...orderedNew];
 }
 
-function selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap, direction, relatedScores) {
+function selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap, direction, relatedScores, categoryMap = null) {
   const selected = [];
   const selectedIds = new Set();
   const poolById = new Map(pool.map((concept) => [concept.id, concept]));
@@ -670,7 +670,7 @@ function selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap,
     selected.push(anchor);
     selectedIds.add(anchor.id);
 
-    const anchorStage = pilotStage(anchor.id);
+    const anchorStage = pilotStage(anchor, Infinity, { categoryMap });
     if (anchorStage === null || selected.length >= requestedLimit) continue;
 
     const scores = relatedScores(anchor.id);
@@ -691,7 +691,7 @@ function selectFlashcardsWithRelatedTolerance(pool, requestedLimit, learningMap,
         if (relOppTier > anchorOppositeTier) continue;
       }
 
-      const relStage = pilotStage(relId);
+      const relStage = pilotStage(relConcept, Infinity, { categoryMap });
       if (relStage === null || relStage > anchorStage + RELATED_STAGE_TOLERANCE) continue;
 
       promotable.push({ concept: relConcept, score, stage: relStage });
@@ -725,6 +725,8 @@ export function buildReviewSession({
   quizLevel = 'BEGINNER',
   scope = 'ALL',
   categoryId = 'ALL',
+  categories = [],
+  categoryMap = null,
   entryTypeFilter = 'ALL',
   difficultyFilter = 'ALL',
   limit = 20,
@@ -738,6 +740,11 @@ export function buildReviewSession({
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
+  const categoryNameMap = categoryMap || new Map(
+    (Array.isArray(categories) ? categories : [])
+      .filter((c) => c && c.id && c.name)
+      .map((c) => [c.id, c.name])
+  );
   const practicedSet = practicedConceptSet || (
     entitlement && entitlement.isFullAccess === false
       ? buildPracticedConceptSet(learningMap, historyRows)
@@ -854,13 +861,13 @@ export function buildReviewSession({
 
   const preEntitlementPoolLength = pool.length;
   if (entitlement && entitlement.isFullAccess === false) {
-    pool = pool.filter((c) => isConceptEntitled(c, entitlement, practicedSet));
+    pool = pool.filter((c) => isConceptEntitled(c, entitlement, practicedSet, pilotStage, categoryNameMap));
   }
   const entitledPoolLength = pool.length;
 
   const useStagePriority = reviewPilotStage({ onlyFocused, freePracticeFocus, practiceFilter, reviewType }, achievements) !== null;
   if (useStagePriority || direction === 'REVERSE') {
-    pool = prioritizeReviewPool(pool, learningMap, direction, useStagePriority);
+    pool = prioritizeReviewPool(pool, learningMap, direction, useStagePriority, categoryNameMap);
   }
 
   const quotaInfo = (usedBasicToday != null && entitlement?.entitlements?.maxDailyReviews != null)
@@ -902,7 +909,7 @@ export function buildReviewSession({
       }
     } else {
       const selected = mode === 'FLASHCARD' && relatedReview && relatedScores
-        ? selectFlashcardsWithRelatedTolerance(pool, effectiveLimit, learningMap, direction, relatedScores)
+        ? selectFlashcardsWithRelatedTolerance(pool, effectiveLimit, learningMap, direction, relatedScores, categoryNameMap)
         : pool.slice(0, effectiveLimit);
       const byId = new Map(selected.map((concept) => [concept.id, concept]));
       const ordered = mode === 'FLASHCARD' && relatedReview && relatedScores

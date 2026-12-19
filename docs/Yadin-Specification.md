@@ -2674,7 +2674,8 @@ web/
     │   ├── vocabularyParser.js           # Exact port of Android VocabularyParser.kt + core TextUtilities.kt for multi-line & inline batch import
     │   ├── vocabularyAudit.js            # Exact port of Android VocabularyAuditService.kt for smart pre-scan, text cleanup & duplicate merge
     │   ├── vocabularyDifficultyAudit.js  # Monotonic D62–D69 difficulty calibration audit & calibrated map (1,612 entries)
-    │   └── priorityPilot.js              # Full 20-stage learning progression catalog (13,459 concepts across stages 1..20)
+    │   ├── stageClassifier.js            # Spanish-first 20-stage runtime fallback classifier for unseen global concepts
+    │   └── priorityPilot.js              # Full 20-stage learning progression catalog (13,465 concepts across stages 1..20) + dynamic fallback
     ├── core/
     │   ├── api.js              # /api/v1 client, persistent deviceUuid, single-flight 401 refresh rotation, /auth/config, /auth/google, /vocabulary/relations, /app/version
     │   ├── db.js               # IndexedDB cache (yadin_web_v3) with userId-scoped personal stores (including focusConcepts & personalRelations) & quarantine
@@ -3249,6 +3250,7 @@ Client Sync & Security Architecture
 
 ## Session selection
 
+- **Dynamic runtime fallback classification (Android 3.3 & Web):** Static staged catalogs (`priorityPilot.js`, `PriorityPilot.kt`, `docs/learning-priority/priority-matches-20-stages.csv`) hold **13,465** active global concepts synced with migrations `017` and `018` (26 archived UUIDs removed from active stages while retained in `PriorityPilot.historicalGlobalIds` for historical backup/DB accounting, and 32 new `018` concepts added). Any unseen `global` concept added after snapshot publication resolves dynamically at runtime through `classifySpanishStage` (`web/js/domain/stageClassifier.js`) and `StageClassifier.classify` (`StageClassifier.kt` / `StageClassifierLexicons.kt`, joined via `ConceptDao.getClassificationMetaByIds` in `ReviewRepository.kt`), while `personal` concepts remain unclassified (`null`).
 - **Lock-free waterfall progression:** All 20 priority stages (`1 -> 2 -> ... -> 20`) are open without achievement locks. In automatic sources (`DAILY`, `RANDOM`, `FSRS`, `SM2` when not `PRACTICED`-only or Focus-only), the engine prioritizes staged due cards (`1..20`), then staged fresh cards (`1 -> 2 -> ... -> 20`), and waterfalls seamlessly into unclassified/personal practiced and fresh vocabulary whenever staged capacity runs out up to the number of eligible cards.
 - **SQLite & JVM scale safety (Android):** `PriorityPilot.kt` splits stage lists across 20 lazy helper functions (`<= 700` UUIDs per string literal) to stay well below JVM constant-pool and bytecode limits, and `ReviewRepository.kt` chunks Room `:pilotIds` queries at `250` IDs (`250 * 3 < 999` SQLite bind variables) after shuffling large stages so sampling stays uniform without risking `SQLiteException`.
 - **Web asset cache busting:** `src/App.php` includes `/web/js/domain/priorityPilot.js` in the `__YADIN_ASSET_VER__` SHA-256 hash list so clients receive catalog updates immediately.
@@ -3259,7 +3261,7 @@ Client Sync & Security Architecture
 
 ## Verification
 
-Run `node --test tests/domain-algorithms.test.mjs` (37 tests covering full 20-stage coverage, fresh-account waterfall flow `1 -> ... -> 20 -> unclassified`, non-hijack in Quiz/Flashcard, Reverse tier ordering, and +2 stage related tolerance with 30-day SRS protection) and `gradle -p android-reference :app:testDebugUnitTest :app:compileDebugKotlin` to verify Kotlin/Room parity.
+Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test tests/domain-algorithms.test.mjs`, and `sh android-reference/gradlew -p android-reference :app:testDebugUnitTest --no-daemon --console=plain` to verify Python/Web/Kotlin parity across the 13,465-concept catalog, dynamic runtime fallback classification, waterfall flow, reverse tier ordering, Basic-tier stage gating, and `+2` stage related tolerance.
 
 ## مبنای آموزشی طبقه‌بندی
 
@@ -4242,6 +4244,10 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 ## بازسازی نسخهٔ ۱۳۵
 
 اجرای scripts/rebuild_priority_snapshot.py روی CSV منتشرشده، مرحلهٔ ۸۱ مدخل را تغییر داد. هر ۱۳٬۴۵۹ شناسه در وب و اندروید یک بار ثبت شد. شش نمونهٔ کنترل مرحلهٔ قبلی را حفظ کردند. alguacil و fiscal به ۱۸ و imbécil به ۱۷ رفتند. اسلش انتهای پنج عنوان در خروجی اصلاح شد. اجرای دوم تغییری نداشت. برای حفظ نقش‌های دستوری غایب در CSV، فقط قواعد اصلاح‌شده روی موارد هدف اعمال شدند. این بازسازی جای انتشار دادهٔ زنده را نمی‌گیرد.
+
+## همگام‌سازی پس از مهاجرت‌های ۰۱۷ و ۰۱۸ و طبقه‌بندی پویا (نسخهٔ ۳.۳)
+
+پس از اعمال مهاجرت‌های `017` و `018`، فهرست مرجع CSV، کاتالوگ وب (`priorityPilot.js`) و اندروید (`PriorityPilot.kt`) به **۱۳٬۴۶۵** شناسهٔ فعال همگام‌سازی شدند (حذف ۲۶ شناسهٔ بایگانی‌شده از جدول فعال با نگهداری در `historicalGlobalIds` و افزودن ۳۲ شناسهٔ تازهٔ مهاجرت ۰۱۸ در مراحل متناظر). علاوه بر این، پیاده‌سازی هم‌تراز قوانین طبقه‌بندی اسپانیایی‌محور در وب (`stageClassifier.js`) و اندروید (`StageClassifier.kt` و `StageClassifierLexicons.kt`) افزوده شد تا هر واژهٔ عمومی جدید بدون نیاز به انتشار فوری کاتالوگ ایستا، در زمان اجرا وارد مراحل ۱ تا ۲۰ شود.
 
 </details>
 

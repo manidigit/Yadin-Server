@@ -12,7 +12,7 @@ manual = load_manual_stages()
 with csv_path.open(encoding='utf-8', newline='') as stream:
     header, *rows = csv.reader(stream)
 ids = {r[0] for r in rows}
-assert len(rows) == len(ids) == 13459 and manual.keys() <= ids
+assert len(rows) == len(ids) == 13465 and manual.keys() <= ids
 lex = {}
 changes = []
 for r in rows:

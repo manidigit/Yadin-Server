@@ -2152,15 +2152,15 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   const { todayDayString, addDays } = await import('../web/js/domain/clock.js');
 
   assert.equal(MAX_PILOT_STAGE, 20);
-  assert.equal(TOTAL_STAGED_CONCEPTS, 13459);
+  assert.equal(TOTAL_STAGED_CONCEPTS, 13465);
 
   const today = todayDayString();
   const yesterday = addDays(today, -1);
   const future30d = addDays(today, 30);
 
-  const makeConcept = (id, es, fa) => ({
+  const makeConcept = (id, es, fa, scope = 'global') => ({
     id,
-    scope: 'global',
+    scope,
     active: true,
     categoryId: 'cat-1',
     entryType: 'WORD',
@@ -2170,7 +2170,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     ],
   });
 
-  // Real IDs from priorityPilot.js stages 1, 2, 3, 4, 20 + unclassified personal IDs
+  // Real IDs from priorityPilot.js stages 1, 2, 3, 4, 14, 20 + archived + unclassified personal IDs
   const s1a = '411923f7-38a2-47ea-bbeb-aa101e76a086'; // hola (Stage 1)
   const s1b = 'cf6b8292-0d00-4b06-85b0-6f5831332329'; // Adiós (Stage 1)
   const s2a = '71fb6872-6795-493a-a396-a8e41578d2db'; // Pasar (Stage 2)
@@ -2188,14 +2188,31 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
   assert.equal(pilotStage('6944ab72-722d-52d5-a5ff-a1be8474d844'), 12); // La caída
   assert.equal(pilotStage('64571de6-dc98-4247-9701-63044c283d0a'), 3); // Oído
   assert.equal(pilotStage('126505a0-59fd-41a2-95ea-c326762484c3'), 10); // el hecho
+  assert.equal(pilotStage('5c67ca75-7cfc-5335-ab2a-35460ba29af1'), 14); // condiciones desfavorables (018)
+  assert.equal(pilotStage('517d74dd-453b-4eb7-bea7-d361f03346e7'), 1); // buenos días (018)
+  assert.equal(pilotStage('aca38c3c-f6e3-4845-a48d-40b35ebbf2b2'), null); // archived 018 split source
   assert.equal(pilotStage(s20a), 20);
   assert.equal(pilotStage(outPersonal1), null);
+  assert.equal(pilotStage({
+    id: 'dynamic-future-global',
+    scope: 'global',
+    entryType: 'PHRASE',
+    defaultDifficulty: 'HARD',
+    contents: [{ languageCode: 'es', text: 'Mañana viajaré a Madrid' }],
+  }), 13);
+  assert.equal(pilotStage({
+    id: 'dynamic-personal-unclassified',
+    scope: 'personal',
+    entryType: 'WORD',
+    defaultDifficulty: 'EASY',
+    contents: [{ languageCode: 'es', text: 'hola' }],
+  }), null);
   assert.equal(matchesReviewPilot(), true);
 
   const concepts = [
-    makeConcept(outPersonal1, 'Mi nota uno', 'یادداشت یک'),
-    makeConcept(outPersonal2, 'Mi nota dos', 'یادداشت دو'),
-    makeConcept(outPersonal3, 'Mi nota tres', 'یادداشت سه'),
+    makeConcept(outPersonal1, 'Mi nota uno', 'یادداشت یک', 'personal'),
+    makeConcept(outPersonal2, 'Mi nota dos', 'یادداشت دو', 'personal'),
+    makeConcept(outPersonal3, 'Mi nota tres', 'یادداشت سه', 'personal'),
     makeConcept(s20a, 'Disco intervertebral', 'دیسک بین‌مهره‌ای'),
     makeConcept(s4a, 'España', 'اسپانیا'),
     makeConcept(s3a, 'Cabeza', 'سر'),
@@ -2296,7 +2313,7 @@ test('buildReviewSession applies lock-free waterfall stage priority without achi
     makeConcept(s2b, 'cinco', 'پنج'),
     makeConcept(s3a, 'seis', 'شش'),
     makeConcept(s4a, 'siete', 'هفت'),
-    makeConcept(outPersonal1, 'nota', 'یادداشت'),
+    makeConcept(outPersonal1, 'nota', 'یادداشت', 'personal'),
   ];
   const toleranceMap = new Map([
     [`${s2b}:NORMAL`, { conceptId: s2b, direction: 'NORMAL', stage: 'MONTHLY', lastReviewedDay: yesterday, nextReviewDay: future30d, fsrsReps: 3 }],
@@ -2544,12 +2561,12 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
   assert.equal(pilotStage(s20a), 20);
   assert.equal(pilotStage(unclassifiedPublicId), null);
 
-  const mkConcept = (id, es, fa, scope = 'global') => ({
+  const mkConcept = (id, es, fa, scope = 'global', defaultDifficulty = 'EASY') => ({
     id,
     scope,
     active: true,
     entryType: 'WORD',
-    defaultDifficulty: 'EASY',
+    defaultDifficulty,
     contents: [
       { languageCode: 'es', text: es, translationIndex: 0 },
       { languageCode: 'fa', text: fa, translationIndex: 0 },
@@ -2562,7 +2579,7 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
     mkConcept(s4a, 'cuatro', 'چهار'),
     mkConcept(s5a, 'cinco', 'پنج'),
     mkConcept(s20a, 'veinte', 'بیست'),
-    mkConcept(unclassifiedPublicId, 'raro', 'کمیاب'),
+    mkConcept(unclassifiedPublicId, 'esdrújulo', 'کلمه', 'global', 'HARD'),
     mkConcept(personalId, 'mi palabra', 'واژه من', 'personal'),
   ];
 
@@ -2589,12 +2606,14 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
     },
   };
 
+  assert.equal(pilotStage(concepts[5]), 11, 'Future public HARD word resolves dynamically to Stage 11');
   assert.equal(isConceptEntitled(concepts[0], basicEntitlement, practicedSet), true, 'Stage 1 allowed');
   assert.equal(isConceptEntitled(concepts[1], basicEntitlement, practicedSet), true, 'Stage 3 allowed');
   assert.equal(isConceptEntitled(concepts[2], basicEntitlement, practicedSet), true, 'Stage 4 practiced allowed');
   assert.equal(isConceptEntitled(concepts[3], basicEntitlement, practicedSet), false, 'Unpracticed Stage 5 blocked');
   assert.equal(isConceptEntitled(concepts[4], basicEntitlement, practicedSet), true, 'Stage 20 practiced in REVERSE allowed');
-  assert.equal(isConceptEntitled(concepts[5], basicEntitlement, practicedSet), false, 'Unclassified unpracticed public word blocked');
+  assert.equal(isConceptEntitled(concepts[5], basicEntitlement, practicedSet), false, 'Unpracticed Stage 11 dynamic public word blocked');
+  assert.equal(isConceptEntitled({ id: 'blank-public', scope: 'global', active: true, contents: [] }, basicEntitlement, practicedSet), false, 'Unclassified unpracticed public word blocked');
   assert.equal(isConceptEntitled(concepts[6], basicEntitlement, practicedSet), true, 'Personal word always allowed');
 
   // Related review +2 tolerance from s3a must NOT promote unpracticed s5a (Stage 3 + 2 = 5 > maxFreeStage 3)
@@ -2743,8 +2762,8 @@ test('computeReviewSetupCounts sets stopReason=null when cards and quota are ava
       entryType: 'WORD',
       defaultDifficulty: 'HARD',
       contents: [
-        { languageCode: 'es', text: 'edificio', translationIndex: 0 },
-        { languageCode: 'fa', text: 'ساختمان', translationIndex: 0 },
+        { languageCode: 'es', text: 'esdrújulo', translationIndex: 0 },
+        { languageCode: 'fa', text: 'واژه دشوار', translationIndex: 0 },
       ],
     },
   ];

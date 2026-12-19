@@ -346,6 +346,7 @@ final class App
             '/web/js/domain/quizAndAchievements.js',
             '/web/js/domain/relatedReview.js',
             '/web/js/domain/spanishMorphology.js',
+            '/web/js/domain/stageClassifier.js',
             '/web/js/domain/vocabularyAudit.js',
             '/web/js/domain/vocabularyDifficultyAudit.js',
             '/web/js/domain/vocabularyParser.js',

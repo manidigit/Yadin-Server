@@ -138,6 +138,51 @@ class ReviewRepository(
         return PriorityPilot.allStages
     }
 
+    private suspend fun resolveDynamicStageMap(conceptIds: Collection<String>): Map<String, Int> {
+        val unknownIds = conceptIds.asSequence()
+            .distinct()
+            .filter { PriorityPilot.stageOf(it) == null }
+            .toList()
+        if (unknownIds.isEmpty()) return emptyMap()
+        val result = HashMap<String, Int>(unknownIds.size)
+        unknownIds.chunked(300).forEach { chunk ->
+            conceptDao.getClassificationMetaByIds(chunk).forEach { meta ->
+                val stage = PriorityPilot.stageOf(
+                    conceptId = meta.id,
+                    spanishText = meta.spanishText,
+                    entryType = meta.entryType,
+                    defaultDifficulty = meta.defaultDifficulty ?: "MEDIUM",
+                    categoryName = meta.categoryName,
+                    grammarRole = meta.grammarRole,
+                    scope = meta.scope
+                )
+                if (stage != null) {
+                    result[meta.id] = stage
+                }
+            }
+        }
+        return result
+    }
+
+    private suspend fun resolvePilotStagesWithDynamicFallback(
+        filters: ReviewFilters
+    ): Pair<List<List<String>>, Map<String, Int>> {
+        val baseStages = pilotStagesFor(filters)
+        if (baseStages.isEmpty()) return emptyList<List<String>>() to emptyMap()
+        val extraGlobalIds = conceptDao.getActiveGlobalConceptIds()
+            .filter { it !in PriorityPilot.allConceptIds }
+        if (extraGlobalIds.isEmpty()) return baseStages to emptyMap()
+        val dynamicStageMap = resolveDynamicStageMap(extraGlobalIds)
+        if (dynamicStageMap.isEmpty()) return baseStages to emptyMap()
+        val merged = baseStages.map { it.toMutableList() }
+        for ((cid, stage) in dynamicStageMap) {
+            if (stage in 1..merged.size) {
+                merged[stage - 1].add(cid)
+            }
+        }
+        return merged to dynamicStageMap
+    }
+
     suspend fun evaluateCandidateAvailability(
         filters: ReviewFilters,
         isFullAccess: Boolean = true,
@@ -178,6 +223,16 @@ class ReviewRepository(
             rawMetas.size
         }
 
+        val unseenGlobalIds = if (isFullAccess) {
+            emptyList()
+        } else {
+            rawMetas.asSequence()
+                .filter { it.scope != "personal" && it.conceptId !in practicedIds && PriorityPilot.stageOf(it.conceptId) == null }
+                .map { it.conceptId }
+                .toList()
+        }
+        val dynamicStageMap = if (unseenGlobalIds.isEmpty()) emptyMap() else resolveDynamicStageMap(unseenGlobalIds)
+
         val entitledMetas = if (isFullAccess) {
             rawMetas
         } else {
@@ -187,7 +242,8 @@ class ReviewRepository(
                     scope = meta.scope,
                     isFullAccess = false,
                     maxNewPublicStage = maxNewPublicStage,
-                    practicedConceptIds = practicedIds
+                    practicedConceptIds = practicedIds,
+                    stageResolver = { PriorityPilot.stageOf(it) ?: dynamicStageMap[it] }
                 )
             }
         }
@@ -248,7 +304,7 @@ class ReviewRepository(
         val hasCatFilter = filters.categoryIds.isNotEmpty()
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-        val pilotStages = pilotStagesFor(filters)
+        val (pilotStages, dynamicStageMap) = resolvePilotStagesWithDynamicFallback(filters)
         val practicedIds = if (isFullAccess) {
             emptySet()
         } else {
@@ -265,6 +321,7 @@ class ReviewRepository(
                 hasTypeFilter = hasTypeFilter,
                 expandedTypes = expandedTypes,
                 pilotStages = pilotStages,
+                dynamicStageMap = dynamicStageMap,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
                 practicedIds = practicedIds
@@ -273,6 +330,8 @@ class ReviewRepository(
             val normalSelected = selectPilotCandidates(
                 maxCards = filters.maxCards,
                 stages = pilotStages,
+                extraStagedIds = dynamicStageMap.keys,
+                dynamicStageMap = dynamicStageMap,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
                 practicedIds = practicedIds
@@ -303,6 +362,7 @@ class ReviewRepository(
                 baseSelected = normalSelected,
                 maxCards = filters.maxCards,
                 filters = filters,
+                dynamicStageMap = dynamicStageMap,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
                 practicedIds = practicedIds
@@ -424,6 +484,7 @@ class ReviewRepository(
         hasTypeFilter: Boolean,
         expandedTypes: List<String>,
         pilotStages: List<List<String>>,
+        dynamicStageMap: Map<String, Int> = emptyMap(),
         isFullAccess: Boolean = true,
         maxNewPublicStage: Int = 3,
         practicedIds: Set<String> = emptySet()
@@ -450,9 +511,12 @@ class ReviewRepository(
             if (remaining <= 0) break
 
             val stages = if (tier == REVERSE_PRIORITY_TIER_NEW) pilotStages else emptyList()
+            val extraStagedIds = if (tier == REVERSE_PRIORITY_TIER_NEW) dynamicStageMap.keys else emptySet()
             val interleavedTierIds = selectPilotCandidates(
                 maxCards = remaining,
                 stages = stages,
+                extraStagedIds = extraStagedIds,
+                dynamicStageMap = dynamicStageMap,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
                 practicedIds = practicedIds
@@ -485,6 +549,7 @@ class ReviewRepository(
                 baseSelected = interleavedTierIds,
                 maxCards = remaining,
                 filters = filters,
+                dynamicStageMap = dynamicStageMap,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
                 practicedIds = practicedIds
@@ -527,7 +592,8 @@ class ReviewRepository(
         conceptIds: List<String>,
         isFullAccess: Boolean,
         maxNewPublicStage: Int,
-        practicedIds: Set<String>
+        practicedIds: Set<String>,
+        dynamicStageMap: Map<String, Int> = emptyMap()
     ): List<String> {
         if (isFullAccess || conceptIds.isEmpty()) return conceptIds
         val scopeMap = HashMap<String, String>(conceptIds.size)
@@ -536,13 +602,25 @@ class ReviewRepository(
                 scopeMap[raw.id] = raw.scope
             }
         }
+        val unknownGlobalIds = conceptIds.filter { cid ->
+            (scopeMap[cid] ?: "global") != "personal" &&
+                cid !in practicedIds &&
+                PriorityPilot.stageOf(cid) == null &&
+                cid !in dynamicStageMap
+        }
+        val resolvedDynamicStages = if (unknownGlobalIds.isEmpty()) {
+            dynamicStageMap
+        } else {
+            dynamicStageMap + resolveDynamicStageMap(unknownGlobalIds)
+        }
         return conceptIds.filter { cid ->
             SubscriptionEntitlement.isConceptEntitled(
                 conceptId = cid,
                 scope = scopeMap[cid] ?: "global",
                 isFullAccess = false,
                 maxNewPublicStage = maxNewPublicStage,
-                practicedConceptIds = practicedIds
+                practicedConceptIds = practicedIds,
+                stageResolver = { PriorityPilot.stageOf(it) ?: resolvedDynamicStages[it] }
             )
         }
     }
@@ -550,6 +628,8 @@ class ReviewRepository(
     private suspend fun selectPilotCandidates(
         maxCards: Int,
         stages: List<List<String>>,
+        extraStagedIds: Set<String> = emptySet(),
+        dynamicStageMap: Map<String, Int> = emptyMap(),
         isFullAccess: Boolean = true,
         maxNewPublicStage: Int = 3,
         practicedIds: Set<String> = emptySet(),
@@ -563,7 +643,7 @@ class ReviewRepository(
         }
         if (stages.isEmpty()) {
             val raw = fetch(candidateLimit, 0, listOf(""))
-            val entitled = filterIdsByEntitlement(raw, isFullAccess, maxNewPublicStage, practicedIds)
+            val entitled = filterIdsByEntitlement(raw, isFullAccess, maxNewPublicStage, practicedIds, dynamicStageMap)
             return selectAndInterleaveByCategory(entitled, maxCards)
         }
 
@@ -612,18 +692,20 @@ class ReviewRepository(
             appendFiltered(fetchStageChunked(2, stageIds, remaining), remaining)
         }
 
-        // 3. Waterfall fallback: due/practiced cards outside staged catalog
+        // 3. Waterfall fallback: due/practiced cards outside staged curriculum
         if (selected.size < maxCards) {
             val remaining = maxCards - selected.size
-            val fallbackDue = fetch(400, 3, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
+            val fallbackDue = fetch(400, 3, listOf(""))
+                .filter { it !in seen && it !in PriorityPilot.allConceptIds && it !in extraStagedIds }
             appendFiltered(fallbackDue, remaining)
         }
 
-        // 4. Waterfall fallback: fresh cards outside staged catalog (personal words allowed in Basic mode; global excluded)
+        // 4. Waterfall fallback: fresh cards outside staged curriculum (personal words allowed in Basic mode; global excluded)
         if (selected.size < maxCards) {
             val remaining = maxCards - selected.size
-            val rawFresh = fetch(400, 4, listOf("")).filter { it !in seen && it !in PriorityPilot.allConceptIds }
-            val fallbackFresh = filterIdsByEntitlement(rawFresh, isFullAccess, maxNewPublicStage, practicedIds)
+            val rawFresh = fetch(400, 4, listOf(""))
+                .filter { it !in seen && it !in PriorityPilot.allConceptIds && it !in extraStagedIds }
+            val fallbackFresh = filterIdsByEntitlement(rawFresh, isFullAccess, maxNewPublicStage, practicedIds, dynamicStageMap)
             appendFiltered(fallbackFresh, remaining)
         }
 
@@ -634,6 +716,7 @@ class ReviewRepository(
         baseSelected: List<String>,
         maxCards: Int,
         filters: ReviewFilters,
+        dynamicStageMap: Map<String, Int> = emptyMap(),
         isFullAccess: Boolean = true,
         maxNewPublicStage: Int = 3,
         practicedIds: Set<String> = emptySet(),
@@ -642,7 +725,14 @@ class ReviewRepository(
         if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || baseSelected.isEmpty() || maxCards <= 0) {
             return baseSelected
         }
-        val stagedAnchors = baseSelected.filter { PriorityPilot.stageOf(it) != null }
+        val resolvedStages = dynamicStageMap.toMutableMap()
+        val missingBaseIds = baseSelected.filter { PriorityPilot.stageOf(it) == null && it !in resolvedStages }
+        if (missingBaseIds.isNotEmpty()) {
+            resolvedStages.putAll(resolveDynamicStageMap(missingBaseIds))
+        }
+        fun stageOf(id: String): Int? = PriorityPilot.stageOf(id) ?: resolvedStages[id]
+
+        val stagedAnchors = baseSelected.filter { stageOf(it) != null }
         if (stagedAnchors.isEmpty()) return baseSelected
 
         val scoresByAnchor = mutableMapOf<String, MutableMap<String, Double>>()
@@ -681,14 +771,24 @@ class ReviewRepository(
             scoresByAnchor[anchorId]?.keys?.removeAll(blocked)
         }
 
+        val missingRelIds = scoresByAnchor.values
+            .asSequence()
+            .flatMap { it.keys.asSequence() }
+            .filter { PriorityPilot.stageOf(it) == null && it !in resolvedStages }
+            .distinct()
+            .toList()
+        if (missingRelIds.isNotEmpty()) {
+            resolvedStages.putAll(resolveDynamicStageMap(missingRelIds))
+        }
+
         val baseSet = baseSelected.toHashSet()
         val candidateIds = LinkedHashSet<String>()
         for (anchorId in stagedAnchors) {
-            val anchorStage = PriorityPilot.stageOf(anchorId) ?: continue
+            val anchorStage = stageOf(anchorId) ?: continue
             val map = scoresByAnchor[anchorId] ?: continue
             for ((relId, score) in map) {
                 if (score <= 0.0 || relId in baseSet) continue
-                val relStage = PriorityPilot.stageOf(relId) ?: continue
+                val relStage = stageOf(relId) ?: continue
                 if (relStage <= anchorStage + RELATED_STAGE_TOLERANCE) {
                     candidateIds.add(relId)
                 }
@@ -698,7 +798,8 @@ class ReviewRepository(
             conceptIds = candidateIds.toList(),
             isFullAccess = isFullAccess,
             maxNewPublicStage = maxNewPublicStage,
-            practicedIds = practicedIds
+            practicedIds = practicedIds,
+            dynamicStageMap = resolvedStages
         )
         if (entitledCandidateIds.isEmpty()) return baseSelected
 
@@ -714,18 +815,18 @@ class ReviewRepository(
             if (used.add(anchorId)) result.add(anchorId)
             if (result.size >= maxCards) break
 
-            val anchorStage = PriorityPilot.stageOf(anchorId) ?: continue
+            val anchorStage = stageOf(anchorId) ?: continue
             val map = scoresByAnchor[anchorId] ?: continue
             val promotable = map.entries
                 .asSequence()
                 .filter { (relId, score) ->
                     if (score <= 0.0 || relId in used || relId !in eligibleSet) return@filter false
-                    val relStage = PriorityPilot.stageOf(relId) ?: return@filter false
+                    val relStage = stageOf(relId) ?: return@filter false
                     relStage <= anchorStage + RELATED_STAGE_TOLERANCE
                 }
                 .sortedWith(
                     compareByDescending<Map.Entry<String, Double>> { it.value }
-                        .thenBy { PriorityPilot.stageOf(it.key) ?: Int.MAX_VALUE }
+                        .thenBy { stageOf(it.key) ?: Int.MAX_VALUE }
                 )
                 .take(minOf(3, maxCards - result.size))
                 .map { it.key }

@@ -1011,7 +1011,7 @@ class BackupRepository(
                     val grammarRole = GrammarRole.fromString(grammarRoleStr)
                     val scope = co.optString("scope", "")
                         .takeIf { it == "global" || it == "personal" }
-                        ?: if (cid in PriorityPilot.allConceptIds) "global" else "personal"
+                        ?: if (cid in PriorityPilot.historicalGlobalIds) "global" else "personal"
                     incomingConcepts.add(
                         ConceptEntity(
                             id = cid,

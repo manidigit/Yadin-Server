@@ -869,6 +869,7 @@ const actions = {
       difficultyMap: state.difficultyMap,
       focusMap: state.focusMap,
       ...state.reviewSetup,
+      categories: state.categories,
       achievements: state.achievements,
       relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
       entitlement,
