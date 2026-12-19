@@ -364,6 +364,7 @@ export function renderAdminView(ctx) {
   // ---------------------------------------------------------------------------
   const createUserForm = el('form', {
     className: 'card stack',
+    autocomplete: 'off',
     onSubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -387,19 +388,19 @@ export function renderAdminView(ctx) {
     el('div', { className: 'grid-2' },
       el('div', { className: 'field' },
         el('label', { for: 'au-user' }, 'نام کاربری *'),
-        el('input', { id: 'au-user', name: 'username', className: 'input es-text', required: true, minlength: 3, placeholder: 'مثلاً ali.rezai' })
+        el('input', { id: 'au-user', name: 'username', autocomplete: 'off', className: 'input es-text', required: true, minlength: 3, placeholder: 'مثلاً ali.rezai' })
       ),
       el('div', { className: 'field' },
         el('label', { for: 'au-email' }, 'ایمیل (اختیاری)'),
-        el('input', { id: 'au-email', name: 'email', type: 'email', className: 'input es-text', placeholder: 'ali@example.com' })
+        el('input', { id: 'au-email', name: 'email', type: 'email', autocomplete: 'off', className: 'input es-text', placeholder: 'ali@example.com' })
       ),
       el('div', { className: 'field' },
         el('label', { for: 'au-name' }, 'نام نمایشی *'),
-        el('input', { id: 'au-name', name: 'displayName', className: 'input', required: true, placeholder: 'علی رضایی' })
+        el('input', { id: 'au-name', name: 'displayName', autocomplete: 'off', className: 'input', required: true, placeholder: 'علی رضایی' })
       ),
       el('div', { className: 'field' },
         el('label', { for: 'au-pass' }, 'رمز عبور (حداقل ۱۰ کاراکتر) *'),
-        el('input', { id: 'au-pass', name: 'password', type: 'password', className: 'input es-text', required: true, minlength: 10 })
+        el('input', { id: 'au-pass', name: 'password', type: 'password', autocomplete: 'new-password', className: 'input es-text', required: true, minlength: 10 })
       ),
       el('div', { className: 'field' },
         el('label', { for: 'au-role' }, 'نقش'),

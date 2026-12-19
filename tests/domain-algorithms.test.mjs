@@ -94,6 +94,7 @@ import {
   resolveEffectiveDailyCap,
 } from '../web/js/domain/subscriptionEntitlement.js';
 import { computeReviewSetupCounts } from '../web/js/ui/reviewViews.js';
+import { isFormDirty, snapshotFormValues } from '../web/js/ui/adminDirectory.js';
 
 // =============================================================================
 // 1. ClockAndDayMath
@@ -3094,4 +3095,61 @@ test('correctionPlanner copies practiced progress idempotently and preserves pra
   assert.deepEqual(CORRECTION_018_BUNDLE, androidBundle);
 });
 
+// =============================================================================
+// Admin directory form dirty-state detection
+// =============================================================================
+test('AdminDirectory dirty tracking: compares real values, ignores reverts and untouched autofill', () => {
+  const makeControl = (tagName, type, value = '', extra = {}) => ({
+    tagName,
+    type,
+    value,
+    checked: Boolean(extra.checked),
+    disabled: Boolean(extra.disabled),
+    autofilled: Boolean(extra.autofilled),
+    matches(selector) {
+      return this.autofilled && (selector === ':autofill' || selector === ':-webkit-autofill');
+    },
+  });
 
+  const user = makeControl('INPUT', 'text', '');
+  const pass = makeControl('INPUT', 'password', '');
+  const enabled = makeControl('INPUT', 'checkbox', 'on', { checked: true });
+  const role = makeControl('SELECT', 'select-one', 'member');
+  const submit = makeControl('BUTTON', 'submit', '');
+  const hidden = makeControl('INPUT', 'hidden', 'v1');
+  const form = { elements: [user, pass, enabled, role, submit, hidden] };
+
+  const baseline = snapshotFormValues(form);
+  assert.equal(baseline.length, 4); // excludes submit button and hidden input
+  assert.equal(isFormDirty(form, baseline, new Set()), false);
+
+  // Typing and reverting back to original value must stay clean
+  user.value = 'ali';
+  const touched = new Set([user]);
+  assert.equal(isFormDirty(form, baseline, touched), true);
+  user.value = '';
+  assert.equal(isFormDirty(form, baseline, touched), false);
+
+  // Toggling checkbox and reverting must stay clean
+  enabled.checked = false;
+  assert.equal(isFormDirty(form, baseline, new Set([enabled])), true);
+  enabled.checked = true;
+  assert.equal(isFormDirty(form, baseline, new Set([enabled])), false);
+
+  // Untouched browser autofill must not mark the form dirty
+  user.value = 'admin';
+  user.autofilled = true;
+  pass.value = 'secret12345';
+  pass.autofilled = true;
+  assert.equal(isFormDirty(form, baseline, new Set()), false);
+
+  // Manual edit to an autofilled field must mark the form dirty
+  user.autofilled = false;
+  assert.equal(isFormDirty(form, baseline, new Set([user])), true);
+
+  // Select change must mark the form dirty
+  user.value = '';
+  pass.value = '';
+  role.value = 'admin';
+  assert.equal(isFormDirty(form, baseline, new Set([role])), true);
+});

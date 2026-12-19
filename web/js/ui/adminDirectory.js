@@ -1,5 +1,45 @@
 import { el, formatFaNumber as number } from '../core/dom.js';
 
+function controlValue(control) {
+  if (!control) return '';
+  const type = String(control.type || '').toLowerCase();
+  if (type === 'checkbox' || type === 'radio') return Boolean(control.checked);
+  return String(control.value ?? '');
+}
+
+function isAutofilledControl(control) {
+  if (!control || typeof control.matches !== 'function') return false;
+  try {
+    return control.matches(':autofill') || control.matches(':-webkit-autofill');
+  } catch {
+    return false;
+  }
+}
+
+export function snapshotFormValues(form) {
+  const snapshot = [];
+  for (const control of Array.from(form?.elements || [])) {
+    if (!control || control.disabled) continue;
+    const tag = String(control.tagName || '').toLowerCase();
+    const type = String(control.type || '').toLowerCase();
+    if (tag === 'button' || tag === 'fieldset' || tag === 'output') continue;
+    if (type === 'submit' || type === 'button' || type === 'reset' || type === 'hidden') continue;
+    snapshot.push({ control, value: controlValue(control) });
+  }
+  return snapshot;
+}
+
+export function isFormDirty(form, baseline, touchedControls = null) {
+  if (!form || !Array.isArray(baseline)) return false;
+  for (const { control, value } of baseline) {
+    if (!control || control.disabled) continue;
+    if (controlValue(control) === value) continue;
+    if (touchedControls && !touchedControls.has(control) && isAutofilledControl(control)) continue;
+    return true;
+  }
+  return false;
+}
+
 const row = (...children) => el('div', { className:'row-between', style:{flexWrap:'wrap',gap:'8px'} }, children);
 const stack = (...children) => el('div', {className:'stack'}, children);
 const grid = (...children) => el('div', {style:{display:'grid',gap:'10px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,160px),1fr))'}}, children);
@@ -54,8 +94,8 @@ function editUser(ctx, item, trigger) {
   const dialog = el('div',{className:'modal-card stack',role:'dialog','aria-modal':'true',
     'aria-label':'ویرایش کاربر',style:{maxWidth:'760px',maxHeight:'90dvh',overflowY:'auto'}},
     row(title,button('بستن',()=>actions.closeModal())),body);
-  let dirty = false, saving = false;
-  dialog.canLeave = () => !saving && (!dirty || window.confirm('تغییرات ذخیره نشده کنار گذاشته شوند؟'));
+  let isDirty = () => false, saving = false;
+  dialog.canLeave = () => !saving && (!isDirty() || window.confirm('تغییرات ذخیره نشده کنار گذاشته شوند؟'));
   dialog.restoreFocus = () => {
     const target = trigger.isConnected ? trigger : document.getElementById(trigger.id);
     target?.focus({preventScroll:true});
@@ -76,10 +116,12 @@ function editUser(ctx, item, trigger) {
     try { u = (await api.request('GET',path)).user; }
     catch { body.replaceChildren(button('دریافت ناموفق، تلاش دوباره',reload)); return; }
     if (!dialog.isConnected) return;
-    dirty = false;
+    isDirty = () => false;
     title.textContent = u.displayName;
     const message = el('div',{role:'status'});
-    const form = el('form',{className:'stack',onInput:()=>{dirty=true;},onSubmit:async e=>{
+    let baseline = [];
+    const touched = new Set();
+    const form = el('form',{className:'stack',autocomplete:'off',onSubmit:async e=>{
       e.preventDefault();
       if (saving) return;
       const fd = new FormData(form);
@@ -90,14 +132,20 @@ function editUser(ctx, item, trigger) {
       }
       const profile = profileChanges(fd,u.profile);
       if (Object.keys(profile).length) patch.profile=profile;
-      if (!Object.keys(patch).length) { dirty=false; message.textContent='تغییری ثبت نشده است.'; return; }
+      if (!Object.keys(patch).length) {
+        touched.clear();
+        baseline = snapshotFormValues(form);
+        message.textContent='تغییری ثبت نشده است.';
+        return;
+      }
       if ((patch.role||patch.status) && !window.confirm('وضعیت یا نقش این کاربر تغییر کند؟ تغییر نقش یا غیرفعال‌سازی نشست‌ها را می‌بندد.')) return;
       saving=true;
       const controls = [...form.elements];
       controls.forEach(n=>n.disabled=true);
       try {
         await api.adminUpdateUser(u.id,{...patch,expectedProfileVersion:u.profileVersion});
-        dirty=false;
+        touched.clear();
+        baseline = snapshotFormValues(form);
         actions.showToast('مشخصات ذخیره شد.','success');
         await actions.loadAdminUsers();
         await reload();
@@ -113,10 +161,18 @@ function editUser(ctx, item, trigger) {
       } finally { saving=false; controls.forEach(n=>n.disabled=false); }
     }},
       grid(field('displayName','نام نمایشی',u.displayName,{required:true,maxlength:120}),
-        field('username','نام کاربری',u.username,{required:true}),
-        field('email','ایمیل',u.email,{type:'email'}),
+        field('username','نام کاربری',u.username,{required:true,autocomplete:'off'}),
+        field('email','ایمیل',u.email,{type:'email',autocomplete:'off'}),
         select('role','نقش',roles,u.role),select('status','وضعیت حساب',statuses,u.status)),
       profileInputs(u.profile), message, el('button',{type:'submit',className:'btn btn-primary'},'ذخیره مشخصات'));
+    baseline = snapshotFormValues(form);
+    const markTouched = e => {
+      if (!e.isTrusted || isAutofilledControl(e.target)) return;
+      touched.add(e.target);
+    };
+    form.addEventListener('input', markTouched);
+    form.addEventListener('change', markTouched);
+    isDirty = () => isFormDirty(form, baseline, touched);
     const devices = lazySection('دستگاه‌ها و نشست‌ها',async refresh=>{
       const {items} = await api.request('GET',path+'/devices');
       const utc = v=>date(v && v.replace(' ','T')+'Z');
@@ -198,9 +254,31 @@ export function adminTabs(ctx, parts, options, duration) {
     }
   `);
   root.prepend(css);
-  const dirty=new Set();
-  root.addEventListener('input',e=>{if(e.target.form && e.target.form!==search)dirty.add(e.target.form);});
-  root.addEventListener('reset',e=>dirty.delete(e.target));
+  const formStates=new Map();
+  for (const form of root.querySelectorAll('form')) {
+    if (form!==search) formStates.set(form,{baseline:snapshotFormValues(form),touched:new Set()});
+  }
+  const trackInteraction=e=>{
+    const form=e.target?.form;
+    if (!form || form===search || !e.isTrusted || isAutofilledControl(e.target)) return;
+    const entry=formStates.get(form);
+    if (entry) entry.touched.add(e.target);
+  };
+  root.addEventListener('input',trackInteraction);
+  root.addEventListener('change',trackInteraction);
+  root.addEventListener('reset',e=>{
+    const form=e.target;
+    const entry=formStates.get(form);
+    if (!entry) return;
+    entry.touched.clear();
+    queueMicrotask(()=>{ entry.baseline=snapshotFormValues(form); });
+  });
+  function hasDirtyForm() {
+    for (const [form,entry] of formStates.entries()) {
+      if (form.isConnected && isFormDirty(form,entry.baseline,entry.touched)) return true;
+    }
+    return false;
+  }
   function activate(key) {
     state.adminTab=key;
     users.style.display=key==='users'?'':'none';
@@ -208,7 +286,7 @@ export function adminTabs(ctx, parts, options, duration) {
     tabs.replaceChildren(...[['users','کاربران و اشتراک‌ها'],['content','محتوا و انتشار']].map(([id,t])=>{
       const b=button(t,()=>{
         if(id===key)return;
-        if(dirty.size && !window.confirm('فرم ذخیره‌نشده دارید. تب عوض شود؟'))return;
+        if(hasDirtyForm() && !window.confirm('فرم ذخیره‌نشده دارید. تب عوض شود؟'))return;
         activate(id);
         tabs.querySelector('[aria-pressed="true"]').focus();
       },id===key);
