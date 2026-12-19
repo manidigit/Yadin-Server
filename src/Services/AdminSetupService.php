@@ -11,6 +11,9 @@ use Yadin\Support\Env;
 
 final class AdminSetupService
 {
+    private const HARDENED_MIGRATION_018_FILE = '018_vocabulary_split_and_cleanup.sql';
+    private const HARDENED_MIGRATION_018_SHA256 = '800dd36115b2e1e4a0f502c51923e0e7da86dcafdf39c55ed5ddedcba2a44e56';
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly AuthService $authService,
@@ -184,6 +187,63 @@ final class AdminSetupService
                 }
             }
         }
+
+        $this->reconcileHardenedMigration018Checksum();
+    }
+
+    /**
+     * Reconciles schema_migrations checksum for migration 018 when the file was hardened
+     * after rev_split_018 had already been applied on production MySQL/MariaDB.
+     * Strictly pinned to the known hardened SHA-256 so MigrationRunner's tamper guard remains active.
+     */
+    private function reconcileHardenedMigration018Checksum(): void
+    {
+        $m018Path = rtrim($this->migrationsDir, '/\\') . '/' . self::HARDENED_MIGRATION_018_FILE;
+        if (!is_file($m018Path) || !$this->tableExists('schema_migrations') || !$this->tableExists('vocabulary_revisions')) {
+            return;
+        }
+
+        $sql = file_get_contents($m018Path);
+        if (!is_string($sql)) {
+            return;
+        }
+        $diskChecksum = hash('sha256', $sql);
+        if (!hash_equals(self::HARDENED_MIGRATION_018_SHA256, $diskChecksum)) {
+            return;
+        }
+
+        $runner = new MigrationRunner($this->pdo, $this->migrationsDir);
+        $applied = $runner->getAppliedMigrations();
+        $recorded = $applied[self::HARDENED_MIGRATION_018_FILE]['checksum'] ?? null;
+        if ($recorded === null || hash_equals($recorded, $diskChecksum)) {
+            return;
+        }
+
+        $revExists = $this->pdo->query(
+            "SELECT 1 FROM vocabulary_revisions WHERE seed_version = 'rev_split_018' LIMIT 1"
+        )->fetchColumn();
+        if ($revExists === false) {
+            return;
+        }
+
+        if ($this->tableExists('concepts')) {
+            $this->pdo->exec(
+                "UPDATE concepts
+                 SET status = 'archived',
+                     deleted_at = COALESCE(deleted_at, UTC_TIMESTAMP())
+                 WHERE public_id = 'aca38c3c-f6e3-4845-a48d-40b35ebbf2b2'
+                   AND owner_user_id IS NULL
+                   AND active = 0
+                   AND (status <> 'archived' OR deleted_at IS NULL)"
+            );
+        }
+
+        $this->pdo->prepare(
+            'UPDATE schema_migrations SET checksum = :checksum WHERE version = :version'
+        )->execute([
+            'checksum' => self::HARDENED_MIGRATION_018_SHA256,
+            'version' => self::HARDENED_MIGRATION_018_FILE,
+        ]);
     }
 
     private function tableExists(string $table): bool

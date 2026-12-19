@@ -4,6 +4,8 @@
 
 ## Backend CI - اصلاح تست مراحل ۲۰گانه و حفظ `priority_stage` هنگام ویرایش — 2026-12-19
 
+- **هم‌ترازسازی قفل‌شدهٔ checksum مهاجرت ۰۱۸ (`src/Services/AdminSetupService.php`):**
+  - افزودن `reconcileHardenedMigration018Checksum()` برای هم‌ترازسازی خودکار checksum مهاجرت `018_vocabulary_split_and_cleanup.sql` روی دیتابیس‌های MySQL/MariaDB فقط در صورتی که `rev_split_018` قبلاً ثبت شده باشد و فایل روی دیسک دقیقاً با هش نسخهٔ سخت‌سازی‌شده (`800dd36115b2e1e4a0f502c51923e0e7da86dcafdf39c55ed5ddedcba2a44e56`) برابر باشد (همراه با تکمیل `status = 'archived'` و `deleted_at` مدخل `aca38c3c-f6e3-4845-a48d-40b35ebbf2b2` در صورت اجرای نسخهٔ اولیه) تا نگهبان امنیتی `MigrationRunner` دست‌نخورده بماند و مهاجرت‌های `019` و `020` اجرا شوند.
 - **اصلاح آزمون `tests/run.php` (تست `Priority stage`):**
   - جایگزینی توابع کمکی تعریف‌نشده (`makeApp`، `seedUser`، `loginUser`، `bearer`) با الگوی استاندارد ایزولهٔ `TestDatabase::createPdo()` و `App::createRouter(...)` و مقداردهی توکن اختصاصی `ADMIN_BOOTSTRAP_TOKEN` داخل خود تست (رفع خطای `403` ناشی از مقدار قدیمی متغیر بیرونی).
   - اصلاح `->statusCode` به `->status()`، اصلاح کد وضعیت `publish` از `200` به `201`، انتقال پارامترهای `snapshot` به آرگومان `$query` به‌جای قرار دادن در `$path` و اصلاح نقش کاربری از `'user'` به `'member'`.
