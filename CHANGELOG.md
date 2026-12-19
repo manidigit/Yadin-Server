@@ -5,7 +5,7 @@
 ## Backend CI - اصلاح تست مراحل ۲۰گانه و حفظ `priority_stage` هنگام ویرایش — 2026-12-19
 
 - **اصلاح آزمون `tests/run.php` (تست `Priority stage`):**
-  - جایگزینی توابع کمکی تعریف‌نشده (`makeApp`، `seedUser`، `loginUser`، `bearer`) با الگوی استاندارد ایزولهٔ `TestDatabase::createPdo()` و `App::createRouter(...)`.
+  - جایگزینی توابع کمکی تعریف‌نشده (`makeApp`، `seedUser`، `loginUser`، `bearer`) با الگوی استاندارد ایزولهٔ `TestDatabase::createPdo()` و `App::createRouter(...)` و مقداردهی توکن اختصاصی `ADMIN_BOOTSTRAP_TOKEN` داخل خود تست (رفع خطای `403` ناشی از مقدار قدیمی متغیر بیرونی).
   - اصلاح `->statusCode` به `->status()`، اصلاح کد وضعیت `publish` از `200` به `201`، انتقال پارامترهای `snapshot` به آرگومان `$query` به‌جای قرار دادن در `$path` و اصلاح نقش کاربری از `'user'` به `'member'`.
   - افزودن پوشش کامل برای اعتبارسنجی مقادیر نامعتبر (`21`، `0`، `1.5`، `true`)، مسیر `/api/v1/vocabulary/changes`، حفظ `priority_stage` هنگام ویرایش بدون ارسال فیلد، جایگزینی صریح آن و اطمینان از `NULL` ماندن ستون `priority_stage` برای واژگان شخصی.
 - **اصلاح حفظ `priority_stage` در سرویس‌های سرور (`src/Services/VocabularyPublisherService.php`، `src/Services/SeedImportService.php`):**

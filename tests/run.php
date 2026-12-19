@@ -3153,13 +3153,16 @@ test('Storage retention: attempts, audit logs, admin requests and rate limits pr
     }
 });
 
-test('Priority stage: migration 019, publish validation/auto-classification, snapshot/changes, update preservation, and personal NULL', function () use ($bootstrapToken): void {
+test('Priority stage: migration 019, publish validation/auto-classification, snapshot/changes, update preservation, and personal NULL', function (): void {
     $m019 = file_get_contents(YADIN_ROOT . '/database/migrations/019_priority_stage_column.sql');
     assertTrue(is_string($m019) && str_contains($m019, 'ADD COLUMN IF NOT EXISTS priority_stage TINYINT UNSIGNED NULL'), '019 must add priority_stage column');
     assertTrue(str_contains($m019, 'idx_concepts_priority_stage'), '019 must index priority_stage');
     assertTrue(str_contains($m019, 'owner_user_id IS NULL AND priority_stage IS NULL'), '019 must only backfill global concepts');
 
     $db = TestDatabase::createPdo();
+    $bootstrapToken = str_repeat('e3f4a5b6', 8);
+    putenv('ADMIN_BOOTSTRAP_TOKEN=' . $bootstrapToken);
+    $_ENV['ADMIN_BOOTSTRAP_TOKEN'] = $bootstrapToken;
     $router = App::createRouter(static fn(): PDO => $db, ['https://yadin.manico.es']);
 
     $boot = dispatch($router, 'POST', '/api/v1/admin/bootstrap', [
