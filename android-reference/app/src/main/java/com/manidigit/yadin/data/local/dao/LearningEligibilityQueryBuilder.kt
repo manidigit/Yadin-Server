@@ -511,7 +511,7 @@ object LearningEligibilityQueryBuilder {
             "3"
         }
         val sql = StringBuilder(
-            "SELECT DISTINCT ls.conceptId AS conceptId, " +
+            "SELECT ls.conceptId AS conceptId, " +
                 "c.scope AS scope, " +
                 "COALESCE(ds.current, 'EASY') AS current, " +
                 "c.priorityStage AS priorityStage, " +

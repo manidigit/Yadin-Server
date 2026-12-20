@@ -201,6 +201,7 @@ class ReviewViewModel(
     ) {
         if (_isStartingSession.value) return
         _isStartingSession.value = true
+        countJob?.cancel()
         scope.launch {
             try {
                 _reviewErrorMessage.value = null

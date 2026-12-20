@@ -306,4 +306,31 @@ class ReviewQueueLogicTest {
         )
         assertEquals(listOf("s2_due", "s5_old", "s5_new", "s9_fresh"), filterSelected)
     }
+
+    @Test
+    fun `StageClassifier indexed phrase lexicons, fallbacks, and cached lookups preserve exact stages`() {
+        val cases = listOf(
+            // Proverbs (stage 19): interior anchor & 2-word fallback
+            Triple("Más vale pájaro en mano que ciento volando", "PHRASE", "MEDIUM") to 19,
+            Triple("Cría cuervos y te sacarán los ojos", "PHRASE", "HARD") to 19,
+            // Tech driving & medical (stage 20)
+            Triple("La luz de gálibo", "PHRASE", "HARD") to 20,
+            Triple("Sufrió un paro cardíaco", "PHRASE", "HARD") to 20,
+            // Idioms (17) and collocations (16)
+            Triple("Esto es pan comido, ser pan comido", "PHRASE", "MEDIUM") to 17,
+            Triple("Darse cuenta del error", "PHRASE", "MEDIUM") to 16,
+            // Subjunctive triggers (15)
+            Triple("Ojalá tengas suerte", "PHRASE", "MEDIUM") to 15,
+            // Infinitive non-regression check
+            Triple("caminar", "WORD", "EASY") to 2,
+            Triple("el lugar", "WORD", "EASY") to 1
+        )
+        for ((input, expected) in cases) {
+            val (text, type, diff) = input
+            val first = StageClassifier.classify(text, entryType = type, defaultDifficulty = diff)
+            val second = StageClassifier.classify(text, entryType = type, defaultDifficulty = diff)
+            assertEquals("Unexpected stage for '$text'", expected, first)
+            assertEquals("Cached stage mismatch for '$text'", first, second)
+        }
+    }
 }

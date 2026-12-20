@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android - بهینه‌سازی سرعت شروع مرور و حذف قفل ترد اصلی — 2026-12-20
+
+- **حذف اجرای هم‌زمان روی ترد رابط کاربری و کوچک‌سازی تراکنش دیتابیس (`ReviewRepository.kt`، `ReviewViewModel.kt`):**
+  - انتقال کامل `evaluateCandidateAvailability` و بخش‌های خواندنی و مرتب‌سازی `createFilteredSession` به `Dispatchers.IO` (و اجرای حلقهٔ دسته‌بندی پویا در `Dispatchers.Default`).
+  - محدود کردن `runInTransaction` در `createFilteredSession` صرفاً به پاک‌سازی نشست‌های ناتمام قبلی (`abandonOrphanActiveSessions`) و درج نشست و آیتم‌های انتخاب‌شده، به‌جای قفل کردن طولانی‌مدت SQLite در زمان واکشی و دسته‌بندی بیش از ۱۳ هزار واژه.
+  - لغو `countJob` در حال اجرا هنگام فراخوانی `startFilteredSession` در `ReviewViewModel` تا شمارش فیلتر صفحهٔ تنظیمات با شروع نشست مرور تداخل ایجاد نکند.
+- **بهینه‌سازی کوئری‌ها و ذخیرهٔ یک‌بارهٔ مراحل (`ConceptDao.kt`، `LearningEligibilityQueryBuilder.kt`، `ReviewRepository.kt`):**
+  - حذف `SELECT DISTINCT` اضافه در `LearningEligibilityQueryBuilder.buildFilteredCandidateMetasSpec` (با اتکا به ایندکس یکتای `(conceptId, direction)` در `learning_states` و `difficulty_states`) برای جلوگیری از ساخت Temp B-Tree در SQLite.
+  - استفاده از واکشی دسته‌ای مسطح (`getConceptsByIds`، `getContentsForConceptsByLanguage`، `getDifficultyStatesForConcepts`، و `getCategoriesForConcepts` فقط برای واژگان فاقد `categoryId`) در `resolveDynamicStageMap` روی دیتابیس Room همراه با حفظ مسیر جایگزین `getClassificationMetaByIds` (با `LEFT JOIN difficulty_states` به‌جای زیرکوئری همبسته) برای تست‌ها؛ و ذخیرهٔ درجا (`UPDATE ... WHERE scope = 'global' AND priorityStage IS NULL`) در یک تراکنش تا مرورهای بعدی نیازی به طبقه‌بندی مجدد نداشته باشند.
+- **شتاب‌دهی `StageClassifier` و کش درونی (`StageClassifier.kt`، `StageClassifierLexicons.kt`):**
+  - نمایه‌سازی واژه‌نامه‌های عبارتی (`TECH_DRIVING_INDEX`، `TECH_MEDICAL_INDEX`، `PROVERBS_INDEX`، `COLLOCATIONS_16_INDEX`، `IDIOMS_17_INDEX`، `SUBJ_TRIGGERS_INDEX`، `COMPLEX_REL_INDEX`) بر اساس کلمهٔ لنگر، حذف ساخت مکرر `Set` و `Regex`، توکنایز تک‌گذری، بهینه‌سازی `isSpanishInfinitive` و افزودن کش `ConcurrentHashMap` محدود به ۲۰ هزار مدخل.
+- **راستی‌آزمایی (`ReviewQueueLogicTest.kt`):**
+  - افزودن تست بررسی انطباق مراحل و کش برای واژه‌نامه‌های نمایه‌شده در `StageClassifier` و اجرای کامل `./gradlew :app:testDebugUnitTest` روی اپ اندروید (۱۸۳ تست در ۲۴ مجموعه، بدون خطا).
+
 ## Backend CI - اصلاح تست مراحل ۲۰گانه و حفظ `priority_stage` هنگام ویرایش — 2026-12-19
 
 - **هم‌ترازسازی قفل‌شدهٔ checksum مهاجرت ۰۱۸ (`src/Services/AdminSetupService.php`):**

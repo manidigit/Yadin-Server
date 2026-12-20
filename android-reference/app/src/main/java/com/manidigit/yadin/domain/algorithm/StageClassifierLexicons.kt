@@ -488,6 +488,64 @@ internal object StageClassifierLexicons {
         "a través de", "sin embargo", "a pesar de", "mientras que", "a medida que"
     )
 
+    private val ES_WORD_TOKEN_REGEX = Regex("[a-záéíóúüñ]+")
+
+    internal data class IndexedPhraseList(
+        val byAnchorToken: Map<String, List<String>>,
+        val fallbackPhrases: List<String>
+    )
+
+    private fun buildWholePhraseIndex(phrases: List<String>): IndexedPhraseList {
+        val map = HashMap<String, MutableList<String>>(phrases.size * 2)
+        val fallback = ArrayList<String>()
+        for (phrase in phrases) {
+            // Longest pure-letter token inside phrase maximizes selectivity and is guaranteed
+            // to appear as an exact RE_WORDS token whenever containsWholePhrase(low, phrase) matches.
+            val anchor = ES_WORD_TOKEN_REGEX.findAll(phrase)
+                .map { it.value }
+                .maxByOrNull { it.length }
+            if (anchor != null) {
+                map.getOrPut(anchor) { ArrayList(2) }.add(phrase)
+            } else {
+                fallback.add(phrase)
+            }
+        }
+        return IndexedPhraseList(map, fallback)
+    }
+
+    private fun buildSubstringProverbIndex(phrases: List<String>): IndexedPhraseList {
+        val map = HashMap<String, MutableList<String>>(phrases.size * 2)
+        val fallback = ArrayList<String>()
+        for (phrase in phrases) {
+            val firstSpace = phrase.indexOf(' ')
+            val lastSpace = phrase.lastIndexOf(' ')
+            val interior = if (firstSpace >= 0 && lastSpace > firstSpace) {
+                phrase.substring(firstSpace + 1, lastSpace)
+            } else {
+                ""
+            }
+            // Any pure-letter token surrounded by spaces inside the proverb is guaranteed
+            // to appear as an exact RE_WORDS token whenever `phrase in low` is true.
+            val anchor = ES_WORD_TOKEN_REGEX.findAll(interior)
+                .map { it.value }
+                .maxByOrNull { it.length }
+            if (anchor != null) {
+                map.getOrPut(anchor) { ArrayList(2) }.add(phrase)
+            } else {
+                fallback.add(phrase)
+            }
+        }
+        return IndexedPhraseList(map, fallback)
+    }
+
+    internal val TECH_DRIVING_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(TECH_DRIVING_WORDS) }
+    internal val TECH_MEDICAL_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(TECH_MEDICAL_WORDS) }
+    internal val PROVERBS_INDEX: IndexedPhraseList by lazy { buildSubstringProverbIndex(PROVERBS_REFRANES) }
+    internal val COLLOCATIONS_16_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(COLLOCATIONS_STAGE16) }
+    internal val IDIOMS_17_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(IDIOMS_SLANG_STAGE17) }
+    internal val SUBJ_TRIGGERS_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(SUBJ_TRIGGERS) }
+    internal val COMPLEX_REL_INDEX: IndexedPhraseList by lazy { buildWholePhraseIndex(COMPLEX_REL_MARKERS) }
+
     val WORD_STAGE_LEXICON: Map<String, Int> by lazy {
         val map = HashMap<String, Int>(1024)
         fun seed(words: Set<String>, stage: Int) {
@@ -523,12 +581,15 @@ internal object StageClassifierLexicons {
         val w = StageClassifier.normalizeToken(word)
         if (w.length < 2 || w in NON_INF_WORDS) return false
         if (w in KNOWN_INF_EXACT) return true
-        if (RE_INF_REFL.containsMatchIn(w)) return w.length >= 5
-        if (RE_INF_END.containsMatchIn(w) && !RE_INF_EXCL.containsMatchIn(w)) return w.length >= 4
-        return false
+        if (w.endsWith("arse") || w.endsWith("erse") || w.endsWith("irse") ||
+            w.endsWith("árse") || w.endsWith("érse") || w.endsWith("írse")
+        ) {
+            return w.length >= 5
+        }
+        val endsInf = w.endsWith("ar") || w.endsWith("er") || w.endsWith("ir") || w.endsWith("eír")
+        if (!endsInf) return false
+        val excluded = w.endsWith("dor") || w.endsWith("tor") || w.endsWith("sor") ||
+            w.endsWith("ior") || w.endsWith("ular") || w.endsWith("ilar")
+        return !excluded && w.length >= 4
     }
-
-    private val RE_INF_REFL = Regex("(?:arse|erse|irse|árse|érse|írse)$")
-    private val RE_INF_END = Regex("(?:ar|er|ir|eír)$")
-    private val RE_INF_EXCL = Regex("(?:dor|tor|sor|ior|ular|ilar)$")
 }

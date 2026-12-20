@@ -121,14 +121,16 @@ interface ConceptDao {
              WHERE cnt.conceptId = c.id AND cnt.languageCode = 'es'
              ORDER BY cnt.translationIndex ASC
              LIMIT 1) AS spanishText,
-            (SELECT ds.current FROM difficulty_states ds
-             WHERE ds.conceptId = c.id AND ds.direction = 'NORMAL'
-             LIMIT 1) AS defaultDifficulty
+            ds.current AS defaultDifficulty
         FROM concepts c
         LEFT JOIN categories cat ON cat.id = c.categoryId
+        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = 'NORMAL')
         WHERE c.id IN (:conceptIds)
     """)
     suspend fun getClassificationMetaByIds(conceptIds: List<String>): List<ConceptClassificationMeta>
+
+    @Query("UPDATE concepts SET priorityStage = :stage WHERE scope = 'global' AND priorityStage IS NULL AND id IN (:conceptIds)")
+    suspend fun backfillGlobalPriorityStages(stage: Int, conceptIds: List<String>)
 
     @Query("SELECT * FROM concepts WHERE active = 1 ORDER BY createdAt DESC")
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>>
