@@ -528,8 +528,24 @@ final class VocabularyPublisherService
      */
     private function replaceGlobalOutgoingRelations(int $sourceInternalId, string $sourcePubId, array $relations, string $now): void
     {
-        $this->pdo->prepare('DELETE FROM concept_relations WHERE owner_user_id IS NULL AND source_concept_id = :sid')
-            ->execute(['sid' => $sourceInternalId]);
+        $symList = implode(', ', array_map(
+            static fn(string $t): string => "'" . $t . "'",
+            BilingualCatalogHelper::SYMMETRIC_RELATION_TYPES
+        ));
+        // Delete directed outgoing relations owned by this source concept,
+        // and symmetric relations touching either endpoint (since canonical rows store source_concept_id < target_concept_id).
+        $this->pdo->prepare(
+            "DELETE FROM concept_relations
+             WHERE owner_user_id IS NULL
+               AND (
+                   (source_concept_id = :sid_dir AND relation_type NOT IN ({$symList}))
+                   OR ((source_concept_id = :sid_sym1 OR target_concept_id = :sid_sym2) AND relation_type IN ({$symList}))
+               )"
+        )->execute([
+            'sid_dir' => $sourceInternalId,
+            'sid_sym1' => $sourceInternalId,
+            'sid_sym2' => $sourceInternalId,
+        ]);
 
         if ($relations === []) {
             return;
@@ -553,6 +569,9 @@ final class VocabularyPublisherService
                 continue;
             }
             $tidInt = (int) $tid;
+            if ($tidInt === $sourceInternalId) {
+                continue;
+            }
             $canon = BilingualCatalogHelper::canonicalizeRelationEndpoints(
                 $sourceInternalId,
                 $sourcePubId,

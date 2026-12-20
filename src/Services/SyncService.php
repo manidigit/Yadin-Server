@@ -1630,12 +1630,17 @@ final class SyncService
             $effectivePubId = (string) $existing['public_id'];
             $prevAt = (int) $existing['last_attempt_at'];
             $prevDev = (int) $existing['last_device_id'];
-            $newRev = ((int) $existing['rev']) + 1;
-            $effectiveVh = ($vh === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
+            $existingVh = (int) $existing['has_reached_very_hard'];
+            $effectiveVh = ($vh === 1 || $existingVh === 1) ? 1 : 0;
+            $effectiveClientUpdatedAt = max($clientUpdatedAt, (int) $existing['client_updated_at']);
+            $totalReviews = (int) $existing['total_reviews'];
+            $totalCorrect = (int) $existing['total_correct'];
+            $lapses = (int) $existing['lapses'];
 
             // Only advance scheduling fields if incoming attempt timestamp wins tie-breaker (or matches).
             $acceptSchedule = ($attemptAt > $prevAt) || ($attemptAt === $prevAt && $devId >= $prevDev) || $prevAt === 0;
             if ($acceptSchedule) {
+                $newRev = ((int) $existing['rev']) + 1;
                 $this->pdo->prepare(
                     'UPDATE user_card_state
                      SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
@@ -1653,9 +1658,83 @@ final class SyncService
                     'fsrs_lapses' => $fsrsLapses, 'fsrs_state' => $fsrsState,
                     'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $effectiveVh,
                     'lat' => $attemptAt, 'ldev' => $devId,
-                    'rev' => $newRev, 'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                    'rev' => $newRev, 'cuat' => $effectiveClientUpdatedAt,
                     'now' => $now, 'id' => (int) $existing['id'], 'uid' => $userId,
                 ]);
+                $record = [
+                    'id' => $effectivePubId,
+                    'conceptId' => $conceptPubId,
+                    'direction' => $direction,
+                    'targetLanguage' => $targetLang,
+                    'stage' => $stage,
+                    'nextReviewDay' => $nextReviewDay,
+                    'lastReviewedDay' => $lastReviewedDay,
+                    'sm2Repetitions' => $sm2Reps,
+                    'sm2EasinessFactor' => $sm2Ef,
+                    'sm2IntervalDays' => $sm2Int,
+                    'fsrsStability' => $fsrsStab,
+                    'fsrsDifficulty' => $fsrsDiff,
+                    'fsrsReps' => $fsrsReps,
+                    'fsrsLapses' => $fsrsLapses,
+                    'fsrsState' => $fsrsState,
+                    'difficulty' => $difficulty,
+                    'difficultyConsecutiveCorrect' => $cc,
+                    'difficultyConsecutiveWrong' => $cw,
+                    'hasReachedVeryHard' => $effectiveVh === 1,
+                    'totalReviews' => $totalReviews,
+                    'totalCorrect' => $totalCorrect,
+                    'lapses' => $lapses,
+                    'lastAttemptAt' => $attemptAt,
+                    'lastDeviceId' => $devId,
+                    'rev' => $newRev,
+                    'clientUpdatedAt' => $effectiveClientUpdatedAt,
+                ];
+                $this->appendChangeLog($userId, 'user_card_state', $effectivePubId, 'upsert', $record, $newRev, $now);
+            } elseif ($effectiveVh !== $existingVh) {
+                $newRev = ((int) $existing['rev']) + 1;
+                $this->pdo->prepare(
+                    'UPDATE user_card_state
+                     SET has_reached_very_hard = :vh, rev = :rev, client_updated_at = :cuat, updated_at = :now
+                     WHERE id = :id AND user_id = :uid'
+                )->execute([
+                    'vh' => $effectiveVh,
+                    'rev' => $newRev,
+                    'cuat' => $effectiveClientUpdatedAt,
+                    'now' => $now,
+                    'id' => (int) $existing['id'],
+                    'uid' => $userId,
+                ]);
+                $record = [
+                    'id' => $effectivePubId,
+                    'conceptId' => $conceptPubId,
+                    'direction' => $direction,
+                    'targetLanguage' => (string) $existing['target_language'],
+                    'stage' => (string) $existing['stage'],
+                    'nextReviewDay' => $existing['next_review_day'] !== null ? (string) $existing['next_review_day'] : null,
+                    'lastReviewedDay' => $existing['last_reviewed_day'] !== null ? (string) $existing['last_reviewed_day'] : null,
+                    'sm2Repetitions' => (int) $existing['sm2_repetitions'],
+                    'sm2EasinessFactor' => (float) $existing['sm2_easiness_factor'],
+                    'sm2IntervalDays' => (int) $existing['sm2_interval_days'],
+                    'fsrsStability' => (float) $existing['fsrs_stability'],
+                    'fsrsDifficulty' => (float) $existing['fsrs_difficulty'],
+                    'fsrsReps' => (int) $existing['fsrs_reps'],
+                    'fsrsLapses' => (int) $existing['fsrs_lapses'],
+                    'fsrsState' => (int) $existing['fsrs_state'],
+                    'difficulty' => (string) $existing['difficulty'],
+                    'difficultyConsecutiveCorrect' => (int) $existing['difficulty_consecutive_correct'],
+                    'difficultyConsecutiveWrong' => (int) $existing['difficulty_consecutive_wrong'],
+                    'hasReachedVeryHard' => $effectiveVh === 1,
+                    'totalReviews' => $totalReviews,
+                    'totalCorrect' => $totalCorrect,
+                    'lapses' => $lapses,
+                    'lastAttemptAt' => $prevAt,
+                    'lastDeviceId' => $prevDev,
+                    'rev' => $newRev,
+                    'clientUpdatedAt' => $effectiveClientUpdatedAt,
+                ];
+                $this->appendChangeLog($userId, 'user_card_state', $effectivePubId, 'upsert', $record, $newRev, $now);
+            } else {
+                $newRev = (int) $existing['rev'];
             }
         } else {
             $effectivePubId = Uuid::isValid($entityId) ? strtolower($entityId) : Uuid::v4();
@@ -1688,26 +1767,37 @@ final class SyncService
                 'fsrs_lapses2' => $fsrsLapses, 'lat' => $attemptAt, 'ldev' => $devId,
                 'cuat' => $clientUpdatedAt, 'now' => $now, 'now2' => $now,
             ]);
+            $record = [
+                'id' => $effectivePubId,
+                'conceptId' => $conceptPubId,
+                'direction' => $direction,
+                'targetLanguage' => $targetLang,
+                'stage' => $stage,
+                'nextReviewDay' => $nextReviewDay,
+                'lastReviewedDay' => $lastReviewedDay,
+                'sm2Repetitions' => $sm2Reps,
+                'sm2EasinessFactor' => $sm2Ef,
+                'sm2IntervalDays' => $sm2Int,
+                'fsrsStability' => $fsrsStab,
+                'fsrsDifficulty' => $fsrsDiff,
+                'fsrsReps' => $fsrsReps,
+                'fsrsLapses' => $fsrsLapses,
+                'fsrsState' => $fsrsState,
+                'difficulty' => $difficulty,
+                'difficultyConsecutiveCorrect' => $cc,
+                'difficultyConsecutiveWrong' => $cw,
+                'hasReachedVeryHard' => $vh === 1,
+                'totalReviews' => 0,
+                'totalCorrect' => 0,
+                'lapses' => $fsrsLapses,
+                'lastAttemptAt' => $attemptAt,
+                'lastDeviceId' => $devId,
+                'rev' => $newRev,
+                'clientUpdatedAt' => $clientUpdatedAt,
+            ];
+            $this->appendChangeLog($userId, 'user_card_state', $effectivePubId, 'upsert', $record, $newRev, $now);
         }
 
-        $record = [
-            'id' => $effectivePubId,
-            'conceptId' => $conceptPubId,
-            'direction' => $direction,
-            'targetLanguage' => $targetLang,
-            'stage' => $stage,
-            'nextReviewDay' => $nextReviewDay,
-            'lastReviewedDay' => $lastReviewedDay,
-            'difficulty' => $difficulty,
-            'difficultyConsecutiveCorrect' => $cc,
-            'difficultyConsecutiveWrong' => $cw,
-            'hasReachedVeryHard' => $vh === 1,
-            'lastAttemptAt' => $attemptAt,
-            'lastDeviceId' => $devId,
-            'rev' => $newRev,
-            'clientUpdatedAt' => $clientUpdatedAt,
-        ];
-        $this->appendChangeLog($userId, 'user_card_state', $effectivePubId, 'upsert', $record, $newRev, $now);
         return $this->applied($idx, $opId, 'user_card_state', $effectivePubId, $newRev);
     }
 

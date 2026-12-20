@@ -479,7 +479,7 @@ CREATE TABLE concept_relations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id TEXT NOT NULL UNIQUE,
     owner_user_id INTEGER NULL,
-    owner_scope_key INTEGER NOT NULL DEFAULT 0,
+    owner_scope_key INTEGER GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED,
     source_concept_id INTEGER NOT NULL,
     source_concept_public_id TEXT NOT NULL,
     target_concept_id INTEGER NOT NULL,

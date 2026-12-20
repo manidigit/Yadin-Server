@@ -370,26 +370,37 @@ final class VocabularyQueryService
         }
 
         $relStmt = $this->pdo->prepare(
-            "SELECT public_id, source_concept_id, source_concept_public_id, target_concept_public_id,
+            "SELECT public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
                     relation_type, is_bidirectional, confidence, source, note
              FROM concept_relations
-             WHERE source_concept_id IN ({$placeholders})
+             WHERE (source_concept_id IN ({$placeholders})
+                    OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1))
                AND deleted_at IS NULL
              ORDER BY id ASC"
         );
-        $relStmt->execute($ids);
+        $relStmt->execute(array_merge($ids, $ids));
+        $idSet = array_fill_keys($ids, true);
         $relsBySourceConcept = [];
         foreach ($relStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
-            $relsBySourceConcept[(int) $rel['source_concept_id']][] = [
+            $isBi = ((int) $rel['is_bidirectional']) === 1;
+            $item = [
                 'id' => (string) $rel['public_id'],
                 'sourceConceptId' => (string) $rel['source_concept_public_id'],
                 'targetConceptId' => (string) $rel['target_concept_public_id'],
                 'relationType' => (string) $rel['relation_type'],
-                'isBidirectional' => ((int) $rel['is_bidirectional']) === 1,
+                'isBidirectional' => $isBi,
                 'confidence' => (float) $rel['confidence'],
                 'source' => (string) $rel['source'],
                 'note' => $rel['note'] !== null ? (string) $rel['note'] : null,
             ];
+            $srcId = (int) $rel['source_concept_id'];
+            $tgtId = (int) $rel['target_concept_id'];
+            if (isset($idSet[$srcId])) {
+                $relsBySourceConcept[$srcId][] = $item;
+            }
+            if ($isBi && $tgtId !== $srcId && isset($idSet[$tgtId])) {
+                $relsBySourceConcept[$tgtId][] = $item;
+            }
         }
 
         $result = [];

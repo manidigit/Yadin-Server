@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Backend & CI Audit - رفع خطای روابط متقارن در `tests/run.php` و ۵ اصلاح مرتبط نسخه ۵ — 2026-12-20
+
+- **رفع خطای بیلد گیتهاب (`tests/run.php`):** تطبیق assertion آزمون `Published global relation appears in /api/v1/vocabulary/relations` با ترتیب استانداردشده روابط متقارن (`source_concept_id < target_concept_id` و `isBidirectional: true`) برای رابطه `ANTONYM` بین `$globalNewId` و `$globalTargetId`.
+- **تکمیل رفتار روابط متقارن (`src/Services/VocabularyPublisherService.php` و `src/Services/VocabularyQueryService.php`):**
+  - در `replaceGlobalOutgoingRelations()`: تفکیک حذف روابط جهت‌دار (`source_concept_id`) از روابط متقارن (هر دو سر `source_concept_id` و `target_concept_id`) و جلوگیری از خودارجاعی.
+  - در هیدراتاسیون دسته‌ای `VocabularyQueryService`: خواندن روابط دوطرفه روی هر دو سر (`source_concept_id` و `target_concept_id` با `is_bidirectional = 1`) و اتصال آن‌ها به هر دو مفهوم در پاسخ `/snapshot` و `/changes`.
+- **ایمن‌سازی مهاجرت ۰۲۱ و آینه SQLite (`database/migrations/021_bilingual_concepts_and_translations.sql` و `tests/TestDatabase.php`):**
+  - جایگزینی جابه‌جایی مبتنی بر متغیرهای نشست (`@tmp_id`، `@tmp_pub`) در مهاجرت `021` با خوداتصال اتمیک روی زیرکوئری مشتق.
+  - تبدیل `concept_relations.owner_scope_key` در `tests/TestDatabase.php` به ستون محاسباتی `GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED` هم‌تراز با مهاجرت `005`.
+- **اصلاح قرارداد لاگ همگام‌سازی `user_card_state` (`src/Services/SyncService.php`):** افزودن کامل فیلدهای SM-2/FSRS و شمارنده‌های `totalReviews`/`totalCorrect`/`lapses` به `sync_change_log` در `applyUserCardState()`، استفاده از `$effectiveVh` و ثبت رکورد واقعی دیتابیس (بدون بازنویسی با تلاش قدیمی‌تر).
+- **راستی‌آزمایی:** افزودن تست رگرسیون در `tests/test_v5_step5_cutover.py` و عبور کامل آزمون‌های پایتون (`43/43`) و بررسی ساختاری فایل‌های PHP/SQL تغییریافته. (اجرای واقعی `php tests/run.php` به دلیل نبود `php` CLI در کانتینر در GitHub Actions تأیید خواهد شد.)
+
 ## Architecture v5 - صف معکوس یکتای فارسی و همگام‌سازی دوسویه `user_card_state` — 2026-12-20
 
 - **صف معکوس یکتاسازی‌شده (`REVERSE`) در حالت `bilingual`:**

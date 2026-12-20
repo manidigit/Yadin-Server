@@ -408,13 +408,15 @@ WHERE rev.relation_type IN ('SYNONYM', 'ANTONYM', 'CONTRAST', 'RELATED_TO')
   AND rev.source_concept_id > rev.target_concept_id;
 
 -- Flip remaining single non-canonical symmetric edges so source_concept_id < target_concept_id
-UPDATE concept_relations
-SET source_concept_id = (@tmp_id := source_concept_id),
-    source_concept_id = target_concept_id,
-    target_concept_id = @tmp_id,
-    source_concept_public_id = (@tmp_pub := source_concept_public_id),
-    source_concept_public_id = target_concept_public_id,
-    target_concept_public_id = @tmp_pub,
-    is_bidirectional = 1
-WHERE relation_type IN ('SYNONYM', 'ANTONYM', 'CONTRAST', 'RELATED_TO')
-  AND source_concept_id > target_concept_id;
+UPDATE concept_relations r
+JOIN (
+    SELECT id, source_concept_id, target_concept_id, source_concept_public_id, target_concept_public_id
+    FROM concept_relations
+    WHERE relation_type IN ('SYNONYM', 'ANTONYM', 'CONTRAST', 'RELATED_TO')
+      AND source_concept_id > target_concept_id
+) orig ON orig.id = r.id
+SET r.source_concept_id = orig.target_concept_id,
+    r.target_concept_id = orig.source_concept_id,
+    r.source_concept_public_id = orig.target_concept_public_id,
+    r.target_concept_public_id = orig.source_concept_public_id,
+    r.is_bidirectional = 1;

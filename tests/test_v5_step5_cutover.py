@@ -102,6 +102,36 @@ class TestV5Step5Cutover(unittest.TestCase):
         tr_dao = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/TranslationDao.kt").read_text(encoding="utf-8")
         self.assertIn("fun getAllActiveTranslations()", tr_dao)
 
+    def test_ci_canonical_relations_and_user_card_state_changelog_fixes(self):
+        run_php = (ROOT / "tests/run.php").read_text(encoding="utf-8")
+        self.assertIn("($relSrc === $globalTargetId && $relTgt === $globalNewId)", run_php)
+
+        pub_php = (ROOT / "src/Services/VocabularyPublisherService.php").read_text(encoding="utf-8")
+        self.assertIn("target_concept_id = :sid_sym2", pub_php)
+        self.assertIn("if ($tidInt === $sourceInternalId)", pub_php)
+
+        query_php = (ROOT / "src/Services/VocabularyQueryService.php").read_text(encoding="utf-8")
+        self.assertIn("OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1)", query_php)
+        self.assertIn("array_merge($ids, $ids)", query_php)
+
+        m021 = (ROOT / "database/migrations/021_bilingual_concepts_and_translations.sql").read_text(encoding="utf-8")
+        self.assertNotIn("@tmp_id", m021)
+        self.assertNotIn("@tmp_pub", m021)
+        self.assertIn("UPDATE concept_relations r", m021)
+
+        sync_php = (ROOT / "src/Services/SyncService.php").read_text(encoding="utf-8")
+        self.assertIn("'sm2Repetitions' => $sm2Reps,", sync_php)
+        self.assertIn("'fsrsStability' => $fsrsStab,", sync_php)
+        self.assertIn("'totalReviews' => $totalReviews,", sync_php)
+        self.assertIn("'hasReachedVeryHard' => $effectiveVh === 1,", sync_php)
+        self.assertIn("elseif ($effectiveVh !== $existingVh)", sync_php)
+
+        tdb_php = (ROOT / "tests/TestDatabase.php").read_text(encoding="utf-8")
+        self.assertEqual(
+            tdb_php.count("owner_scope_key INTEGER GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED,"),
+            3,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

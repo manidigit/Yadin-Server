@@ -1744,7 +1744,14 @@ test('Concept metadata (grammarRole, isNegative), global relations endpoint, foc
     $relItems = $relsEndpoint->jsonBody()['items'] ?? [];
     $foundGlobalRel = false;
     foreach ($relItems as $r) {
-        if (($r['id'] ?? '') === $globalRelId && ($r['sourceConceptId'] ?? '') === $globalNewId && ($r['targetConceptId'] ?? '') === $globalTargetId) {
+        if (($r['id'] ?? '') !== $globalRelId) {
+            continue;
+        }
+        $relSrc = $r['sourceConceptId'] ?? '';
+        $relTgt = $r['targetConceptId'] ?? '';
+        $matchesPair = ($relSrc === $globalNewId && $relTgt === $globalTargetId)
+            || ($relSrc === $globalTargetId && $relTgt === $globalNewId);
+        if ($matchesPair && $relSrc !== $relTgt) {
             $foundGlobalRel = true;
             assertEquals('ANTONYM', $r['relationType'] ?? null, 'Global relationType returned');
             assertEquals(true, $r['isBidirectional'] ?? null, 'Global isBidirectional returned');
