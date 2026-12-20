@@ -1,6 +1,7 @@
 package com.manidigit.yadin.data.sync
 
 import androidx.room.withTransaction
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
@@ -1073,6 +1074,7 @@ class CloudSyncManager(
             SyncPayloadBuilder.ENTITY_PERSONAL_CONCEPT -> {
                 if (change.operation == "delete" || payload.boolVal("deleted", false)) {
                     conceptDao.softDeleteConcept(change.entityId)
+                    database.translationDao().softDeleteByEsId(change.entityId)
                     return true
                 }
                 val dto = CloudJsonCodec.parseConcept(payload) ?: return false
@@ -1177,6 +1179,84 @@ class CloudSyncManager(
                     updatedAt = effectiveUpdatedAt
                 )
                 learningDao.insertDifficultyState(entity)
+                true
+            }
+
+            SyncPayloadBuilder.ENTITY_USER_CARD_STATE -> {
+                val ucsDao = database.userCardStateDao()
+                val conceptId = payload.str("conceptId")?.trim().orEmpty()
+                if (conceptId.isEmpty() || conceptDao.getConceptById(conceptId) == null) return false
+                val dir = parseEnum(payload.str("direction"), CardDirection.NORMAL)
+                val existing = ucsDao.getState(conceptId, dir)
+                val now = System.currentTimeMillis()
+                if (change.operation == "delete") {
+                    if (existing != null) {
+                        ucsDao.upsert(existing.copy(deletedAt = now, updatedAt = now, rev = existing.rev + 1L))
+                        return true
+                    }
+                    return false
+                }
+                val incomingAt = payload.longVal("lastAttemptAt", payload.longVal("clientUpdatedAt", 0L))
+                val existingAt = existing?.lastAttemptAt?.takeIf { it > 0L } ?: (existing?.clientUpdatedAt ?: 0L)
+                val incomingDev = payload.str("lastDeviceId").orEmpty()
+                val existingDev = existing?.lastDeviceId.orEmpty()
+                val incomingWins = existing == null ||
+                    existingAt == 0L ||
+                    incomingAt > existingAt ||
+                    (incomingAt == existingAt && incomingDev >= existingDev)
+                val diff = parseEnum(payload.str("difficulty"), existing?.difficulty ?: VocabularyDifficulty.EASY)
+                val reachedVh = (existing?.hasReachedVeryHard == true) ||
+                    payload.boolVal("hasReachedVeryHard", false) ||
+                    diff == VocabularyDifficulty.VERY_HARD
+                val totalReviews = maxOf(existing?.totalReviews ?: 0, payload.intVal("totalReviews", 0))
+                val totalCorrect = maxOf(existing?.totalCorrect ?: 0, payload.intVal("totalCorrect", 0))
+                val lapses = maxOf(existing?.lapses ?: 0, payload.intVal("lapses", 0))
+                val incomingRev = maxOf(change.version.toLong(), payload.longVal("rev", 1L))
+
+                val merged = if (incomingWins) {
+                    com.manidigit.yadin.data.local.entity.UserCardStateEntity(
+                        id = existing?.id ?: payload.str("id")?.takeIf { it.isNotBlank() } ?: change.entityId,
+                        conceptId = conceptId,
+                        direction = dir,
+                        targetLanguage = payload.str("targetLanguage")?.takeIf { it.isNotBlank() }
+                            ?: if (dir == CardDirection.REVERSE) "es" else "fa",
+                        stage = parseEnum(payload.str("stage"), Stage.DAILY),
+                        nextReviewDay = payload.str("nextReviewDay")?.takeIf { it.isNotBlank() },
+                        lastReviewedDay = payload.str("lastReviewedDay")?.takeIf { it.isNotBlank() },
+                        sm2Repetitions = payload.intVal("sm2Repetitions", 0),
+                        sm2EasinessFactor = payload.doubleVal("sm2EasinessFactor", 2.5),
+                        sm2IntervalDays = payload.intVal("sm2IntervalDays", 0),
+                        fsrsStability = payload.doubleVal("fsrsStability", 0.0),
+                        fsrsDifficulty = payload.doubleVal("fsrsDifficulty", 5.0),
+                        fsrsReps = payload.intVal("fsrsReps", 0),
+                        fsrsLapses = payload.intVal("fsrsLapses", 0),
+                        fsrsState = payload.intVal("fsrsState", 0),
+                        difficulty = diff,
+                        difficultyConsecutiveCorrect = payload.intVal("difficultyConsecutiveCorrect", 0),
+                        difficultyConsecutiveWrong = payload.intVal("difficultyConsecutiveWrong", 0),
+                        hasReachedVeryHard = reachedVh,
+                        totalReviews = totalReviews,
+                        totalCorrect = totalCorrect,
+                        lapses = lapses,
+                        lastAttemptAt = incomingAt,
+                        lastDeviceId = incomingDev,
+                        rev = maxOf(existing?.rev ?: 0L, incomingRev),
+                        clientUpdatedAt = maxOf(existing?.clientUpdatedAt ?: 0L, payload.longVal("clientUpdatedAt", incomingAt)),
+                        createdAt = existing?.createdAt ?: now,
+                        updatedAt = now,
+                        deletedAt = null
+                    )
+                } else {
+                    existing!!.copy(
+                        hasReachedVeryHard = reachedVh,
+                        totalReviews = totalReviews,
+                        totalCorrect = totalCorrect,
+                        lapses = lapses,
+                        rev = maxOf(existing.rev, incomingRev),
+                        updatedAt = now
+                    )
+                }
+                ucsDao.upsert(merged)
                 true
             }
 
@@ -1357,7 +1437,7 @@ class CloudSyncManager(
                 if (existing != null && existing.updatedAt > incomingUpdatedAt) {
                     return false
                 }
-                conceptRelationDao.upsertRelation(
+                val canonicalEntity = BilingualCatalogSupport.canonicalizeRelation(
                     ConceptRelationEntity(
                         id = relId,
                         sourceConceptId = srcId,
@@ -1371,6 +1451,26 @@ class CloudSyncManager(
                         updatedAt = incomingUpdatedAt
                     )
                 )
+                val existingByEndpoints = conceptRelationDao.getRelationsInvolvingConcept(canonicalEntity.sourceConceptId)
+                    .firstOrNull {
+                        it.id != canonicalEntity.id &&
+                            it.relationType == canonicalEntity.relationType &&
+                            it.sourceConceptId == canonicalEntity.sourceConceptId &&
+                            it.targetConceptId == canonicalEntity.targetConceptId
+                    }
+                if (existingByEndpoints != null) {
+                    if (existingByEndpoints.updatedAt > incomingUpdatedAt) {
+                        return false
+                    }
+                    conceptRelationDao.upsertRelation(
+                        canonicalEntity.copy(
+                            id = existingByEndpoints.id,
+                            createdAt = existingByEndpoints.createdAt
+                        )
+                    )
+                } else {
+                    conceptRelationDao.upsertRelation(canonicalEntity)
+                }
                 true
             }
 
@@ -1409,6 +1509,22 @@ class CloudSyncManager(
         val safePrimaryCategory = dto.categoryId?.takeIf { it in existingCatIds } ?: validCategoryIds.firstOrNull()
         val resolvedScope = if (scope == "global") "global" else (existingConcept?.scope ?: "personal")
 
+        val contentEntities = dto.contents.map { ct ->
+            ContentEntity(
+                id = ct.id,
+                conceptId = dto.id,
+                languageCode = ct.languageCode,
+                text = ct.text,
+                canonicalKey = ct.canonicalKey.ifBlank { TextUtilities.toCanonicalKey(ct.text) },
+                note = ct.note,
+                translationIndex = ct.translationIndex
+            )
+        }
+        val resolvedFullText = if (contentEntities.isNotEmpty()) {
+            BilingualCatalogSupport.extractEsFullText(contentEntities) ?: existingConcept?.fullText
+        } else {
+            existingConcept?.fullText
+        }
         val conceptEntity = ConceptEntity(
             id = dto.id,
             entryType = entryType,
@@ -1419,7 +1535,9 @@ class CloudSyncManager(
             grammarRole = GrammarRole.fromString(dto.grammarRole),
             isNegative = dto.isNegative,
             scope = resolvedScope,
-            priorityStage = if (resolvedScope == "personal") null else dto.priorityStage?.takeIf { it in 1..20 } ?: existingConcept?.priorityStage
+            priorityStage = if (resolvedScope == "personal") null else dto.priorityStage?.takeIf { it in 1..20 } ?: existingConcept?.priorityStage,
+            languageCode = "es",
+            fullText = resolvedFullText
         )
         if (existingConcept == null) {
             conceptDao.insertConcept(conceptEntity)
@@ -1427,20 +1545,19 @@ class CloudSyncManager(
             conceptDao.updateConcept(conceptEntity)
         }
 
-        if (dto.contents.isNotEmpty()) {
+        if (contentEntities.isNotEmpty()) {
             conceptDao.deleteContentsForConcept(dto.id)
-            val contentEntities = dto.contents.map { ct ->
-                ContentEntity(
-                    id = ct.id,
-                    conceptId = dto.id,
-                    languageCode = ct.languageCode,
-                    text = ct.text,
-                    canonicalKey = ct.canonicalKey.ifBlank { TextUtilities.toCanonicalKey(ct.text) },
-                    note = ct.note,
-                    translationIndex = ct.translationIndex
-                )
-            }
             conceptDao.insertContents(contentEntities)
+            BilingualCatalogSupport.syncConceptTranslations(
+                conceptDao = conceptDao,
+                translationDao = database.translationDao(),
+                esConcept = conceptEntity,
+                contents = contentEntities,
+                source = if (resolvedScope == "global") "SEED" else "USER",
+                now = now
+            )
+        } else if (!dto.active) {
+            database.translationDao().softDeleteByEsId(dto.id, now)
         }
 
         conceptDao.deleteConceptCategories(dto.id)
@@ -1510,23 +1627,27 @@ class CloudSyncManager(
                     conceptDao.getConceptById(relDto.targetConceptId) != null
                 ) {
                     validRelations.add(
-                        ConceptRelationEntity(
-                            id = relDto.id,
-                            sourceConceptId = relDto.sourceConceptId,
-                            targetConceptId = relDto.targetConceptId,
-                            relationType = rType,
-                            isBidirectional = relDto.isBidirectional,
-                            confidence = relDto.confidence.coerceIn(0.0, 1.0),
-                            source = relDto.source.ifBlank { "SEED" },
-                            note = relDto.note,
-                            createdAt = now,
-                            updatedAt = now
+                        BilingualCatalogSupport.canonicalizeRelation(
+                            ConceptRelationEntity(
+                                id = relDto.id,
+                                sourceConceptId = relDto.sourceConceptId,
+                                targetConceptId = relDto.targetConceptId,
+                                relationType = rType,
+                                isBidirectional = relDto.isBidirectional,
+                                confidence = relDto.confidence.coerceIn(0.0, 1.0),
+                                source = relDto.source.ifBlank { "SEED" },
+                                note = relDto.note,
+                                createdAt = now,
+                                updatedAt = now
+                            )
                         )
                     )
                 }
             }
             if (validRelations.isNotEmpty()) {
-                conceptRelationDao.upsertRelations(validRelations)
+                conceptRelationDao.upsertRelations(
+                    validRelations.distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                )
             }
         }
     }

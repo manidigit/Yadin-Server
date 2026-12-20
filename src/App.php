@@ -37,6 +37,7 @@ use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\UserService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
+use Yadin\Support\V5CutoverConfig;
 
 final class App
 {
@@ -162,12 +163,21 @@ final class App
                     }
                 }
 
+                $hasUserCardState = false;
+                try {
+                    $pdo->query('SELECT 1 FROM user_card_state LIMIT 0');
+                    $hasUserCardState = true;
+                } catch (\Throwable) {
+                    $hasUserCardState = false;
+                }
+
                 return Response::json([
                     'status' => 'ready',
                     'checks' => [
                         'database' => 'ok',
                         'migrations' => $migrationsState,
                     ],
+                    'v5Cutover' => V5CutoverConfig::statusSnapshot($hasUserCardState),
                     'timestamp' => gmdate(DATE_ATOM),
                 ]);
             } catch (\Throwable $exception) {

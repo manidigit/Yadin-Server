@@ -5,7 +5,7 @@
  */
 
 const DB_NAME = 'yadin_web_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const USER_SCOPED_STORES = [
   'personalCategories',
@@ -14,6 +14,7 @@ const USER_SCOPED_STORES = [
   'personalRelations',
   'learningStates',
   'difficultyStates',
+  'userCardStates',
   'reviewSessions',
   'reviewSessionItems',
   'reviewHistory',
@@ -212,7 +213,7 @@ export class YadinLocalDb {
       if (item.entityType !== op.entityType) return false;
       if (item.entityId === op.entityId) return true;
       if (
-        (op.entityType === 'learning_state' || op.entityType === 'difficulty_state') &&
+        (op.entityType === 'learning_state' || op.entityType === 'difficulty_state' || op.entityType === 'user_card_state') &&
         op.payload?.conceptId &&
         op.payload?.direction &&
         item.payload?.conceptId === op.payload.conceptId &&

@@ -11,6 +11,7 @@ import { YadinSyncManager } from './core/sync.js';
 import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
 import { sectionOf, deduplicateConceptRelations } from './domain/relatedReview.js';
 import { uuidV4 } from './domain/clock.js';
+import { buildBilingualCatalogIndex } from './domain/bilingualReview.js';
 import {
   canonicalKey,
   deduplicatePersianTranslations,
@@ -118,6 +119,9 @@ const state = {
   allConcepts: [],
   learningMap: new Map(),
   difficultyMap: new Map(),
+  userCardStateMap: new Map(),
+  bilingualCatalog: null,
+  bilingualCatalogKey: null,
   focusMap: new Map(),
   personalRelations: [],
   relationsByConcept: new Map(),
@@ -422,6 +426,7 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     personalRelationRows,
     learningRows,
     difficultyRows,
+    userCardStateRows,
     historyRows,
     achievementRows,
     settingRows,
@@ -437,6 +442,7 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     db.getUserRecords('personalRelations', userId),
     db.getUserRecords('learningStates', userId),
     db.getUserRecords('difficultyStates', userId),
+    db.getUserRecords('userCardStates', userId).catch(() => []),
     db.getUserRecords('reviewHistory', userId),
     db.getUserRecords('achievements', userId),
     db.getUserRecords('settings', userId),
@@ -454,6 +460,8 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
   state.globalConcepts = globalConcepts;
   state.personalConcepts = personalConcepts;
   state.allConcepts = [...personalConcepts, ...globalConcepts];
+  state.bilingualCatalog = null;
+  state.bilingualCatalogKey = null;
 
   const fMap = new Map();
   for (const r of focusRows) {
@@ -473,6 +481,14 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
   const dMap = new Map();
   for (const r of difficultyRows) dMap.set(`${r.conceptId}:${r.direction}`, r);
   state.difficultyMap = dMap;
+
+  const ucsMap = new Map();
+  for (const r of (userCardStateRows || [])) {
+    if (r && r.conceptId && r.direction) {
+      ucsMap.set(`${r.conceptId}:${r.direction}`, r);
+    }
+  }
+  state.userCardStateMap = ucsMap;
 
   state.historyRows = historyRows;
   state.achievements = achievementRows;
@@ -863,6 +879,18 @@ const actions = {
 
   startSession: () => {
     const entitlement = computeEntitlementFromState();
+    const v5Mode = state.settings?.v5BilingualReviewMode || 'legacy';
+    let activeBilingualCatalog = null;
+    if (v5Mode !== 'legacy') {
+      const catKey = `${state.globalRevision}:${state.allConcepts.length}`;
+      if (!state.bilingualCatalog || state.bilingualCatalogKey !== catKey) {
+        state.bilingualCatalog = buildBilingualCatalogIndex(state.allConcepts, {
+          catalogRevision: state.globalRevision,
+        });
+        state.bilingualCatalogKey = catKey;
+      }
+      activeBilingualCatalog = state.bilingualCatalog;
+    }
     const s = buildReviewSession({
       concepts: state.allConcepts,
       learningMap: state.learningMap,
@@ -874,6 +902,9 @@ const actions = {
       relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
       entitlement,
       historyRows: state.historyRows,
+      v5CutoverMode: v5Mode,
+      bilingualCatalog: activeBilingualCatalog,
+      currentUserId: state.user?.id ?? null,
     });
     if (s.totalItems === 0) {
       if (s.stopReason === 'DAILY_QUOTA_REACHED') {
@@ -963,6 +994,9 @@ const actions = {
 
     state.learningMap.set(key, res.updatedLearning);
     state.difficultyMap.set(key, res.updatedDifficulty);
+    if (res.userCardState) {
+      state.userCardStateMap.set(key, res.userCardState);
+    }
     state.historyRows.push(res.historyRecord);
     session.results.push({ conceptId: concept.id, isCorrect: res.isCorrect });
 
@@ -4263,8 +4297,11 @@ function resetSessionState() {
   state.activeSession = null;
   state.personalConcepts = [];
   state.allConcepts = [];
+  state.bilingualCatalog = null;
+  state.bilingualCatalogKey = null;
   state.learningMap = new Map();
   state.difficultyMap = new Map();
+  state.userCardStateMap = new Map();
   state.focusMap = new Map();
   state.personalRelations = [];
   state.relationsByConcept = new Map();

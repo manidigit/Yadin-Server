@@ -3,6 +3,7 @@ package com.manidigit.yadin.data.repository
 import android.content.Context
 import androidx.room.withTransaction
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
@@ -557,6 +558,7 @@ class RemoteSeedUpdateRepository(
                         for (change in chunk) {
                             if (change.operation.equals("delete", ignoreCase = true)) {
                                 conceptDao.softDeleteConcept(change.conceptId)
+                                db.translationDao().softDeleteByEsId(change.conceptId)
                             } else if (change.concept != null) {
                                 syncMgr.upsertServerConceptInTransaction(change.concept, scope = "global")
                             }
@@ -574,6 +576,7 @@ class RemoteSeedUpdateRepository(
                     conceptRelationDao.deleteRelationsBySources(listOf("SEED", "ADMIN"))
                     val now = System.currentTimeMillis()
                     val existingUserEdges = conceptRelationDao.getUserRelations()
+                        .map { BilingualCatalogSupport.canonicalizeRelation(it) }
                         .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
                         .toHashSet()
                     val mappedRelations = remoteRelations.mapNotNull { dto ->
@@ -582,21 +585,24 @@ class RemoteSeedUpdateRepository(
                         if (dto.sourceConceptId !in allConceptIdSet || dto.targetConceptId !in allConceptIdSet) {
                             return@mapNotNull null
                         }
-                        if (Triple(dto.sourceConceptId, dto.targetConceptId, rType) in existingUserEdges) {
+                        val canonical = BilingualCatalogSupport.canonicalizeRelation(
+                            ConceptRelationEntity(
+                                id = dto.id,
+                                sourceConceptId = dto.sourceConceptId,
+                                targetConceptId = dto.targetConceptId,
+                                relationType = rType,
+                                isBidirectional = dto.isBidirectional,
+                                confidence = dto.confidence.coerceIn(0.0, 1.0),
+                                source = dto.source.ifBlank { "SEED" },
+                                note = dto.note,
+                                createdAt = now,
+                                updatedAt = now
+                            )
+                        )
+                        if (Triple(canonical.sourceConceptId, canonical.targetConceptId, canonical.relationType) in existingUserEdges) {
                             return@mapNotNull null
                         }
-                        ConceptRelationEntity(
-                            id = dto.id,
-                            sourceConceptId = dto.sourceConceptId,
-                            targetConceptId = dto.targetConceptId,
-                            relationType = rType,
-                            isBidirectional = dto.isBidirectional,
-                            confidence = dto.confidence.coerceIn(0.0, 1.0),
-                            source = dto.source.ifBlank { "SEED" },
-                            note = dto.note,
-                            createdAt = now,
-                            updatedAt = now
-                        )
+                        canonical
                     }.distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
                     mappedRelations.chunked(500).forEach { chunk ->
                         conceptRelationDao.upsertRelations(chunk)

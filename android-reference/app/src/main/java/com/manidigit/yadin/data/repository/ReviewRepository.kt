@@ -115,6 +115,47 @@ class ReviewRepository(
         }
     }
 
+    /**
+     * Architecture v5 Step 5: reads the active reversible cutover configuration from settingsDao.
+     * Defaults to LEGACY with legacyDualWrite = true if unset or unavailable.
+     */
+    suspend fun resolveV5CutoverConfig(): com.manidigit.yadin.domain.config.V5CutoverConfig {
+        val dao = settingsDao ?: return com.manidigit.yadin.domain.config.V5CutoverConfig()
+        return com.manidigit.yadin.domain.config.V5CutoverConfig.fromRaw(
+            modeRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE),
+            lazyCardStateReadsRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS),
+            legacyDualWriteRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE),
+            nToOneRuleRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_N_TO_ONE_RULE),
+            monitoringWindowDaysRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_MONITORING_WINDOW_DAYS)
+        )
+    }
+
+    /**
+     * Architecture v5: loads the deduplicated Persian (`fa`) prompt queue for REVERSE sessions
+     * strictly when V5CutoverConfig.mode == BILINGUAL and translations exist.
+     */
+    suspend fun loadDeduplicatedReversePromptQueue(
+        stageFilter: Int? = null,
+        maxStage: Int? = null
+    ): List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion> = withContext(Dispatchers.IO) {
+        val cutover = resolveV5CutoverConfig()
+        val trDao = database?.translationDao() ?: return@withContext emptyList()
+        if (cutover.mode != com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL) {
+            return@withContext emptyList()
+        }
+        val translations = trDao.getAllActiveTranslations()
+        if (translations.isEmpty()) return@withContext emptyList()
+        val conceptsById = HashMap<String, ConceptEntity>()
+        conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
+        conceptDao.getConceptsByLanguage("fa").forEach { conceptsById[it.id] = it }
+        com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.buildReversePromptQueue(
+            conceptsById = conceptsById,
+            translations = translations,
+            stageFilter = stageFilter,
+            maxStage = maxStage
+        )
+    }
+
     private fun expandEntryTypes(types: Set<EntryType>): List<String> {
         if (types.isEmpty()) return emptyList()
         val expanded = mutableSetOf<String>()
@@ -1436,6 +1477,51 @@ class ReviewRepository(
         val sessionConceptIds = cards.map { it.conceptId }.toHashSet()
         val poolRng = kotlin.random.Random.Default
 
+        // Architecture v5 Step 5: consult reversible cutover config and TranslationDao when active
+        val cutoverConfig = resolveV5CutoverConfig()
+        val trDao = database?.translationDao()
+        val bilingualActive = (cutoverConfig.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL ||
+            cutoverConfig.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.SHADOW) &&
+            trDao != null &&
+            trDao.getActiveTranslationCount() > 0
+        val bilingualBlockedIdsByCard = HashMap<String, Set<String>>()
+        val bilingualBlockedSemanticsByCard = HashMap<String, List<QuizDistractorScorer.PrecomputedSemantic>>()
+        if (bilingualActive && trDao != null) {
+            for (cId in sessionConceptIds) {
+                val faLinks = trDao.getActiveFaForEs(cId)
+                if (faLinks.isEmpty()) continue
+                if (targetDirection == CardDirection.REVERSE) {
+                    val eqIds = HashSet<String>()
+                    val eqTexts = HashSet<String>()
+                    for (fa in faLinks) {
+                        for (es in trDao.getActiveEsForFa(fa.linkedConceptId)) {
+                            if (es.linkedConceptId != cId) {
+                                eqIds.add(es.linkedConceptId)
+                            }
+                            if (es.linkedText.isNotBlank()) {
+                                eqTexts.add(es.linkedText)
+                            }
+                        }
+                    }
+                    bilingualBlockedIdsByCard[cId] = eqIds
+                    bilingualBlockedSemanticsByCard[cId] = eqTexts.map { QuizDistractorScorer.precomputeSemantic(it) }
+                } else {
+                    val eqIds = HashSet<String>()
+                    val eqTexts = HashSet<String>()
+                    for (fa in faLinks) {
+                        eqIds.add(fa.linkedConceptId)
+                        if (fa.linkedText.isNotBlank()) {
+                            eqTexts.add(fa.linkedText)
+                        }
+                    }
+                    bilingualBlockedIdsByCard[cId] = eqIds
+                    bilingualBlockedSemanticsByCard[cId] = eqTexts.map { QuizDistractorScorer.precomputeSemantic(it) }
+                }
+            }
+        }
+        val enforceBilingualBlocks = bilingualActive &&
+            cutoverConfig.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
+
         // Fast index-backed pool sampling without ORDER BY RANDOM() over 42,000+ contents rows
         val activeConceptMeta = conceptDao.getActiveConceptCategoryMeta()
         val allJoinedCategories = if (activeConceptMeta.isNotEmpty()) {
@@ -1637,11 +1723,18 @@ class ReviewRepository(
             val cardEntryType = entryTypeMap[card.conceptId] ?: EntryType.WORD
             val cardPrimaryCategory = categoryMap[card.conceptId]
 
+            val bilingualBlockedIds = if (enforceBilingualBlocks) bilingualBlockedIdsByCard[card.conceptId].orEmpty() else emptySet()
+            val bilingualBlockedSems = if (enforceBilingualBlocks) bilingualBlockedSemanticsByCard[card.conceptId].orEmpty() else emptyList()
+
             fun isCollidingWithCard(item: DistractorPoolItem): Boolean {
                 if (item.conceptId == card.conceptId) return true
+                if (item.conceptId in bilingualBlockedIds) return true
                 if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, correctSemantic)) return true
                 for (part in partsSemantics) {
                     if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, part)) return true
+                }
+                for (eqSem in bilingualBlockedSems) {
+                    if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, eqSem)) return true
                 }
                 return false
             }
@@ -2034,6 +2127,51 @@ class ReviewRepository(
             )
             learningDao.insertDifficultyState(updatedDiff)
             syncOutboxRecorder?.recordDifficultyState(updatedDiff)
+
+            // Architecture v5 Step 3: lazy dual-write merged user_card_state (no pre-seeded rows for untouched cards).
+            database?.userCardStateDao()?.let { ucsDao ->
+                val existingUcs = ucsDao.getState(conceptId, direction)
+                val mergedUcs = (existingUcs ?: com.manidigit.yadin.data.local.entity.UserCardStateEntity(
+                    id = updatedLearning.id,
+                    conceptId = conceptId,
+                    direction = direction,
+                    targetLanguage = if (direction == CardDirection.REVERSE) "es" else "fa",
+                    createdAt = now,
+                    updatedAt = now,
+                    rev = 0L
+                )).copy(
+                    stage = updatedLearning.stage,
+                    nextReviewDay = updatedLearning.nextReviewDay,
+                    lastReviewedDay = updatedLearning.lastReviewedDay,
+                    sm2Repetitions = updatedLearning.sm2Repetitions,
+                    sm2EasinessFactor = updatedLearning.sm2EasinessFactor,
+                    sm2IntervalDays = updatedLearning.sm2IntervalDays,
+                    fsrsStability = updatedLearning.fsrsStability,
+                    fsrsDifficulty = updatedLearning.fsrsDifficulty,
+                    fsrsReps = updatedLearning.fsrsReps,
+                    fsrsLapses = updatedLearning.fsrsLapses,
+                    fsrsState = updatedLearning.fsrsState,
+                    difficulty = updatedDiff.current,
+                    difficultyConsecutiveCorrect = updatedDiff.consecutiveCorrect,
+                    difficultyConsecutiveWrong = updatedDiff.consecutiveWrong,
+                    hasReachedVeryHard = updatedDiff.hasReachedVeryHard,
+                    totalReviews = (existingUcs?.totalReviews ?: 0) + 1,
+                    totalCorrect = (existingUcs?.totalCorrect ?: 0) + if (isCorrect) 1 else 0,
+                    lapses = (existingUcs?.lapses ?: 0) + if (isCorrect) 0 else 1,
+                    lastAttemptAt = now,
+                    rev = (existingUcs?.rev ?: 0L) + 1L,
+                    clientUpdatedAt = now,
+                    updatedAt = now,
+                    deletedAt = null
+                )
+                ucsDao.upsert(mergedUcs)
+                val cutoverForSync = resolveV5CutoverConfig()
+                if (cutoverForSync.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
+                    cutoverForSync.lazyCardStateReads
+                ) {
+                    syncOutboxRecorder?.recordUserCardState(mergedUcs)
+                }
+            }
 
             // Record history
             val session = reviewSessionDao.getSessionById(sessionId)

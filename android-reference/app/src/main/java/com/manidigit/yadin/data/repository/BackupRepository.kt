@@ -8,6 +8,7 @@ import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.dao.SettingsDao
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
@@ -20,6 +21,7 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.domain.algorithm.PriorityPilot
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
@@ -1653,7 +1655,10 @@ class BackupRepository(
             val focusDao = database.focusConceptDao()
 
             val existingRelationTuples = if (!isReplace) {
-                relationDao.getAllRelations().map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }.toHashSet()
+                relationDao.getAllRelations()
+                    .map { BilingualCatalogSupport.canonicalizeRelation(it) }
+                    .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                    .toHashSet()
             } else {
                 mutableSetOf()
             }
@@ -1663,14 +1668,15 @@ class BackupRepository(
                 val mappedTgt = restoreContext.remapConceptId(rel.targetConceptId)
                 if (mappedSrc == mappedTgt) continue
                 if (!validConceptIds.contains(mappedSrc) || !validConceptIds.contains(mappedTgt)) continue
-                val tuple = Triple(mappedSrc, mappedTgt, rel.relationType)
-                if (isReplace || existingRelationTuples.add(tuple)) {
-                    finalRelationsToInsert.add(
-                        rel.copy(
-                            sourceConceptId = mappedSrc,
-                            targetConceptId = mappedTgt
-                        )
+                val canonicalRel = BilingualCatalogSupport.canonicalizeRelation(
+                    rel.copy(
+                        sourceConceptId = mappedSrc,
+                        targetConceptId = mappedTgt
                     )
+                )
+                val tuple = Triple(canonicalRel.sourceConceptId, canonicalRel.targetConceptId, canonicalRel.relationType)
+                if (isReplace || existingRelationTuples.add(tuple)) {
+                    finalRelationsToInsert.add(canonicalRel)
                 }
             }
 
@@ -1692,11 +1698,13 @@ class BackupRepository(
             // گام ۴: اعمال دسته‌ای و اتمیک تغییرات درون یک تراکنش واحد دیتابیس
             onProgress(0.85f, tr("در حال ثبت اتمیک اطلاعات در دیتابیس...", "Writing data atomically to database..."))
             database.withTransaction {
+                val translationDao = database.translationDao()
                 if (isReplace) {
                     // پاک‌سازی واژگان صرفاً در صورتی که فایل حاوی واژگان باشد
                     if (hasVocabInData) {
                         relationDao.clearAllRelations()
                         focusDao.clearAllFocusConcepts()
+                        translationDao.clearAllTranslations()
                         conceptDao.clearContents()
                         conceptDao.clearConceptCategories()
                         conceptDao.clearConcepts()
@@ -1726,10 +1734,115 @@ class BackupRepository(
                 // فعال‌سازی مجدد مفاهیم غیرفعال
                 reactivatedConceptIds.forEach { conceptDao.reactivateConcept(it) }
 
+                // Populate ES fullText before inserting restored concepts
+                val restoredEsFullTextById = HashMap<String, String>()
+                for (ct in finalContentsToInsert) {
+                    if (ct.languageCode.equals("fa", ignoreCase = true)) continue
+                    if (restoredEsFullTextById.containsKey(ct.conceptId)) continue
+                    val cleaned = TextUtilities.cleanText(ct.text).take(1024)
+                    if (cleaned.isNotEmpty()) restoredEsFullTextById[ct.conceptId] = cleaned
+                }
+                val normalizedConceptsToInsert = finalConceptsToInsert.map { c ->
+                    c.copy(
+                        languageCode = "es",
+                        fullText = restoredEsFullTextById[c.id] ?: c.fullText
+                    )
+                }
+
                 // درج واژگان و دسته‌ها به صورت دسته‌ای (Batch 500)
                 categoriesList.chunked(500).forEach { conceptDao.insertCategories(it) }
-                finalConceptsToInsert.chunked(500).forEach { conceptDao.insertConcepts(it) }
+                normalizedConceptsToInsert.chunked(500).forEach { conceptDao.insertConcepts(it) }
                 finalContentsToInsert.chunked(500).forEach { conceptDao.insertContents(it) }
+
+                // Dual-maintain deduplicated FA concepts and translation links for restored contents
+                if (finalContentsToInsert.any { it.languageCode.equals("fa", ignoreCase = true) }) {
+                    val now = System.currentTimeMillis()
+                    val conceptsById = HashMap<String, ConceptEntity>(existingConcepts.size + normalizedConceptsToInsert.size)
+                    conceptsById.putAll(existingConcepts)
+                    for (c in normalizedConceptsToInsert) conceptsById[c.id] = c
+
+                    val faByScopeText = HashMap<Pair<String, String>, ConceptEntity>()
+                    val occupiedIds = HashSet<String>(conceptsById.keys)
+                    for (sc in listOf("global", "personal")) {
+                        for (fa in translationDao.getFaConceptsByScope(sc)) {
+                            fa.fullText?.let { faByScopeText[sc to it] = fa }
+                            occupiedIds.add(fa.id)
+                        }
+                    }
+
+                    val newFaConcepts = LinkedHashMap<String, ConceptEntity>()
+                    val translationsToUpsert = LinkedHashMap<Triple<String, String, String>, TranslationEntity>()
+                    for (ct in finalContentsToInsert) {
+                        if (!ct.languageCode.equals("fa", ignoreCase = true)) continue
+                        val esConcept = conceptsById[ct.conceptId] ?: continue
+                        val cleanedFa = TextUtilities.cleanText(ct.text).take(1024)
+                        if (cleanedFa.isEmpty()) continue
+                        val scope = if (esConcept.scope == "global") "global" else "personal"
+                        val key = scope to cleanedFa
+                        val existingFa = faByScopeText[key]
+                        val faId = if (existingFa != null) {
+                            existingFa.id
+                        } else {
+                            var candidateId = BilingualCatalogSupport.deterministicFaConceptId(scope, cleanedFa)
+                            if (candidateId in occupiedIds) {
+                                val seedKey = BilingualCatalogSupport.scopeSeedKey(scope)
+                                candidateId = BilingualCatalogSupport.deterministicUuidV5(
+                                    "yadin:deterministic:fa-alt:$seedKey:$cleanedFa"
+                                )
+                            }
+                            occupiedIds.add(candidateId)
+                            val newFa = ConceptEntity(
+                                id = candidateId,
+                                entryType = EntryType.WORD,
+                                categoryId = null,
+                                active = esConcept.active,
+                                createdAt = esConcept.createdAt,
+                                updatedAt = now,
+                                grammarRole = null,
+                                isNegative = false,
+                                scope = scope,
+                                priorityStage = null,
+                                languageCode = "fa",
+                                fullText = cleanedFa
+                            )
+                            faByScopeText[key] = newFa
+                            newFaConcepts[candidateId] = newFa
+                            candidateId
+                        }
+                        val trKey = Triple(scope, esConcept.id, faId)
+                        val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
+                        val prevTr = translationsToUpsert[trKey]
+                        if (prevTr == null) {
+                            translationsToUpsert[trKey] = TranslationEntity(
+                                id = BilingualCatalogSupport.deterministicTranslationId(scope, esConcept.id, faId),
+                                esId = esConcept.id,
+                                faId = faId,
+                                esOrder = ct.translationIndex,
+                                faOrder = 0,
+                                note = cleanNote,
+                                example = null,
+                                source = if (scope == "global") "SEED" else "USER",
+                                scope = scope,
+                                createdAt = esConcept.createdAt,
+                                updatedAt = now,
+                                deletedAt = if (esConcept.active) null else now
+                            )
+                        } else {
+                            translationsToUpsert[trKey] = prevTr.copy(
+                                esOrder = minOf(prevTr.esOrder, ct.translationIndex),
+                                note = prevTr.note ?: cleanNote
+                            )
+                        }
+                    }
+
+                    if (newFaConcepts.isNotEmpty()) {
+                        newFaConcepts.values.toList().chunked(500).forEach { conceptDao.insertConceptsIgnore(it) }
+                    }
+                    if (translationsToUpsert.isNotEmpty()) {
+                        translationsToUpsert.values.toList().chunked(500).forEach { translationDao.upsertTranslations(it) }
+                    }
+                }
+
                 finalConceptCategoriesToInsert.distinct().chunked(500).forEach { conceptDao.insertConceptCategories(it) }
                 finalRelationsToInsert.distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
                     .chunked(500)

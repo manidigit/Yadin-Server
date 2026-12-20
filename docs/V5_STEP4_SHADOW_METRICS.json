@@ -1,0 +1,115 @@
+{
+  "schema": "yadin.v5.step4.shadow_metrics",
+  "seedRevision": 144,
+  "seedVersion": "rev_gender_format_020",
+  "promptComparison": {
+    "legacyNormalPrompts": 13457,
+    "v5NormalPrompts": 13457,
+    "legacyReverseCardPrompts": 13457,
+    "legacyRawFaContentRows": 29183,
+    "v5ReverseDeduplicatedFaPrompts": 25037,
+    "sharedFaPromptsWithMultiEs": 2866,
+    "maxEsEquivalentsPerFa": 14,
+    "topSharedFaSamples": [
+      {
+        "faText": "فوق‌العاده",
+        "esCount": 14
+      },
+      {
+        "faText": "شما بودید",
+        "esCount": 10
+      },
+      {
+        "faText": "عالی",
+        "esCount": 10
+      },
+      {
+        "faText": "نشان دادن",
+        "esCount": 10
+      },
+      {
+        "faText": "آرام کردن",
+        "esCount": 8
+      }
+    ],
+    "compoundFaPromptsFlagged": 487
+  },
+  "storageFootprint": {
+    "legacySqliteBytes": 32362496,
+    "v5DualSqliteBytes": 64024576,
+    "deltaBytes": 31662080,
+    "deltaPercent": 97.84,
+    "legacyPreseededLearningRows": 26914,
+    "legacyPreseededDifficultyRows": 26914,
+    "v5LazyUserCardStateRowsOnUntouchedSeed": 0,
+    "note": "v5DualSqliteBytes retains ALL legacy tables (contents, learning_states, difficulty_states) plus catalog_migration_audit for safe rollback."
+  },
+  "migrationAndRollback": {
+    "firstPassMs": 2040.42,
+    "secondPassIdempotentMs": 1413.07,
+    "reversedSymmetricRelationsFixed": 43,
+    "remainingReversedSymmetricRelations": 0,
+    "midMigrationCrashRolledBackCleanly": true,
+    "idempotentExactMatch": true,
+    "counts": {
+      "esConcepts": 13457,
+      "faConcepts": 25037,
+      "translations": 29183,
+      "auditRows": 29183,
+      "userCardStateRowsUntouchedSeed": 0,
+      "legacyLearningStateRowsPreserved": 26914,
+      "legacyDifficultyStateRowsPreserved": 26914,
+      "legacyContentsRowsPreserved": 42640
+    }
+  },
+  "queryLatencyBenchmarks": {
+    "legacyForwardLookup": {
+      "avgMs": 0.0268,
+      "p95Ms": 0.0477
+    },
+    "v5ForwardLookup": {
+      "avgMs": 0.0456,
+      "p95Ms": 0.0767
+    },
+    "v5ReverseLookup": {
+      "avgMs": 0.0315,
+      "p95Ms": 0.0619
+    },
+    "v5CrossStageBlockLookup": {
+      "avgMs": 0.0285,
+      "p95Ms": 0.0643
+    }
+  },
+  "reconciliationSimulation": {
+    "oneToOneDeterministicDrift": 0,
+    "nToOneConservativeTrial": {
+      "promptFa": "خانه",
+      "sourceCardCount": 2,
+      "selectedStage": "WEEKLY",
+      "selectedNextReviewDay": "2026-12-22",
+      "blendedFsrsParameters": false,
+      "status": "AMBIGUOUS_REQUIRES_APPROVAL_BEFORE_REAL_USERS"
+    },
+    "oneToNCompound": {
+      "legacyText": "خانه، منزل",
+      "candidateTargets": [
+        "خانه",
+        "منزل"
+      ],
+      "hasWitnessHistory": false,
+      "resolution": "AMBIGUOUS_LOGGED_NO_REPLICATION",
+      "fabricatedSuccesses": 0,
+      "quotaDelta": 0
+    },
+    "attemptReconciliation": {
+      "incomingAttempts": 3,
+      "uniqueProcessed": 2,
+      "duplicateRetriesIgnored": 1,
+      "totalReviews": 2,
+      "totalCorrect": 1,
+      "lapses": 1,
+      "quotaUsed": 2,
+      "winningScheduleStage": "WEEKLY"
+    }
+  }
+}

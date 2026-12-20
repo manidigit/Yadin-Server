@@ -81,16 +81,19 @@ interface ConceptDao {
     @Query("SELECT * FROM concepts WHERE id = :id LIMIT 1")
     suspend fun getConceptById(id: String): ConceptEntity?
 
-    @Query("SELECT COUNT(*) FROM concepts WHERE active = 1")
+    @Query("SELECT COUNT(*) FROM concepts WHERE active = 1 AND languageCode = 'es'")
     suspend fun getActiveConceptCount(): Int
 
-    @Query("SELECT COUNT(*) FROM concepts")
+    @Query("SELECT COUNT(*) FROM concepts WHERE languageCode = 'es'")
     suspend fun getTotalConceptCount(): Int
 
-    @Query("SELECT * FROM concepts")
+    @Query("SELECT * FROM concepts WHERE languageCode = 'es'")
     suspend fun getAllConcepts(): List<ConceptEntity>
 
-    @Query("SELECT id, categoryId FROM concepts WHERE active = 1")
+    @Query("SELECT * FROM concepts WHERE languageCode = :languageCode")
+    suspend fun getConceptsByLanguage(languageCode: String): List<ConceptEntity>
+
+    @Query("SELECT id, categoryId FROM concepts WHERE active = 1 AND languageCode = 'es'")
     suspend fun getActiveConceptCategoryMeta(): List<ActiveConceptCategoryMeta>
 
     @Query("SELECT * FROM concepts WHERE id IN (:conceptIds)")
@@ -99,7 +102,7 @@ interface ConceptDao {
     @Query("SELECT id, scope, priorityStage FROM concepts WHERE id IN (:conceptIds)")
     suspend fun getConceptScopes(conceptIds: List<String>): List<ConceptScopeRaw>
 
-    @Query("SELECT id FROM concepts WHERE active = 1 AND scope = 'global'")
+    @Query("SELECT id FROM concepts WHERE active = 1 AND scope = 'global' AND languageCode = 'es'")
     suspend fun getActiveGlobalConceptIds(): List<String>
 
     @Query("""
@@ -132,7 +135,7 @@ interface ConceptDao {
     @Query("UPDATE concepts SET priorityStage = :stage WHERE scope = 'global' AND priorityStage IS NULL AND id IN (:conceptIds)")
     suspend fun backfillGlobalPriorityStages(stage: Int, conceptIds: List<String>)
 
-    @Query("SELECT * FROM concepts WHERE active = 1 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM concepts WHERE active = 1 AND languageCode = 'es' ORDER BY createdAt DESC")
     fun getAllActiveConceptsFlow(): Flow<List<ConceptEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -169,7 +172,7 @@ interface ConceptDao {
     """)
     suspend fun findActiveContentByCanonicalKey(languageCode: String, canonicalKey: String): ContentEntity?
 
-    @Query("SELECT * FROM concepts WHERE active = 0")
+    @Query("SELECT * FROM concepts WHERE active = 0 AND languageCode = 'es'")
     suspend fun getInactiveConcepts(): List<ConceptEntity>
 
     @Query("DELETE FROM concepts WHERE id IN (:conceptIds)")
@@ -245,10 +248,11 @@ interface ConceptDao {
 
     @Query("""
         SELECT DISTINCT c.* FROM concepts c
-        INNER JOIN contents cnt ON c.id = cnt.conceptId
+        LEFT JOIN contents cnt ON c.id = cnt.conceptId
         LEFT JOIN learning_states ls ON (c.id = ls.conceptId AND ls.direction = :direction)
         LEFT JOIN difficulty_states ds ON (c.id = ds.conceptId AND ds.direction = :direction)
-        WHERE ((:onlyInactive = 0 AND c.active = 1) OR (:onlyInactive = 1 AND c.active = 0))
+        WHERE c.languageCode = 'es'
+        AND ((:onlyInactive = 0 AND c.active = 1) OR (:onlyInactive = 1 AND c.active = 0))
         AND (:query = '' 
              OR cnt.text LIKE '%' || :query || '%' 
              OR cnt.canonicalKey LIKE '%' || :query || '%' 
@@ -262,6 +266,25 @@ interface ConceptDao {
                     'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
                     LIKE '%' || :searchKey || '%'
              ))
+             OR EXISTS (
+                 SELECT 1 FROM translations t
+                 INNER JOIN concepts fc ON fc.id = t.faId
+                 WHERE t.esId = c.id
+                   AND t.deletedAt IS NULL
+                   AND fc.languageCode = 'fa'
+                   AND fc.active = 1
+                   AND (
+                       fc.fullText LIKE '%' || :query || '%'
+                       OR t.note LIKE '%' || :query || '%'
+                       OR (:searchKey != '' AND (
+                           fc.fullText LIKE '%' || :searchKey || '%'
+                           OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                               LOWER(fc.fullText),
+                               'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
+                               LIKE '%' || :searchKey || '%'
+                       ))
+                   )
+             )
         )
         AND (:categoryId IS NULL OR c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
         AND (:stage IS NULL OR ls.stage = :stage)
@@ -290,8 +313,8 @@ interface ConceptDao {
 
     @Query("""
         SELECT DISTINCT c.* FROM concepts c
-        INNER JOIN contents cnt ON c.id = cnt.conceptId
-        WHERE c.active = 1
+        LEFT JOIN contents cnt ON c.id = cnt.conceptId
+        WHERE c.active = 1 AND c.languageCode = 'es'
         AND (:query = '' 
              OR cnt.text LIKE '%' || :query || '%' 
              OR cnt.canonicalKey LIKE '%' || :query || '%' 
@@ -305,6 +328,25 @@ interface ConceptDao {
                     'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
                     LIKE '%' || :searchKey || '%'
              ))
+             OR EXISTS (
+                 SELECT 1 FROM translations t
+                 INNER JOIN concepts fc ON fc.id = t.faId
+                 WHERE t.esId = c.id
+                   AND t.deletedAt IS NULL
+                   AND fc.languageCode = 'fa'
+                   AND fc.active = 1
+                   AND (
+                       fc.fullText LIKE '%' || :query || '%'
+                       OR t.note LIKE '%' || :query || '%'
+                       OR (:searchKey != '' AND (
+                           fc.fullText LIKE '%' || :searchKey || '%'
+                           OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                               LOWER(fc.fullText),
+                               'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
+                               LIKE '%' || :searchKey || '%'
+                       ))
+                   )
+             )
         )
         ORDER BY c.updatedAt DESC
         LIMIT :limit
@@ -317,7 +359,7 @@ interface ConceptDao {
 
     @Query("""
         SELECT c.* FROM concepts c
-        WHERE c.active = 1 AND (c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
+        WHERE c.active = 1 AND c.languageCode = 'es' AND (c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
         ORDER BY c.updatedAt DESC
     """)
     fun getConceptsByCategoryFlow(categoryId: String): Flow<List<ConceptEntity>>
@@ -376,7 +418,7 @@ interface ConceptDao {
             COUNT(DISTINCT CASE WHEN ls.stage = 'LEARNED' THEN c.id END) AS learnedWords
         FROM categories cat
         INNER JOIN concepts c ON (
-            c.active = 1 AND (
+            c.active = 1 AND c.languageCode = 'es' AND (
                 c.categoryId = cat.id OR
                 EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = cat.id)
             )

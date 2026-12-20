@@ -6,6 +6,7 @@ namespace Yadin\Services;
 use PDO;
 use Yadin\Http\ApiException;
 use Yadin\Security\AuditLogger;
+use Yadin\Support\BilingualCatalogHelper;
 use Yadin\Support\StageClassifier;
 use Yadin\Support\TextNormalizer;
 use Yadin\Support\Uuid;
@@ -254,6 +255,19 @@ final class VocabularyPublisherService
                     $insLink->execute(['cid' => $conceptInternalId, 'catid' => $catInternalId]);
                 }
 
+                BilingualCatalogHelper::syncConceptTranslations(
+                    $this->pdo,
+                    $conceptInternalId,
+                    $pubId,
+                    null,
+                    'published',
+                    1,
+                    $item['entryType'],
+                    $item['contents'],
+                    $now,
+                    'ADMIN'
+                );
+
                 if ($item['relations'] !== null) {
                     $this->replaceGlobalOutgoingRelations($conceptInternalId, $pubId, $item['relations'], $now);
                 }
@@ -285,6 +299,7 @@ final class VocabularyPublisherService
                         'now2' => $now,
                         'id' => $conceptInternalId,
                     ]);
+                    BilingualCatalogHelper::markConceptTranslationsDeleted($this->pdo, $conceptInternalId, $now);
                 }
 
                 // Record in vocabulary_obsolete_ids if not already present
@@ -303,9 +318,9 @@ final class VocabularyPublisherService
 
             $this->recoverLegacyChanges($revisionId, $now);
 
-            // 5. Update concept_count on vocabulary_revisions
+            // 5. Update concept_count on vocabulary_revisions (ES card concepts only)
             $publishedCount = (int) $this->pdo->query(
-                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published' AND active = 1"
+                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND status = 'published' AND active = 1"
             )->fetchColumn();
             $this->pdo->prepare('UPDATE vocabulary_revisions SET concept_count = :cnt WHERE id = :id')
                 ->execute(['cnt' => $publishedCount, 'id' => $revisionId]);
@@ -521,6 +536,11 @@ final class VocabularyPublisherService
         }
 
         $targetStmt = $this->pdo->prepare("SELECT id FROM concepts WHERE public_id = :pub AND owner_user_id IS NULL LIMIT 1");
+        $delDuplicateEdge = $this->pdo->prepare(
+            'DELETE FROM concept_relations
+             WHERE owner_user_id IS NULL AND relation_type = :rtype
+               AND ((source_concept_id = :s1 AND target_concept_id = :t1) OR (source_concept_id = :t2 AND target_concept_id = :s2))'
+        );
         $insRel = $this->pdo->prepare(
             'INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, created_at, updated_at)
              VALUES (:pub, NULL, :sid, :spub, :tid, :tpub, :rtype, :bi, :conf, :src, :note, 1, :now, :now2)'
@@ -533,19 +553,36 @@ final class VocabularyPublisherService
                 continue;
             }
             $tidInt = (int) $tid;
-            $edgeKey = $tidInt . ':' . $rel['relationType'];
+            $canon = BilingualCatalogHelper::canonicalizeRelationEndpoints(
+                $sourceInternalId,
+                $sourcePubId,
+                $tidInt,
+                $rel['targetConceptId'],
+                $rel['relationType'],
+                $rel['isBidirectional'] ? 1 : 0
+            );
+            $edgeKey = $canon['sourceId'] . ':' . $canon['targetId'] . ':' . $rel['relationType'];
             if (isset($seen[$edgeKey])) {
                 continue;
             }
             $seen[$edgeKey] = true;
+            if (BilingualCatalogHelper::isSymmetricRelationType($rel['relationType'])) {
+                $delDuplicateEdge->execute([
+                    'rtype' => $rel['relationType'],
+                    's1' => $canon['sourceId'],
+                    't1' => $canon['targetId'],
+                    't2' => $canon['targetId'],
+                    's2' => $canon['sourceId'],
+                ]);
+            }
             $insRel->execute([
                 'pub' => $rel['id'],
-                'sid' => $sourceInternalId,
-                'spub' => $sourcePubId,
-                'tid' => $tidInt,
-                'tpub' => $rel['targetConceptId'],
+                'sid' => $canon['sourceId'],
+                'spub' => $canon['sourcePubId'],
+                'tid' => $canon['targetId'],
+                'tpub' => $canon['targetPubId'],
                 'rtype' => $rel['relationType'],
-                'bi' => $rel['isBidirectional'] ? 1 : 0,
+                'bi' => $canon['isBidirectional'],
                 'conf' => $rel['confidence'],
                 'src' => 'ADMIN',
                 'note' => $rel['note'],
@@ -570,6 +607,7 @@ final class VocabularyPublisherService
              WHERE old_revision.revision_number <= :legacy_max
                AND old_revision.snapshot_sha256 IS NULL
                AND c.owner_user_id IS NULL
+               AND c.language_code = 'es'
                AND NOT EXISTS (
                    SELECT 1
                    FROM vocabulary_changes newer_change

@@ -14,9 +14,12 @@ final class StorageDiagnosticsService
 {
     private const CORE_VOCAB_TABLES = [
         'concepts',
+        'translations',
         'contents',
         'concept_relations',
         'concept_categories',
+        'catalog_id_mappings',
+        'catalog_ambiguity_audit',
     ];
 
     private const SYNC_LOG_TABLES = [

@@ -128,7 +128,7 @@ object LearningEligibilityQueryBuilder {
         pilotEnabled: Int? = null,
         exactStage: Stage? = null
     ) {
-        sql.append(" WHERE c.active = 1 AND ls.direction = ? AND (")
+        sql.append(" WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = ? AND (")
         args.add(direction.name)
         appendDuePredicate(
             sql = sql,

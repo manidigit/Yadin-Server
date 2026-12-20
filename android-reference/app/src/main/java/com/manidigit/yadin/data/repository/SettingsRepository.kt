@@ -139,4 +139,42 @@ class SettingsRepository(
         val clamped = retention.coerceIn(0.75, 0.97)
         saveSetting("fsrsDesiredRetention", String.format(java.util.Locale.US, "%.2f", clamped))
     }
+
+    val v5BilingualReviewModeFlow: Flow<com.manidigit.yadin.domain.config.BilingualReviewCutoverMode> =
+        settingsDao.getSettingFlow(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
+            .map { com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(it) }
+
+    val v5LazyCardStateReadsFlow: Flow<Boolean> =
+        settingsDao.getSettingFlow(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS)
+            .map { it?.toBooleanStrictOrNull() ?: false }
+
+    val v5LegacyDualWriteFlow: Flow<Boolean> =
+        settingsDao.getSettingFlow(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE)
+            .map { raw ->
+                when (raw?.trim()?.lowercase()) {
+                    "false", "0" -> false
+                    else -> true
+                }
+            }
+
+    suspend fun getV5CutoverConfig(): com.manidigit.yadin.domain.config.V5CutoverConfig =
+        com.manidigit.yadin.domain.config.V5CutoverConfig.fromRaw(
+            modeRaw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE),
+            lazyCardStateReadsRaw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS),
+            legacyDualWriteRaw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE),
+            nToOneRuleRaw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_N_TO_ONE_RULE),
+            monitoringWindowDaysRaw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_MONITORING_WINDOW_DAYS)
+        )
+
+    suspend fun setV5BilingualReviewMode(mode: com.manidigit.yadin.domain.config.BilingualReviewCutoverMode) {
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE, mode.wireValue)
+    }
+
+    suspend fun setV5LazyCardStateReads(enabled: Boolean) {
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS, enabled.toString())
+    }
+
+    suspend fun setV5LegacyDualWrite(enabled: Boolean) {
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE, enabled.toString())
+    }
 }

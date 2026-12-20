@@ -2,6 +2,84 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Architecture v5 - صف معکوس یکتای فارسی و همگام‌سازی دوسویه `user_card_state` — 2026-12-20
+
+- **صف معکوس یکتاسازی‌شده (`REVERSE`) در حالت `bilingual`:**
+  - **وب (`web/js/domain/bilingualReview.js` و `web/js/core/reviewEngine.js`):** افزودن `buildReverseFaPromptPool(...)` برای ساخت صف یکتای مفاهیم فعال `fa` مرتب‌شده بر اساس `(priorityStage, id)` و فعال‌سازی آن در `buildReviewSession()` فقط در حالت `direction === 'REVERSE'` و `v5CutoverMode === 'bilingual'` (خروجی شامل `promptLanguage: 'fa'` و `deduplicatedReverseQueue: true`).
+  - **اندروید (`TranslationDao.kt`، `BilingualReviewEngine.kt` و `ReviewRepository.kt`):** افزودن `getAllActiveTranslations()`، `buildReversePromptQueue(...)` و `loadDeduplicatedReversePromptQueue(...)` با ترکیب صریح `getConceptsByLanguage("es")` و `getConceptsByLanguage("fa")` (بدون اتکا به `getAllConcepts()` که فقط `es` را برمی‌گرداند).
+- **همگام‌سازی دوسویه Push/Pull برای `user_card_state`:**
+  - **وب (`web/js/core/db.js`، `web/js/core/sync.js`، `web/js/core/reviewEngine.js` و `web/js/main.js`):** ارتقای `DB_VERSION = 4` با استور کاربری `userCardStates`، ادغام عملیات `user_card_state` در صف آفلاین، تعیین اولویت ارسال (`8`) و پیاده‌سازی آشتی Pull/Push در `_applyPulledChange()` با قاعده `lastAttemptAt`/`lastDeviceId`، حفظ یکنواخت `hasReachedVeryHard` و بیشینه شمارنده‌های تجمعی، و بازیابی `state.userCardStateMap` از IndexedDB.
+  - **اندروید (`SyncPayloadBuilder.kt`، `SyncOutboxRecorder.kt`، `ReviewRepository.kt` و `CloudSyncManager.kt`):** افزودن `ENTITY_USER_CARD_STATE = "user_card_state"` (اولویت `10`، `ENTITY_ACHIEVEMENT` به `11`)، `userCardStatePayload(...)`، `recordUserCardState(...)` با ادغام صف، ثبت مشروط در `ReviewRepository` صرفاً در حالت `BILINGUAL` با `lazyCardStateReads = true`، و آشتی کشش در `CloudSyncManager` (شامل تبدیل نوع `change.version.toLong()` در `maxOf`).
+- **راستی‌آزمایی و مستندات (`docs/V5_STEP5_CUTOVER_RUNBOOK.md` و `docs/V5_REMAINING_TASKS.md`):**
+  - ایجاد چک‌لیست یکپارچه موارد باقیمانده (`docs/V5_REMAINING_TASKS.md`) شامل اقدامات سرور زنده، پایش ۱۴ تا ۳۰ روزه، تست روی دستگاه واقعی، `5` جفت نیم‌فاصله، `487` مدخل ترکیبی و دو مورد تعویق‌افتاده، با لینک‌دهی در `docs/V5_STEP5_CUTOVER_RUNBOOK.md` و `README.md`.
+  - به‌روزرسانی آزمون‌های `tests/test_v5_step5_cutover.py`، `tests/bilingual-review.test.mjs` (تطبیق آزمون گام ۵ با صف معکوس یکتای فارسی و افزودن آزمون‌های گام ۶) و `V5CutoverConfigTest.kt`.
+  - پایتون: `42/42` موفق؛ وب: `61/61` موفق؛ اندروید: `193/193` موفق در `26` مجموعه (۰ خطا، ۰ ناموفق). (`tests/run.php` و کوئری‌های پیش‌پرواز روی MariaDB زنده به دلیل نبود `php`/MariaDB در کانتینر اجرا نشدند.)
+
+## Architecture v5 Step 5 - تعویض مسیر کنترل‌شده و برگشت‌پذیر — 2026-12-20
+
+- **بک‌اند (`src/Support/V5CutoverConfig.php`، `src/App.php`، `src/Services/SyncService.php` و `.env.example`):**
+  - افزودن کلیدهای محیطی برگشت‌پذیر با پیش‌فرض ایمن (`V5_BILINGUAL_REVIEW_MODE=legacy`، `V5_LAZY_CARD_STATE_READS=false`، `V5_LEGACY_DUAL_WRITE=true`، `V5_N_TO_ONE_RULE=conservative`، `V5_MONITORING_WINDOW_DAYS=30`).
+  - افزودن بخش غیرحساس `v5Cutover` به `/api/v1/ready` و متدهای `getCutoverStatus()` و `readUserCardStateMap()` در `SyncService` بدون حذف یا تغییر هیچ جدول قدیمی.
+- **وب (`web/js/core/reviewEngine.js`):**
+  - افزودن کلیدهای تعویض مسیر به `DEFAULT_SETTINGS`/`mergeSettings()` و تابع `resolveReviewCutoverMode()`.
+  - اتصال برگشت‌پذیر `buildQuizQuestion()` به `buildBilingualQuizQuestion()` در حالت‌های `shadow` و `bilingual` و حفظ نوشتن دوگانه در `recordReviewAnswer()` همراه با برگرداندن آبجکت تنبل `userCardState` (ارسال همگام‌سازی `user_card_state` تا فعال‌سازی صریح `v5EnqueueUserCardStateSync` خاموش می‌ماند).
+- **اندروید (`V5CutoverConfig.kt`، `SettingsRepository.kt`، `BilingualReviewEngine.kt` و `ReviewRepository.kt`):**
+  - افزودن `BilingualReviewCutoverMode` و `V5CutoverConfig` با پیش‌فرض ایمن، متدهای تنظیم در `SettingsRepository`، دروازه `resolveQuizWithCutover()` در `BilingualReviewEngine` و `resolveV5CutoverConfig()` در `ReviewRepository`.
+- **اتصال واقعی لایه جلسه و رابط کاربری (وب و اندروید):**
+  - وب (`web/js/main.js`، `web/js/ui/reviewViews.js` و `web/js/core/reviewEngine.js`): ساخت تنبل و کش‌شده `state.bilingualCatalog` فقط در حالت‌های `shadow`/`bilingual`، ذخیره `state.userCardStateMap` هنگام ثبت پاسخ، ارسال خودکار `v5CutoverMode`/`bilingualCatalog`/`currentUserId` در `startSession` و `renderQuizBody`، و نگاشت خودکار `promptId` از شناسه اسپانیایی به فارسی در جهت `REVERSE`.
+  - اندروید (`ReviewRepository.kt`): اتصال `generateQuizQuestions` به `resolveV5CutoverConfig()` و `TranslationDao` در حالت‌های `SHADOW` و `BILINGUAL` برای مسدودسازی فرامرحله‌ای همه معادل‌های معتبر (به‌ویژه `es <-> fa <-> es` در جهت معکوس) بدون هیچ کوئری اضافی در حالت `LEGACY`.
+- **مستندات و راستی‌آزمایی (`docs/V5_STEP5_CUTOVER_RUNBOOK.md`):**
+  - افزودن تست‌های `tests/test_v5_step5_cutover.py` (شامل بررسی اتصال واقعی فایل‌های UI/Repository)، تست‌های گام ۵ در `tests/bilingual-review.test.mjs` و `V5CutoverConfigTest.kt`.
+  - پایتون: `41/41` موفق؛ وب: `59/59` موفق؛ اندروید: `192/192` موفق در `26` مجموعه. (`tests/run.php` و کوئری‌های پیش‌پرواز روی MariaDB زنده به دلیل نبود `php`/MariaDB در کانتینر باید پیش از تغییر حالت به `shadow`/`bilingual` روی سرور واقعی اجرا شوند.)
+
+## Architecture v5 Step 4 - انتقال آزمایشی، مقایسه سایه‌ای و آزمون بازگشت — 2026-12-20
+
+- **اسکریپت و متریک‌های واقعی مقایسه سایه‌ای (`scripts/run_v5_step4_shadow_trial.py` -> `docs/V5_STEP4_SHADOW_METRICS.json`):**
+  - مقایسه کامل مسیر قدیمی و جدید روی بذر واقعی نسخه `144`: جهت عادی `13,457` vs `13,457`، جهت معکوس `13,457` کارت `es` vs **`25,037`** مدخل مستقل `fa` (`2,866` مدخل مشترک با بیشینه `14` معادل برای `فوق‌العاده` و `487` مدخل ترکیبی علامت‌گذاری‌شده).
+  - اندازه‌گیری حجم واقعی SQLite دوگانه (`32.36 MB` -> `64.02 MB` با حفظ کامل جداول قدیمی برای بازگشت امن و **`0`** ردیف `user_card_state` روی بذر دست‌نخورده در برابر `53,828` ردیف پیش‌ساخته قدیمی) و زمان پاسخ کوئری‌ها (صدک ۹۵ جهت معکوس `0.0619 ms` و حذف فرامرحله‌ای `0.0643 ms`).
+  - آزمون وقفه میانی و بازگشت (`midMigrationCrashRolledBackCleanly = true`)، تکرارپذیری کامل (`idempotentExactMatch = true`)، استانداردسازی تمام `43` رابطه متقارن معکوس، و شبیه‌سازی تطبیق `1->1`، `N->1` محافظه‌کارانه، `1->N` مبهم و رد تلاش آفلاین تکراری.
+- **مستندات و راستی‌آزمایی (`docs/V5_STEP4_SHADOW_REPORT.md`):**
+  - افزودن `tests/test_v5_step4_shadow.py` و عبور کامل آزمون‌های پایتون (`35/35`)؛ آزمون‌های وب (`55/55`) و اندروید (`189/189`) از گام ۳ دست‌نخورده و سبز هستند. اجرای زنده روی MariaDB و `tests/run.php` به دلیل نبود `php`/MariaDB در کانتینر انجام نشد.
+
+## Architecture v5 Step 3 - مرور دوزبانه (گزینه A) و وضعیت تنبل `user_card_state` — 2026-12-20
+
+- **بک‌اند (`022_user_card_state_v5.sql` و `SyncService.php`):**
+  - افزودن مهاجرت افزایشی و تکرارپذیر `022_user_card_state_v5.sql` و آینه SQLite در `tests/TestDatabase.php` برای جدول `user_card_state` با کلید `(user_id, concept_id, direction)`، شمارنده‌های تجمعی، شاخص `rev` و بازپرکردن تنبل فقط برای کارت‌های تمرین‌شده/تغییریافته (بدون ستون‌های منسوخ `monthly_wrong_count` و `has_path_failure`).
+  - نگهداری دوگانه در `SyncService.php` (`applyLearningState`، `applyDifficultyState` و `applyReviewHistory`) و افزودن پشتیبانی مستقیم از `user_card_state` در `push()` با کنترل تعارض زمانی و `device_id`.
+- **وب (`web/js/domain/bilingualReview.js` و `web/js/core/reviewEngine.js`):**
+  - ایجاد ماژول مرور دوزبانه `bilingualReview.js` شامل شاخص دوسویه `es <-> fa`، پرسش معکوس بر پایه شناسه فارسی یکتا، حذف فرامرحله‌ای گزینه‌های انحرافی، بازگشت به فلش‌کارت در کمتر از ۳ گزینه انحرافی معتبر، ارزیابی گزینه A و به‌روزرسانی تنبل `user_card_state` با جلوگیری از تکرار `attemptId`.
+  - اصلاح `buildQuizQuestion` در `reviewEngine.js` (با پارامتر اختیاری `buildOptions`) تا تمام معادل‌های `answerList` و `extraValidAnswers` از گزینه‌های انحرافی حذف شوند.
+- **اندروید (Room `v17 -> v18` و `BilingualReviewEngine.kt`):**
+  - افزودن `UserCardStateEntity`، `UserCardStateDao` و `MIGRATION_17_18` غیراخلال‌گر در `YadinDatabase.kt` (هم‌تراز با `YadinDatabase_Impl.java`).
+  - افزودن `BilingualReviewEngine.kt` هم‌قرارداد با وب و نوشتن دوگانه تنبل در `ReviewRepository.kt`.
+- **راستی‌آزمایی (`docs/V5_STEP3_REVIEW_REPORT.md`):**
+  - پایتون: `34/34` موفق؛ وب: `55/55` موفق؛ اندروید: `189/189` موفق در ۲۵ مجموعه (شامل `BilingualReviewEngineTest` و `MigrationTest` برای `MIGRATION_17_18`)؛ اجرای زنده `tests/run.php` به دلیل نبود `php` در کانتینر انجام نشد.
+
+## Architecture v5 Step 2 - کاتالوگ دوزبانه (`concepts` + `translations`) و مهاجرت غیراخلال‌گر — 2026-12-20
+
+- **مهاجرت سرور (`021`) و قرارداد شناسه قطعی (`docs/V5_STEP2_CATALOG_REPORT.md`):**
+  - افزودن مهاجرت تکرارپذیر `database/migrations/021_bilingual_concepts_and_translations.sql` با ستون‌های `owner_scope_key`، `language_code`، `full_text` (`utf8mb4_bin`)، `active_unique_hash`، جدول `translations` (بدون ستون وضعیت یادگیری)، جدول‌های ممیزی `catalog_id_mappings` و `catalog_ambiguity_audit`، یکتاسازی دقیق دودویی مفاهیم فارسی، حفظ `75` یادداشت در `translations.note` و استانداردسازی `43` رابطه متقارن معکوس.
+  - هم‌ترازسازی `tests/TestDatabase.php` با اسکیمای `021`، افزودن `Uuid::bilingualConceptId`/`translationId` و `BilingualCatalogHelper.php`، و به‌روزرسانی سرویس‌های `VocabularyQueryService`، `VocabularyPublisherService`، `AdminVocabularyDraftService`، `StorageDiagnosticsService`، `SeedImportService`، `PersonalVocabularyService` و `SyncService`.
+- **ارتقای اندروید Room (`v16 -> v17`) و نگهداری دوگانه:**
+  - افزودن `languageCode`/`fullText` به `ConceptEntity`، ایندکس `[targetConceptId, relationType]` به `ConceptRelationEntity`، جدول‌های `TranslationEntity` و `CatalogMigrationAuditEntity`، `TranslationDao` و ابزار `BilingualCatalogSupport.kt`.
+  - فیلتر کردن `languageCode = 'es'` در `ConceptDao`، `LearningDao`، `LearningEligibilityQueryBuilder` و `FocusConceptDao` و حفظ جستجوی پیوندهای ترجمه در `searchConcepts`/`searchConceptsFiltered`.
+  - پیاده‌سازی `MIGRATION_16_17` غیراخلال‌گر در `YadinDatabase.kt` (هم‌تراز با `YadinDatabase_Impl.java`) و نگهداری دوگانه در `SeedImporter`، `CloudSyncManager`، `RemoteSeedUpdateRepository`، `VocabularyRepository`، `BackupRepository` و `VocabularyAuditService`.
+- **گزارش ممیزی ابهام (`scripts/generate_catalog_ambiguity_report.py` -> `docs/V5_STEP2_AMBIGUITY_AUDIT.json`):**
+  - تأیید ارقام بذر نسخه `144`: `13,457` مفهوم `es`، `25,037` مفهوم `fa` یکتا (`-4,146` تکراری دقیق)، `29,183` پیوند فعال `translations`، `2,866` متن مشترک، `75` یادداشت حفظ‌شده، `5` جفت نیم‌فاصله ادغام‌نشده، `487` ردیف ترکیبی شکافته‌نشده و `43` رابطه متقارن معکوس.
+- **راستی‌آزمایی:**
+  - پایتون (`python3 -m unittest discover -s tests -v`): `29/29` موفق؛ وب (`node --test tests/domain-algorithms.test.mjs`): `50/50` موفق؛ اندروید (`:app:testDebugUnitTest`): `185/185` موفق در ۲۴ مجموعه (شامل `MigrationTest` بازطراحی‌شده با JUnit 4 خالص + Proxy)؛ اجرای زنده `tests/run.php` به دلیل نبود `php` در کانتینر انجام نشد.
+
+## Architecture v5 Step 1 - ممیزی کامل، قرارداد داده و آزمون‌های پذیرش — 2026-12-20
+
+- **ممیزی فنی و تجربی کاتالوگ و کد (`docs/V5_STEP1_AUDIT_AND_CONTRACT.md`):**
+  - بررسی آخرین وضعیت اسکیما و لایه‌ها: سرور (`001` تا `020`)، Room اندروید (`version = 16` با نیاز به ارتقا به `17` و اصلاح کوئری‌های `INNER JOIN learning_states` و پیش‌ساخت ردیف‌ها در `SeedImporter`/`CloudSyncManager`) و IndexedDB وب (`DB_VERSION = 3`)؛ تأیید نبود کامل ستون‌های کنارگذاشته‌شده `monthly_wrong_count` و `has_path_failure` در سراسر کد.
+  - اندازه‌گیری تجربی بذر همگام‌سازی‌شده نسخه `144` (`13,457` مفهوم `es`، `42,640` ردیف `contents`، `17,586` رابطه): ادغام دقیق دودویی `29,183` ردیف فارسی به `25,037` مفهوم یکتا (`-4,146` ردیف تکراری / `14.2%`)، شناسایی `2,866` متن فارسی مشترک بین چند واژه اسپانیایی، `75` یادداشت اختصاصی متصل به `fa` (جهت حفظ در `translations.note`)، `5` جفت `fa` صرفاً متفاوت در نیم‌فاصله (`ZWNJ`)، `487` ردیف فارسی حاوی جداکننده (`244 WORD`، `130 PHRASE`، `113 SENTENCE`) و `43` رابطه متقارن دارای `source > target` جهت استانداردسازی؛ همراه با بسته کوئری‌های آماده فقط‌خواندنی MariaDB برای داده‌های زنده کاربران.
+  - تدوین کامل **قرارداد داده** برای گام‌های ۲ تا ۵ روی جداول `concepts` (دوزبانه با کلید یکتای دودویی)، `translations` (پیوند دوسویه بدون وضعیت یادگیری)، `concept_relations` (استانداردسازی متقارن)، `user_card_state` (تنبل و ادغام‌شده) و قواعد گزینه A / آزمون چندگزینه‌ای / مهاجرت محافظه‌کارانه.
+- **مجموعه آزمون‌های پذیرش بخش ۵٫۲ (`tests/test_v5_acceptance.py`):**
+  - پیاده‌سازی و اجرای کامل هر ۱۳ سناریوی پذیرش بخش ۵٫۲ روی اسکیمای مرجع SQLite و موتور قراردادی نسخه ۵.
+- **راستی‌آزمایی خط مبنا پیش از تغییرات رفتار زنده:**
+  - اندروید (`:app:testDebugUnitTest`): `183/183` موفق؛ وب (`node --test tests/domain-algorithms.test.mjs`): `50/50` موفق؛ پایتون (`python3 -m unittest discover -s tests -v`): `25/25` موفق (۱۲ قبلی + ۱۳ پذیرش v5)؛ محیط اجرای `php` در کانتینر موجود نیست.
+
 ## Web Admin - رفع خطای شمارش واژگان دوفرمی مذکر و مؤنث در کالیبراسیون سطح سختی — 2026-12-20
 
 - **اصلاح شمارشگر واژه برای فرم‌های دارای `/` (`web/js/domain/vocabularyDifficultyAudit.js`):**

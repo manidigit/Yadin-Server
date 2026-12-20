@@ -224,5 +224,6 @@ cd android-reference
 | [ساخت، امضا و انتشار اندروید](docs/Yadin-Specification.md#s18) | آزمون، تولید بستهٔ کلمات، امضا و بررسی APK |
 | [مسیر یادگیری](docs/Yadin-Specification.md#s15) | ترتیب ۲۰ مرحله و اولویت مرور |
 | [برنامهٔ بازبینی ارتباط کلمات](docs/Yadin-Specification.md#s17) | نمونه‌های گزارش‌شده و معیارهای بررسی آینده |
+| [وضعیت و موارد باقیماندهٔ معماری نسخه ۵](docs/V5_REMAINING_TASKS.md) | چک‌لیست سرور زنده، پایش ۳۰ روزه، موارد مبهم کاتالوگ و [راهنمای تعویض مسیر](docs/V5_STEP5_CUTOVER_RUNBOOK.md) |
 
 توسعه‌دهندهٔ یادین **ManiDigit** است.

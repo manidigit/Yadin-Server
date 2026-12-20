@@ -1,0 +1,5644 @@
+{
+  "schema": "yadin.v5.step2.ambiguity_audit",
+  "seedRevision": 144,
+  "seedVersion": "rev_gender_format_020",
+  "summary": {
+    "esConceptCount": 13457,
+    "faContentRows": 29183,
+    "deduplicatedFaConceptCount": 25037,
+    "eliminatedExactDuplicates": 4146,
+    "activeTranslationLinks": 29183,
+    "sharedFaConceptCount": 2866,
+    "preservedFaNotesCount": 75,
+    "preservedTranslationNotesCount": 75,
+    "zwnjPairCount": 5,
+    "compoundFaRowCount": 487,
+    "compoundFaByEntryType": {
+      "PHRASE": 130,
+      "SENTENCE": 113,
+      "WORD": 244
+    },
+    "totalRelations": 17586,
+    "reversedSymmetricRelationsToCanonicalize": 43
+  },
+  "zwnjPairs": [
+    {
+      "normalizedKey": "باقیمانده",
+      "a": {
+        "faConceptId": "42b7d9e7-bc98-5827-9b22-98dfae0ca2ac",
+        "faText": "باقیمانده",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "el resto"
+        ]
+      },
+      "b": {
+        "faConceptId": "53a2baa4-0d49-5660-b752-41f385430e0a",
+        "faText": "باقی‌مانده",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "El residuo"
+        ]
+      }
+    },
+    {
+      "normalizedKey": "روبهرو",
+      "a": {
+        "faConceptId": "31a5c7bf-1795-5107-9ab4-cfca45b7132f",
+        "faText": "روبه‌رو",
+        "linkedEsCount": 2,
+        "esSamples": [
+          "delante",
+          "Frente"
+        ]
+      },
+      "b": {
+        "faConceptId": "99509df6-739f-5e08-8d61-e76d310c502c",
+        "faText": "روبهرو",
+        "linkedEsCount": 2,
+        "esSamples": [
+          "opuesto / opuesta",
+          "frontero / frontera"
+        ]
+      }
+    },
+    {
+      "normalizedKey": "صاحبخانه",
+      "a": {
+        "faConceptId": "523fbcc0-308a-5ca3-a7eb-409ce8cea706",
+        "faText": "صاحب‌خانه",
+        "linkedEsCount": 3,
+        "esSamples": [
+          "el dueño / la dueña",
+          "el señor / la señora",
+          "el casero / la casera"
+        ]
+      },
+      "b": {
+        "faConceptId": "83b8ef54-f03d-54da-a86c-54658dc94746",
+        "faText": "صاحبخانه",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "El propietario / la propietaria"
+        ]
+      }
+    },
+    {
+      "normalizedKey": "پاسخگو",
+      "a": {
+        "faConceptId": "ae87de68-d7b9-53ce-9216-3badc0a150ef",
+        "faText": "پاسخگو",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "el responsable / la responsable"
+        ]
+      },
+      "b": {
+        "faConceptId": "d97f39b2-69ad-5469-8433-8a27e7fe8bf2",
+        "faText": "پاسخ‌گو",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "el contestador"
+        ]
+      }
+    },
+    {
+      "normalizedKey": "گواهینامه رانندگی",
+      "a": {
+        "faConceptId": "0ada5b8e-30e8-5d71-8d32-c6fdcdc183c0",
+        "faText": "گواهینامه رانندگی",
+        "linkedEsCount": 2,
+        "esSamples": [
+          "Carnet",
+          "Permiso conducción"
+        ]
+      },
+      "b": {
+        "faConceptId": "1f29c943-f3d2-59e0-a204-c5ec4abc4db7",
+        "faText": "گواهی‌نامه رانندگی",
+        "linkedEsCount": 1,
+        "esSamples": [
+          "El permiso de conducir"
+        ]
+      }
+    }
+  ],
+  "preservedFaNotesSample": [
+    {
+      "contentId": "d732136b-0c58-4e39-b9ec-b5ca248080c4",
+      "esConceptId": "747afde0-7b5f-45cc-9fa8-af767793c1cd",
+      "esText": "Edificio",
+      "faText": "ساختمان",
+      "note": "فرم جمع: Edificios (ساختمان‌ها، بناها)"
+    },
+    {
+      "contentId": "cbfbc9f4-04d0-429d-bc43-b8f944675ecf",
+      "esConceptId": "bc3e788a-156e-450d-95ad-c6a7d0c98f7b",
+      "esText": "Cómodo / cómoda",
+      "faText": "راحت",
+      "note": "فرم جمع: cómodos / cómodas"
+    },
+    {
+      "contentId": "3c3bbe30-ca33-42f4-a4f2-02d6ab53226f",
+      "esConceptId": "d45607cb-0fd6-4e73-8de6-a21339a3f360",
+      "esText": "Pasa",
+      "faText": "کشمش",
+      "note": "فرم جمع: Pasas (کشمش، مویز)"
+    },
+    {
+      "contentId": "ea188de0-f99a-4900-8d81-f59b4f863904",
+      "esConceptId": "ae6719d2-45cb-4b3f-91fb-06ffab820326",
+      "esText": "indio / india",
+      "faText": "هندی (اهل کشور هند)",
+      "note": "فرم جمع: indios / indias"
+    },
+    {
+      "contentId": "359a3ef2-f786-4ba0-9138-2bbb0ccb524f",
+      "esConceptId": "71aac5c5-d6eb-429a-afc6-08e4e7f19f84",
+      "esText": "Vaya",
+      "faText": "بروی",
+      "note": "حالت جمع: vayas (بروی، حرکت کنی)"
+    },
+    {
+      "contentId": "2870a75d-22d6-421a-b032-1a2b9f7d01ea",
+      "esConceptId": "01d2dcd9-fc3e-4705-af01-32f2729ec314",
+      "esText": "La tarjeta",
+      "faText": "کارت",
+      "note": "فرم جمع: Tarjetas (کارت‌ها، کارت‌های اعتباری، فلش‌کارت‌ها)"
+    },
+    {
+      "contentId": "ad7d9c8f-3056-4a5c-9280-705ee20b29e3",
+      "esConceptId": "26d0ff2b-0bc9-4423-ae68-6da48f53460a",
+      "esText": "el músico / la música",
+      "faText": "نوازنده",
+      "note": "فرم جمع: los músicos / las músicas"
+    },
+    {
+      "contentId": "7639d988-9f19-4676-81be-3b356f61e88d",
+      "esConceptId": "5a823b32-07ae-40f2-b876-c5ca442bd9a8",
+      "esText": "El tren",
+      "faText": "قطار، سبک و سطح زندگی (مثلاً tren de vida)، سیستم چرخ‌دنده یا ارابه فرود، مجموعه محور و چرخ‌های خودرو (tren delantero)",
+      "note": "فرم جمع: trenes (قطارها)"
+    },
+    {
+      "contentId": "e9c86fc5-b94c-4c2b-8ae3-3b1c5587c0f9",
+      "esConceptId": "a14bf43a-557b-48a9-8784-1752442aa458",
+      "esText": "el metro",
+      "faText": "مترو",
+      "note": "فرم جمع: metros (مترها، قطارهای شهری (متروها))"
+    },
+    {
+      "contentId": "32b8e3ef-57f5-4af4-a5e7-43c621c64a64",
+      "esConceptId": "ffdc1700-114a-4aa1-996a-d1c73a1129b6",
+      "esText": "El delantero / la delantera",
+      "faText": "مهاجم (در فوتبال)",
+      "note": "فرم جمع: Delanteras (چرخ‌های جلو یا بخش جلویی)"
+    },
+    {
+      "contentId": "4834b7a5-256e-450d-8637-50f01f124554",
+      "esConceptId": "e625756f-70a0-4427-8ce6-80ecdf8a6d79",
+      "esText": "Bueno",
+      "faText": "خوب",
+      "note": "به عنوان تکیه‌کلام در آغاز صحبت"
+    },
+    {
+      "contentId": "f11c3cd8-b3d9-41a6-a79d-df32de5a638f",
+      "esConceptId": "0712ef1c-931e-4e77-9ffc-0da15a92410f",
+      "esText": "Claro / clara",
+      "faText": "البته",
+      "note": "فرم جمع: claros (روشن (جمع))"
+    },
+    {
+      "contentId": "523d2db1-4099-43c1-a0ab-a562827c345c",
+      "esConceptId": "07d7c977-2928-49ad-8916-4684215c9c3f",
+      "esText": "el pasado / la pasada",
+      "faText": "گذشته",
+      "note": "فرم جمع: las pasadas"
+    },
+    {
+      "contentId": "1e002ac5-09a9-4136-885b-96a967003a07",
+      "esConceptId": "d2df3e18-f93f-4284-89ae-c3e138d42505",
+      "esText": "La gana",
+      "faText": "میل",
+      "note": "فرم جمع: las ganas (تمایل، اشتیاق)\nحالت جمع: Ganas (میل، اشتیاق، حوصله یا رغبت)"
+    },
+    {
+      "contentId": "3acbf369-c6ba-42eb-b424-af19c8e69efa",
+      "esConceptId": "ba495391-71cc-4505-bfef-da10d505fb01",
+      "esText": "La plaza",
+      "faText": "میدان",
+      "note": "فرم جمع: Plazas (صندلی‌ها و ظرفیت سرنشین خودرو، میادین شهری، فرصت‌های شغلی یا تحصیلی)"
+    },
+    {
+      "contentId": "b1f1e4b5-877c-4127-9cd7-f284ee6e5889",
+      "esConceptId": "2aa4b701-9dac-413a-afc8-e160965dc49e",
+      "esText": "Bujía",
+      "faText": "شمع موتور، شمع (واحد شدت روشنایی)، شمع روشنایی، شمع موتور خودرو، شمع جرقه یا شمع گرم‌کن",
+      "note": "فرم جمع: Bujías (شمع‌های موتور بنزینی، شمع‌های احتراق)"
+    },
+    {
+      "contentId": "d441ea43-d708-47b9-8fa0-e803df553937",
+      "esConceptId": "04b48832-6a83-4841-a0c4-71e42cc3004f",
+      "esText": "Amortiguador",
+      "faText": "کمک‌فنر",
+      "note": "فرم جمع: Amortiguadores (کمک‌فنرها)"
+    },
+    {
+      "contentId": "f966f923-b2fc-4a9e-a764-f15ac945b37e",
+      "esConceptId": "a7125478-0601-4038-809a-6d7f59ddf577",
+      "esText": "Pistón",
+      "faText": "پیستون",
+      "note": "حالت جمع: Pistones (پیستون‌ها)"
+    },
+    {
+      "contentId": "e9a1867a-a39e-41a4-a4ee-f1c88c544582",
+      "esConceptId": "d361569c-4a71-45a3-97c7-c6bdd87cda0b",
+      "esText": "recto / recta",
+      "faText": "مستقیم و صاف",
+      "note": "فرم جمع: rectos / rectas"
+    },
+    {
+      "contentId": "a2dc6700-4aed-490c-b538-aef6eefb6f19",
+      "esConceptId": "5b52c030-554e-4971-98b5-15c64d4f03f5",
+      "esText": "Menor",
+      "faText": "خردسال",
+      "note": "فرم جمع: Menores (کودکان و نوجوانان زیر سن قانونی)"
+    }
+  ],
+  "compoundFaRows": [
+    {
+      "contentId": "88fbbd97-4e03-45a4-8ee3-14bd05a7381b",
+      "esConceptId": "2942df5a-7a96-4227-b5cb-1063250e7883",
+      "esText": "La lengua",
+      "faConceptId": "ea36666b-b7eb-5032-9a53-f475921b82ca",
+      "faText": "زبانه (کفش، قفل یا آتش)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8945104b-67f3-4b14-9004-517537d58391",
+      "esConceptId": "0ee455b6-90f3-4e05-b638-71c42be7d24e",
+      "esText": "Vena",
+      "faConceptId": "8875434d-8243-53a7-945a-97ddc76f5b2b",
+      "faText": "رگه (معدن، سنگ یا چوب)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ffa47782-0e5a-4e18-8cfe-5fe38fd03c57",
+      "esConceptId": "ebe19ca8-6845-4d86-8f50-e360b668a823",
+      "esText": "Voy a medirle",
+      "faConceptId": "f352bf21-7133-5281-8f69-82cff9bf2c5e",
+      "faText": "می‌خواهم قد، وزن و فشار خون شما را اندازه‌گیری کنم",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0208f70a-47be-4f57-a5e2-4f9883a5db69",
+      "esConceptId": "53d8b157-f2e5-4c39-8bb3-48a107b1a01e",
+      "esText": "Tenedor",
+      "faConceptId": "735a525c-72a1-5946-8034-ac5908d5f172",
+      "faText": "چنگال، دارنده چک یا اوراق بهادار (در حقوق و مالی)، چنگال غذاخوری",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "29680032-0ac3-4a96-a279-7a674e5e7345",
+      "esConceptId": "1691cd41-592d-4311-a480-7570f8ef6a6b",
+      "esText": "En algunas culturas, la esposa opta por usar el apellido de su marido después de la boda",
+      "faConceptId": "ad82bbc6-3ac7-58be-ba7a-517553fd398e",
+      "faText": "در برخی فرهنگ‌ها، زن پس از ازدواج تصمیم می‌گیرد از نام خانوادگی شوهرش استفاده کند",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6c004f27-41ec-40ac-be09-6485bdf90afb",
+      "esConceptId": "9c61013d-09dc-4718-bf84-9b8a6ddb4c18",
+      "esText": "Ser madre soltera no es fácil, pero ella saca adelante a sus tres hijos con mucho esfuerzo y amor",
+      "faConceptId": "7f171813-38db-5a80-b360-b9c837e8d235",
+      "faText": "مادر مجرد بودن آسان نیست، اما او با تلاش و عشق فراوان سه فرزندش را بزرگ می‌کند",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "643298c0-f03a-42c7-bcdf-7e50c28f0e08",
+      "esConceptId": "59239ddd-af6b-4bff-b7c0-3eda49c294a9",
+      "esText": "Tener gemelos es una bendición, pero también el doble de trabajo y de pañales",
+      "faConceptId": "6cece958-a29f-5715-a457-9e0b051f14b7",
+      "faText": "داشتن دوقلو یک برکت است، اما کار و پوشک دوبرابر هم دارد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d61865f7-ee8d-41b2-bf81-bd5b70eef863",
+      "esConceptId": "dbf3f01d-17b4-4213-8500-d0adf6775716",
+      "esText": "La nieta mayor es la preferida del abuelo porque se parece mucho a él en el carácter",
+      "faConceptId": "c1a82b45-bdd8-508a-b71c-a0d8647d4be5",
+      "faText": "نوه دختر بزرگتر، محبوب پدربزرگ است چون اخلاقش بسیار شبیه به اوست",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "30a60bab-4d11-4006-9ba2-d6d93fd3976e",
+      "esConceptId": "df1f24b2-255b-4ab1-b9ea-9a6af3315ef3",
+      "esText": "Mi tío carnal nos llevó a pescar durante las vacaciones de verano en el lago",
+      "faConceptId": "e2c54b5c-a3e8-5586-9819-c506418dad3e",
+      "faText": "عمو / دایی تنی‌ام ما را در طول تعطیلات تابستان برای ماهیگیری به دریاچه برد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "78c33752-fe10-45ad-b4a1-66d150114a04",
+      "esConceptId": "9b8c3e32-a3b4-468a-ba32-4fdbd4f858c7",
+      "esText": "confiar en el primo",
+      "faConceptId": "9bd7d74b-062c-50dc-9f91-3a8fb1e6b372",
+      "faText": "اعتماد داشتن به پسرعمو (یا پسرخاله، پسرعمه، پسردایی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3c6b413a-c758-4464-8ac7-bba36d70270a",
+      "esConceptId": "d6a6e191-b4f4-4735-b966-27f9209b6624",
+      "esText": "jugar con los primos",
+      "faConceptId": "eaf3df4b-d683-5e17-894d-853d4a0f0df3",
+      "faText": "بازی کردن با بچه‌های عمو، عمه، دایی و خاله",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4788a04c-233d-4676-b4a8-2b97f48b51e0",
+      "esConceptId": "5c9661b0-de65-4837-a600-e45534321c49",
+      "esText": "Mi suegra viene a cenar todos los viernes y siempre trae un postre casero de chocolate",
+      "faConceptId": "486a4075-24cf-5e6f-9a31-054523e44958",
+      "faText": "مادرشوهرم / مادرزنم هر جمعه برای شام می‌آید و همیشه یک دسر شکلاتی خانگی می‌آورد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "d6a1b4b9-c5ee-47c7-8631-9a5389f212f2",
+      "esConceptId": "4f892bb5-c55a-480a-8f7b-53bccc3cc333",
+      "esText": "no soporto a mi cuñado",
+      "faConceptId": "696f40e7-8118-5a78-b542-dd9d56d1b724",
+      "faText": "تحمل برادرشوهر / برادرزن / شوهرخواهرم را ندارم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "40cb4a0f-cc68-4817-becd-ef1686c9fcc2",
+      "esConceptId": "cd58b68e-4b4c-4200-9e8a-933ed9a078ea",
+      "esText": "salir con los cuñados",
+      "faConceptId": "4793e51a-1a93-5cf5-850a-14344d566ef3",
+      "faText": "بیرون رفتن با برادرشوهرها، برادرزن‌ها یا شوهرخواهرها",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "13258f8f-84f2-480f-8597-ad42a0472d9b",
+      "esConceptId": "f3c92dd1-f3e2-4405-974a-393239d3b82e",
+      "esText": "Mis cuñados nos invitaron a su casa de la playa este verano para pasar dos semanas",
+      "faConceptId": "ed903b6a-97ca-5f39-a011-30d15ae64b15",
+      "faText": "برادرشوهرم / برادرزنم ما را تابستان امسال به خانه ساحلی‌شان دعوت کردند تا دو هفته بمانیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e207862f-0ea9-4395-b3ca-d0abfb357224",
+      "esConceptId": "5059c190-f9f3-4ec9-849f-98445e4f34bc",
+      "esText": "fuimos pareja, pero ya no",
+      "faConceptId": "735302c1-c453-54b2-8e98-44d66aa4546e",
+      "faText": "ما با هم زوج بودیم، اما دیگر نیستیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7d44981c-8c31-480c-bdd6-e94caa277bae",
+      "esConceptId": "f6a395e8-f2e2-4557-a505-01ec0b2eaa36",
+      "esText": "Mis padres se divorciaron cuando yo tenía diez años, pero mantienen una buena relación por nosotros",
+      "faConceptId": "275c6e08-388e-5ac7-852e-5327333cc159",
+      "faText": "پدر و مادرم وقتی ۱۰ ساله بودم طلاق گرفتند، اما به خاطر ما رابطه خوبی با هم دارند",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bd968b66-89b1-44c4-8c3c-5e427ce3705d",
+      "esConceptId": "01de647c-c97b-4ba1-8f8c-42b8cf9f0570",
+      "esText": "El hijo adoptivo encontró a su hermana biológica a través de las redes sociales y la llamó emocionado",
+      "faConceptId": "e414d730-980e-5e50-b952-8116fc5f65f6",
+      "faText": "پسرخوانده، خواهر زیستی خود را از طریق شبکه‌های اجتماعی پیدا کرد و با هیجان به او زنگ زد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "109d7cea-e333-4138-9939-eb04fc02078a",
+      "esConceptId": "0988c1b0-51db-47df-88df-f8da1fef925e",
+      "esText": "la familia nuclear",
+      "faConceptId": "e62b3c2c-1f74-5393-ba5e-12071b9090b0",
+      "faText": "خانواده هسته‌ای (پدر، مادر و فرزندان)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8df856f3-f953-47a3-8927-e6ac27f7956a",
+      "esConceptId": "4fcfdd8f-6104-4a6e-a90c-46e25fcbbe49",
+      "esText": "Las comidas familiares siempre terminan con una larga sobremesa llena de anécdotas y risas",
+      "faConceptId": "e4fc9a3b-be48-50c2-81e8-a7f8a6bd3627",
+      "faText": "وعده‌های غذایی خانوادگی همیشه با نشستن طولانی سر سفره و میز، پر از خاطرات و خنده به پایان می‌رسد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ec98fc7f-c72c-4e4c-9a25-5044f4aec793",
+      "esConceptId": "061f8f2a-21d8-4f04-ab50-3c6698d19b65",
+      "esText": "Las vacaciones familiares en la playa son nuestro plan favorito para el verano porque todos disfrutan",
+      "faConceptId": "27bdc9b0-4817-55a1-8cf8-7963927db7d4",
+      "faText": "تعطیلات خانوادگی در ساحل، برنامه محبوب ما برای تابستان است چون همه لذت می‌برند",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "af800d10-334a-4204-9696-f37245f66788",
+      "esConceptId": "83403787-6af3-4ea6-99bc-184e13858872",
+      "esText": "La tradición familiar es hacer un belén viviente cada Navidad con todos los primos y vecinos",
+      "faConceptId": "87728e6a-6c59-5236-88ad-d017093ae1cd",
+      "faText": "سنت خانوادگی این است که هر کریسمس با همه دخترعموها، پسرعموها و همسایه‌ها صحنه زنده ولادت عیسی را بازسازی کنیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "38b81836-23e7-4053-b5af-5056c62b32bb",
+      "esConceptId": "119ad485-cdd0-44ee-8ca0-b1ceb1a29c65",
+      "esText": "La madre recibió al hijo pródigo con una gran cena y lágrimas de alegría después de años de ausencia",
+      "faConceptId": "ee5f3132-16e2-5a5b-ba46-0f185da90c02",
+      "faText": "مادر پس از سال‌ها غیبت، فرزند ناخلف بازگشته‌اش را با یک شام بزرگ و اشک‌های شوق پذیرفت",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6608ee30-2145-45f6-a81e-80317c29561a",
+      "esConceptId": "80407d75-a944-4bf0-9997-9645f460af60",
+      "esText": "Calabaza",
+      "faConceptId": "d08899a5-0e34-512b-b7f7-9bdcee65adab",
+      "faText": "رد شدن در آزمون یا امتحان (در زبان عامیانه اسپانیا: dar/recibir calabazas)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "75fd2000-a670-438c-af21-bd541136e58f",
+      "esConceptId": "ebc7f6dc-dbc5-41fd-beaa-cf2405b8387c",
+      "esText": "Lima",
+      "faConceptId": "f428f3c0-9883-57f0-92e3-484f6e6be2cc",
+      "faText": "سوهان (ابزار نجاری، فلزکاری یا ناخن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "23efc7c3-34d9-427f-9260-8998c64005e6",
+      "esConceptId": "3c34c74c-e0c1-4ef2-8bef-3459b8603ffa",
+      "esText": "Mango",
+      "faConceptId": "c9008bbf-3435-5ce5-a263-22e20fe87360",
+      "faText": "دسته (چاقو، چکش، ماهیتابه یا ابزار)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7fc56406-09f4-44f5-8302-d53bedbaa2df",
+      "esConceptId": "3c34c74c-e0c1-4ef2-8bef-3459b8603ffa",
+      "esText": "Mango",
+      "faConceptId": "d8426b9e-f17b-5b65-9151-bd4ba70e3b72",
+      "faText": "دسته و قبضه ابزار، چاقو یا ماهیتابه",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d50225cd-c6ec-4de0-9a64-62edadb2ed28",
+      "esConceptId": "d45607cb-0fd6-4e73-8de6-a21339a3f360",
+      "esText": "Pasa",
+      "faConceptId": "02c590af-fefa-591c-97b9-c797ffab947f",
+      "faText": "بی‌خیال می‌شود (وقتی کسی تمایلی به انجام کاری ندارد، مثل «نمی‌خواهم» یا «من نیستم»)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5a0d0240-2882-4593-bc14-baf9e4cfe76f",
+      "esConceptId": "81a4405c-7a9d-49e5-9a51-ac69bde0f255",
+      "esText": "El pasaje",
+      "faConceptId": "cd6d0fa1-a8da-56a9-b463-d87fd9ba3019",
+      "faText": "بلیت سفر (به‌ویژه هواپیما، کشتی یا اتوبوس بین‌شهری، بسیار رایج در آمریکای لاتین)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "cd7f9449-3d33-45b0-a664-7c58049ac78f",
+      "esConceptId": "ac136cd8-9313-4cf0-8a2b-92458b062176",
+      "esText": "Atletismo",
+      "faConceptId": "3979182c-fa72-5d10-ab4d-4373bdc6d5d1",
+      "faText": "دوومیدانی (رشته ورزشی شامل دویدن، پرش و پرتاب)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "768fae07-67cf-41eb-ac02-26c4675b2171",
+      "esConceptId": "1bf421ea-f185-4343-8580-fc02a868a02c",
+      "esText": "Acceder",
+      "faConceptId": "d146b0e8-ac7d-5f0c-8bb6-d338099a0e79",
+      "faText": "وارد شدن و دسترسی پیدا کردن (به یک مسیر، بزرگراه یا مکان)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "680a5111-ee1d-4d45-a3d9-9b5f05871cd4",
+      "esConceptId": "0a517228-0866-4c06-8472-b89b3dfc4050",
+      "esText": "pronosticar",
+      "faConceptId": "3d803015-3020-5ffe-8fe7-6bd1f0d0aca7",
+      "faText": "پیش‌بینی علمی کردن (آب‌وهوا، اقتصاد یا بیماری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "037c5b29-f49b-4c4a-86aa-dde771ca2d61",
+      "esConceptId": "405b4b9c-b783-4a27-a541-c1b9db581bf5",
+      "esText": "ha dado",
+      "faConceptId": "59562cd3-0a20-5204-a7b5-9bc251af2243",
+      "faText": "نتیجه داده است / برخورد کرده است",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "6ca0915f-e775-4f38-a736-30d9ad7131ab",
+      "esConceptId": "27b1f2d3-e294-427a-ad99-3cc341d96829",
+      "esText": "tú no eres de aquí, ¿no?",
+      "faConceptId": "598d64ab-5bd1-59c3-af4b-6e83dd106b01",
+      "faText": "تو اهل اینجا نیستی، مگه نه؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b77c68ee-c465-43b4-9423-851a2309bb78",
+      "esConceptId": "bd7aa50a-f7a1-4ecc-be7c-cc454e018f45",
+      "esText": "vosotros abríais",
+      "faConceptId": "c08b923d-6253-5724-8c3e-f69995dcc9e0",
+      "faText": "در ادامه، معانی فارسی هر یک از خطوط اسپانیایی مربوط به این بخش به صورت خط‌به‌خط آورده شده است",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "78b6b537-33db-4b2a-a87d-24850a59e27f",
+      "esConceptId": "94b2e79f-8c01-474e-9319-7ce362edd233",
+      "esText": "si ganan este partido, ganarán la liga",
+      "faConceptId": "86143d1c-aeaf-54bf-bac6-8fc34d4e31c6",
+      "faText": "اگر این بازی را ببرند، قهرمان لیگ خواهند شد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c59d4dc8-b389-41f4-9cce-e50f8bf39633",
+      "esConceptId": "8aff34e9-ed84-4326-a71d-e122abb8c1fd",
+      "esText": "puede que ganen la liga, pero es improbable",
+      "faConceptId": "93113de1-b56a-5059-a03f-30b3c5e82f76",
+      "faText": "ممکن است لیگ را ببرند، اما بعید است",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1779f96f-08da-4738-a132-9343de7f45d3",
+      "esConceptId": "b61dc0c7-baca-47f5-ae25-bc897f5c3734",
+      "esText": "la temporada siempre empieza en agosto",
+      "faConceptId": "f1cc18a0-c234-51fd-bf75-e94b2aec09c3",
+      "faText": "فصل همیشه در ماه اوت (مرداد / شهریور) شروع می‌شود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "f67295f5-2734-4205-a0ef-5edb50a8bb9a",
+      "esConceptId": "62f1f4c6-ef3c-4267-bf7a-2d3309968e30",
+      "esText": "El apertura pateó la conversión después de que el ala marcara un try espectacular",
+      "faConceptId": "ef42f948-906d-5f27-920b-6d33430ef4a4",
+      "faText": "بازیکن پست ۱۰ بعد از ثبت یک ترای دیدنی توسط بازیکن جناح، ضربه تبدیلی را زد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0c72481c-5767-4f89-a6f6-c400aeed1162",
+      "esConceptId": "506b480c-822e-4e1c-b5d1-f2bbfd30b3aa",
+      "esText": "se lo pasa bien jugando al bádminton, pero le gusta más navegar",
+      "faConceptId": "5c43413f-7943-53d3-9ba4-352f700eeb7e",
+      "faText": "از بدمینتون بازی کردن لذت می‌برد، اما قایقرانی را بیشتر دوست دارد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "54850304-a5c1-41f6-881c-8b5d1247045a",
+      "esConceptId": "8fffbcd9-794b-4c5a-a241-45870f2268ce",
+      "esText": "los debates sobre la economía ponen nervioso al Partido Popular",
+      "faConceptId": "712aa3f7-9a28-5fe9-ac71-aab9f1a8c350",
+      "faText": "بحث‌ها درباره اقتصاد، حزب مردم (پوپولار) را نگران",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "87d866c5-c2ae-4cac-bcb5-7ae6c1665ceb",
+      "esConceptId": "75d12c95-1fa9-456f-9fa7-b1ba66b54a52",
+      "esText": "si pudiera volar, podría alcanzar las estrellas",
+      "faConceptId": "8475b21a-dc5a-571e-9aec-bbdf3670b2f4",
+      "faText": "اگر می‌توانستم پرواز کنم، می‌توانستم به ستارگان برسم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "02fd0467-9b84-4303-ade5-ffe2862f4558",
+      "esConceptId": "ae9c7940-7d4f-4513-8a15-0598534f0289",
+      "esText": "si tuviese una nave espacial, volaría hasta el límite del universo",
+      "faConceptId": "fb50f9c8-8972-5e3d-8e66-6a44add0281a",
+      "faText": "اگر یک سفینه فضایی داشتم، تا انتهای جهان پرواز می‌کردم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2c7202cb-c713-4f8e-889e-f285e9aa3dae",
+      "esConceptId": "b43a2f4b-e46f-43ff-949f-4aa7364afdf0",
+      "esText": "Ser la leche",
+      "faConceptId": "3c0c64b7-54d2-5324-b10a-440e12a2fdb7",
+      "faText": "عجیب و غریب بودن (بسته به متن، منفی یا مثبت)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a6d3c69a-5506-4cb1-a84d-5517382a355a",
+      "esConceptId": "50d8d2e7-e1bc-4d2e-b8af-d26e4a660381",
+      "esText": "Levanté una ceja con incredulidad cuando me contó la increíble historia de su viaje",
+      "faConceptId": "5eb23982-7c75-5001-83af-833d768cdad5",
+      "faText": "وقتی داستان باورنکردنی سفرش را تعریف کرد، از روی بی‌باوری ابرویی بالا انداختم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "58c9f250-e823-41e4-83f3-494d2a90feaa",
+      "esConceptId": "875c1742-2d79-4866-af6b-a870e113fa2b",
+      "esText": "Sentimos el rocío de la cascada en la cara mientras tomábamos fotografías increíbles",
+      "faConceptId": "c34ae51b-a95d-53ac-b866-a49c5abbed49",
+      "faText": "در حالی که عکس‌های فوق‌العاده‌ای می‌گرفتیم، قطرات شبنم‌مانند آبشار را روی صورتمان احساس کردیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "245a3b25-72b5-4d6a-b0d3-628d8aff07f0",
+      "esConceptId": "f7e3cecf-6aa0-4c98-a290-9136d3ef811d",
+      "esText": "¡Qué barbaridad!",
+      "faConceptId": "1970183b-a77b-511d-946a-dc3ce3b784aa",
+      "faText": "چه وحشتناک!، چقدر زیاده‌روی!، چه افتضاحی!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2fb8ffa1-b9ea-44ab-a3ca-18ddc59343c9",
+      "esConceptId": "cfc87d36-e22b-42f4-bc29-5cf43b060c6c",
+      "esText": "¡Qué fuerte!",
+      "faConceptId": "3c59c8fa-a4ec-507f-8f01-3c04a4a05a0e",
+      "faText": "چه عجیب!، چه سنگین!، باورم نمی‌شه!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ca1f6dc2-bdb5-4012-9186-e86a934da616",
+      "esConceptId": "6d824e15-d455-4d39-90e4-0f6e46887991",
+      "esText": "¡Qué rollo!",
+      "faConceptId": "c0c8f6ad-a265-5c58-aff9-a2c1697b4844",
+      "faText": "چقدر کسالت‌بار و خسته‌کننده است!، چه دردسری!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "84cd5115-d33d-4d7e-9c96-bc6b0cc81f6b",
+      "esConceptId": "34c8c61b-fd85-46a3-9c1b-ec33c19c8872",
+      "esText": "madre mía, ¡qué cursi!",
+      "faConceptId": "44b4d6a4-7532-50ab-9403-6eb40f7f3cdc",
+      "faText": "وای خدا، چقدر سبک و لوس!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "66d8a1ae-ba13-4b09-a38d-7242a84b474c",
+      "esConceptId": "02ed8adc-8672-4ccf-bcb5-6431da3f5870",
+      "esText": "No hay mal que por bien no venga.",
+      "faConceptId": "a1d39956-b77d-5682-bcf9-06c06a362b07",
+      "faText": "در هر شرّی، خیر و صلاحی نهفته است.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bd399111-e652-4001-8553-a811b7742a40",
+      "esConceptId": "29d3ef7a-129b-4449-963b-a3eee94f21d7",
+      "esText": "Levanté el pulgar para mostrar mi aprobación cuando probé el delicioso plato de pasta",
+      "faConceptId": "8d549b65-f76a-506c-ad03-69a779759fee",
+      "faText": "وقتی غذای خوشمزه پاستا را چشیدم، برای نشان دادن تاییدم شستم را بالا آوردم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d1eec6ce-76a3-4132-b2a7-f535960d82e1",
+      "esConceptId": "29d3ef7a-129b-4449-963b-a3eee94f21d7",
+      "esText": "Levanté el pulgar para mostrar mi aprobación cuando probé el delicioso plato de pasta",
+      "faConceptId": "ade61149-34b0-597e-b1ca-ec80a352b66a",
+      "faText": "با چشیدن پاستای خوشمزه، به نشانه رضایت شست نشان دادم (علامت لایک دادم)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "db9b5d0a-d10c-4290-bd44-f895e8de1495",
+      "esConceptId": "4b7c2df2-b8cc-4668-9744-86f3871a53ee",
+      "esText": "Poco hecho.",
+      "faConceptId": "fd12ad8c-a6ae-580a-83c9-e3a5001e3ed1",
+      "faText": "کم‌پخته (استیک / کباب)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "2bda742e-9260-436a-8aa2-78dbcc69c441",
+      "esConceptId": "f866d3dd-fdc6-482e-b2de-3af7852c7c30",
+      "esText": "Levanté la mano en clase para hacer una pregunta, pero el profesor no me vio",
+      "faConceptId": "4ee3951e-b45c-5d62-b48d-f329f8e2db7d",
+      "faText": "در کلاس دستم را بالا بردم تا سوالی بپرسم، اما استاد مرا ندید",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5b6a0890-b78a-4355-ad4b-8a12f3ebd507",
+      "esConceptId": "4319e9b9-afd0-42c2-84d7-ea9b82f26f79",
+      "esText": "la lluvia paró, así que salimos fuera",
+      "faConceptId": "fe0df773-4f75-54cf-bb07-2d056f5e3cd0",
+      "faText": "باران بند آمد، بنابراین رفتیم بیرون",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9be94bd3-8348-4503-a3b4-2a3461b8f31b",
+      "esConceptId": "61e89589-bfd8-4c90-9331-76117a379887",
+      "esText": "si te esfuerzas, todo saldrá bien",
+      "faConceptId": "f5efd931-1f11-51fe-842c-cbacaff5aa6c",
+      "faText": "اگر تلاش کنی، همه چیز درست خواهد شد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9a974454-de87-4da9-b138-be135fa5a616",
+      "esConceptId": "61e89589-bfd8-4c90-9331-76117a379887",
+      "esText": "si te esfuerzas, todo saldrá bien",
+      "faConceptId": "8be52408-c931-5fee-ad18-749a27f7bfe0",
+      "faText": "اگر زحمت بکشی، نتیجه خوب می‌شود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6d63df6d-72e3-4bbf-98b6-fe69ae856303",
+      "esConceptId": "9adfb92a-cf7a-4db8-a8a5-d5232b819951",
+      "esText": "la leche",
+      "faConceptId": "d3431b5a-3635-5657-8285-b875f29b2452",
+      "faText": "شیر، شیره سفید برخی گیاهان، شانس یا ضربه (در اصطلاحات عامیانه اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a9c9eedc-cb8f-4517-8e71-29c009140b33",
+      "esConceptId": "a5cc1d5b-6a04-455c-8400-e4e6d398d153",
+      "esText": "Tengo agujetas en los muslos después de hacer sentadillas pesadas en el gimnasio ayer",
+      "faConceptId": "d9e748a4-e74c-5022-9031-8b09eab1d342",
+      "faText": "بعد از اسکات سنگین دیروز در باشگاه، ران‌هایم کوفته شده است",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ef49e2d0-86dc-4819-a2e2-2a01a7dc1108",
+      "esConceptId": "a5cc1d5b-6a04-455c-8400-e4e6d398d153",
+      "esText": "Tengo agujetas en los muslos después de hacer sentadillas pesadas en el gimnasio ayer",
+      "faConceptId": "65c2d891-ec8f-582f-b12f-03ef700bba3c",
+      "faText": "پس از تمرین سنگین اسکات دیروز در باشگاه، عضلات رانم درد می‌کند",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "65a892ac-244d-4587-beba-c4e2afe9af75",
+      "esConceptId": "a7a46518-9d3a-4e0f-950f-7fe1be538b6c",
+      "esText": "La casa",
+      "faConceptId": "a687c9c7-2ae4-5900-8233-c4a57045375a",
+      "faText": "خانه، منزل، خاندان یا شرکت تجاری، مؤسسه و شرکت بزرگ، مسکن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0ef51f96-bfc2-45e5-b7f6-35841e05391c",
+      "esConceptId": "f04c05b9-f516-4062-9e4f-d3aeac800036",
+      "esText": "Las mejillas de mi hija se sonrojaron cuando recibió el cumplido del profesor",
+      "faConceptId": "18eed5ac-c85c-54a4-8a77-c670a10cb82e",
+      "faText": "وقتی معلم از دخترم تعریف کرد، لپ‌هایش گل انداخت",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d1213681-c50d-491b-9d47-b91e93e19548",
+      "esConceptId": "73c0e4ac-4628-4e3c-99fa-14de5d8a3df3",
+      "esText": "Pues no me encuentro bien. Llevo tres días con fiebre alta, tos seca y mucho dolor de cabeza",
+      "faConceptId": "b51ab991-273c-5394-a61c-1863d60f48f1",
+      "faText": "خب حال خوبی ندارم؛ سه روز است که تب بالا، سرفه خشک و سردرد شدید دارم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "63fd87ad-ca61-4722-a659-3bb295a2b697",
+      "esConceptId": "73c0e4ac-4628-4e3c-99fa-14de5d8a3df3",
+      "esText": "Pues no me encuentro bien. Llevo tres días con fiebre alta, tos seca y mucho dolor de cabeza",
+      "faConceptId": "2746d411-04b2-5347-bf11-b1d85739cdfe",
+      "faText": "احساس خوبی ندارم؛ سه روز است دچار تب بالا، سرفه‌های خشک و سردرد شدید شده‌ام",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "123e0349-0e89-410f-a08b-d43511b1fd04",
+      "esConceptId": "535fe0d2-4b68-4bec-b039-4f9dd85c80a0",
+      "esText": "Apoyé la mano en mi frente para ver si tenía fiebre, pero estaba normal",
+      "faConceptId": "70add12a-436d-5d8b-a720-54883b989c0b",
+      "faText": "دستم را روی پیشانی‌ام گذاشتم تا ببینم تب دارم یا نه، اما معمولی بود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ba966a14-4a1f-4e4a-bb1b-71ecb4233089",
+      "esConceptId": "464fbcbd-abc9-40d4-b629-87ea24cab79c",
+      "esText": "Me duele la garganta al tragar, así que voy a hacerme gárgaras con agua y sal para aliviarla",
+      "faConceptId": "211d1189-49d5-549d-b00e-b32534d444b6",
+      "faText": "موقع قورت دادن گلودرد دارم، بنابراین برای تسکین آن آب‌نمک قرقره می‌کنم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4e11fb5a-1485-433e-864a-15ea16da2e2e",
+      "esConceptId": "464fbcbd-abc9-40d4-b629-87ea24cab79c",
+      "esText": "Me duele la garganta al tragar, así que voy a hacerme gárgaras con agua y sal para aliviarla",
+      "faConceptId": "1abb6a83-ba83-5543-b506-f5dca6a85d87",
+      "faText": "هنگام بلعیدن گلویم درد می‌کند، می‌خواهم آب‌نمک غرغره کنم تا بهتر شود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c7e3e584-0bd5-4934-9976-7cf707ff0189",
+      "esConceptId": "1df66eff-9a2c-48f9-8c53-114afa622b64",
+      "esText": "Tiene una infección de garganta. Le voy a recetar un antibiótico",
+      "faConceptId": "3b0a378d-585b-5d82-8a4e-d08098c96a30",
+      "faText": "گلویتان عفونت کرده است، یک آنتی‌بیوتیک برایتان می‌نویسم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "09a2b73d-8563-4443-85e9-0d1e921ed2bb",
+      "esConceptId": "68bd3c39-6c7b-44dc-9402-4b29c83125c5",
+      "esText": "Me duelen los pies después de caminar ocho kilómetros con zapatos nuevos que no eran cómodos",
+      "faConceptId": "f4a24ef3-3c4d-544d-ab5f-9d68a8856782",
+      "faText": "بعد از هشت کیلومتر پیاده‌روی با کفش‌های نوی غیراستاندارد، پادرد گرفته‌ام",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "74fb96a7-e39f-40ac-98d0-b9420bb135a5",
+      "esConceptId": "b13c2347-d035-4b90-9e52-1f5c4165af5f",
+      "esText": "Es urgente, ¿tiene cita para hoy?",
+      "faConceptId": "74e940f7-45bd-5ee1-8494-c0f281fc6e7d",
+      "faText": "اورژانسی است، آیا برای امروز وقت خالی دارید؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2b1354a0-b3ac-42b1-9a6b-3624a4244140",
+      "esConceptId": "b13c2347-d035-4b90-9e52-1f5c4165af5f",
+      "esText": "Es urgente, ¿tiene cita para hoy?",
+      "faConceptId": "23d57aaa-35ab-5cca-9bb7-08d588e86436",
+      "faText": "عجله‌ای است، برای امروز نوبت می‌دهید؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b0db5e43-b60a-404a-bdc0-1325697d7192",
+      "esConceptId": "21b90dbb-aa7b-4cb0-b220-81f4a6fb4a95",
+      "esText": "Voy a escucharle los pulmones. Respire profundamente, por favor",
+      "faConceptId": "abffa1a0-2845-5cbc-b3d3-d786e4f3696e",
+      "faText": "می‌خواهم به صدای ریه‌هایتان گوش دهم، لطفاً نفس عمیق بکشید",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "76463d50-3683-4a78-b3b3-c39c8baaac82",
+      "esConceptId": "14bbe17d-41b1-43ee-a86d-1652a850fe09",
+      "esText": "Abrí los ojos lentamente cuando el médico me hizo la prueba de luz con la linterna",
+      "faConceptId": "b03359a1-3f96-5f02-8b63-13f0c6e736a0",
+      "faText": "وقتی پزشک با چراغ‌قوه تست نور را انجام داد، چشم‌هایم را به‌آرامی باز کردم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f66c1b23-93ba-4033-8c72-2e99a1890325",
+      "esConceptId": "0062e04f-990c-47c6-aee2-9a64f1963f2b",
+      "esText": "El doctor me recomendó ejercicios específicos para proteger mi columna vertebral de lesiones futuras",
+      "faConceptId": "edc69f0d-e2bf-55b9-811d-179ca6a3efb9",
+      "faText": "دکتر برای محافظت از ستون فقراتم در برابر آسیب‌های آینده، تمرینات خاصی را توصیه کرد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "375a4274-4051-4f0e-be65-0bf1dd2b3c9d",
+      "esConceptId": "74cf012a-4872-4a8c-bda2-4eb8631701d6",
+      "esText": "¿Existe una forma genérica del medicamento?",
+      "faConceptId": "65caccb2-cccf-59d0-9875-cc151e9340c1",
+      "faText": "آیا فرم ژنریک (عمومی / داروی مشابه) این دارو وجود دارد؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "715376fe-88ac-4f39-a840-6643f678c772",
+      "esConceptId": "5b91f55a-b89b-4e59-a1f1-4da8726224a7",
+      "esText": "Levanté los brazos por encima de la cabeza para estirar la espalda después de dormir mal",
+      "faConceptId": "2e2a7d34-222f-524f-bd21-ace29a595d0e",
+      "faText": "بعد از یک خواب بد، دست‌هایم را بالای سرم ببردم تا کششی به کششم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1782302d-17ee-4e7c-9e04-e73b7ec0daa8",
+      "esConceptId": "359220c3-7fdf-4b05-a3e1-376f75659410",
+      "esText": "Respiré profundamente con el pecho inflado antes de lanzarme al agua fría de la piscina",
+      "faConceptId": "3869cd58-3f79-5cba-95cc-dadc03736ca1",
+      "faText": "قبل از شیرجه زدن در آب سرد استخر، نفس عمیقی کشیدم و سینه را پر از هوا کردم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ef0474bd-52da-43d0-a803-37c84a6fce19",
+      "esConceptId": "0d71b124-b2af-477e-b77e-99cac0b35c45",
+      "esText": "Camino apoyando primero el talón y luego la punta del pie para mantener el equilibrio",
+      "faConceptId": "401c0180-b9fe-5262-9408-c8a28ce679d3",
+      "faText": "برای حفظ تعادل، ابتدا پاشنه و سپس پنجه پا را روی زمین می‌گذارم و راه می‌روم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "08bfcd23-41de-47f8-b4f1-7e36232d5b54",
+      "esConceptId": "86a031ab-de2d-462a-8fc1-e1928fcf2631",
+      "esText": "Batí las pestañas rápidamente cuando entró una mota de polvo en mi ojo derecho",
+      "faConceptId": "fb856424-1a83-505f-9d7d-660d98528e30",
+      "faText": "وقتی ذره‌ای گرد و غبار وارد چشم راستم شد، به‌سرعت مژه‌هایم را پلک زدم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "671b8a77-97e9-4710-978f-6768e6f19d45",
+      "esConceptId": "e5741a5b-d19c-4017-935e-001701313dac",
+      "esText": "Mi corazón latía tan rápido que podía oír los latidos en mis oídos antes del examen",
+      "faConceptId": "3f015159-0d7e-5deb-9a73-35d8fbb75f55",
+      "faText": "قبل از امتحان، قلبم آن‌قدر تند می‌زد که صدای ضربانش را در گوش‌هایم می‌شنیدم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ae386ffe-5026-4141-8a4b-5eb52cfc319d",
+      "esConceptId": "2ad63cdf-eaf2-46bc-8ad7-2dd3c8f03a34",
+      "esText": "Me muerdo el labio inferior cuando estoy nerviosa antes de una entrevista importante",
+      "faConceptId": "9ae32133-bb98-56af-8e8d-66ba5b66c15b",
+      "faText": "وقتی قبل از یک مصاحبه مهم مضطرب هستم، لب پایینم را می‌جوم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b290e44c-ceee-417c-b0d6-575c5c0f2500",
+      "esConceptId": "b2885383-3919-4423-9e85-35d2db9996f1",
+      "esText": "sin pruebas, no hay caso",
+      "faConceptId": "f164d994-e009-5f7d-b2c6-a1de2dc4567a",
+      "faText": "بدون مدرک، پرونده‌ای در کار نیست",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b5d59010-eb6b-41ba-bbb2-0689332867ce",
+      "esConceptId": "e3d716b5-0aa2-4040-b0b1-61c0f61ee30f",
+      "esText": "El cuerpo",
+      "faConceptId": "df93bd00-aa85-52d6-b6a9-851b977cac5f",
+      "faText": "بدنه اصلی (مقاله، متن یا سازه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4ecaf707-f6dd-43ae-a066-bdf874ea4f5e",
+      "esConceptId": "e3d716b5-0aa2-4040-b0b1-61c0f61ee30f",
+      "esText": "El cuerpo",
+      "faConceptId": "293c98ea-26f7-5db0-be6d-b87b6987bc87",
+      "faText": "سپاه یا رسته نظامی/پلیسی",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e74457db-1c9b-470a-86a1-6edd51b9ab32",
+      "esConceptId": "e3d716b5-0aa2-4040-b0b1-61c0f61ee30f",
+      "esText": "El cuerpo",
+      "faConceptId": "76a61270-475a-58bd-bd60-d1cf63f4f818",
+      "faText": "بدنه یا بخش اصلی یک وسیله، سازه یا متن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6db02e4c-fbd4-4e8c-8ade-90bfa656f38f",
+      "esConceptId": "1fbac460-5dfc-4eaa-96bb-d807dc2406b0",
+      "esText": "al final, encontramos una señal de carretera",
+      "faConceptId": "36a1b8a1-0302-5f04-ab0b-933a614a87ab",
+      "faText": "در نهایت، یک تابلوی جاده‌ای پیدا کردیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bfbcb982-3f44-42b3-a5ec-4e4bd6a48da7",
+      "esConceptId": "a84b0cdf-f441-4ac6-b6d4-9c23073fb2e1",
+      "esText": "El cambio de rasante",
+      "faConceptId": "fc0bd9e6-4b3c-5f6c-b2a8-d7f7b1014ac4",
+      "faText": "تغییر شیب طولی مسیر (نقطه تلاقی دو شیب جاده / خط رأس تپه)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "aafba9c6-888a-4dd8-b20b-0c70c0e69fc2",
+      "esConceptId": "882bf88c-8249-4182-bd3c-a8807e6404d3",
+      "esText": "El cinturón de seguridad",
+      "faConceptId": "f4c72a38-4d48-5509-8078-6ee4bd44c2f6",
+      "faText": "کمربند ایمنی، کمربند ایمنی خودرو، کمربند مهار سقوط کار در ارتفاع",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "891e89b5-bd64-4f96-af0b-d21dec8d9512",
+      "esConceptId": "bc349d88-83fc-45f3-b7a2-20d2f2d9bcf8",
+      "esText": "La luz",
+      "faConceptId": "965ce8a0-ffbe-577a-944e-588c414856ac",
+      "faText": "جریان برق منزل، درک و شفافیت",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ee05fbbe-99a5-4432-806b-926a5f34f5f7",
+      "esConceptId": "73ae2b4c-1dbb-41a0-9315-fe7e5f750b4e",
+      "esText": "Ha sido un choque por detrás.",
+      "faConceptId": "81a24c94-dc30-578e-bc90-e3b1694d31bb",
+      "faText": "برخورد از عقب (تصادف شاخ‌به‌شاخ نبوده، از پشت خورده) بوده است.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "86114966-f276-4637-bb60-3649b2e3c222",
+      "esConceptId": "ba15c4d6-782d-4142-91f0-25458c714704",
+      "esText": "El autobús",
+      "faConceptId": "fd7a5748-2f52-5461-b467-a9599034da6b",
+      "faText": "اتوبوس، اتوبوس مسافربری شهری یا بین‌شهری، وسیله نقلیه مسافربری عمومی، اتوبوس مسافربری",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7639d988-9f19-4676-81be-3b356f61e88d",
+      "esConceptId": "5a823b32-07ae-40f2-b876-c5ca442bd9a8",
+      "esText": "El tren",
+      "faConceptId": "bf4f0795-ba98-5696-890d-19c5c4517140",
+      "faText": "قطار، سبک و سطح زندگی (مثلاً tren de vida)، سیستم چرخ‌دنده یا ارابه فرود، مجموعه محور و چرخ‌های خودرو (tren delantero)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ae12bd20-c2b2-4b30-a337-01a0a09c438f",
+      "esConceptId": "93150b00-140e-4b45-99cf-5549e2a888c5",
+      "esText": "La bicicleta / la bici",
+      "faConceptId": "3d565f0d-91ab-5bda-87e6-bf10009a7fc9",
+      "faText": "حرکت قیچی‌برگردان در فوتبال (chilena / bicicleta)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "cb6f63fc-49da-4ae3-b033-820bd1bb7142",
+      "esConceptId": "36f074e8-29e3-405b-b19e-f59b220fc2e0",
+      "esText": "¿me puede llevar a este hotel, por favor?",
+      "faConceptId": "13348bf6-368c-58ca-a9c3-c2c8c1edb942",
+      "faText": "می‌توانید مرا به این هتل ببرید، لطفاً؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9c1bdccc-10c5-4e44-a6c5-e6bbc0fdfd74",
+      "esConceptId": "9effb6b4-7590-4338-86ec-46dba19021c7",
+      "esText": "el guía nos reunió a todos en el punto de encuentro antes de iniciar la excursión de tres horas",
+      "faConceptId": "ead0c429-8687-5222-b453-0a12b7b8b6f8",
+      "faText": "راهنما قبل از شروع تور ۳ ساعته، همه ما را در محل تجمع جمع کرد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7aeba36b-b7a3-44ba-acd0-20df43e41ee6",
+      "esConceptId": "bc09166e-925f-4bfd-90ee-744fb0cf9323",
+      "esText": "intentamos andar hacia la cascada, pero era demasiado peligroso",
+      "faConceptId": "feecaf3e-02b0-5799-aa0b-f090e3709e35",
+      "faText": "سعی کردیم به سمت آبشار برویم، اما بسیار خطرناک بود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "54cf8f24-a29e-4405-b832-d55ee77bc332",
+      "esConceptId": "3b30982f-3a20-442e-967a-df4f8c6415fe",
+      "esText": "la habitación",
+      "faConceptId": "2f58bd3f-89ed-5939-afc0-c7d07ee52362",
+      "faText": "اتاق، اتاق هتل یا منزل، سکونتگاه، اطاق",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4e542815-42c3-4c24-9f95-d4f0c064bd6e",
+      "esConceptId": "056ef46e-0435-4237-af33-a0d12af694c0",
+      "esText": "el pelotón avanzó rápido por la etapa plana antes de enfrentar el puerto de montaña",
+      "faConceptId": "aedc8198-70ba-5496-bd1e-a90ee53c7d26",
+      "faText": "گروه اصلی دوچرخه‌سواران پیش از رسیدن به گردنه کوهستان، مرحله کفی را با سرعت طی کرد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "955d2c9a-1226-4bd5-be91-ef2784076fab",
+      "esConceptId": "47832ccd-0be1-4baa-bd7f-9d4949ba52d1",
+      "esText": "si dejara mi trabajo, sería más feliz",
+      "faConceptId": "b8942866-8f22-55da-a6d4-eb922039aeae",
+      "faText": "اگر شغلم را رها می‌کردم، خوشحال‌تر بودم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "89d8f946-8e7f-41bb-b930-997ef3d3edee",
+      "esConceptId": "1c0e160a-6ffb-4315-9090-e82527c693d2",
+      "esText": "si pudiera, dejaría de trabajar",
+      "faConceptId": "ade6989d-b020-5496-a4d4-71068ac47a06",
+      "faText": "اگر می‌توانستم، دست از کار می‌کشیدم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c7336409-90db-41d6-8749-e21f7a34d040",
+      "esConceptId": "170af381-2c92-40af-b1cb-6d5106f7087f",
+      "esText": "el turno",
+      "faConceptId": "722cdeaf-d2d9-53a3-877e-bdbde6b8eb4b",
+      "faText": "شیفت کاری (صبح، عصر یا شب)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e9d820c7-ac96-42c6-8c3d-f629a13dd2b9",
+      "esConceptId": "cac58235-4188-4d71-8451-c0277a8901c0",
+      "esText": "El retiro",
+      "faConceptId": "984a5b40-3948-5d05-a5f5-25eb4c0ce31e",
+      "faText": "کناره‌گیری و گوشه‌نشینی (دوره خلوت، مراقبه یا استراحت معنوی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d40bf181-534d-4828-96c1-563be924cc06",
+      "esConceptId": "cb4cbea5-1c9f-4049-b905-9b67c073f19f",
+      "esText": "pues no le puedo dar cambio",
+      "faConceptId": "7492a0a2-5d4f-50bc-adfe-8e1cdddfda23",
+      "faText": "خب، نمی‌توانم باقی پول را به شما برگردانم (باقی پول ندارم)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b7ca0411-2fb4-4231-b788-2ab92345fbed",
+      "esConceptId": "04317897-582c-46a2-ae2e-74f484100746",
+      "esText": "el socio / la socia",
+      "faConceptId": "46ee269c-6f1d-5bc0-8699-29d35339fa89",
+      "faText": "عضو رسمی باشگاه، انجمن یا تعاونی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "821e6eb6-4adb-4eff-ad87-471bbf3c1b43",
+      "esConceptId": "d97644d2-e3bf-415f-93f2-ffa41f1992c9",
+      "esText": "El político",
+      "faConceptId": "6ddbb67a-0431-552a-96e1-4aa7ab3b4747",
+      "faText": "وابسته سببی در خانواده (مثل پدرزن/مادرزن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "b93a64d6-7f41-4582-b1f3-f62424ed6b03",
+      "esConceptId": "dcfaf9a7-af1d-4ac4-a3bd-4ec3215fcb5b",
+      "esText": "parece un político inteligente, ¿verdad?",
+      "faConceptId": "eb063ebc-fc5c-5e6c-ac5c-97dcbaf61093",
+      "faText": "سیاستمدار باهوشی به نظر می‌رسد، نه؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ddb1a95e-9f48-4043-aa8c-265030399683",
+      "esConceptId": "ffdc1700-114a-4aa1-996a-d1c73a1129b6",
+      "esText": "El delantero / la delantera",
+      "faConceptId": "5def7558-97a6-5c2c-bba4-9ea5143a6964",
+      "faText": "جلویی (چراغ جلو، محور جلو یا پیشین)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b3d7fbdb-a696-4853-acfa-97d88740ac16",
+      "esConceptId": "043c4ba8-7ec7-4d67-b744-0fba9bc268a1",
+      "esText": "¡Ayuda, hay una emergencia!",
+      "faConceptId": "920d9e7e-6d92-5640-ab03-3aa660382376",
+      "faText": "کمک، وضعیت اضطراری است!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8cc4232b-2557-4d11-baab-18477d2c00cc",
+      "esConceptId": "e0798e7f-d871-4750-a419-333efb7cad95",
+      "esText": "Discutieron ayer por el dinero, pero ya se reconciliaron y están como si nada hubiera pasado",
+      "faConceptId": "8d2d9474-0a42-5721-ae01-a77f1891fc51",
+      "faText": "دیروز سر پول بحث کردند، اما دیگر آشتی کرده‌اند و انگار هیچ اتفاقی نیفتاده است",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "09a255eb-cd26-4aa2-b5fb-af10b599d1d7",
+      "esConceptId": "2d9f54bb-3684-4643-a952-5213d7160768",
+      "esText": "la probabilidad",
+      "faConceptId": "27322f4b-aeea-5e09-b0f1-903e4896b8ba",
+      "faText": "احتمال، شانس، احتمال ریاضی یا آماری، شانس رخداد یا وقوع",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6634d757-3f48-4d87-bb44-65109de8ce54",
+      "esConceptId": "7b7f80cc-9a0a-4df9-b569-e7c6c7cbeab6",
+      "esText": "el grano",
+      "faConceptId": "7ae4f969-c462-58bc-864c-7ae378529850",
+      "faText": "دانه غلات (گندم، برنج، قهوه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "72c526be-1801-4a06-bd42-4e7e5cfdf0c0",
+      "esConceptId": "119b4a9e-bd70-4518-a5f7-e1a664e172b9",
+      "esText": "si fuese astronauta, podría ir al espacio exterior",
+      "faConceptId": "8a2d1e2c-59b0-5503-900b-dca69afe0811",
+      "faText": "اگر فضانورد بودم، می‌توانستم به فضای بیرونی بروم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3974cee4-c126-4901-a784-77e045b79cc3",
+      "esConceptId": "d3cca8e1-2af1-4de3-9361-fb5c5b99e6f6",
+      "esText": "si hubiese afrontado sus problemas, habría estado bien",
+      "faConceptId": "7132fee6-5d24-54d2-96e2-0113f0909906",
+      "faText": "اگر با مشکلاتش روبرو شده بود، حالش خوب می‌بود",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9e325c9e-7373-4454-93c5-c8ec8db0664d",
+      "esConceptId": "41f5d97e-4aa6-426b-95e6-8295c48bad78",
+      "esText": "si hubieses escrito una nota, no habría estado tan preocupado",
+      "faConceptId": "fe5dcb37-b6ba-5773-ae5a-b40035ebe7de",
+      "faText": "اگر یک یادداشت نوشته بودی، این‌قدر نگران نمی‌شدم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a64a4e21-ee6f-4c01-8389-d179611bcc2c",
+      "esConceptId": "5981b46d-b4b7-4b15-b35f-88c1cbfe77a2",
+      "esText": "si hubieses estado ahí, también habría oído tu versión de la historia",
+      "faConceptId": "69343d24-19a7-5d79-ad34-9b19a49d3d0c",
+      "faText": "اگر آنجا بودی، روایت تو را هم از ماجرا می‌شنیدم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d9b01918-c48a-4fad-adf3-92b20ecb9621",
+      "esConceptId": "b6226dfa-6285-45a7-ad9f-d18a3e55cd7c",
+      "esText": "hoy es lunes, así que mañana es martes",
+      "faConceptId": "1a4b70fd-3131-5762-af55-0e4ab1bddff9",
+      "faText": "امروز دوشنبه است، بنابراین فردا سه‌شنبه است",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4a1cda61-da24-4359-8e0a-5a458aabce48",
+      "esConceptId": "e617f546-5f84-4fde-ac2a-a3c0d1adcbbf",
+      "esText": "¿cuándo es su cumpleaños?",
+      "faConceptId": "0faf8872-f229-5eff-97ad-03619437aa21",
+      "faText": "تولد او / شما چه زمانی است؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "ee4d0c7e-1fa4-4cf5-a8f0-4f356de53f0e",
+      "esConceptId": "77abb8f0-eac7-4003-8351-4346b668e7c5",
+      "esText": "el mayor",
+      "faConceptId": "53b4c2db-cfae-5566-93e6-722ce75bfb64",
+      "faText": "بزرگ‌تر، مسن‌تر، بزرگسال، عمده یا اصلی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "528fc45b-69dd-4fc3-81f9-151e985da318",
+      "esConceptId": "5a41f11d-c595-408a-a7f1-0df71e2ecfca",
+      "esText": "pijo / pija",
+      "faConceptId": "cf26619a-bf1f-5cb2-a3a0-c99e1b5172b7",
+      "faText": "فرد مرفه، شیک‌پوش و افاده‌ای (سوسول در گویش اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e9bdd62e-09c4-4011-bfa9-f114e09af5e9",
+      "esConceptId": "8cb80116-20ce-4e92-ae5e-334443101cf2",
+      "esText": "¡Felicidades!",
+      "faConceptId": "0d83a065-6278-5401-b7cd-85e62ba9ba92",
+      "faText": "تبریک می‌گویم! (در جشن تولد، عید و موفقیت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a5a5a220-b547-4436-8606-c09b0d4e45c3",
+      "esConceptId": "b90ec71b-53a0-47b9-885c-e5e7d6757290",
+      "esText": "Allí / Ahí",
+      "faConceptId": "f0de3570-1506-5362-9fc7-a32783967350",
+      "faText": "آنجا، آن حوالی یا نزدیک مخاطب",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "340b94ec-f908-474b-a770-c3f62e92db17",
+      "esConceptId": "e71c006d-10d2-4901-8f2d-4cc59b747dc0",
+      "esText": "Largas",
+      "faConceptId": "bf2b2e98-dd02-51e4-85ad-998711990b79",
+      "faText": "بلند، طولانی، دست‌ودلباز و سخاوتمند، طول، درازا، برو گمشو!، دور شو! (به صورت ندا)، نور بالا، بهانه‌ها، وقت‌تلف‌کنی‌ها، چراغ‌های نور بالا (در اصطلاح رانندگی: luces largas یا alumbrado de largo alcance)، شلوارهای بلند (در زبان محاوره اسپانیا؛ به جای pantalones largos)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "cc71aa0d-b3d8-47a5-818b-8c3ce2c1d9b5",
+      "esConceptId": "0ed6bb98-b1e2-428e-a136-ec02b9d7ecaa",
+      "esText": "Tengo el estómago revuelto por la cena pesada que comí anoche, no pude dormir bien",
+      "faConceptId": "6a4b63a1-4b56-5e64-8296-2c6fceac9cca",
+      "faText": "معده‌ام به خاطر شام سنگینی که دیشب خوردم به هم ریخته است، نتوانستم خوب بخوابم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b7792323-8fcf-4e75-b98a-a67b54abade7",
+      "esConceptId": "2f9c9ee2-3d70-4537-b19c-96d02754e3be",
+      "esText": "parece que el tratamiento no hace efecto, ¿verdad?",
+      "faConceptId": "e3705d95-8958-5562-ba5b-72fcc7a696fe",
+      "faText": "به نظر می‌رسد درمان تأثیری ندارد، این‌طور نیست؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "760cdbb4-b345-486e-979c-4990f2e198d6",
+      "esConceptId": "757e4ea7-22e2-4034-b057-7c6bd1154fb0",
+      "esText": "¿Dónde facturo?",
+      "faConceptId": "4a827a50-cc07-5184-a936-e112e16bd8c0",
+      "faText": "کجا چمدان یا بارم را تحویل دهم (چک‌این کنم)؟، کجا فاکتور صادر کنم یا صورت‌حساب بدهم؟",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2907f0ed-ec43-4352-8a53-10e231e0947b",
+      "esConceptId": "5fa78a76-1b39-40c8-b58a-50f726ce604b",
+      "esText": "Me los llevo.",
+      "faConceptId": "5506c831-d0fe-533e-8493-b6c58e7c8edf",
+      "faText": "این‌ها را می‌برم، می‌خرم، این را می‌برم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "69efc6c3-aa5d-4b79-aac1-c5cd2558e25d",
+      "esConceptId": "7d69062d-ab2b-443e-920f-a9d5e50a961c",
+      "esText": "mañana lloverá, así que necesitarán los impermeables",
+      "faConceptId": "77fce537-fdb7-5e4b-80bd-8132364d5ae1",
+      "faText": "فردا باران خواهد آمد، بنابراین به بارانی‌هایشان نیاز خواهند داشت",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "80255096-6b74-4630-a120-3e0b8eb32c63",
+      "esConceptId": "4c1e7099-bf3d-4a68-9661-f1f559891b9c",
+      "esText": "si no trae el paraguas, se empapará",
+      "faConceptId": "c3643f02-8a5d-566b-9262-9ab429bd7100",
+      "faText": "اگر چتر نیاورد، خیسِ آب خواهد شد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a511f4d7-4535-4410-9387-b91fd98e2385",
+      "esConceptId": "04efb8c7-93eb-408c-b9e8-f22c022484f8",
+      "esText": "el reloj",
+      "faConceptId": "96a91a71-d7bb-5306-b4e5-9abdc2ad7f09",
+      "faText": "کنتور (آب، برق یا گاز)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4f07dcaf-63eb-4c0e-abcf-8a7583e75400",
+      "esConceptId": "07d7c977-2928-49ad-8916-4684215c9c3f",
+      "esText": "el pasado / la pasada",
+      "faConceptId": "9edd7b74-3f89-5753-8747-b8317b4a1d42",
+      "faText": "تاریخ گذشته، فاسدشده یا پخته‌شده بیش از حد",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "976ef48f-2ff2-434d-97ad-9ecd54a8d040",
+      "esConceptId": "5a83febd-1bde-4215-9778-0fbb7b54a67a",
+      "esText": "La tasa",
+      "faConceptId": "ec03a0fc-f332-527d-9d75-9e618f5da743",
+      "faText": "لیوان یا فنجان (در صورت تشابه آوایی با taza، اما tasa به معنی نرخ و عوارض دولتی است)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4b9421c9-0494-41ec-8410-10a86c49caed",
+      "esConceptId": "60d42822-c8e9-4b75-9628-aa18e9477674",
+      "esText": "el contrato",
+      "faConceptId": "5123f958-90d3-5ffd-9f45-feb916077311",
+      "faText": "قرارداد رسمی کاری، اجاره یا خرید",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1924e9e8-4aec-4c23-8dd5-538d54f5f1b3",
+      "esConceptId": "692e5e33-ac83-477b-86c2-38a3f653b519",
+      "esText": "el mercado",
+      "faConceptId": "a2ac2f3f-1635-53cd-ac4b-500213715f30",
+      "faText": "مغازه یا فروشگاه، بازار یا تره‌بار",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4cec075f-e2b0-445e-ba8e-b2d2e660298d",
+      "esConceptId": "4c7b7505-92ec-4689-843d-e4ccdc57f3cb",
+      "esText": "la meta",
+      "faConceptId": "e33ac6f5-d86a-5ed0-bc8d-f6c722c5fbf4",
+      "faText": "دروازه فوتبال، هدف و مقصود نهایی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "282bf674-3c98-4b4e-989c-e1780b596d22",
+      "esConceptId": "ba495391-71cc-4505-bfef-da10d505fb01",
+      "esText": "La plaza",
+      "faConceptId": "690f94d3-5b9d-5d97-abdd-6f2193c6934e",
+      "faText": "ظرفیت خالی (در دانشگاه، هتل یا پارکینگ)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ef2dd831-732d-4530-9622-8a9fc8e49b41",
+      "esConceptId": "fd8faf7a-af8e-43ad-8385-18ea87579a5b",
+      "esText": "la cena",
+      "faConceptId": "a50279b5-9fb0-54d7-8e16-1b09c424da79",
+      "faText": "شام، وعده غذایی شام، مهمانی شام",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "82ed4e46-819b-42f8-9bcd-f7187e31be4e",
+      "esConceptId": "24c0bd28-bbab-4cf9-8102-36a58fababa4",
+      "esText": "vamos a darle una oportunidad",
+      "faConceptId": "768ccaee-6643-5a5f-8ef0-3a7fd0b6a222",
+      "faText": "بیا یک شانس به او / آن بدهیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "84d4d015-96bf-4bb9-b1fa-31c267549ce7",
+      "esConceptId": "aa9f3ca8-b8ed-4a57-96ce-0c47e5136b3c",
+      "esText": "solíamos tener un negocio, pero ya no",
+      "faConceptId": "7f052e73-a86b-5a12-b134-fafaffb9926e",
+      "faText": "قبلاً کسب‌وکاری داشتیم، اما دیگر نه",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "04bf5bde-bd19-4eb6-9cac-2bc03b17bf6f",
+      "esConceptId": "07ec14ea-9ee4-4bfa-b95e-aca9ff141ed6",
+      "esText": "solíamos vivir en América, pero nos mudamos",
+      "faConceptId": "5db8e5bb-c939-54ea-8240-8a4fc2592f62",
+      "faText": "قبلاً در آمریکا زندگی می‌کردیم، اما نقل مکان کردیم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "63c382ea-7074-473e-b277-e046b29ec543",
+      "esConceptId": "8d01b6b3-4334-4a31-b2f1-67617c3d570f",
+      "esText": "En cuanto pueda, te escribo.",
+      "faConceptId": "871eae75-dbbf-5172-9ea7-41eda98c492b",
+      "faText": "به محض اینکه بتوانم، برایت پیام می‌فرستم",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3a8a0fee-9a05-4e35-86a4-08485ae470f4",
+      "esConceptId": "91b9bdf7-99a1-4862-ba4f-be1290452a3b",
+      "esText": "en cuanto termines, avísame",
+      "faConceptId": "7187ec13-9654-537c-9458-a0982f6dd35d",
+      "faText": "به محض اینکه تمام کردی، به من خبر بده",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6cb73090-1993-4568-9ac8-f93103e1b9af",
+      "esConceptId": "2d564272-39a4-4018-89b4-99e056a45627",
+      "esText": "el objetivo",
+      "faConceptId": "a0f11c22-7639-58f7-b7d8-a0157334eb93",
+      "faText": "لنز دوربین عکاسی، بی‌طرف و عینی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e5e332e3-840a-432c-b928-9b21fa761990",
+      "esConceptId": "b97ef1c2-0505-48d4-b07e-b04e1378f08f",
+      "esText": "la paciencia es la madre de la ciencia",
+      "faConceptId": "3a07b321-f9ed-5679-a9a9-1fcf7e38d1e2",
+      "faText": "صبر، مادر علم است / گر صبر کنی ز غوره حلوا سازی",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "eda8e65b-8267-43bc-b065-353b05626782",
+      "esConceptId": "b56bac35-588a-4ba2-a379-31ce1800280d",
+      "esText": "Embrague",
+      "faConceptId": "49260b40-6c3f-5d12-ad59-891677048e7c",
+      "faText": "تسلط، مهار و مهارت (در زبان محاوره برخی مناطق آمریکای لاتین: tener embrague یعنی دست‌فرمان یا تسلط بالا داشتن بر کاری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b1f1e4b5-877c-4127-9cd7-f284ee6e5889",
+      "esConceptId": "2aa4b701-9dac-413a-afc8-e160965dc49e",
+      "esText": "Bujía",
+      "faConceptId": "3ed98f42-8efa-5754-8b6c-af53471557e9",
+      "faText": "شمع موتور، شمع (واحد شدت روشنایی)، شمع روشنایی، شمع موتور خودرو، شمع جرقه یا شمع گرم‌کن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b5243159-1a32-4e9f-b5e1-e78b6b9b9e2a",
+      "esConceptId": "71549762-0fe4-4d13-a6b8-36f8d2bd10d6",
+      "esText": "Suspensión",
+      "faConceptId": "d0d11e84-e0d3-5d0e-acaf-452400abef2c",
+      "faText": "تعلیق (توقف موقت کار، خدمت یا مدرک)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1ff2a01e-1200-4f4b-8f9a-30bd86383cf2",
+      "esConceptId": "43d9dc42-3b2d-4f21-9483-3639561a0281",
+      "esText": "Impuesto de circulación",
+      "faConceptId": "a3f2623b-9a16-507b-8bb2-725395730d5a",
+      "faText": "عوارض سالانه تردد خودرو (مالیات شهرداری وسایل نقلیه موتوری / IVTM)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "cd5fec7e-1288-4861-b57b-c5bbb6e4677c",
+      "esConceptId": "1d54dc06-f01d-4c3d-952a-85cbf1b79d5a",
+      "esText": "Ceder el paso",
+      "faConceptId": "58c2194e-5aec-5d2e-9a61-e3d3d7df17a2",
+      "faText": "حق تقدم دادن، رعایت حق تقدم، حق تقدم دادن و راه دادن به دیگران، حق تقدم با دیگری است، حق تقدم را رعایت کنید، حق تقدم را بدهید، حق تقدم بده، حق تقدم عبور، تابلوی حق تقدم با دیگری (مثلث برعکس)، راه دادن به خودروهای مسیر اصلی، تابلوی رعایت حق تقدم",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5df09f89-542a-4f03-90fa-2ec09a5bdf6d",
+      "esConceptId": "997ad9ad-43fa-4ad2-a51f-6a0365a65008",
+      "esText": "Travesía",
+      "faConceptId": "7fb62979-acbe-5be0-82ae-f43b67339fba",
+      "faText": "عبور و گذر / گذرگاه جاده از داخل شهر",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4fc773e0-d24b-4018-bce1-d73b2f380567",
+      "esConceptId": "e12eb78c-5542-4eae-a622-64fc7008c005",
+      "esText": "Detención",
+      "faConceptId": "e7f9c910-6c7a-57e3-847c-9ce636fa43cc",
+      "faText": "توقف غیرارادی (ناشی از چراغ قرمز، دستور پلیس یا ترافیک)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "63365744-f6b2-4c1d-aa4a-8ac52930aeeb",
+      "esConceptId": "e12eb78c-5542-4eae-a622-64fc7008c005",
+      "esText": "Detención",
+      "faConceptId": "73fc7b61-b009-563f-b987-f5062cb0a6a8",
+      "faText": "توقف غیرارادی تحمیل‌شده توسط شرایط راه، قوانین یا نقص فنی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2b71b9ca-f7b2-415e-9a48-723b508d774c",
+      "esConceptId": "e12eb78c-5542-4eae-a622-64fc7008c005",
+      "esText": "Detención",
+      "faConceptId": "3aad6326-f4f3-5fce-aff4-1324f3c41fb9",
+      "faText": "توقف اجباری و موقت خودرو (بر اثر ترافیک، چراغ یا دستور پلیس)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3713979b-14a2-4c8a-9efc-b4cb107eb403",
+      "esConceptId": "277fd6e6-f56c-4f77-9578-6b7d3ae66f42",
+      "esText": "Balizamiento",
+      "faConceptId": "6889d505-c839-5d16-a36b-e29f71ece1f5",
+      "faText": "علائم هشداردهنده، بشکه‌ها و چراغ‌های هدایت مسیر",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7946c32c-0737-4de0-bee5-8822ee2d2cbf",
+      "esConceptId": "1af1a536-8a41-4689-8a40-a0b744af69f9",
+      "esText": "Señal lumínica",
+      "faConceptId": "920368ce-65b3-5a9b-846a-2bf72d9a329c",
+      "faText": "علامت نوری، چراغ هشدار، چراغ گردان هشدار",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8a49c6a1-e340-445e-b27a-a10743288045",
+      "esConceptId": "a97329dd-14f5-4c29-ba15-d4350a7abf43",
+      "esText": "alcance",
+      "faConceptId": "095761a8-3833-5807-ab87-461f16ec6337",
+      "faText": "برسد (صرف وجه التزامی/امری سوم شخص مفرد)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "7fc10012-05c8-4402-8ff3-305db1a12e61",
+      "esConceptId": "eead3471-8463-42bc-99cd-2d2baac9aef2",
+      "esText": "Velocidad adecuada",
+      "faConceptId": "f26de8d4-1f26-595b-ae51-55fa942db86a",
+      "faText": "سرعت مناسب و متناسب با شرایط مسیر، آب‌وهوا و ترافیک",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ee163557-eb49-423c-a75f-59ebb5334e18",
+      "esConceptId": "eb872d41-7516-44ed-88c2-d1fa194e4c38",
+      "esText": "La entrada",
+      "faConceptId": "9c199e46-162b-5b7e-ad8a-6d31cb143ffc",
+      "faText": "بلیت ورودی (سینما، کنسرت یا استادیوم)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f254d80b-6234-4439-aa95-d8b0441b1bd7",
+      "esConceptId": "c129e688-36da-46a2-a969-a08f967a9964",
+      "esText": "Circular",
+      "faConceptId": "0f1fef7c-d465-5d58-b4ca-2be7e976aec2",
+      "faText": "جریان داشتن (خون، هوا یا پول)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "66764d8c-1d67-44cc-8a57-4082c651fe34",
+      "esConceptId": "1d05b8f6-c3af-4877-b349-e1cdc2ac8a2e",
+      "esText": "Acelerar",
+      "faConceptId": "c7d06b70-e1b4-50e9-a237-de1f50199190",
+      "faText": "گاز دادن، شتاب گرفتن، فشردن پدال گاز و افزایش سرعت، تسریع کردن کار، سرعت بخشیدن، تندتر تپیدن نبض یا ضربان قلب، عجله کردن و بی‌قرار شدن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7516b2a3-dc24-4ec7-be14-07b731ad99cf",
+      "esConceptId": "8eeaf034-9c24-468b-b8c6-870502f9ca9a",
+      "esText": "Limpia parabrisas",
+      "faConceptId": "e8467742-b1c6-58d6-b396-b52205f41468",
+      "faText": "برف‌پاک‌کن، تیغه و بازوی برف‌پاک‌کن شیشه خودرو، تیغه‌های پاک‌کننده شیشه جلو، تیغه‌های شیشه‌پاک‌کن خودرو، تیغه پاک‌کننده شیشه جلو، برف‌پاک‌کن خودرو",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "68531d16-0603-4837-b3a7-fc4b4ea3b9c4",
+      "esConceptId": "d66d34a1-0515-4df7-8df8-94a86371c962",
+      "esText": "Vehículo de movilidad personal",
+      "faConceptId": "a89f81aa-fdc9-5df8-a497-ac448e03e5e5",
+      "faText": "وسیله نقلیه جابه‌جایی فردی (VMP، مانند اسکوتر برقی و تک‌چرخ الکتریکی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4fa01e38-dfb3-4cee-ac3c-c48da6ec4a2b",
+      "esConceptId": "24319147-d8d1-4443-9fb8-37b52ab65189",
+      "esText": "Rebasar",
+      "faConceptId": "bb1f63e7-0b94-56e0-b6c4-340c8c0553f9",
+      "faText": "رد شدن از خط، مانع یا خودروی متوقف (بدون اینکه سبقت محسوب شود)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e7163c25-8b4a-4a57-9cee-cb19a9d7c57a",
+      "esConceptId": "c839f456-59b0-43d3-9ef9-ad827686f945",
+      "esText": "Movimiento",
+      "faConceptId": "274dc276-b6b9-593d-8ecd-8ae12c395f88",
+      "faText": "جنبش (سیاسی، هنری یا اجتماعی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ff0c6735-f7dc-424e-b084-7590b213583c",
+      "esConceptId": "ca7a3b78-91c8-470f-9032-207ba2a03eec",
+      "esText": "Ficha técnica",
+      "faConceptId": "9e0b6deb-9520-5c24-874c-e1a325f12409",
+      "faText": "کارت مشخصات فنی خودرو (برگه سبز فنی / Tarjeta de ITV)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "772ef4f5-0541-46f7-8f16-d416fadbc872",
+      "esConceptId": "63aa65d9-4b93-43d0-92a4-8b286e13fb9d",
+      "esText": "recuerda",
+      "faConceptId": "0dd68e3f-1ca6-54a1-8b74-111c7bbbd143",
+      "faText": "یادآوری کن / به یاد داشته باش!",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "0ce0896d-d49d-4b2f-92ad-207baee18e7f",
+      "esConceptId": "f02816e0-16fd-4837-8e0f-26086c2bcbdf",
+      "esText": "Frío / Fría",
+      "faConceptId": "e57d3784-d013-5978-b557-3d865dcf8c43",
+      "faText": "سرد بودن / احساس سرما کردن",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "92a41343-a8d0-4ff4-92fd-3e17ef3d2e2e",
+      "esConceptId": "7b64824c-e7eb-41f1-a4d0-a91e099b6d08",
+      "esText": "a mediodía",
+      "faConceptId": "2554eccf-aa5b-52c9-a5c3-ca69c004ab88",
+      "faText": "ظهر، نیمروز، هنگام ظهر (ساعت ۱۲ روز)، جنوب (در جغرافیا)، ظهر هنگام",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4f8be0ca-11fb-4288-8c01-0ccd93d90451",
+      "esConceptId": "410ba7d7-3e8a-464e-9519-3624a0fdc82b",
+      "esText": "Niebla densa",
+      "faConceptId": "c3ba65f0-ad54-5e03-9f85-358846c157e2",
+      "faText": "مه غلیظ، مه سنگین یا انبوه",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3ed26fe3-6ba9-4d59-aea7-e9d608c4f1c6",
+      "esConceptId": "1f5aa7cd-5181-49e0-9f5f-366a84169fcd",
+      "esText": "Precipitación",
+      "faConceptId": "fa973b9f-afcf-5fad-a27b-7c1912e356cc",
+      "faText": "بارش جوی (باران، برف یا تگرگ)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e831707a-fcd3-42ba-bdc7-8a71101a0028",
+      "esConceptId": "563aedc5-ec33-42a2-b931-b17dd46e092e",
+      "esText": "Lograr",
+      "faConceptId": "99887527-ff06-583a-ac54-c57ad6803c22",
+      "faText": "موفق شدن، به انجام رساندن، کسب کردن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ad65e1d0-5f98-4fd7-9636-1644e50d80f7",
+      "esConceptId": "96bd1a9f-9c3f-4aa2-8a3d-61cdaffd84ee",
+      "esText": "Señales de balizamiento",
+      "faConceptId": "4306d1b0-c31e-571e-99ca-6b74b6855067",
+      "faText": "علائم هدایت مسیر و موانع موقت (مخروط‌ها، چراغ‌های چشمک‌زن، بشکه‌ها و تابلوهای موقت جاده‌ای)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "175b5e14-8cb9-41dd-8ba3-4ea18153df5b",
+      "esConceptId": "6b171b41-3b32-4834-b24d-06d0f808c8e7",
+      "esText": "Salpicadero",
+      "faConceptId": "a4ddf5cd-e096-51c9-848a-0f0313f9f63f",
+      "faText": "داشبورد، داشبورد جلوی کابین خودرو، گل‌پخش‌کن درشکه و کالسکه‌های قدیمی، داشبورد خودرو، پنل جلویی کابین اتومبیل، صفحه جلوی کابین خودرو یا وسیله نقلیه",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c51c2dd2-73e1-48d7-b655-23e8c9e2a4d6",
+      "esConceptId": "84266516-65f1-40a5-ab3d-e01449de2f4b",
+      "esText": "Tara",
+      "faConceptId": "e8675dd1-b92a-5696-afec-a4d04ad7c83e",
+      "faText": "وزن خالص خودرو (خالی از مسافر، بار و تجهیزات اضافه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1e0de83a-8fa3-42bb-8a02-19851f1f8f46",
+      "esConceptId": "6ac6a5fb-fe0a-4380-aaa4-c5361c945d6d",
+      "esText": "Masa en carga",
+      "faConceptId": "d8361311-7fc7-5e75-8079-54fa7cb73378",
+      "faText": "وزن واقعی و لحظه‌ای خودرو به همراه مسافران، بار و سوخت",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "79203493-2809-4319-9f62-1115e95cc133",
+      "esConceptId": "168dc534-6b0b-464f-9d50-47211be6089f",
+      "esText": "Luz del habitáculo",
+      "faConceptId": "c6e46865-e014-5e3d-ba25-278603d4bfe5",
+      "faText": "چراغ سقف داخل اتاق خودرو، روشنایی کابین",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e4f5b5c9-3ecc-4b4c-b69c-2cdc9b2f52d0",
+      "esConceptId": "078266f7-d628-4363-a5a5-a3570ce6fdd9",
+      "esText": "Transporte escolar",
+      "faConceptId": "38add9cf-7aa4-56e1-8e9c-79fa4ce70f65",
+      "faText": "سرویس مدرسه، حمل‌ونقل دانش‌آموزی، سرویس مدارس (حمل‌ونقل دانش‌آموزان)، سرویس یا حمل‌ونقل مدرسه",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e3a5ada9-4725-4775-b3f0-bca6e31d532c",
+      "esConceptId": "d80e9a43-d0be-4263-9a1e-ac12523fc46a",
+      "esText": "Vehículo no prioritario",
+      "faConceptId": "51e617dd-01f2-500b-a033-ddba0079e372",
+      "faText": "خودروی غیرامداد، وسیله نقلیه فاقد حق تقدم ویژه",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a6f6504d-0d00-4b96-8129-22b89b4f9695",
+      "esConceptId": "788c10e8-1ce4-4bf3-b227-c1f26e2c4a21",
+      "esText": "Core",
+      "faConceptId": "86445e7d-987c-545d-81bb-4d3bfbd2f52e",
+      "faText": "عضلات میان‌تنه، شکم و فیله کمر (کور)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4bd53744-e1c2-482b-a40c-dd4fbf9d91c4",
+      "esConceptId": "30f77a5c-19ee-4caf-a5c2-6d59e690efcb",
+      "esText": "Clase de GAP (glúteos, abdomen y piernas)",
+      "faConceptId": "df92739f-7015-59da-af0e-fa1e3144029f",
+      "faText": "کلاس تمرینی عضلات پایین‌تنه، شکم و پا (GAP)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2ee0d90d-ffd4-40e9-80a5-be843f0b9432",
+      "esConceptId": "c4bf767d-b1cd-49c0-baf4-35440a6c57fe",
+      "esText": "Peso muerto convencional",
+      "faConceptId": "75e289c8-1135-521c-be6f-c99cc542722a",
+      "faText": "معمولی (حرکت بدنسازی و وزنه‌برداری برای تقویت زنجیره پشتی بدن، شامل عضلات همسترینگ، سرینی و فیله کمر، با فاصله پاها به اندازه عرض لگن و گرفتن هالتر از بیرون پاها)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "34766b7b-242e-459b-8734-fc462a32181a",
+      "esConceptId": "a6b0368c-9d2a-44a0-92f4-68e9cd8f94a9",
+      "esText": "Señal V-2",
+      "faConceptId": "a194c5a5-ffce-5a8a-bde6-c8feea385e4e",
+      "faText": "علامت چراغ گردان زرد وسایل نقلیه ویژه یا در حال تعمیر/امداد",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "dcf3805b-8a8a-443a-9751-db5062ff85ec",
+      "esConceptId": "8a1ccf1f-1b6e-41cb-994e-71f6e62b68e3",
+      "esText": "Ciclo de pedales con pedaleo asistido",
+      "faConceptId": "dd78f346-26de-5962-a995-3c2d8559b2fd",
+      "faText": "وسیله پدالی چرخ‌دار مجهز به سیستم کمکی رکاب‌زدن (دوچرخه برقی کمکی / پدلک)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5558cfd0-6590-4521-8e7f-c64d95e73ec8",
+      "esConceptId": "f913e20e-9de4-4ef6-9507-015d5b8a1e57",
+      "esText": "Vehículo autopropulsado",
+      "faConceptId": "b53fc566-1fde-55f9-b9bf-836f9223bdf5",
+      "faText": "وسیله نقلیه خودگردان (خودمحرک / دارای موتور مستقل)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "126e9391-28a7-4f31-a76e-4a348e24efb6",
+      "esConceptId": "4de4bd95-56e9-4674-829d-979d2bbc865e",
+      "esText": "Conjunto de vehículos",
+      "faConceptId": "8aa75ca8-34f8-51c1-83d8-f3f251e8f37c",
+      "faText": "مجموعه متصل وسایل نقلیه (خودرو و تریلر متصل / قطار جاده‌ای)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "515c9fa0-47d4-4af8-a493-95b6690ab1d9",
+      "esConceptId": "e95acb9c-b2c0-4ff5-b512-58436d7d6a92",
+      "esText": "Certificado de circulación",
+      "faConceptId": "f3a92aac-2c71-5db5-82d7-3978a7ac2d8c",
+      "faText": "گواهی ثبت و شماره‌گذاری خودرو (برگ سبز/کارت تردد)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e9853712-59b7-4cc9-aec3-6e8fdb82f9cc",
+      "esConceptId": "ccaeea39-65c7-4cdf-b223-35d655c64648",
+      "esText": "Finalidad del alumbrado: ver, ser visto y advertir maniobras",
+      "faConceptId": "4fac7b79-5e2f-5d67-a477-98fd2626e2c9",
+      "faText": "هدف سیستم روشنایی: دیدن، دیده‌شدن و هشدار دادن مانورها",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8437e04b-b0b8-4b99-be72-c38a23cb80ea",
+      "esConceptId": "05c86051-36db-455c-a260-578ebf856015",
+      "esText": "Vehículo especial",
+      "faConceptId": "24092172-cf4c-54ed-8c1e-c5d1c55dc537",
+      "faText": "وسیله نقلیه ویژه (ماشین‌آلات راه‌سازی، کشاورزی و خدماتی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3cc617d9-739d-4a20-8044-b1b58d088745",
+      "esConceptId": "72cb71b3-67c1-4302-a207-64d6795264c3",
+      "esText": "Inmovilización involuntaria",
+      "faConceptId": "bf00788b-dbe6-5b63-a918-b92db2a635f6",
+      "faText": "توقف غیرارادی و اجباری خودرو (ناشی از ترافیک، چراغ قرمز، دستور پلیس یا نقص فنی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e1e3f7f6-ad6b-45dc-baee-06c03b5d9419",
+      "esConceptId": "f673583c-23ef-4b28-9088-c7364d51cc21",
+      "esText": "Cuentarrevoluciones",
+      "faConceptId": "b33d5f67-d776-577f-9c66-60d75fdcec40",
+      "faText": "دورموتورسنج (نشانگر دور در دقیقه موتور / تاکومتر)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "d7066f3c-abb7-4e15-84f0-2ed9fd7d4f8a",
+      "esConceptId": "fbebadca-68da-475f-9c4e-f98060852cd1",
+      "esText": "Marchas largas",
+      "faConceptId": "1e0bfa65-ab56-5ca1-9921-dc1046ec655a",
+      "faText": "دنده‌های سبک (دنده‌های چهار، پنج و شش)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "427d1e3f-c176-4e29-baf0-f8294fd47c25",
+      "esConceptId": "b0330543-f3d9-4fea-84fa-539c85c00d15",
+      "esText": "Gas licuado del petróleo (GLP)",
+      "faConceptId": "efc8b2f1-aad3-5f71-b549-2def8f7ca3f4",
+      "faText": "گاز مایع نفتی (ال‌پی‌جی / گاز خودرو)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e4be911f-fabf-4b32-8db2-e6f371c1be2c",
+      "esConceptId": "2b92ee4d-177c-4f0d-9eab-a278301986b6",
+      "esText": "¡Eso es!",
+      "faConceptId": "e86b2e80-47ac-5067-a665-8f39137e9b9d",
+      "faText": "درسته!، دقیقاً همینه!",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "026a2afd-56bb-470f-b2b3-1534c47641bd",
+      "esConceptId": "a162a2fc-ae0a-4c66-a648-39c9b238505e",
+      "esText": "Ventanilla",
+      "faConceptId": "0204795f-4492-5e33-94aa-1965a0cc4268",
+      "faText": "باجه (در بانک، فرودگاه یا ادارات)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3311bd2b-c8a4-4d24-beda-58219c476b9d",
+      "esConceptId": "a162a2fc-ae0a-4c66-a648-39c9b238505e",
+      "esText": "Ventanilla",
+      "faConceptId": "d3064dae-707c-5c0c-b176-652ed70cb550",
+      "faText": "پنجره کوچک (شیشه خودرو، هواپیما یا قطار)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7cfcc319-a7c2-45cc-b1b5-6086617a3579",
+      "esConceptId": "bb26243b-a877-41a9-a4ab-a98f4c49dc08",
+      "esText": "Renovación",
+      "faConceptId": "6dfd4733-066c-5204-b9b2-63c27f7dd4cd",
+      "faText": "تمدید مهلت گواهینامه، گذرنامه یا قرارداد",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c83d70e5-a223-4bc5-9f80-5c92e179de23",
+      "esConceptId": "593644c7-7707-44f7-960c-be31dfe69072",
+      "esText": "Mercancía peligrosa",
+      "faConceptId": "1e5811ba-1eb8-5b83-9b7a-e20b0ea196be",
+      "faText": "کالای خطرناک (محموله اشتعال‌زا، سمی یا شیمیایی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "63168edd-1975-4eb4-add7-142de904a8ff",
+      "esConceptId": "bd6f5072-5e1d-493d-a247-1c67fe4cbe6b",
+      "esText": "Peaje",
+      "faConceptId": "80649088-3703-5073-aa64-c3d326650708",
+      "faText": "باجه عوارضی یا هزینه عبور از راه/پل/تونل",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "f24d51e3-c711-4493-9973-d1321ec4dcd1",
+      "esConceptId": "5c602657-f5da-4e92-89ca-f127d073fcf2",
+      "esText": "Plataforma única",
+      "faConceptId": "12086b3d-7e21-51c8-8e06-c63bc5ab7bcf",
+      "faText": "معبر هم‌سطح یکپارچه (خیابانی بدون اختلاف سطح پیاده‌رو و سواره‌رو، با اولویت عابر)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8d3fe654-f525-4e4f-bf52-623bbeef9234",
+      "esConceptId": "7cff1eda-4f55-42fe-af0b-28371b085c9a",
+      "esText": "Usuario vulnerable",
+      "faConceptId": "a9b2285d-3e15-5a0b-95f0-ba7c5ac3f816",
+      "faText": "کاربر آسیب‌پذیر جاده (عابر پیاده، دوچرخه‌سوار یا موتورسوار)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e41d6aa2-6583-4848-a262-3c9d274f7aeb",
+      "esConceptId": "9395625e-62bd-4451-8914-966237ea5e3e",
+      "esText": "Separación física",
+      "faConceptId": "882f47e4-d1d5-55a2-948e-d8d91355936a",
+      "faText": "جداسازی فیزیکی مسیرها (به وسیله گاردریل، نیوجرسی یا فضای سبز)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4f04508a-0ca2-45cb-89ee-7c82b07084a6",
+      "esConceptId": "9395625e-62bd-4451-8914-966237ea5e3e",
+      "esText": "Separación física",
+      "faConceptId": "410aa5eb-18f5-529a-8ad7-982675db4bb8",
+      "faText": "جداکننده فیزیکی (گاردریل، بلوار یا دیوار میانی میان دو مسیر)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "03bc775f-e3e1-4bff-aea6-71583c786445",
+      "esConceptId": "49a3364b-4616-4ef8-954d-e13dab0ca175",
+      "esText": "Regla retrovisor-señal-maniobra (RSM)",
+      "faConceptId": "883a9945-925f-5768-aaf4-c765a6933080",
+      "faText": "قانون آینه، راهنما، مانور (قانون سه‌مرحله‌ای تغییر مسیر)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "636a74ef-001a-4777-9742-c0d88b6c2c6b",
+      "esConceptId": "14467be5-1d3c-4605-8448-88df629f4867",
+      "esText": "Pedalera",
+      "faConceptId": "8bbefea1-744a-5938-bede-c81cd8f21469",
+      "faText": "مجموعه پدال‌های خودرو (کلاچ، ترمز و گاز)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b3201f5f-b6e3-4d32-a41c-09503407d130",
+      "esConceptId": "15520051-507d-4d52-a33f-725ac1a86a5c",
+      "esText": "Arranca",
+      "faConceptId": "dba90fa5-9f3b-55f0-a096-d515f19c5f57",
+      "faText": "بکَن (ریشه‌کن کن، جدا کن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d5cdc322-03e0-4e6a-ae2d-9563f5438674",
+      "esConceptId": "fddda4ad-5a4e-4235-b7cd-0476ac4b59af",
+      "esText": "fuente",
+      "faConceptId": "e28131fc-99e3-5aec-a7a5-05ce7e1d3595",
+      "faText": "منبع (اطلاعاتی، خبری یا علمی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "196b882e-abdc-4a46-9166-34b91431571c",
+      "esConceptId": "92260891-415a-417f-a2b1-7f959024080a",
+      "esText": "de los conductores",
+      "faConceptId": "9b52e144-7e43-5574-a3bc-d7a8d7e77f3c",
+      "faText": "از رانندگان / مربوط به رانندگان",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "c072651b-b217-48e8-bc48-e94a9c2c08df",
+      "esConceptId": "ac55e600-9671-4a5b-b40c-1674e31f511b",
+      "esText": "Disposición",
+      "faConceptId": "7f3d179b-eb3c-5312-9bab-fe2ed957e243",
+      "faText": "چینش، آرایش و توزیع (از جمله چیدمان بار)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f3a4de34-117e-4ffd-947e-216340cb049d",
+      "esConceptId": "0bdf161c-3adf-4ac4-b674-af065cd203d8",
+      "esText": "Contaminación",
+      "faConceptId": "e8cb43e8-e645-56b6-a7ed-a7c77de3fb75",
+      "faText": "آلودگی (هوا، محیط زیست یا صوتی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1e01ad4c-498a-4a31-9632-e2f2fc00a67f",
+      "esConceptId": "716e464c-8b95-46fb-9c0f-a0a97119f6b1",
+      "esText": "Primaria",
+      "faConceptId": "1b85c981-5e8a-5776-bc7a-8acc6d657d8d",
+      "faText": "ارزیابی اولیه مصدومان حادثه (علائم حیاتی، تنفس و هوشیاری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "83eb0dee-ce0c-4b63-b377-077b5cd845b4",
+      "esConceptId": "f75de2a5-e29d-4f9a-a604-fdb7926b68cf",
+      "esText": "Fármacos",
+      "faConceptId": "93ec5c89-edeb-5a01-b408-9d2b111ff123",
+      "faText": "داروها (داروهای درمانی؛ از جمله بررسی اثر آن‌ها بر رانندگی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "e85c9b33-ef9e-421a-9011-1c1599ee3043",
+      "esConceptId": "4232189e-e7f7-4bba-8475-882f61288cf7",
+      "esText": "De intersecciones",
+      "faConceptId": "2cd9357d-f36d-5c17-b56c-c18c03a1e402",
+      "faText": "تقاطع‌ها / مربوط به تقاطع‌ها (از جمله عبور از تقاطع‌ها)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4ac49c2f-051e-41a9-a8c7-a526b92cac7d",
+      "esConceptId": "15bc0fb0-6e34-497c-a7cc-f1e84bae8616",
+      "esText": "Ganado",
+      "faConceptId": "76e07ee4-0f41-5fa6-8827-08eec3b1c491",
+      "faText": "احشام و گله (گاو، گوسفند و بز)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7e54d5bb-9b3e-42d2-89e6-dbe493f3906e",
+      "esConceptId": "15968551-e58e-4a3b-8b3c-393f16750479",
+      "esText": "Grupos de riesgo",
+      "faConceptId": "6ff793b0-ea8e-5e52-97d0-c8c8969a5d89",
+      "faText": "گروه‌های آسیب‌پذیر در ترافیک (کودکان، سالمندان، عابران و موتورسواران)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "07cf6492-1a40-48f2-99b8-cbcfa1d5d749",
+      "esConceptId": "ab2116ae-9bc8-4c5d-bd11-c0adb0b99186",
+      "esText": "Mantenimiento",
+      "faConceptId": "97945ab8-eabf-5c5f-a503-e4489d785a8c",
+      "faText": "سرویس دوره‌ای (خودرو، ساختمان یا تجهیزات)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "825c4f2f-9a2d-4ef2-ab02-c97e97e61f4e",
+      "esConceptId": "31094a35-f388-49da-b47b-4a83240d6fd9",
+      "esText": "Longitudinales",
+      "faConceptId": "7a15f9da-7e38-5a31-941b-7e40c1561e5f",
+      "faText": "طولی (جمع؛ از جمله خط‌کشی‌های طولی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "2cd3443d-ffa8-49f9-9686-0143fd27f730",
+      "esConceptId": "83738d7e-cd8c-4011-bfc6-5b0b8eca96bc",
+      "esText": "Transversales",
+      "faConceptId": "2233f523-1ab3-517d-86df-1749f97e27f6",
+      "faText": "عرضی (جمع؛ از جمله خط‌کشی‌های عرضی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "31c975ec-32c1-4b3e-a517-801e221bc3c2",
+      "esConceptId": "1cd19900-d6a6-4ffe-9839-7822d00088ee",
+      "esText": "Novel",
+      "faConceptId": "90e4d27c-5d63-522a-aff2-246ccba4e56c",
+      "faText": "مبتدی و کم‌تجربه (در هر حرفه، هنر یا رانندگی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9ef55416-c686-453c-81ba-be6b8bd879bc",
+      "esConceptId": "8d71d050-a916-4dd0-aaa4-9f222efda9b2",
+      "esText": "Entre señales",
+      "faConceptId": "dc117c53-ee2f-59a1-9efc-80e79f7d0e76",
+      "faText": "ترتیب اولویت علائم ترافیکی در صورت تناقض (پلیس، موقت، چراغ، عمودی، افقی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ca9f4814-4300-4f31-8f82-d22f0e0dffcd",
+      "esConceptId": "17d26e92-4fbe-458c-aa55-9b045fe288be",
+      "esText": "RSM",
+      "faConceptId": "18967c04-218b-586a-b784-57c300b1ad76",
+      "faText": "قانون سه‌مرحله‌ای تغییر لاین (Retrovisor - Señal - Maniobra: آینه، راهنما، مانور)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "705d3b98-5081-427c-817e-5839947f668e",
+      "esConceptId": "b5b5ab98-17e4-42eb-a301-c51d857a78f9",
+      "esText": "Especial",
+      "faConceptId": "18721adc-ef1e-56c1-9024-067158e5366a",
+      "faText": "وسیله نقلیه ویژه (ماشین‌آلات راه‌سازی، کشاورزی یا خدماتی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "06898f7c-2e2e-415a-8e1f-963c25a846cf",
+      "esConceptId": "8c1f481d-b8d9-4e41-9c7a-9807d0e36aac",
+      "esText": "Prioritario",
+      "faConceptId": "bdff50c7-b3fe-5d8e-ba25-ed0b21357a2e",
+      "faText": "خودروی امدادی و دارای اولویت تردد (پلیس، آتش‌نشانی، آمبولانس)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1c319db5-1495-48ab-b597-b83931120e60",
+      "esConceptId": "8c1f481d-b8d9-4e41-9c7a-9807d0e36aac",
+      "esText": "Prioritario",
+      "faConceptId": "c0edea4d-c89d-5704-b85b-e323eaa90e42",
+      "faText": "خودروی امدادی و دارای حق تقدم عبور (در اصطلاحات راهنمایی و رانندگی مانند Vehículo prioritario، نظیر پلیس، آتش‌نشانی و آمبولانس در حال ماموریت فوریتی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e7f350f5-bdd2-4f57-ae1a-4a4ee19f8e02",
+      "esConceptId": "473614ef-0655-43ca-b96a-a471f940903d",
+      "esText": "Este / Esta",
+      "faConceptId": "1084a31a-ba0a-58a9-929b-5beca06e2f81",
+      "faText": "شرق (مشرق، با حروف بزرگ: Este)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f8ecd96c-a177-4649-9e29-d9202e9a5175",
+      "esConceptId": "0f9f4a42-a467-44bc-a083-66bbee925f85",
+      "esText": "he",
+      "faConceptId": "0a1bd68f-a80e-553e-b62d-84a61b4de22d",
+      "faText": "ام (فعل کمکی اول‌شخص مفرد زمان حال کامل از haber، مانند he comido: خورده‌ام)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6ca34f65-1743-4fc6-8338-ea8ce9ecbf6d",
+      "esConceptId": "ac90c7af-9341-4c2d-9afc-3eaca0d8e41c",
+      "esText": "Específica",
+      "faConceptId": "d4abf915-4ad7-5d88-81e8-4767029ded00",
+      "faText": "ویژه (اختصاصی / نامتعارف نسبت به حالت عمومی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "1b439205-f138-49ea-b682-efcdfb06abd0",
+      "esConceptId": "ac90c7af-9341-4c2d-9afc-3eaca0d8e41c",
+      "esText": "Específica",
+      "faConceptId": "1c0a8fd3-feea-585e-adf9-55a112565d83",
+      "faText": "معین (مشخص / صریح)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "a88dbc21-2107-4edf-988e-109a59aba4a4",
+      "esConceptId": "ac90c7af-9341-4c2d-9afc-3eaca0d8e41c",
+      "esText": "Específica",
+      "faConceptId": "06b93c10-e6bb-5b29-8b06-c681726c3b3f",
+      "faText": "خاص (متمایز / منحصر‌به‌فرد در بافت مؤنث)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "6ea02718-5d4f-4b63-ad29-77a661a70e52",
+      "esConceptId": "9ad78861-4758-4f8b-bb02-78726a19d32d",
+      "esText": "truco o trato",
+      "faConceptId": "2e86f7d2-097d-5f14-a1bb-1b8b55102eea",
+      "faText": "قاشق‌زنی هالووین (ترفند یا تعارف / هدیه یا شیطنت)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "b6421982-f4b8-46f5-9d80-dcb315541aaf",
+      "esConceptId": "832cc346-2506-4049-a02b-b5f36bd09935",
+      "esText": "Chulo / chula",
+      "faConceptId": "40398450-8a64-5674-a85a-90bb09f70b8e",
+      "faText": "قشنگ و جذاب (در اسپانیا: شیک، جالب و باحال)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bc7e3cd8-beb2-4264-9f89-10128b6bd147",
+      "esConceptId": "832cc346-2506-4049-a02b-b5f36bd09935",
+      "esText": "Chulo / chula",
+      "faConceptId": "db4a872f-e28a-5fd7-ad39-fdb0b087c0df",
+      "faText": "جذاب، قشنگ و باحال (در زبان محاوره اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "dfcab612-1320-48fe-ac70-2a3353b61da8",
+      "esConceptId": "57878bd3-66fe-45e2-ab3b-c9f084eefd4d",
+      "esText": "Animales de montura",
+      "faConceptId": "f76ce8a6-b117-5b9b-bc94-25bbb27adc45",
+      "faText": "چهارپایان سواری (اسب، قاطر و الاغ برای سواری)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "732f48ec-1630-41ee-8618-33d8b46f82fb",
+      "esConceptId": "013e6599-d97c-46be-9e56-4bea509b138d",
+      "esText": "Masa en orden de marcha",
+      "faConceptId": "954abfb1-5126-5113-82bd-6c167e14bb90",
+      "faText": "وزن خودرو در شرایط آماده به حرکت (همراه با مایعات، سوخت کامل و وزن فرضی راننده)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ff75a507-9ac5-4d1d-9b04-f023c14d0171",
+      "esConceptId": "b7b8c22a-43ff-40eb-850d-7db6591b1a34",
+      "esText": "Puntos del carnet",
+      "faConceptId": "42638337-fca2-5c39-bcc5-8c90b9112c2d",
+      "faText": "امتیازهای منفی/مثبت گواهینامه رانندگی",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "d23ec85d-0aab-4313-980d-3d7a8faad624",
+      "esConceptId": "2f19e8cf-2395-47be-975e-ced375ae9e11",
+      "esText": "Serranos",
+      "faConceptId": "a03d11aa-54c7-5670-a713-3caae032ba2b",
+      "faText": "سِرانوس (کوهستان‌نشینان / نام دروازه و برج‌های تاریخی والنسیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "983ad8a6-f083-4cf0-8143-a34cd8fb0ce1",
+      "esConceptId": "d6291d6c-42b5-4d35-ab5b-4956a19459b0",
+      "esText": "encanta",
+      "faConceptId": "05dda6ed-7f1e-55dc-901a-5a2fb0d318c7",
+      "faText": "خیلی دوست دارد / خیلی خوشش می‌آید",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5d127027-3563-4375-9226-9fe3b4d92ae6",
+      "esConceptId": "b592093c-86cd-40e1-805f-482a04c88db8",
+      "esText": "yendo",
+      "faConceptId": "c3039938-d342-5352-a91e-b2fd84b404b2",
+      "faText": "در حال رفتن (اسم مفعول حال / ژروندیو فعل ir)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "db026b75-3ab7-4b82-a5eb-46ece1741b92",
+      "esConceptId": "41d155a3-2fb1-4bd7-bd42-1b8075fadbe1",
+      "esText": "niguete",
+      "faConceptId": "1691bacf-384b-56d2-82d7-408410506dce",
+      "faText": "ناقوسچه (یا بخشی از سازوکار ناقوس / میله ضربه‌زن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "1f344e21-b5a1-4072-903d-3dd77f72dc58",
+      "esConceptId": "b3e3f9bf-1f12-4319-b1b2-9b375d944324",
+      "esText": "sintonías",
+      "faConceptId": "5453a8a9-a250-541b-a76e-7bd17a0e0f20",
+      "faText": "ملودی‌ها و تیتراژهای رادیویی/تلویزیونی",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "82a57228-febe-4bcc-b571-27e8a5fb6874",
+      "esConceptId": "1c82147b-03b8-4712-911f-0b3cc3ff41a9",
+      "esText": "vemos",
+      "faConceptId": "ea1aff8d-8453-5185-afb4-179c202c3336",
+      "faText": "ملاقات می‌کنیم (در عبارت nos vemos: می‌بینمت / به امید دیدار)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "a52cd57a-43f6-4361-b7ed-99a40a4456de",
+      "esConceptId": "c2a08ab5-1b3d-571f-93a4-ec2e061293ef",
+      "esText": "el señor / la señora",
+      "faConceptId": "a73d6362-9081-501f-92a3-5134afcc9223",
+      "faText": "همسر (شوهر / زن در اشاره محترمانه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4b08d4fa-2f03-53cb-8d25-12db9f14238d",
+      "esConceptId": "2107dd9d-2973-5ab9-96cb-c6a3da7e8fb4",
+      "esText": "Mi / Mis",
+      "faConceptId": "23a0292b-3858-54bb-a746-46d36349a3bd",
+      "faText": "مال من / ـَم (صفت ملکی برای اسم مفرد: mi casa)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "40e3e9fa-61a2-536b-94d5-3c3ff29fd5ec",
+      "esConceptId": "2107dd9d-2973-5ab9-96cb-c6a3da7e8fb4",
+      "esText": "Mi / Mis",
+      "faConceptId": "51e7162f-b485-5de1-a3e6-18cee00f1df8",
+      "faText": "های من / ـَم (صفت ملکی جمع با mis: mis casas)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "0eb121e7-e41a-5f49-8ce6-7fb3cdcb0975",
+      "esConceptId": "8a409b12-c286-5c72-aaa2-632695e67e17",
+      "esText": "el chico / la chica",
+      "faConceptId": "f0cb2a9e-28b2-5f54-91fe-6e6ec1a623c8",
+      "faText": "پسر / دختر (جوان یا نوجوان)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "9a999e1a-dd64-57c3-ba89-364b2ca63768",
+      "esConceptId": "474ad883-4b52-587b-a31d-e0f83c0f7cf6",
+      "esText": "¡oh!",
+      "faConceptId": "441e565e-9e8d-5402-9618-2bbaaf1f9f37",
+      "faText": "آه! (حرف ندا برای تعجب، تحسین یا اندوه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7fcaadfd-9704-4ec1-8ecb-d3ba92b655ad",
+      "esConceptId": "767629dd-8ec2-589b-a643-e34b458916b4",
+      "esText": "valer",
+      "faConceptId": "c6e43bfd-d9f9-5ba5-a551-63decbbd5780",
+      "faText": "معتبر بودن (¡vale!: باشه / قبوله)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e7276907-a262-5ded-89d9-3d4ea27a5f72",
+      "esConceptId": "98f52e71-27ce-560c-ab4e-55f0bb4413df",
+      "esText": "don / doña",
+      "faConceptId": "a632bbfa-bcb8-5658-b041-f59808291f28",
+      "faText": "آقا / خانم (لقب محترمانه پیش از نام کوچک)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "47a53ac2-b6b9-5b9e-8508-ffdda5764737",
+      "esConceptId": "7d26f547-685f-5d46-8f8d-45e5359f8bd3",
+      "esText": "cuánto / cuánta",
+      "faConceptId": "26acb8c4-c931-5097-9da1-e0b36d94e6bd",
+      "faText": "چقدر؟ / چه مقدار؟",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "530eb568-4dbf-5495-9734-0b2e7d398c20",
+      "esConceptId": "7d26f547-685f-5d46-8f8d-45e5359f8bd3",
+      "esText": "cuánto / cuánta",
+      "faConceptId": "e9e890b6-0353-5bda-a2fc-37c5705f791c",
+      "faText": "چند تا؟ (در حالت جمع: cuántos / cuántas)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "c24e6a79-bb19-5f4c-9c3a-27cb9f1d341e",
+      "esConceptId": "4095e212-9398-5b22-b3c6-8882b2e80293",
+      "esText": "¡ah!",
+      "faConceptId": "f96b6fdd-0f07-5af2-90a1-3ad991d0ffca",
+      "faText": "آه! (حرف ندا برای فهمیدن، تعجب یا تأسف)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "655988d4-1b81-55c1-a4e1-1dac5ca8ff28",
+      "esConceptId": "b346ca72-20a3-5198-a806-0d749a27cb6e",
+      "esText": "coger",
+      "faConceptId": "449ed8c2-88e9-5bb3-9dc2-ee413bb107c3",
+      "faText": "سوار شدن (اتوبوس، تاکسی یا قطار)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "400f9bde-976f-5cfa-97db-cae8d2ebdf1d",
+      "esConceptId": "05358895-3b73-5f92-a7fc-c0b8ab933f4a",
+      "esText": "el perro / la perra",
+      "faConceptId": "263fdad8-f559-5abb-8822-c49b990fff50",
+      "faText": "سگ (نر / ماده)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "e0a17f3b-6683-456d-91ec-27626c196956",
+      "esConceptId": "f6f92523-6026-507f-a9e2-057f4014cd6b",
+      "esText": "Detenerse",
+      "faConceptId": "d5d8ef92-ac01-5367-af03-1044c63960df",
+      "faText": "متوقف کردن، نگه داشتن، بازداشت کردن، دستگیر کردن، ایستادن، توقف کردن، متوقف شدن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3c743e77-ca32-581e-8cb0-2b4741d5f848",
+      "esConceptId": "813cb529-42ca-5a27-9ad0-aef36e7c3cc5",
+      "esText": "el capitán / la capitana",
+      "faConceptId": "f07ade47-1484-5399-bf4d-6650278a3c88",
+      "faText": "کاپیتان (ورزش، کشتی یا هواپیما)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3acee853-6e1b-5c47-9a11-745d148c89b2",
+      "esConceptId": "12d9b16a-2f88-5049-856f-2b93b3f6c329",
+      "esText": "perdonar",
+      "faConceptId": "eaf48037-8566-5420-bbe3-10881dd94500",
+      "faText": "معذرت خواستن (در امر: perdone / perdona = ببخشید)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "21a99090-3214-50b8-8a2f-a5dcbbfa27dc",
+      "esConceptId": "28980293-5804-51ca-b88a-ae638a277c99",
+      "esText": "la boca",
+      "faConceptId": "bebb1793-3387-5361-af6d-5d567691be24",
+      "faText": "دهانه (بطری، غار یا ورودی مترو)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "09eb787f-43e1-5150-9681-b4afba7e704d",
+      "esConceptId": "dbe32425-6886-53d9-a32f-0960ec3f7fbf",
+      "esText": "el pie",
+      "faConceptId": "d9681eb2-15d5-5c81-b52f-473664a4929c",
+      "faText": "پایه (میز، چراغ یا کوه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4015baa0-5c39-5152-ba7b-c7ec81a4b051",
+      "esConceptId": "08ebb6fc-bf2a-5209-b3cb-59f738d2e45b",
+      "esText": "demás",
+      "faConceptId": "e156e187-98c4-5e23-ab68-467a095b744d",
+      "faText": "دیگران (los demás / lo demás)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "a36e386c-0c0b-4cdb-bcbe-de70a2e61c5a",
+      "esConceptId": "a4d2f726-088a-55ac-bdda-c291996b6f3b",
+      "esText": "el vestido",
+      "faConceptId": "60c4bf0f-cd30-56a9-a9e9-24bec82c0997",
+      "faText": "لباس‌پوشیده (vestido / vestida)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "46cc62bf-ecd3-5ee4-8ac9-2ad07ac455bd",
+      "esConceptId": "053e53b8-624e-5c88-8331-a8773dce1309",
+      "esText": "aun",
+      "faConceptId": "5a22be46-43af-5bc4-a03c-0b2ca4be37e9",
+      "faText": "حتی (بدون تکیه، به معنی incluso)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "eedc2cb4-a6a0-5cd8-8f19-9c7d4a64f147",
+      "esConceptId": "cafbd71a-8ed7-52d7-86d7-017559cafd78",
+      "esText": "El fondo",
+      "faConceptId": "4f33c799-468d-5b1b-8ef8-9080b700b6d4",
+      "faText": "انتها (ته دریا، لیوان یا راهرو)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "82d05807-bc6b-464d-ab81-1f3e9fec7376",
+      "esConceptId": "c7090be4-b1af-5cec-ae90-9b8ca25a3bf3",
+      "esText": "el gusto",
+      "faConceptId": "79e6a193-34c2-5718-8ce2-46dc60ffdaf6",
+      "faText": "خوشحالی و میل (مثلاً mucho gusto: خوشبختم / con mucho gusto: با کمال میل)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "c126a841-eab9-43d0-a756-bfcc9449c9fd",
+      "esConceptId": "6a8a5416-d20b-535b-bc18-17c079a18cd8",
+      "esText": "san",
+      "faConceptId": "c4fdbec6-aace-57ef-9f8d-7e41569e6fe0",
+      "faText": "سنت (فرم کوتاه santo پیش از نام قدیسان مذکر، مانند San Juan)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8aece056-dd07-5f8e-b083-cec331a0d168",
+      "esConceptId": "cfe15a88-f8b0-5e29-82b4-9b8e37b74394",
+      "esText": "La línea",
+      "faConceptId": "247f7241-bc94-5489-92fc-b5564a8d6a3e",
+      "faText": "خط ارتباطی (تلفن، مترو یا اینترنت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "125d9ef3-45f4-5e03-9fd0-049d50dba442",
+      "esConceptId": "5ef08da4-5b10-5c17-bc85-ecddf476fa1e",
+      "esText": "cubrir",
+      "faConceptId": "ef4a343b-8965-586d-8b6c-854ec37f5a1f",
+      "faText": "پوشش دادن (هزینه، خبر یا مسافت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "38d14023-4871-5bc7-9049-d3734ca1be96",
+      "esConceptId": "c05fb052-b4f5-55a2-af0d-c44a4742b130",
+      "esText": "Oficial",
+      "faConceptId": "7b0c9b9a-7b1a-5b68-8e6a-6eed347f5398",
+      "faText": "افسر نظامی یا پلیس (el / la oficial)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4cb4e9ee-3a5a-5031-82af-2bbe47e10849",
+      "esConceptId": "5d1fda7e-237c-53ed-b72a-5d62e4306c7c",
+      "esText": "ocupar",
+      "faConceptId": "03dd08c3-8052-5473-8694-a043a5b37711",
+      "faText": "گرفتن (جا، فضا یا وقت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4515df08-6531-50b2-a846-4a6a081667ea",
+      "esConceptId": "fa999d9e-febd-58bf-9a47-216256b2ffa5",
+      "esText": "sufrir",
+      "faConceptId": "236d2d56-8513-558f-80c9-c566e1d0fc3e",
+      "faText": "متحمل شدن (خسارت، تغییر یا بیماری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "df648208-f543-573b-97d6-d5e6cdc9dfc1",
+      "esConceptId": "1055968d-6db4-5c4e-80fd-e97ebfcab802",
+      "esText": "fijar",
+      "faConceptId": "7f0ad3f4-83a4-5e21-9d41-e82f95da8820",
+      "faText": "تعیین کردن (قرار، قیمت یا تاریخ)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "fbd41916-9d06-49fe-8b65-7efa1e41e069",
+      "esConceptId": "98e5248d-6756-5d20-8e61-67e64a2728fa",
+      "esText": "la pena",
+      "faConceptId": "7d6fabbf-d743-505f-aee2-18b6f307aa93",
+      "faText": "ارزش زحمت داشتن (valer / merecer la pena)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "96ef5e8f-d951-4723-a516-39fb2049c7eb",
+      "esConceptId": "d869bc11-509d-5de5-b34b-ef561f1e0dbe",
+      "esText": "acaso",
+      "faConceptId": "5e907163-af80-54b9-a30c-eb3fa171aac8",
+      "faText": "بر حسب تصادف (por si acaso: برای احتیاط / محض اطمینان)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "65bdeccb-a49e-4234-954c-4e724040a1e9",
+      "esConceptId": "1c56d769-bad7-5605-bf60-9614f8ee320c",
+      "esText": "el trato",
+      "faConceptId": "f2d94711-032b-5ff1-aea3-38f0ba43bddb",
+      "faText": "معامله (¡trato hecho!: قبوله / معامله تمام است)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "c7d87fd4-c2ba-578b-a061-d5b8f76111ce",
+      "esConceptId": "d203c470-883d-572d-abf6-69227c364308",
+      "esText": "María",
+      "faConceptId": "c0875f19-8677-53f7-8084-7b6a15906296",
+      "faText": "مریم (نام خاص، به‌ویژه مریم مقدس: Virgen María)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a72a2cfa-3cf9-57e9-8823-e0427e5609e1",
+      "esConceptId": "b1418d3a-1957-53e4-b803-59963df1c776",
+      "esText": "resolver",
+      "faConceptId": "853a9732-c092-59aa-82d5-e70571a1ce20",
+      "faText": "حل کردن (مسئله، مشکل یا معما)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "673e8317-6a97-5914-a9b9-73cfea631185",
+      "esConceptId": "52a66813-0595-5cb2-856a-ab992d5fa162",
+      "esText": "el esposo / la esposa",
+      "faConceptId": "ef546a57-d604-56d3-b4b6-599656626387",
+      "faText": "همسر (شوهر / زن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "3a821d68-f74d-5376-b7a5-a488862ae1df",
+      "esConceptId": "98bfbb2b-da5c-5875-89b3-0b55a24ceefa",
+      "esText": "la escena",
+      "faConceptId": "af1c197c-5f40-5832-9b84-80873b55b209",
+      "faText": "صحنه (تئاتر، فیلم یا حادثه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3ccb6d02-5f46-4141-85d5-198a9c52b22b",
+      "esConceptId": "44688025-b8de-5024-bef6-f84285b250da",
+      "esText": "mudar",
+      "faConceptId": "7b8bbf17-9186-5b26-96ed-3a79b64dfea9",
+      "faText": "اسباب‌کشی کردن، نقل مکان کردن (mudarse)، تغییر دادن، عوض کردن (لباس، پوست یا پر)، تغییر مکان زندگی دادن، لباس عوض کردن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4a8e8b48-7769-4754-b10a-efeec67c86d1",
+      "esConceptId": "3db3a2eb-cfcb-5364-9ca9-6a026cfcd66a",
+      "esText": "el motivo",
+      "faConceptId": "8185d7e4-1e96-59fd-988f-a167f1b955e0",
+      "faText": "دلیل، انگیزه، علت، طرح و نقش تزیینی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "7662329f-8083-4682-b08f-071feee3c338",
+      "esConceptId": "fd1b721e-5319-52da-b1d3-3e991505f829",
+      "esText": "Contrario / contraria",
+      "faConceptId": "9fe1abd1-2e8a-5539-9d2e-dcaf497f00bf",
+      "faText": "در غیر این صورت (al contrario / por el contrario)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "0c92ab70-64a9-4b8d-a5d2-479ea25f4072",
+      "esConceptId": "ed2a8474-17c1-5de5-960f-fbb2607be033",
+      "esText": "seguido / seguida",
+      "faConceptId": "3ead6b79-c43b-55b6-9bc0-90a3b167a97f",
+      "faText": "بلافاصله (en seguida / enseguida)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "1942e0e6-e9f5-5bae-8d8d-5d8496cf9046",
+      "esConceptId": "3f1ba560-a3cf-5919-bbc5-048c2e7a067a",
+      "esText": "cometer",
+      "faConceptId": "04aa2c53-8823-535c-a41e-372d4ae5fb36",
+      "faText": "مرتکب شدن (خطا، اشتباه یا جرم)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a45eccc1-13d1-5e2e-859d-a602e6eaae23",
+      "esConceptId": "2332f199-8652-5914-9e0b-9b48d62113fd",
+      "esText": "montar",
+      "faConceptId": "30ac8513-7045-507e-a87b-de693507aaba",
+      "faText": "سوار شدن (اسب، دوچرخه یا موتورسیکلت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d993ff64-a3e9-458d-a370-c066c925004f",
+      "esConceptId": "a8a4aab4-b77d-5f0b-83db-fc0903b46267",
+      "esText": "el hogar",
+      "faConceptId": "934f9c11-808b-5da2-922d-5f9857bd744e",
+      "faText": "خانه، منزل، کانون خانواده یا مسکن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b82a2467-fa88-5f6d-8b0f-74a06a2139c8",
+      "esConceptId": "e6d4c972-3d2b-527a-9060-d1c031fda0f9",
+      "esText": "La corriente",
+      "faConceptId": "962024ef-65d1-5d46-9c9d-5245e0172af5",
+      "faText": "جریان (آب، هوا یا برق)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4636eebf-15f6-41c4-9ead-94988a61abc7",
+      "esConceptId": "177ce0db-1185-5556-a3d5-6df1bc1f1aa3",
+      "esText": "Arrojar",
+      "faConceptId": "d2e618cb-6547-58dc-9e30-89ef32ed81c6",
+      "faText": "نتیجه دادن (آمار یا محاسبات؛ مثلاً el estudio arroja datos positivos)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "352cf57b-95cb-4cfb-8fd6-70f050db726c",
+      "esConceptId": "a4de9f48-fb6b-5a28-8e1b-5c1aa6d8185f",
+      "esText": "La trampa",
+      "faConceptId": "199c6a84-067e-5bef-86c5-80cb9439c573",
+      "faText": "دریچه یا دریچه کف‌شوی/فاضلاب",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "2c0582c0-ec44-5539-a40a-29ac435a4561",
+      "esConceptId": "e0711258-24e9-5957-92d6-a1ab3b2f6d80",
+      "esText": "el programa",
+      "faConceptId": "5a4f803f-2d49-560a-9bb3-3f9f51f11188",
+      "faText": "برنامه (تلویزیونی، کاری یا رایانه‌ای)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9e868e46-4271-584c-9be2-82d89ff0f128",
+      "esConceptId": "c578af47-7ded-5f63-9675-6c5ccb45a4f4",
+      "esText": "la ola",
+      "faConceptId": "0477248a-d1ef-5346-bcb0-66000534dfdc",
+      "faText": "موج ناگهانی (گرما، سرما یا جمعیت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5754b9b4-1f79-5be9-a1a1-7742f16fd6d1",
+      "esConceptId": "df48993d-df92-5f54-9cc1-5d610023d618",
+      "esText": "el helado",
+      "faConceptId": "1445ffa2-cd3a-5495-9eb1-896b1bfd4e04",
+      "faText": "یخ‌زده و منجمد (helado / helada)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "d57f465f-a06a-58c8-9ff2-4a4398c5720a",
+      "esConceptId": "a4ef397b-aa8f-5e2b-a240-7873b38c7643",
+      "esText": "la temporada",
+      "faConceptId": "cc22c3ca-584e-5435-8356-3b4747d12623",
+      "faText": "فصل (سریال، ورزش یا گردشگری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "38bb732f-c69c-5ec3-81b2-4c8a30710ab5",
+      "esConceptId": "f8fc1682-1e8d-5cec-acdd-d37a32a6c185",
+      "esText": "el cubierto",
+      "faConceptId": "445343b5-87c0-52de-aa0c-4b0cf5f21443",
+      "faText": "پوشیده‌شده و مسقف (cubierto / cubierta)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "913ede63-228c-5640-9614-795c91550506",
+      "esConceptId": "1ad22ed5-c871-554a-9c90-b396380ed695",
+      "esText": "el cumplido",
+      "faConceptId": "2c2fd498-3fb5-56af-bbf7-a16a22daf584",
+      "faText": "کامل و انجام‌شده (cumplido / cumplida)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "3eb2b3eb-160d-5f3c-a438-3cde8d13742d",
+      "esConceptId": "05772b3d-5455-5006-bf72-b9723486dd34",
+      "esText": "el cortado",
+      "faConceptId": "7fa579b9-1b8e-57d9-9877-6a84e6f4f1fd",
+      "faText": "بریده‌شده و قطع‌شده (cortado / cortada)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "7adb90a1-d67b-580e-b059-63186b7fbdd6",
+      "esConceptId": "3f30bb51-fc2b-5feb-b66c-3ccc2b11db6a",
+      "esText": "la celda",
+      "faConceptId": "245bce09-5116-5950-b010-bff16a40694e",
+      "faText": "سلول (زندان، صومعه یا باتری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9caafb91-d94f-5075-bea6-7072dc43eb68",
+      "esConceptId": "320ee306-5bc0-50b8-9b6e-de44521d2885",
+      "esText": "el dado",
+      "faConceptId": "cd232c79-cab2-5480-816c-14dd166627dd",
+      "faText": "داده‌شده و مفروض (dado / dada)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "20a5d8eb-03ca-5b2a-a455-9c680809d5aa",
+      "esConceptId": "b030335c-7438-5435-a350-9f567422d51d",
+      "esText": "la onda",
+      "faConceptId": "3c95e37a-5caa-5451-b671-cfb77da8460d",
+      "faText": "موج (صوتی، نوری یا آب)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "83725646-b12e-5197-99ca-08223752fefe",
+      "esConceptId": "458413e6-4477-52e4-9ad7-b1ad7102460a",
+      "esText": "la raíz",
+      "faConceptId": "84c642be-165a-5440-b2fc-262230f9cc6e",
+      "faText": "ریشه (گیاه، دندان یا کلمه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0e29b0e6-2495-4c78-a2b9-612d3b03a815",
+      "esConceptId": "fe30e815-368e-5cbd-b320-a7c364773737",
+      "esText": "el imperio",
+      "faConceptId": "7eca8d52-50e7-58fe-a56c-115ea238a310",
+      "faText": "امپراتوری، فرمانروایی و سلطه، سلطنتی، شاهنشاهی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "04897896-c7e1-5123-99dd-4bffbfec0d49",
+      "esConceptId": "2987779f-6f2c-5506-91b2-38fe4e7cd61e",
+      "esText": "el escrito",
+      "faConceptId": "304e8a1b-e7c2-5d00-a389-56ff49701170",
+      "faText": "نوشته‌شده (escrito / escrita)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "183fe055-c1d5-4710-8dd8-d6daab7d8109",
+      "esConceptId": "7449e411-81cd-502e-8de5-ff2d0c9d173a",
+      "esText": "el crítico / la crítica",
+      "faConceptId": "17447f8d-8b0a-525a-a452-985cdec4fde4",
+      "faText": "نقد (ادبی، هنری یا علمی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "55428466-18b5-5b0d-ac7a-52f262eef634",
+      "esConceptId": "7bf42220-0d80-50c4-b77c-d9829aac1c06",
+      "esText": "Estallar",
+      "faConceptId": "0d0d44b5-8303-5ce1-b4fe-4ee278c10687",
+      "faText": "بروز ناگهانی (جنگ، خنده یا خشم)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5ed33cf0-4df8-47ee-9fdd-53fa7d8b1b00",
+      "esConceptId": "1886e17d-d492-5dc2-981d-424c8b62bbbc",
+      "esText": "Regular",
+      "faConceptId": "9e3102b1-6b1d-5081-8a0a-a469f462dc11",
+      "faText": "متوسط، نه خوب نه بد (در معنای صفت و حال: ¿Cómo estás؟ Regular)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0dd62f84-11c2-47e4-8c49-ecb81f8aebfa",
+      "esConceptId": "e22852f2-694a-5c69-adb2-704dc55bcbd9",
+      "esText": "El tronco",
+      "faConceptId": "5c58a031-222f-5107-b272-571efb59a5ab",
+      "faText": "رفیق، داداش (در اصطلاح عامیانه جوانان اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "53b62cca-22cc-4134-b5e8-d2268c518b2b",
+      "esConceptId": "54a01b8e-6a5f-572d-a80b-b7d4fe757bad",
+      "esText": "retirado / retirada",
+      "faConceptId": "452101aa-14fe-5b2b-8862-664aed001f7e",
+      "faText": "عقب‌نشینی، برداشت یا ضبط (مانند توقیف یا کسر امتیاز گواهینامه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "afaab30a-7585-5c89-893f-ba91e2f90e14",
+      "esConceptId": "764a5bc7-fdf7-5680-b664-7e01e3a085eb",
+      "esText": "La sección",
+      "faConceptId": "f29192db-3916-5f80-bff0-4834cc190a22",
+      "faText": "بخش و قسمت (فروشگاه، روزنامه یا اداره)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b199a1ca-3ef6-5fd8-a3c7-c5d76aaeb7d6",
+      "esConceptId": "112092e2-5e99-545a-ad66-18648bd1e74d",
+      "esText": "ejecutar",
+      "faConceptId": "cf385b80-df25-5c6f-afac-5dbffc343a0c",
+      "faText": "اجرا کردن (برنامه، حکم یا قطعه موسیقی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "635022f5-b0a4-5560-993d-929b8426ee55",
+      "esConceptId": "e06e848f-dbb4-5f89-a959-b352a4adf128",
+      "esText": "La placa",
+      "faConceptId": "a0894ba2-e1ce-5c6f-a566-0afaa03017e4",
+      "faText": "پلاک (خودرو، خانه یا پلیس)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d0c4ab84-18b5-57a0-91b1-3cc94dbdb44e",
+      "esConceptId": "ea2f584c-4232-56a3-a84f-8e32e11676ba",
+      "esText": "el grabado",
+      "faConceptId": "14bd534e-99d3-5ea0-ab89-0dfbff2b24e6",
+      "faText": "ضبط‌شده یا حکاکی‌شده (grabado / grabada)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "bb8d95f6-2276-5ff3-93a8-5a011c1fa4ac",
+      "esConceptId": "324c0446-68c7-5b8d-b3e9-d36a161ee2de",
+      "esText": "el ácido",
+      "faConceptId": "4d0bb0a6-1cad-54dc-a32c-735493a8126a",
+      "faText": "ترش‌مزه (ácido / ácida)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5f752155-601d-55d6-983d-4c52586fc17a",
+      "esConceptId": "48e53b85-cb29-57eb-9a4d-a3bd975b3566",
+      "esText": "La pantalla",
+      "faConceptId": "06391f88-8215-526a-9d9b-f74d29c608a0",
+      "faText": "صفحه‌نمایش (تلویزیون، موبایل یا رایانه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f1cacb72-3b5b-5e09-9235-d6514c53b46d",
+      "esConceptId": "f26993c4-ae04-56f0-a514-f9699562e377",
+      "esText": "Jorge",
+      "faConceptId": "d69ab408-b6e1-5b9e-85de-c1a452310fa6",
+      "faText": "خورخه (نام خاص مردانه، معادل جرج)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bf866da2-c97b-5445-8a30-b93738745ec6",
+      "esConceptId": "2529d5af-ad1b-5275-b57c-7eab71d498ba",
+      "esText": "introducir",
+      "faConceptId": "747c5813-6af6-5d6a-a9b1-cd646112922c",
+      "faText": "وارد کردن (اطلاعات، کلید یا کالا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "208b90a9-3f20-5af0-a8ed-7651884bc783",
+      "esConceptId": "a37d049a-b06c-5bae-8c25-5e3679efc689",
+      "esText": "donar",
+      "faConceptId": "39ffebef-e559-55fe-91b2-7750976c66a1",
+      "faText": "اهدا کردن (خون، عضو یا کمک مالی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d85d7a34-2be8-5c12-9ce8-eaa8c8ea81c7",
+      "esConceptId": "a131356d-317d-56ec-b5ce-c6507537514a",
+      "esText": "desplegar",
+      "faConceptId": "14ea114e-6087-5d07-af32-29a63bedf6f7",
+      "faText": "باز کردن و گشودن (پرچم، بال، نقشه)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e340367a-2479-487f-b6cd-b36b1043f808",
+      "esConceptId": "4f512a81-aad2-5474-9135-e8183b42f050",
+      "esText": "Travieso / traviesa",
+      "faConceptId": "e4e6a563-1280-50de-abde-55fa2c259e52",
+      "faText": "تیر افقی یا چوب زیر ریل قطار (تراورس راه‌آهن؛ در جمع: traviesas)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "13b754a0-ec67-5d0b-a8bb-b8c140e3786e",
+      "esConceptId": "9fc4fd90-ff6a-5fab-a9a8-04cb5c121c2c",
+      "esText": "el capellán",
+      "faConceptId": "3d5a704f-a399-5730-a822-edf26591dd1d",
+      "faText": "کشیش ویژه (ارتش، بیمارستان و غیره)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e5a766a2-26c2-4ace-be37-ef2c24828485",
+      "esConceptId": "a79d5012-1c53-519c-9d7d-0a56f38886b9",
+      "esText": "El peregrino / la peregrina",
+      "faConceptId": "bc302030-c825-5295-bddb-57dcb4d57673",
+      "faText": "نادر، شگفت‌انگیز و نامتعارف (در معنای ادبی قدیمی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "167d9b77-4499-4435-996b-957c0cd89b40",
+      "esConceptId": "ee6cab4d-6ff0-5ace-98f1-de9846ed34eb",
+      "esText": "la pala",
+      "faConceptId": "501b50eb-b26a-5018-96ec-af9469b04aa3",
+      "faText": "بیل یا پارو، تیغه یا پره (در ابزار و ماشین‌آلات)، قسمت پهن راکت یا چوب بازی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "88a29cc8-4b7e-41ea-b0f9-82a2d12a034b",
+      "esConceptId": "0b459e66-d7f4-5668-9136-9f8e99775912",
+      "esText": "Portugués / portuguesa",
+      "faConceptId": "35980fdc-2481-52bf-aa92-eca2739da3d4",
+      "faText": "به، به سمت، در (ساعت یا مقصد)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0a9b16ae-4776-4eb3-b1b7-5d4e60a63284",
+      "esConceptId": "6a028bca-cfed-55f2-9a1d-67555b333d0e",
+      "esText": "El chaval / la chavala",
+      "faConceptId": "3289ba49-da4d-56da-bbde-9f1c0525a5cb",
+      "faText": "رفیق، داداش (خطاب دوستانه در اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b5d6b0a2-9a77-4658-b9a8-1b447653cd53",
+      "esConceptId": "6d0586fe-1f02-5c3b-b73b-cab3f9b1034f",
+      "esText": "El tramo",
+      "faConceptId": "89be798f-047a-51fc-a071-cc53cc71a433",
+      "faText": "بخش یا قطعه از یک مسیر، جاده یا خط",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b64ec937-f849-48f1-a003-2fd27a7052d9",
+      "esConceptId": "9bb66465-d086-41ed-8ca1-38bc0f19c855",
+      "esText": "chupar",
+      "faConceptId": "11a1a5ca-68f4-584d-9b36-d03ff4d3d3ff",
+      "faText": "مکیدن، لیسیدن، لیس زدن، جذب کردن آب",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a495391d-17c1-45c8-ac09-60f7dd983612",
+      "esConceptId": "c30ee7b3-811b-4cb7-a1a4-9f1da37b4423",
+      "esText": "Comprobar el nivel",
+      "faConceptId": "fedd1250-3a98-578b-8d38-ddc49845681f",
+      "faText": "بررسی سطح و تراز مایعات (روغن، آب رادیاتور یا روغن ترمز)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0cd58f06-30b6-41a6-a228-65bea09b9eb7",
+      "esConceptId": "f2285798-d5c6-4f17-9655-0bebd3d0f946",
+      "esText": "Ya te digo yo",
+      "faConceptId": "893be69e-7294-5aee-985b-43da4d564b2d",
+      "faText": "من بهت می‌گویم (عبارت تأکیدی: خیالت راحت، مطمئن باش)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e2d5b2bb-d4b2-4821-8430-47a1278d3ed7",
+      "esConceptId": "bda8a0a3-7810-4c38-9840-316a74226666",
+      "esText": "Estirar la pata",
+      "faConceptId": "8a20eeb9-3115-56a2-8faf-c4d92bdbc189",
+      "faText": "مردن (اصطلاح عامیانه: ریغ رحمت را سر کشیدن / غزل خداحافظی را خواندن)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "8908142a-4f0f-4608-a06c-4e78b2f7d527",
+      "esConceptId": "df9ef974-5eb7-4070-92fd-2d84c19dfd38",
+      "esText": "Morcilla",
+      "faConceptId": "896c816e-b2a4-532b-96bd-f6a40d417a07",
+      "faText": "سوسیس خون (فرآورده گوشتی سنتی حاوی خون، چربی و برنج/پیاز)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "e6e8be86-cccb-4668-88ec-56dc2e0b3e3a",
+      "esConceptId": "eeefcc3f-e5fd-411b-8b53-53b0e7e7504c",
+      "esText": "¡Ay!",
+      "faConceptId": "04f5e44b-90cb-5acd-9181-4cba6ee2690c",
+      "faText": "وای! (حرف ندا برای درد، ترس یا حسرت)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "289ec583-1019-48df-9532-79bf55ab95a9",
+      "esConceptId": "9e214cd8-22d7-44e7-96f9-af4cf543073d",
+      "esText": "Manuales",
+      "faConceptId": "e9aee441-44a8-5923-9c81-97ae7bfd407b",
+      "faText": "دستی (جمع مؤنث/اهرم‌های دستی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5686ecde-e816-4758-a21f-322c7b26175c",
+      "esConceptId": "c54fd90c-c08d-40db-876f-93303dd72f00",
+      "esText": "Amarillas",
+      "faConceptId": "689e96f5-070b-588d-a062-6d5844819349",
+      "faText": "زردها (جمع مؤنث؛ از جمله خط‌کشی‌های زرد)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "cd1e6417-47b3-50df-93fc-a12deb04c132",
+      "esConceptId": "f562dfaf-9d80-50ce-b4d6-99c68e7a8c8e",
+      "esText": "El / la",
+      "faConceptId": "8bfa7360-056c-553a-b826-d5b0ed55b130",
+      "faText": "حرف تعریف معین (آن / این)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "aaa1b93c-8055-47c0-a9ac-b23dd11f6956",
+      "esConceptId": "f562dfaf-9d80-50ce-b4d6-99c68e7a8c8e",
+      "esText": "El / la",
+      "faConceptId": "e0fdca46-7e9d-502a-8aeb-7f55211a187e",
+      "faText": "آن (حرف تعریف مؤنث)، او را، آن را (ضمیر مفعولی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e47dc64c-6beb-4a76-984f-8181f0182c8b",
+      "esConceptId": "0f720749-0cbd-5e66-9f2f-4a5133d8cf78",
+      "esText": "Mismo / misma",
+      "faConceptId": "be19790d-e432-5080-a42e-96c380b65a27",
+      "faText": "همین (برای تأکید، مثلاً ahora mismo: همین الان)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "fdac8628-368c-5a58-bcc5-4172b1ed4ddb",
+      "esConceptId": "95ed0250-5455-5245-b075-d1356dc76642",
+      "esText": "cual",
+      "faConceptId": "34cf850f-6bb5-5f44-a2ff-0743f0cc5337",
+      "faText": "کدام (ضمیر موصولی: el cual / la cual)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "d03fd444-960e-459d-9b99-9f2916ad835c",
+      "esConceptId": "3eaff56d-789d-5c90-a2ad-7d05b6780051",
+      "esText": "junto / junta",
+      "faConceptId": "ca2478ad-c5e0-5e8f-bf29-516c8dc43740",
+      "faText": "در کنار هم (در حالت جمع: juntos / juntas)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "7ba02305-daf6-4204-9133-4f76ecd5db68",
+      "esConceptId": "3f27bc96-1f79-5ad3-853a-fea163f8708a",
+      "esText": "Santo / santa",
+      "faConceptId": "47fc50f7-93c3-566b-af68-4d386da34c5d",
+      "faText": "اولیا (el santo / la santa)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "86fb9161-d2ae-503c-86df-a4b11909fb41",
+      "esConceptId": "e3999722-e9fb-5d68-86dc-99b540fc5fef",
+      "esText": "la dicha",
+      "faConceptId": "99c668cf-613e-509e-9be7-1cf8c6ee7761",
+      "faText": "نامبرده و مذکور (dicho / dicha)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "0464d99a-fb3b-4884-8574-1394f5f53ca5",
+      "esConceptId": "ab198165-0064-41c9-a05f-3b0368642684",
+      "esText": "Debuten",
+      "faConceptId": "1cf8fb81-78f0-5ed9-85a6-aa45393c1349",
+      "faText": "عالی، فوق‌العاده، معرکه (اصطلاح عامیانه و قدیمی مادریدی: de buten / debuti)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "eb8c9dc0-4902-4c82-895e-a39f33d59baf",
+      "esConceptId": "7576ca89-4b9b-49d4-a3ef-b1564f1d653b",
+      "esText": "No caber ni una",
+      "faConceptId": "1976e4c5-fea4-5104-b442-535456718d2a",
+      "faText": "جای یک نفر/یک چیز دیگر هم نبودن",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "abdf11d2-fb0a-41cd-b66b-c95596919c12",
+      "esConceptId": "f8ae69de-0232-419a-ab56-ed6ed669c3e3",
+      "esText": "Lorenzo",
+      "faConceptId": "1be05de5-b7f6-50a6-9406-04039f71224c",
+      "faText": "آفتاب، خورشید درخشان (اصطلاح عامیانه اسپانیایی برای تابش مستقیم آفتاب: el Lorenzo)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d85183ff-0937-458a-ad01-ffe489398735",
+      "esConceptId": "83ee8eca-ddc3-49b6-930b-ce0ea047e886",
+      "esText": "Abrigar",
+      "faConceptId": "953e3452-f853-5a67-91e6-956931fe2fa3",
+      "faText": "لباس گرم پوشیدن/پوشاندن",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "8da614ae-b585-4e6c-8715-d4b7fde28dac",
+      "esConceptId": "59593cc2-2b15-4c84-bf67-6891b24197ec",
+      "esText": "Estar caliente",
+      "faConceptId": "2dbedc65-2646-5b07-9546-a6513f64a417",
+      "faText": "داغ بودن (اشیاء، غذا یا هوا)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "68a12da1-18ac-4c4f-bbbf-b4fd0fd20fbb",
+      "esConceptId": "2f003f5d-e221-437e-af4d-819dee7dbcd9",
+      "esText": "Dar canguelo",
+      "faConceptId": "d3cc0367-ea9a-5547-bb3f-a52996b7c427",
+      "faText": "ترساندن، وحشت انداختن در دل (اصطلاح عامیانه برای ترس شدید)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1db00bd4-a186-4db5-b864-db3df0fb6ab5",
+      "esConceptId": "0b343b9e-dd92-4141-a2f1-ade364360f73",
+      "esText": "Ponerse ciego",
+      "faConceptId": "d5166594-b979-52d6-ad22-927f00cc1a8f",
+      "faText": "پرخوری شدید کردن (افراط در خوردن، نوشیدن یا مصرف)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "db8bf902-6b59-4882-a17f-49ff03a45af6",
+      "esConceptId": "37d7cb85-bbcc-4b43-86b0-af9b8a1b4ac5",
+      "esText": "Momia",
+      "faConceptId": "f64ce506-5f93-50d4-b07f-1c79acb925a0",
+      "faText": "آدم بسیار خشک، بی‌رمق یا خیلی لاغر و بدریخت (در استعاره)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6941abb0-da4a-464a-9e5a-0b9157b56560",
+      "esConceptId": "970b1f41-1ba3-4050-a9b1-84ef0ec231e8",
+      "esText": "Cada dos por tres",
+      "faConceptId": "e483f61e-ddd9-56dc-b201-5040ac846390",
+      "faText": "مدام، پی‌درپی (اصطلاح عامیانه برای اتفاقی که پشت سر هم تکرار می‌شود)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "a045e00f-563b-459f-b897-a29acc63905c",
+      "esConceptId": "c9b9271c-c48c-42b5-933a-a5b1c079e919",
+      "esText": "Inmovilización del vehículo",
+      "faConceptId": "4f811cc3-c11f-53de-a146-3af55bbca556",
+      "faText": "سکون، توقف یا بی‌حرکت ماندن وسیله نقلیه",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "9127b856-e84a-4851-bd58-34e8b3f98219",
+      "esConceptId": "afc8b250-8530-4b12-95e2-369fbb2680b4",
+      "esText": "Categoría de vehículos",
+      "faConceptId": "857d870d-ed55-5308-85cc-5494af2a90ff",
+      "faText": "دسته‌بندی و طبقه‌بندی استاندارد وسایل نقلیه (M, N, O, L)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        ","
+      ]
+    },
+    {
+      "contentId": "9e097b5b-8809-43ea-a14d-4babb6317c9a",
+      "esConceptId": "c445768c-bff7-499b-9e16-802e9fe636b1",
+      "esText": "N1",
+      "faConceptId": "1901fe20-3933-52c9-86d2-110bb7f8f228",
+      "faText": "خودروی باری سبک (با حداکثر وزن ناخالص تا ۳.۵ تن / وانت و ون باری سبک)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "b0c11baf-1a4e-4ed8-807e-07f3bef811d8",
+      "esConceptId": "4fc11ebe-6331-4a85-8839-7a642c1c6c05",
+      "esText": "Colores de tráfico",
+      "faConceptId": "35c8c0ea-06ef-5326-90d8-4e34204e4113",
+      "faText": "رنگ‌های وضعیت ترافیکی (سبز: روان، زرد: نیمه‌سنگین، قرمز: سنگین، سیاه: مسدود)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0b762abd-6b7e-4048-b103-605c86c85a65",
+      "esConceptId": "41340335-b413-427e-9c7c-ec45f6c4124f",
+      "esText": "Cortar a mano",
+      "faConceptId": "0e37658f-0a62-552a-b9df-6a6bd0d4583c",
+      "faText": "برش زدن دستی (بدون دستگاه، مانند برش کالباس ایبریکو)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "82a321f5-13e3-429a-91d2-d5ac5d7ad80b",
+      "esConceptId": "3a62ce42-5545-461b-a692-baa149159da9",
+      "esText": "Crunch encogiendo rodillas",
+      "faConceptId": "ec921296-76f7-5d7b-8ff0-ca56c63476a3",
+      "faText": "شکم جمع کردن زانو (کرانچ معکوس / تاک شکم)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "b9e295f9-4e7a-446c-8ab0-59ac3fe40258",
+      "esConceptId": "3a62ce42-5545-461b-a692-baa149159da9",
+      "esText": "Crunch encogiendo rodillas",
+      "faConceptId": "3a43959f-bfe6-5b07-801a-b2b9e04e8c9f",
+      "faText": "کرانچ با جمع کردن زانوها در شکم (کرانچ معکوس / تاک شکم)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "b6a91f4c-2e4d-4a4b-b03b-25ac7441ec85",
+      "esConceptId": "a7c4d1ec-4374-4d0c-96c2-543818e2299f",
+      "esText": "Si les doy más de dos opciones, van a discutir durante horas",
+      "faConceptId": "83cf6292-1ed4-5223-8a3c-65544a4e4165",
+      "faText": "اگر بیشتر از دو گزینه پیش رویشان بگذارم، ساعت‌ها جروبحث خواهند کرد",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d5a75413-1ae2-49c3-b12e-1ad1ff420d95",
+      "esConceptId": "1d95a4da-e19b-4d8e-b6a6-20b47eeca1c2",
+      "esText": "Bueno, también puedes poner que hablo seis idiomas.",
+      "faConceptId": "95ee13ba-2f12-5066-9048-8a1a404416e9",
+      "faText": "خب، می‌توانی این را هم اضافه کنی که به شش زبان صحبت می‌کنم.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f13b21dd-03d8-42cd-9af5-e4c0db0126ee",
+      "esConceptId": "c885e06a-09c7-4b75-b183-4b81efeb4d53",
+      "esText": "Siete, si cuentas el que aprendí en aquel monasterio en el Tíbet. Pero no importa.",
+      "faConceptId": "8f7ed038-5f07-50f8-a334-eaa519f501a7",
+      "faText": "هفت تا، البته اگر زبانی را که در آن صومعه تبت یاد گرفتم حساب کنی. اما مهم نیست.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ec1b9e0c-1284-4a88-aec8-18872cfdddbc",
+      "esConceptId": "bbfa7747-19ad-4b77-8a81-2042fd922692",
+      "esText": "Sí, lo sé. Esa es la situación actual.",
+      "faConceptId": "1650345d-d6bd-5849-b7ca-6afa53541290",
+      "faText": "بله، می‌دانم. وضعیت فعلی این است.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "24aa66f5-9532-4d3d-9128-03a62cfd5c61",
+      "esConceptId": "635604a5-a85a-4465-839a-9f5f90a4738d",
+      "esText": "Bueno, en realidad también necesito ayuda con eso.",
+      "faConceptId": "0d4d03db-f078-53fe-bc2d-c1a180115302",
+      "faText": "خب، در واقع در این مورد هم به کمک نیاز دارم.",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "05721bde-23de-4746-a92b-173f2eb436cf",
+      "esConceptId": "fdf481c0-f1cc-4a0a-ad8b-454be35744d6",
+      "esText": "hacer piernas",
+      "faConceptId": "6bc67d41-4412-5823-a9ff-ac10322ca8ce",
+      "faText": "تقویت کردن عضلات پا (با پیاده‌روی، پله‌نوردی یا تمرین)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bd44e52a-3e22-4c3a-896c-75b097857fa8",
+      "esConceptId": "07ff67e8-8623-4e97-9097-345bc1c264c6",
+      "esText": "dejar plantado / dejar plantada",
+      "faConceptId": "d9b06ea0-115a-58b5-9566-46665bef9179",
+      "faText": "کاشتن کسی (سر قرار نیامدن و قال گذاشتن مرد / زن)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "2f39acd5-68bd-4c9c-8911-dff5860a219d",
+      "esConceptId": "eda74c49-8c4d-4e84-b5bd-5b05884c6aa4",
+      "esText": "hospedarse",
+      "faConceptId": "8f726923-eb50-58f8-8f5f-10a299083d13",
+      "faText": "اقامت گزیدن (در هتل، مهمان‌پذیر یا منزل کسی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "10cce8e3-ee65-4fa1-9a5b-00b4aa7bb863",
+      "esConceptId": "4a4c83af-b4a8-477c-aa8e-c9fa2f13fc1c",
+      "esText": "bocata",
+      "faConceptId": "4244bb16-ca59-5c53-bfcb-d8c8c55ad71b",
+      "faText": "ساندویچ لقمه‌ای (با نان باگت سنتی؛ مخفف bocadillo)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "07f35da2-5893-4988-8698-b127687e2f79",
+      "esConceptId": "655b292c-7bf0-4b5c-b0b4-c1d40a8f4504",
+      "esText": "descafeinado",
+      "faConceptId": "da80d129-b16e-55a2-ac04-dd37ae9835c8",
+      "faText": "بی‌اثر، خنثی و تضعیف‌شده (در معنای استعاری)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2bd071ea-fb3e-4c86-bbb8-1a494ff27ee7",
+      "esConceptId": "f59dee69-6948-4a09-a57e-be671fb49852",
+      "esText": "Mandos del vehículo",
+      "faConceptId": "05a8b5a4-d647-544d-9412-c5c1d906e6f5",
+      "faText": "ادوات کنترلی خودرو (پدال‌ها، فرمان، دنده و کلیدها)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2040e58d-f44c-43c4-9ec6-2fd626af520d",
+      "esConceptId": "f306d931-39f2-4c5a-98d1-528666bd30c0",
+      "esText": "Botón de arranque",
+      "faConceptId": "c5a0cf24-30ef-59d5-9e69-10a15e521030",
+      "faText": "دکمه استارت خودرو (سیستم استارت بدون کلید / Keyless)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "1426436b-95bd-4d21-b0b2-242a2f4103ae",
+      "esConceptId": "a651e969-7584-488c-b2fd-1425ba70052a",
+      "esText": "Testigos del cuadro de instrumentos",
+      "faConceptId": "5ed82ef3-0b0f-567c-bff5-5d52fffd1602",
+      "faText": "چراغ‌های هشداردهنده صفحه آمپر (چراغ چک، باتری، روغن و غیره)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4218511f-eb57-45a0-97a1-0071fe5dcf39",
+      "esConceptId": "950fca67-d0ea-4bc3-a9ce-6d171a11d68a",
+      "esText": "chapó",
+      "faConceptId": "264f7764-491c-5675-89cd-bb6c762621de",
+      "faText": "آفرین، دست‌مریزاد، محشر بود (اصطلاح تحسینی اسپانیایی برگرفته از chapeau فرانسوی به نشانه کلاه از سر برداشتن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "eff9d908-b03b-4a28-8c45-808b07a4eb4b",
+      "esConceptId": "35be0ab4-20e9-48b4-bc4a-18859ead4d92",
+      "esText": "rider",
+      "faConceptId": "b0c85537-e5b3-5058-9b1c-fa4ccdf88eac",
+      "faText": "سوارکار یا راکب (دوچرخه، موتور یا اسب)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "64208ff2-8db6-4813-a99c-bc5f49593ac4",
+      "esConceptId": "3bce40c2-6543-4a16-a3af-6a9674fae4ef",
+      "esText": "Maquinaria para obras y servicios",
+      "faConceptId": "b84a477f-a703-5147-adf3-ad393dbf136b",
+      "faText": "ماشین‌آلات عمرانی، راه‌سازی و خدمات شهری",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "df0af04f-1360-4bc3-91c9-292c2bc15038",
+      "esConceptId": "861f6582-0e9a-4468-9f6a-12db82e3f2af",
+      "esText": "Condiciones de visibilidad reducida",
+      "faConceptId": "4e1df6ac-b05d-5930-a96d-1b9822bd87e7",
+      "faText": "شرایط دید محدود و ناکافی (مه، باران شدید، گردوغبار یا تاریکی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8ec9065e-61b9-43ce-939a-1ea679a15cde",
+      "esConceptId": "10a1eb04-7e7b-4b67-9f56-b96b630cec69",
+      "esText": "a punto de",
+      "faConceptId": "bc9039c2-f5ac-5d53-84ef-f94e6da49f30",
+      "faText": "نزدیک به... (در شرف انجام کاری بودن؛ مثلاً estoy a punto de salir: همین الان می‌خواهم بیرون بروم)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "3fd7e19e-bc97-46aa-92ff-9e81fd4c7c0e",
+      "esConceptId": "159d2a39-ccd3-41fe-b1ae-c3a72c76baca",
+      "esText": "restrictiva",
+      "faConceptId": "f5e6ec4a-43f3-5dad-a8f1-69310eb5656e",
+      "faText": "محدودکننده و بازدارنده (صفت مؤنث؛ قانونی یا شرطی که آزادی یا دسترسی را محدود می‌کند)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "aa5ef0f0-4efe-4945-8ebb-2af8d540e7cc",
+      "esConceptId": "7ef64767-88df-4fb5-bb48-386bf5b51d55",
+      "esText": "Permiso A",
+      "faConceptId": "8f2bfa7b-fcd9-51d7-963a-6fdc4c29272d",
+      "faText": "گواهینامه A (مجوز رانندگی تمام انواع موتورسیکلت‌های سنگین بدون محدودیت قدرت، پس از داشتن ۲ سال سابقه در A2)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "19bdb1ed-4fda-4158-bca9-8257c8f45f95",
+      "esConceptId": "62bc927e-0a2a-4d01-bf8b-8f8f6185664e",
+      "esText": "Combustibles alternativos",
+      "faConceptId": "d0f74b25-d45a-57aa-a129-08dd1ac094ac",
+      "faText": "سوخت‌های جایگزین (برق، گاز طبیعی، هیدروژن و سوخت‌های زیستی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "26162407-593f-4164-9224-121add5c876a",
+      "esConceptId": "da4516b2-e954-43dc-8d45-f752980f12de",
+      "esText": "Reconocimiento psicotécnico",
+      "faConceptId": "13203545-d9cf-5a8b-89dd-f63178c6b9c4",
+      "faText": "آزمون و معاینه روان‌سنجی و پزشکی (تست بینایی، شنوایی و واکنش عصبی برای گواهینامه)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1d07d3a7-18da-49ea-b384-5e70652a936e",
+      "esConceptId": "0c73139f-6f32-43d4-b239-e73711cec6f2",
+      "esText": "Fuerza mayor",
+      "faConceptId": "c81959ea-fa79-5300-a13b-abb5742a83f3",
+      "faText": "قوه قهریه (فورس ماژور؛ حوادث غیرمترقبه و غیرقابل کنترل مانند زلزله یا سیل)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "9e8c7120-3be8-4b3e-a60c-5e8191e56d22",
+      "esConceptId": "4f28d742-f961-4096-89f3-1f00eca370c8",
+      "esText": "Tercer grado de consanguinidad",
+      "faConceptId": "bc6bb69e-ec80-5f69-897c-567daff2d7f4",
+      "faText": "خویشاوندی نسبی تا درجه سوم (مانند عمو، عمه، دایی، خاله، برادرزاده و خواهرزاده در استثنائات بیمه)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "71aea10f-5cc2-4eb3-a72a-2ea566664198",
+      "esConceptId": "7992220a-4d60-48dd-aa63-e8093ba79026",
+      "esText": "Señalización circunstancial",
+      "faConceptId": "921b77cf-3607-5ff3-8896-42d25e967496",
+      "faText": "تابلوگذاری و علائم موقتی و اقتضایی (مربوط به تعمیرات جاده، حوادث یا شرایط خاص)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b2814836-e52d-4aea-a361-7dbc98d218e9",
+      "esConceptId": "d79b6199-536d-4b7e-8f7c-45b6fa480ec8",
+      "esText": "Semáforo amarillo intermitente",
+      "faConceptId": "1d1ff0f5-b8dc-5c05-a318-653bb51727f4",
+      "faText": "چراغ زرد چشمک‌زن (احتیاط شدید و رعایت حق تقدم عبور؛ از اعتبار تابلوهای موجود نمی‌کاهد)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "0b5f5b6b-f126-4a09-a09b-0f0490c28ba3",
+      "esConceptId": "e1aba04b-968a-420c-9199-1a67b5f6dbf6",
+      "esText": "Franja horizontal",
+      "faConceptId": "61b8dbbf-ec55-537b-a6d2-929ffe6a1a2a",
+      "faText": "نوار افقی سفید در چراغ تراموا/اتوبوس (به معنای ایست و ممنوعیت عبور)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "72d3dbf6-107a-4a3d-a31b-c81920ed1c61",
+      "esConceptId": "62b88d5e-6954-484a-ac7f-a2ab547e8137",
+      "esText": "Franja vertical",
+      "faConceptId": "5222e51b-6e3a-5f0d-a98e-da2a302cb010",
+      "faText": "نوار عمودی سفید در چراغ تراموا/اتوبوس (به معنای اجازه حرکت مستقیم)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "c03dcd3b-d5bd-447a-9952-4ae178f1905e",
+      "esConceptId": "18edccfb-835d-4956-aa10-dc8b3d00dbfc",
+      "esText": "Franja oblicua",
+      "faConceptId": "60ae8a06-052e-57dc-9987-289164d95b36",
+      "faText": "نوار مورب سفید در چراغ تراموا/اتوبوس (به معنای اجازه گردش به چپ یا راست مطابق جهت نوار)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "84cc4c9e-5d3b-4abd-93ff-eded9478489e",
+      "esConceptId": "f13613a0-b32c-42b4-a55e-d1ee2c2fed13",
+      "esText": "Aislante",
+      "faConceptId": "13a5cde9-36bf-54f1-8403-577d041a06a9",
+      "faText": "عایق (حرارتی، صوتی یا الکتریکی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "132dabe2-de73-41af-8756-e66f46b34f98",
+      "esConceptId": "31c16d6d-0405-44f8-8088-92bcb7469d24",
+      "esText": "Amortiguar",
+      "faConceptId": "4b61c637-07d9-5297-9902-1314272216c3",
+      "faText": "کاهش دادن شدت ضربه، صدا یا تکان",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3981d9e6-cc21-4ad4-925a-2908fda145a9",
+      "esConceptId": "89551f2d-6fdd-4ed3-a209-7b63e3f96e0e",
+      "esText": "Centralita",
+      "faConceptId": "d40c1fab-4475-56b7-966c-ce2f026a741c",
+      "faText": "واحد کنترل الکترونیکی موتور (ECU / کامپیوتر خودرو)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4edea187-a0f9-4e7d-a6db-998ae716915f",
+      "esConceptId": "a2ad2154-2509-47c0-bf4f-b0cb4b1fc180",
+      "esText": "Filtro",
+      "faConceptId": "893ca872-4293-5142-8f96-591d8905f00f",
+      "faText": "فیلتر (فیلتر هوا، روغن یا سوخت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "19189822-9f42-4152-9eae-04f142f822c1",
+      "esConceptId": "f31b198a-5491-4cb8-927c-c5558aba3fd6",
+      "esText": "Mobiliario",
+      "faConceptId": "86d90ecb-7ce6-5565-acc5-e69f543b3b44",
+      "faText": "تجهیزات و مبلمان شهری (گاردریل، تیر چراغ، نیمکت و تابلوها)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4c8a12ac-42d9-4b30-a518-f909c194c4bf",
+      "esConceptId": "6f8cc6fe-d2c2-4041-95a0-839f899de698",
+      "esText": "Vulnerable",
+      "faConceptId": "b42bd773-6482-5274-afeb-8e8bf55c26d5",
+      "faText": "آسیب‌پذیر (عابران، دوچرخه‌سواران و افراد کم‌توان)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8ee3e6dc-5cbe-4749-83dd-8b412f4ec7bf",
+      "esConceptId": "4fc4e056-e715-41e9-a4c9-3cf5cb7b29ec",
+      "esText": "Aproximación",
+      "faConceptId": "884a16a1-0b58-5038-993b-f245a706f562",
+      "faText": "نزدیک شدن به تقاطع، مانور یا مسیر",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8c553d7c-df2c-46e3-8b35-3d1fbef86df9",
+      "esConceptId": "fd92f485-76ec-4c3c-b58d-e45c5ec4a544",
+      "esText": "Vehículo compartido",
+      "faConceptId": "48d05fbb-64f5-5c46-81f9-ffcdf917fbd7",
+      "faText": "خودروی اشتراکی (کارپولینگ / Carsharing)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "791ca7bc-0125-4022-af9c-d3d6912c445e",
+      "esConceptId": "71b43e4a-873a-41d9-8026-e9e68b3fc85b",
+      "esText": "La alimentación",
+      "faConceptId": "8c8b4ed1-8f58-5cfe-9cec-fa7e1b171819",
+      "faText": "تغذیه و خوراک (عمل خوردن، تهیه و انتخاب مواد غذایی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6789b2da-47a8-4fa9-8bbb-5751354f31cb",
+      "esConceptId": "459a1d1b-477e-4008-b203-12055d3dcdcf",
+      "esText": "La jubilación",
+      "faConceptId": "fa4a34f2-79b4-5bcc-bc8b-e877b87412d9",
+      "faText": "بازنشستگی رسمی (پایان دوره کار و دریافت مستمری بازنشستگی، واژه رایج در اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6d4c9b1a-7024-4d2e-a394-e4df34156521",
+      "esConceptId": "227ff668-6d5e-4733-a8bc-5bc5a60bb725",
+      "esText": "Adecuar la velocidad",
+      "faConceptId": "79707ae4-1959-5f95-a579-ae4960367e26",
+      "faText": "متناسب کردن و تنظیم سرعت با شرایط جاده، ترافیک و آب‌وهوا",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "cbef4e21-87d1-4cea-88d7-3a84971eb50f",
+      "esConceptId": "0d57dcda-9510-4c53-af11-2edadaf86cab",
+      "esText": "Falta en el examen",
+      "faConceptId": "fdeaa037-eb02-5ca9-a400-d33ea88e7dc9",
+      "faText": "خطای آزمون (در امتحان رانندگی؛ خفیف، جدی یا حذفی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "7395750c-6433-49c9-934f-fc8bea76f92f",
+      "esConceptId": "e164e3e9-a2df-4d90-b54c-15d6841e2bcf",
+      "esText": "Solventar",
+      "faConceptId": "c9278c46-0628-529b-adf9-305bb30b5192",
+      "faText": "حل کردن، رفع کردن و از پسِ چیزی برآمدن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "dbde2684-b223-4761-98c1-67e9e6f8f535",
+      "esConceptId": "5c662962-f424-499e-8503-45413d426219",
+      "esText": "Suavidad",
+      "faConceptId": "fdf4cd81-bdce-5f3f-a683-cec7399e30b4",
+      "faText": "نرمی، روانی و ملایمت (در فرمان دادن، گاز دادن یا ترمز گرفتن)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "090e099c-f014-4c75-b737-b825806a0308",
+      "esConceptId": "cbfee7a4-4a0e-4a37-8776-3b37b02cf15c",
+      "esText": "Llevarse por delante",
+      "faConceptId": "60737056-51d8-5b56-ba1b-b9083c172723",
+      "faText": "زیر گرفتن و با خود بردن (در تصادف؛ از جلو زدن و کوبیدن)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "07f3d9c9-4134-4f45-b266-59479304c7a4",
+      "esConceptId": "eeaf201c-06c3-4ae5-a2ba-d19c79981333",
+      "esText": "Al trote",
+      "faConceptId": "b3e2a5ef-7b3d-5854-bea1-306ac1595f38",
+      "faText": "با سرعت یورتمه (گام متوسط چهارپایان؛ سریع‌تر از قدم و کندتر از چهارنعل)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "45abbb6a-a7b9-41bc-b267-c0129598a353",
+      "esConceptId": "8893526d-8a13-40b3-8708-640ea023ba0a",
+      "esText": "Causa justificada",
+      "faConceptId": "38b6a621-7299-5cf7-bd1f-3bba5089abec",
+      "faText": "دلیل موجه و قابل توجیه (مانند خرابی فنی، شرایط جوی یا ترافیک)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0d3e7a05-6764-45a1-933c-2075f3638068",
+      "esConceptId": "ae0ef862-34b0-418f-9264-1fd5c6ffcf4d",
+      "esText": "Agobiado",
+      "faConceptId": "eb1a7126-af7b-5cab-9cd1-ed1c93002f96",
+      "faText": "کلافه، دلواپس یا تحت فشار روانی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f9e629db-d2ba-4e94-8e09-aa6fe0015330",
+      "esConceptId": "a53d6690-ec16-4d3e-b5c8-ac239bc39151",
+      "esText": "Permiso E",
+      "faConceptId": "13915edb-5564-5e9d-a435-23cff404bc84",
+      "faText": "گواهینامه گروه E (اجازه اتصال یدک‌کش یا تریلر سنگین به خودروهای پایه B، C یا D)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c739a253-6ea0-4726-b35d-b821ab1a5d35",
+      "esConceptId": "b3e46e12-002b-44d3-869b-4d7740e60e86",
+      "esText": "Señal redonda",
+      "faConceptId": "6c0c3ccb-2ac1-56e4-a3fb-be7967f4dc10",
+      "faText": "تابلوی گرد (معمولاً منع/ممنوعیت با حاشیه قرمز یا اجبار با رنگ آبی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "0d17cd59-635c-466e-b7dd-ad951130f9d7",
+      "esConceptId": "7aa45692-e807-4aca-b046-c3faefb227cb",
+      "esText": "Anchura de seguridad",
+      "faConceptId": "6ada8ca3-ec46-5ed1-97cb-64a626020224",
+      "faText": "عرض ایمنی (حداقل فاصله عرضی ایمن میان دو خودرو یا بین خودرو و مانع/کاربر)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "6fa7f469-d89e-4e29-884e-d6bf1e7d1eb5",
+      "esConceptId": "5d982769-2d38-4d77-b9db-2161735d289f",
+      "esText": "No tener ni pies ni cabeza",
+      "faConceptId": "2b8e8916-aee2-5a04-b19d-20d7c0c78bf9",
+      "faText": "سر و ته نداشتن (کاملاً بی‌ربط، بی‌معنی و غیرمنطقی بودن)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b318b8d7-ad1c-4a20-b0e2-cba3efb04a7e",
+      "esConceptId": "95e160b6-eb17-463d-9165-e4d2477371ae",
+      "esText": "Tarjeta sanitaria",
+      "faConceptId": "304bc9d5-0de5-526c-ab83-0bcee4e1c4dc",
+      "faText": "کارت سلامت و بیمه درمانی (کارت SIP در منطقه والنسیا/آلیکانته)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4571f6cc-8e9c-4aca-94e1-a72435aa8445",
+      "esConceptId": "9be90a82-1679-4eba-b175-2f0c8231e909",
+      "esText": "Hacerse un seguro privado",
+      "faConceptId": "41e15119-9c63-5cfd-b75f-152b6b544efc",
+      "faText": "بیمه خصوصی گرفتن (ثبت‌نام در بیمه درمانی تکمیلی/خصوصی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "42195a02-b045-4b10-9e03-4ad6ac2071ca",
+      "esConceptId": "65d43c23-05f6-4021-b9b5-af8ec0b36401",
+      "esText": "Estar de guardia",
+      "faConceptId": "ed7b6f93-970c-55ce-a4de-db86b7b84a61",
+      "faText": "کشیک بودن (شیفت شبانه یا تعطیلات پزشک، پلیس یا داروخانه)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1f7ef045-63da-4634-bf06-ce78082baa89",
+      "esConceptId": "409b7b3d-64a2-4d7f-be7d-bb68588a9733",
+      "esText": "Ser una barbaridad",
+      "faConceptId": "c3e98a62-d974-5d49-a571-c8760499e5c0",
+      "faText": "وحشتناک، اغراق‌آمیز یا غیرمنطقی بودن (چه از نظر قیمت، چه حجم یا رفتار)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "119547cc-391f-4998-ac6e-f5c763acc1ea",
+      "esConceptId": "a0b10a07-eacd-434f-9cff-8fa06af4bfc8",
+      "esText": "Para reventar",
+      "faConceptId": "5cbb189b-a742-5ce5-b040-b1340cfdce84",
+      "faText": "به‌شدت و در حد انفجار (از شلوغی، پرخوری یا خستگی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c692f497-3cd8-418e-bfa2-3e5b1a51f892",
+      "esConceptId": "3a2f3277-79ca-49fc-b337-e3279d1fffcd",
+      "esText": "No ser moco de pavo",
+      "faConceptId": "4784a418-74a4-5ebd-a0c1-30f178366ef1",
+      "faText": "شوخی نبودن و دست‌کم نگرفتنی بودن (به معنی چیز بسیار مهم، جدی یا ارزشمند بودن در جمله منفی)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d5f7ff57-7437-4007-a293-cd17c9f7ce24",
+      "esConceptId": "6bd37ff9-638d-4eb4-8aea-a3089b439b07",
+      "esText": "Hacerse pasar por",
+      "faConceptId": "5c5ab311-0b8a-511c-8378-e2cdf51cb182",
+      "faText": "وانمود کردن به داشتن یک عنوان، شغل یا هویت دیگر",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c5ad0ce8-8c74-48e7-bb69-87e3daf6e743",
+      "esConceptId": "ffa1ede8-c19f-4f79-b54b-bce6ad5a47d9",
+      "esText": "No tener recorrido",
+      "faConceptId": "18b6a0b4-abd1-543e-bd19-7184c406f8e5",
+      "faText": "به جایی نرسیدن و راه به جایی نبردن (طرح، پرونده یا شکایتی که شانس موفقیت ندارد)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "921d6546-d51a-44f9-8ef5-cdbd86ae229c",
+      "esConceptId": "1120d89c-a373-4568-85e0-01dee7f20916",
+      "esText": "Pagar los impuestos religiosamente",
+      "faConceptId": "08f37558-70c6-53a8-afae-9d4eb3012313",
+      "faText": "مالیات‌ها را مو به مو، منظم و سر وقت پرداخت کردن",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "24bf5aa8-de43-4225-9c28-92c87a2798a6",
+      "esConceptId": "ed64928c-6d5e-4902-a95e-d684f05cfb4c",
+      "esText": "Arder por dentro",
+      "faConceptId": "f66b739f-54c7-503d-af03-484575b07b20",
+      "faText": "از درون سوختن و جوشیدن (از شدت خشم، حسادت یا غصه درونی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "17fb0e9f-0e9d-4c10-a7a3-32230f118ba8",
+      "esConceptId": "7c5454fe-5699-4497-a339-10d8502b98f1",
+      "esText": "Desahogarse",
+      "faConceptId": "95862fd6-d904-5285-b008-d97e8690a231",
+      "faText": "خالی کردن خشم، فشار روانی یا اندوه درونی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "76cf9918-2484-4bed-b494-30476963fb19",
+      "esConceptId": "5994a06c-2c86-4b44-aa07-99518c43ee2d",
+      "esText": "Estar manga por hombro",
+      "faConceptId": "e0da2893-8570-53d4-9eb0-da4c887b475e",
+      "faText": "بسیار به‌هم‌ریخته و شلخته بودن (اتاق، خانه یا اوضاع)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "212b4051-794b-4364-b3ac-c6b31dff1812",
+      "esConceptId": "f4849c89-9fe7-49af-9a94-af9f6c9163a0",
+      "esText": "Levantarse con el pie izquierdo",
+      "faConceptId": "b45161f3-fb60-5b78-aeb4-f7521dec31fc",
+      "faText": "روز خود را با بدشانسی، بدخلقی و اعصاب خرد شروع کردن",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "e93128f5-9ab3-47e5-ad9e-57773681df7c",
+      "esConceptId": "69ede75c-a099-4318-ac82-5897b57764c9",
+      "esText": "Meter todo a lo loco",
+      "faConceptId": "37f05522-575a-5df1-91b9-3dcf5565b21d",
+      "faText": "همه چیز را بی‌نظم، شتاب‌زده و درهم‌برهم چپاندن (در چمدان یا کیف)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "636f9d45-9d4f-4850-9b40-63c82f6da54e",
+      "esConceptId": "b7f463dc-4a70-43be-bf7f-8878dc0a73bc",
+      "esText": "Chofer",
+      "faConceptId": "b2c7ce37-06ad-533b-95e5-9ff84a52b35c",
+      "faText": "راننده تاکسی، اتوبوس یا خودروی تشریفاتی",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "5e7940f3-9f67-45dd-a9dd-419c786e21b1",
+      "esConceptId": "b867f387-8ebe-4b7b-9029-a0c1cc04e63a",
+      "esText": "Temporada baja",
+      "faConceptId": "29cddea7-0953-5115-a12e-bd27e3e8205f",
+      "faText": "فصل خلوت سال (فصل کم‌تقاضا / Low Season)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5d2e0100-0867-493e-be19-7f3afa6e23f4",
+      "esConceptId": "c31a965d-5edc-4099-87aa-4b90734b0d3d",
+      "esText": "Temporada alta",
+      "faConceptId": "eb5ab600-c9d4-55b3-8581-88f7a5891c39",
+      "faText": "فصل اوج سفر (فصل پرتقاضا / High Season)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "1fec0613-3e82-41b4-8d86-78f88fcd255a",
+      "esConceptId": "79bda448-a422-4173-8720-628df5d42784",
+      "esText": "Echarse en una tumbona",
+      "faConceptId": "d4192c30-5f0d-5aa2-b237-3402e3d5f623",
+      "faText": "دراز کشیدن روی صندلی آفتاب‌گیر (تخت ساحلی/استخری)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "97b55dc6-c07e-417b-967c-13a6df6243af",
+      "esConceptId": "5b69226d-3b46-4970-af7f-e0107b4ea94c",
+      "esText": "Estar climatizada",
+      "faConceptId": "52c5e99e-e0bf-5cb6-8a1f-1b6aa1e7bd0b",
+      "faText": "دارای سیستم گرمایش/سرمایش مناسب بودن (تهویه مطبوع داشتن)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "56996a6d-d80a-4eaf-ae71-e93f8a92778e",
+      "esConceptId": "0576acf2-0faa-4bd8-85bd-b412e0001f80",
+      "esText": "Camas individuales",
+      "faConceptId": "6fccb064-0246-5437-b5bd-915651f20b9e",
+      "faText": "تخت‌های یک‌نفره (تخت‌های مجزا / Twin beds)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "5f516859-fe40-4665-93cd-4a195dcf8ee5",
+      "esConceptId": "d83f2a3d-ccce-49ca-b5f7-9534ed56de61",
+      "esText": "Cama de matrimonio",
+      "faConceptId": "910da3b7-e6ca-5315-bc8b-7f147ba9e4c6",
+      "faText": "تخت دو‌نفره بزرگ (تخت دبل / کینگ‌سایز)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "a92444a9-4886-4def-876f-9754da03f56a",
+      "esConceptId": "dcb6d0ab-b4d3-4742-bfd6-5e36be1a7ba9",
+      "esText": "Pensión completa",
+      "faConceptId": "d3c30d12-39cd-5321-af61-8c885ba9cddb",
+      "faText": "فول‌پانسیون (اقامت همراه با تمام وعده‌های صبحانه، ناهار و شام)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "649784e8-56c5-4e13-992c-6bf4790e8685",
+      "esConceptId": "85b945a2-f8d2-4f65-865f-acbde94e47df",
+      "esText": "Aunque la mona se vista de seda",
+      "faConceptId": "53ecef18-b605-5bf9-9b9d-2be396a0e28f",
+      "faText": "گرچه میمون لباس حریر بپوشد باز هم میمون است (خرک همان خر است اما پالانش عوض شده / تغییر ظاهر هویت را عوض نمی‌کند)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "7428a5f7-3889-4643-9c9e-352bcca61a36",
+      "esConceptId": "6b5fb0b8-7192-4e13-af7f-d5f8aaf9974c",
+      "esText": "La reina de las señales",
+      "faConceptId": "452803b9-df82-5b17-82fb-70c9d3ea5d97",
+      "faText": "ملکه علائم راهنمایی و رانندگی (اصطلاح تخصصی برای تابلوی ایست / Stop به عنوان مهم‌ترین و قاطع‌ترین تابلوی راهنمایی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "572215ae-7fef-4734-a244-71911a1849c9",
+      "esConceptId": "b64a79e4-f66c-4167-8c81-b9917a251d9a",
+      "esText": "Abróchate",
+      "faConceptId": "07100aed-bb25-5dfb-95bb-14a222cfd0d2",
+      "faText": "(فعل امری دوم‌شخص مفرد از abrocharse؛ یا دکمه‌ات را ببند)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "53ff4310-096e-4dfe-a470-a105dbd21356",
+      "esConceptId": "1f56a952-bc2e-45ab-96d8-c517a8b2af8f",
+      "esText": "zancadas",
+      "faConceptId": "b4357baf-8d0b-501e-a4f5-07e2689fcf98",
+      "faText": "(در راه‌رفتن یا دویدن؛ از zancada)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "81fadd37-2a97-4cc3-9909-cbb32dec6ccc",
+      "esConceptId": "f4f15639-619a-4357-b1aa-887a8c002fa4",
+      "esText": "centrífuga",
+      "faConceptId": "2c660c2a-dff5-58f0-9a89-82f8db0e40b4",
+      "faText": "(صفت مؤنث؛ مثلاً fuerza centrífuga به معنای نیروی گریز از مرکز)",
+      "entryType": "WORD",
+      "delimiters": [
+        "؛"
+      ]
+    },
+    {
+      "contentId": "c837cc94-5dbf-45ad-885a-40106405c1c2",
+      "esConceptId": "a13b2517-46a2-4040-8e61-bd40b7c99f60",
+      "esText": "destiladas",
+      "faConceptId": "d3820fd4-3683-5d8c-beda-ac982cea77d0",
+      "faText": "(صفت جمع مؤنث؛ مثلاً bebidas destiladas به معنای نوشیدنی‌های تقطیری/الکل‌های مقطر، یا aguas destiladas به معنای آب‌های مقطر)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "4dd1b0c5-457b-445a-9e37-d627a4e674f5",
+      "esConceptId": "7082351f-5996-47e2-b439-47be050eb917",
+      "esText": "ingerida",
+      "faConceptId": "305a102c-ffeb-52aa-baca-e86e3d80bd42",
+      "faText": "(صفت مفعولی مؤنث از ingerir؛ مثلاً در مورد غذا، دارو یا الکل)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "5d739be7-b452-4c53-bca4-d9aeb17d0349",
+      "esConceptId": "ff18786a-ccf3-4ccd-863a-4af0bb80ea5e",
+      "esText": "se me ha pegado",
+      "faConceptId": "ec8bb7fd-dfb2-59fa-a2db-62086694953c",
+      "faText": "(از pegarse؛ هم برای چسبیدن جسم یا لکه، هم به صورت مجازی برای عادت کردن یا گرفتن لحن/کلام/بیماری از دیگران)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،",
+        "/",
+        "؛"
+      ]
+    },
+    {
+      "contentId": "0aaed9e8-fc12-4954-aaf1-0a5279075e5a",
+      "esConceptId": "4df4d984-4227-4866-8194-ca329e936761",
+      "esText": "Velocidad inadecuada",
+      "faConceptId": "1a8e7ea4-fc78-538f-8879-6df76078821e",
+      "faText": "سرعت ناهماهنگ با شرایط راه، ترافیک یا آب‌وهوا",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "558ef511-a4bc-4799-8742-0d58cb488429",
+      "esConceptId": "89d1028c-a4e1-479d-9234-4afe728a2645",
+      "esText": "Proyectar",
+      "faConceptId": "fb2a1bed-2bbc-54e5-ba85-075dd64344d5",
+      "faText": "پرتاب کردن، افکندن یا تاباندن، طراحی و برنامه‌ریزی کردن، پخش کردن تصویر",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "227afea4-7554-44a2-9944-eca798335edf",
+      "esConceptId": "6ae45799-c2e8-42c0-a6d5-d63ff1c1c06c",
+      "esText": "Lluvia intensa",
+      "faConceptId": "0ed7b0f7-8c50-56c5-8808-1ed9b65162a6",
+      "faText": "باران شدید، رگبار یا بارش سنگین باران",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4e1e2a67-a384-4467-8a33-8987f9f2bac5",
+      "esConceptId": "f84c7f8a-e946-464e-88d0-67266f52e933",
+      "esText": "Patinar",
+      "faConceptId": "9080b1b2-0367-59a6-b3d3-4d39cd8e2c7e",
+      "faText": "لیز خوردن، سر خوردن یا هرز گردیدن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "48a611d1-a7b2-4e99-94ba-7d20aadaaff8",
+      "esConceptId": "f84c7f8a-e946-464e-88d0-67266f52e933",
+      "esText": "Patinar",
+      "faConceptId": "9be1e528-77fe-5a8f-b622-29b03c654699",
+      "faText": "اسکیت کردن یا حرکت روی یخ/سطح لغزنده",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "2a81a031-ada5-471c-b3be-a19ba5d7e88d",
+      "esConceptId": "c50ea46e-7540-49b6-9389-790197502da4",
+      "esText": "Neumáticos con tacos",
+      "faConceptId": "46449387-4484-5e2e-baa8-71a0cc11932a",
+      "faText": "لاستیک‌های آج‌درشت یا تایرهای عاج‌بلند (مناسب مسیرهای خاکی/آفرود/برفی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "f3e66986-eebe-4b89-9966-30e4aa046411",
+      "esConceptId": "d1f69402-cd8b-4eb0-abee-4d7d8c72e408",
+      "esText": "Luces adaptativas",
+      "faConceptId": "03cc2f3c-ecf0-513a-b4dc-fb41a2d62585",
+      "faText": "چراغ‌های تطبیقی یا هوشمند (تنظیم‌شونده با مسیر، سرعت یا نور محیط)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "efe81fef-34a2-4506-bfa8-a9838c65d9e4",
+      "esConceptId": "4a194f76-8eda-4630-9d3c-33f16e954eba",
+      "esText": "distintivo",
+      "faConceptId": "83c5bd21-427d-52d9-a094-50158674c480",
+      "faText": "نشان، علامت یا برچسب تشخیص (مانند برچسب زیست‌محیطی خودرو)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "072bc6ae-d739-460f-835e-af9f696f21c2",
+      "esConceptId": "4b9e3d9e-761e-4032-aaac-cf84bbf12ea4",
+      "esText": "acostado",
+      "faConceptId": "71847088-8b35-5458-83b9-b5fc3d54e969",
+      "faText": "خوابانده‌شده یا قرارگرفته به صورت افقی/خوابیده",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "2f47ccc6-fb1a-4624-aecc-88d491e8cae0",
+      "esConceptId": "88097426-a9ed-4fb4-89b2-e00109a63efe",
+      "esText": "el nudo de la previa",
+      "faConceptId": "8f69bf43-d498-518d-b03f-a1842d436bbb",
+      "faText": "نقطه اوج یا گره اصلی مرحله پیش‌مقدماتی/مقدماتی",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "10747975-8779-4c2c-9612-31f8e8fac7ab",
+      "esConceptId": "22cada8c-1f5b-404f-8b59-69213b336041",
+      "esText": "desplazamiento",
+      "faConceptId": "c91e617c-ccbf-5a5f-8afc-81b1921ebda5",
+      "faText": "حجم جابه‌جایی (مثلاً حجم سیلندر موتور یا جابه‌جایی آب/هوا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "527101f4-c019-431d-9d87-0d1b8ad0b714",
+      "esConceptId": "7d3e6b21-4143-47f7-a662-128e80b056b3",
+      "esText": "intercomunal",
+      "faConceptId": "de2e198e-b574-514a-8a77-3b83b4e02340",
+      "faText": "بین‌شهرداری یا بین‌منطقه‌ای (بین دو یا چند بخش/شهرداری/مجموعه محلی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "324f270d-fbf0-47fb-b180-27b1489fdd8a",
+      "esConceptId": "60894dcc-4548-435e-9480-ac1b2fac9e10",
+      "esText": "indica",
+      "faConceptId": "d8ec9227-90b4-5db7-9025-a562dfac5783",
+      "faText": "نشان می‌دهد، اشاره می‌کند یا حاکی است",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "02da41a4-291b-4505-b11d-3e5f700faee4",
+      "esConceptId": "7249fb14-0633-4be3-b48a-0a425f97ab54",
+      "esText": "comba",
+      "faConceptId": "1ec03a8c-703f-5473-a8e0-53e035b5fe82",
+      "faText": "خمیدگی، انحنا یا قوس (در سطح، جاده یا تیر)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "56348d55-d8b0-4d46-9852-9ae42de41b9b",
+      "esConceptId": "3eb08057-38f3-4e12-a4f4-7f668ea3d18f",
+      "esText": "lastrada",
+      "faConceptId": "c2d48909-67ca-5b6d-bc52-24499de290ad",
+      "faText": "بالاست‌ریزی‌شده یا سنگ‌فرش/شن‌ریزی‌شده (در راه‌سازی یا خطوط ریلی برای تثبیت و زیرسازی)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "f5720bfd-8683-44d1-8a22-b524ef832e9c",
+      "esConceptId": "3eb08057-38f3-4e12-a4f4-7f668ea3d18f",
+      "esText": "lastrada",
+      "faConceptId": "28a81d13-1eca-59c3-87e7-d543ab7e5590",
+      "faText": "وزنه‌گذاری‌شده یا دارای سنگ‌ریزه/بالاست برای تعادل یا استحکام",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "28468d2c-9c44-4b4a-90f4-7b9f79240d69",
+      "esConceptId": "f0bf03e2-5a2c-47d3-8827-4663c5c11eb1",
+      "esText": "De seguridad",
+      "faConceptId": "bf8c5c65-ef4f-54fb-a2bd-a793a7e506df",
+      "faText": "مربوط به تجهیزات ایمنی خودرو و جاده (مانند کمربند، کیسه هوا یا فاصله ایمنی)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "90742b21-65a9-42d0-a53c-c4d9bd4f8169",
+      "esConceptId": "49eedfcf-9011-49a6-b954-f34e2fc4fcd9",
+      "esText": "¿Cómo está?",
+      "faConceptId": "79ddb9db-00fe-5cfe-867a-5b55c402c87e",
+      "faText": "حال شما چطور است؟، چطور هستند؟ (رسمی یا سوم‌شخص)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "fc75d01d-0533-4245-93f9-ae09d4f2441a",
+      "esConceptId": "b2f723af-4a04-4719-a01d-9ee852a1b06d",
+      "esText": "Ellos / Ellas",
+      "faConceptId": "ac67737e-925f-539f-96f0-45992d1c2b09",
+      "faText": "آن‌ها (مذکر یا مختلط / مؤنث)",
+      "entryType": "WORD",
+      "delimiters": [
+        "/"
+      ]
+    },
+    {
+      "contentId": "4e1c848f-b5b5-4257-8378-7252872f378b",
+      "esConceptId": "0b88397e-06eb-4305-8c34-e75780fba43f",
+      "esText": "Mola",
+      "faConceptId": "397a4cb7-c206-5013-a591-811478857811",
+      "faText": "باحاله، عالیه، خفنه (محاوره‌ای در اسپانیا)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "c4db9155-b8b1-4e30-9134-ca0427b1ff9d",
+      "esConceptId": "406fc350-c105-4f35-9c60-9b514229c977",
+      "esText": "Muchos / Muchas",
+      "faConceptId": "7fea9b54-13b8-5b1e-bf5d-02ce3b988f56",
+      "faText": "بسیاری، زیادها (جمع مذکر / جمع مؤنث)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "0b0e2407-a76b-4481-b43f-1bb0b97888c1",
+      "esConceptId": "da4eb9b5-656c-49a6-b49d-0a7c0666f1c9",
+      "esText": "Pocos / Pocas",
+      "faConceptId": "0d3d7ee5-4584-57be-a510-47353b644818",
+      "faText": "تعداد کم، اندک‌ها (جمع مذکر / جمع مؤنث)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "3caded21-0bc5-4534-a231-39da6958dc53",
+      "esConceptId": "3444dd0c-fb55-4ab6-87c1-2336c9aeed00",
+      "esText": "Fuera",
+      "faConceptId": "4164229e-213e-5dba-bf5f-21709cff5213",
+      "faText": "بیرون، خارج، بیرون از خانه یا محل",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "2aa6d9fb-3e78-474a-84c8-c56a31758ac5",
+      "esConceptId": "7dac7ab0-553b-4c4f-a882-7bdc19e70334",
+      "esText": "Es que",
+      "faConceptId": "650d1cfe-882b-53b1-a11c-437899753c89",
+      "faText": "مسئله اینه که، آخه، واقعیتش اینه که",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1a8fd290-bbd8-439a-b891-9f23fa24f190",
+      "esConceptId": "4afd07db-b56d-43ff-89e9-ee28f8001f08",
+      "esText": "En fin",
+      "faConceptId": "94013798-57da-5abb-9bdd-e18c85cc79c5",
+      "faText": "خلاصه، در نهایت، به هر حال",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "302cefdc-4bfa-4be9-a6e7-d7da6101a3c7",
+      "esConceptId": "4afd07db-b56d-43ff-89e9-ee28f8001f08",
+      "esText": "En fin",
+      "faConceptId": "e5c66369-0949-58dd-a717-9ae635e45107",
+      "faText": "خلاصه، در نهایت یا به هر حال",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "8cf15b45-bde1-4af4-9ce8-1b5165a081d3",
+      "esConceptId": "649f43b5-4b5a-41bb-bcc5-2b76d41ec83d",
+      "esText": "Ni idea",
+      "faConceptId": "1848909f-87ef-59ff-a5e9-422223239341",
+      "faText": "هیچ ایده‌ای ندارم، اصلاً خبر ندارم",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "19b4b3a6-9c92-4749-b432-a06bc8ad3438",
+      "esConceptId": "bf5ae5ae-a1e7-4add-9478-bf3ca526ba16",
+      "esText": "Juntos / Juntas",
+      "faConceptId": "97a73fa9-ff6c-573e-af84-b38912179a35",
+      "faText": "با هم، کنار هم (جمع مذکر یا مختلط / جمع مؤنث)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "3fcce72e-d24d-4fd3-9fec-2c636f910b76",
+      "esConceptId": "ddee4e20-7c89-4b4b-948b-8a290628e75e",
+      "esText": "A ver si...",
+      "faConceptId": "bb8d737a-c49e-5ada-b439-d041703bf0f7",
+      "faText": "ببینیم آیا...، امیدوارم که...، شاید که...",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "35b5e2fa-292a-4e3a-992a-de044944a75e",
+      "esConceptId": "4c05f0aa-953c-46d3-a294-d79deda645b8",
+      "esText": "Qué dices",
+      "faConceptId": "360b8255-8532-57fe-b388-eca9c6681169",
+      "faText": "چی می‌گی؟، جدی می‌گی؟",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "f253823d-74ac-4ee1-9340-84a130ac6e3b",
+      "esConceptId": "48d2d2aa-b591-4789-8fc9-119a785cc1ed",
+      "esText": "Sobre todo",
+      "faConceptId": "7a216b3e-63a3-5b44-89e4-8c315cb59b20",
+      "faText": "به‌ویژه، مخصوصاً، بیش از هر چیز",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "ae638e21-aad9-4e67-b862-43a0ca349888",
+      "esConceptId": "270f530b-05b6-4fc3-abd4-5cc71ba2f976",
+      "esText": "A propósito",
+      "faConceptId": "42984127-42e8-537f-9c3a-a552e728e5ea",
+      "faText": "اتفاقاً، به مناسبت، عمداً (در برخی کاربردها)",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "13688982-ae66-4d25-bf69-ae7fab91e05b",
+      "esConceptId": "270f530b-05b6-4fc3-abd4-5cc71ba2f976",
+      "esText": "A propósito",
+      "faConceptId": "5020cc19-c290-5c7c-aceb-395245abc85c",
+      "faText": "عمداً، با قصد قبلی، اتفاقاً یا به مناسبت",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "af0ecbdd-04eb-4f13-85f2-0e941ce58342",
+      "esConceptId": "72f4221e-6194-4bdc-b310-41024fc5a086",
+      "esText": "Por un lado",
+      "faConceptId": "ef70f4d9-d3ce-5814-9a5b-762d856e98bf",
+      "faText": "از یک طرف، از یک سو",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "6832d716-fcd4-49b9-875e-05200d6fd0e7",
+      "esConceptId": "5ea7f01d-0207-43f1-b98b-b649d8111f45",
+      "esText": "Por otro lado",
+      "faConceptId": "1a9848c1-b531-5a8e-890d-3aa99fde3224",
+      "faText": "از طرف دیگر، از سوی دیگر",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "cf822e00-4c84-42dd-acf2-29f9c84f0a80",
+      "esConceptId": "b335416f-aaa7-4699-a19c-f70fefe22f1c",
+      "esText": "Moverse",
+      "faConceptId": "43ac5565-3290-528d-9591-42bc09ac4e02",
+      "faText": "حرکت کردن، تکان خوردن، جابه‌جا شدن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "149ff648-323d-4cca-8c3e-75d6b402d6c7",
+      "esConceptId": "57abe89b-f92e-48a9-88d1-bc9eae38030f",
+      "esText": "Explicarse",
+      "faConceptId": "88300529-bc2c-561f-be05-56deb05b3982",
+      "faText": "خود را توضیح دادن، منظور خود را رساندن",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "d4fdc405-ee53-42f5-8a73-1499e1074aa7",
+      "esConceptId": "6dadd0b9-62c1-4858-bc96-76600f22e9c6",
+      "esText": "A decir verdad",
+      "faConceptId": "9b4b3e1f-f5d1-55c4-8e03-2106a0a2f3a7",
+      "faText": "راستش را بخواهید، به بیان حقیقت",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "01f36cd9-3fba-4598-a1a1-d1bdd815e198",
+      "esConceptId": "fe11f799-4095-460b-9ce8-ffb7f524258a",
+      "esText": "Se ve que...",
+      "faConceptId": "97843a3d-6843-5fa2-9c32-bbba97db55f4",
+      "faText": "معلومه که...، پیداست که...",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "33b33458-b140-45de-a486-27891288c4f5",
+      "esConceptId": "43990637-8b6d-461a-b3c8-36ef66054f48",
+      "esText": "Menos mal que...",
+      "faConceptId": "dba12f4d-d635-5958-94a5-28bf1422f23f",
+      "faText": "خدا رو شکر که...، شانس آوردیم که...",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "3e6b8850-1a79-4768-aeeb-b907b427f4c0",
+      "esConceptId": "7bba49ee-4545-4b18-9b4e-ca29ae1bd43f",
+      "esText": "¡Qué lío!",
+      "faConceptId": "2804614e-c363-557b-b2a3-9b55c525d861",
+      "faText": "چه دردسری!، چه شلوغی و بی‌نظمی‌ای!",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "49788a90-c8f8-41bd-8215-ee49ae408a14",
+      "esConceptId": "db3deeac-0e05-43da-92a9-b406e9585633",
+      "esText": "Cada vez",
+      "faConceptId": "db21a1f1-a44d-5ee3-8139-eb64b7767d63",
+      "faText": "هر بار، روزبه‌روز بیشتر یا کمتر",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "579dd535-205f-4054-80f1-e6c6a6861eeb",
+      "esConceptId": "54011136-2f79-4688-9e10-2b7ddd20c912",
+      "esText": "Cambiar de...",
+      "faConceptId": "997cf856-1f6e-5139-b497-8d2b83ea0367",
+      "faText": "عوض کردن...، تغییر دادن... (مثلاً تغییر لباس، مسیر، شغل یا نظر)",
+      "entryType": "SENTENCE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4c8d3188-cb53-4d7a-b474-7b3706691179",
+      "esConceptId": "fd0ffbf3-34cd-4083-99ad-0c62360c6b9b",
+      "esText": "Convertirse en",
+      "faConceptId": "7f8b0058-7dd0-57e8-a41a-d2f8be1d189a",
+      "faText": "تبدیل شدن به، مبدل شدن به",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "bae97fc6-c36e-4ee9-959b-4b10f0165978",
+      "esConceptId": "82e3499e-a5e7-483d-aced-ef5fa428a294",
+      "esText": "Volverse",
+      "faConceptId": "82f0e450-3639-549b-a0ec-0bf5541bee0e",
+      "faText": "شدن، تبدیل شدن (معمولاً برای تغییر حالت، خلق‌وخو یا وضعیت)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "cf4a0f1d-3de7-4730-9c02-343bc8a243ae",
+      "esConceptId": "726e4971-0bc7-4549-8089-b937fc7236bd",
+      "esText": "Fijarse en",
+      "faConceptId": "080e260c-b364-5c5e-b3f0-1b06ffa2da56",
+      "faText": "دقت کردن به، متوجه شدن، حواسش را به چیزی دادن",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "0cac3537-c6f7-4f9e-b11e-6610b23aaf54",
+      "esConceptId": "be1d5e32-b20c-445f-b0e5-a33b3d3d6492",
+      "esText": "Porfi",
+      "faConceptId": "81d6a892-9f18-5160-8524-6f50fddf0f85",
+      "faText": "لطفاً (محاوره‌ای و خودمونی)، خواهش می‌کنم",
+      "entryType": "WORD",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "4b604fed-cf05-454c-baa9-295ce9c18b78",
+      "esConceptId": "fb630ab3-749b-4e8e-a4b9-9a651dc3f9c0",
+      "esText": "compi",
+      "faConceptId": "56a59c2f-9ce3-534b-92e9-d7b9eb48c678",
+      "faText": "همکلاسی، همکار یا رفیق (کوتاه‌شده و محاوره‌ای compañero / compañera)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "9440f90f-8a37-4fb1-8433-0963fae2f54c",
+      "esConceptId": "be871302-0baa-4f66-824c-0c23e7912847",
+      "esText": "buenas",
+      "faConceptId": "0db46b89-6b8b-593c-a1b6-0fa143399647",
+      "faText": "سلام یا روز بخیر، عصر بخیر، شب بخیر، (کوتاه‌شده و محاوره‌ای buenos días / buenas tardes / buenas noches)",
+      "entryType": "WORD",
+      "delimiters": [
+        "،",
+        "/"
+      ]
+    },
+    {
+      "contentId": "aedbfa58-043e-44c7-9db9-c1feb86d6111",
+      "esConceptId": "895d8cd3-c4fc-4cfe-bd99-31effe7740c4",
+      "esText": "venga va",
+      "faConceptId": "1cd5ec70-7eb0-53e1-82a9-3b9fe3861dd3",
+      "faText": "باشه باشه، یالا، قبول یا خیلی خب",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "b69b0f5f-77a3-47e8-975d-30bfec1b298d",
+      "esConceptId": "8edec37b-4574-4f29-ad51-e9b7821181c4",
+      "esText": "vale vale",
+      "faConceptId": "5d5b9b66-8ec2-5a4e-b5ba-4696d964b2c8",
+      "faText": "باشه باشه، اوکی، حله یا بسیار خب",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "977fbe7b-0a7c-403d-b963-dba601c125ed",
+      "esConceptId": "6e3ca216-c08d-4285-a610-e22a9d6a358c",
+      "esText": "anda ya",
+      "faConceptId": "fc832b17-5a89-5ce6-a066-156140d8826d",
+      "faText": "بی‌خیال بابا، عجب، جدی می‌گی؟ یا اصلاً این‌طور نیست",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "1d509476-7e9c-48b7-b2ac-978301368ec6",
+      "esConceptId": "3905309e-695b-40da-b84b-a8339cf672c9",
+      "esText": "dime tú",
+      "faConceptId": "f01860fc-862c-5a5b-8bbe-079b7c0f0b4d",
+      "faText": "بگو دیگه، تو بگو یا نظر تو چیه؟",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    },
+    {
+      "contentId": "990adcf7-4e6e-4399-b96e-f68a0a8b8433",
+      "esConceptId": "6d43eaf9-48a2-410d-894b-c5d2212e36b9",
+      "esText": "mira tú",
+      "faConceptId": "7e705ba0-dc0c-53c4-802e-b504ce41fff9",
+      "faText": "نگاه کن تو، ببین یا عجب!",
+      "entryType": "PHRASE",
+      "delimiters": [
+        "،"
+      ]
+    }
+  ]
+}

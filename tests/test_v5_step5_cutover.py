@@ -1,0 +1,107 @@
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestV5Step5Cutover(unittest.TestCase):
+
+    def test_php_cutover_config_defaults_are_rollback_safe(self):
+        cfg = (ROOT / "src/Support/V5CutoverConfig.php").read_text(encoding="utf-8")
+        self.assertIn("MODE_LEGACY = 'legacy'", cfg)
+        self.assertIn("MODE_SHADOW = 'shadow'", cfg)
+        self.assertIn("MODE_BILINGUAL = 'bilingual'", cfg)
+        self.assertIn("N_TO_ONE_CONSERVATIVE = 'conservative'", cfg)
+        self.assertIn("MIN_MONITORING_WINDOW_DAYS = 14", cfg)
+        self.assertIn("DEFAULT_MONITORING_WINDOW_DAYS = 30", cfg)
+        self.assertIn("Env::bool('V5_LAZY_CARD_STATE_READS', false)", cfg)
+        self.assertIn("Env::bool('V5_LEGACY_DUAL_WRITE', true)", cfg)
+        self.assertIn("'legacyCleanupPermitted' => false", cfg)
+
+    def test_env_example_documents_safe_cutover_flags(self):
+        env_ex = (ROOT / ".env.example").read_text(encoding="utf-8")
+        self.assertIn("V5_BILINGUAL_REVIEW_MODE=legacy", env_ex)
+        self.assertIn("V5_LAZY_CARD_STATE_READS=false", env_ex)
+        self.assertIn("V5_LEGACY_DUAL_WRITE=true", env_ex)
+        self.assertIn("V5_N_TO_ONE_RULE=conservative", env_ex)
+        self.assertIn("V5_MONITORING_WINDOW_DAYS=30", env_ex)
+
+    def test_app_ready_endpoint_and_sync_service_expose_cutover_status(self):
+        app_php = (ROOT / "src/App.php").read_text(encoding="utf-8")
+        self.assertIn("use Yadin\\Support\\V5CutoverConfig;", app_php)
+        self.assertIn("'v5Cutover' => V5CutoverConfig::statusSnapshot(", app_php)
+
+        sync_php = (ROOT / "src/Services/SyncService.php").read_text(encoding="utf-8")
+        self.assertIn("function getCutoverStatus()", sync_php)
+        self.assertIn("function readUserCardStateMap(", sync_php)
+        self.assertIn("V5CutoverConfig::isLazyCardStateReadsEnabled()", sync_php)
+
+    def test_android_cutover_config_and_settings_wired_safely(self):
+        cfg_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/domain/config/V5CutoverConfig.kt").read_text(encoding="utf-8")
+        self.assertIn("BilingualReviewCutoverMode.LEGACY", cfg_kt)
+        self.assertIn("val legacyDualWrite: Boolean = true", cfg_kt)
+        self.assertIn("N_TO_ONE_CONSERVATIVE = \"conservative\"", cfg_kt)
+        self.assertIn("MIN_MONITORING_WINDOW_DAYS = 14", cfg_kt)
+        self.assertIn("DEFAULT_MONITORING_WINDOW_DAYS = 30", cfg_kt)
+
+        settings_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/SettingsRepository.kt").read_text(encoding="utf-8")
+        self.assertIn("getV5CutoverConfig()", settings_kt)
+        self.assertIn("setV5BilingualReviewMode(", settings_kt)
+
+        engine_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/BilingualReviewEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("fun resolveQuizWithCutover(", engine_kt)
+
+    def test_legacy_tables_never_dropped_in_migrations_021_022(self):
+        for mig_name in ("021_bilingual_concepts_and_translations.sql", "022_user_card_state_v5.sql"):
+            sql_raw = (ROOT / "database/migrations" / mig_name).read_text(encoding="utf-8")
+            sql_no_comments = "\n".join(
+                line for line in sql_raw.splitlines() if not line.lstrip().startswith("--")
+            )
+            self.assertIsNone(
+                re.search(r"\bDROP\s+TABLE\b", sql_no_comments, flags=re.IGNORECASE),
+                f"{mig_name} must not DROP any table during Step 5 cutover",
+            )
+
+    def test_web_and_android_ui_session_layers_wire_cutover_flags(self):
+        main_js = (ROOT / "web/js/main.js").read_text(encoding="utf-8")
+        self.assertIn("buildBilingualCatalogIndex(", main_js)
+        self.assertIn("v5CutoverMode: v5Mode", main_js)
+        self.assertIn("bilingualCatalog: activeBilingualCatalog", main_js)
+        self.assertIn("userCardStateMap.set(key, res.userCardState)", main_js)
+
+        views_js = (ROOT / "web/js/ui/reviewViews.js").read_text(encoding="utf-8")
+        self.assertIn("v5CutoverMode: state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
+        self.assertIn("bilingualCatalog: state.bilingualCatalog || null", views_js)
+
+        repo_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt").read_text(encoding="utf-8")
+        self.assertIn("val cutoverConfig = resolveV5CutoverConfig()", repo_kt)
+        self.assertIn("database?.translationDao()", repo_kt)
+        self.assertIn("trDao.getActiveEsForFa(", repo_kt)
+        self.assertIn("if (item.conceptId in bilingualBlockedIds) return true", repo_kt)
+
+    def test_bidirectional_user_card_state_sync_and_reverse_fa_queue_wired(self):
+        db_js = (ROOT / "web/js/core/db.js").read_text(encoding="utf-8")
+        self.assertIn("const DB_VERSION = 4;", db_js)
+        self.assertIn("'userCardStates',", db_js)
+
+        sync_js = (ROOT / "web/js/core/sync.js").read_text(encoding="utf-8")
+        self.assertIn("user_card_state: 8,", sync_js)
+        self.assertIn("case 'user_card_state':", sync_js)
+
+        spb_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncPayloadBuilder.kt").read_text(encoding="utf-8")
+        self.assertIn('const val ENTITY_USER_CARD_STATE = "user_card_state"', spb_kt)
+        self.assertIn("fun userCardStatePayload(", spb_kt)
+
+        outbox_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncOutboxRecorder.kt").read_text(encoding="utf-8")
+        self.assertIn("fun recordUserCardState(", outbox_kt)
+
+        csm_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/CloudSyncManager.kt").read_text(encoding="utf-8")
+        self.assertIn("SyncPayloadBuilder.ENTITY_USER_CARD_STATE ->", csm_kt)
+
+        tr_dao = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/TranslationDao.kt").read_text(encoding="utf-8")
+        self.assertIn("fun getAllActiveTranslations()", tr_dao)
+
+
+if __name__ == "__main__":
+    unittest.main()

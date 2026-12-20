@@ -55,6 +55,15 @@ class SyncOutboxRecorder(
         )
     }
 
+    suspend fun recordUserCardState(entity: com.manidigit.yadin.data.local.entity.UserCardStateEntity) {
+        enqueueCoalesced(
+            entityType = SyncPayloadBuilder.ENTITY_USER_CARD_STATE,
+            entityId = entity.id,
+            operation = "upsert",
+            payload = SyncPayloadBuilder.userCardStatePayload(entity)
+        )
+    }
+
     suspend fun recordReviewSession(entity: ReviewSessionEntity) {
         enqueueCoalesced(
             entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION,

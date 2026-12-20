@@ -5,6 +5,7 @@ namespace Yadin\Services;
 
 use PDO;
 use RuntimeException;
+use Yadin\Support\BilingualCatalogHelper;
 use Yadin\Support\StageClassifier;
 use Yadin\Support\TextNormalizer;
 use Yadin\Support\Uuid;
@@ -126,7 +127,7 @@ final class SeedImportService
         $this->pdo->beginTransaction();
         try {
             $concepts = $this->pdo->query(
-                "SELECT public_id, id FROM concepts WHERE owner_user_id IS NULL AND active = 1 AND status = 'published'"
+                "SELECT public_id, id FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND active = 1 AND status = 'published'"
             )->fetchAll(PDO::FETCH_KEY_PAIR);
             $knownIds = [];
             $knownEdges = [];
@@ -158,19 +159,28 @@ final class SeedImportService
                     !isset($concepts[$source], $concepts[$target]) || !in_array($type, self::ALLOWED_RELATION_TYPES, true)) {
                     continue;
                 }
-                $key = $concepts[$source] . ':' . $concepts[$target] . ':' . $type;
-                if (isset($knownEdges[$key])) {
+                $canon = BilingualCatalogHelper::canonicalizeRelationEndpoints(
+                    (int) $concepts[$source],
+                    $source,
+                    (int) $concepts[$target],
+                    $target,
+                    $type,
+                    !empty($relation['isBidirectional']) ? 1 : 0
+                );
+                $key = $canon['sourceId'] . ':' . $canon['targetId'] . ':' . $type;
+                $revKey = $canon['targetId'] . ':' . $canon['sourceId'] . ':' . $type;
+                if (isset($knownEdges[$key]) || (BilingualCatalogHelper::isSymmetricRelationType($type) && isset($knownEdges[$revKey]))) {
                     continue;
                 }
 
                 $insert->execute([
                     'pub' => $id,
-                    'sid' => $concepts[$source],
-                    'spub' => $source,
-                    'tid' => $concepts[$target],
-                    'tpub' => $target,
+                    'sid' => $canon['sourceId'],
+                    'spub' => $canon['sourcePubId'],
+                    'tid' => $canon['targetId'],
+                    'tpub' => $canon['targetPubId'],
                     'type' => $type,
-                    'bi' => !empty($relation['isBidirectional']) ? 1 : 0,
+                    'bi' => $canon['isBidirectional'],
                     'confidence' => max(0.0, min(1.0, (float) ($relation['confidence'] ?? 1))),
                     'note' => is_string($relation['note'] ?? null) ? mb_substr($relation['note'], 0, 250, 'UTF-8') : null,
                 ]);
@@ -227,7 +237,7 @@ final class SeedImportService
         $revStmt->execute(['rev' => $seedRevision]);
         $existingRev = $revStmt->fetch(PDO::FETCH_ASSOC);
         if ($existingRev !== false) {
-            $globalCount = (int) $this->pdo->query("SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published'")->fetchColumn();
+            $globalCount = (int) $this->pdo->query("SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND status = 'published'")->fetchColumn();
             $existingSha = strtolower(trim((string) ($existingRev['snapshot_sha256'] ?? '')));
             if ($globalCount >= count($concepts) && $existingSha === strtolower($sha256)) {
                 return [
@@ -329,14 +339,23 @@ final class SeedImportService
             }
 
             $esTextByConceptPub = [];
+            $contentsByConceptPub = [];
             foreach ($contents as $ct) {
                 if (!is_array($ct)) {
                     continue;
                 }
                 $ctConceptPub = strtolower(trim((string) ($ct['conceptId'] ?? '')));
                 $lang = strtolower(trim((string) ($ct['languageCode'] ?? '')));
+                if ($ctConceptPub !== '') {
+                    $contentsByConceptPub[$ctConceptPub][] = [
+                        'languageCode' => $lang,
+                        'text' => (string) ($ct['text'] ?? ''),
+                        'note' => isset($ct['note']) && is_string($ct['note']) ? $ct['note'] : null,
+                        'translationIndex' => isset($ct['translationIndex']) ? (int) $ct['translationIndex'] : 0,
+                    ];
+                }
                 if ($ctConceptPub !== '' && $lang === 'es' && !isset($esTextByConceptPub[$ctConceptPub])) {
-                    $txt = trim((string) ($ct['text'] ?? ''));
+                    $txt = TextNormalizer::cleanText((string) ($ct['text'] ?? ''));
                     if ($txt !== '') {
                         $esTextByConceptPub[$ctConceptPub] = $txt;
                     }
@@ -344,12 +363,14 @@ final class SeedImportService
             }
 
             $insConcept = $this->pdo->prepare(
-                'INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:public_id, NULL, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :priority_stage, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
+                "INSERT INTO concepts (public_id, owner_user_id, language_code, full_text, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES (:public_id, NULL, 'es', :full_text, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :priority_stage, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)"
             );
             $updConcept = $this->pdo->prepare(
-                'UPDATE concepts
-                 SET entry_type = :entry_type,
+                "UPDATE concepts
+                 SET language_code = 'es',
+                     full_text = COALESCE(:full_text, full_text),
+                     entry_type = :entry_type,
                      grammar_role = :grammar_role,
                      is_negative = :is_negative,
                      primary_category_id = :primary_category_id,
@@ -361,7 +382,7 @@ final class SeedImportService
                      client_updated_at = :client_updated_at,
                      deleted_at = :deleted_at,
                      updated_at = :updated_at
-                 WHERE id = :id AND owner_user_id IS NULL'
+                 WHERE id = :id AND owner_user_id IS NULL"
             );
 
             $importedConceptInternalIds = [];
@@ -411,9 +432,11 @@ final class SeedImportService
                 $cCreatedAt = isset($c['createdAt']) ? (int) $c['createdAt'] : null;
                 $cUpdatedAt = isset($c['updatedAt']) ? (int) $c['updatedAt'] : null;
 
+                $esFullText = isset($esTextByConceptPub[$pubId]) ? mb_substr($esTextByConceptPub[$pubId], 0, 1024, 'UTF-8') : null;
                 if (isset($conceptPublicToInternal[$pubId])) {
                     $internalId = $conceptPublicToInternal[$pubId]['id'];
                     $updConcept->execute([
+                        'full_text' => $esFullText,
                         'entry_type' => $entryType,
                         'grammar_role' => $grammarRole,
                         'is_negative' => $isNegative,
@@ -430,6 +453,7 @@ final class SeedImportService
                 } else {
                     $insConcept->execute([
                         'public_id' => $pubId,
+                        'full_text' => $esFullText,
                         'entry_type' => $entryType,
                         'grammar_role' => $grammarRole,
                         'is_negative' => $isNegative,
@@ -448,7 +472,12 @@ final class SeedImportService
                     $conceptPublicToInternal[$pubId] = ['id' => $internalId, 'owner' => null, 'priority_stage' => $priorityStage];
                 }
 
-                $importedConceptInternalIds[$internalId] = true;
+                $importedConceptInternalIds[$internalId] = [
+                    'pubId' => $pubId,
+                    'status' => $status,
+                    'active' => $active,
+                    'entryType' => $entryType,
+                ];
                 $importedConceptPublicIds[$pubId] = $internalId;
                 $conceptCount++;
             }
@@ -499,6 +528,23 @@ final class SeedImportService
                     'updated_at' => $now,
                 ]);
                 $contentCount++;
+            }
+
+            // 3b. Sync v5 FA concepts and bidirectional translations
+            foreach ($importedConceptInternalIds as $cid => $meta) {
+                $conceptContents = $contentsByConceptPub[$meta['pubId']] ?? [];
+                BilingualCatalogHelper::syncConceptTranslations(
+                    $this->pdo,
+                    (int) $cid,
+                    $meta['pubId'],
+                    null,
+                    $meta['status'],
+                    $meta['active'],
+                    $meta['entryType'],
+                    $conceptContents,
+                    $now,
+                    'SEED'
+                );
             }
 
             // 4. Re-insert concept_categories links preserving exact joins without duplicates
@@ -560,19 +606,32 @@ final class SeedImportService
                     }
                     $sid = $importedConceptPublicIds[$srcPub];
                     $tid = $importedConceptPublicIds[$tgtPub];
-                    $edgeKey = $sid . ':' . $tid . ':' . $rtype;
-                    if (isset($seenRelKeys[$edgeKey]) || isset($existingAdminEdges[$edgeKey])) {
+                    $canon = BilingualCatalogHelper::canonicalizeRelationEndpoints(
+                        (int) $sid,
+                        $srcPub,
+                        (int) $tid,
+                        $tgtPub,
+                        $rtype,
+                        !empty($rel['isBidirectional']) ? 1 : 0
+                    );
+                    $edgeKey = $canon['sourceId'] . ':' . $canon['targetId'] . ':' . $rtype;
+                    $revKey = $canon['targetId'] . ':' . $canon['sourceId'] . ':' . $rtype;
+                    if (
+                        isset($seenRelKeys[$edgeKey]) ||
+                        isset($existingAdminEdges[$edgeKey]) ||
+                        (BilingualCatalogHelper::isSymmetricRelationType($rtype) && isset($existingAdminEdges[$revKey]))
+                    ) {
                         continue;
                     }
                     $seenRelKeys[$edgeKey] = true;
                     $insRel->execute([
                         'pub' => $relPub,
-                        'sid' => $sid,
-                        'spub' => $srcPub,
-                        'tid' => $tid,
-                        'tpub' => $tgtPub,
+                        'sid' => $canon['sourceId'],
+                        'spub' => $canon['sourcePubId'],
+                        'tid' => $canon['targetId'],
+                        'tpub' => $canon['targetPubId'],
                         'rtype' => $rtype,
-                        'bi' => !empty($rel['isBidirectional']) ? 1 : 0,
+                        'bi' => $canon['isBidirectional'],
                         'conf' => isset($rel['confidence']) ? max(0.0, min(1.0, (float) $rel['confidence'])) : 1.0,
                         'src' => 'SEED',
                         'note' => isset($rel['note']) && is_string($rel['note']) && $rel['note'] !== '' ? mb_substr($rel['note'], 0, 250, 'UTF-8') : null,

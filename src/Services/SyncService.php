@@ -6,6 +6,7 @@ namespace Yadin\Services;
 use PDO;
 use Yadin\Http\ApiException;
 use Yadin\Support\Uuid;
+use Yadin\Support\V5CutoverConfig;
 use Yadin\Validation\Validator;
 
 /**
@@ -42,6 +43,7 @@ final class SyncService
     private const ALLOWED_RELATION_TYPES = ['USED_IN', 'INFLECTED_FORM', 'SYNONYM', 'ANTONYM', 'CONTRAST', 'EXAMPLE_OF', 'RELATED_TO', 'DERIVED_FROM', 'NEGATIVE_FORM'];
     private const DEVICE_ONLY_SETTING_KEYS = ['seedImported', 'seedVersion', 'seedRevision'];
     private ?bool $hasHistoryQuotaColumns = null;
+    private ?bool $hasUserCardStateTable = null;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -245,6 +247,7 @@ final class SyncService
                     'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                    'user_card_state' => $this->applyUserCardState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now, $deviceId),
                     'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
                     'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
@@ -531,6 +534,26 @@ final class SyncService
             'clientCreatedAt' => $clientCreatedAt,
             'clientUpdatedAt' => $clientUpdatedAt,
         ];
+        $this->dualWriteUserCardStateFromLearning(
+            $userId,
+            $conceptInternalId,
+            $conceptPubId,
+            $effectivePubId,
+            $direction,
+            $stage,
+            $nextReviewDay,
+            $lastReviewedDay,
+            $sm2Reps,
+            $sm2Ef,
+            $sm2Interval,
+            $fsrsStability,
+            $fsrsDifficulty,
+            $fsrsReps,
+            $fsrsLapses,
+            $fsrsState,
+            $clientUpdatedAt,
+            $now
+        );
         $this->appendChangeLog($userId, 'learning_state', $effectivePubId, 'upsert', $record, $newVersion, $now);
 
         return $this->applied($idx, $opId, 'learning_state', $effectivePubId, $newVersion);
@@ -673,6 +696,19 @@ final class SyncService
             'version' => $newVersion,
             'clientUpdatedAt' => $clientUpdatedAt,
         ];
+        $this->dualWriteUserCardStateFromDifficulty(
+            $userId,
+            $conceptInternalId,
+            $conceptPubId,
+            $effectivePubId,
+            $direction,
+            $currentDifficulty,
+            $consecutiveCorrect,
+            $consecutiveWrong,
+            $hasReachedVeryHard,
+            $clientUpdatedAt,
+            $now
+        );
         $this->appendChangeLog($userId, 'difficulty_state', $effectivePubId, 'upsert', $record, $newVersion, $now);
 
         return $this->applied($idx, $opId, 'difficulty_state', $effectivePubId, $newVersion);
@@ -1163,6 +1199,10 @@ final class SyncService
             $userId, $deviceId, $attemptId, $reviewedAt, $reviewedDay, $direction,
             $isCorrect, $mode, $quotaDay, $entitlementTier, $now
         );
+        $this->recordUserCardStateAttempt(
+            $userId, $conceptInternalId, $conceptPubId, $direction, $isCorrect,
+            $reviewedAt, $deviceId ?? 0, $now
+        );
 
         $record = [
             'id' => $pubId,
@@ -1204,6 +1244,471 @@ final class SyncService
             // Migration 015 not applied yet: history keeps working exactly as before.
             return $this->hasAggregateTables = false;
         }
+    }
+
+    private function userCardStateTableExists(): bool
+    {
+        if ($this->hasUserCardStateTable !== null) {
+            return $this->hasUserCardStateTable;
+        }
+        try {
+            $this->pdo->query('SELECT 1 FROM user_card_state LIMIT 0');
+            return $this->hasUserCardStateTable = true;
+        } catch (\Throwable) {
+            return $this->hasUserCardStateTable = false;
+        }
+    }
+
+    /**
+     * Architecture v5 Step 5: exposes current reversible cutover configuration and schema readiness.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCutoverStatus(): array
+    {
+        return V5CutoverConfig::statusSnapshot($this->userCardStateTableExists());
+    }
+
+    /**
+     * Reads lazy merged user_card_state rows only when V5_LAZY_CARD_STATE_READS=true and table exists.
+     * Returns null in legacy/rollback mode so callers fall back seamlessly to legacy state tables.
+     *
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function readUserCardStateMap(int $userId): ?array
+    {
+        if (!V5CutoverConfig::isLazyCardStateReadsEnabled() || !$this->userCardStateTableExists()) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT public_id, concept_public_id, direction, target_language, stage, next_review_day, last_reviewed_day,
+                    sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                    fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                    difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                    total_reviews, total_correct, lapses, last_attempt_at, last_device_id, rev, client_updated_at
+             FROM user_card_state
+             WHERE user_id = :uid AND deleted_at IS NULL'
+        );
+        $stmt->execute(['uid' => $userId]);
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $key = (string) $row['concept_public_id'] . ':' . (string) $row['direction'];
+            $map[$key] = $row;
+        }
+        return $map;
+    }
+
+    private function dualWriteUserCardStateFromLearning(
+        int $userId,
+        int $conceptInternalId,
+        string $conceptPubId,
+        string $fallbackPubId,
+        string $direction,
+        string $stage,
+        ?string $nextReviewDay,
+        ?string $lastReviewedDay,
+        int $sm2Reps,
+        float $sm2Ef,
+        int $sm2Interval,
+        float $fsrsStability,
+        float $fsrsDifficulty,
+        int $fsrsReps,
+        int $fsrsLapses,
+        int $fsrsState,
+        int $clientUpdatedAt,
+        string $now
+    ): void {
+        if (!$this->userCardStateTableExists()) {
+            return;
+        }
+        // Preserve lazy creation: skip completely untouched defaults when no row exists yet.
+        $isUntouched = ($lastReviewedDay === null || $lastReviewedDay === '')
+            && $stage === 'DAILY'
+            && $sm2Reps === 0
+            && $fsrsReps === 0;
+        $sel = $this->pdo->prepare(
+            'SELECT id, rev, client_updated_at FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+        );
+        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        if ($existing === false && $isUntouched) {
+            return;
+        }
+        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        if ($existing !== false) {
+            $this->pdo->prepare(
+                'UPDATE user_card_state
+                 SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
+                     sm2_repetitions = :sm2_reps, sm2_easiness_factor = :sm2_ef, sm2_interval_days = :sm2_int,
+                     fsrs_stability = :fsrs_stab, fsrs_difficulty = :fsrs_diff, fsrs_reps = :fsrs_reps,
+                     fsrs_lapses = :fsrs_lapses, fsrs_state = :fsrs_state,
+                     rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'stage' => $stage,
+                'next_day' => $nextReviewDay,
+                'last_day' => $lastReviewedDay,
+                'sm2_reps' => $sm2Reps,
+                'sm2_ef' => $sm2Ef,
+                'sm2_int' => $sm2Interval,
+                'fsrs_stab' => $fsrsStability,
+                'fsrs_diff' => $fsrsDifficulty,
+                'fsrs_reps' => $fsrsReps,
+                'fsrs_lapses' => $fsrsLapses,
+                'fsrs_state' => $fsrsState,
+                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $this->pdo->prepare(
+                'INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
+                     :stage, :next_day, :last_day,
+                     :sm2_reps, :sm2_ef, :sm2_int,
+                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
+                     \'EASY\', 0, 0, 0,
+                     0, 0, :lapses, 0, 0,
+                     1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $fallbackPubId,
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'tlang' => $targetLang,
+                'stage' => $stage,
+                'next_day' => $nextReviewDay,
+                'last_day' => $lastReviewedDay,
+                'sm2_reps' => $sm2Reps,
+                'sm2_ef' => $sm2Ef,
+                'sm2_int' => $sm2Interval,
+                'fsrs_stab' => $fsrsStability,
+                'fsrs_diff' => $fsrsDifficulty,
+                'fsrs_reps' => $fsrsReps,
+                'fsrs_lapses' => $fsrsLapses,
+                'fsrs_state' => $fsrsState,
+                'lapses' => $fsrsLapses,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+    }
+
+    private function dualWriteUserCardStateFromDifficulty(
+        int $userId,
+        int $conceptInternalId,
+        string $conceptPubId,
+        string $fallbackPubId,
+        string $direction,
+        string $currentDifficulty,
+        int $consecutiveCorrect,
+        int $consecutiveWrong,
+        int $hasReachedVeryHard,
+        int $clientUpdatedAt,
+        string $now
+    ): void {
+        if (!$this->userCardStateTableExists()) {
+            return;
+        }
+        $isUntouched = $currentDifficulty === 'EASY'
+            && $consecutiveCorrect === 0
+            && $consecutiveWrong === 0
+            && $hasReachedVeryHard === 0;
+        $sel = $this->pdo->prepare(
+            'SELECT id, has_reached_very_hard, client_updated_at FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+        );
+        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        if ($existing === false && $isUntouched) {
+            return;
+        }
+        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        if ($existing !== false) {
+            $effectiveVh = ($hasReachedVeryHard === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
+            $this->pdo->prepare(
+                'UPDATE user_card_state
+                 SET difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
+                     has_reached_very_hard = :vh, rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'diff' => $currentDifficulty,
+                'cc' => $consecutiveCorrect,
+                'cw' => $consecutiveWrong,
+                'vh' => $effectiveVh,
+                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $this->pdo->prepare(
+                'INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
+                     \'DAILY\', NULL, NULL,
+                     0, 2.5, 0,
+                     0.0, 5.0, 0, 0, 0,
+                     :diff, :cc, :cw, :vh,
+                     0, 0, 0, 0, 0,
+                     1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $fallbackPubId,
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'tlang' => $targetLang,
+                'diff' => $currentDifficulty,
+                'cc' => $consecutiveCorrect,
+                'cw' => $consecutiveWrong,
+                'vh' => $hasReachedVeryHard,
+                'cuat' => $clientUpdatedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+    }
+
+    private function recordUserCardStateAttempt(
+        int $userId,
+        int $conceptInternalId,
+        string $conceptPubId,
+        string $direction,
+        int $isCorrect,
+        int $reviewedAt,
+        int $deviceId,
+        string $now
+    ): void {
+        if (!$this->userCardStateTableExists()) {
+            return;
+        }
+        $sel = $this->pdo->prepare(
+            'SELECT id, last_attempt_at, last_device_id FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+        );
+        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        $lapseInc = $isCorrect === 1 ? 0 : 1;
+        if ($existing !== false) {
+            $prevAt = (int) $existing['last_attempt_at'];
+            $prevDev = (int) $existing['last_device_id'];
+            $isNewer = ($reviewedAt > $prevAt) || ($reviewedAt === $prevAt && $deviceId > $prevDev);
+            $this->pdo->prepare(
+                'UPDATE user_card_state
+                 SET total_reviews = total_reviews + 1,
+                     total_correct = total_correct + :ok,
+                     lapses = lapses + :lap,
+                     last_attempt_at = :lat,
+                     last_device_id = :ldev,
+                     rev = rev + 1,
+                     updated_at = :now
+                 WHERE id = :id AND user_id = :uid'
+            )->execute([
+                'ok' => $isCorrect,
+                'lap' => $lapseInc,
+                'lat' => $isNewer ? $reviewedAt : $prevAt,
+                'ldev' => $isNewer ? $deviceId : $prevDev,
+                'now' => $now,
+                'id' => (int) $existing['id'],
+                'uid' => $userId,
+            ]);
+        } else {
+            $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+            $this->pdo->prepare(
+                'INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
+                     1, :ok, :lap, :lat, :ldev,
+                     1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => Uuid::v4(),
+                'uid' => $userId,
+                'cid' => $conceptInternalId,
+                'cpub' => $conceptPubId,
+                'dir' => $direction,
+                'tlang' => $targetLang,
+                'ok' => $isCorrect,
+                'lap' => $lapseInc,
+                'lat' => $reviewedAt,
+                'ldev' => $deviceId,
+                'cuat' => $reviewedAt,
+                'now' => $now,
+                'now2' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Architecture v5: direct upsert of merged lazy user_card_state keyed by (user_id, concept_id, direction).
+     * Additive counters are never overwritten by client snapshots; only review attempts advance them.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function applyUserCardState(
+        int $userId,
+        int $idx,
+        string $opId,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now,
+        ?int $deviceId
+    ): array {
+        if (!$this->userCardStateTableExists()) {
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'MIGRATION_REQUIRED', 'user_card_state table is not available yet.');
+        }
+        if ($operation !== 'upsert') {
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'UNSUPPORTED_OPERATION', 'user_card_state supports upsert only.');
+        }
+        $conceptPubId = is_string($payload['conceptId'] ?? null) ? trim($payload['conceptId']) : '';
+        if ($conceptPubId === '') {
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'VALIDATION_ERROR', 'conceptId is required.');
+        }
+        $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
+        if ($conceptInternalId === null) {
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'CONCEPT_NOT_FOUND', 'Concept not found or inaccessible.');
+        }
+        $direction = strtoupper(trim((string) ($payload['direction'] ?? 'NORMAL')));
+        if (!in_array($direction, ['NORMAL', 'REVERSE'], true)) {
+            $direction = 'NORMAL';
+        }
+        $stage = strtoupper(trim((string) ($payload['stage'] ?? 'DAILY')));
+        if (!in_array($stage, self::ALLOWED_STAGES, true)) {
+            $stage = 'DAILY';
+        }
+        $difficulty = strtoupper(trim((string) ($payload['difficulty'] ?? 'EASY')));
+        if (!in_array($difficulty, self::ALLOWED_DIFFICULTIES, true)) {
+            $difficulty = 'EASY';
+        }
+        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        $nextReviewDay = is_string($payload['nextReviewDay'] ?? null) && $payload['nextReviewDay'] !== '' ? substr(trim($payload['nextReviewDay']), 0, 10) : null;
+        $lastReviewedDay = is_string($payload['lastReviewedDay'] ?? null) && $payload['lastReviewedDay'] !== '' ? substr(trim($payload['lastReviewedDay']), 0, 10) : null;
+        $sm2Reps = max(0, (int) ($payload['sm2Repetitions'] ?? 0));
+        $sm2Ef = (float) ($payload['sm2EasinessFactor'] ?? 2.5);
+        $sm2Int = max(0, (int) ($payload['sm2IntervalDays'] ?? 0));
+        $fsrsStab = (float) ($payload['fsrsStability'] ?? 0.0);
+        $fsrsDiff = (float) ($payload['fsrsDifficulty'] ?? 5.0);
+        $fsrsReps = max(0, (int) ($payload['fsrsReps'] ?? 0));
+        $fsrsLapses = max(0, (int) ($payload['fsrsLapses'] ?? 0));
+        $fsrsState = max(0, (int) ($payload['fsrsState'] ?? 0));
+        $cc = max(0, (int) ($payload['difficultyConsecutiveCorrect'] ?? 0));
+        $cw = max(0, (int) ($payload['difficultyConsecutiveWrong'] ?? 0));
+        $vh = !empty($payload['hasReachedVeryHard']) ? 1 : 0;
+        $clientUpdatedAt = max(0, (int) ($payload['clientUpdatedAt'] ?? 0));
+        $attemptAt = max(0, (int) ($payload['lastAttemptAt'] ?? $clientUpdatedAt));
+        $devId = $deviceId ?? 0;
+
+        $sel = $this->pdo->prepare(
+            'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+        );
+        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing !== false) {
+            $effectivePubId = (string) $existing['public_id'];
+            $prevAt = (int) $existing['last_attempt_at'];
+            $prevDev = (int) $existing['last_device_id'];
+            $newRev = ((int) $existing['rev']) + 1;
+            $effectiveVh = ($vh === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
+
+            // Only advance scheduling fields if incoming attempt timestamp wins tie-breaker (or matches).
+            $acceptSchedule = ($attemptAt > $prevAt) || ($attemptAt === $prevAt && $devId >= $prevDev) || $prevAt === 0;
+            if ($acceptSchedule) {
+                $this->pdo->prepare(
+                    'UPDATE user_card_state
+                     SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
+                         sm2_repetitions = :sm2_reps, sm2_easiness_factor = :sm2_ef, sm2_interval_days = :sm2_int,
+                         fsrs_stability = :fsrs_stab, fsrs_difficulty = :fsrs_diff, fsrs_reps = :fsrs_reps,
+                         fsrs_lapses = :fsrs_lapses, fsrs_state = :fsrs_state,
+                         difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
+                         has_reached_very_hard = :vh, last_attempt_at = :lat, last_device_id = :ldev,
+                         rev = :rev, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                     WHERE id = :id AND user_id = :uid'
+                )->execute([
+                    'stage' => $stage, 'next_day' => $nextReviewDay, 'last_day' => $lastReviewedDay,
+                    'sm2_reps' => $sm2Reps, 'sm2_ef' => $sm2Ef, 'sm2_int' => $sm2Int,
+                    'fsrs_stab' => $fsrsStab, 'fsrs_diff' => $fsrsDiff, 'fsrs_reps' => $fsrsReps,
+                    'fsrs_lapses' => $fsrsLapses, 'fsrs_state' => $fsrsState,
+                    'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $effectiveVh,
+                    'lat' => $attemptAt, 'ldev' => $devId,
+                    'rev' => $newRev, 'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                    'now' => $now, 'id' => (int) $existing['id'], 'uid' => $userId,
+                ]);
+            }
+        } else {
+            $effectivePubId = Uuid::isValid($entityId) ? strtolower($entityId) : Uuid::v4();
+            $newRev = 1;
+            $this->pdo->prepare(
+                'INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
+                     :stage, :next_day, :last_day,
+                     :sm2_reps, :sm2_ef, :sm2_int,
+                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
+                     :diff, :cc, :cw, :vh,
+                     0, 0, :fsrs_lapses2, :lat, :ldev,
+                     1, :cuat, NULL, :now, :now2)'
+            )->execute([
+                'pub' => $effectivePubId, 'uid' => $userId, 'cid' => $conceptInternalId, 'cpub' => $conceptPubId,
+                'dir' => $direction, 'tlang' => $targetLang,
+                'stage' => $stage, 'next_day' => $nextReviewDay, 'last_day' => $lastReviewedDay,
+                'sm2_reps' => $sm2Reps, 'sm2_ef' => $sm2Ef, 'sm2_int' => $sm2Int,
+                'fsrs_stab' => $fsrsStab, 'fsrs_diff' => $fsrsDiff, 'fsrs_reps' => $fsrsReps,
+                'fsrs_lapses' => $fsrsLapses, 'fsrs_state' => $fsrsState,
+                'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $vh,
+                'fsrs_lapses2' => $fsrsLapses, 'lat' => $attemptAt, 'ldev' => $devId,
+                'cuat' => $clientUpdatedAt, 'now' => $now, 'now2' => $now,
+            ]);
+        }
+
+        $record = [
+            'id' => $effectivePubId,
+            'conceptId' => $conceptPubId,
+            'direction' => $direction,
+            'targetLanguage' => $targetLang,
+            'stage' => $stage,
+            'nextReviewDay' => $nextReviewDay,
+            'lastReviewedDay' => $lastReviewedDay,
+            'difficulty' => $difficulty,
+            'difficultyConsecutiveCorrect' => $cc,
+            'difficultyConsecutiveWrong' => $cw,
+            'hasReachedVeryHard' => $vh === 1,
+            'lastAttemptAt' => $attemptAt,
+            'lastDeviceId' => $devId,
+            'rev' => $newRev,
+            'clientUpdatedAt' => $clientUpdatedAt,
+        ];
+        $this->appendChangeLog($userId, 'user_card_state', $effectivePubId, 'upsert', $record, $newRev, $now);
+        return $this->applied($idx, $opId, 'user_card_state', $effectivePubId, $newRev);
     }
 
     /**
@@ -1484,11 +1989,11 @@ final class SyncService
     ): array {
         try {
             $pubId = Validator::requiredUuid($entityId, 'entityId');
-            $stmt = $this->pdo->prepare('SELECT owner_user_id, version FROM concepts WHERE public_id = :pub LIMIT 1');
+            $stmt = $this->pdo->prepare('SELECT owner_user_id, version, language_code FROM concepts WHERE public_id = :pub LIMIT 1');
             $stmt->execute(['pub' => $pubId]);
             $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($existing !== false && ($existing['owner_user_id'] === null || (int) $existing['owner_user_id'] !== $userId)) {
+            if ($existing !== false && ($existing['owner_user_id'] === null || (int) $existing['owner_user_id'] !== $userId || ($existing['language_code'] ?? 'es') !== 'es')) {
                 return $this->rejected($idx, $opId, 'personal_concept', $pubId, 'FORBIDDEN_ENTITY', 'Concept is not owned by this user.');
             }
 
@@ -1779,13 +2284,37 @@ final class SyncService
             return $this->rejected($idx, $opId, 'personal_relation', $pubId, 'CONCEPT_NOT_ACCESSIBLE', 'Referenced concept is not accessible.');
         }
 
+        $canon = \Yadin\Support\BilingualCatalogHelper::canonicalizeRelationEndpoints(
+            $srcInternalId,
+            $srcPubId,
+            $tgtInternalId,
+            $tgtPubId,
+            $relationType,
+            $isBidirectional
+        );
+        $effSrcId = $canon['sourceId'];
+        $effSrcPub = $canon['sourcePubId'];
+        $effTgtId = $canon['targetId'];
+        $effTgtPub = $canon['targetPubId'];
+        $isBidirectional = $canon['isBidirectional'];
+
         if ($existing === false) {
             $edgeStmt = $this->pdo->prepare(
                 'SELECT * FROM concept_relations
-                 WHERE owner_user_id = :uid AND source_concept_id = :sid AND target_concept_id = :tid AND relation_type = :rtype
+                 WHERE owner_user_id = :uid AND relation_type = :rtype
+                   AND ((source_concept_id = :sid AND target_concept_id = :tid)
+                        OR (:is_sym = 1 AND source_concept_id = :tid2 AND target_concept_id = :sid2))
                  LIMIT 1'
             );
-            $edgeStmt->execute(['uid' => $userId, 'sid' => $srcInternalId, 'tid' => $tgtInternalId, 'rtype' => $relationType]);
+            $edgeStmt->execute([
+                'uid' => $userId,
+                'rtype' => $relationType,
+                'sid' => $effSrcId,
+                'tid' => $effTgtId,
+                'is_sym' => \Yadin\Support\BilingualCatalogHelper::isSymmetricRelationType($relationType) ? 1 : 0,
+                'tid2' => $effTgtId,
+                'sid2' => $effSrcId,
+            ]);
             $existing = $edgeStmt->fetch(PDO::FETCH_ASSOC);
         }
 
@@ -1798,9 +2327,15 @@ final class SyncService
             $effectivePubId = (string) $existing['public_id'];
             $this->pdo->prepare(
                 'UPDATE concept_relations
-                 SET is_bidirectional = :bi, confidence = :conf, note = :note, version = :ver, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 SET source_concept_id = :sid, source_concept_public_id = :spub,
+                     target_concept_id = :tid, target_concept_public_id = :tpub,
+                     is_bidirectional = :bi, confidence = :conf, note = :note, version = :ver, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
                  WHERE id = :id AND owner_user_id = :uid'
             )->execute([
+                'sid' => $effSrcId,
+                'spub' => $effSrcPub,
+                'tid' => $effTgtId,
+                'tpub' => $effTgtPub,
                 'bi' => $isBidirectional,
                 'conf' => $confidence,
                 'note' => $note,
@@ -1822,10 +2357,10 @@ final class SyncService
             )->execute([
                 'pub' => $effectivePubId,
                 'uid' => $userId,
-                'sid' => $srcInternalId,
-                'spub' => $srcPubId,
-                'tid' => $tgtInternalId,
-                'tpub' => $tgtPubId,
+                'sid' => $effSrcId,
+                'spub' => $effSrcPub,
+                'tid' => $effTgtId,
+                'tpub' => $effTgtPub,
                 'rtype' => $relationType,
                 'bi' => $isBidirectional,
                 'conf' => $confidence,
@@ -1839,8 +2374,8 @@ final class SyncService
 
         $record = [
             'id' => $effectivePubId,
-            'sourceConceptId' => $srcPubId,
-            'targetConceptId' => $tgtPubId,
+            'sourceConceptId' => $effSrcPub,
+            'targetConceptId' => $effTgtPub,
             'relationType' => $relationType,
             'isBidirectional' => $isBidirectional === 1,
             'confidence' => $confidence,

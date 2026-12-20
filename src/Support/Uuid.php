@@ -40,4 +40,34 @@ final class Uuid
 
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
+
+    /**
+     * Generates a deterministic v5 UUID for a language-scoped concept (e.g. Persian FA catalog node)
+     * bit-for-bit identical across MariaDB migration 021, PHP, Python, and Android Room MIGRATION_16_17.
+     */
+    public static function bilingualConceptId(int $scopeKey, string $languageCode, string $cleanText): string
+    {
+        $lang = strtolower(trim($languageCode));
+        $seed = "yadin:deterministic:{$lang}:{$scopeKey}:{$cleanText}";
+        $hash = sha1($seed, true);
+        $bytes = substr($hash, 0, 16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x50);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
+
+    /**
+     * Generates a deterministic v5 UUID for a bidirectional translation edge (es_public_id -> fa_public_id).
+     */
+    public static function translationId(int $scopeKey, string $esPublicId, string $faPublicId): string
+    {
+        $seed = 'yadin:deterministic:tr:' . $scopeKey . ':' . strtolower(trim($esPublicId)) . ':' . strtolower(trim($faPublicId));
+        $hash = sha1($seed, true);
+        $bytes = substr($hash, 0, 16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x50);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
 }

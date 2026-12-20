@@ -5,6 +5,7 @@ namespace Yadin\Services;
 
 use PDO;
 use Yadin\Http\ApiException;
+use Yadin\Support\BilingualCatalogHelper;
 use Yadin\Support\TextNormalizer;
 use Yadin\Support\Uuid;
 
@@ -35,6 +36,7 @@ final class PersonalVocabularyService
                 LEFT JOIN categories cat ON cat.id = c.primary_category_id
                     AND (cat.owner_user_id IS NULL OR cat.owner_user_id = :cat_uid)
                 WHERE c.owner_user_id = :uid
+                  AND c.language_code = \'es\'
                   AND c.id > :cursor';
 
         if (!$includeDeleted) {
@@ -42,10 +44,19 @@ final class PersonalVocabularyService
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= ' AND EXISTS (
-                SELECT 1 FROM contents cnt
-                WHERE cnt.concept_id = c.id
-                  AND (cnt.content_text LIKE :q1 OR cnt.canonical_key LIKE :q2 OR cnt.note LIKE :q3)
+            $sql .= ' AND (
+                c.full_text LIKE :q0
+                OR EXISTS (
+                    SELECT 1 FROM contents cnt
+                    WHERE cnt.concept_id = c.id
+                      AND (cnt.content_text LIKE :q1 OR cnt.canonical_key LIKE :q2 OR cnt.note LIKE :q3)
+                )
+                OR EXISTS (
+                    SELECT 1 FROM translations tr
+                    INNER JOIN concepts fa_c ON fa_c.id = tr.fa_id
+                    WHERE tr.es_id = c.id AND tr.deleted_at IS NULL
+                      AND (fa_c.full_text LIKE :q4 OR tr.note LIKE :q5)
+                )
             )';
         }
 
@@ -59,9 +70,12 @@ final class PersonalVocabularyService
 
         if ($search !== null && trim($search) !== '') {
             $like = '%' . trim($search) . '%';
+            $stmt->bindValue(':q0', $like, PDO::PARAM_STR);
             $stmt->bindValue(':q1', $like, PDO::PARAM_STR);
             $stmt->bindValue(':q2', '%' . TextNormalizer::canonicalKey($search) . '%', PDO::PARAM_STR);
             $stmt->bindValue(':q3', $like, PDO::PARAM_STR);
+            $stmt->bindValue(':q4', $like, PDO::PARAM_STR);
+            $stmt->bindValue(':q5', $like, PDO::PARAM_STR);
         }
 
         $stmt->execute();
@@ -119,6 +133,27 @@ final class PersonalVocabularyService
                 throw new ApiException('CONFLICT', 'A concept with this ID already exists.', 409);
             }
 
+            $esFullText = BilingualCatalogHelper::extractEsFullText($validated['contents']);
+            if ($esFullText !== null && BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+                $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
+                $textCond = $isMysql ? 'CAST(full_text AS BINARY) = CAST(:ft AS BINARY)' : 'full_text = :ft';
+                $dupTextStmt = $this->pdo->prepare(
+                    "SELECT public_id FROM concepts
+                     WHERE owner_user_id = :uid AND language_code = 'es' AND active = 1 AND deleted_at IS NULL AND {$textCond}
+                     LIMIT 1"
+                );
+                $dupTextStmt->execute(['uid' => $userId, 'ft' => $esFullText]);
+                $dupEsPub = $dupTextStmt->fetchColumn();
+                if ($dupEsPub !== false) {
+                    throw new ApiException(
+                        'DUPLICATE_CONCEPT',
+                        'A personal concept with this term already exists.',
+                        409,
+                        ['existingConceptId' => (string) $dupEsPub]
+                    );
+                }
+            }
+
             [$primaryCatId, $catInternalIds] = $this->resolveAllowedCategories(
                 $userId,
                 $validated['categoryId'],
@@ -128,11 +163,12 @@ final class PersonalVocabularyService
             );
 
             $this->pdo->prepare(
-                "INSERT INTO concepts (public_id, owner_user_id, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:pub, :uid, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
+                "INSERT INTO concepts (public_id, owner_user_id, language_code, full_text, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES (:pub, :uid, 'es', :ft, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
             )->execute([
                 'pub' => $pubId,
                 'uid' => $userId,
+                'ft' => $esFullText,
                 'etype' => $validated['entryType'],
                 'grole' => $validated['grammarRole'],
                 'isneg' => !empty($validated['isNegative']) ? 1 : 0,
@@ -147,6 +183,18 @@ final class PersonalVocabularyService
 
             $this->replaceContents($conceptInternalId, $validated['contents'], $now);
             $this->replaceCategories($conceptInternalId, $catInternalIds);
+            BilingualCatalogHelper::syncConceptTranslations(
+                $this->pdo,
+                $conceptInternalId,
+                $pubId,
+                $userId,
+                'published',
+                1,
+                $validated['entryType'],
+                $validated['contents'],
+                $now,
+                'USER'
+            );
 
             $hydrated = $this->getOwnedInsideTransaction($userId, $pubId);
             $this->appendChangeLog($userId, 'personal_concept', $pubId, 'upsert', $hydrated, 1, $now);
@@ -215,9 +263,33 @@ final class PersonalVocabularyService
                 );
             }
 
+            $esFullText = $validated['contents'] !== null
+                ? BilingualCatalogHelper::extractEsFullText($validated['contents'])
+                : null;
+            if ($esFullText !== null && $newActive && BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+                $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
+                $textCond = $isMysql ? 'CAST(full_text AS BINARY) = CAST(:ft AS BINARY)' : 'full_text = :ft';
+                $dupTextStmt = $this->pdo->prepare(
+                    "SELECT public_id FROM concepts
+                     WHERE owner_user_id = :uid AND language_code = 'es' AND active = 1 AND deleted_at IS NULL AND id <> :id AND {$textCond}
+                     LIMIT 1"
+                );
+                $dupTextStmt->execute(['uid' => $userId, 'id' => $conceptInternalId, 'ft' => $esFullText]);
+                $dupEsPub = $dupTextStmt->fetchColumn();
+                if ($dupEsPub !== false) {
+                    throw new ApiException(
+                        'DUPLICATE_CONCEPT',
+                        'A personal concept with this term already exists.',
+                        409,
+                        ['existingConceptId' => (string) $dupEsPub]
+                    );
+                }
+            }
+
             $updStmt = $this->pdo->prepare(
                 'UPDATE concepts
-                 SET entry_type = :etype,
+                 SET full_text = COALESCE(:ft, full_text),
+                     entry_type = :etype,
                      grammar_role = :grole,
                      is_negative = :isneg,
                      primary_category_id = :pcat,
@@ -231,6 +303,7 @@ final class PersonalVocabularyService
                  WHERE id = :id AND owner_user_id = :uid AND version = :expected_ver'
             );
             $updStmt->execute([
+                'ft' => $esFullText,
                 'etype' => $newEntryType,
                 'grole' => $newGrammarRole,
                 'isneg' => $newIsNegative ? 1 : 0,
@@ -252,6 +325,20 @@ final class PersonalVocabularyService
 
             if ($validated['contents'] !== null) {
                 $this->replaceContents($conceptInternalId, $validated['contents'], $now);
+                BilingualCatalogHelper::syncConceptTranslations(
+                    $this->pdo,
+                    $conceptInternalId,
+                    $pubId,
+                    $userId,
+                    $newStatus,
+                    $newActive ? 1 : 0,
+                    $newEntryType,
+                    $validated['contents'],
+                    $now,
+                    'USER'
+                );
+            } elseif (!$newActive) {
+                BilingualCatalogHelper::markConceptTranslationsDeleted($this->pdo, $conceptInternalId, $now);
             }
 
             if ($updateCats) {
@@ -315,6 +402,7 @@ final class PersonalVocabularyService
                 throw new ApiException('VERSION_CONFLICT', 'Concept was concurrently modified.', 409);
             }
 
+            BilingualCatalogHelper::markConceptTranslationsDeleted($this->pdo, (int) $existing['id'], $now);
             $this->appendChangeLog($userId, 'personal_concept', $pubId, 'delete', ['id' => $pubId, 'deleted' => true], $newVersion, $now);
             if ($ownsTransaction) {
                 $this->pdo->commit();
@@ -612,7 +700,7 @@ final class PersonalVocabularyService
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id
                  AND (cat.owner_user_id IS NULL OR cat.owner_user_id = :cat_uid)
-             WHERE c.public_id = :pub AND c.owner_user_id = :uid
+             WHERE c.public_id = :pub AND c.owner_user_id = :uid AND c.language_code = \'es\'
              LIMIT 1'
         );
         $stmt->execute(['cat_uid' => $userId, 'pub' => $pubId, 'uid' => $userId]);

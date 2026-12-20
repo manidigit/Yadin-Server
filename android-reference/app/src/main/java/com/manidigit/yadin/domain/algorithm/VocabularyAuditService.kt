@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.ReviewSessionDao
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
@@ -894,9 +895,23 @@ class VocabularyAuditService(
             }
             withContext(Dispatchers.IO) {
                 database.withTransaction {
+                    val translationDao = database.translationDao()
                     conceptDao.deleteContentsForConcepts(approvedConceptIds)
                     if (approvedContentsToInsert.isNotEmpty()) {
                         approvedContentsToInsert.chunked(1000).forEach { conceptDao.insertContents(it) }
+                        val contentsByConceptId = approvedContentsToInsert.groupBy { it.conceptId }
+                        val now = System.currentTimeMillis()
+                        for ((cid, cts) in contentsByConceptId) {
+                            val esConcept = conceptDao.getConceptById(cid) ?: continue
+                            BilingualCatalogSupport.syncConceptTranslations(
+                                conceptDao = conceptDao,
+                                translationDao = translationDao,
+                                esConcept = esConcept,
+                                contents = cts,
+                                source = if (esConcept.scope == "global") "SEED" else "USER",
+                                now = now
+                            )
+                        }
                     }
                 }
             }
@@ -1084,7 +1099,9 @@ class VocabularyAuditService(
                     categoryId = allCatIds.firstOrNull() ?: primary.concept.categoryId,
                     grammarRole = mergedGrammarRole,
                     isNegative = mergedIsNegative,
-                    updatedAt = now
+                    updatedAt = now,
+                    languageCode = "es",
+                    fullText = TextUtilities.cleanText(preferredSourceText).take(1024)
                 )
             )
 
@@ -1263,7 +1280,13 @@ class VocabularyAuditService(
                     contentsToInsertAll.add(updatedSource)
                     contentsToInsertAll.addAll(updatedTargets)
 
-                    conceptsToUpdate.add(single.concept.copy(updatedAt = now))
+                    conceptsToUpdate.add(
+                        single.concept.copy(
+                            updatedAt = now,
+                            languageCode = "es",
+                            fullText = TextUtilities.cleanText(updatedSourceText).take(1024)
+                        )
+                    )
                     cleanedCount++
                     val allModifications = (single.cleanedResult.modifications + targetMods).distinct()
                     actions.add(
@@ -1281,6 +1304,7 @@ class VocabularyAuditService(
         // ۴. اجرای دسته‌جمعی و سریع تغییرات دیتابیس در ترنزاکشن متمرکز
         val conceptRelationDao = database.conceptRelationDao()
         val focusConceptDao = database.focusConceptDao()
+        val translationDao = database.translationDao()
         withContext(Dispatchers.IO) {
             database.withTransaction {
                 for ((dupIds, primaryId) in duplicateIdsToRepoint) {
@@ -1298,6 +1322,20 @@ class VocabularyAuditService(
                 }
                 if (contentsToInsertAll.isNotEmpty()) {
                     contentsToInsertAll.chunked(1000).forEach { conceptDao.insertContents(it) }
+                    val updatedConceptsById = conceptsToUpdate.associateBy { it.id }
+                    val insertedByConcept = contentsToInsertAll.groupBy { it.conceptId }
+                    val now = System.currentTimeMillis()
+                    for ((cid, cts) in insertedByConcept) {
+                        val esConcept = updatedConceptsById[cid] ?: conceptDao.getConceptById(cid) ?: continue
+                        BilingualCatalogSupport.syncConceptTranslations(
+                            conceptDao = conceptDao,
+                            translationDao = translationDao,
+                            esConcept = esConcept,
+                            contents = cts,
+                            source = if (esConcept.scope == "global") "SEED" else "USER",
+                            now = now
+                        )
+                    }
                 }
                 if (conceptCategoriesToDeleteForConcepts.isNotEmpty()) {
                     conceptCategoriesToDeleteForConcepts.distinct().chunked(500).forEach { conceptDao.deleteConceptCategoriesForConcepts(it) }
@@ -1334,6 +1372,7 @@ class VocabularyAuditService(
                     toDelete.chunked(500).forEach { chunk ->
                         learningDao.deleteLearningStatesForConcepts(chunk)
                         learningDao.deleteDifficultyStatesForConcepts(chunk)
+                        translationDao.deleteTranslationsForConcepts(chunk)
                         conceptDao.deleteConceptCategoriesForConcepts(chunk)
                         conceptRelationDao.deleteRelationsForConcepts(chunk)
                         focusConceptDao.deleteFocusConceptsForConcepts(chunk)

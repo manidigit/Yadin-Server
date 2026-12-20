@@ -26,7 +26,7 @@ interface FocusConceptDao {
         """
         SELECT fc.conceptId FROM focus_concepts fc
         INNER JOIN concepts c ON fc.conceptId = c.id
-        WHERE fc.isFocused = 1 AND c.active = 1
+        WHERE fc.isFocused = 1 AND c.active = 1 AND c.languageCode = 'es'
         """
     )
     fun getFocusedConceptIdsFlow(): Flow<List<String>>
@@ -35,7 +35,7 @@ interface FocusConceptDao {
         """
         SELECT fc.conceptId FROM focus_concepts fc
         INNER JOIN concepts c ON fc.conceptId = c.id
-        WHERE fc.isFocused = 1 AND c.active = 1
+        WHERE fc.isFocused = 1 AND c.active = 1 AND c.languageCode = 'es'
         """
     )
     suspend fun getFocusedConceptIds(): List<String>
@@ -44,7 +44,7 @@ interface FocusConceptDao {
         """
         SELECT COUNT(*) FROM focus_concepts fc
         INNER JOIN concepts c ON fc.conceptId = c.id
-        WHERE fc.isFocused = 1 AND c.active = 1
+        WHERE fc.isFocused = 1 AND c.active = 1 AND c.languageCode = 'es'
         """
     )
     fun getFocusedCountFlow(): Flow<Int>
@@ -53,7 +53,7 @@ interface FocusConceptDao {
         """
         SELECT COUNT(*) FROM focus_concepts fc
         INNER JOIN concepts c ON fc.conceptId = c.id
-        WHERE fc.isFocused = 1 AND c.active = 1
+        WHERE fc.isFocused = 1 AND c.active = 1 AND c.languageCode = 'es'
         """
     )
     suspend fun getFocusedCount(): Int

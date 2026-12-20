@@ -158,6 +158,9 @@ CREATE TABLE concepts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id TEXT NOT NULL UNIQUE,
     owner_user_id INTEGER NULL,
+    owner_scope_key INTEGER GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED,
+    language_code TEXT NOT NULL DEFAULT 'es',
+    full_text TEXT COLLATE BINARY NULL,
     entry_type TEXT NOT NULL DEFAULT 'WORD',
     grammar_role TEXT NULL,
     is_negative INTEGER NOT NULL DEFAULT 0,
@@ -174,6 +177,67 @@ CREATE TABLE concepts (
     deleted_at TEXT NULL,
     FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (primary_category_id) REFERENCES categories(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_concepts_lang_active_status_owner ON concepts (language_code, active, status, owner_user_id);
+CREATE INDEX idx_concepts_scope_lang_fulltext ON concepts (owner_scope_key, language_code, full_text);
+CREATE UNIQUE INDEX uq_concepts_active_scope_lang_text
+    ON concepts (owner_scope_key, language_code, full_text)
+    WHERE deleted_at IS NULL AND active = 1 AND full_text IS NOT NULL;
+
+CREATE TABLE translations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    owner_user_id INTEGER NULL,
+    owner_scope_key INTEGER GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED,
+    es_id INTEGER NOT NULL,
+    fa_id INTEGER NOT NULL,
+    es_public_id TEXT NOT NULL,
+    fa_public_id TEXT NOT NULL,
+    es_order INTEGER NOT NULL DEFAULT 0,
+    fa_order INTEGER NOT NULL DEFAULT 0,
+    note TEXT NULL,
+    example TEXT NULL,
+    source TEXT NOT NULL DEFAULT 'SEED',
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TEXT NULL,
+    UNIQUE (owner_scope_key, es_id, fa_id),
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (es_id) REFERENCES concepts(id) ON DELETE CASCADE,
+    FOREIGN KEY (fa_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_translations_es_lookup ON translations (es_id, owner_scope_key, deleted_at, es_order, fa_id);
+CREATE INDEX idx_translations_fa_lookup ON translations (fa_id, owner_scope_key, deleted_at, fa_order, es_id);
+CREATE INDEX idx_translations_owner_deleted ON translations (owner_user_id, deleted_at);
+
+CREATE TABLE catalog_id_mappings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mapping_type TEXT NOT NULL,
+    owner_scope_key INTEGER NOT NULL DEFAULT 0,
+    legacy_content_id INTEGER NULL,
+    legacy_content_public_id TEXT NULL UNIQUE,
+    es_concept_id INTEGER NULL,
+    es_concept_public_id TEXT NULL,
+    fa_concept_id INTEGER NULL,
+    fa_concept_public_id TEXT NULL,
+    translation_public_id TEXT NULL,
+    raw_text TEXT COLLATE BINARY NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE catalog_ambiguity_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    audit_key TEXT NOT NULL UNIQUE,
+    audit_kind TEXT NOT NULL,
+    owner_scope_key INTEGER NOT NULL DEFAULT 0,
+    es_concept_public_id TEXT NULL,
+    fa_concept_public_id TEXT NULL,
+    normalized_key TEXT NULL,
+    raw_text TEXT COLLATE BINARY NOT NULL,
+    details_json TEXT NULL,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE contents (
@@ -435,6 +499,7 @@ CREATE TABLE concept_relations (
     FOREIGN KEY (source_concept_id) REFERENCES concepts(id) ON DELETE CASCADE,
     FOREIGN KEY (target_concept_id) REFERENCES concepts(id) ON DELETE CASCADE
 );
+CREATE INDEX idx_concept_relations_target_type ON concept_relations (target_concept_id, relation_type);
 
 CREATE TABLE user_focus_concepts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -515,6 +580,48 @@ CREATE TABLE subscription_admin_requests (
     UNIQUE (target_user_id, request_id),
     FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE user_card_state (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    concept_id INTEGER NOT NULL,
+    concept_public_id TEXT NOT NULL,
+    direction TEXT NOT NULL DEFAULT 'NORMAL',
+    target_language TEXT NOT NULL DEFAULT 'fa',
+    stage TEXT NOT NULL DEFAULT 'DAILY',
+    next_review_day TEXT NULL,
+    last_reviewed_day TEXT NULL,
+    sm2_repetitions INTEGER NOT NULL DEFAULT 0,
+    sm2_easiness_factor REAL NOT NULL DEFAULT 2.5,
+    sm2_interval_days INTEGER NOT NULL DEFAULT 0,
+    fsrs_stability REAL NOT NULL DEFAULT 0.0,
+    fsrs_difficulty REAL NOT NULL DEFAULT 5.0,
+    fsrs_reps INTEGER NOT NULL DEFAULT 0,
+    fsrs_lapses INTEGER NOT NULL DEFAULT 0,
+    fsrs_state INTEGER NOT NULL DEFAULT 0,
+    difficulty TEXT NOT NULL DEFAULT 'EASY',
+    difficulty_consecutive_correct INTEGER NOT NULL DEFAULT 0,
+    difficulty_consecutive_wrong INTEGER NOT NULL DEFAULT 0,
+    has_reached_very_hard INTEGER NOT NULL DEFAULT 0,
+    total_reviews INTEGER NOT NULL DEFAULT 0,
+    total_correct INTEGER NOT NULL DEFAULT 0,
+    lapses INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_device_id INTEGER NOT NULL DEFAULT 0,
+    rev INTEGER NOT NULL DEFAULT 1,
+    client_updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, concept_id, direction),
+    UNIQUE (user_id, public_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_user_card_state_due ON user_card_state (user_id, direction, deleted_at, stage, next_review_day);
+CREATE INDEX idx_user_card_state_concept ON user_card_state (concept_id, direction);
+CREATE INDEX idx_user_card_state_rev ON user_card_state (user_id, rev);
 SQL;
 
         $pdo->exec($schema);

@@ -29,6 +29,7 @@ object SyncPayloadBuilder {
     const val ENTITY_REVIEW_HISTORY = "review_history"
     const val ENTITY_LEARNING_STATE = "learning_state"
     const val ENTITY_DIFFICULTY_STATE = "difficulty_state"
+    const val ENTITY_USER_CARD_STATE = "user_card_state"
     const val ENTITY_ACHIEVEMENT = "achievement"
 
     val DEVICE_ONLY_SETTING_KEYS: Set<String> = setOf(
@@ -57,7 +58,8 @@ object SyncPayloadBuilder {
         ENTITY_REVIEW_HISTORY -> 7
         ENTITY_LEARNING_STATE -> 8
         ENTITY_DIFFICULTY_STATE -> 9
-        ENTITY_ACHIEVEMENT -> 10
+        ENTITY_USER_CARD_STATE -> 10
+        ENTITY_ACHIEVEMENT -> 11
         else -> 99
     }
 
@@ -113,6 +115,38 @@ object SyncPayloadBuilder {
         "consecutiveWrong" to entity.consecutiveWrong,
         "hasReachedVeryHard" to entity.hasReachedVeryHard,
         "clientUpdatedAt" to (entity.updatedAt.takeIf { it > 0L } ?: updatedAtMs)
+    )
+
+    fun userCardStatePayload(
+        entity: com.manidigit.yadin.data.local.entity.UserCardStateEntity,
+        updatedAtMs: Long = System.currentTimeMillis()
+    ): Map<String, Any?> = linkedMapOf(
+        "id" to entity.id,
+        "conceptId" to entity.conceptId,
+        "direction" to entity.direction.name,
+        "targetLanguage" to entity.targetLanguage,
+        "stage" to entity.stage.name,
+        "nextReviewDay" to entity.nextReviewDay,
+        "lastReviewedDay" to entity.lastReviewedDay,
+        "sm2Repetitions" to entity.sm2Repetitions,
+        "sm2EasinessFactor" to entity.sm2EasinessFactor,
+        "sm2IntervalDays" to entity.sm2IntervalDays,
+        "fsrsStability" to entity.fsrsStability,
+        "fsrsDifficulty" to entity.fsrsDifficulty,
+        "fsrsReps" to entity.fsrsReps,
+        "fsrsLapses" to entity.fsrsLapses,
+        "fsrsState" to entity.fsrsState,
+        "difficulty" to entity.difficulty.name,
+        "difficultyConsecutiveCorrect" to entity.difficultyConsecutiveCorrect,
+        "difficultyConsecutiveWrong" to entity.difficultyConsecutiveWrong,
+        "hasReachedVeryHard" to entity.hasReachedVeryHard,
+        "totalReviews" to entity.totalReviews,
+        "totalCorrect" to entity.totalCorrect,
+        "lapses" to entity.lapses,
+        "lastAttemptAt" to entity.lastAttemptAt,
+        "lastDeviceId" to entity.lastDeviceId,
+        "rev" to entity.rev,
+        "clientUpdatedAt" to (entity.clientUpdatedAt.takeIf { it > 0L } ?: updatedAtMs)
     )
 
     fun reviewSessionPayload(entity: ReviewSessionEntity): Map<String, Any?> = linkedMapOf(

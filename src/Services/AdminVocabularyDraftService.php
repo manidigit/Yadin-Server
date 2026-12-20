@@ -320,6 +320,25 @@ final class AdminVocabularyDraftService
             'languageCode' => (string) $r['language_code'],
             'text' => (string) $r['content_text'],
         ], $contentRows);
+        $hasFaSummary = false;
+        foreach ($normalizedContents as $nc) {
+            if ($nc['languageCode'] === 'fa') {
+                $hasFaSummary = true;
+                break;
+            }
+        }
+        if (!$hasFaSummary && \Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+            $trStmt = $this->pdo->prepare(
+                'SELECT fa.full_text FROM translations t INNER JOIN concepts fa ON fa.id = t.fa_id
+                 WHERE t.es_id = :cid AND t.deleted_at IS NULL ORDER BY t.es_order ASC, t.id ASC'
+            );
+            $trStmt->execute(['cid' => $conceptInternalId]);
+            foreach ($trStmt->fetchAll(PDO::FETCH_COLUMN) ?: [] as $faText) {
+                if (is_string($faText) && $faText !== '') {
+                    $normalizedContents[] = ['languageCode' => 'fa', 'text' => $faText];
+                }
+            }
+        }
         [$summaryEs, $summaryFa] = $this->extractSummariesFromContents($normalizedContents);
 
         $now = gmdate('Y-m-d H:i:s');

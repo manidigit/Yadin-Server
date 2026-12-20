@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import androidx.room.withTransaction
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -302,24 +303,30 @@ class VocabularyRepository(
                 )
             }
             val now = System.currentTimeMillis()
-            val existing = conceptRelationDao.getRelationsInvolvingConcept(sourceConceptId)
+            val candidate = BilingualCatalogSupport.canonicalizeRelation(
+                ConceptRelationEntity(
+                    id = UUID.randomUUID().toString(),
+                    sourceConceptId = sourceConceptId,
+                    targetConceptId = targetConceptId,
+                    relationType = relationType,
+                    isBidirectional = isBidirectional,
+                    confidence = 1.0,
+                    source = "USER",
+                    note = note?.trim()?.ifEmpty { null },
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            val existing = conceptRelationDao.getRelationsInvolvingConcept(candidate.sourceConceptId)
                 .firstOrNull {
-                    it.sourceConceptId == sourceConceptId &&
-                        it.targetConceptId == targetConceptId &&
-                        it.relationType == relationType
+                    it.sourceConceptId == candidate.sourceConceptId &&
+                        it.targetConceptId == candidate.targetConceptId &&
+                        it.relationType == candidate.relationType
                 }
-            val relationId = existing?.id ?: UUID.randomUUID().toString()
-            val entity = ConceptRelationEntity(
+            val relationId = existing?.id ?: candidate.id
+            val entity = candidate.copy(
                 id = relationId,
-                sourceConceptId = sourceConceptId,
-                targetConceptId = targetConceptId,
-                relationType = relationType,
-                isBidirectional = isBidirectional,
-                confidence = 1.0,
-                source = "USER",
-                note = note?.trim()?.ifEmpty { null },
-                createdAt = existing?.createdAt ?: now,
-                updatedAt = now
+                createdAt = existing?.createdAt ?: now
             )
             conceptRelationDao.upsertRelation(entity)
             syncOutboxRecorder?.recordPersonalRelationUpsert(entity)
@@ -693,6 +700,7 @@ class VocabularyRepository(
         ids.chunked(300).forEach { chunk ->
             conceptRelationDao.deleteRelationsForConcepts(chunk)
             focusConceptDao.deleteFocusConceptsForConcepts(chunk)
+            database.translationDao().deleteTranslationsForConcepts(chunk)
             conceptDao.deleteContentsForConcepts(chunk)
             conceptDao.deleteConceptCategoriesForConcepts(chunk)
             learningDao.deleteLearningStatesForConcepts(chunk)
@@ -825,7 +833,9 @@ class VocabularyRepository(
                 updatedAt = now,
                 grammarRole = grammarRole,
                 isNegative = isNegative,
-                scope = "personal"
+                scope = "personal",
+                languageCode = "es",
+                fullText = TextUtilities.cleanText(finalSourceText).take(1024)
             )
 
             val contents = mutableListOf<ContentEntity>()
@@ -896,6 +906,14 @@ class VocabularyRepository(
 
             conceptDao.insertConcept(concept)
             conceptDao.insertContents(contents)
+            BilingualCatalogSupport.syncConceptTranslations(
+                conceptDao = conceptDao,
+                translationDao = database.translationDao(),
+                esConcept = concept,
+                contents = contents,
+                source = "USER",
+                now = now
+            )
 
             val allCatsToInsert = (categoryIds + listOfNotNull(categoryId)).distinct()
             allCatsToInsert.forEach { catId ->
@@ -1039,7 +1057,17 @@ class VocabularyRepository(
                 active = true,
                 updatedAt = now,
                 grammarRole = if (updateGrammarMeta) grammarRole else existing.grammarRole,
-                isNegative = if (updateGrammarMeta) isNegative else existing.isNegative
+                isNegative = if (updateGrammarMeta) isNegative else existing.isNegative,
+                languageCode = "es",
+                fullText = TextUtilities.cleanText(finalSourceText).take(1024)
+            )
+            BilingualCatalogSupport.syncConceptTranslations(
+                conceptDao = conceptDao,
+                translationDao = database.translationDao(),
+                esConcept = updatedConcept,
+                contents = finalContents,
+                source = if (updatedConcept.scope == "global") "SEED" else "USER",
+                now = now
             )
             syncOutboxRecorder?.recordPersonalConceptUpsert(
                 concept = updatedConcept,
@@ -1053,6 +1081,7 @@ class VocabularyRepository(
     suspend fun deleteWord(conceptId: String) {
         database.withTransaction {
             conceptDao.softDeleteConcept(conceptId)
+            database.translationDao().softDeleteByEsId(conceptId)
             syncOutboxRecorder?.recordPersonalConceptDelete(conceptId)
         }
     }

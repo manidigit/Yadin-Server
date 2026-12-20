@@ -24,6 +24,7 @@ import {
   Sm2Algorithm,
   Sm2Quality,
 } from '../domain/algorithms.js';
+import { buildBilingualQuizQuestion, buildReverseFaPromptPool } from '../domain/bilingualReview.js';
 
 export const GRAMMAR_ROLE_LABELS = {
   VERB: 'فعل',
@@ -76,7 +77,19 @@ export const DEFAULT_SETTINGS = {
   ttsAutoPlay: true,
   ttsSpeechRate: 1.0,
   quizAutoAdvanceSeconds: 5,
+  // Architecture v5 Step 5 reversible cutover settings (rollback-safe defaults)
+  v5BilingualReviewMode: 'legacy',
+  v5LazyCardStateReads: false,
+  v5LegacyDualWrite: true,
+  v5NToOneRule: 'conservative',
+  v5MonitoringWindowDays: 30,
 };
+
+export function resolveReviewCutoverMode(settings) {
+  const raw = String(settings?.v5BilingualReviewMode || 'legacy').trim().toLowerCase();
+  if (raw === 'shadow' || raw === 'bilingual') return raw;
+  return 'legacy';
+}
 
 function parseBoolSetting(val, fallback) {
   if (typeof val === 'boolean') return val;
@@ -192,6 +205,17 @@ export function mergeSettings(dbRows) {
 
   const autoAdv = Number(raw.quizAutoAdvanceSeconds ?? DEFAULT_SETTINGS.quizAutoAdvanceSeconds);
   merged.quizAutoAdvanceSeconds = Number.isFinite(autoAdv) && autoAdv >= 0 && autoAdv <= 10 ? Math.round(autoAdv) : DEFAULT_SETTINGS.quizAutoAdvanceSeconds;
+
+  merged.v5BilingualReviewMode = resolveReviewCutoverMode(raw);
+  merged.v5LazyCardStateReads = parseBoolSetting(raw.v5LazyCardStateReads, DEFAULT_SETTINGS.v5LazyCardStateReads);
+  merged.v5LegacyDualWrite = raw.v5LegacyDualWrite === undefined
+    ? DEFAULT_SETTINGS.v5LegacyDualWrite
+    : parseBoolSetting(raw.v5LegacyDualWrite, true);
+  merged.v5NToOneRule = String(raw.v5NToOneRule || DEFAULT_SETTINGS.v5NToOneRule).trim().toLowerCase() || 'conservative';
+  const monDays = Number(raw.v5MonitoringWindowDays ?? DEFAULT_SETTINGS.v5MonitoringWindowDays);
+  merged.v5MonitoringWindowDays = Number.isFinite(monDays)
+    ? Math.max(14, Math.min(365, Math.round(monDays)))
+    : DEFAULT_SETTINGS.v5MonitoringWindowDays;
 
   return merged;
 }
@@ -905,6 +929,9 @@ export function buildReviewSession({
   historyRows = [],
   usedBasicToday = null,
   practicedConceptSet = null,
+  v5CutoverMode = 'legacy',
+  bilingualCatalog = null,
+  currentUserId = null,
 }) {
   const today = todayDayString();
   const ignoreSchedulingLocks = Boolean(onlyFocused && freePracticeFocus);
@@ -926,7 +953,14 @@ export function buildReviewSession({
         ? new Set([difficultyFilter])
         : null;
 
-  let pool = concepts.filter((c) => {
+  const useDeduplicatedReversePool = direction === 'REVERSE'
+    && resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode }) === 'bilingual'
+    && Boolean(bilingualCatalog?.faById?.size);
+  const candidateSource = useDeduplicatedReversePool
+    ? buildReverseFaPromptPool(bilingualCatalog, { currentUserId })
+    : concepts;
+
+  let pool = candidateSource.filter((c) => {
     if (c.active === false) return false;
     if (onlyFocused && (!focusMap || !focusMap.has(c.id))) return false;
     if (grammarRoleFilter && grammarRoleFilter !== 'ALL') {
@@ -1081,7 +1115,12 @@ export function buildReviewSession({
       const activeConcepts = concepts.filter((c) => c && c.active !== false);
       for (const candidate of pool) {
         if (selectedEntries.length >= effectiveLimit) break;
-        const q = buildQuizQuestion(candidate, activeConcepts, direction, effectiveQuizLevel, usedDistractorCounts);
+        const q = buildQuizQuestion(candidate, activeConcepts, direction, effectiveQuizLevel, usedDistractorCounts, {
+          v5CutoverMode,
+          bilingualCatalog,
+          promptId: candidate.id,
+          currentUserId,
+        });
         if (q) {
           selectedEntries.push({ concept: candidate, quizQuestion: q });
         }
@@ -1132,6 +1171,7 @@ export function buildReviewSession({
     direction,
     quizLevel: effectiveQuizLevel,
     quizFallback,
+    ...(useDeduplicatedReversePool ? { promptLanguage: 'fa', deduplicatedReverseQueue: true } : {}),
     stopReason,
     entitlementTier: entitlement ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL') : null,
     quotaDay: entitlement?.quotaDay || today,
@@ -1169,11 +1209,67 @@ function getConceptCategorySet(concept) {
 /**
  * Generates 4 multiple-choice options using Android's exact QuizDistractorScorer (returns null if < 3 valid distractors per D44).
  */
-export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'BEGINNER', usedDistractorCounts = null) {
-  const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
+export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'BEGINNER', usedDistractorCounts = null, buildOptions = null) {
+  const cutoverMode = resolveReviewCutoverMode({ v5BilingualReviewMode: buildOptions?.v5CutoverMode || 'legacy' });
+  const bilingualCatalog = buildOptions?.bilingualCatalog || null;
+  const resolvePromptId = () => {
+    const rawId = buildOptions?.promptId || targetConcept?.id || null;
+    if (!rawId || !bilingualCatalog) return rawId;
+    if (direction === 'REVERSE' && !bilingualCatalog.faById?.has(rawId)) {
+      const links = bilingualCatalog.translationsByEsId?.get(rawId) || [];
+      const firstActive = links.find((tr) => tr && !tr.deletedAt && tr.faId && bilingualCatalog.faById?.has(tr.faId));
+      return firstActive ? firstActive.faId : null;
+    }
+    return rawId;
+  };
+  if (cutoverMode === 'bilingual' && bilingualCatalog && targetConcept?.id) {
+    const promptId = resolvePromptId();
+    const v5Res = promptId ? buildBilingualQuizQuestion(bilingualCatalog, promptId, direction, {
+      quizLevel,
+      currentUserId: buildOptions?.currentUserId ?? null,
+      stageFilter: buildOptions?.stageFilter ?? null,
+      maxStage: buildOptions?.maxStage ?? null,
+      usedDistractorCounts,
+      rng: buildOptions?.rng,
+    }) : null;
+    if (v5Res) {
+      if (v5Res.isFallbackFlashcard || !v5Res.quizQuestion) {
+        return null;
+      }
+      const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
+      return {
+        prompt: v5Res.quizQuestion.promptText || prompt,
+        promptDir: direction === 'REVERSE' ? 'rtl' : promptDir,
+        answer: v5Res.quizQuestion.primaryAnswer || answer,
+        answerDir: direction === 'REVERSE' ? 'ltr' : answerDir,
+        spanishText: direction === 'REVERSE' ? (v5Res.quizQuestion.primaryAnswer || spanishText) : (v5Res.quizQuestion.promptText || spanishText),
+        options: v5Res.quizQuestion.options,
+        correctIndex: v5Res.quizQuestion.correctIndex,
+        optionIds: v5Res.quizQuestion.optionIds,
+        validAnswerTexts: v5Res.quizQuestion.validAnswerTexts,
+        cutoverEngine: 'bilingual-v5',
+      };
+    }
+  }
+
+  const { prompt, promptDir, answer, answerDir, answerList, spanishText } = getPromptAndAnswer(targetConcept, direction);
   if (!prompt || !answer) return null;
 
-  const targetSem = QuizDistractorScorer.precomputeSemantic(answer);
+  const extraValidAnswers = Array.isArray(buildOptions?.extraValidAnswers) ? buildOptions.extraValidAnswers : [];
+  const allValidTexts = [
+    answer,
+    ...(Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : []),
+    ...extraValidAnswers.filter((t) => typeof t === 'string' && t.trim().length > 0),
+  ];
+  const validSemList = [];
+  const seenValidCompact = new Set();
+  for (const vt of allValidTexts) {
+    const sem = QuizDistractorScorer.precomputeSemantic(vt);
+    if (sem.compact && !seenValidCompact.has(sem.compact)) {
+      seenValidCompact.add(sem.compact);
+      validSemList.push(sem);
+    }
+  }
   const targetCatSet = getConceptCategorySet(targetConcept);
 
   const pickDistractorsFromPool = (candidatesPool) => {
@@ -1186,7 +1282,7 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
       const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
       if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
       seenCompact.add(candSem.compact);
-      if (QuizDistractorScorer.arePrecomputedColliding(targetSem, candSem)) {
+      if (validSemList.some((vs) => QuizDistractorScorer.arePrecomputedColliding(vs, candSem))) {
         continue;
       }
       const candCatSet = getConceptCategorySet(cand);
@@ -1274,7 +1370,7 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
   shuffleInPlace(options);
   const correctIndex = options.findIndex((o) => o.isCorrect);
 
-  return {
+  const legacyResult = {
     prompt,
     promptDir,
     answer,
@@ -1283,6 +1379,24 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
     options: options.map((o) => o.text),
     correctIndex,
   };
+  if (cutoverMode === 'shadow' && bilingualCatalog && targetConcept?.id) {
+    const promptId = resolvePromptId();
+    const v5Shadow = promptId ? buildBilingualQuizQuestion(bilingualCatalog, promptId, direction, {
+      quizLevel,
+      currentUserId: buildOptions?.currentUserId ?? null,
+      stageFilter: buildOptions?.stageFilter ?? null,
+      maxStage: buildOptions?.maxStage ?? null,
+      rng: buildOptions?.rng,
+    }) : null;
+    legacyResult.shadowComparison = {
+      mode: 'shadow',
+      v5Available: Boolean(v5Shadow),
+      v5FallbackFlashcard: Boolean(v5Shadow?.isFallbackFlashcard),
+      v5ValidAnswerCount: v5Shadow?.question?.validTargets?.length || 0,
+      v5OptionCount: v5Shadow?.quizQuestion?.options?.length || 0,
+    };
+  }
+  return legacyResult;
 }
 
 /**
@@ -1511,9 +1625,44 @@ export async function recordReviewAnswer({
     correctIndex: quizMeta?.correctIndex ?? null,
   };
 
-  // Persist locally to IndexedDB (temporary queue items are cleared once session finishes)
-  await db.putUserRecord('learningStates', userId, `${concept.id}:${session.direction}`, updatedLearning);
-  await db.putUserRecord('difficultyStates', userId, `${concept.id}:${session.direction}`, updatedDifficulty);
+  const cutoverMode = resolveReviewCutoverMode(settings);
+  const keepLegacyDualWrite = settings?.v5LegacyDualWrite !== false;
+  let userCardState = null;
+  if (cutoverMode !== 'legacy') {
+    userCardState = {
+      id: lsPublicId,
+      conceptId: concept.id,
+      direction: session.direction,
+      targetLanguage: session.direction === 'REVERSE' ? 'es' : 'fa',
+      stage: nextStage,
+      nextReviewDay,
+      lastReviewedDay: today,
+      sm2Repetitions: sm2Reps,
+      sm2EasinessFactor: sm2Ef,
+      sm2IntervalDays: sm2Interval,
+      fsrsStability,
+      fsrsDifficulty,
+      fsrsReps,
+      fsrsLapses,
+      fsrsState,
+      difficulty: diffResult.newDifficulty,
+      difficultyConsecutiveCorrect: diffResult.consecutiveCorrect,
+      difficultyConsecutiveWrong: diffResult.consecutiveWrong,
+      hasReachedVeryHard: diffResult.hasReachedVeryHard,
+      lastAttemptAt: ts,
+      rev: (lsBaseVersion || 0) + 1,
+      clientUpdatedAt: ts,
+    };
+  }
+
+  // Persist locally to IndexedDB (legacy tables stay dual-written throughout monitoring window for instant rollback)
+  if (keepLegacyDualWrite) {
+    await db.putUserRecord('learningStates', userId, `${concept.id}:${session.direction}`, updatedLearning);
+    await db.putUserRecord('difficultyStates', userId, `${concept.id}:${session.direction}`, updatedDifficulty);
+  }
+  if (userCardState) {
+    await db.putUserRecord('userCardStates', userId, `${concept.id}:${session.direction}`, userCardState);
+  }
   await db.putUserRecord('reviewSessions', userId, session.id, sessionRecord);
   if (isFinished) {
     if (typeof db.deleteReviewSessionItemsForSession === 'function') {
@@ -1533,22 +1682,34 @@ export async function recordReviewAnswer({
     baseVersion: sessionBaseVersion,
     payload: sessionRecord,
   });
-  await db.enqueueSyncOp(userId, {
-    operationId: uuidV4(),
-    entityType: 'learning_state',
-    entityId: lsPublicId,
-    operation: 'upsert',
-    baseVersion: lsBaseVersion,
-    payload: updatedLearning,
-  });
-  await db.enqueueSyncOp(userId, {
-    operationId: uuidV4(),
-    entityType: 'difficulty_state',
-    entityId: dsPublicId,
-    operation: 'upsert',
-    baseVersion: dsBaseVersion,
-    payload: updatedDifficulty,
-  });
+  if (keepLegacyDualWrite) {
+    await db.enqueueSyncOp(userId, {
+      operationId: uuidV4(),
+      entityType: 'learning_state',
+      entityId: lsPublicId,
+      operation: 'upsert',
+      baseVersion: lsBaseVersion,
+      payload: updatedLearning,
+    });
+    await db.enqueueSyncOp(userId, {
+      operationId: uuidV4(),
+      entityType: 'difficulty_state',
+      entityId: dsPublicId,
+      operation: 'upsert',
+      baseVersion: dsBaseVersion,
+      payload: updatedDifficulty,
+    });
+  }
+  if (userCardState && settings?.v5EnqueueUserCardStateSync === true) {
+    await db.enqueueSyncOp(userId, {
+      operationId: uuidV4(),
+      entityType: 'user_card_state',
+      entityId: userCardState.id,
+      operation: 'upsert',
+      baseVersion: lsBaseVersion,
+      payload: userCardState,
+    });
+  }
   await db.enqueueSyncOp(userId, {
     operationId: uuidV4(),
     entityType: 'review_history',
@@ -1557,7 +1718,7 @@ export async function recordReviewAnswer({
     payload: historyRecord,
   });
 
-  return { updatedLearning, updatedDifficulty, historyRecord, isFinished, isCorrect };
+  return { updatedLearning, updatedDifficulty, historyRecord, isFinished, isCorrect, ...(userCardState ? { userCardState } : {}) };
 }
 
 export function computePerfectQuizCount(sessions, historyRows, extraSessionOverride = null) {

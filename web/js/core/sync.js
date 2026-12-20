@@ -17,9 +17,10 @@ const ENTITY_PUSH_PRIORITY = {
   review_history: 5,
   learning_state: 6,
   difficulty_state: 7,
-  achievement: 8,
-  focus_concept: 9,
-  personal_relation: 10,
+  user_card_state: 8,
+  achievement: 9,
+  focus_concept: 10,
+  personal_relation: 11,
 };
 
 export class YadinSyncManager {
@@ -536,6 +537,26 @@ export class YadinSyncManager {
         break;
       }
 
+      case 'user_card_state': {
+        let match = null;
+        if (payload.conceptId && payload.direction) {
+          match = await this.db.getUserRecord('userCardStates', userId, `${payload.conceptId}:${payload.direction}`);
+        }
+        if (!match && entityId) {
+          const all = await this.db.getUserRecords('userCardStates', userId);
+          match = all.find((x) => x.id === entityId || x.id === sourceOp?.entityId);
+        }
+        if (match) {
+          await this.db.putUserRecord('userCardStates', userId, `${match.conceptId}:${match.direction}`, {
+            ...match,
+            id: entityId || match.id,
+            rev: newVersion,
+            version: newVersion,
+          });
+        }
+        break;
+      }
+
       case 'review_session': {
         if (!entityId) break;
         const existing = await this.db.getUserRecord('reviewSessions', userId, entityId);
@@ -776,6 +797,42 @@ export class YadinSyncManager {
             currentDifficulty: diff,
             hasReachedVeryHard: reachedVh,
             version: ch.version || p.version || 1,
+          });
+        }
+        break;
+
+      case 'user_card_state':
+        if (op === 'delete') {
+          if (p.conceptId && p.direction) {
+            await this.db.deleteUserRecord('userCardStates', userId, `${p.conceptId}:${p.direction}`);
+          }
+        } else if (p.conceptId && p.direction) {
+          const key = `${p.conceptId}:${p.direction}`;
+          const existing = await this.db.getUserRecord('userCardStates', userId, key);
+          const incomingAt = Number(p.lastAttemptAt || p.clientUpdatedAt || 0);
+          const existingAt = Number(existing?.lastAttemptAt || existing?.clientUpdatedAt || 0);
+          const incomingDev = String(p.lastDeviceId ?? '');
+          const existingDev = String(existing?.lastDeviceId ?? '');
+          const incomingWins = !existing
+            || existingAt === 0
+            || incomingAt > existingAt
+            || (incomingAt === existingAt && incomingDev >= existingDev);
+          const diff = p.difficulty || existing?.difficulty || 'EASY';
+          const reachedVh = Boolean(existing?.hasReachedVeryHard) || Boolean(p.hasReachedVeryHard) || diff === 'VERY_HARD';
+          const base = incomingWins ? { ...existing, ...p } : { ...p, ...existing };
+          await this.db.putUserRecord('userCardStates', userId, key, {
+            ...base,
+            id: existing?.id || p.id || ch.entityId,
+            conceptId: p.conceptId,
+            direction: p.direction,
+            targetLanguage: p.targetLanguage || (p.direction === 'REVERSE' ? 'es' : 'fa'),
+            difficulty: incomingWins ? diff : (existing?.difficulty || diff),
+            hasReachedVeryHard: reachedVh,
+            totalReviews: Math.max(Number(existing?.totalReviews || 0), Number(p.totalReviews || 0)),
+            totalCorrect: Math.max(Number(existing?.totalCorrect || 0), Number(p.totalCorrect || 0)),
+            lapses: Math.max(Number(existing?.lapses || 0), Number(p.lapses || 0)),
+            rev: Math.max(Number(existing?.rev || 0), Number(ch.version || p.rev || 1)),
+            version: ch.version || p.rev || 1,
           });
         }
         break;

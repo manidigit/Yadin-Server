@@ -27,11 +27,24 @@ final class VocabularyQueryService
         $rev = $revStmt->fetch(PDO::FETCH_ASSOC);
 
         $livePublishedCount = (int) $this->pdo->query(
-            "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published' AND active = 1"
+            "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND status = 'published' AND active = 1"
         )->fetchColumn();
         $categoriesCount = (int) $this->pdo->query(
             'SELECT COUNT(*) FROM categories WHERE owner_user_id IS NULL'
         )->fetchColumn();
+
+        $persianConceptCount = null;
+        $translationCount = null;
+        $catalogModelVersion = 1;
+        if (\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+            $catalogModelVersion = 2;
+            $persianConceptCount = (int) $this->pdo->query(
+                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'fa' AND status = 'published' AND active = 1"
+            )->fetchColumn();
+            $translationCount = (int) $this->pdo->query(
+                'SELECT COUNT(*) FROM translations WHERE owner_user_id IS NULL AND deleted_at IS NULL'
+            )->fetchColumn();
+        }
 
         // Older installations can still read the manifest before applying migration 005.
         $relationsCount = null;
@@ -51,11 +64,14 @@ final class VocabularyQueryService
         if ($rev === false) {
             return [
                 'schemaVersion' => 1,
+                'catalogModelVersion' => $catalogModelVersion,
                 'revisionNumber' => 0,
                 'seedRevision' => 0,
                 'seedVersion' => null,
                 'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
                 'conceptCount' => $livePublishedCount,
+                'persianConceptCount' => $persianConceptCount,
+                'translationCount' => $translationCount,
                 'categoriesCount' => $categoriesCount,
                 'relationsCount' => $relationsCount,
                 'sha256' => null,
@@ -70,11 +86,14 @@ final class VocabularyQueryService
 
         return [
             'schemaVersion' => 1,
+            'catalogModelVersion' => $catalogModelVersion,
             'revisionNumber' => (int) $rev['revision_number'],
             'seedRevision' => (int) $rev['revision_number'],
             'seedVersion' => $rev['seed_version'] !== null ? (string) $rev['seed_version'] : null,
             'bundledBaselineRevision' => self::BUNDLED_BASELINE_REVISION,
             'conceptCount' => $livePublishedCount > 0 ? $livePublishedCount : (int) $rev['concept_count'],
+            'persianConceptCount' => $persianConceptCount,
+            'translationCount' => $translationCount,
             'categoriesCount' => $categoriesCount,
             'relationsCount' => $relationsCount,
             'sha256' => $rev['snapshot_sha256'] !== null ? (string) $rev['snapshot_sha256'] : null,
@@ -126,6 +145,7 @@ final class VocabularyQueryService
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
              WHERE c.owner_user_id IS NULL
+               AND c.language_code = 'es'
                AND c.status = 'published'
                AND c.active = 1
                AND c.id > :cursor
@@ -214,7 +234,7 @@ final class VocabularyQueryService
                     cat.public_id AS primary_category_public_id
                  FROM concepts c
                  LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
-                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.status = 'published'"
+                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = 'es' AND c.status = 'published'"
             );
             $cStmt->execute($conceptIdsToLoad);
             $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -292,6 +312,48 @@ final class VocabularyQueryService
                 'note' => $ct['note'] !== null ? (string) $ct['note'] : null,
                 'translationIndex' => (int) $ct['translation_index'],
             ];
+        }
+
+        // Synthesize missing contents cleanly from v5 translations + FA concepts when a concept lacks legacy FA contents
+        if (\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+            $trStmt = $this->pdo->prepare(
+                "SELECT t.public_id, t.es_id, t.es_order, t.note, fa.full_text
+                 FROM translations t
+                 INNER JOIN concepts fa ON fa.id = t.fa_id
+                 WHERE t.es_id IN ({$placeholders})
+                   AND t.deleted_at IS NULL
+                   AND fa.full_text IS NOT NULL
+                 ORDER BY t.es_id ASC, t.es_order ASC, t.id ASC"
+            );
+            $trStmt->execute($ids);
+            $trByConcept = [];
+            foreach ($trStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $tr) {
+                $trByConcept[(int) $tr['es_id']][] = $tr;
+            }
+            foreach ($trByConcept as $cid => $trRows) {
+                $existingRows = $contentsByConcept[$cid] ?? [];
+                $hasFa = false;
+                foreach ($existingRows as $er) {
+                    if (($er['languageCode'] ?? '') === 'fa') {
+                        $hasFa = true;
+                        break;
+                    }
+                }
+                if (!$hasFa) {
+                    foreach ($trRows as $tr) {
+                        $faText = (string) $tr['full_text'];
+                        $contentsByConcept[$cid][] = [
+                            'id' => (string) $tr['public_id'],
+                            'languageCode' => 'fa',
+                            'contentType' => 'translation',
+                            'text' => $faText,
+                            'canonicalKey' => \Yadin\Support\TextNormalizer::canonicalKey($faText),
+                            'note' => $tr['note'] !== null ? (string) $tr['note'] : null,
+                            'translationIndex' => (int) $tr['es_order'],
+                        ];
+                    }
+                }
+            }
         }
 
         $catsStmt = $this->pdo->prepare(

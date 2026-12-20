@@ -8,6 +8,7 @@ import com.manidigit.yadin.R
 import com.manidigit.yadin.data.local.dao.AchievementDao
 import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
+import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
@@ -22,6 +23,7 @@ import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
@@ -733,21 +735,41 @@ class SeedImporter(
                 }
             }
 
+            val seedEsFullTextById = HashMap<String, String>(concepts.size)
+            for (ct in contents) {
+                if (ct.languageCode.equals("fa", ignoreCase = true)) continue
+                if (seedEsFullTextById.containsKey(ct.conceptId)) continue
+                val cleaned = TextUtilities.cleanText(ct.text).take(1024)
+                if (cleaned.isNotEmpty()) {
+                    seedEsFullTextById[ct.conceptId] = cleaned
+                }
+            }
+
             // ۱. تفکیک مفاهیم جدید از مفاهیم موجود:
             // هرگز از REPLACE روی جدول concepts استفاده نمی‌کنیم، زیرا در SQLite دستور INSERT OR REPLACE
             // ابتدا سطر والد را DELETE کرده و باعث فعال شدن ON DELETE CASCADE و پاک شدن کل پیشرفت (learning_states) می‌شود!
-            val newConcepts = concepts.filter { it.id !in activeExistingConceptIds }
+            val newConcepts = concepts
+                .filter { it.id !in activeExistingConceptIds }
+                .map { seedConcept ->
+                    seedConcept.copy(
+                        languageCode = "es",
+                        fullText = seedEsFullTextById[seedConcept.id] ?: seedConcept.fullText
+                    )
+                }
             val conceptsToUpdateCat = concepts.mapNotNull { seedConcept ->
                 val existing = existingConceptsMap[seedConcept.id]
                 if (existing != null && seedConcept.id in activeExistingConceptIds) {
                     val newCatId = seedConcept.categoryId ?: existing.categoryId
                     val newPriorityStage = seedConcept.priorityStage ?: existing.priorityStage
+                    val newFullText = seedEsFullTextById[seedConcept.id] ?: existing.fullText
                     if (newCatId != existing.categoryId ||
                         existing.entryType != seedConcept.entryType ||
                         existing.grammarRole != seedConcept.grammarRole ||
                         existing.isNegative != seedConcept.isNegative ||
                         existing.scope != "global" ||
-                        newPriorityStage != existing.priorityStage
+                        newPriorityStage != existing.priorityStage ||
+                        existing.languageCode != "es" ||
+                        newFullText != existing.fullText
                     ) {
                         existing.copy(
                             categoryId = newCatId,
@@ -755,7 +777,9 @@ class SeedImporter(
                             grammarRole = seedConcept.grammarRole,
                             isNegative = seedConcept.isNegative,
                             scope = "global",
-                            priorityStage = newPriorityStage
+                            priorityStage = newPriorityStage,
+                            languageCode = "es",
+                            fullText = newFullText
                         )
                     } else {
                         null
@@ -866,6 +890,118 @@ class SeedImporter(
                     conceptDao.insertContents(chunk)
                 }
 
+                // Dual-maintain deduplicated global FA concepts and translation edges (Step 2)
+                val translationDao = database.translationDao()
+                val existingGlobalFaByText = translationDao.getFaConceptsByScope("global")
+                    .mapNotNull { fa -> fa.fullText?.let { it to fa } }
+                    .toMap()
+                    .toMutableMap()
+                val seedConceptActiveById = concepts.associate { it.id to it.active }
+                val seedConceptCreatedById = concepts.associate { it.id to it.createdAt }
+                val faConceptsToInsert = LinkedHashMap<String, ConceptEntity>()
+                val faConceptsToReactivate = LinkedHashMap<String, ConceptEntity>()
+                val translationsByKey = LinkedHashMap<Pair<String, String>, TranslationEntity>()
+                val activeFaIdsByEs = HashMap<String, MutableList<String>>()
+                val occupiedIds = (activeExistingConceptIds + concepts.map { it.id } + existingGlobalFaByText.values.map { it.id }).toHashSet()
+
+                for (ct in mergedSeedContents) {
+                    if (!ct.languageCode.equals("fa", ignoreCase = true)) continue
+                    val cleanedFa = TextUtilities.cleanText(ct.text).take(1024)
+                    if (cleanedFa.isEmpty()) continue
+                    val esActive = seedConceptActiveById[ct.conceptId] ?: true
+                    val esCreatedAt = seedConceptCreatedById[ct.conceptId] ?: now
+                    val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
+
+                    val existingFa = existingGlobalFaByText[cleanedFa]
+                    val faId = if (existingFa != null) {
+                        if (esActive && !existingFa.active && !faConceptsToReactivate.containsKey(existingFa.id)) {
+                            val updatedFa = existingFa.copy(active = true, updatedAt = now)
+                            faConceptsToReactivate[existingFa.id] = updatedFa
+                            existingGlobalFaByText[cleanedFa] = updatedFa
+                        }
+                        existingFa.id
+                    } else {
+                        var candidateId = BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
+                        if (candidateId in occupiedIds) {
+                            candidateId = BilingualCatalogSupport.deterministicUuidV5(
+                                "yadin:deterministic:fa-alt:0:$cleanedFa"
+                            )
+                        }
+                        occupiedIds.add(candidateId)
+                        val newFa = ConceptEntity(
+                            id = candidateId,
+                            entryType = EntryType.WORD,
+                            categoryId = null,
+                            active = esActive,
+                            createdAt = esCreatedAt,
+                            updatedAt = now,
+                            grammarRole = null,
+                            isNegative = false,
+                            scope = "global",
+                            priorityStage = null,
+                            languageCode = "fa",
+                            fullText = cleanedFa
+                        )
+                        existingGlobalFaByText[cleanedFa] = newFa
+                        faConceptsToInsert[candidateId] = newFa
+                        candidateId
+                    }
+
+                    val trKey = ct.conceptId to faId
+                    val prevTr = translationsByKey[trKey]
+                    if (prevTr == null) {
+                        translationsByKey[trKey] = TranslationEntity(
+                            id = BilingualCatalogSupport.deterministicTranslationId("global", ct.conceptId, faId),
+                            esId = ct.conceptId,
+                            faId = faId,
+                            esOrder = ct.translationIndex,
+                            faOrder = 0,
+                            note = cleanNote,
+                            example = null,
+                            source = "SEED",
+                            scope = "global",
+                            createdAt = esCreatedAt,
+                            updatedAt = now,
+                            deletedAt = if (esActive) null else now
+                        )
+                        activeFaIdsByEs.getOrPut(ct.conceptId) { mutableListOf() }.add(faId)
+                    } else {
+                        translationsByKey[trKey] = prevTr.copy(
+                            esOrder = minOf(prevTr.esOrder, ct.translationIndex),
+                            note = prevTr.note ?: cleanNote,
+                            deletedAt = if (esActive) null else prevTr.deletedAt
+                        )
+                    }
+                }
+
+                if (faConceptsToInsert.isNotEmpty()) {
+                    faConceptsToInsert.values.toList().chunked(500).forEach { chunk ->
+                        conceptDao.insertConceptsIgnore(chunk)
+                    }
+                }
+                if (faConceptsToReactivate.isNotEmpty()) {
+                    faConceptsToReactivate.values.toList().chunked(500).forEach { chunk ->
+                        conceptDao.updateConcepts(chunk)
+                    }
+                }
+                if (translationsByKey.isNotEmpty()) {
+                    translationsByKey.values.toList().chunked(500).forEach { chunk ->
+                        translationDao.upsertTranslations(chunk)
+                    }
+                }
+                if (activeExistingConceptIds.isNotEmpty()) {
+                    for (esId in concepts.map { it.id }) {
+                        if (esId !in activeExistingConceptIds) continue
+                        val keepFaIds = activeFaIdsByEs[esId].orEmpty()
+                        val esActive = seedConceptActiveById[esId] ?: true
+                        if (!esActive || keepFaIds.isEmpty()) {
+                            translationDao.softDeleteByEsId(esId, now)
+                        } else {
+                            translationDao.softDeleteRemovedForEs("global", esId, keepFaIds, now)
+                        }
+                    }
+                }
+
                 // کپی تاریخچه واژگان تفکیک‌شده به واژگان جدید بذر پیش از هرگونه پاک‌سازی شناسه‌های منسوخ
                 try {
                     corrections.apply()
@@ -875,6 +1011,7 @@ class SeedImporter(
                     obsoleteToDelete.chunked(500).forEach { chunkIds ->
                         learningDao.deleteLearningStatesForConcepts(chunkIds)
                         learningDao.deleteDifficultyStatesForConcepts(chunkIds)
+                        translationDao.deleteTranslationsForConcepts(chunkIds)
                         conceptDao.deleteContentsForConcepts(chunkIds)
                         conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
                         conceptRelationDao.deleteRelationsForConcepts(chunkIds)
@@ -995,9 +1132,11 @@ class SeedImporter(
                     conceptRelationDao.deleteRelationsBySources(listOf("SEED"))
                     val validDbConceptIdSet = allDbConceptIds.toHashSet()
                     val existingNonSeedKeys = conceptRelationDao.getAllRelations()
+                        .map { BilingualCatalogSupport.canonicalizeRelation(it) }
                         .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
                         .toHashSet()
                     val validSeedRelations = seedRelations
+                        .map { BilingualCatalogSupport.canonicalizeRelation(it) }
                         .filter { rel ->
                             rel.sourceConceptId in validDbConceptIdSet &&
                                 rel.targetConceptId in validDbConceptIdSet &&

@@ -26,6 +26,7 @@ import com.manidigit.yadin.domain.model.RelationType
         Index("sourceConceptId"),
         Index("targetConceptId"),
         Index("relationType"),
+        Index(value = ["targetConceptId", "relationType"]),
         Index(value = ["sourceConceptId", "targetConceptId", "relationType"], unique = true)
     ]
 )

@@ -796,7 +796,19 @@ function renderQuizBody(ctx, header, session, item, concept) {
   const { state, actions } = ctx;
   if (!state.currentQuizQuestion || state.currentQuizQuestion.itemId !== item.id) {
     const qBuilt = item.quizQuestion
-      || buildQuizQuestion(concept, state.allConcepts, session.direction, session.quizLevel || 'BEGINNER', session.usedDistractorCounts);
+      || buildQuizQuestion(
+        concept,
+        state.allConcepts,
+        session.direction,
+        session.quizLevel || 'BEGINNER',
+        session.usedDistractorCounts,
+        {
+          v5CutoverMode: state.settings?.v5BilingualReviewMode || 'legacy',
+          bilingualCatalog: state.bilingualCatalog || null,
+          promptId: concept.id,
+          currentUserId: state.user?.id ?? null,
+        }
+      );
     if (!qBuilt) {
       session.mode = 'FLASHCARD';
       session.quizLevel = null;
