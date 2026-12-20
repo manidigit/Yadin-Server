@@ -46,10 +46,12 @@ const DGT_HARD_KEYWORDS = [
 ];
 
 const FALSE_FRIENDS_HARD = new Set([
-  'la fábrica', 'soportar', 'el colegio', 'la estación', 'el / la pariente',
+  'la fábrica', 'soportar', 'el colegio', 'la estación',
+  'el / la pariente', 'el pariente / la pariente',
   'la bomba', 'el mono / la mona', 'la planta', 'la casualidad',
   'el cura / la cura', 'doblar', 'asistir', 'la carpeta', 'la carrera',
-  'el / la familiar', 'el éxito', 'el delito', 'el cargo', 'contestar',
+  'el / la familiar', 'el familiar / la familiar',
+  'el éxito', 'el delito', 'el cargo', 'contestar',
   'atender', 'recordar', 'realizar', 'actual', 'embarazada', 'sensible',
 ]);
 
@@ -60,12 +62,33 @@ const MINIMAL_PAIRS_MEDIUM = new Set([
   'respirar', 'devolver', 'coser', 'la oreja', 'pisar', 'botar', 'lento',
 ]);
 
-export function countSpanishWords(text) {
+const UNIT_SLASH_RE = /\b(km|m|cm|mm|l|kg|kw)\s*\/\s*(h|s|min|l|km)\b/gi;
+
+function countPlainSpanishWords(text) {
   const cleaned = String(text || '')
     .replace(/[¿?¡!.,;:()"\[\]«»…—–\-/]+/g, ' ')
     .trim();
   if (!cleaned) return 0;
   return cleaned.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Counts Spanish words across slash-separated alternatives (e.g., masculine/feminine
+ * dual forms like "El gimnasta / la gimnasta" or "el / la estudiante") by measuring
+ * the longest individual variant rather than summing repeated forms together.
+ * Preserves unit slashes such as "km/h" or "m/s".
+ */
+export function countSpanishWords(text) {
+  const normalized = String(text || '').replace(UNIT_SLASH_RE, '$1 $2').trim();
+  if (!normalized) return 0;
+  if (!normalized.includes('/')) {
+    return countPlainSpanishWords(normalized);
+  }
+  const variants = normalized
+    .split('/')
+    .map((part) => countPlainSpanishWords(part))
+    .filter((n) => n > 0);
+  return variants.length > 0 ? Math.max(...variants) : 0;
 }
 
 /**

@@ -986,6 +986,85 @@ test('VocabularyDifficultyAudit: monotonic no-downgrade invariant, curated map, 
   assert.equal(audit.totalCount, 1);
   assert.equal(audit.items[0].conceptId, falseFriendConcept.id);
   assert.equal(audit.countsByTransition['EASY->HARD'], 1);
+
+  // Slash-separated masculine/feminine dual forms must measure per-variant word count, not sum both forms
+  assert.equal(countSpanishWords('El gimnasta / la gimnasta'), 2);
+  assert.equal(countSpanishWords('el militar / la militar'), 2);
+  assert.equal(countSpanishWords('El estudiante / la estudiante'), 2);
+  assert.equal(countSpanishWords('el / la estudiante'), 2);
+  assert.equal(countSpanishWords('Internet (el internet / la internet)'), 3);
+  assert.equal(countSpanishWords('Me siento solo / sola'), 3);
+  assert.equal(countSpanishWords('a fin de cuentas'), 4);
+  assert.equal(countSpanishWords('Vía urbana con dos o más carriles por sentido a 50 km/h'), 13);
+
+  for (const dualWord of [
+    'El gimnasta / la gimnasta',
+    'el militar / la militar',
+    'El estudiante / la estudiante',
+    'El dentista / la dentista',
+    'el piloto / la piloto',
+    'El turista / la turista',
+    'El mañana / la mañana',
+    'El cantante / la cantante',
+  ]) {
+    assert.equal(
+      evaluateConceptCalibration(
+        {
+          id: '00000000-0000-4000-8000-000000000099',
+          scope: 'global',
+          active: true,
+          entryType: 'WORD',
+          defaultDifficulty: 'EASY',
+          contents: [{ languageCode: 'es', text: dualWord }],
+        },
+        extractEs
+      ),
+      null,
+      `Gender dual word "${dualWord}" must not be upgraded by D62_MULTIWORD`
+    );
+  }
+
+  // Genuine 4+ word phrase and 6+ word sentence with km/h unit still calibrate as expected
+  const realMultiword = evaluateConceptCalibration(
+    {
+      id: '00000000-0000-4000-8000-000000000100',
+      scope: 'global',
+      active: true,
+      entryType: 'PHRASE',
+      defaultDifficulty: 'EASY',
+      contents: [{ languageCode: 'es', text: 'a fin de cuentas' }],
+    },
+    extractEs
+  );
+  assert.equal(realMultiword.targetDifficulty, 'MEDIUM');
+  assert.equal(realMultiword.reasonCode, 'D62_MULTIWORD');
+
+  const dualShortSent = evaluateConceptCalibration(
+    {
+      id: '00000000-0000-4000-8000-000000000101',
+      scope: 'global',
+      active: true,
+      entryType: 'SENTENCE',
+      defaultDifficulty: 'EASY',
+      contents: [{ languageCode: 'es', text: '¿Cómo estás tú? / ¿Cómo está usted?' }],
+    },
+    extractEs
+  );
+  assert.equal(dualShortSent, null, 'Short 3-word dual sentence should not trigger D62_LONG_SENT');
+
+  const unitLongSent = evaluateConceptCalibration(
+    {
+      id: '00000000-0000-4000-8000-000000000102',
+      scope: 'global',
+      active: true,
+      entryType: 'SENTENCE',
+      defaultDifficulty: 'EASY',
+      contents: [{ languageCode: 'es', text: 'Vía urbana con dos o más carriles por sentido a 50 km/h' }],
+    },
+    extractEs
+  );
+  assert.equal(unitLongSent.targetDifficulty, 'VERY_HARD');
+  assert.equal(unitLongSent.reasonCode, 'D62_LONG_SENT');
 });
 
 // =============================================================================
