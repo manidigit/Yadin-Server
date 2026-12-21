@@ -2,6 +2,13 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 3.1) - تفکیک اعتبار پیوند ترجمه از `target_language` و پاک‌سازی `.env.example` — 2026-12-21
+
+- **رفع خطای واقعی `validate-mariadb` (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** افزودن `structurally_valid_target_count` (مستقل از `target_lang_is_valid`)، هم‌ترازی شاخه `NORMAL` در `raw_tr_target_count` با `cb.src_lang = 'es'` و محاسبه `had_invalid_tr_targets` از `cl.raw_tr_target_count > cl.structurally_valid_target_count` تا `invalid_target_language_rows` و `rows_with_filtered_invalid_links` کاملاً مستقل بمانند.
+- **راستی‌آزمایی جامع هر ۶ بخش ممیزی (`tests/stage2a-sql-audit-maria.php` و `tests/test_stage2a_multilingual_audit.py`):** حفظ مقدار صحیح `1:REVERSE rows_with_filtered_invalid_links = 1`، افزودن assertionهای `1:NORMAL rows_with_filtered_invalid_links = 0` و `2:REVERSE`، جمع‌زدن امن `baselineKinds` و اجرای آزمایش محلی روی داده هم‌ارز برای تطبیق تک‌تک assertionهای ۶ بخش.
+- **تنظیمات اختیاری `SnapshotDiagnosticsLogger` (`.env.example`):** کامنت‌کردن `SNAPSHOT_DIAGNOSTICS_ENABLED` و `SNAPSHOT_DIAGNOSTICS_MAX_ENTRIES` همراه با پیش‌فرض‌های داخلی معتبر (`true` و `100`) تا بدون ورود دستی کار کنند.
+- **راستی‌آزمایی محلی:** `test_stage2a_multilingual_audit.py` و `test_v5_step5_cutover.py` (**`20/20` موفق**). مرحله 2B و مهاجرت `023*.sql` همچنان متوقف هستند.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 3) - ابزار تشخیصی cPanel، اصلاح SQL و سررسید، ارزیابی `v3_fresh_draft` و CI MariaDB — 2026-12-21
 
 - **محور ۱ — ابزار تشخیصی کنترل‌شده Snapshot برای cPanel و آزمون صفحه‌بندی کامل (`src/Support/SnapshotDiagnosticsLogger.php`، `src/Http/Request.php`، `src/Http/Router.php`، `src/Services/VocabularyQueryService.php`، `src/Controllers/VocabularyController.php`، `src/App.php`، `web/js/`، `scripts/verify_snapshot_pagination.py`):**

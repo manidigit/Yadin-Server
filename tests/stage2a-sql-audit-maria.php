@@ -150,7 +150,7 @@ try {
     $baselineKinds = [];
     foreach ($sections['user_direction_baseline'] ?? [] as $row) {
         $key = $row['user_id'] . ':' . $row['direction'] . ':' . $row['row_key_kind'];
-        $baselineKinds[$key] = (int) $row['card_state_rows'];
+        $baselineKinds[$key] = ($baselineKinds[$key] ?? 0) + (int) $row['card_state_rows'];
     }
     assertEq($baselineKinds['1:NORMAL:VALID_ES_KEYED_NORMAL'] ?? 0, 1, 'u1 normal valid');
     assertEq($baselineKinds['1:NORMAL:INVALID_TARGET_LANGUAGE'] ?? 0, 1, 'u1 normal invalid target_language');
@@ -167,6 +167,7 @@ try {
     $u1n = $recon['1:NORMAL'] ?? throw new RuntimeException('Missing 1:NORMAL recon');
     assertEq((int) $u1n['total_input_rows'], 2, '1:NORMAL total');
     assertEq((int) $u1n['invalid_target_language_rows'], 1, '1:NORMAL invalid_target_language_rows');
+    assertEq((int) $u1n['rows_with_filtered_invalid_links'], 0, '1:NORMAL rows_with_filtered_invalid_links');
     assertEq((int) $u1n['count_1_to_1'], 1, '1:NORMAL 1-to-1');
     assertEq((int) $u1n['count_no_target'], 1, '1:NORMAL 0-target');
     assertEq((int) $u1n['mapped_exact'], 1, '1:NORMAL mapped_exact');
@@ -184,6 +185,14 @@ try {
     assertEq((int) $u1r['mapped_conservative'], 3, '1:REVERSE mapped_conservative');
     assertEq((int) $u1r['ambiguous_compound'], 1, '1:REVERSE ambiguous_compound');
     assertEq((int) $u1r['unresolved'], 4, '1:REVERSE unresolved');
+
+    $u2r = $recon['2:REVERSE'] ?? throw new RuntimeException('Missing 2:REVERSE recon');
+    assertEq((int) $u2r['total_input_rows'], 2, '2:REVERSE total');
+    assertEq((int) $u2r['invalid_target_language_rows'], 0, '2:REVERSE invalid_target_language_rows');
+    assertEq((int) $u2r['rows_with_filtered_invalid_links'], 0, '2:REVERSE rows_with_filtered_invalid_links');
+    assertEq((int) $u2r['already_fa_keyed_reverse_rows'], 1, '2:REVERSE already_fa_keyed_reverse_rows');
+    assertEq((int) $u2r['count_n_to_1'], 2, '2:REVERSE n-to-1');
+    assertEq((int) $u2r['mapped_conservative'], 2, '2:REVERSE mapped_conservative');
 
     // 4. Reverse target collisions
     $collisions = [];

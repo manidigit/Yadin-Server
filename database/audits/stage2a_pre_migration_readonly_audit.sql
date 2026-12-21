@@ -122,13 +122,21 @@ WITH card_base AS (
 card_links AS (
     SELECT
         cb.*,
-        -- Count ALL raw non-deleted translation rows referencing this source (for anomaly visibility)
+        -- Count ALL raw non-deleted translation rows referencing this source (independent of target_language validity)
         COUNT(DISTINCT CASE
-            WHEN cb.direction = 'NORMAL' AND tr_es.id IS NOT NULL THEN tr_es.fa_id
+            WHEN cb.direction = 'NORMAL' AND cb.src_lang = 'es' AND tr_es.id IS NOT NULL THEN tr_es.fa_id
             WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND tr_es.id IS NOT NULL THEN tr_es.fa_id
             WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'fa' AND tr_fa.id IS NOT NULL THEN tr_fa.es_id
             ELSE NULL
         END) AS raw_tr_target_count,
+        -- Count structurally valid target concepts (active, published, same-scope, right-language),
+        -- INDEPENDENT of card target_language validity so rows_with_filtered_invalid_links never conflates both errors
+        COUNT(DISTINCT CASE
+            WHEN cb.direction = 'NORMAL' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
+            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
+            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'fa' AND es_from_fa.id IS NOT NULL THEN es_from_fa.id
+            ELSE NULL
+        END) AS structurally_valid_target_count,
         -- Count ONLY valid, active, published, same-scope, right-language target concepts with matching target_language
         COUNT(DISTINCT CASE
             WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'NORMAL' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
@@ -216,7 +224,7 @@ classified AS (
         rpc.resolved_fa_id,
         COALESCE(rfi.rows_sharing_fa_prompt, 0) AS rows_sharing_fa_prompt,
         COALESCE(hs.history_rows, 0) AS history_rows,
-        CASE WHEN cl.raw_tr_target_count > cl.valid_target_count THEN 1 ELSE 0 END AS had_invalid_tr_targets,
+        CASE WHEN cl.raw_tr_target_count > cl.structurally_valid_target_count THEN 1 ELSE 0 END AS had_invalid_tr_targets,
         CASE
             WHEN cl.src_is_valid = 0 OR cl.target_lang_is_valid = 0 THEN 'ZERO_TARGET'
             WHEN cl.direction = 'NORMAL' AND cl.src_lang <> 'es' THEN 'ZERO_TARGET'

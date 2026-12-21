@@ -72,6 +72,8 @@ class Stage2ARev3SqlAuditAndCiTest(unittest.TestCase):
             "invalid_or_orphan_translation_links",
             "valid_es_to_fa_count",
             "fa_has_valid_es",
+            "structurally_valid_target_count",
+            "cl.raw_tr_target_count > cl.structurally_valid_target_count",
             "eligible_reverse_cards",
             "future_due_rows_preserved",
             "n_to_1_confirmation_review_workload_by_user",
@@ -322,9 +324,19 @@ class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
     def test_snapshot_diagnostics_backend_ui_and_verifier_present_without_row_skipping(self) -> None:
         logger_src = (REPO_ROOT / "src" / "Support" / "SnapshotDiagnosticsLogger.php").read_text(encoding="utf-8")
         self.assertIn("SNAPSHOT_DIAGNOSTICS_ENABLED", logger_src)
+        self.assertIn("Env::bool('SNAPSHOT_DIAGNOSTICS_ENABLED', true)", logger_src)
+        self.assertIn("DEFAULT_MAX_ENTRIES = 100", logger_src)
         self.assertIn("MAX_FILE_BYTES", logger_src)
         self.assertIn("Require all denied", logger_src)
         self.assertIn("[redacted-email]", logger_src)
+
+        env_ex = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+        for line in env_ex.splitlines():
+            stripped = line.strip()
+            self.assertFalse(
+                stripped.startswith("SNAPSHOT_DIAGNOSTICS_"),
+                f"Optional SNAPSHOT_DIAGNOSTICS key must stay commented in .env.example: {stripped}",
+            )
 
         app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
         for route in (

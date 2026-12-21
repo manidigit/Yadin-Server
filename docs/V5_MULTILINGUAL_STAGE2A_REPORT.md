@@ -191,3 +191,13 @@
 3. پس از رفع علت اصلی، اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100` برای تأیید کامل دریافت کل کاتالوگ.
 4. اجرای `database/audits/stage2a_pre_migration_readonly_audit.sql` روی نسخه پشتیبان واقعی MariaDB و ادامه تصمیم‌گیری درباره 2B.
 
+---
+
+## ۱۰. اصلاح خطای CI در `validate-mariadb` و `.env.example` (نسخه ۳.۱ — `2026-12-21`)
+- **علت شکست واقعی:** `Assertion failed for 1:REVERSE rows_with_filtered_invalid_links: expected 1, got 2` در `tests/stage2a-sql-audit-maria.php` به دلیل اینکه `raw_tr_target_count` بدون شرط `target_language` محاسبه می‌شد، اما `valid_target_count` شامل شرط `target_lang_is_valid = 1` بود و کارت فارسی «خودرو» (`target_language='fa'`) را به‌اشتباه در پیوندهای نامعتبر می‌شمرد.
+- **اصلاح ساختاری (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** افزودن `structurally_valid_target_count` (مستقل از `target_lang_is_valid`)، محدودکردن شاخه `NORMAL` در `raw_tr_target_count` به `cb.src_lang = 'es'` و تغییر `had_invalid_tr_targets` به `cl.raw_tr_target_count > cl.structurally_valid_target_count` تا `invalid_target_language_rows` و `rows_with_filtered_invalid_links` کاملاً مستقل باشند.
+- **بازبینی کامل تمام ۶ بخش ممیزی و آزمون (`tests/stage2a-sql-audit-maria.php`):** مقدار موردانتظار `1:REVERSE rows_with_filtered_invalid_links` روی `1` حفظ شد، کنترل‌های صریح `1:NORMAL rows_with_filtered_invalid_links === 0` و `2:REVERSE` اضافه شدند، و تمام ۶ کوئری ممیزی با اجرای محلی روی داده هم‌ارز راستی‌آزمایی شدند (خروجی هر ۶ بخش با تمام assertionها منطبق است).
+- **حذف اجبار ظاهری متغیرهای `SNAPSHOT_DIAGNOSTICS_*` در `.env.example`:** هر دو کلید به‌صورت کامنت‌شده با مقادیر پیش‌فرض داخلی (`true` و `100` در `SnapshotDiagnosticsLogger.php`) نگهداری شدند تا پنجره ورود متغیر در محیط Studio آن‌ها را درخواست نکند.
+- **راستی‌آزمایی:** `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` (**`20/20` موفق**)؛ اجرای محلی معادل هر ۶ کوئری ممیزی (تمام assertionها منطبق)؛ `php -l` و `validate-mariadb` در GitHub Actions پس از انتقال اجرا می‌شوند.
+
+
