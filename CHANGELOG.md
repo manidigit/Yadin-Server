@@ -2,6 +2,17 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Architecture v5 Stage 1 (`shadow`) - فعال‌سازی حالت سایه‌ای روی سرور و وب + تجمیع فهرست باگ‌ها — 2026-12-21
+
+- **فعال‌سازی استقرار سرور روی `shadow` (`.github/workflows/deploy.yml`):**
+  - افزودن `V5_BILINGUAL_REVIEW_MODE=shadow`، `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true` به `.env` تولیدی در فرآیند استقرار خودکار، با حفظ پیش‌فرض ایمن `legacy` در کد پایه (`V5CutoverConfig.php`).
+- **اتصال کلاینت وب به وضعیت `v5Cutover` سرور و پایش مقایسه سایه‌ای (`web/js/`):**
+  - افزودن `api.ready()` در `web/js/core/api.js` و تابع `resolveEffectiveV5CutoverMode()` در `web/js/core/reviewEngine.js` برای دریافت خودکار حالت `shadow` از `/api/v1/ready` زمانی که کاربر تنظیم دستی دیگری انتخاب نکرده باشد.
+  - جمع‌آوری شمارنده‌های مقایسه سایه‌ای (`questionsChecked`، `v5AvailableCount`، `multiEquivalentCount`، `v5FallbackCount`) در `web/js/main.js` و `web/js/ui/reviewViews.js` هنگام ساخت سؤالات چهارگزینه‌ای و نمایش وضعیت زنده نسخه ۵ در کارت گزارش حجم پنل مدیر (`web/js/ui/adminView.js`).
+- **تجمیع باگ‌ها و به‌روزرسانی مستندات (`docs/V5_REMAINING_TASKS.md` و `docs/V5_STEP5_CUTOVER_RUNBOOK.md`):**
+  - ثبت باگ اختلاف ساعت MariaDB (`NOW()` به‌جای `UTC_TIMESTAMP()` در `StorageDiagnosticsService.php` و `DatabaseMaintenanceService.php`)، هم‌ترازی اندروید با `/api/v1/ready` و سایر موارد تعویق‌افتاده در بخش ۶ فایل `docs/V5_REMAINING_TASKS.md` برای حل یکجا پس از بررسی `shadow`.
+- **راستی‌آزمایی:** افزودن تست‌های واحد `resolveEffectiveV5CutoverMode` در `tests/bilingual-review.test.mjs` و بررسی پیکربندی در `tests/test_v5_step5_cutover.py`؛ عبور کامل آزمون‌های وب (`62/62`)، بررسی نحو جاوااسکریپت (`node --check`) و آزمون‌های پایتون (`42` موفق و `1` رد مشروط نبود بذر محلی).
+
 ## Web Admin & Docs - شفاف‌سازی خطای وضعیت مهاجرت، تصحیح کوئری‌های پیش‌پرواز و ثبت تاییدیه سرور زنده — 2026-12-21
 
 - **شفاف‌سازی خطاهای بررسی و اجرای مهاجرت در پنل وب (`web/js/main.js` و `web/js/ui/adminView.js`):**

@@ -803,7 +803,7 @@ function renderQuizBody(ctx, header, session, item, concept) {
         session.quizLevel || 'BEGINNER',
         session.usedDistractorCounts,
         {
-          v5CutoverMode: state.settings?.v5BilingualReviewMode || 'legacy',
+          v5CutoverMode: actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy',
           bilingualCatalog: state.bilingualCatalog || null,
           promptId: concept.id,
           currentUserId: state.user?.id ?? null,
@@ -814,6 +814,9 @@ function renderQuizBody(ctx, header, session, item, concept) {
       session.quizLevel = null;
       state.currentQuizQuestion = null;
       return renderFlashcardBody(ctx, header, session, item, concept);
+    }
+    if (qBuilt.shadowComparison) {
+      actions.recordShadowComparison?.(item.id, qBuilt.shadowComparison);
     }
     state.currentQuizQuestion = {
       ...qBuilt,

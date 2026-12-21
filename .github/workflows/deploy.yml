@@ -151,7 +151,7 @@ jobs:
             value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
             printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
           fi
-          printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\n' >> .env
+          printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=shadow\nV5_LAZY_CARD_STATE_READS=false\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
       - name: Deploy code and runtime configuration over explicit FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}

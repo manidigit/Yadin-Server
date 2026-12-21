@@ -83,8 +83,8 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 ## ۴. مراحل فعال‌سازی تدریجی (Staged Rollout)
 
-1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` و `022`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`).
-2. **مرحله ۱ — مقایسه سایه‌ای (`shadow`):** تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` (در حالی که `V5_LEGACY_DUAL_WRITE=true` و `V5_LAZY_CARD_STATE_READS=false`). پایش متریک `shadowComparison` و نبود خطای ساخت سؤال یا ناهماهنگی آمار.
+1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` و `022`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
+2. **مرحله ۱ — مقایسه سایه‌ای (`shadow`):** تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` در `.github/workflows/deploy.yml` (با حفظ `V5_LEGACY_DUAL_WRITE=true` و `V5_LAZY_CARD_STATE_READS=false`) و دریافت خودکار آن توسط کلاینت وب از `/api/v1/ready` (`resolveEffectiveV5CutoverMode`) همراه با نمایش شمارنده‌های نشست در پنل ادمین.
 3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** فعال‌سازی برای گروه محدود آزمایشی روی وب و اندروید با حفظ نوشتن دوگانه (`V5_LEGACY_DUAL_WRITE=true`) و بررسی نرخ بازگشت به فلش‌کارت، خطاهای ۴۰۹/۴۲۲ همگام‌سازی و نبود تکراری‌شماری تلاش‌های آفلاین.
 4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه:** تنظیم `V5_BILINGUAL_REVIEW_MODE=bilingual` و سپس `V5_LAZY_CARD_STATE_READS=true` (همچنان با `V5_LEGACY_DUAL_WRITE=true`). پس از پایان حداقل ۱۴ تا ۳۰ روز پایداری، تصمیم‌گیری جداگانه درباره پاک‌سازی جداول قدیمی انجام می‌شود.
 

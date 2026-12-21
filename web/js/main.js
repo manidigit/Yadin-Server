@@ -37,6 +37,7 @@ import {
   mergeSettings,
   recordReviewAnswer,
   resolveEffectiveAlgorithm,
+  resolveEffectiveV5CutoverMode,
 } from './core/reviewEngine.js';
 import {
   buildAndroidTopInstallPill,
@@ -197,6 +198,17 @@ const state = {
   subscriptionEntitlement: null,
   quotaTzState: null,
   subscriptionRefreshing: false,
+  serverCutover: null,
+  shadowStats: {
+    questionsChecked: 0,
+    v5AvailableCount: 0,
+    v5FallbackCount: 0,
+    multiEquivalentCount: 0,
+    optionDiffCount: 0,
+    seenItemIds: new Set(),
+    lastMode: 'legacy',
+    lastUpdatedAt: null,
+  },
 };
 
 const appRoot = document.getElementById('app');
@@ -879,9 +891,26 @@ const actions = {
     actions.startSession();
   },
 
+  getEffectiveV5CutoverMode: () => resolveEffectiveV5CutoverMode(state.settings, state.serverCutover),
+
+  recordShadowComparison: (itemId, shadowComparison) => {
+    if (!itemId || !shadowComparison || shadowComparison.mode !== 'shadow') return;
+    if (state.shadowStats.seenItemIds.has(itemId)) return;
+    state.shadowStats.seenItemIds.add(itemId);
+    state.shadowStats.questionsChecked += 1;
+    if (shadowComparison.v5Available) state.shadowStats.v5AvailableCount += 1;
+    if (shadowComparison.v5FallbackFlashcard) state.shadowStats.v5FallbackCount += 1;
+    if ((shadowComparison.v5ValidAnswerCount || 0) > 1) state.shadowStats.multiEquivalentCount += 1;
+    if (shadowComparison.v5Available && !shadowComparison.v5FallbackFlashcard && (shadowComparison.v5OptionCount || 0) !== 4) {
+      state.shadowStats.optionDiffCount += 1;
+    }
+    state.shadowStats.lastMode = shadowComparison.mode || 'shadow';
+    state.shadowStats.lastUpdatedAt = Date.now();
+  },
+
   startSession: () => {
     const entitlement = computeEntitlementFromState();
-    const v5Mode = state.settings?.v5BilingualReviewMode || 'legacy';
+    const v5Mode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
     let activeBilingualCatalog = null;
     if (v5Mode !== 'legacy') {
       const catKey = `${state.globalRevision}:${state.allConcepts.length}`;
@@ -908,6 +937,13 @@ const actions = {
       bilingualCatalog: activeBilingualCatalog,
       currentUserId: state.user?.id ?? null,
     });
+    if (v5Mode === 'shadow' && Array.isArray(s.items)) {
+      for (const sessionItem of s.items) {
+        if (sessionItem?.quizQuestion?.shadowComparison) {
+          actions.recordShadowComparison(sessionItem.id, sessionItem.quizQuestion.shadowComparison);
+        }
+      }
+    }
     if (s.totalItems === 0) {
       if (s.stopReason === 'DAILY_QUOTA_REACHED') {
         const capNum = formatFaNumber(entitlement?.entitlements?.maxDailyReviews ?? 20);
@@ -3858,12 +3894,16 @@ const actions = {
   loadAdminSubscriptionPolicy: async () => {
     if (state.user?.role !== 'admin') return;
     try {
-      const [policyResult, setupResult] = await Promise.allSettled([
+      const [policyResult, setupResult, readyResult] = await Promise.allSettled([
         api.adminGetSubscriptionPolicy(),
         api.adminSetupStatus(),
+        api.ready(),
       ]);
       if (policyResult.status === 'fulfilled' && policyResult.value?.policy) {
         state.adminSubscriptionPolicy = policyResult.value.policy;
+      }
+      if (readyResult.status === 'fulfilled' && readyResult.value?.v5Cutover) {
+        state.serverCutover = readyResult.value.v5Cutover;
       }
       if (setupResult.status === 'fulfilled' && setupResult.value && typeof setupResult.value.migrationsReady === 'boolean') {
         state.adminMigrationStatusKnown = true;
@@ -4366,6 +4406,16 @@ function resetSessionState() {
   state.maintenanceRun = null;
   state.adminOptimizationResult = null;
   state.adminOptimizationError = null;
+  state.shadowStats = {
+    questionsChecked: 0,
+    v5AvailableCount: 0,
+    v5FallbackCount: 0,
+    multiEquivalentCount: 0,
+    optionDiffCount: 0,
+    seenItemIds: new Set(),
+    lastMode: 'legacy',
+    lastUpdatedAt: null,
+  };
   hasHydratedReviewSetup = false;
   lastMeRefreshMs = 0;
   state.route = 'home';
@@ -4663,10 +4713,22 @@ async function loadAuthConfig() {
 }
 
 // Bootstrap application on page load
+async function loadServerCutoverStatus() {
+  try {
+    const res = await api.ready();
+    if (res?.v5Cutover && typeof res.v5Cutover === 'object') {
+      state.serverCutover = res.v5Cutover;
+    }
+  } catch {
+    // Non-critical server cutover readiness check
+  }
+}
+
 async function boot() {
   try {
     applyTheme('SYSTEM');
     actions.loadAndroidAppVersion();
+    void loadServerCutoverStatus();
     if (api.isAuthenticated()) {
       try {
         const cachedId = state.user?.id;

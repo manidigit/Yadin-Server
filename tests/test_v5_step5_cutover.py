@@ -71,8 +71,12 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("userCardStateMap.set(key, res.userCardState)", main_js)
 
         views_js = (ROOT / "web/js/ui/reviewViews.js").read_text(encoding="utf-8")
-        self.assertIn("v5CutoverMode: state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
+        self.assertIn("actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
         self.assertIn("bilingualCatalog: state.bilingualCatalog || null", views_js)
+
+        deploy_yml = (ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("V5_BILINGUAL_REVIEW_MODE=shadow", deploy_yml)
+        self.assertIn("V5_LEGACY_DUAL_WRITE=true", deploy_yml)
 
         repo_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt").read_text(encoding="utf-8")
         self.assertIn("val cutoverConfig = resolveV5CutoverConfig()", repo_kt)

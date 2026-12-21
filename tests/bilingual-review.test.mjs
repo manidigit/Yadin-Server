@@ -14,6 +14,7 @@ import {
   DEFAULT_SETTINGS,
   mergeSettings,
   resolveReviewCutoverMode,
+  resolveEffectiveV5CutoverMode,
   buildReviewSession,
   buildQuizQuestion,
   recordReviewAnswer,
@@ -468,3 +469,19 @@ test('Step 6 YadinSyncManager reconciles user_card_state pull with tie-breaker a
   assert.equal(saved.lapses, 2);
   assert.equal(saved.rev, 3);
 });
+
+test('Step 5 Stage 1 resolveEffectiveV5CutoverMode adopts server shadow mode unless locally overridden', () => {
+  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'shadow' }), 'shadow');
+  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'bilingual' }), 'bilingual');
+  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'legacy' }), 'legacy');
+  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'invalid' }), 'legacy');
+  assert.equal(
+    resolveEffectiveV5CutoverMode({ v5BilingualReviewMode: 'bilingual' }, { reviewMode: 'shadow' }),
+    'bilingual'
+  );
+  assert.equal(
+    resolveEffectiveV5CutoverMode({ v5BilingualReviewMode: 'legacy' }, { reviewMode: 'shadow' }),
+    'shadow'
+  );
+});
+

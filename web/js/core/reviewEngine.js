@@ -91,6 +91,14 @@ export function resolveReviewCutoverMode(settings) {
   return 'legacy';
 }
 
+export function resolveEffectiveV5CutoverMode(settings, serverCutover = null) {
+  const localMode = resolveReviewCutoverMode(settings);
+  if (localMode !== 'legacy') return localMode;
+  const serverRaw = String(serverCutover?.reviewMode || '').trim().toLowerCase();
+  if (serverRaw === 'shadow' || serverRaw === 'bilingual') return serverRaw;
+  return 'legacy';
+}
+
 function parseBoolSetting(val, fallback) {
   if (typeof val === 'boolean') return val;
   if (val === 'true' || val === '1' || val === 1) return true;

@@ -413,7 +413,8 @@ export class YadinApiClient {
   syncPull(cursor = 0, limit = 500) { return this.request('GET', '/sync/pull', { query: { cursor, limit } }); }
   syncPush(operations) { return this.request('POST', '/sync/push', { body: { operations } }); }
 
-  // ---- Admin ----
+  // ---- System & Admin ----
+  ready() { return this.request('GET', '/ready', { auth: false }); }
   adminSetupStatus() { return this.request('GET', '/admin/setup/status', { auth: false }); }
   adminRunSetup(bootstrapToken, payload) {
     return this.request('POST', '/admin/setup', {

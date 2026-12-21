@@ -711,6 +711,10 @@ export function renderAdminView(ctx) {
     el('strong', { style: { fontSize: '1.05rem' } }, value)
   );
 
+  const serverCutover = state.serverCutover || null;
+  const effectiveCutoverMode = actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy';
+  const shadowStats = state.shadowStats || { questionsChecked: 0, v5AvailableCount: 0, v5FallbackCount: 0, multiEquivalentCount: 0 };
+
   const storageCard = el('div', { className: 'card stack' },
     el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
       el('h3', { className: 'card-title', style: { margin: 0 } }, 'گزارش حجم پایگاه داده (فقط‌خواندنی)'),
@@ -719,6 +723,20 @@ export function renderAdminView(ctx) {
             `${String(storageReport.databaseEngine || 'mariadb').toUpperCase()} • ${formatFaNumber(storageSummary?.tableCount || 0)} جدول`
           )
         : el('span', { className: 'badge' }, 'بدون تغییر در دیتابیس')
+    ),
+    el('div', { className: 'card stack', style: { padding: '10px 12px', gap: '6px', margin: 0 } },
+      el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+        el('strong', { style: { fontSize: '0.88rem' } }, 'وضعیت مرور دوزبانه نسخه ۵ (Cutover)'),
+        el('span', { className: `badge ${effectiveCutoverMode === 'shadow' ? 'badge-warning' : (effectiveCutoverMode === 'bilingual' ? 'badge-success' : '')}` },
+          `${effectiveCutoverMode} (سرور: ${serverCutover?.reviewMode || 'نامشخص'})`
+        )
+      ),
+      el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
+        `نوشتن دوگانه: ${serverCutover?.legacyDualWrite === false ? 'غیرفعال' : 'فعال'} • خواندن تنبل: ${serverCutover?.lazyCardStateReads ? 'روشن' : 'خاموش'}` +
+        (shadowStats.questionsChecked > 0
+          ? ` • مقایسه سایه‌ای این نشست: ${formatFaNumber(shadowStats.questionsChecked)} سؤال (${formatFaNumber(shadowStats.v5AvailableCount)} دارای معادل، ${formatFaNumber(shadowStats.multiEquivalentCount)} چندمعادله، ${formatFaNumber(shadowStats.v5FallbackCount)} بازگشت فلش‌کارت)`
+          : (effectiveCutoverMode === 'shadow' ? ' • مقایسه سایه‌ای آماده است؛ با آغاز مرورهای چهارگزینه‌ای در این نشست آمار جمع‌آوری می‌شود.' : ''))
+      )
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem' } },
       'این گزارش فقط اندازهٔ جدول‌ها، شمار ردیف‌ها و آمار فنی رشد داده را می‌خواند؛ هیچ متن کلمه، نام، ایمیل یا دادهٔ شخصی در آن نیست و هیچ پاک‌سازی یا تغییری انجام نمی‌دهد.'
