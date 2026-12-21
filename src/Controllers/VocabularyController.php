@@ -237,6 +237,56 @@ final class VocabularyController
     }
 
     /**
+     * Admin-only read-only probe for both independent concept_relations hydration branches
+     * (source_concept_id IN and target_concept_id IN with is_bidirectional = 1), including EXPLAIN plans.
+     */
+    public function probeRelations(Request $request): Response
+    {
+        $body = trim($request->body) !== '' ? $request->json(4096) : [];
+        $cursorRaw = $body['cursor'] ?? 0;
+        $limitRaw = $body['limit'] ?? 1;
+        if (!is_int($cursorRaw) && !(is_string($cursorRaw) && ctype_digit($cursorRaw))) {
+            throw new ApiException('VALIDATION_ERROR', 'cursor must be a non-negative integer.', 422, ['field' => 'cursor']);
+        }
+        if (!is_int($limitRaw) && !(is_string($limitRaw) && ctype_digit($limitRaw))) {
+            throw new ApiException('VALIDATION_ERROR', 'limit must be a positive integer.', 422, ['field' => 'limit']);
+        }
+        $cursor = max(0, (int) $cursorRaw);
+        $limit = max(1, min(100, (int) $limitRaw));
+
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        $started = microtime(true);
+        try {
+            $report = $this->queryService->probeRelationsForCursor($cursor, $limit);
+            $report['elapsedMs'] = round((microtime(true) - $started) * 1000.0, 2);
+            $report['runtime'] = $logger->probeRuntime($this->queryService->pdo());
+            return Response::json($report);
+        } catch (\Throwable $e) {
+            $elapsedMs = round((microtime(true) - $started) * 1000.0, 2);
+            $diag = [
+                'correlationId' => $request->correlationId,
+                'endpoint' => '/api/v1/admin/diagnostics/snapshot/probe-relations',
+                'cursor' => $cursor,
+                'limit' => $limit,
+                'sinceRevision' => null,
+                'stage' => 'probeRelations:execute',
+                'conceptId' => null,
+                'conceptPublicId' => null,
+                'relatedPublicId' => null,
+            ];
+            $entry = $logger->recordFailure($e, $diag, $this->queryService->pdo(), true);
+            return Response::json([
+                'ok' => false,
+                'cursor' => $cursor,
+                'limit' => $limit,
+                'elapsedMs' => $elapsedMs,
+                'diagnosticsEnabled' => $logger->isEnabled(),
+                'failure' => $entry,
+            ]);
+        }
+    }
+
+    /**
      * Admin-only clear of the bounded snapshot diagnostic log buffer.
      */
     public function clearSnapshotDiagnostics(Request $request): Response

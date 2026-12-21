@@ -264,6 +264,7 @@ final class App
         $router->get('/api/v1/admin/diagnostics/storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->storageDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->post('/api/v1/admin/diagnostics/snapshot/probe', static fn(Request $r): Response => $getContainer()['vocabController']->probeSnapshot($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
+        $router->post('/api/v1/admin/diagnostics/snapshot/probe-relations', static fn(Request $r): Response => $getContainer()['vocabController']->probeRelations($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->delete('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->clearSnapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->post('/api/v1/admin/maintenance/optimize-storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->optimizeStorage($r), array_merge($adminChain, [$rateLimitMw('admin_maintenance', 120, 60, 30)]));
 

@@ -4049,6 +4049,30 @@ const actions = {
     }
   },
 
+  probeAdminSnapshotRelations: async (cursor = 0, limit = 1) => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    state.adminSnapshotProbeCursor = Number(cursor) || 0;
+    state.adminSnapshotProbeLimit = Math.max(1, Math.min(100, Number(limit) || 1));
+    render();
+    try {
+      const res = await api.adminProbeSnapshotRelations(state.adminSnapshotProbeCursor, state.adminSnapshotProbeLimit);
+      state.adminSnapshotRelationsProbeResult = res || null;
+      if (res?.ok) {
+        showToast(`بررسی دو شاخه روابط cursor=${state.adminSnapshotProbeCursor} موفق بود.`, 'success');
+      } else {
+        showToast(`خطا در بررسی دو شاخه روابط cursor=${state.adminSnapshotProbeCursor}`, 'error');
+      }
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در بررسی دو شاخه روابط';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
   clearAdminSnapshotDiagnostics: async () => {
     if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
     state.adminSnapshotDiagBusy = true;
@@ -4057,6 +4081,7 @@ const actions = {
     try {
       await api.adminClearSnapshotDiagnostics();
       state.adminSnapshotProbeResult = null;
+      state.adminSnapshotRelationsProbeResult = null;
       state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
       showToast('لاگ تشخیصی Snapshot پاک شد.', 'success');
     } catch (e) {
@@ -4072,6 +4097,7 @@ const actions = {
     const payload = {
       report: state.adminSnapshotDiagReport || null,
       lastProbe: state.adminSnapshotProbeResult || null,
+      relationsProbe: state.adminSnapshotRelationsProbeResult || null,
     };
     const text = JSON.stringify(payload, null, 2);
     try {

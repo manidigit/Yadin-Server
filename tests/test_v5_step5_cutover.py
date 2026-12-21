@@ -115,8 +115,13 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("if ($tidInt === $sourceInternalId)", pub_php)
 
         query_php = (ROOT / "src/Services/VocabularyQueryService.php").read_text(encoding="utf-8")
-        self.assertIn("OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1)", query_php)
-        self.assertIn("array_merge($ids, $ids)", query_php)
+        self.assertNotIn("OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1)", query_php)
+        self.assertNotIn("array_merge($ids, $ids)", query_php)
+        self.assertIn("WHERE source_concept_id IN ({$placeholders})", query_php)
+        self.assertIn("WHERE target_concept_id IN ({$placeholders})", query_php)
+        self.assertIn("AND is_bidirectional = 1", query_php)
+        self.assertIn("PDO::PARAM_INT", query_php)
+        self.assertIn("ksort($uniqueRelationsById, SORT_NUMERIC)", query_php)
 
         m021 = (ROOT / "database/migrations/021_bilingual_concepts_and_translations.sql").read_text(encoding="utf-8")
         self.assertNotIn("@tmp_id", m021)

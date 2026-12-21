@@ -80,6 +80,10 @@ jobs:
         env:
           DB_PORT: ${{ job.services.db.ports[3306] }}
         run: php tests/stage2a-sql-audit-maria.php
+      - name: Verify two-branch snapshot relations hydration against disposable MariaDB (native PS)
+        env:
+          DB_PORT: ${{ job.services.db.ports[3306] }}
+        run: php tests/snapshot-relations-maria.php
 
   deploy:
     needs: [validate, validate-mariadb]

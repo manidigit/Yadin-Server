@@ -891,9 +891,12 @@ export function renderAdminView(ctx) {
 
   const snapDiag = state.adminSnapshotDiagReport || null;
   const snapProbe = state.adminSnapshotProbeResult || null;
+  const snapRelProbe = state.adminSnapshotRelationsProbeResult || null;
   const snapEntries = Array.isArray(snapDiag?.entries) ? snapDiag.entries : [];
-  const snapRuntime = snapProbe?.runtime || snapDiag?.runtime || null;
-  const snapJsonObj = (snapDiag || snapProbe) ? { report: snapDiag, lastProbe: snapProbe } : null;
+  const snapRuntime = snapProbe?.runtime || snapRelProbe?.runtime || snapDiag?.runtime || null;
+  const snapJsonObj = (snapDiag || snapProbe || snapRelProbe)
+    ? { report: snapDiag, lastProbe: snapProbe, relationsProbe: snapRelProbe }
+    : null;
   const snapJsonText = snapJsonObj ? JSON.stringify(snapJsonObj, null, 2) : '';
   const probeCursorVal = state.adminSnapshotProbeCursor ?? 0;
   const probeLimitVal = state.adminSnapshotProbeLimit ?? 1;
@@ -935,6 +938,12 @@ export function renderAdminView(ctx) {
         disabled: Boolean(state.adminSnapshotDiagBusy),
         onClick: () => actions.probeAdminSnapshot(5000, 1),
       }, 'آزمایش cursor=5000'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminSnapshotDiagBusy),
+        onClick: () => actions.probeAdminSnapshotRelations(probeCursorVal, probeLimitVal),
+      }, 'تست دو شاخه روابط'),
       snapJsonObj
         ? el('button', {
             type: 'button',
@@ -1025,6 +1034,34 @@ export function renderAdminView(ctx) {
               )
             : el('div', { style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
                 `conceptId=${String(snapProbe.failure?.conceptId)} • publicId=${String(snapProbe.failure?.conceptPublicId)} • relatedId=${String(snapProbe.failure?.relatedPublicId)} • ${snapProbe.failure?.errorFile}:${snapProbe.failure?.errorLine} • SQLSTATE=${String(snapProbe.failure?.sqlState)} (${String(snapProbe.failure?.driverCode)}) • ${snapProbe.failure?.message || ''}`
+              )
+        )
+      : null,
+    snapRelProbe
+      ? el('div', {
+          className: 'card stack',
+          style: {
+            borderColor: snapRelProbe.ok ? 'var(--success-color, #16a34a)' : 'var(--danger-color)',
+            padding: '10px 12px',
+            gap: '4px',
+            margin: 0,
+            fontSize: '0.82rem',
+          },
+        },
+          el('strong', {}, snapRelProbe.ok
+            ? `بررسی دو شاخه روابط موفق: cursor=${snapRelProbe.cursor}, limit=${snapRelProbe.limit}, concepts=${snapRelProbe.conceptCount ?? 0}, uniqueRelations=${snapRelProbe.uniqueRelationCount ?? 0} (${snapRelProbe.elapsedMs}ms)`
+            : `بررسی دو شاخه روابط ناموفق: cursor=${snapRelProbe.cursor}, limit=${snapRelProbe.limit}`
+          ),
+          snapRelProbe.branches
+            ? el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                `source: ok=${String(snapRelProbe.branches.source?.ok)} rows=${snapRelProbe.branches.source?.rowCount ?? 0} (${snapRelProbe.branches.source?.elapsedMs ?? 0}ms)` +
+                (snapRelProbe.branches.source?.message ? ` err=${snapRelProbe.branches.source.message}` : '') +
+                ` | target: ok=${String(snapRelProbe.branches.target?.ok)} rows=${snapRelProbe.branches.target?.rowCount ?? 0} (${snapRelProbe.branches.target?.elapsedMs ?? 0}ms)` +
+                (snapRelProbe.branches.target?.message ? ` err=${snapRelProbe.branches.target.message}` : '') +
+                (snapRelProbe.dbVariables?.version ? ` | DB=${snapRelProbe.dbVariables.version}` : '')
+              )
+            : el('div', { style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                `${snapRelProbe.failure?.stage || 'probeRelations'}: ${snapRelProbe.failure?.exceptionClass || ''} ${snapRelProbe.failure?.message || ''}`
               )
         )
       : null,

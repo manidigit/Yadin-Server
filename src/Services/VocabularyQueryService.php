@@ -448,28 +448,60 @@ final class VocabularyQueryService
             $catsByConcept[(int) $cc['concept_id']][] = (string) $cc['category_public_id'];
         }
 
+        // Split OR filter across two independent queries with explicit PDO::PARAM_INT bindings.
+        // On MariaDB 10.6.28 with native prepared statements (ATTR_EMULATE_PREPARES = false),
+        // the combined OR + ORDER BY id ASC query over source_concept_id/target_concept_id triggered:
+        // SQLSTATE[HY000] 5: Out of memory (Needed 4294967264 bytes / 0xFFFFFFE0 uint32 underflow).
+        $uniqueRelationsById = [];
+        $selectRelationCols = 'id, public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
+                    relation_type, is_bidirectional, confidence, source, note';
+
         if (is_array($diagCtx)) {
-            $diagCtx['stage'] = 'hydrateConcepts:select_relations';
+            $diagCtx['stage'] = 'hydrateConcepts:select_relations_source';
             $diagCtx['conceptId'] = $ids[0] ?? null;
             $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
             $diagCtx['relatedPublicId'] = null;
         }
-        $relStmt = $this->pdo->prepare(
-            "SELECT public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
-                    relation_type, is_bidirectional, confidence, source, note
+        $relSourceStmt = $this->pdo->prepare(
+            "SELECT {$selectRelationCols}
              FROM concept_relations
-             WHERE (source_concept_id IN ({$placeholders})
-                    OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1))
-               AND deleted_at IS NULL
-             ORDER BY id ASC"
+             WHERE source_concept_id IN ({$placeholders})
+               AND deleted_at IS NULL"
         );
-        $relStmt->execute(array_merge($ids, $ids));
+        $this->bindIntList($relSourceStmt, $ids);
+        $relSourceStmt->execute();
+        foreach ($relSourceStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
+            $uniqueRelationsById[(int) $rel['id']] = $rel;
+        }
+
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:select_relations_target';
+            $diagCtx['conceptId'] = $ids[0] ?? null;
+            $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
+            $diagCtx['relatedPublicId'] = null;
+        }
+        $relTargetStmt = $this->pdo->prepare(
+            "SELECT {$selectRelationCols}
+             FROM concept_relations
+             WHERE target_concept_id IN ({$placeholders})
+               AND is_bidirectional = 1
+               AND deleted_at IS NULL"
+        );
+        $this->bindIntList($relTargetStmt, $ids);
+        $relTargetStmt->execute();
+        foreach ($relTargetStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
+            $uniqueRelationsById[(int) $rel['id']] = $rel;
+        }
+
+        // Preserve deterministic ORDER BY id ASC without triggering MariaDB filesort buffers.
+        ksort($uniqueRelationsById, SORT_NUMERIC);
+
         $idSet = array_fill_keys($ids, true);
         $relsBySourceConcept = [];
         if (is_array($diagCtx)) {
             $diagCtx['stage'] = 'hydrateConcepts:map_relations';
         }
-        foreach ($relStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
+        foreach ($uniqueRelationsById as $rel) {
             $srcId = (int) $rel['source_concept_id'];
             $tgtId = (int) $rel['target_concept_id'];
             if (is_array($diagCtx)) {
@@ -595,5 +627,219 @@ final class VocabularyQueryService
             'nextCursor' => $nextCursor,
             'hasMore' => $hasMore,
         ];
+    }
+
+    /**
+     * Read-only diagnostic probe for the two independent concept_relations hydration branches.
+     * Never alters or skips data; returns per-branch execution status, row counts, timings,
+     * query plans (EXPLAIN), column types, and safe MariaDB optimizer variables for admins.
+     *
+     * @return array<string, mixed>
+     */
+    public function probeRelationsForCursor(int $cursor, int $limit): array
+    {
+        $driver = 'unknown';
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'unknown';
+        }
+        $emulatePrepares = null;
+        if ($driver === 'mysql') {
+            try {
+                $emulatePrepares = (bool) $this->pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES);
+            } catch (\Throwable) {
+                $emulatePrepares = null;
+            }
+        }
+
+        $cStmt = $this->pdo->prepare(
+            "SELECT c.id, c.public_id
+             FROM concepts c
+             WHERE c.owner_user_id IS NULL
+               AND c.language_code = 'es'
+               AND c.status = 'published'
+               AND c.active = 1
+               AND c.id > :cursor
+             ORDER BY c.id ASC
+             LIMIT :limit"
+        );
+        $cStmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $cStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $cStmt->execute();
+        $conceptRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $ids = array_map(static fn(array $r): int => (int) $r['id'], $conceptRows);
+
+        $schemaInfo = [];
+        $dbVars = [];
+        if ($driver === 'mysql') {
+            try {
+                $colRows = $this->pdo->query('SHOW COLUMNS FROM concept_relations')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                foreach ($colRows as $col) {
+                    $schemaInfo[] = [
+                        'field' => (string) ($col['Field'] ?? ''),
+                        'type' => (string) ($col['Type'] ?? ''),
+                        'nullable' => (string) ($col['Null'] ?? ''),
+                        'key' => (string) ($col['Key'] ?? ''),
+                    ];
+                }
+            } catch (\Throwable $e) {
+                $schemaInfo = [['error' => $e::class . ': ' . substr($e->getMessage(), 0, 180)]];
+            }
+
+            try {
+                $varRows = $this->pdo->query(
+                    "SHOW VARIABLES WHERE Variable_name IN (
+                        'version', 'version_compile_machine',
+                        'sort_buffer_size', 'read_buffer_size',
+                        'read_rnd_buffer_size', 'join_buffer_size',
+                        'tmp_table_size', 'max_heap_table_size',
+                        'optimizer_switch'
+                    )"
+                )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                foreach ($varRows as $vr) {
+                    $name = (string) ($vr['Variable_name'] ?? '');
+                    $val = (string) ($vr['Value'] ?? '');
+                    $dbVars[$name] = strlen($val) > 512 ? substr($val, 0, 512) . '…' : $val;
+                }
+            } catch (\Throwable $e) {
+                $dbVars = ['error' => $e::class . ': ' . substr($e->getMessage(), 0, 180)];
+            }
+        }
+
+        if ($ids === []) {
+            return [
+                'ok' => true,
+                'cursor' => $cursor,
+                'limit' => $limit,
+                'conceptCount' => 0,
+                'conceptIds' => [],
+                'firstConceptPublicId' => null,
+                'dbDriver' => $driver,
+                'emulatePrepares' => $emulatePrepares,
+                'uniqueRelationCount' => 0,
+                'branches' => [
+                    'source' => ['ok' => true, 'skipped' => true, 'rowCount' => 0, 'elapsedMs' => 0.0, 'explain' => []],
+                    'target' => ['ok' => true, 'skipped' => true, 'rowCount' => 0, 'elapsedMs' => 0.0, 'explain' => []],
+                ],
+                'columns' => $schemaInfo,
+                'dbVariables' => $dbVars,
+            ];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $selectCols = 'id, public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note';
+        $branchSql = [
+            'source' => "SELECT {$selectCols} FROM concept_relations WHERE source_concept_id IN ({$placeholders}) AND deleted_at IS NULL",
+            'target' => "SELECT {$selectCols} FROM concept_relations WHERE target_concept_id IN ({$placeholders}) AND is_bidirectional = 1 AND deleted_at IS NULL",
+        ];
+
+        $branchResults = [];
+        $uniqueIds = [];
+        $allOk = true;
+
+        foreach ($branchSql as $name => $sql) {
+            $started = microtime(true);
+            $explain = [];
+            try {
+                if ($driver === 'mysql') {
+                    try {
+                        $exStmt = $this->pdo->prepare('EXPLAIN ' . $sql);
+                        $this->bindIntList($exStmt, $ids);
+                        $exStmt->execute();
+                        foreach ($exStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
+                            $explain[] = [
+                                'selectType' => $er['select_type'] ?? null,
+                                'table' => $er['table'] ?? null,
+                                'type' => $er['type'] ?? null,
+                                'possibleKeys' => $er['possible_keys'] ?? null,
+                                'key' => $er['key'] ?? null,
+                                'keyLen' => $er['key_len'] ?? null,
+                                'rows' => isset($er['rows']) ? (int) $er['rows'] : null,
+                                'extra' => $er['Extra'] ?? null,
+                            ];
+                        }
+                    } catch (\Throwable $exErr) {
+                        $explain[] = ['error' => $exErr::class . ': ' . substr($exErr->getMessage(), 0, 180)];
+                    }
+                } elseif ($driver === 'sqlite') {
+                    try {
+                        $exStmt = $this->pdo->prepare('EXPLAIN QUERY PLAN ' . $sql);
+                        $this->bindIntList($exStmt, $ids);
+                        $exStmt->execute();
+                        foreach ($exStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
+                            $explain[] = ['detail' => (string) ($er['detail'] ?? '')];
+                        }
+                    } catch (\Throwable $exErr) {
+                        $explain[] = ['error' => $exErr::class . ': ' . substr($exErr->getMessage(), 0, 180)];
+                    }
+                }
+
+                $stmt = $this->pdo->prepare($sql);
+                $this->bindIntList($stmt, $ids);
+                $stmt->execute();
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                foreach ($rows as $row) {
+                    $uniqueIds[(int) $row['id']] = true;
+                }
+                $branchResults[$name] = [
+                    'ok' => true,
+                    'skipped' => false,
+                    'rowCount' => count($rows),
+                    'elapsedMs' => round((microtime(true) - $started) * 1000.0, 2),
+                    'explain' => $explain,
+                ];
+            } catch (\Throwable $e) {
+                $allOk = false;
+                $sqlState = null;
+                $driverCode = null;
+                if ($e instanceof \PDOException) {
+                    $rawState = $e->errorInfo[0] ?? $e->getCode();
+                    $sqlState = is_scalar($rawState) ? substr((string) $rawState, 0, 16) : null;
+                    if (isset($e->errorInfo[1]) && is_scalar($e->errorInfo[1])) {
+                        $driverCode = (int) $e->errorInfo[1];
+                    }
+                }
+                $branchResults[$name] = [
+                    'ok' => false,
+                    'skipped' => false,
+                    'rowCount' => 0,
+                    'elapsedMs' => round((microtime(true) - $started) * 1000.0, 2),
+                    'explain' => $explain,
+                    'exceptionClass' => $e::class,
+                    'sqlState' => $sqlState,
+                    'driverCode' => $driverCode,
+                    'message' => substr($e->getMessage(), 0, 260),
+                ];
+            }
+        }
+
+        return [
+            'ok' => $allOk,
+            'cursor' => $cursor,
+            'limit' => $limit,
+            'conceptCount' => count($ids),
+            'conceptIds' => array_slice($ids, 0, 20),
+            'firstConceptPublicId' => (string) ($conceptRows[0]['public_id'] ?? ''),
+            'dbDriver' => $driver,
+            'emulatePrepares' => $emulatePrepares,
+            'uniqueRelationCount' => count($uniqueIds),
+            'branches' => $branchResults,
+            'columns' => $schemaInfo,
+            'dbVariables' => $dbVars,
+        ];
+    }
+
+    /**
+     * Binds positional integer parameters explicitly as PDO::PARAM_INT so native prepared
+     * statements (ATTR_EMULATE_PREPARES = false) transmit binary integers instead of strings.
+     *
+     * @param list<int> $ids
+     */
+    private function bindIntList(\PDOStatement $stmt, array $ids): void
+    {
+        foreach (array_values($ids) as $idx => $id) {
+            $stmt->bindValue($idx + 1, (int) $id, PDO::PARAM_INT);
+        }
     }
 }

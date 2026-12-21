@@ -200,4 +200,62 @@
 - **حذف اجبار ظاهری متغیرهای `SNAPSHOT_DIAGNOSTICS_*` در `.env.example`:** هر دو کلید به‌صورت کامنت‌شده با مقادیر پیش‌فرض داخلی (`true` و `100` در `SnapshotDiagnosticsLogger.php`) نگهداری شدند تا پنجره ورود متغیر در محیط Studio آن‌ها را درخواست نکند.
 - **راستی‌آزمایی:** `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` (**`20/20` موفق**)؛ اجرای محلی معادل هر ۶ کوئری ممیزی (تمام assertionها منطبق)؛ `php -l` و `validate-mariadb` در GitHub Actions پس از انتقال اجرا می‌شوند.
 
+---
+
+## ۱۱. رفع ریشه‌ای خطای `HTTP 500` در `hydrateConcepts:select_relations` (نسخه ۳.۲ — `2026-12-21`)
+
+### ۱. مشخصات واقعی خطای سرور زنده (گزارش‌شده از ابزار تشخیصی پنل مدیریت)
+- **محیط زنده:** PHP `8.3.38`، MariaDB `10.6.28`، درایور `mysql`، `PDO::ATTR_EMULATE_PREPARES = false` (`src/Database/Connection.php`).
+- **محل دقیق استثنا:** `src/Services/VocabularyQueryService.php` خط `466`، مرحله `hydrateConcepts:select_relations`:
+  ```text
+  PDOException — SQLSTATE[HY000]: General error: 5
+  Out of memory (Needed 4294967264 bytes)
+  ```
+- **دستور خطاساز:** `$relStmt->execute(array_merge($ids, $ids));` روی کوئری ترکیبی:
+  `WHERE (source_concept_id IN (...) OR (target_concept_id IN (...) AND is_bidirectional = 1)) AND deleted_at IS NULL ORDER BY id ASC`.
+- **الگوی تکرار زنده:** `cursor=0&limit=1`، `cursor=0&limit=500` و `cursor=1&limit=1` همگی دقیقاً در خط `466` با همان عدد حافظه خطا می‌دادند، در حالی که `cursor=5000&limit=1` موفق بود.
+
+### ۲. بررسی ساختار جدول `concept_relations` و علت عددی `4294967264` بایت
+- **ساختار کلیدی (`005_concept_relations_and_focus_pool.sql` + `021_bilingual_concepts_and_translations.sql`):**
+  - ستون‌های `id`، `owner_user_id`، `source_concept_id` و `target_concept_id` همگی `BIGINT UNSIGNED` هستند و `is_bidirectional` از نوع `TINYINT(1)` و `deleted_at` از نوع `DATETIME NULL` است.
+  - ایندکس‌های موجود:
+    - `PRIMARY KEY (id)`
+    - `UNIQUE KEY uq_concept_relations_public (public_id)`
+    - `UNIQUE KEY uq_concept_relations_edge (owner_scope_key, source_concept_id, target_concept_id, relation_type)`
+    - `KEY idx_concept_relations_source (owner_user_id, source_concept_id, deleted_at)` (ستون اول `owner_user_id` در شرط `WHERE` این کوئری حضور ندارد)
+    - `KEY idx_concept_relations_target (owner_user_id, target_concept_id, deleted_at)` (ستون اول `owner_user_id` در شرط `WHERE` این کوئری حضور ندارد)
+    - `KEY idx_concept_relations_type (relation_type)`
+    - `KEY idx_concept_relations_target_type (target_concept_id, relation_type)` (افزوده‌شده در `021`)
+- **علت عدد غیرعادی `4294967264` بایت:**
+  - این مقدار برابر `2^32 - 32` (`0xFFFFFFE0`) است؛ یعنی یک سرریز/زیرریز عدد صحیح بدون علامت ۳۲بیتی (`-32` در قالب `uint32`) داخل مسیر تخصیص حافظه بهینه‌ساز یا بافر مرتب‌سازی MariaDB `10.6.28` و **مرتبط با `memory_limit` در PHP نیست**.
+  - ترکیب دو عامل در کوئری قبلی این مسیر خطاساز را فعال می‌کرد:
+    1. شرط `OR` بین دو ستون ایندکس‌شده (`source_concept_id IN (...) OR (target_concept_id IN (...) AND is_bidirectional = 1)`) همراه با `ORDER BY id ASC` (مسیر `index_merge` / `filesort` در MariaDB `10.6.28`).
+    2. ارسال آرایه خام به `$relStmt->execute(array_merge($ids, $ids))` تحت `PDO::ATTR_EMULATE_PREPARES => false` که شناسه‌های عددی `BIGINT UNSIGNED` را به‌جای `PDO::PARAM_INT` (عدد دودویی) به‌صورت `PDO::PARAM_STR` (رشته) در پروتکل Native Prepared Statement ارسال می‌کند.
+- **نکته معماری برای آینده (بدون ایجاد مهاجرت `023*.sql` در این مرحله):** ایندکس‌های فعلی `idx_concept_relations_source` و `idx_concept_relations_target` با `owner_user_id` شروع می‌شوند؛ اگر پس از استقرار و بررسی خروجی `EXPLAIN` در ابزار تشخیصی نیاز به ایندکس مستقیم‌تر روی `(source_concept_id, deleted_at)` و `(target_concept_id, is_bidirectional, deleted_at)` دیده شود، تنها در مرحله مجزای موردتأیید بررسی خواهد شد.
+
+### ۳. اصلاح اعمال‌شده (بدون هیچ دورزدن ممنوعه)
+- **بازنویسی `VocabularyQueryService::hydrateConcepts()` (`src/Services/VocabularyQueryService.php`):**
+  - جایگزینی کوئری ترکیبی `OR` و `array_merge($ids, $ids)` با **دو کوئری کاملاً مستقل**:
+    1. `hydrateConcepts:select_relations_source`: `WHERE source_concept_id IN ({$placeholders}) AND deleted_at IS NULL`
+    2. `hydrateConcepts:select_relations_target`: `WHERE target_concept_id IN ({$placeholders}) AND is_bidirectional = 1 AND deleted_at IS NULL`
+  - حذف `ORDER BY id ASC` از داخل SQL (پرهیز از بافر `filesort` در MariaDB) و افزودن `id` به `SELECT` هر دو شاخه برای یکتاسازی در PHP (`$uniqueRelationsById[(int) $rel['id']] = $rel`) و مرتب‌سازی قطعی صعودی (`ksort($uniqueRelationsById, SORT_NUMERIC)`).
+  - بایند صریح تمام شناسه‌ها با `PDO::PARAM_INT` از طریق متد کمکی `bindIntList()`.
+  - حفظ کامل جهت اصلی روابط (`sourceConceptId`/`targetConceptId`)، اتصال روی `srcId` و برای روابط دوسویه (`tgtId !== srcId`) روی `tgtId`، عدم حذف/عبور خاموش از هیچ رابطه یا خطایی، عدم تغییر `memory_limit`، و حفظ پشتیبانی از روابط شخصی (بدون افزودن فیلتر `owner_user_id IS NULL` در `hydrateConcepts()`).
+- **تقویت ابزار تشخیصی پنل مدیریت (بدون نیاز به SSH):**
+  - افزودن متد `VocabularyQueryService::probeRelationsForCursor()`، اکشن `VocabularyController::probeRelations()`، مسیر `POST /api/v1/admin/diagnostics/snapshot/probe-relations` (`src/App.php`) و دکمه «تست دو شاخه روابط» در کارت `snapshotDiagCard` (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`).
+  - این ابزار هر دو شاخه `source` و `target` را مستقل آزمایش می‌کند و وضعیت، شمار ردیف‌ها، زمان اجرا، طرح `EXPLAIN`، نوع ستون‌های `concept_relations` و متغیرهای غیرحساس بهینه‌ساز/نسخه MariaDB را نمایش می‌دهد.
+
+### ۴. آزمون‌های رگرسیون و راستی‌آزمایی
+- **به‌روزرسانی `tests/test_v5_step5_cutover.py`:** جایگزینی assertionهای قدیمی (`OR` و `array_merge($ids, $ids)`) با کنترل دو شاخه مستقل، `PDO::PARAM_INT` و `ksort`.
+- **افزودن تست جدید در `tests/test_stage2a_multilingual_audit.py`:** کنترل نبود `OR`، نبود `array_merge($ids, $ids)`، نبود `memory_limit`، نبود `catch (` داخل `hydrateConcepts`، نبود فیلتر `owner_user_id IS NULL` روی روابط، و بررسی سیم‌کشی کامل مسیر/UI `probe-relations`.
+- **افزودن `tests/snapshot-relations-maria.php` و اتصال به `.github/workflows/deploy.yml` (`validate-mariadb`):** تست واقعی روی MariaDB `10.6` با `PDO::ATTR_EMULATE_PREPARES => false` شامل رابطه یک‌طرفه، دوسویه مشترک در یک صفحه، دوسویه با فقط مقصد در صفحه، حلقه به خود (`self-loop`)، رابطه حذف‌نرم‌شده (`deleted_at`)، روابط شخصی و اعتبارسنجی `probeRelationsForCursor()` با `EXPLAIN`.
+- **محدودیت محیط محلی:** ابزارهای `php` و `mariadb` در این محیط نصب نیستند؛ `php -l`، `tests/run.php` و `tests/snapshot-relations-maria.php` پس از انتقال در GitHub Actions اجرا می‌شوند.
+
+### ۵. گام‌های تأیید پس از استقرار روی سرور زنده
+1. تأیید سبزشدن `validate` و `validate-mariadb` (شامل `tests/snapshot-relations-maria.php`) در GitHub Actions.
+2. در پنل مدیریت وب، اجرای **«آزمایش زنده cursor=0»**، **«آزمایش cursor=1»**، **`cursor=0&limit=500`** (از فرم دلخواه با توجه به سقف فرم `100` و اسکریپت پایتون) و دکمه **«تست دو شاخه روابط»** برای ثبت خروجی `EXPLAIN` واقعی.
+3. اجرای کامل آزمون صفحه‌بندی کاتالوگ از ابتدا تا انتها:
+   `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100`
+4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+
 

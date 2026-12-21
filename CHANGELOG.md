@@ -2,6 +2,15 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 3.2) - رفع ریشه‌ای خطای حافظه MariaDB `10.6.28` در `hydrateConcepts:select_relations` — 2026-12-21
+
+- **رفع علت اصلی خطای `HTTP 500` زنده (`SQLSTATE[HY000] 5: Out of memory (Needed 4294967264 bytes)` در خط `466`):**
+  - جایگزینی کوئری ترکیبی `OR` و `array_merge($ids, $ids)` در `VocabularyQueryService::hydrateConcepts()` (`src/Services/VocabularyQueryService.php`) با **دو کوئری مستقل** (`source_concept_id IN (...)` و `target_concept_id IN (...) AND is_bidirectional = 1`) همراه با بایند صریح `PDO::PARAM_INT` برای جلوگیری از ارسال رشته‌ای شناسه‌های `BIGINT UNSIGNED` تحت `ATTR_EMULATE_PREPARES => false`.
+  - حذف `ORDER BY id ASC` از SQL برای جلوگیری از بافر `filesort` در MariaDB `10.6.28`، یکتاسازی بر اساس `id` و مرتب‌سازی قطعی صعودی (`ksort(..., SORT_NUMERIC)`) در PHP با حفظ کامل جهت روابط، اتصال دوسویه و روابط شخصی (بدون تغییر `memory_limit` و بدون حذف یا عبور خاموش از هیچ رابطه/خطایی).
+- **تقویت ابزار تشخیصی پنل مدیریت (`probe-relations`):** افزودن `VocabularyQueryService::probeRelationsForCursor()`، `VocabularyController::probeRelations()`، مسیر `POST /api/v1/admin/diagnostics/snapshot/probe-relations` (`src/App.php`) و دکمه «تست دو شاخه روابط» در کارت `snapshotDiagCard` (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`) با نمایش وضعیت، زمان، شمار ردیف‌ها، `EXPLAIN`، نوع ستون‌ها و متغیرهای غیرحساس MariaDB.
+- **آزمون‌های رگرسیون و CI:** افزودن `tests/snapshot-relations-maria.php` (اجرا روی MariaDB `10.6` با `ATTR_EMULATE_PREPARES => false` در `.github/workflows/deploy.yml`)، به‌روزرسانی `tests/test_v5_step5_cutover.py` و افزودن آزمون رگرسیون ایستا در `tests/test_stage2a_multilingual_audit.py`.
+- **مستندات (`docs/V5_MULTILINGUAL_STAGE2A_REPORT.md` §۱۱ و `docs/V5_REMAINING_TASKS.md` §۷):** ثبت کامل تحلیل ساختار/ایندکس `concept_relations`، علت عددی `2^32 - 32` (`0xFFFFFFE0`) و چک‌لیست تأیید پس از استقرار (`scripts/verify_snapshot_pagination.py`). مرحله 2B و مهاجرت `023*.sql` همچنان متوقف هستند.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 3.1) - تفکیک اعتبار پیوند ترجمه از `target_language` و پاک‌سازی `.env.example` — 2026-12-21
 
 - **رفع خطای واقعی `validate-mariadb` (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** افزودن `structurally_valid_target_count` (مستقل از `target_lang_is_valid`)، هم‌ترازی شاخه `NORMAL` در `raw_tr_target_count` با `cb.src_lang = 'es'` و محاسبه `had_invalid_tr_targets` از `cl.raw_tr_target_count > cl.structurally_valid_target_count` تا `invalid_target_language_rows` و `rows_with_filtered_invalid_links` کاملاً مستقل بمانند.

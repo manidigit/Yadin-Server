@@ -363,6 +363,57 @@ class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
         self.assertIn("/vocabulary/snapshot", verifier_src)
         self.assertIn("hasMore", verifier_src)
 
+    def test_hydrate_concepts_two_branch_relations_fix_and_probe_wiring(self) -> None:
+        query_src = (REPO_ROOT / "src" / "Services" / "VocabularyQueryService.php").read_text(encoding="utf-8")
+        hydrate_start = query_src.index("public function hydrateConcepts(")
+        hydrate_end = query_src.index("    /**\n     * Paginated list of active global relations")
+        hydrate_body_raw = query_src[hydrate_start:hydrate_end]
+        hydrate_body = "\n".join(
+            line for line in hydrate_body_raw.splitlines() if not line.lstrip().startswith("//")
+        )
+
+        # Must remove the crashing MariaDB OR query and string-bound array_merge($ids, $ids)
+        self.assertNotIn("OR (target_concept_id IN", hydrate_body)
+        self.assertNotIn("array_merge($ids, $ids)", hydrate_body)
+        self.assertNotIn("ORDER BY id ASC", hydrate_body)
+
+        # Must NOT introduce forbidden workarounds or drop personal relations
+        self.assertNotIn("memory_limit", query_src)
+        self.assertNotIn("catch (", hydrate_body)
+        self.assertNotIn("owner_user_id IS NULL", hydrate_body)
+
+        # Must use two independent branches, explicit PDO::PARAM_INT binding, and numeric ksort
+        self.assertIn("hydrateConcepts:select_relations_source", hydrate_body)
+        self.assertIn("hydrateConcepts:select_relations_target", hydrate_body)
+        self.assertIn("WHERE source_concept_id IN ({$placeholders})", hydrate_body)
+        self.assertIn("WHERE target_concept_id IN ({$placeholders})", hydrate_body)
+        self.assertIn("AND is_bidirectional = 1", hydrate_body)
+        self.assertIn("$this->bindIntList($relSourceStmt, $ids);", hydrate_body)
+        self.assertIn("$this->bindIntList($relTargetStmt, $ids);", hydrate_body)
+        self.assertIn("ksort($uniqueRelationsById, SORT_NUMERIC);", hydrate_body)
+        self.assertIn("PDO::PARAM_INT", query_src)
+        self.assertIn("public function probeRelationsForCursor(", query_src)
+
+        app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/admin/diagnostics/snapshot/probe-relations", app_src)
+
+        controller_src = (REPO_ROOT / "src" / "Controllers" / "VocabularyController.php").read_text(encoding="utf-8")
+        self.assertIn("function probeRelations(", controller_src)
+
+        api_js = (REPO_ROOT / "web" / "js" / "core" / "api.js").read_text(encoding="utf-8")
+        self.assertIn("adminProbeSnapshotRelations(", api_js)
+        main_js = (REPO_ROOT / "web" / "js" / "main.js").read_text(encoding="utf-8")
+        self.assertIn("probeAdminSnapshotRelations:", main_js)
+        admin_view_js = (REPO_ROOT / "web" / "js" / "ui" / "adminView.js").read_text(encoding="utf-8")
+        self.assertIn("تست دو شاخه روابط", admin_view_js)
+
+        maria_rel_test = REPO_ROOT / "tests" / "snapshot-relations-maria.php"
+        self.assertTrue(maria_rel_test.exists())
+        maria_rel_src = maria_rel_test.read_text(encoding="utf-8")
+        self.assertIn("PDO::ATTR_EMULATE_PREPARES => false", maria_rel_src)
+        workflow = (REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("tests/snapshot-relations-maria.php", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
