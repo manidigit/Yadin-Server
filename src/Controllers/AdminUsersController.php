@@ -51,7 +51,8 @@ final class AdminUsersController
         @set_time_limit(300);
         try {
             return Response::json($this->setupService->applyPendingMigrations());
-        } catch (\RuntimeException $error) {
+        } catch (\Throwable $error) {
+            error_log(sprintf('[Yadin][AdminUsersController::applyMigrations] %s: %s', $error::class, $error->getMessage()));
             throw new ApiException('MIGRATION_FAILED', $error->getMessage(), 409);
         }
     }

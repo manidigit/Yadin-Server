@@ -3,18 +3,11 @@
 -- Target: MariaDB 10.6+ (InnoDB, utf8mb4_unicode_ci)
 -- Safe & idempotent: never alters learning/difficulty/review_history/focus/session tables.
 
--- 1. Extend concepts with language_code, binary full_text, owner_scope_key, and active uniqueness hash
+-- 1. Extend concepts with language_code, binary full_text, and owner_scope_key
 ALTER TABLE concepts
     ADD COLUMN IF NOT EXISTS owner_scope_key BIGINT UNSIGNED GENERATED ALWAYS AS (COALESCE(owner_user_id, 0)) STORED AFTER owner_user_id,
     ADD COLUMN IF NOT EXISTS language_code VARCHAR(12) NOT NULL DEFAULT 'es' AFTER owner_scope_key,
-    ADD COLUMN IF NOT EXISTS full_text VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL AFTER language_code,
-    ADD COLUMN IF NOT EXISTS active_unique_hash CHAR(64) GENERATED ALWAYS AS (
-        CASE
-            WHEN deleted_at IS NULL AND active = 1 AND full_text IS NOT NULL
-                THEN SHA2(CONCAT(COALESCE(owner_user_id, 0), ':', language_code, ':', CAST(full_text AS BINARY)), 256)
-            ELSE NULL
-        END
-    ) STORED AFTER full_text;
+    ADD COLUMN IF NOT EXISTS full_text VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL AFTER language_code;
 
 CREATE INDEX IF NOT EXISTS idx_concepts_lang_active_status_owner
     ON concepts (language_code, active, status, owner_user_id);
@@ -38,6 +31,16 @@ JOIN (
 SET c.full_text = es_src.primary_es_text
 WHERE c.language_code = 'es'
   AND (c.full_text IS NULL OR c.full_text = '');
+
+-- Add active uniqueness hash in a separate step after base columns exist
+ALTER TABLE concepts
+    ADD COLUMN IF NOT EXISTS active_unique_hash CHAR(64) GENERATED ALWAYS AS (
+        CASE
+            WHEN deleted_at IS NULL AND active = 1 AND full_text IS NOT NULL
+                THEN SHA2(CONCAT(COALESCE(owner_user_id, 0), ':', language_code, ':', CAST(full_text AS BINARY)), 256)
+            ELSE NULL
+        END
+    ) STORED AFTER full_text;
 
 -- Guard unique index creation after full_text backfill
 CREATE UNIQUE INDEX IF NOT EXISTS uq_concepts_active_scope_lang_hash

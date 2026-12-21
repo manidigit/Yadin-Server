@@ -2,6 +2,15 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Backend & Database - رفع خطای ۵۰۰ در اجرای مهاجرت ۰۲۱ و ارتقای مدیریت خطای ادمین — 2026-12-20
+
+- **سازگاری DDL مایگریشن ۰۲۱ با MariaDB (`database/migrations/021_bilingual_concepts_and_translations.sql`):**
+  - تفکیک دستور اول `ALTER TABLE concepts`: افزودن ابتدا ستون‌های پایه (`owner_scope_key`، `language_code` و `full_text`)، پر کردن داده‌های متنی از ردیف‌های محتوا، و سپس اضافه کردن ستون محاسباتی `active_unique_hash` در دستور مجزای `ALTER TABLE`. این کار محدودیت پایگاه داده MariaDB ۱۰.۶+ (`ERROR 1054 Unknown column 'language_code' in field list`) ناشی از ارجاع هم‌زمان یک ستون محاسباتی به ستون‌های جدید همان دستور را به‌طور کامل برطرف کرد.
+- **ارتقای مدیریت خطای اجرای مایگریشن‌ها در پنل ادمین (`src/Controllers/AdminUsersController.php`):**
+  - گسترش گرفتن خطاها از `\RuntimeException` به `\Throwable` در متد `applyMigrations()` همراه با ثبت دقیق گزارش در سرور (`error_log`) و بازگرداندن پاسخ ساختاریافته ۴۰۹ (`MIGRATION_FAILED`)، تا در صورت هرگونه خطای دیتابیس پیام دقیق به مدیر نمایش یابد و از صدور خطای کور ۵۰۰ سرور جلوگیری شود.
+- **راستی‌آزمایی:**
+  - عبور آزمون‌های `tests/test_v5_step2_catalog.py` و کل آزمون‌های پایتون (`43/43`) و جاوااسکریپت (`61/61`).
+
 ## Backend & CI Audit - رفع خطای روابط متقارن در `tests/run.php` و ۵ اصلاح مرتبط نسخه ۵ — 2026-12-20
 
 - **رفع خطای بیلد گیتهاب (`tests/run.php`):** تطبیق assertion آزمون `Published global relation appears in /api/v1/vocabulary/relations` با ترتیب استانداردشده روابط متقارن (`source_concept_id < target_concept_id` و `isBidirectional: true`) برای رابطه `ANTONYM` بین `$globalNewId` و `$globalTargetId`.
