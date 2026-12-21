@@ -1,33 +1,36 @@
 {
-  "schema": "yadin.v5.stage2a.migration_audit",
-  "mode": "READ_ONLY_DRY_RUN_SIMULATION",
+  "schema": "yadin.v5.stage2a.migration_audit.v2",
+  "mode": "READ_ONLY_DRY_RUN_CONFIRMATION_POLICY",
   "operationalDatabaseModified": false,
   "referenceDay": "2026-12-21",
+  "nToOneIncompleteHistoryPolicy": "CONFIRMATION_REVIEW",
   "invariants": {
     "conservationOk": true,
     "crossDirectionTransferCount": 0,
+    "approximateFormulaExecutedCount": 0,
     "artificialFsrsSm2BlendCount": 0,
     "ambiguousHistoryDeletedCount": 0,
-    "ambiguousHistoryDuplicatedCount": 0
+    "ambiguousHistoryDuplicatedCount": 0,
+    "legacyRowsPreservedForConfirmationReview": true
   },
   "summaryTotals": {
-    "totalInputRows": 22,
-    "mappedExact": 9,
-    "mappedConservative": 8,
+    "totalInputRows": 23,
+    "alreadyFaKeyedReverseRows": 2,
+    "rowsWithFilteredInvalidLinks": 2,
+    "mappedExact": 7,
+    "mappedConservative": 10,
     "ambiguousCompound": 2,
-    "unresolved": 3,
-    "cardinalityOneToOne": 8,
-    "cardinalityNToOne": 8,
+    "unresolved": 4,
+    "cardinalityOneToOne": 6,
+    "cardinalityNToOne": 10,
     "cardinalityOneToN": 3,
-    "cardinalityNoTarget": 3,
+    "cardinalityNoTarget": 4,
     "duplicateHistoryAttemptRows": 2,
-    "reverseTargetCollisionGroups": 4,
-    "potentialLevelDrops": 4,
-    "learnedDowngraded": 3,
-    "potentialDueDateShifts": 4,
-    "newlyOverdueCards": 4,
-    "replayedCompleteHistoryGroups": 1,
-    "simulatedConservativeIncompleteGroups": 3
+    "reverseTargetCollisionGroups": 5,
+    "replayReadyCompleteGroups": 1,
+    "confirmationReviewGroups": 4,
+    "learnedRowsProtectedFromAutoDowngrade": 3,
+    "permanentAutoDowngradesApplied": 0
   },
   "perUserDirection": [
     {
@@ -36,6 +39,8 @@
       "promptLanguage": "es",
       "targetLanguage": "fa",
       "totalInputRows": 3,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
         "MAPPED_EXACT": 2,
         "MAPPED_CONSERVATIVE": 0,
@@ -53,33 +58,25 @@
         "uniqueAttemptIds": 3,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 1,
+        "cardsReplayReadyWithFullMetadata": 1,
+        "cardsIncompleteOrMissingEngineMeta": 0,
         "cardsMissingHistory": 2
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 1,
-        "afterConservativeSimLearnedCount": 1,
-        "progressDeltaPct": 0.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 0,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
+      "confirmationPlans": [],
       "samples": [
         {
           "legacyCardId": 3,
           "direction": "NORMAL",
           "class": "UNRESOLVED",
           "cardinality": "NO_TARGET",
-          "reason": "missing_or_inactive_es_concept"
+          "reason": "invalid_or_inactive_es_concept"
         }
       ]
     },
@@ -89,6 +86,8 @@
       "promptLanguage": "fa",
       "targetLanguage": "es",
       "totalInputRows": 7,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 1,
       "reconciliationClasses": {
         "MAPPED_EXACT": 1,
         "MAPPED_CONSERVATIVE": 4,
@@ -106,52 +105,29 @@
         "uniqueAttemptIds": 6,
         "duplicateAttemptIdRows": 1,
         "sameTimestampCollisionRows": 1,
-        "cardsWithCompleteHistory": 3,
-        "cardsWithIncompleteHistory": 1,
+        "cardsReplayReadyWithFullMetadata": 3,
+        "cardsIncompleteOrMissingEngineMeta": 1,
         "cardsMissingHistory": 3
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 2,
-        "completeHistoryReplayGroups": 1,
-        "conservativeSimulationOnlyGroups": 1,
-        "potentialLeitnerLevelDrops": 2,
-        "levelDropRatePct": 28.57,
-        "learnedCardsDowngraded": 1,
-        "stageTransitions": {
-          "LEARNED->DAILY": 1,
-          "MONTHLY->DAILY": 1
-        },
-        "potentialDueDateShifts": 2,
-        "meanDueShiftDays": 18.0,
-        "maxDueShiftDays": 21,
-        "newlyOverdueCards": 2,
-        "beforeLearnedCount": 1,
-        "afterConservativeSimLearnedCount": 0,
-        "progressDeltaPct": -14.29
+        "replayReadyCompleteGroups": 1,
+        "confirmationReviewGroups": 1,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
-      "samples": [
+      "confirmationPlans": [
         {
-          "targetFaId": 101,
-          "targetFaText": "خانه",
-          "collidingEsConceptIds": [
-            1,
-            2
-          ],
-          "legacyStages": [
-            "LEARNED",
-            "DAILY"
-          ],
-          "conservativeStage": "DAILY",
-          "conservativeDueDay": "2026-12-20",
-          "replayedStage": "DAILY",
-          "replayedDueDay": "2026-12-20",
-          "simulationMode": "HISTORY_REPLAY_AND_CONSERVATIVE_COMPARED",
-          "blendedFsrsSm2": false
-        },
-        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
           "targetFaId": 102,
           "targetFaText": "خودرو",
-          "collidingEsConceptIds": [
+          "preservedLegacyCardIds": [
+            6,
+            7
+          ],
+          "preservedSourceConceptIds": [
             3,
             4
           ],
@@ -159,12 +135,114 @@
             "MONTHLY",
             "DAILY"
           ],
-          "conservativeStage": "DAILY",
-          "conservativeDueDay": "2026-12-21",
-          "replayedStage": null,
-          "replayedDueDay": null,
-          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
-          "blendedFsrsSm2": false
+          "protectedLegacyMaxStage": "MONTHLY",
+          "lowestPeerStageObserved": "DAILY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-21",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u1-r-6"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (MONTHLY) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
+        }
+      ],
+      "samples": [
+        {
+          "targetFaId": 101,
+          "targetFaText": "خانه",
+          "collidingLegacyCardIds": [
+            4,
+            5
+          ],
+          "policy": "REPLAY_WITH_REAL_APP_ENGINE",
+          "replayAssessment": {
+            "replayStatus": "REPLAY_READY_FOR_REAL_ENGINE",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 4,
+            "duplicateAttemptsDeduped": 1,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [],
+            "uniqueAttemptIdsOrdered": [
+              "u1-r-1",
+              "u1-r-2",
+              "u1-r-3",
+              "u1-r-4"
+            ],
+            "observedAlgorithmVersions": [
+              "sm2_v1"
+            ]
+          }
+        },
+        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
+          "targetFaId": 102,
+          "targetFaText": "خودرو",
+          "preservedLegacyCardIds": [
+            6,
+            7
+          ],
+          "preservedSourceConceptIds": [
+            3,
+            4
+          ],
+          "legacyStages": [
+            "MONTHLY",
+            "DAILY"
+          ],
+          "protectedLegacyMaxStage": "MONTHLY",
+          "lowestPeerStageObserved": "DAILY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-21",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u1-r-6"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (MONTHLY) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
         },
         {
           "legacyCardId": 9,
@@ -181,7 +259,9 @@
           "direction": "REVERSE",
           "class": "UNRESOLVED",
           "cardinality": "NO_TARGET",
-          "reason": "no_active_translation_target"
+          "alreadyFaKeyed": false,
+          "filteredInvalidLinks": 1,
+          "reason": "no_valid_active_fa_target"
         }
       ]
     },
@@ -191,6 +271,8 @@
       "promptLanguage": "es",
       "targetLanguage": "fa",
       "totalInputRows": 2,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
         "MAPPED_EXACT": 2,
         "MAPPED_CONSERVATIVE": 0,
@@ -208,26 +290,18 @@
         "uniqueAttemptIds": 1,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 1,
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 1,
         "cardsMissingHistory": 1
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 1,
-        "afterConservativeSimLearnedCount": 1,
-        "progressDeltaPct": 0.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 0,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
+      "confirmationPlans": [],
       "samples": []
     },
     {
@@ -236,6 +310,8 @@
       "promptLanguage": "fa",
       "targetLanguage": "es",
       "totalInputRows": 2,
+      "alreadyFaKeyedReverseRows": 1,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
         "MAPPED_EXACT": 1,
         "MAPPED_CONSERVATIVE": 0,
@@ -253,26 +329,18 @@
         "uniqueAttemptIds": 2,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 2,
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 2,
         "cardsMissingHistory": 0
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 1,
-        "afterConservativeSimLearnedCount": 1,
-        "progressDeltaPct": 0.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 0,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
+      "confirmationPlans": [],
       "samples": [
         {
           "legacyCardId": 13,
@@ -293,6 +361,8 @@
       "promptLanguage": "es",
       "targetLanguage": "fa",
       "totalInputRows": 1,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
         "MAPPED_EXACT": 1,
         "MAPPED_CONSERVATIVE": 0,
@@ -310,26 +380,18 @@
         "uniqueAttemptIds": 0,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 0,
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 0,
         "cardsMissingHistory": 1
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 0,
-        "afterConservativeSimLearnedCount": 0,
-        "progressDeltaPct": 0.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 0,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
+      "confirmationPlans": [],
       "samples": []
     },
     {
@@ -338,6 +400,8 @@
       "promptLanguage": "fa",
       "targetLanguage": "es",
       "totalInputRows": 4,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
         "MAPPED_EXACT": 0,
         "MAPPED_CONSERVATIVE": 4,
@@ -351,38 +415,33 @@
         "NO_TARGET": 0
       },
       "historyAudit": {
-        "totalHistoryRows": 2,
-        "uniqueAttemptIds": 2,
+        "totalHistoryRows": 3,
+        "uniqueAttemptIds": 3,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 2,
-        "cardsMissingHistory": 2
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 3,
+        "cardsMissingHistory": 1
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 2,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 2,
-        "potentialLeitnerLevelDrops": 2,
-        "levelDropRatePct": 50.0,
-        "learnedCardsDowngraded": 2,
-        "stageTransitions": {
-          "LEARNED->DAILY": 1,
-          "LEARNED->WEEKLY": 1
-        },
-        "potentialDueDateShifts": 2,
-        "meanDueShiftDays": 27.0,
-        "maxDueShiftDays": 28,
-        "newlyOverdueCards": 2,
-        "beforeLearnedCount": 2,
-        "afterConservativeSimLearnedCount": 0,
-        "progressDeltaPct": -50.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 2,
+        "learnedRowsProtectedFromAutoDowngrade": 2,
+        "permanentAutoDowngradesApplied": 0
       },
-      "samples": [
+      "confirmationPlans": [
         {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
           "targetFaId": 102,
           "targetFaText": "خودرو",
-          "collidingEsConceptIds": [
+          "preservedLegacyCardIds": [
+            15,
+            16
+          ],
+          "preservedSourceConceptIds": [
             3,
             4
           ],
@@ -390,17 +449,47 @@
             "LEARNED",
             "WEEKLY"
           ],
-          "conservativeStage": "WEEKLY",
-          "conservativeDueDay": "2026-12-21",
-          "replayedStage": null,
-          "replayedDueDay": null,
-          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
-          "blendedFsrsSm2": false
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "WEEKLY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-21",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u3-r-1"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
         },
         {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
           "targetFaId": 108,
           "targetFaText": "صاحب‌خانه",
-          "collidingEsConceptIds": [
+          "preservedLegacyCardIds": [
+            17,
+            18
+          ],
+          "preservedSourceConceptIds": [
             9,
             10
           ],
@@ -408,12 +497,135 @@
             "LEARNED",
             "DAILY"
           ],
-          "conservativeStage": "DAILY",
-          "conservativeDueDay": "2026-12-19",
-          "replayedStage": null,
-          "replayedDueDay": null,
-          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
-          "blendedFsrsSm2": false
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "DAILY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-19",
+          "earliestPeerDueDay": "2026-12-19",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 2,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u3-r-2",
+              "u3-r-3"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
+        }
+      ],
+      "samples": [
+        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
+          "targetFaId": 102,
+          "targetFaText": "خودرو",
+          "preservedLegacyCardIds": [
+            15,
+            16
+          ],
+          "preservedSourceConceptIds": [
+            3,
+            4
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "WEEKLY"
+          ],
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "WEEKLY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-21",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u3-r-1"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
+        },
+        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
+          "targetFaId": 108,
+          "targetFaText": "صاحب‌خانه",
+          "preservedLegacyCardIds": [
+            17,
+            18
+          ],
+          "preservedSourceConceptIds": [
+            9,
+            10
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "DAILY"
+          ],
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "DAILY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-19",
+          "earliestPeerDueDay": "2026-12-19",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 2,
+            "duplicateAttemptsDeduped": 0,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version",
+              "missing:desired_retention",
+              "missing:fsrs_rating"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u3-r-2",
+              "u3-r-3"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
         }
       ]
     },
@@ -423,60 +635,65 @@
       "promptLanguage": "es",
       "targetLanguage": "fa",
       "totalInputRows": 1,
+      "alreadyFaKeyedReverseRows": 0,
+      "rowsWithFilteredInvalidLinks": 1,
       "reconciliationClasses": {
-        "MAPPED_EXACT": 1,
+        "MAPPED_EXACT": 0,
         "MAPPED_CONSERVATIVE": 0,
         "AMBIGUOUS_COMPOUND": 0,
-        "UNRESOLVED": 0
+        "UNRESOLVED": 1
       },
       "cardinalities": {
-        "ONE_TO_ONE": 1,
+        "ONE_TO_ONE": 0,
         "N_TO_ONE": 0,
         "ONE_TO_N": 0,
-        "NO_TARGET": 0
+        "NO_TARGET": 1
       },
       "historyAudit": {
         "totalHistoryRows": 0,
         "uniqueAttemptIds": 0,
         "duplicateAttemptIdRows": 0,
         "sameTimestampCollisionRows": 0,
-        "cardsWithCompleteHistory": 0,
-        "cardsWithIncompleteHistory": 0,
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 0,
         "cardsMissingHistory": 1
       },
-      "collisionAndConservativeSimulation": {
+      "collisionAndConfirmationPolicy": {
         "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 0,
-        "afterConservativeSimLearnedCount": 0,
-        "progressDeltaPct": 0.0
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 0,
+        "learnedRowsProtectedFromAutoDowngrade": 0,
+        "permanentAutoDowngradesApplied": 0
       },
-      "samples": []
+      "confirmationPlans": [],
+      "samples": [
+        {
+          "legacyCardId": 20,
+          "direction": "NORMAL",
+          "class": "UNRESOLVED",
+          "cardinality": "NO_TARGET",
+          "reason": "no_valid_active_fa_target",
+          "filteredInvalidLinks": 1
+        }
+      ]
     },
     {
       "userId": 4,
       "direction": "REVERSE",
       "promptLanguage": "fa",
       "targetLanguage": "es",
-      "totalInputRows": 2,
+      "totalInputRows": 3,
+      "alreadyFaKeyedReverseRows": 1,
+      "rowsWithFilteredInvalidLinks": 0,
       "reconciliationClasses": {
-        "MAPPED_EXACT": 1,
-        "MAPPED_CONSERVATIVE": 0,
+        "MAPPED_EXACT": 0,
+        "MAPPED_CONSERVATIVE": 2,
         "AMBIGUOUS_COMPOUND": 0,
         "UNRESOLVED": 1
       },
       "cardinalities": {
-        "ONE_TO_ONE": 1,
-        "N_TO_ONE": 0,
+        "ONE_TO_ONE": 0,
+        "N_TO_ONE": 2,
         "ONE_TO_N": 0,
         "NO_TARGET": 1
       },
@@ -485,36 +702,123 @@
         "uniqueAttemptIds": 1,
         "duplicateAttemptIdRows": 1,
         "sameTimestampCollisionRows": 1,
-        "cardsWithCompleteHistory": 1,
-        "cardsWithIncompleteHistory": 0,
-        "cardsMissingHistory": 1
+        "cardsReplayReadyWithFullMetadata": 0,
+        "cardsIncompleteOrMissingEngineMeta": 1,
+        "cardsMissingHistory": 2
       },
-      "collisionAndConservativeSimulation": {
-        "nToOneCollisionGroups": 0,
-        "completeHistoryReplayGroups": 0,
-        "conservativeSimulationOnlyGroups": 0,
-        "potentialLeitnerLevelDrops": 0,
-        "levelDropRatePct": 0.0,
-        "learnedCardsDowngraded": 0,
-        "stageTransitions": {},
-        "potentialDueDateShifts": 0,
-        "meanDueShiftDays": 0.0,
-        "maxDueShiftDays": 0,
-        "newlyOverdueCards": 0,
-        "beforeLearnedCount": 0,
-        "afterConservativeSimLearnedCount": 0,
-        "progressDeltaPct": 0.0
+      "collisionAndConfirmationPolicy": {
+        "nToOneCollisionGroups": 1,
+        "replayReadyCompleteGroups": 0,
+        "confirmationReviewGroups": 1,
+        "learnedRowsProtectedFromAutoDowngrade": 1,
+        "permanentAutoDowngradesApplied": 0
       },
+      "confirmationPlans": [
+        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
+          "targetFaId": 106,
+          "targetFaText": "آب",
+          "preservedLegacyCardIds": [
+            22,
+            23
+          ],
+          "preservedSourceConceptIds": [
+            106,
+            7
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "WEEKLY"
+          ],
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "WEEKLY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-22",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 1,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u4-r-1"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
+        }
+      ],
       "samples": [
         {
           "legacyCardId": 21,
           "direction": "REVERSE",
           "class": "UNRESOLVED",
           "cardinality": "NO_TARGET",
-          "reason": "no_active_translation_target"
+          "alreadyFaKeyed": false,
+          "filteredInvalidLinks": 0,
+          "reason": "invalid_or_inactive_source_concept"
+        },
+        {
+          "policy": "CONFIRMATION_REVIEW",
+          "confirmationStatus": "PENDING_CONFIRMATION",
+          "permanentAutoDowngradeApplied": false,
+          "targetFaId": 106,
+          "targetFaText": "آب",
+          "preservedLegacyCardIds": [
+            22,
+            23
+          ],
+          "preservedSourceConceptIds": [
+            106,
+            7
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "WEEKLY"
+          ],
+          "protectedLegacyMaxStage": "LEARNED",
+          "lowestPeerStageObserved": "WEEKLY",
+          "hasDivergentLegacyStages": true,
+          "confirmationDueDay": "2026-12-21",
+          "earliestPeerDueDay": "2026-12-22",
+          "replayAssessment": {
+            "replayStatus": "NON_REPLAYABLE_MISSING_ALGORITHM_METADATA",
+            "requiresRealAppEngine": true,
+            "approximateFormulaExecuted": false,
+            "blendedParameters": false,
+            "uniqueAttempts": 1,
+            "duplicateAttemptsDeduped": 1,
+            "crossDirectionBlockedCount": 0,
+            "crossDirectionBlockedAttemptIds": [],
+            "missingMetadataReasons": [
+              "missing:algorithm_version"
+            ],
+            "uniqueAttemptIdsOrdered": [
+              "u4-r-1"
+            ],
+            "observedAlgorithmVersions": []
+          },
+          "resolutionRules": {
+            "onCorrectConfirmation": "Restore active state at protectedLegacyMaxStage (LEARNED) using the real app scheduler to compute the next interval; set status=CONFIRMED.",
+            "onWrongConfirmation": "Apply exactly one real scheduler failure transition (no silent mass reset) and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED.",
+            "whileUnanswered": "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+          }
         }
       ]
     }
   ],
-  "dataSource": "stage2a_dry_run_4user_fixture"
+  "dataSource": "stage2a_rev2_dry_run_4user_fixture"
 }

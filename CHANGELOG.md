@@ -2,6 +2,15 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 2) - اصلاحات ۷گانه بازبینی مستقل — 2026-12-21
+
+- **اصلاح ممیزی SQL فقط‌خواندنی (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** حذف شمارش خام `COUNT(DISTINCT tr.fa_id)` و جایگزینی با شمارش روی مفاهیم معتبر (`fa_from_es.id`/`es_from_fa.id`) با کنترل کامل مالکیت (`owner_scope_key`)، `active=1`، `status='published'`، `deleted_at IS NULL`، زبان دقیق، تفکیک `ALREADY_FA_KEYED_REVERSE` از `LEGACY_ES_KEYED_REVERSE` و محاسبه بار کاری `CONFIRMATION_REVIEW`.
+- **اصلاح شبیه‌ساز مهاجرت و سیاست مرور تأییدی (`scripts/stage2a_migration_audit.py` و `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`):** حذف `or True`، افزودن آزمون منفی واقعی جلوگیری از نشت بین‌جهتی، حذف فرمول‌های تقریبی FSRS/SM-2 (مستندسازی کمبود `algorithm_version`/`desired_retention`/`fsrs_rating` در `003`) و جایگزینی تنزل خودکار محافظه‌کارانه با سیاست غیرمخرب `CONFIRMATION_REVIEW` (`permanentAutoDowngradesApplied = 0`, `learnedRowsProtectedFromAutoDowngrade = 3`).
+- **لایه مستقل پالایش فارسی پیش از طبقه‌بندی (`scripts/persian_preprocessing_stage2a.py`):** حذف `868` رکورد نویز (`SPANISH_PROSE_OR_LATIN: 831`, `SQL_FRAGMENT: 25`, `GRAMMAR_META_EXPLANATION: 12`) و `48` تکرار دقیق از `1,560` رکورد خام، جداسازی امن برچسب‌های کوتاه پرانتزی، نگهداری `455` مورد مرکب/مبهم و گزارش `6` خوشه نیم‌فاصله بدون ادغام یا شکستن خودکار.
+- **ارزیابی غیرچرخه‌ای و مقایسه آستانه‌ها (`scripts/persian_classifier_stage2a.py`، `scripts/evaluate_persian_stage2a.py` و `docs/V5_STAGE2A_PERSIAN_EVALUATION.md`):** جداسازی `rule_score` خام غیرکالیبره‌شده (`calibrated_probability = null`)، حذف ۱۶ مورد هم‌پوشان با `STAGE_LEXICONS` (`628` واقعی خارج از واژه‌نامه: `48` طبقه‌بندی‌شده، `580` `UNCLASSIFIED`)، مقایسه ۵ آستانه `0.35..0.75` روی بنچمارک مستقل `48`آیتمی و رفع باگ `ezafe_estimate >= 4` که جملات ۵کلمه‌ای را به مرحله ۱۳ می‌برد.
+- **ایزوله‌سازی خطای زنده `/vocabulary/snapshot` (`HTTP 500`):** با آزمون دودویی روی `cursor` و `sinceRevision` اثبات شد خطا دقیقاً درون `VocabularyQueryService::hydrateConcepts()` رخ می‌دهد (`correlationId: 27538979-9d59-47ca-90ac-b8e6b00b8447`, `02855643-c061-41ab-89ca-e63ddc6bfeb3`).
+- **راستی‌آزمایی:** `tests/test_stage2a_multilingual_audit.py` (**`9/9`**)، ۸ مجموعه پایه پایتون (**`42` موفق، `1` skip**) و پایه وب (**`62/62`**). صفر تغییر در کد تولیدی، `021`/`022` یا دیتابیس عملیاتی؛ `023*.sql` ساخته نشده است.
+
 ## Multilingual Architecture v5 Stage 2A - ممیزی فقط‌خواندنی پیش از مهاجرت، شبیه‌سازی آشتی سوابق و طبقه‌بند مستقل فارسی — 2026-12-21
 
 - **اسکریپت SQL فقط‌خواندنی MariaDB و شبیه‌ساز آشتی (`database/audits/stage2a_pre_migration_readonly_audit.sql` و `scripts/stage2a_migration_audit.py`):**

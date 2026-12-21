@@ -367,7 +367,10 @@ class PersianClassificationResult:
     classification_status: str          # CLASSIFIED | UNCLASSIFIED
     priority_stage: int | None          # 1..20 or None
     default_difficulty: str             # EASY | MEDIUM | HARD | VERY_HARD
-    confidence: float
+    rule_score: float                   # Deterministic heuristic evidence score [0..1] — NOT a calibrated probability
+    confidence: float                   # Legacy alias equal to rule_score (uncalibrated heuristic score)
+    calibrated_probability: float | None  # Strictly None until calibrated on human-labeled real catalog data
+    score_is_calibrated_probability: bool
     register: str                       # SPOKEN_EVERYDAY | NEUTRAL | WRITTEN_FORMAL | LITERARY_ARCHAIC
     has_compound_delimiter: bool
     is_compound_verb: bool
@@ -387,6 +390,7 @@ def classify_persian_entry(
     entry_type: str | None = None,
     grammar_role: str | None = None,
     is_negative: bool = False,
+    score_threshold: float = CONFIDENCE_THRESHOLD,
 ) -> PersianClassificationResult:
     """
     Classifies a Persian entry independently into:
@@ -530,7 +534,7 @@ def classify_persian_entry(
             grammar_floor = max(grammar_floor, 5)
         if has_subj_cond:
             grammar_floor = max(grammar_floor, 10)
-        if has_passive or ezafe_estimate >= 4:
+        if has_passive or tok_count >= 7:
             grammar_floor = max(grammar_floor, 13)
         stage = min(20, max(ceiling, grammar_floor))
         confidence = round(0.62 + 0.25 * known_ratio, 2)
@@ -548,7 +552,7 @@ def classify_persian_entry(
             unclassified_reason = "insufficient_verified_persian_corpus_evidence"
         rule_trace.append(f"unclassified:{unclassified_reason}")
 
-    if stage is not None and confidence < CONFIDENCE_THRESHOLD:
+    if stage is not None and confidence < score_threshold:
         unclassified_reason = unclassified_reason or "below_confidence_threshold"
         stage = None
 
@@ -653,7 +657,10 @@ def classify_persian_entry(
         classification_status=status,
         priority_stage=stage,
         default_difficulty=difficulty,
+        rule_score=confidence,
         confidence=confidence,
+        calibrated_probability=None,
+        score_is_calibrated_probability=False,
         register=register,
         has_compound_delimiter=has_delim,
         is_compound_verb=is_compound_verb,

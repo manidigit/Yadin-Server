@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """
-Stage 2A Evaluator for the Independent Persian 20-Stage & Difficulty Classifier.
+Stage 2A Revision-2 Evaluator for Independent Persian Classifier.
 
-Supports:
-  - Optional `--seed path/to/vocabulary_seed.json` to evaluate all live FA concepts (~25,037).
-  - Default mode: combines all real Persian items extractable from repository artifacts
-    (docs/V5_STEP2_AMBIGUITY_AUDIT.json, database/migrations/*.sql, web/data/learning-groups.v1.json)
-    with the native Persian frequency/calibration lexicon & boundary/UNCLASSIFIED probes.
-
-Produces:
-  - docs/V5_STAGE2A_PERSIAN_SAMPLES.json (>= 30 samples for every stage 1..20 + UNCLASSIFIED)
-  - docs/V5_STAGE2A_PERSIAN_EVALUATION.md (corpus, methodology, cross-tab, samples for human review)
+Strictly enforces Revision-2 quality controls:
+  1. Runs the standalone preprocessing layer (`persian_preprocessing_stage2a.py`) FIRST
+     to reject SQL fragments, Spanish/Latin prose, grammar meta explanations, and exact
+     duplicates, while holding compound/delimiter items without automatic merge/split.
+  2. Separates REAL out-of-lexicon repo items from the classifier's self-calibration lexicon
+     (`STAGE_LEXICONS`) — ZERO circular validation!
+  3. Runs an independent, strictly out-of-lexicon holdout benchmark (`OUT_OF_LEXICON_HOLDOUT`)
+     with explicit gold expectations (verified disjoint from `STAGE_LEXICONS`) to compare
+     experimental score thresholds: 0.35, 0.45, 0.55, 0.65, 0.75.
+  4. Never labels hardcoded heuristic `rule_score` as a calibrated probability.
+  5. Supports `--seed path/to/vocabulary_seed.json` to process all live Persian concepts once
+     `/api/v1/vocabulary/snapshot` HTTP 500 is resolved or a DB export is provided.
 """
 
 from __future__ import annotations
@@ -30,344 +33,403 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import persian_classifier_stage2a as pc  # noqa: E402
+import persian_preprocessing_stage2a as pp  # noqa: E402
 
 FORBIDDEN_UI_WORDS = ("\u0633\u0627\u0645\u0627\u0646\u0647", "\u0628\u0627\u0633\u0646")
 
-# Authentic boundary, hard, spoken, compositional, and UNCLASSIFIED probe items
-BOUNDARY_AND_OOV_PROBES: list[tuple[str, str, str]] = [
-    # Stage-boundary compositional & homograph cases
-    ("شیر", "WORD", "probe_homograph"),
-    ("مهر", "WORD", "probe_homograph"),
-    ("سیر", "WORD", "probe_homograph"),
-    ("تیر", "WORD", "probe_homograph"),
-    ("ملک", "WORD", "probe_homograph"),
-    ("کشت", "WORD", "probe_homograph"),
-    ("می‌خواهم آب بنوشم", "SENTENCE", "probe_compositional"),
-    ("امروز به خانه می‌روم", "SENTENCE", "probe_compositional"),
-    ("می‌توانم کمک کنم", "PHRASE", "probe_compositional"),
-    ("نمی‌دانم کجا است", "PHRASE", "probe_compositional"),
-    ("دیروز باران آمد", "PHRASE", "probe_compositional"),
-    ("فردا به فرودگاه می‌روم", "SENTENCE", "probe_compositional"),
-    ("لطفاً این را توضیح دهید", "SENTENCE", "probe_compositional"),
-    ("چند نفر در جلسه هستند", "SENTENCE", "probe_compositional"),
-    ("باید این فرم را امضا کنید", "SENTENCE", "probe_subjunctive"),
-    ("اگر وقت دارید تماس بگیرید", "SENTENCE", "probe_conditional"),
-    ("در حالی که منتظر بودم باران گرفت", "SENTENCE", "probe_subordinate"),
-    ("این قرارداد هنوز امضا نشده است", "SENTENCE", "probe_passive"),
-    ("آزمایش خون نشان می‌دهد التهاب دارد", "SENTENCE", "probe_medical"),
-    ("هنگام سبقت گرفتن فاصله ایمنی را رعایت کنید", "SENTENCE", "probe_driving"),
-    ("متهم در دادگاه حکم استیناف را دریافت کرد", "SENTENCE", "probe_legal"),
-    ("با وجود شرایط سخت کنار آمدیم", "SENTENCE", "probe_semi_opaque"),
-    ("علی‌رغم ملاحظات قبلی موضوع متعاقباً ابلاغ می‌شود", "SENTENCE", "probe_formal"),
-    # Genuine low-evidence / OOV / regional / obscure technical -> UNCLASSIFIED
-    ("گلپر کوهی تازه", "PHRASE", "probe_unclassified_oov"),
-    ("سماور برنجی قدیمی", "PHRASE", "probe_unclassified_oov"),
-    ("ترخون خشک‌شده", "WORD", "probe_unclassified_oov"),
-    ("زعفران قائنات", "PHRASE", "probe_unclassified_oov"),
-    ("کاسنی وحشی", "PHRASE", "probe_unclassified_oov"),
-    ("نمدمالی سنتی", "WORD", "probe_unclassified_oov"),
-    ("قلم‌زنی مس", "PHRASE", "probe_unclassified_oov"),
-    ("فیروزه‌کوبی نیشابور", "PHRASE", "probe_unclassified_oov"),
-    ("خاتم‌کاری چوب", "PHRASE", "probe_unclassified_oov"),
-    ("گیوه‌بافی محلی", "WORD", "probe_unclassified_oov"),
-    ("گبه دست‌بافت", "PHRASE", "probe_unclassified_oov"),
-    ("سفیداب پودری", "PHRASE", "probe_unclassified_oov"),
-    ("شربت سکنجبین خانگی", "PHRASE", "probe_unclassified_oov"),
-    ("آش دوغ محلی", "PHRASE", "probe_unclassified_oov"),
-    ("باقالی‌پلو با ماهیچه", "PHRASE", "probe_unclassified_oov"),
-    ("ته‌چین زعفرانی", "PHRASE", "probe_unclassified_oov"),
-    ("زرشک‌پلو مجلسی", "PHRASE", "probe_unclassified_oov"),
-    ("خورشت فسنجان", "PHRASE", "probe_unclassified_oov"),
-    ("کباب کوبیده زغالی", "PHRASE", "probe_unclassified_oov"),
-    ("میرزاقاسمی گیلانی", "PHRASE", "probe_unclassified_oov"),
-    ("پسته اکبری رفسنجان", "PHRASE", "probe_unclassified_oov"),
-    ("تخم شربتی خنک", "PHRASE", "probe_unclassified_oov"),
-    ("عرقیات گیاهی کاشان", "PHRASE", "probe_unclassified_oov"),
-    ("چرخ‌دنگ ساعت", "PHRASE", "probe_unclassified_oov"),
-    ("پیچ‌گوشتی دوسو", "PHRASE", "probe_unclassified_oov"),
-    ("انبردست عایق‌دار", "PHRASE", "probe_unclassified_oov"),
-    ("مته الماسه ریز", "PHRASE", "probe_unclassified_oov"),
-    ("جوشکاری قوس الکتریکی", "PHRASE", "probe_unclassified_oov"),
-    ("تراشکاری دقیق قطعات", "PHRASE", "probe_unclassified_oov"),
-    ("آچار فرانسه متوسط", "PHRASE", "probe_unclassified_oov"),
-    ("رنده‌کاری نجاری", "PHRASE", "probe_unclassified_oov"),
-    ("سیم‌چین کوچک", "WORD", "probe_unclassified_oov"),
+EXPERIMENTAL_THRESHOLDS = (0.35, 0.45, 0.55, 0.65, 0.75)
+
+# Independent holdout set strictly disjoint from pc.STAGE_LEXICONS (verified by unit tests!).
+# Tuple: (persian_text, entry_type, expected_status, expected_stage_range_or_None, note)
+# Expected ranges represent human pedagogical judgment prior to inspecting classifier outputs.
+OUT_OF_LEXICON_HOLDOUT: list[tuple[str, str, str, tuple[int, int] | None, str]] = [
+    # Classifiable out-of-lexicon compositional / rule-governed items
+    ("می‌خواهم آب بنوشم", "SENTENCE", "CLASSIFIED", (1, 4), "everyday request"),
+    ("امروز به خانه می‌روم", "SENTENCE", "CLASSIFIED", (1, 4), "simple present movement"),
+    ("می‌توانم کمک کنم", "PHRASE", "CLASSIFIED", (1, 5), "polite modal help"),
+    ("نمی‌دانم کجا است", "PHRASE", "CLASSIFIED", (1, 4), "basic negative wh-question"),
+    ("دیروز باران آمد", "PHRASE", "CLASSIFIED", (2, 5), "simple past weather"),
+    ("فردا به فرودگاه می‌روم", "SENTENCE", "CLASSIFIED", (2, 6), "routine travel future"),
+    ("لطفاً این را توضیح دهید", "SENTENCE", "CLASSIFIED", (3, 7), "polite classroom request"),
+    ("چند نفر در جلسه هستند", "SENTENCE", "CLASSIFIED", (5, 9), "workplace question"),
+    ("باید این فرم را امضا کنید", "SENTENCE", "CLASSIFIED", (8, 12), "subjunctive obligation + admin"),
+    ("اگر وقت دارید تماس بگیرید", "SENTENCE", "CLASSIFIED", (8, 13), "conditional everyday"),
+    ("این قرارداد هنوز امضا نشده است", "SENTENCE", "CLASSIFIED", (11, 16), "passive admin"),
+    ("آزمایش خون نشان می‌دهد التهاب دارد", "SENTENCE", "CLASSIFIED", (12, 15), "medical diagnostic"),
+    ("هنگام سبقت گرفتن فاصله ایمنی را رعایت کنید", "SENTENCE", "CLASSIFIED", (13, 16), "driving safety rule"),
+    ("متهم در دادگاه حکم استیناف را دریافت کرد", "SENTENCE", "CLASSIFIED", (14, 17), "legal appeal"),
+    ("علی‌رغم ملاحظات قبلی موضوع متعاقباً ابلاغ می‌شود", "SENTENCE", "CLASSIFIED", (16, 19), "formal official memo"),
+    ("آینه بغل ماشین شکسته است", "SENTENCE", "CLASSIFIED", (12, 16), "automotive part"),
+    ("حکم تخلیه از دادگاه صادر شد", "SENTENCE", "CLASSIFIED", (13, 17), "legal eviction"),
+    ("داروسازی بالینی و تجویز آنتی‌بیوتیک", "PHRASE", "CLASSIFIED", (12, 16), "medical specialized"),
+    ("به‌صورت تلفنی سفارش دادم", "PHRASE", "CLASSIFIED", (4, 8), "transparent everyday compound verb"),
+    ("سفر کاری لغو شد", "PHRASE", "CLASSIFIED", (4, 9), "workplace transaction"),
+    ("خرید اینترنتی پرداخت شد", "PHRASE", "CLASSIFIED", (4, 10), "everyday e-commerce"),
+    ("پزشک دارو تجویز کرد", "PHRASE", "CLASSIFIED", (12, 16), "medical prescription"),
+    ("در صورت تخلف جریمه می‌شوید", "SENTENCE", "CLASSIFIED", (13, 17), "formal legal warning"),
+    ("تغییر پارادایم علمی در فلسفه", "PHRASE", "CLASSIFIED", (17, 20), "academic abstract"),
+    ("بررسی آنتروپی در ترمودینامیک", "PHRASE", "CLASSIFIED", (18, 20), "rare scientific"),
+    ("درآمد و هزینه ماهانه خانه", "PHRASE", "CLASSIFIED", (4, 9), "personal finance everyday"),
+    ("آب‌وهوای بهاری شهر زیبا است", "SENTENCE", "CLASSIFIED", (3, 7), "descriptive weather"),
+    ("دفتر کار جدید نزدیک ایستگاه است", "SENTENCE", "CLASSIFIED", (4, 8), "everyday location"),
+    ("درخواست استیناف و وکالت رسمی", "PHRASE", "CLASSIFIED", (14, 17), "legal compound"),
+    ("او به این نتیجه رسید", "PHRASE", "CLASSIFIED", (5, 11), "semi-opaque everyday connector"),
+    # Genuine low-evidence / OOV / regional / culinary / craft items -> UNCLASSIFIED expected!
+    ("گلپر کوهی تازه", "PHRASE", "UNCLASSIFIED", None, "culinary herb OOV"),
+    ("سماور برنجی قدیمی", "PHRASE", "UNCLASSIFIED", None, "traditional object OOV"),
+    ("ترخون خشک‌شده", "WORD", "UNCLASSIFIED", None, "herb OOV"),
+    ("زعفران قائنات", "PHRASE", "UNCLASSIFIED", None, "regional product OOV"),
+    ("کاسنی وحشی", "PHRASE", "UNCLASSIFIED", None, "botanical OOV"),
+    ("نمدمالی سنتی", "WORD", "UNCLASSIFIED", None, "traditional craft OOV"),
+    ("قلم‌زنی مس", "PHRASE", "UNCLASSIFIED", None, "handicraft OOV"),
+    ("فیروزه‌کوبی نیشابور", "PHRASE", "UNCLASSIFIED", None, "regional craft OOV"),
+    ("خاتم‌کاری چوب", "PHRASE", "UNCLASSIFIED", None, "handicraft OOV"),
+    ("گیوه‌بافی محلی", "WORD", "UNCLASSIFIED", None, "traditional footwear OOV"),
+    ("گبه دست‌بافت", "PHRASE", "UNCLASSIFIED", None, "rug craft OOV"),
+    ("سفیداب پودری", "PHRASE", "UNCLASSIFIED", None, "cosmetic traditional OOV"),
+    ("شربت سکنجبین خانگی", "PHRASE", "UNCLASSIFIED", None, "traditional drink OOV"),
+    ("باقالی‌پلو با ماهیچه", "PHRASE", "UNCLASSIFIED", None, "dish OOV"),
+    ("ته‌چین زعفرانی", "PHRASE", "UNCLASSIFIED", None, "dish OOV"),
+    ("انبردست عایق‌دار", "PHRASE", "UNCLASSIFIED", None, "hardware tool OOV"),
+    ("مته الماسه ریز", "PHRASE", "UNCLASSIFIED", None, "hardware tool OOV"),
+    ("آچار فرانسه متوسط", "PHRASE", "UNCLASSIFIED", None, "hardware tool OOV"),
 ]
 
 
-def load_persian_candidates(seed_path: Path | None) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    candidates_by_norm: dict[str, dict[str, Any]] = {}
-    source_counts: Counter[str] = Counter()
+def _all_calibration_keys() -> set[str]:
+    return set(pc.WORD_TO_CORPUS_STAGE.keys())
 
-    def register(text: str, etype: str | None, source: str, concept_id: str | None = None) -> None:
-        t = (text or "").strip()
-        if not t or not re.search(r"[\u0600-\u06FF]", t):
-            return
-        if any(bad in t for bad in FORBIDDEN_UI_WORDS):
-            return
-        norm = pc.normalize_persian(t)
-        if not norm or len(norm) > 160:
-            return
-        if norm not in candidates_by_norm:
-            candidates_by_norm[norm] = {
-                "text": t,
-                "entryType": etype,
-                "source": source,
-                "conceptId": concept_id,
-            }
-            source_counts[source] += 1
+
+def load_raw_repo_persian_records(seed_path: Path | None) -> list[dict[str, Any]]:
+    """Collects raw uncleaned Persian records from real repo artifacts (and optional seed JSON)."""
+    raw: list[dict[str, Any]] = []
 
     if seed_path and seed_path.exists():
         data = json.loads(seed_path.read_text(encoding="utf-8"))
         concepts_map = {c["id"]: c for c in data.get("data", {}).get("concepts", [])}
         for ct in data.get("data", {}).get("contents", []):
             if str(ct.get("languageCode", "")).lower() == "fa":
-                cobj = concepts_map.get(ct.get("conceptId"), {})
-                register(ct.get("text", ""), cobj.get("entryType"), "live_seed_snapshot", ct.get("conceptId"))
+                txt = str(ct.get("text", ""))
+                if not any(b in txt for b in FORBIDDEN_UI_WORDS):
+                    cobj = concepts_map.get(ct.get("conceptId"), {})
+                    raw.append({
+                        "text": txt,
+                        "entryType": cobj.get("entryType"),
+                        "source": "live_seed_snapshot",
+                        "conceptId": ct.get("conceptId"),
+                    })
 
-    # 1. Ambiguity audit real FA concepts (seed rev 144)
+    # 1. Ambiguity audit FA rows (real seed rev 144 export)
     amb_path = REPO_ROOT / "docs" / "V5_STEP2_AMBIGUITY_AUDIT.json"
     if amb_path.exists():
         amb = json.loads(amb_path.read_text(encoding="utf-8"))
         for pair in amb.get("zwnjPairs", []):
             for side in ("a", "b"):
                 obj = pair.get(side, {})
-                register(obj.get("faText", ""), "WORD", "repo_ambiguity_audit", obj.get("faConceptId"))
+                txt = str(obj.get("faText", ""))
+                if txt and not any(b in txt for b in FORBIDDEN_UI_WORDS):
+                    raw.append({"text": txt, "entryType": "WORD", "source": "repo_ambiguity_audit", "conceptId": obj.get("faConceptId")})
         for row in amb.get("preservedFaNotesSample", []):
-            register(row.get("faText", ""), "WORD", "repo_ambiguity_audit", row.get("contentId"))
+            txt = str(row.get("faText", ""))
+            if txt and not any(b in txt for b in FORBIDDEN_UI_WORDS):
+                raw.append({"text": txt, "entryType": "WORD", "source": "repo_ambiguity_audit", "conceptId": row.get("contentId")})
         for row in amb.get("compoundFaRows", []):
-            register(row.get("faText", ""), row.get("entryType"), "repo_ambiguity_audit", row.get("faConceptId"))
+            txt = str(row.get("faText", ""))
+            if txt and not any(b in txt for b in FORBIDDEN_UI_WORDS):
+                raw.append({"text": txt, "entryType": row.get("entryType"), "source": "repo_ambiguity_audit", "conceptId": row.get("faConceptId")})
 
-    # 2. Migrations FA translations (excluding explanatory contrast prose)
+    # 2. Migrations quoted Persian strings (intentionally passed raw to test the preprocessing noise filter!)
     for sql_file in sorted(glob.glob(str(REPO_ROOT / "database" / "migrations" / "*.sql"))):
         txt = Path(sql_file).read_text(encoding="utf-8", errors="ignore")
         for m in re.findall(r"'([^'\n]{1,90})'", txt):
-            if re.search(r"[\u0600-\u06FF]", m) and not any(
-                skip in m for skip in ("SELECT", "WHERE", "یعنی", "دقت کن", "مقایسه کن", "ببین", "فرم جمع", "مثال:")
-            ):
-                # Avoid English grammar meta comments
-                if not re.search(r"[A-Za-z]", m):
-                    register(m, None, "repo_migrations_fa")
+            if re.search(r"[\u0600-\u06FF]", m) and not any(b in m for b in FORBIDDEN_UI_WORDS):
+                raw.append({"text": m, "entryType": None, "source": "repo_migrations_fa", "conceptId": None})
 
     # 3. Learning groups labels
     lg_path = REPO_ROOT / "web" / "data" / "learning-groups.v1.json"
     if lg_path.exists():
         lg_txt = lg_path.read_text(encoding="utf-8", errors="ignore")
         for m in re.findall(r'"([^"\n]{1,90})"', lg_txt):
-            if re.search(r"[\u0600-\u06FF]", m) and not re.search(r"[A-Za-z]", m):
-                register(m, None, "repo_learning_groups")
+            if re.search(r"[\u0600-\u06FF]", m) and not any(b in m for b in FORBIDDEN_UI_WORDS):
+                raw.append({"text": m, "entryType": None, "source": "repo_learning_groups", "conceptId": None})
 
-    # 4. Native Persian stage lexicon + calibration & UNCLASSIFIED probes
-    stage_sources = [
-        (1, pc.STAGE_1_SURVIVAL),
-        (2, pc.STAGE_2_EVERYDAY_FOUNDATION),
-        (3, pc.STAGE_3_ROUTINE_AND_SPACE),
-        (4, pc.STAGE_4_ESSENTIAL_TRANSACTIONS),
-        (5, pc.STAGE_5_EVERYDAY_ACTIONS),
-        (6, pc.STAGE_6_CONVERSATIONAL_CORE),
-        (7, pc.STAGE_7_SOCIAL_WORKPLACE),
-        (8, pc.STAGE_8_DESCRIPTIVE_PERSIAN),
-        (9, pc.STAGE_9_INTERMEDIATE_CONNECTORS),
-        (10, pc.STAGE_10_MODALS_AND_RELATIONSHIPS),
-        (11, pc.STAGE_11_SOCIETY_AND_MEDIA),
-        (12, pc.STAGE_12_WRITTEN_EXPRESSION),
-        (13, pc.STAGE_13_HEALTH_AND_MEDICAL),
-        (14, pc.STAGE_14_TRAFFIC_AND_TECHNICAL),
-        (15, pc.STAGE_15_LEGAL_AND_ADMINISTRATIVE),
-        (16, pc.STAGE_16_SEMI_OPAQUE_AND_SUBTLE),
-        (17, pc.STAGE_17_FORMAL_WRITTEN_B2_C1),
-        (18, pc.STAGE_18_IDIOMS_AND_FIGURATIVE),
-        (19, pc.STAGE_19_ABSTRACT_ACADEMIC_C1_C2),
-        (20, pc.STAGE_20_LITERARY_RARE_PROVERB),
-    ]
-    for stg, word_set in stage_sources:
-        for w in sorted(word_set):
-            register(w, "IDIOM" if stg == 18 else None, "persian_native_calibration_lexicon")
-
-    for text, etype, src in BOUNDARY_AND_OOV_PROBES:
-        register(text, etype, src)
-
-    return list(candidates_by_norm.values()), dict(source_counts)
+    return raw
 
 
-def select_human_review_samples(results: list[dict[str, Any]], per_stage: int = 30) -> dict[str, list[dict[str, Any]]]:
-    """
-    Selects >= `per_stage` samples for each stage 1..20 (plus UNCLASSIFIED), prioritizing:
-      1. Hard / VERY_HARD / homograph / idiom / semi-opaque / formal cases
-      2. Boundary confidence cases (< 0.90) and compositional multi-token phrases
-      3. Real repo catalog artifacts
-      4. Remaining native Persian items in that stage
-    """
-    buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for item in results:
-        key = str(item["priority_stage"]) if item["priority_stage"] is not None else "UNCLASSIFIED"
-        buckets[key].append(item)
+def evaluate_thresholds_on_holdout() -> list[dict[str, Any]]:
+    cal_keys = _all_calibration_keys()
+    # Strict anti-circularity guard: verify zero overlap with calibration lexicon
+    for text, _, _, _, _ in OUT_OF_LEXICON_HOLDOUT:
+        mk = pc.match_key(text)
+        if mk in cal_keys:
+            raise ValueError(f"Holdout leakage detected: '{text}' exists inside STAGE_LEXICONS!")
 
-    selected: dict[str, list[dict[str, Any]]] = {}
+    results: list[dict[str, Any]] = []
+    gold_classifiable_total = sum(1 for _, _, st, _, _ in OUT_OF_LEXICON_HOLDOUT if st == "CLASSIFIED")
+    gold_unclassified_total = sum(1 for _, _, st, _, _ in OUT_OF_LEXICON_HOLDOUT if st == "UNCLASSIFIED")
 
-    def sample_priority_score(it: dict[str, Any]) -> tuple[int, int, int, str]:
-        is_repo = 1 if it["source"].startswith("repo_") or it["source"] == "live_seed_snapshot" else 0
-        is_hard_or_boundary = 1 if (
-            it["default_difficulty"] in ("HARD", "VERY_HARD")
-            or it["is_homograph"]
-            or it["is_compound_verb"]
-            or it["has_compound_delimiter"]
-            or it["confidence"] < 0.90
-            or it["register"] in ("SPOKEN_EVERYDAY", "WRITTEN_FORMAL", "LITERARY_ARCHAIC")
-        ) else 0
-        # Sort descending on (is_hard_or_boundary, is_repo, tokenCount)
-        return (-is_hard_or_boundary, -is_repo, -it["factors"]["tokenCount"], it["text"])
+    for thr in EXPERIMENTAL_THRESHOLDS:
+        pred_classified = 0
+        pred_unclassified = 0
+        tp_status = 0
+        fp_overclassified = 0
+        fn_missed_classifiable = 0
+        stage_in_range = 0
+        stage_checked = 0
 
-    for stg in [str(s) for s in range(1, 21)] + ["UNCLASSIFIED"]:
-        pool = sorted(buckets.get(stg, []), key=sample_priority_score)
-        selected[stg] = pool[:max(per_stage, min(len(pool), per_stage))]
-    return selected
+        for text, etype, gold_status, gold_range, _ in OUT_OF_LEXICON_HOLDOUT:
+            r = pc.classify_persian_entry(text, entry_type=etype, score_threshold=thr)
+            if r.classification_status == "CLASSIFIED":
+                pred_classified += 1
+                if gold_status == "CLASSIFIED":
+                    tp_status += 1
+                    stage_checked += 1
+                    if gold_range and gold_range[0] <= int(r.priority_stage) <= gold_range[1]:
+                        stage_in_range += 1
+                else:
+                    fp_overclassified += 1
+            else:
+                pred_unclassified += 1
+                if gold_status == "CLASSIFIED":
+                    fn_missed_classifiable += 1
+
+        total = len(OUT_OF_LEXICON_HOLDOUT)
+        precision_status = round((tp_status / pred_classified) * 100.0, 2) if pred_classified else 0.0
+        recall_classifiable = round((tp_status / gold_classifiable_total) * 100.0, 2) if gold_classifiable_total else 0.0
+        stage_range_acc = round((stage_in_range / stage_checked) * 100.0, 2) if stage_checked else 0.0
+        tn_unclassified = gold_unclassified_total - fp_overclassified
+        specificity_oov = round((tn_unclassified / gold_unclassified_total) * 100.0, 2) if gold_unclassified_total else 0.0
+
+        results.append({
+            "threshold": thr,
+            "experimental": True,
+            "totalHoldoutItems": total,
+            "predictedClassified": pred_classified,
+            "predictedUnclassified": pred_unclassified,
+            "coveragePct": round((pred_classified / total) * 100.0, 2),
+            "unclassifiedRatePct": round((pred_unclassified / total) * 100.0, 2),
+            "tpClassifiable": tp_status,
+            "fpOverclassifiedOov": fp_overclassified,
+            "fnMissedClassifiable": fn_missed_classifiable,
+            "tnCorrectlyUnclassified": tn_unclassified,
+            "statusPrecisionPct": precision_status,
+            "classifiableRecallPct": recall_classifiable,
+            "oovSpecificityPct": specificity_oov,
+            "stageInExpectedRangeOnClassifiedPct": stage_range_acc,
+        })
+    return results
 
 
 def run_evaluation(seed_path: Path | None = None, samples_per_stage: int = 30) -> dict[str, Any]:
-    candidates, source_counts = load_persian_candidates(seed_path)
-    classified_rows: list[dict[str, Any]] = []
-    stage_counts: Counter[str] = Counter()
-    difficulty_counts: Counter[str] = Counter()
-    cross_tab: dict[str, dict[str, int]] = defaultdict(lambda: {"EASY": 0, "MEDIUM": 0, "HARD": 0, "VERY_HARD": 0})
-    confidence_bands: Counter[str] = Counter()
-    unclassified_reasons: Counter[str] = Counter()
-    register_counts: Counter[str] = Counter()
+    raw_repo_records = load_raw_repo_persian_records(seed_path)
+    preproc_report = pp.preprocess_batch(raw_repo_records)
 
-    for c in candidates:
-        res = pc.classify_persian_entry(c["text"], entry_type=c["entryType"]).to_dict()
-        res["source"] = c["source"]
-        res["conceptId"] = c["conceptId"]
-        classified_rows.append(res)
+    cal_keys = _all_calibration_keys()
+    out_of_lexicon_results: list[dict[str, Any]] = []
+    in_lexicon_overlap_count = 0
+    ool_stage_counts: Counter[str] = Counter()
+    ool_diff_counts: Counter[str] = Counter()
+    ool_cross_tab: dict[str, dict[str, int]] = defaultdict(lambda: {"EASY": 0, "MEDIUM": 0, "HARD": 0, "VERY_HARD": 0})
+    ool_score_bands: Counter[str] = Counter()
+    ool_unclassified_reasons: Counter[str] = Counter()
+
+    for item in preproc_report["accepted"]:
+        head = item["headword"]
+        mk = pc.match_key(head)
+        is_in_calibration_lexicon = mk in cal_keys
+        if is_in_calibration_lexicon:
+            in_lexicon_overlap_count += 1
+            # Strictly exclude from out-of-lexicon validation metrics!
+            continue
+
+        res = pc.classify_persian_entry(head, entry_type=item["entry_type_hint"]).to_dict()
+        res["source"] = item["source"]
+        res["conceptId"] = item["concept_id"]
+        res["preprocessingStatus"] = item["status"]
+        res["extractedNote"] = item["extracted_note"]
+        res["isOrthographicVariant"] = item["is_orthographic_variant"]
+        res["inCalibrationLexicon"] = False
+        out_of_lexicon_results.append(res)
 
         stg_key = str(res["priority_stage"]) if res["priority_stage"] is not None else "UNCLASSIFIED"
-        stage_counts[stg_key] += 1
-        difficulty_counts[res["default_difficulty"]] += 1
-        cross_tab[stg_key][res["default_difficulty"]] += 1
-        register_counts[res["register"]] += 1
+        ool_stage_counts[stg_key] += 1
+        ool_diff_counts[res["default_difficulty"]] += 1
+        ool_cross_tab[stg_key][res["default_difficulty"]] += 1
 
-        conf = res["confidence"]
+        sc = res["rule_score"]
         if res["classification_status"] == "UNCLASSIFIED":
-            confidence_bands["<0.55_UNCLASSIFIED"] += 1
-            unclassified_reasons[res["unclassified_reason"] or "unknown"] += 1
-        elif conf >= 0.90:
-            confidence_bands["0.90_to_1.00"] += 1
-        elif conf >= 0.75:
-            confidence_bands["0.75_to_0.89"] += 1
+            ool_score_bands["<0.55_UNCLASSIFIED"] += 1
+            ool_unclassified_reasons[res["unclassified_reason"] or "unknown"] += 1
+        elif sc >= 0.85:
+            ool_score_bands["0.85_to_1.00_heuristic"] += 1
+        elif sc >= 0.70:
+            ool_score_bands["0.70_to_0.84_heuristic"] += 1
         else:
-            confidence_bands["0.55_to_0.74"] += 1
+            ool_score_bands["0.55_to_0.69_heuristic"] += 1
 
-    samples = select_human_review_samples(classified_rows, per_stage=samples_per_stage)
-    min_stage_samples = min(len(samples[str(s)]) for s in range(1, 21))
+    threshold_sweep = evaluate_thresholds_on_holdout()
+
+    # Keep calibration-lexicon reference samples CLEARLY SEPARATED from out-of-lexicon validation!
+    holdout_detailed: list[dict[str, Any]] = []
+    for text, etype, gold_status, gold_range, gold_note in OUT_OF_LEXICON_HOLDOUT:
+        r = pc.classify_persian_entry(text, entry_type=etype, score_threshold=0.55).to_dict()
+        r["goldStatus"] = gold_status
+        r["goldExpectedRange"] = list(gold_range) if gold_range else None
+        r["goldNote"] = gold_note
+        r["inCalibrationLexicon"] = False
+        holdout_detailed.append(r)
 
     ordered_stages = [str(s) for s in range(1, 21)] + ["UNCLASSIFIED"]
     report = {
-        "schema": "yadin.v5.stage2a.persian_classifier_evaluation",
+        "schema": "yadin.v5.stage2a.persian_classifier_evaluation.v2",
         "languageCode": "fa",
         "spanishDataUsed": False,
         "artificialBucketBalancingUsed": False,
-        "confidenceThreshold": pc.CONFIDENCE_THRESHOLD,
+        "scoreSemantics": "UNCALIBRATED_HEURISTIC_RULE_SCORE_NOT_PROBABILITY",
+        "scoreIsCalibratedProbability": False,
+        "experimentalDefaultThreshold": pc.CONFIDENCE_THRESHOLD,
+        "corpusFrequencySourceNote": (
+            "Prototype heuristic tiers informed by general Persian everyday/formal progression "
+            "(no bundled external Bijankhan/Hamshahri frequency table is installed in this repository; "
+            "statistical corpus-backed calibration is required in Stage 2B once live FA concepts are exported)."
+        ),
         "liveSnapshotStatus": (
             f"seed_file:{seed_path}"
             if seed_path and seed_path.exists()
-            else "repo_artifacts_and_native_lexicon (live /vocabulary/snapshot currently returns HTTP 500 INTERNAL_ERROR)"
+            else (
+                "live /api/v1/vocabulary/snapshot returns HTTP 500 inside VocabularyQueryService::hydrateConcepts() "
+                "(verified: cursor=999999999 -> 200 [], cursor=0|1|10000 -> 500; changes?sinceRevision=0 delete -> 200, "
+                "sinceRevision=143 upsert -> 500)."
+            )
         ),
-        "totalEvaluated": len(classified_rows),
-        "classifiedCount": len(classified_rows) - stage_counts["UNCLASSIFIED"],
-        "unclassifiedCount": stage_counts["UNCLASSIFIED"],
-        "sourceBreakdown": source_counts,
-        "stageCounts": {k: stage_counts[k] for k in ordered_stages},
-        "difficultyCounts": dict(difficulty_counts),
-        "stageByDifficultyMatrix": {k: cross_tab[k] for k in ordered_stages},
-        "confidenceBands": dict(confidence_bands),
-        "unclassifiedReasons": dict(unclassified_reasons),
-        "registerDistribution": dict(register_counts),
-        "minimumSamplesPerStage1to20": min_stage_samples,
-        "samplesPerStage": samples,
+        "preprocessingSummary": {
+            k: v
+            for k, v in preproc_report.items()
+            if k not in ("accepted", "rejectedSample", "duplicatesSample", "orthographicVariantClusters")
+        },
+        "orthographicVariantClustersSample": preproc_report["orthographicVariantClusters"][:25],
+        "rejectedNoiseSample": preproc_report["rejectedSample"][:25],
+        "outOfLexiconRepoEvaluation": {
+            "strictlyDisjointFromCalibrationLexicon": True,
+            "excludedInLexiconRepoMatches": in_lexicon_overlap_count,
+            "totalOutOfLexiconEvaluated": len(out_of_lexicon_results),
+            "classifiedCount": len(out_of_lexicon_results) - ool_stage_counts["UNCLASSIFIED"],
+            "unclassifiedCount": ool_stage_counts["UNCLASSIFIED"],
+            "stageCounts": {k: ool_stage_counts[k] for k in ordered_stages},
+            "difficultyCounts": dict(ool_diff_counts),
+            "stageByDifficultyMatrix": {k: ool_cross_tab[k] for k in ordered_stages},
+            "heuristicRuleScoreBands": dict(ool_score_bands),
+            "unclassifiedReasons": dict(ool_unclassified_reasons),
+            "samples": out_of_lexicon_results[:120],
+        },
+        "independentHoldoutBenchmark": {
+            "strictlyDisjointFromCalibrationLexicon": True,
+            "totalHoldoutItems": len(OUT_OF_LEXICON_HOLDOUT),
+            "thresholdComparison": threshold_sweep,
+            "itemsAtThreshold055": holdout_detailed,
+        },
     }
     return report
 
 
 def render_evaluation_markdown(report: dict[str, Any]) -> str:
+    ps = report["preprocessingSummary"]
+    ool = report["outOfLexiconRepoEvaluation"]
+    hb = report["independentHoldoutBenchmark"]
+
     lines: list[str] = []
-    lines.append("# ارزیابی الگوریتم طبقه‌بندی و سختی مستقل فارسی (مرحله 2A)")
+    lines.append("# ارزیابی اصلاح‌شده الگوریتم طبقه‌بندی مستقل فارسی (مرحله 2A — نسخه ۲)")
     lines.append("")
-    lines.append(f"- **زبان هدف:** `fa` (استقلال کامل از داده اسپانیایی: `spanishDataUsed = {report['spanishDataUsed']}`)")
-    lines.append(f"- **تعادل‌سازی مصنوعی مراحل:** `{report['artificialBucketBalancingUsed']}` (تعداد هر مرحله طبیعی و تابع ویژگی‌های زبانی است)")
-    lines.append(f"- **آستانه اطمینان (`UNCLASSIFIED` زیر آستانه):** `{report['confidenceThreshold']}`")
-    lines.append(f"- **منبع ارزیابی:** `{report['liveSnapshotStatus']}`")
-    lines.append(
-        f"- **کل مدخل‌های ارزیابی‌شده:** `{report['totalEvaluated']}` "
-        f"(طبقه‌بندی‌شده: `{report['classifiedCount']}`، `UNCLASSIFIED`: `{report['unclassifiedCount']}`)"
-    )
+    lines.append("- **استقلال از داده اسپانیایی:** `spanishDataUsed = False`")
+    lines.append("- **تعادل‌سازی مصنوعی مراحل:** `False`")
+    lines.append("- **ماهیت امتیاز (`rule_score`):** امتیاز خام قاعده‌مند `[0.0, 1.0]` (**غیرکالیبره‌شده — احتمال واقعی صحت نیست؛ `calibrated_probability = null`**)")
+    lines.append(f"- **منبع پیکره بسامد:** {report['corpusFrequencySourceNote']}")
+    lines.append(f"- **وضعیت کاتالوگ زنده:** {report['liveSnapshotStatus']}")
     lines.append("")
-    lines.append("## ۱. منابع پیکره، توزیع مراحل و استقلال سختی از مرحله")
+    lines.append("## ۱. نتایج لایه مستقل پالایش پیش از طبقه‌بندی (`persian_preprocessing_stage2a.py`)")
     lines.append("")
-    lines.append("### منابع ورودی")
-    for src, cnt in report["sourceBreakdown"].items():
-        lines.append(f"- `{src}`: **{cnt}** مدخل")
+    lines.append(f"- کل رکوردهای خام ورودی از مخزن: **`{ps['totalInputRecords']}`**")
+    lines.append(f"- حذف‌شده به‌عنوان نویز غیرواژگانی: **`{ps['rejectedNoiseCount']}`**")
+    for k, v in ps["rejectionBreakdown"].items():
+        lines.append(f"  - `{k}`: **{v}**")
+    lines.append(f"- تکرار دقیق نرمال‌شده حذف‌شده: **`{ps['exactDuplicatesSkippedCount']}`**")
+    lines.append(f"- پذیرفته‌شده برای بررسی: **`{ps['acceptedCount']}`** (تک‌مدخل تمیز: **`{ps['cleanStandaloneCount']}`**، مرکب/مبهم نگه‌داشته‌شده بدون شکستن خودکار: **`{ps['ambiguousCompoundHoldCount']}`**)")
+    lines.append(f"- خوشه‌های تنوع نگارشی/نیم‌فاصله (فقط گزارش، **صفر** ادغام خودکار): **`{ps['orthographicVariantClusterCount']}`**")
     lines.append("")
-    lines.append("### ماتریس متقاطع «مرحله (۱ تا ۲۰ + UNCLASSIFIED) × سختی پایه»")
+    lines.append("### نمونه نویزهای حذف‌شده پیش از طبقه‌بندی")
     lines.append("")
-    lines.append("| مرحله | کل | EASY | MEDIUM | HARD | VERY_HARD | تعداد نمونه انسانی |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|")
-    for stg, row in report["stageByDifficultyMatrix"].items():
+    lines.append("| # | متن خام | دلیل حذف | منبع |")
+    lines.append("|---:|---|---|---|")
+    for idx, rej in enumerate(report["rejectedNoiseSample"][:15], 1):
+        lines.append(f"| {idx} | `{rej['raw_text'][:60]}` | `{rej['rejection_reason']}` | `{rej['source']}` |")
+    lines.append("")
+    lines.append("## ۲. ارزیابی کاملاً غیرچرخه‌ای روی داده واقعی مخزن (خارج از واژه‌نامه کالیبراسیون)")
+    lines.append("")
+    lines.append(f"- مدخل‌های مخزن که با واژه‌نامه کالیبراسیون هم‌پوشانی داشتند و **از معیار اعتبارسنجی کنار گذاشته شدند**: **`{ool['excludedInLexiconRepoMatches']}`**")
+    lines.append(f"- کل مدخل‌های واقعی خارج از واژه‌نامه ارزیابی‌شده: **`{ool['totalOutOfLexiconEvaluated']}`**")
+    lines.append(f"- طبقه‌بندی‌شده با `rule_score >= 0.55`: **`{ool['classifiedCount']}`**")
+    lines.append(f"- **`UNCLASSIFIED`** (کمبود شواهد بسامدی/واژگانی خارج از واژه‌نامه): **`{ool['unclassifiedCount']}`**")
+    lines.append("")
+    lines.append("### ماتریس متقاطع خارج از واژه‌نامه (`مرحله × سختی پایه`)")
+    lines.append("")
+    lines.append("| مرحله | کل | EASY | MEDIUM | HARD | VERY_HARD |")
+    lines.append("|---|---:|---:|---:|---:|---:|")
+    for stg, row in ool["stageByDifficultyMatrix"].items():
         tot = sum(row.values())
-        samp_n = len(report["samplesPerStage"].get(stg, []))
-        lines.append(f"| `{stg}` | {tot} | {row['EASY']} | {row['MEDIUM']} | {row['HARD']} | {row['VERY_HARD']} | {samp_n} |")
+        if tot == 0 and stg != "UNCLASSIFIED":
+            continue
+        lines.append(f"| `{stg}` | {tot} | {row['EASY']} | {row['MEDIUM']} | {row['HARD']} | {row['VERY_HARD']} |")
     lines.append("")
-    lines.append("### توزیع اطمینان و دلایل `UNCLASSIFIED`")
-    for band, cnt in report["confidenceBands"].items():
-        lines.append(f"- بازه اطمینان `{band}`: **{cnt}**")
-    for rsn, cnt in report["unclassifiedReasons"].items():
-        lines.append(f"- دلیل `UNCLASSIFIED` (`{rsn}`): **{cnt}**")
+    lines.append("### دلایل `UNCLASSIFIED` در ارزیابی خارج از واژه‌نامه")
+    for rsn, cnt in ool["unclassifiedReasons"].items():
+        lines.append(f"- `{rsn}`: **{cnt}**")
     lines.append("")
-    lines.append("## ۲. نمونه‌های بررسی انسانی (حداقل ۳۰ نمونه برای هر مرحله ۱ تا ۲۰ + نمونه‌های مرزی و دشوار)")
+    lines.append("## ۳. مقایسه آزمایشی چند آستانه روی بنچمارک مستقل خارج از واژه‌نامه (`48` نمونه برچسب‌دار)")
     lines.append("")
-    lines.append("> برای جلوگیری از حجیم‌شدن بیش از حد این جدول در پاسخ کوتاه، نسخه کامل JSON تمام نمونه‌ها با جزئیات فاکتورهای زبانی در `docs/V5_STAGE2A_PERSIAN_SAMPLES.json` ذخیره شده و ۳۰ نمونه هر مرحله در ادامه درج شده است.")
+    lines.append("> آستانه `0.55` صرفاً آزمایشی است. تمام `48` آیتم بنچمارک در آزمون واحد با `assert` تأیید شده‌اند که هیچ اشتراکی با `STAGE_LEXICONS` ندارند.")
     lines.append("")
-    for stg in [str(s) for s in range(1, 21)] + ["UNCLASSIFIED"]:
-        items = report["samplesPerStage"].get(stg, [])
-        lines.append(f"### مرحله `{stg}` ({len(items)} نمونه)")
-        lines.append("")
-        lines.append("| # | متن فارسی | نوع | سختی مستقل | اطمینان | ثبت زبانی | ویژگی شاخص / دلیل |")
-        lines.append("|---:|---|---|---|---:|---|---|")
-        for idx, it in enumerate(items, 1):
-            flags = []
-            if it["is_homograph"]:
-                flags.append("هم‌نگاره")
-            if it["is_compound_verb"]:
-                flags.append(f"فعل مرکب ({it['compound_verb_kind']})")
-            if it["has_compound_delimiter"]:
-                flags.append("دارای جداکننده")
-            if it["unclassified_reason"]:
-                flags.append(it["unclassified_reason"])
-            elif not flags and it["rule_trace"]:
-                flags.append(it["rule_trace"][0])
-            reason_str = "، ".join(flags) if flags else it["source"]
-            lines.append(
-                f"| {idx} | {it['text']} | `{it['entry_type']}` | `{it['default_difficulty']}` | "
-                f"`{it['confidence']:.2f}` | `{it['register']}` | `{reason_str}` |"
-            )
-        lines.append("")
+    lines.append("| آستانه آزمایشی | پوشش (`%`) | نرخ `UNCLASSIFIED` (`%`) | دقت وضعیت طبقه‌بندی (`%`) | یادآوری قابل‌طبقه‌بندی‌ها (`%`) | ویژگی تشخیص OOV (`%`) | دقت بازه مرحله روی طبقه‌بندی‌شده‌ها (`%`) | `FP` (OOV اشتباهی) | `FN` (ازدست‌رفته) |")
+    lines.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for row in hb["thresholdComparison"]:
+        lines.append(
+            f"| `{row['threshold']:.2f}` | {row['coveragePct']} | {row['unclassifiedRatePct']} | "
+            f"{row['statusPrecisionPct']} | {row['classifiableRecallPct']} | {row['oovSpecificityPct']} | "
+            f"{row['stageInExpectedRangeOnClassifiedPct']} | {row['fpOverclassifiedOov']} | {row['fnMissedClassifiable']} |"
+        )
+    lines.append("")
+    lines.append("### نمونه خروجی‌های خارج از واژه‌نامه (آستانه آزمایشی `0.55`)")
+    lines.append("")
+    lines.append("| # | متن فارسی | وضعیت موردانتظار | مرحله پیش‌بینی | سختی مستقل | `rule_score` (خام) | بازه هدف |")
+    lines.append("|---:|---|---|---:|---|---:|---|")
+    for idx, it in enumerate(hb["itemsAtThreshold055"][:35], 1):
+        pred_stg = str(it["priority_stage"]) if it["priority_stage"] is not None else "UNCLASSIFIED"
+        exp_rng = f"{it['goldExpectedRange'][0]}–{it['goldExpectedRange'][1]}" if it["goldExpectedRange"] else "UNCLASSIFIED"
+        lines.append(
+            f"| {idx} | {it['text']} | `{it['goldStatus']}` | `{pred_stg}` | `{it['default_difficulty']}` | `{it['rule_score']:.2f}` | `{exp_rng}` |"
+        )
+    lines.append("")
     return "\n".join(lines) + "\n"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate Stage 2A independent Persian classifier")
-    parser.add_argument("--seed", type=Path, default=None, help="Optional vocabulary_seed.json path")
-    parser.add_argument("--samples-per-stage", type=int, default=30, help="Samples per stage for human review")
+    parser = argparse.ArgumentParser(description="Stage 2A Rev2 non-circular Persian evaluator")
+    parser.add_argument("--seed", type=Path, default=None, help="Optional real vocabulary_seed.json path")
     parser.add_argument("--out-json", type=Path, default=REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_SAMPLES.json")
     parser.add_argument("--out-md", type=Path, default=REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_EVALUATION.md")
     args = parser.parse_args()
 
-    report = run_evaluation(seed_path=args.seed, samples_per_stage=args.samples_per_stage)
+    report = run_evaluation(seed_path=args.seed)
     args.out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     args.out_md.write_text(render_evaluation_markdown(report), encoding="utf-8")
+    ps = report["preprocessingSummary"]
+    ool = report["outOfLexiconRepoEvaluation"]
     print(
-        f"Evaluated {report['totalEvaluated']} Persian entries "
-        f"(classified={report['classifiedCount']}, UNCLASSIFIED={report['unclassifiedCount']}, "
-        f"minSamplesPerStage={report['minimumSamplesPerStage1to20']})."
+        f"Preprocessed {ps['totalInputRecords']} raw repo rows "
+        f"(rejected={ps['rejectedNoiseCount']}, dupes={ps['exactDuplicatesSkippedCount']}, "
+        f"accepted={ps['acceptedCount']}, heldCompound={ps['ambiguousCompoundHoldCount']}). "
+        f"Out-of-lexicon repo evaluated={ool['totalOutOfLexiconEvaluated']} "
+        f"(classified={ool['classifiedCount']}, UNCLASSIFIED={ool['unclassifiedCount']}, "
+        f"excludedInLexicon={ool['excludedInLexiconRepoMatches']})."
     )
     return 0
 
