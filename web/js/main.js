@@ -4073,6 +4073,28 @@ const actions = {
     }
   },
 
+  runAdminSnapshotRelationsAudit: async (lang = 'es') => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    render();
+    try {
+      const res = await api.adminSnapshotRelationsAudit(lang);
+      state.adminSnapshotRelationsAuditResult = res || null;
+      if (res?.ok) {
+        showToast('گزارش ممیزی علت مغایرت روابط دریافت شد.', 'success');
+      } else {
+        showToast('اجرای ممیزی روابط ناموفق بود.', 'error');
+      }
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در اجرای ممیزی علت مغایرت روابط';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
   clearAdminSnapshotDiagnostics: async () => {
     if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
     state.adminSnapshotDiagBusy = true;
@@ -4082,6 +4104,7 @@ const actions = {
       await api.adminClearSnapshotDiagnostics();
       state.adminSnapshotProbeResult = null;
       state.adminSnapshotRelationsProbeResult = null;
+      state.adminSnapshotRelationsAuditResult = null;
       state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
       showToast('لاگ تشخیصی Snapshot پاک شد.', 'success');
     } catch (e) {
@@ -4098,6 +4121,7 @@ const actions = {
       report: state.adminSnapshotDiagReport || null,
       lastProbe: state.adminSnapshotProbeResult || null,
       relationsProbe: state.adminSnapshotRelationsProbeResult || null,
+      relationsAudit: state.adminSnapshotRelationsAuditResult || null,
     };
     const text = JSON.stringify(payload, null, 2);
     try {

@@ -258,4 +258,51 @@
    `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100`
 4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
 
+---
 
+## ۱۲. قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط، ممیزی علت مغایرت ۶۳/۷۰ رابطه، پوشش کامل ثبت خطا و تاب‌آوری دریافت کاتالوگ (نسخه ۳.۳ — `2026-12-21`)
+
+### ۱. پس‌زمینه واقعی پس از استقرار نسخه ۳.۲
+- اجرای زنده `cursor=0`، `cursor=1`، `cursor=5000` و «تست دو شاخه روابط» موفق بود و کل کاتالوگ نسخه `144` در `27` صفحه بدون شناسه تکراری مدخل (`13,457` مدخل و `29,183` ردیف ترجمه فارسی) دریافت شد.
+- دو مسئله باقی مانده بود:
+  1. **مغایرت روابط:** `Manifest` تعداد `17,593` رابطه اعلام می‌کرد اما `Snapshot` تعداد `17,656` رابطه یکتا برمی‌گرداند (`+63`) و `70` رابطه حداقل یک انتها خارج از مجموعه مدخل‌های دریافتی داشتند (`25` شناسه مفقود یکتا).
+  2. **خطای موقت ثبت‌نشده:** درخواست `cursor=9031&limit=500` یک بار `INTERNAL_ERROR` (`correlationId: 5babed82-9fc7-4bb5-a24f-a8f8c0fd5669`) برگرداند و در تلاش دوم موفق شد، اما داخل ابزار تشخیصی `Snapshot` ثبت نشده بود.
+
+### ۲. محور ۱ — قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط
+- متد `VocabularyQueryService::buildRelationValidityClause()` (`src/Services/VocabularyQueryService.php`) به‌عنوان تنها مرجع مشترک تعریف شد و مقدار `language_code` به‌صورت پارامتر ورودی منتقل می‌شود (**هیچ هاردکد `'es'` در هسته مشترک یا `hydrateConcepts()` وجود ندارد**) تا کاتالوگ مستقل فارسی (`fa`) دقیقاً از همان قرارداد استفاده کند.
+- هر سه مسیر `getManifest($languageCode)`، `getGlobalRelations(..., $languageCode)` و `hydrateConcepts(..., $relationScope, $ownerUserId, $languageCode)` اکنون دقیقاً یک قرارداد را اجرا می‌کنند: `r.deleted_at IS NULL`، کنترل مالکیت (`global`: هر سه ردیف `owner_user_id IS NULL` + `status='published'` + `active=1` + `deleted_at IS NULL`؛ `personal`: محدود به `$ownerUserId` با حالت Fail-Closed) و کنترل زبان هر دو انتها (`sc.language_code` و `tc.language_code`).
+- معماری **دو کوئری مستقل** (`source_concept_id IN` و `target_concept_id IN` + `is_bidirectional = 1` + `PDO::PARAM_INT` + حذف `ORDER BY` از SQL + یکتاسازی و `ksort` عددی در PHP) بدون تغییر حفظ شد. هر دو `INNER JOIN concepts sc/tc` از کلید اصلی `PRIMARY KEY (id)` (`eq_ref`) استفاده می‌کنند.
+- روابط درون‌زبانی (`concept_relations`) و پیوندهای ترجمه بین‌زبانی (`translations`) کاملاً جدا باقی می‌مانند.
+- هر ۳ فراخوانی `PersonalVocabularyService::hydrateConcepts()` (`src/Services/PersonalVocabularyService.php`) به `RELATION_SCOPE_PERSONAL` و `$userId` متصل شدند تا روابط شخصی هر کاربر به‌دقت حفظ و ایزوله شوند.
+
+### ۳. محور ۲ — گزارش شمارشی فقط‌خواندنی برای علت مغایرت (بدون حذف هیچ داده‌ای)
+- **علت ساختاری مغایرت:** در نسخه قبلی، `getManifest()` و `getGlobalRelations()` فقط `owner_user_id IS NULL` و `active = 1` را بررسی می‌کردند (بدون `status='published'`، `deleted_at IS NULL` و `language_code`), و `hydrateConcepts()` هیچ `INNER JOIN` و هیچ فیلتر `r.owner_user_id IS NULL` نداشت. بنابراین روابط متصل به مدخل‌های غیرفعال/پیش‌نویس/حذف‌نرم‌شده/شخصی/غیرِ هم‌زبان می‌توانستند از `Snapshot` نشت کنند.
+- **ابزارهای تفکیک دقیق بدون حذف داده:**
+  - `VocabularyQueryService::auditGlobalRelationsBreakdown($languageCode)` (همراه با اصلاح هم‌ترازی شمارنده `endpointMissingRow` بر حسب رابطه تا با سایر دلایل هم‌پوشان یکدست باشد).
+  - مسیر احرازهویت‌شده `GET /api/v1/admin/diagnostics/snapshot/relations-audit` (`VocabularyController::relationsAudit()`) و دکمه **«ممیزی علت مغایرت روابط»** در پنل مدیریت (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`).
+  - اسکریپت مستقل فقط‌خواندنی `database/audits/snapshot_relations_discrepancy_audit.sql` قابل اجرا در phpMyAdmin / MariaDB.
+- **اصل عدم حذف:** هیچ رابطه‌ای از دیتابیس حذف یا تغییر داده نشده است. اعداد دقیق علت اختلاف ۶۳ و ۷۰ رابطه پس از استقرار و اجرای این ابزار روی دیتابیس زنده مشخص می‌شوند.
+
+### ۴. محور ۳ — پوشش کامل ثبت خطا و تلاش مجدد کنترل‌شده
+- **`SnapshotDiagnosticsLogger` (`src/Support/SnapshotDiagnosticsLogger.php`):** ثبت خطای نوشتن/قفل/تغییرنام در `error_log` (بدون پرتاب استثنا) و افزودن `logFileExists` و `logDirWritable` به گزارش پنل مدیریت.
+- **`Router` (`src/Http/Router.php`) و `App` (`src/App.php`):** ساخت پیش‌دستانه `SnapshotDiagnosticsLogger` مستقل از دیتابیس و اتصال `setUnexpectedErrorHandler()` برای ثبت خطاهای غیرمنتظره در میدل‌ورها، ساخت کانتینر و اتصال PDO برای مسیرهای `/api/v1/vocabulary/snapshot`، `/changes` و `/relations` (بدون باز کردن اتصال جدید داخل کنترل‌کننده خطا).
+- **`VocabularyController` (`src/Controllers/VocabularyController.php`):** افزودن پوشش تشخیصی کامل به `relations()`، جلوگیری از آلوده‌شدن لاگ با خطاهای `4xx ApiException` و پشتیبانی از پارامتر `lang` در `probeRelations()` و `relationsAudit()`.
+- **`index.php`:** افزودن لایه نهایی `catch (\Throwable)` با پاسخ JSON امن (`INTERNAL_ERROR` + `correlationId`) و ثبت خطای بوت‌استرپ.
+
+### ۵. محور ۴ — سازگاری نسخه، جایگزینی اتمی و ارتقای اسکریپت اعتبارسنجی
+- **`web/js/core/sync.js`:**
+  - افزودن و اکسپورت `isTransientReadError()` و `fetchWithReadRetry()`: حداکثر **`3` تلاش مجدد** با تأخیر افزایشی نمایی و Jitter تصادفی فقط برای خطاهای خواندنی و موقت (`status=0`/شبکه، `429`, `500`, `502`, `503`, `504`)؛ **عدم تلاش مجدد** روی خطاهای دائمی (`400`, `401`, `403`, `404`, `405`, `409`, `422`).
+  - جمع‌آوری کامل صفحات در حافظه پیش از نوشتن در IndexedDB، بررسی یکسانی `revisionNumber` در تمام صفحات (حداکثر ۱ شروع مجدد تمیز در صورت تغییر نسخه حین دانلود)، عدم پیشبرد `cursor` قبل از تأیید پاسخ، و **حفظ کامل کاتالوگ سالم قبلی** در صورت شکست نهایی یا نقص تعداد مدخل‌ها.
+- **`scripts/verify_snapshot_pagination.py`:** افزودن تلاش مجدد محدود (`--max-retries` تا سقف ۳)، تطبیق `revisionNumber` در تمام صفحات Snapshot و `/vocabulary/relations`، مقایسه `faContentRowsTotal` با `manifest.translationCount`، کنترل وجود هر دو انتهای رابطه در `seen_ids`، کنترل تقارن روابط دوسویه، کنترل نبود تکرار رابطه روی یک مدخل و برابری دقیق مجموعه شناسه‌های رابطه بین Snapshot و `/vocabulary/relations`.
+- **آزمون‌ها:**
+  - گسترش `tests/snapshot-relations-maria.php` برای پوشش قرارداد مشترک `es`/`fa`، ایزوله‌سازی روابط شخصی بین کاربر ۱ و ۲، تطبیق دقیق `auditGlobalRelationsBreakdown('es')` و `EXPLAIN` روی هر دو شاخه.
+  - افزودن `tests/snapshot-resilience.test.mjs` و اتصال آن به `.github/workflows/deploy.yml`.
+  - به‌روزرسانی `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` و اصلاح `revisionNumber: 136` در ماک قدیمی `tests/domain-algorithms.test.mjs`.
+
+### ۶. محدودیت محیط محلی و چک‌لیست تأیید پس از استقرار
+- ابزارهای `php` و `mariadb` در این محیط نصب نیستند؛ `php -l`، `tests/run.php` و `tests/snapshot-relations-maria.php` پس از انتقال در GitHub Actions اجرا می‌شوند.
+- پس از استقرار روی سرور زنده:
+  1. سبزشدن `validate` و `validate-mariadb` در GitHub Actions.
+  2. کلیک روی **«ممیزی علت مغایرت روابط»** و **«تست دو شاخه روابط»** در پنل مدیریت برای ثبت علت واقعی اختلاف ۶۳/۷۰ رابطه و تأیید `eq_ref` در `EXPLAIN`.
+  3. اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin --limit 500` و تأیید `ok: true`.
+  4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.

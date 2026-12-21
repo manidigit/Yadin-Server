@@ -59,21 +59,30 @@ try {
         throw new RuntimeException('Expected migrations 005 and 021 to apply cleanly.');
     }
 
-    // Seed global ES concepts (1..4) and personal ES concepts (10..11)
+    // Seed users 1 and 2 for personal ownership isolation checks
     $db->exec("
         INSERT INTO users (id, public_id, username, email, password_hash, display_name, role, status)
-        VALUES (1, '10000000-0000-4000-8000-000000000001', 'rel_u1', 'rel_u1@example.com', 'x', 'Rel U1', 'member', 'active')
+        VALUES
+            (1, '10000000-0000-4000-8000-000000000001', 'rel_u1', 'rel_u1@example.com', 'x', 'Rel U1', 'member', 'active'),
+            (2, '10000000-0000-4000-8000-000000000002', 'rel_u2', 'rel_u2@example.com', 'x', 'Rel U2', 'member', 'active')
     ");
 
+    // Seed global valid ES (1..4), personal ES (10..11), invalid ES endpoints (20..22),
+    // and valid global FA concepts (30..31) for language-independence testing.
     $db->exec("
         INSERT INTO concepts (id, public_id, owner_user_id, language_code, full_text, entry_type, status, active, deleted_at)
         VALUES
-            (1,  '20000000-0000-4000-8000-000000000001', NULL, 'es', 'uno',      'WORD', 'published', 1, NULL),
-            (2,  '20000000-0000-4000-8000-000000000002', NULL, 'es', 'dos',      'WORD', 'published', 1, NULL),
-            (3,  '20000000-0000-4000-8000-000000000003', NULL, 'es', 'tres',     'WORD', 'published', 1, NULL),
-            (4,  '20000000-0000-4000-8000-000000000004', NULL, 'es', 'cuatro',   'WORD', 'published', 1, NULL),
-            (10, '20000000-0000-4000-8000-000000000010', 1,    'es', 'mio_a',    'WORD', 'published', 1, NULL),
-            (11, '20000000-0000-4000-8000-000000000011', 1,    'es', 'mio_b',    'WORD', 'published', 1, NULL)
+            (1,  '20000000-0000-4000-8000-000000000001', NULL, 'es', 'uno',      'WORD',  'published', 1, NULL),
+            (2,  '20000000-0000-4000-8000-000000000002', NULL, 'es', 'dos',      'WORD',  'published', 1, NULL),
+            (3,  '20000000-0000-4000-8000-000000000003', NULL, 'es', 'tres',     'WORD',  'published', 1, NULL),
+            (4,  '20000000-0000-4000-8000-000000000004', NULL, 'es', 'cuatro',   'WORD',  'published', 1, NULL),
+            (10, '20000000-0000-4000-8000-000000000010', 1,    'es', 'mio_a',    'WORD',  'published', 1, NULL),
+            (11, '20000000-0000-4000-8000-000000000011', 1,    'es', 'mio_b',    'WORD',  'published', 1, NULL),
+            (20, '20000000-0000-4000-8000-000000000020', NULL, 'es', 'inactivo', 'WORD',  'published', 0, NULL),
+            (21, '20000000-0000-4000-8000-000000000021', NULL, 'es', 'borrador', 'WORD',  'draft',     1, NULL),
+            (22, '20000000-0000-4000-8000-000000000022', NULL, 'es', 'borrado',  'WORD',  'published', 1, '2026-12-19 00:00:00'),
+            (30, '20000000-0000-4000-8000-000000000030', NULL, 'fa', 'یک',       'WORD',  'published', 1, NULL),
+            (31, '20000000-0000-4000-8000-000000000031', NULL, 'fa', 'دو',       'WORD',  'published', 1, NULL)
     ");
 
     $db->exec("
@@ -81,13 +90,25 @@ try {
         VALUES (1, 'fixture-v1', 4, '2026-12-21 00:00:00')
     ");
 
-    // Seed relations with explicit ascending IDs:
-    // 101: 1 -> 3 directed (is_bidirectional=0) — must attach to 1 ONLY, NOT 3
-    // 102: 1 <-> 2 bidirectional (both in [1,2] batch) — must attach ONCE to 1 and ONCE to 2, preserving src=1 tgt=2
-    // 103: 4 <-> 1 bidirectional (only target 1 in cursor=0&limit=1 batch) — must attach to 1
-    // 104: 2 <-> 2 self-loop bidirectional — must attach ONCE to 2 (not duplicated!)
-    // 105: 1 -> 2 soft-deleted — must be excluded everywhere
-    // 106: 10 <-> 11 personal bidirectional — must be preserved when hydrateConcepts() is called for personal rows
+    // Seed relations:
+    // Canonical valid ES global (4 total):
+    //   101: 1 -> 3 directed (DERIVED_FROM, bi=0)
+    //   102: 1 <-> 2 bidirectional (SYNONYM, bi=1)
+    //   103: 4 <-> 1 bidirectional (RELATED_TO, bi=1)
+    //   104: 2 <-> 2 self-loop bidirectional (RELATED_TO, bi=1)
+    // Excluded everywhere:
+    //   105: 1 -> 2 soft-deleted
+    // Personal-only (user 1):
+    //   106: 10 <-> 11 personal bidirectional (owner=1)
+    //   111: 1 <-> 10 personal relation linking global concept 1 to personal concept 10 (owner=1)
+    // Invalid global ES endpoints (must be excluded from ES manifest/snapshot/relations & counted in audit):
+    //   107: 1 <-> 20 inactive endpoint (active=0)
+    //   108: 1 <-> 21 draft endpoint (status='draft', active=1 — leaked by legacy manifest & snapshot!)
+    //   109: 1 <-> 22 soft-deleted endpoint (deleted_at!=NULL, active=1, status='published' — leaked by legacy manifest & snapshot!)
+    //   110: 1 <-> 30 wrong-language endpoint (fa, active=1, status='published' — leaked by legacy manifest & snapshot!)
+    //   112: 1 <-> 10 global rel pointing to personal endpoint 10 (owner=NULL, target owner=1)
+    // Canonical valid FA global (1 total — proves language independence!):
+    //   113: 30 <-> 31 FA-to-FA global bidirectional
     $db->exec("
         INSERT INTO concept_relations (
             id, public_id, owner_user_id,
@@ -95,31 +116,42 @@ try {
             target_concept_id, target_concept_public_id,
             relation_type, is_bidirectional, confidence, source, note, deleted_at
         ) VALUES
-            (101, '50000000-0000-4000-8000-000000000101', NULL, 1,  '20000000-0000-4000-8000-000000000001', 3,  '20000000-0000-4000-8000-000000000003', 'DERIVED_FROM', 0, 0.9, 'SEED', 'dir',   NULL),
-            (102, '50000000-0000-4000-8000-000000000102', NULL, 1,  '20000000-0000-4000-8000-000000000001', 2,  '20000000-0000-4000-8000-000000000002', 'SYNONYM',      1, 1.0, 'SEED', 'bi',    NULL),
-            (103, '50000000-0000-4000-8000-000000000103', NULL, 4,  '20000000-0000-4000-8000-000000000004', 1,  '20000000-0000-4000-8000-000000000001', 'RELATED_TO',   1, 0.8, 'SEED', 'tgt',   NULL),
-            (104, '50000000-0000-4000-8000-000000000104', NULL, 2,  '20000000-0000-4000-8000-000000000002', 2,  '20000000-0000-4000-8000-000000000002', 'RELATED_TO',   1, 0.7, 'SEED', 'self',  NULL),
-            (105, '50000000-0000-4000-8000-000000000105', NULL, 1,  '20000000-0000-4000-8000-000000000001', 2,  '20000000-0000-4000-8000-000000000002', 'CONTRAST',     1, 0.5, 'SEED', 'del',   '2026-12-20 00:00:00'),
-            (106, '50000000-0000-4000-8000-000000000106', 1,    10, '20000000-0000-4000-8000-000000000010', 11, '20000000-0000-4000-8000-000000000011', 'SYNONYM',      1, 1.0, 'USER', 'pers',  NULL)
+            (101, '50000000-0000-4000-8000-000000000101', NULL, 1,  '20000000-0000-4000-8000-000000000001', 3,  '20000000-0000-4000-8000-000000000003', 'DERIVED_FROM', 0, 0.9, 'SEED', 'dir',      NULL),
+            (102, '50000000-0000-4000-8000-000000000102', NULL, 1,  '20000000-0000-4000-8000-000000000001', 2,  '20000000-0000-4000-8000-000000000002', 'SYNONYM',      1, 1.0, 'SEED', 'bi',       NULL),
+            (103, '50000000-0000-4000-8000-000000000103', NULL, 4,  '20000000-0000-4000-8000-000000000004', 1,  '20000000-0000-4000-8000-000000000001', 'RELATED_TO',   1, 0.8, 'SEED', 'tgt',      NULL),
+            (104, '50000000-0000-4000-8000-000000000104', NULL, 2,  '20000000-0000-4000-8000-000000000002', 2,  '20000000-0000-4000-8000-000000000002', 'RELATED_TO',   1, 0.7, 'SEED', 'self',     NULL),
+            (105, '50000000-0000-4000-8000-000000000105', NULL, 1,  '20000000-0000-4000-8000-000000000001', 2,  '20000000-0000-4000-8000-000000000002', 'CONTRAST',     1, 0.5, 'SEED', 'del',      '2026-12-20 00:00:00'),
+            (106, '50000000-0000-4000-8000-000000000106', 1,    10, '20000000-0000-4000-8000-000000000010', 11, '20000000-0000-4000-8000-000000000011', 'SYNONYM',      1, 1.0, 'USER', 'pers',     NULL),
+            (107, '50000000-0000-4000-8000-000000000107', NULL, 1,  '20000000-0000-4000-8000-000000000001', 20, '20000000-0000-4000-8000-000000000020', 'RELATED_TO',   1, 0.6, 'SEED', 'inactive', NULL),
+            (108, '50000000-0000-4000-8000-000000000108', NULL, 1,  '20000000-0000-4000-8000-000000000001', 21, '20000000-0000-4000-8000-000000000021', 'RELATED_TO',   1, 0.6, 'SEED', 'draft',    NULL),
+            (109, '50000000-0000-4000-8000-000000000109', NULL, 1,  '20000000-0000-4000-8000-000000000001', 22, '20000000-0000-4000-8000-000000000022', 'RELATED_TO',   1, 0.6, 'SEED', 'softdel',  NULL),
+            (110, '50000000-0000-4000-8000-000000000110', NULL, 1,  '20000000-0000-4000-8000-000000000001', 30, '20000000-0000-4000-8000-000000000030', 'RELATED_TO',   1, 0.6, 'SEED', 'wronglng', NULL),
+            (111, '50000000-0000-4000-8000-000000000111', 1,    1,  '20000000-0000-4000-8000-000000000001', 10, '20000000-0000-4000-8000-000000000010', 'RELATED_TO',   1, 1.0, 'USER', 'pers_glb', NULL),
+            (112, '50000000-0000-4000-8000-000000000112', NULL, 1,  '20000000-0000-4000-8000-000000000001', 10, '20000000-0000-4000-8000-000000000010', 'RELATED_TO',   1, 0.5, 'SEED', 'glb_pers', NULL),
+            (113, '50000000-0000-4000-8000-000000000113', NULL, 30, '20000000-0000-4000-8000-000000000030', 31, '20000000-0000-4000-8000-000000000031', 'SYNONYM',      1, 1.0, 'SEED', 'fa_pair',  NULL)
     ");
 
     $svc = new VocabularyQueryService($db);
 
-    // 1. Reproduce exact live failing calls: cursor=0&limit=1, cursor=1&limit=1, cursor=0&limit=500, cursor=5000&limit=1
+    // 1. Canonical contract agreement across Manifest, Snapshot, and /vocabulary/relations for ES
+    $manifestEs = $svc->getManifest('es');
+    $globalRelsEs = $svc->getGlobalRelations(0, 500, null, 'es');
+    assertRelSame(4, $manifestEs['conceptCount'], 'manifest(es) conceptCount');
+    assertRelSame(4, $manifestEs['relationsCount'], 'manifest(es) relationsCount');
+    assertRelSame(4, count($globalRelsEs['items']), 'getGlobalRelations(es) count');
+
     $diag0 = [];
-    $snap0 = $svc->getSnapshot(0, 1, $diag0);
+    $snap0 = $svc->getSnapshot(0, 1, $diag0, 'es');
     assertRelSame(1, count($snap0['items']), 'snapshot(0,1) item count');
-    $c1RelIds = array_column($snap0['items'][0]['relations'], 'id');
     assertRelSame(
         [
             '50000000-0000-4000-8000-000000000101',
             '50000000-0000-4000-8000-000000000102',
             '50000000-0000-4000-8000-000000000103',
         ],
-        $c1RelIds,
-        'snapshot(0,1) concept 1 ordered relations (src + bi tgt, no deleted)'
+        array_column($snap0['items'][0]['relations'], 'id'),
+        'snapshot(0,1) concept 1 strictly canonical ordered relations'
     );
-    // Direction of relation 103 must remain 4 -> 1 (not swapped!)
     assertRelSame(
         '20000000-0000-4000-8000-000000000004',
         $snap0['items'][0]['relations'][2]['sourceConceptId'],
@@ -132,55 +164,49 @@ try {
     );
 
     $diag1 = [];
-    $snap1 = $svc->getSnapshot(1, 1, $diag1);
-    assertRelSame(1, count($snap1['items']), 'snapshot(1,1) item count');
-    $c2RelIds = array_column($snap1['items'][0]['relations'], 'id');
+    $snap1 = $svc->getSnapshot(1, 1, $diag1, 'es');
     assertRelSame(
         [
             '50000000-0000-4000-8000-000000000102',
             '50000000-0000-4000-8000-000000000104',
         ],
-        $c2RelIds,
-        'snapshot(1,1) concept 2 relations (bi target + single self-loop, no deleted)'
+        array_column($snap1['items'][0]['relations'], 'id'),
+        'snapshot(1,1) concept 2 relations'
     );
 
     $diagAll = [];
-    $snapAll = $svc->getSnapshot(0, 500, $diagAll);
+    $snapAll = $svc->getSnapshot(0, 500, $diagAll, 'es');
     assertRelSame(4, count($snapAll['items']), 'snapshot(0,500) item count');
+    $uniqueSnapRelIds = [];
     $byId = [];
     foreach ($snapAll['items'] as $it) {
         $byId[$it['id']] = array_column($it['relations'], 'id');
+        foreach ($it['relations'] as $r) {
+            $uniqueSnapRelIds[$r['id']] = true;
+        }
     }
-    // Concept 3 only had incoming directed relation 101 -> must NOT receive it
+    ksort($uniqueSnapRelIds);
+    $endpointRelIds = array_column($globalRelsEs['items'], 'id');
+    sort($endpointRelIds);
+    assertRelSame(4, count($uniqueSnapRelIds), 'unique snapshot ES relation count == 4');
+    assertRelSame($endpointRelIds, array_keys($uniqueSnapRelIds), 'snapshot & relations endpoint exact set equality');
     assertRelSame([], $byId['20000000-0000-4000-8000-000000000003'], 'concept 3 excludes directed incoming');
-    // Concept 1 & 2 BOTH receive 102 once, in ascending id order
-    assertRelSame(
-        [
-            '50000000-0000-4000-8000-000000000101',
-            '50000000-0000-4000-8000-000000000102',
-            '50000000-0000-4000-8000-000000000103',
-        ],
-        $byId['20000000-0000-4000-8000-000000000001'],
-        'snapshot(0,500) concept 1 exact ordered relations'
-    );
-    assertRelSame(
-        [
-            '50000000-0000-4000-8000-000000000102',
-            '50000000-0000-4000-8000-000000000104',
-        ],
-        $byId['20000000-0000-4000-8000-000000000002'],
-        'snapshot(0,500) concept 2 exact ordered relations'
-    );
-    assertRelSame(
-        ['50000000-0000-4000-8000-000000000103'],
-        $byId['20000000-0000-4000-8000-000000000004'],
-        'snapshot(0,500) concept 4 exact ordered relations'
-    );
+    assertRelSame(['50000000-0000-4000-8000-000000000103'], $byId['20000000-0000-4000-8000-000000000004'], 'concept 4 exact');
 
-    $snapEmpty = $svc->getSnapshot(5000, 1);
+    $diagEmpty = [];
+    $snapEmpty = $svc->getSnapshot(5000, 1, $diagEmpty, 'es');
     assertRelSame([], $snapEmpty['items'], 'snapshot(5000,1) empty');
 
-    // 2. Verify personal relations still hydrate (hydrateConcepts must NOT filter owner_user_id IS NULL)
+    // 2. Language independence: FA catalog reuses the exact same contract cleanly
+    $manifestFa = $svc->getManifest('fa');
+    assertRelSame(1, $manifestFa['relationsCount'], 'manifest(fa) relationsCount == 1 (113 only)');
+    $diagFa = [];
+    $snapFa = $svc->getSnapshot(0, 50, $diagFa, 'fa');
+    assertRelSame(2, count($snapFa['items']), 'snapshot(fa) concept count');
+    assertRelSame(['50000000-0000-4000-8000-000000000113'], array_column($snapFa['items'][0]['relations'], 'id'), 'FA concept 30 sees only FA relation 113');
+    assertRelSame(['50000000-0000-4000-8000-000000000113'], array_column($snapFa['items'][1]['relations'], 'id'), 'FA concept 31 sees only FA relation 113');
+
+    // 3. Personal scope isolation: user 1 sees 106 & 111; user 2 sees neither; global scope sees neither
     $pRows = $db->query(
         "SELECT c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                 c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
@@ -189,26 +215,59 @@ try {
          WHERE c.id IN (10, 11)
          ORDER BY c.id ASC"
     )->fetchAll(PDO::FETCH_ASSOC);
-    $pHydrated = $svc->hydrateConcepts($pRows);
-    assertRelSame(['50000000-0000-4000-8000-000000000106'], array_column($pHydrated[0]['relations'], 'id'), 'personal concept 10 relation');
-    assertRelSame(['50000000-0000-4000-8000-000000000106'], array_column($pHydrated[1]['relations'], 'id'), 'personal concept 11 relation');
+    $nullDiag = null;
+    $pUser1 = $svc->hydrateConcepts($pRows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_PERSONAL, 1, null);
+    assertRelSame(
+        ['50000000-0000-4000-8000-000000000106', '50000000-0000-4000-8000-000000000111'],
+        array_column($pUser1[0]['relations'], 'id'),
+        'user 1 personal concept 10 sees own relations 106 and 111'
+    );
+    assertRelSame(
+        ['50000000-0000-4000-8000-000000000106'],
+        array_column($pUser1[1]['relations'], 'id'),
+        'user 1 personal concept 11 sees own relation 106'
+    );
+    $pUser2 = $svc->hydrateConcepts($pRows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_PERSONAL, 2, null);
+    assertRelSame([], $pUser2[0]['relations'], 'user 2 cannot see user 1 personal relations on concept 10');
+    assertRelSame([], $pUser2[1]['relations'], 'user 2 cannot see user 1 personal relations on concept 11');
+    $pGlobal = $svc->hydrateConcepts($pRows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_GLOBAL, null, null);
+    assertRelSame([], $pGlobal[0]['relations'], 'global scope hides personal concept 10 relations');
 
-    // 3. Verify independent branch diagnostic probe with EXPLAIN on MariaDB
-    $probe0 = $svc->probeRelationsForCursor(0, 1);
+    // 4. Read-only discrepancy audit breakdown matches seeded invalid relations exactly
+    $audit = $svc->auditGlobalRelationsBreakdown('es');
+    assertRelSame(true, $audit['ok'], 'auditGlobalRelationsBreakdown ok');
+    assertRelSame(true, $audit['readOnly'], 'auditGlobalRelationsBreakdown readOnly');
+    assertRelSame(4, $audit['counts']['canonicalValidCount'], 'audit canonicalValidCount');
+    // Legacy manifest (owner NULL + active=1): 4 canonical + 108(draft) + 109(softdel) + 110(fa) = 7
+    assertRelSame(7, $audit['counts']['manifestLegacyActiveOnlyCount'], 'audit manifestLegacyActiveOnlyCount');
+    // Legacy unfiltered snapshot: 4 canonical + 107(inactive) + 108(draft) + 109(softdel) + 110(fa) + 111(pers_glb) + 112(glb_pers) = 10
+    assertRelSame(10, $audit['counts']['snapshotLegacyUnfilteredCount'], 'audit snapshotLegacyUnfilteredCount');
+    assertRelSame(3, $audit['counts']['legacySnapshotMinusManifest'], 'audit legacySnapshotMinusManifest (107,111,112)');
+    assertRelSame(6, $audit['counts']['relationsWithAnyInvalidEndpoint'], 'audit relationsWithAnyInvalidEndpoint (107..112)');
+    assertRelSame(1, $audit['reasons']['relationOwnerNotNull'], 'audit reason relationOwnerNotNull (111)');
+    assertRelSame(2, $audit['reasons']['endpointOwnerNotNull'], 'audit reason endpointOwnerNotNull (111,112)');
+    assertRelSame(1, $audit['reasons']['endpointInactive'], 'audit reason endpointInactive (107)');
+    assertRelSame(1, $audit['reasons']['endpointNotPublished'], 'audit reason endpointNotPublished (108)');
+    assertRelSame(1, $audit['reasons']['endpointSoftDeleted'], 'audit reason endpointSoftDeleted (109)');
+    assertRelSame(1, $audit['reasons']['endpointWrongLanguage'], 'audit reason endpointWrongLanguage (110)');
+    assertRelSame(5, $audit['distinctInvalidEndpointIdsCount'], 'audit distinctInvalidEndpointIdsCount (10,20,21,22,30)');
+
+    // 5. Verify independent branch diagnostic probe with EXPLAIN on MariaDB
+    $probe0 = $svc->probeRelationsForCursor(0, 1, 'es');
     assertRelSame(true, $probe0['ok'], 'probeRelations(0,1) ok');
     assertRelSame(false, $probe0['emulatePrepares'], 'probeRelations(0,1) emulatePrepares');
     assertRelSame(2, $probe0['branches']['source']['rowCount'], 'probeRelations(0,1) source rowCount (101, 102)');
     assertRelSame(1, $probe0['branches']['target']['rowCount'], 'probeRelations(0,1) target rowCount (103)');
     assertRelSame(3, $probe0['uniqueRelationCount'], 'probeRelations(0,1) uniqueRelationCount');
 
-    $probeAll = $svc->probeRelationsForCursor(0, 100);
+    $probeAll = $svc->probeRelationsForCursor(0, 100, 'es');
     assertRelSame(true, $probeAll['ok'], 'probeRelations(0,100) ok');
-    assertRelSame(4, $probeAll['uniqueRelationCount'], 'probeRelations(0,100) uniqueRelationCount (101,102,103,104)');
+    assertRelSame(4, $probeAll['uniqueRelationCount'], 'probeRelations(0,100) uniqueRelationCount (101..104)');
     if (empty($probeAll['branches']['source']['explain']) || empty($probeAll['branches']['target']['explain'])) {
         throw new RuntimeException('Expected non-empty EXPLAIN output from MariaDB probe.');
     }
 
-    echo "MariaDB snapshot relations regression test passed (emulatePrepares=false, 2-branch PARAM_INT, dedupe & order verified).\n";
+    echo "MariaDB snapshot relations regression test passed (shared contract, language-independent ES/FA, personal isolation, discrepancy audit, 2-branch PARAM_INT & EXPLAIN).\n";
 } finally {
     $root->exec("DROP DATABASE IF EXISTS {$dbName}");
 }

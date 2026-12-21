@@ -22,9 +22,22 @@ final class Router
     /** @var list<callable> */
     private array $globalMiddleware = [];
 
+    /** @var (callable(\Throwable, Request, string, string): void)|null */
+    private $unexpectedErrorHandler = null;
+
     public function use(callable $middleware): void
     {
         $this->globalMiddleware[] = $middleware;
+    }
+
+    /**
+     * Registers an optional observer invoked on unexpected Throwable errors inside route/global pipelines.
+     *
+     * @param (callable(\Throwable, Request, string, string): void)|null $handler
+     */
+    public function setUnexpectedErrorHandler(?callable $handler): void
+    {
+        $this->unexpectedErrorHandler = $handler;
     }
 
     /**
@@ -106,7 +119,8 @@ final class Router
             }
         }
 
-        $coreDispatch = static function (Request $req) use ($matchedRoute, $matchedParams, $allowedMethods, $method, $correlationId): Response {
+        $errorHandler = $this->unexpectedErrorHandler;
+        $coreDispatch = static function (Request $req) use ($matchedRoute, $matchedParams, $allowedMethods, $method, $correlationId, $errorHandler): Response {
             if ($matchedRoute === null) {
                 if ($allowedMethods !== []) {
                     if ($method === 'OPTIONS') {
@@ -154,6 +168,13 @@ final class Router
                 return Response::error($e->errorCode, $e->getMessage(), $e->statusCode, $e->details, $correlationId);
             } catch (\Throwable $e) {
                 error_log(sprintf('[Yadin][%s] %s: %s', $correlationId, $e::class, $e->getMessage()));
+                if ($errorHandler !== null) {
+                    try {
+                        $errorHandler($e, $boundRequest, $correlationId, 'router:route_pipeline');
+                    } catch (\Throwable $handlerError) {
+                        error_log('[Yadin][Router] Unexpected error handler failed: ' . $handlerError::class);
+                    }
+                }
                 return Response::error(
                     'INTERNAL_ERROR',
                     'An unexpected internal error occurred.',
@@ -182,6 +203,13 @@ final class Router
             return Response::error($e->errorCode, $e->getMessage(), $e->statusCode, $e->details, $correlationId);
         } catch (\Throwable $e) {
             error_log(sprintf('[Yadin][%s] %s: %s', $correlationId, $e::class, $e->getMessage()));
+            if ($errorHandler !== null) {
+                try {
+                    $errorHandler($e, $request, $correlationId, 'router:global_pipeline');
+                } catch (\Throwable $handlerError) {
+                    error_log('[Yadin][Router] Unexpected error handler failed: ' . $handlerError::class);
+                }
+            }
             return Response::error(
                 'INTERNAL_ERROR',
                 'An unexpected internal error occurred.',

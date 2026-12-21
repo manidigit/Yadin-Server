@@ -382,37 +382,194 @@ class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
         self.assertNotIn("catch (", hydrate_body)
         self.assertNotIn("owner_user_id IS NULL", hydrate_body)
 
-        # Must use two independent branches, explicit PDO::PARAM_INT binding, and numeric ksort
+        # Must use two independent branches with explicit aliases, shared relation contract, PDO::PARAM_INT, and numeric ksort
         self.assertIn("hydrateConcepts:select_relations_source", hydrate_body)
         self.assertIn("hydrateConcepts:select_relations_target", hydrate_body)
-        self.assertIn("WHERE source_concept_id IN ({$placeholders})", hydrate_body)
-        self.assertIn("WHERE target_concept_id IN ({$placeholders})", hydrate_body)
-        self.assertIn("AND is_bidirectional = 1", hydrate_body)
+        self.assertIn("WHERE r.source_concept_id IN ({$placeholders})", hydrate_body)
+        self.assertIn("WHERE r.target_concept_id IN ({$placeholders})", hydrate_body)
+        self.assertIn("AND r.is_bidirectional = 1", hydrate_body)
+        self.assertIn("self::buildRelationValidityClause(", hydrate_body)
         self.assertIn("$this->bindIntList($relSourceStmt, $ids);", hydrate_body)
         self.assertIn("$this->bindIntList($relTargetStmt, $ids);", hydrate_body)
         self.assertIn("ksort($uniqueRelationsById, SORT_NUMERIC);", hydrate_body)
         self.assertIn("PDO::PARAM_INT", query_src)
         self.assertIn("public function probeRelationsForCursor(", query_src)
+        self.assertIn("public function auditGlobalRelationsBreakdown(", query_src)
+
+        # Core shared relation contract must NEVER hardcode 'es'
+        contract_start = query_src.index("public static function buildRelationValidityClause(")
+        contract_end = query_src.index("public function getManifest(")
+        contract_body = query_src[contract_start:contract_end]
+        self.assertNotIn("'es'", contract_body)
+        self.assertNotIn("'es'", hydrate_body)
 
         app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
         self.assertIn("/api/v1/admin/diagnostics/snapshot/probe-relations", app_src)
+        self.assertIn("/api/v1/admin/diagnostics/snapshot/relations-audit", app_src)
+        self.assertIn("setUnexpectedErrorHandler(", app_src)
+
+        router_src = (REPO_ROOT / "src" / "Http" / "Router.php").read_text(encoding="utf-8")
+        self.assertIn("function setUnexpectedErrorHandler(", router_src)
+        self.assertIn("router:route_pipeline", router_src)
+        self.assertIn("router:global_pipeline", router_src)
+
+        index_src = (REPO_ROOT / "index.php").read_text(encoding="utf-8")
+        self.assertIn("index:bootstrap", index_src)
+
+        logger_src = (REPO_ROOT / "src" / "Support" / "SnapshotDiagnosticsLogger.php").read_text(encoding="utf-8")
+        self.assertIn("logFileExists", logger_src)
+        self.assertIn("logDirWritable", logger_src)
+        self.assertIn("error_log(", logger_src)
 
         controller_src = (REPO_ROOT / "src" / "Controllers" / "VocabularyController.php").read_text(encoding="utf-8")
         self.assertIn("function probeRelations(", controller_src)
+        self.assertIn("function relationsAudit(", controller_src)
+        self.assertIn("'/api/v1/vocabulary/relations'", controller_src)
+
+        personal_src = (REPO_ROOT / "src" / "Services" / "PersonalVocabularyService.php").read_text(encoding="utf-8")
+        self.assertEqual(
+            personal_src.count("VocabularyQueryService::RELATION_SCOPE_PERSONAL"),
+            3,
+            "All 3 PersonalVocabularyService::hydrateConcepts callers must pass RELATION_SCOPE_PERSONAL",
+        )
 
         api_js = (REPO_ROOT / "web" / "js" / "core" / "api.js").read_text(encoding="utf-8")
         self.assertIn("adminProbeSnapshotRelations(", api_js)
+        self.assertIn("adminSnapshotRelationsAudit(", api_js)
         main_js = (REPO_ROOT / "web" / "js" / "main.js").read_text(encoding="utf-8")
         self.assertIn("probeAdminSnapshotRelations:", main_js)
+        self.assertIn("runAdminSnapshotRelationsAudit:", main_js)
         admin_view_js = (REPO_ROOT / "web" / "js" / "ui" / "adminView.js").read_text(encoding="utf-8")
         self.assertIn("تست دو شاخه روابط", admin_view_js)
+        self.assertIn("ممیزی علت مغایرت روابط", admin_view_js)
+
+        discrepancy_sql = REPO_ROOT / "database" / "audits" / "snapshot_relations_discrepancy_audit.sql"
+        self.assertTrue(discrepancy_sql.exists())
+        sql_raw = discrepancy_sql.read_text(encoding="utf-8")
+        self.assertIn("SET SESSION TRANSACTION READ ONLY;", sql_raw)
+        non_comment = "\n".join(line for line in sql_raw.splitlines() if not line.lstrip().startswith("--"))
+        self.assertIsNone(re.search(r"\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE|CREATE\s+TABLE|REPLACE\s+INTO)\b", non_comment, re.IGNORECASE))
 
         maria_rel_test = REPO_ROOT / "tests" / "snapshot-relations-maria.php"
         self.assertTrue(maria_rel_test.exists())
         maria_rel_src = maria_rel_test.read_text(encoding="utf-8")
         self.assertIn("PDO::ATTR_EMULATE_PREPARES => false", maria_rel_src)
+        self.assertIn("auditGlobalRelationsBreakdown(", maria_rel_src)
+        self.assertIn("RELATION_SCOPE_PERSONAL", maria_rel_src)
         workflow = (REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
         self.assertIn("tests/snapshot-relations-maria.php", workflow)
+        self.assertIn("tests/snapshot-resilience.test.mjs", workflow)
+
+    def test_verify_snapshot_pagination_retry_and_integrity_checks(self) -> None:
+        import verify_snapshot_pagination as vsp
+
+        # 1. Transient 500 recovers within max 3 retries + exact integrity passes
+        calls: list[str] = []
+        sleeps: list[float] = []
+
+        def fake_happy_with_retry(url: str, timeout: int) -> tuple[int, dict]:
+            calls.append(url)
+            if "/manifest" in url:
+                return 200, {"revisionNumber": 144, "conceptCount": 2, "translationCount": 3, "relationsCount": 1}
+            if "/snapshot?" in url:
+                if calls.count(url) == 1:
+                    return 500, {"error": {"code": "INTERNAL_ERROR", "correlationId": "cid-1"}}
+                return 200, {
+                    "revisionNumber": 144,
+                    "categories": [],
+                    "hasMore": False,
+                    "nextCursor": None,
+                    "items": [
+                        {
+                            "id": "c1",
+                            "priorityStage": 1,
+                            "contents": [{"languageCode": "es"}, {"languageCode": "fa"}, {"languageCode": "fa"}],
+                            "relations": [{"id": "r1", "sourceConceptId": "c1", "targetConceptId": "c2", "isBidirectional": True}],
+                        },
+                        {
+                            "id": "c2",
+                            "priorityStage": 2,
+                            "contents": [{"languageCode": "es"}, {"languageCode": "fa"}],
+                            "relations": [{"id": "r1", "sourceConceptId": "c1", "targetConceptId": "c2", "isBidirectional": True}],
+                        },
+                    ],
+                }
+            if "/relations?" in url:
+                return 200, {
+                    "revisionNumber": 144,
+                    "hasMore": False,
+                    "nextCursor": None,
+                    "items": [{"id": "r1", "sourceConceptId": "c1", "targetConceptId": "c2", "isBidirectional": True}],
+                }
+            return 404, {}
+
+        ok_report = vsp.verify_snapshot_pagination(
+            "https://example.test",
+            getter=fake_happy_with_retry,
+            sleep_fn=sleeps.append,
+            rand_fn=lambda: 0.5,
+        )
+        self.assertTrue(ok_report["ok"], ok_report)
+        self.assertEqual(ok_report["retriedRequestsCount"], 1)
+        self.assertEqual(ok_report["snapshot"]["faContentRowsTotal"], 3)
+        self.assertEqual(ok_report["snapshot"]["faContentRowsMinusManifestTranslationCount"], 0)
+        self.assertEqual(ok_report["snapshot"]["invalidEndpointRelationCount"], 0)
+        self.assertEqual(ok_report["snapshot"]["bidirectionalMismatchCount"], 0)
+        self.assertTrue(ok_report["snapshot"]["relationsMatchManifest"])
+
+        # 2. Permanent 422 MUST NOT be retried
+        perm_calls: list[str] = []
+
+        def fake_422(url: str, timeout: int) -> tuple[int, dict]:
+            perm_calls.append(url)
+            if "/manifest" in url:
+                return 200, {"revisionNumber": 1, "conceptCount": 1, "relationsCount": 0}
+            return 422, {"error": {"code": "VALIDATION_ERROR"}}
+
+        perm_report = vsp.verify_snapshot_pagination(
+            "https://example.test",
+            getter=fake_422,
+            sleep_fn=lambda _: None,
+            rand_fn=lambda: 0.5,
+        )
+        self.assertFalse(perm_report["ok"])
+        self.assertEqual(perm_report["retriedRequestsCount"], 0)
+        self.assertEqual(len([c for c in perm_calls if "/snapshot?" in c]), 1)
+
+        # 3. Detects missing endpoint, bidirectional mismatch, and revision drift
+        def fake_bad_integrity(url: str, timeout: int) -> tuple[int, dict]:
+            if "/manifest" in url:
+                return 200, {"revisionNumber": 10, "conceptCount": 2, "relationsCount": 2}
+            if "/snapshot?" in url:
+                return 200, {
+                    "revisionNumber": 11,  # drifted!
+                    "categories": [],
+                    "hasMore": False,
+                    "items": [
+                        {
+                            "id": "c1",
+                            "contents": [{"languageCode": "es"}],
+                            "relations": [
+                                {"id": "r-missing", "sourceConceptId": "c1", "targetConceptId": "c999", "isBidirectional": True},
+                                {"id": "r-asym", "sourceConceptId": "c1", "targetConceptId": "c2", "isBidirectional": True},
+                            ],
+                        },
+                        {"id": "c2", "contents": [{"languageCode": "es"}], "relations": []},
+                    ],
+                }
+            return 200, {"revisionNumber": 10, "hasMore": False, "items": []}
+
+        bad_report = vsp.verify_snapshot_pagination(
+            "https://example.test",
+            getter=fake_bad_integrity,
+            sleep_fn=lambda _: None,
+        )
+        self.assertFalse(bad_report["ok"])
+        self.assertFalse(bad_report["snapshot"]["revisionConsistent"])
+        self.assertEqual(bad_report["snapshot"]["invalidEndpointRelationCount"], 1)
+        self.assertEqual(bad_report["snapshot"]["missingConceptIdsCount"], 1)
+        self.assertEqual(bad_report["snapshot"]["bidirectionalMismatchCount"], 1)
+        self.assertEqual(bad_report["relations"]["snapshotOnlyRelationIdsCount"], 2)
 
 
 if __name__ == "__main__":

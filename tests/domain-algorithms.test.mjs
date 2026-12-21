@@ -1766,6 +1766,7 @@ test('YadinSyncManager.syncGlobalVocabulary attaches /vocabulary/relations and r
     vocabularyRelations: async () => {
       relationsCalls++;
       return {
+        revisionNumber: 126,
         items: [{
           id: 'r1',
           sourceConceptId: 'g1',
@@ -1780,6 +1781,7 @@ test('YadinSyncManager.syncGlobalVocabulary attaches /vocabulary/relations and r
     vocabularySnapshot: async () => {
       snapshotCalls++;
       return {
+        revisionNumber: 126,
         categories: [{ id: 'cat1', name: 'صفات' }],
         items: [
           { id: 'g1', grammarRole: 'ADJECTIVE', relations: [{ id: 'r1', sourceConceptId: 'g1', targetConceptId: 'g2', relationType: 'SYNONYM', isBidirectional: true }] },
@@ -2920,7 +2922,7 @@ test('Warm startup reuses hydrated vocabulary without re-reading all local recor
   cached.concepts[0].grammarRole=null;
   assert.equal((await manager.syncGlobalVocabulary(null,cached)).updated,false);
   let downloads=0;
-  api.vocabularySnapshot=async()=>{ downloads++;return {items:[{id:1},{id:2}]}; };
+  api.vocabularySnapshot=async()=>{ downloads++;return {revisionNumber:136,items:[{id:1},{id:2}]}; };
   db.setMeta=async(k,v)=>{meta[k]=v;};
   db.putGlobalConceptsBatch=async()=>{};
   await manager.syncGlobalVocabulary(null,{revision:136,concepts:[]});

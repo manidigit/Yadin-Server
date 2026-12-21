@@ -478,6 +478,11 @@ export class YadinApiClient {
       body: { cursor: Number(cursor) || 0, limit: Math.max(1, Math.min(100, Number(limit) || 1)) },
     });
   }
+  adminSnapshotRelationsAudit(lang = 'es') {
+    return this.request('GET', '/admin/diagnostics/snapshot/relations-audit', {
+      query: { lang: lang === 'fa' ? 'fa' : 'es' },
+    });
+  }
   adminClearSnapshotDiagnostics() { return this.request('DELETE', '/admin/diagnostics/snapshot'); }
   adminOptimizeStorage(retentionDays = 30) {
     return this.request('POST', '/admin/maintenance/optimize-storage', { body: { retentionDays } });

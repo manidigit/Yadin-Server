@@ -892,10 +892,11 @@ export function renderAdminView(ctx) {
   const snapDiag = state.adminSnapshotDiagReport || null;
   const snapProbe = state.adminSnapshotProbeResult || null;
   const snapRelProbe = state.adminSnapshotRelationsProbeResult || null;
+  const snapRelAudit = state.adminSnapshotRelationsAuditResult || null;
   const snapEntries = Array.isArray(snapDiag?.entries) ? snapDiag.entries : [];
-  const snapRuntime = snapProbe?.runtime || snapRelProbe?.runtime || snapDiag?.runtime || null;
-  const snapJsonObj = (snapDiag || snapProbe || snapRelProbe)
-    ? { report: snapDiag, lastProbe: snapProbe, relationsProbe: snapRelProbe }
+  const snapRuntime = snapProbe?.runtime || snapRelProbe?.runtime || snapRelAudit?.runtime || snapDiag?.runtime || null;
+  const snapJsonObj = (snapDiag || snapProbe || snapRelProbe || snapRelAudit)
+    ? { report: snapDiag, lastProbe: snapProbe, relationsProbe: snapRelProbe, relationsAudit: snapRelAudit }
     : null;
   const snapJsonText = snapJsonObj ? JSON.stringify(snapJsonObj, null, 2) : '';
   const probeCursorVal = state.adminSnapshotProbeCursor ?? 0;
@@ -944,6 +945,12 @@ export function renderAdminView(ctx) {
         disabled: Boolean(state.adminSnapshotDiagBusy),
         onClick: () => actions.probeAdminSnapshotRelations(probeCursorVal, probeLimitVal),
       }, 'تست دو شاخه روابط'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminSnapshotDiagBusy),
+        onClick: () => actions.runAdminSnapshotRelationsAudit('es'),
+      }, 'ممیزی علت مغایرت روابط'),
       snapJsonObj
         ? el('button', {
             type: 'button',
@@ -1063,6 +1070,38 @@ export function renderAdminView(ctx) {
             : el('div', { style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
                 `${snapRelProbe.failure?.stage || 'probeRelations'}: ${snapRelProbe.failure?.exceptionClass || ''} ${snapRelProbe.failure?.message || ''}`
               )
+        )
+      : null,
+    snapRelAudit
+      ? el('div', {
+          className: 'card stack',
+          style: {
+            borderColor: snapRelAudit.ok ? 'var(--primary-color, #2563eb)' : 'var(--danger-color)',
+            padding: '10px 12px',
+            gap: '4px',
+            margin: 0,
+            fontSize: '0.82rem',
+          },
+        },
+          el('strong', {}, snapRelAudit.ok
+            ? `گزارش فقط‌خواندنی ممیزی روابط (${snapRelAudit.languageCode || 'es'}): معتبر=${snapRelAudit.counts?.canonicalValidCount ?? 0}، اختلاف قدیمی=${snapRelAudit.counts?.legacySnapshotMinusManifest ?? 0}، شناسه‌های نامعتبر یکتا=${snapRelAudit.distinctInvalidEndpointIdsCount ?? 0} (${snapRelAudit.elapsedMs ?? 0}ms)`
+            : 'اجرای ممیزی روابط ناموفق بود'
+          ),
+          snapRelAudit.counts
+            ? el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                `canonical=${snapRelAudit.counts.canonicalValidCount ?? 0} | manifestLegacy=${snapRelAudit.counts.manifestLegacyActiveOnlyCount ?? 0} | snapshotLegacy=${snapRelAudit.counts.snapshotLegacyUnfilteredCount ?? 0} | legacyDiff=${snapRelAudit.counts.legacySnapshotMinusManifest ?? 0} | invalidRels=${snapRelAudit.counts.relationsWithAnyInvalidEndpoint ?? 0} | distinctInvalidEndpoints=${snapRelAudit.distinctInvalidEndpointIdsCount ?? 0} | symWithoutBi=${snapRelAudit.counts.symmetricWithoutBidirectionalCount ?? 0}`
+              )
+            : null,
+          snapRelAudit.reasons
+            ? (() => {
+                const activeReasons = Object.entries(snapRelAudit.reasons).filter(([, v]) => Number(v) > 0);
+                return el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                  activeReasons.length > 0
+                    ? `reasons(overlapping): ${activeReasons.map(([k, v]) => `${k}=${v}`).join(' • ')}`
+                    : 'reasons: none (all relations match canonical contract)'
+                );
+              })()
+            : null
         )
       : null,
     snapEntries.length > 0

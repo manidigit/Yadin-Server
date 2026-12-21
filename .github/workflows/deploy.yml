@@ -38,7 +38,7 @@ jobs:
       - name: JavaScript syntax check
         run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run web domain algorithm parity tests
-        run: node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs
+        run: node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs tests/snapshot-resilience.test.mjs
       - name: Validate Stage 2A Python scripts and unit tests
         run: |
           python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py

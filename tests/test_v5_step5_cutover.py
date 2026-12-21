@@ -117,9 +117,10 @@ class TestV5Step5Cutover(unittest.TestCase):
         query_php = (ROOT / "src/Services/VocabularyQueryService.php").read_text(encoding="utf-8")
         self.assertNotIn("OR (target_concept_id IN ({$placeholders}) AND is_bidirectional = 1)", query_php)
         self.assertNotIn("array_merge($ids, $ids)", query_php)
-        self.assertIn("WHERE source_concept_id IN ({$placeholders})", query_php)
-        self.assertIn("WHERE target_concept_id IN ({$placeholders})", query_php)
-        self.assertIn("AND is_bidirectional = 1", query_php)
+        self.assertIn("WHERE r.source_concept_id IN ({$placeholders})", query_php)
+        self.assertIn("WHERE r.target_concept_id IN ({$placeholders})", query_php)
+        self.assertIn("AND r.is_bidirectional = 1", query_php)
+        self.assertIn("buildRelationValidityClause(", query_php)
         self.assertIn("PDO::PARAM_INT", query_php)
         self.assertIn("ksort($uniqueRelationsById, SORT_NUMERIC)", query_php)
 

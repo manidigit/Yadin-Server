@@ -224,10 +224,13 @@ final class SnapshotDiagnosticsLogger
         // Return newest entries first for fast admin triage.
         $entries = array_reverse($entries);
 
+        $logDir = dirname($path);
         return [
             'enabled' => $this->isEnabled(),
             'maxEntries' => $this->maxEntries(),
             'maxFileBytes' => self::MAX_FILE_BYTES,
+            'logFileExists' => is_file($path),
+            'logDirWritable' => is_dir($logDir) ? is_writable($logDir) : (is_writable($this->storageBase) || is_writable($this->rootDir)),
             'logFileBytes' => $fileBytes,
             'entryCount' => count($entries),
             'runtime' => $this->probeRuntime($pdo),
@@ -268,6 +271,7 @@ final class SnapshotDiagnosticsLogger
         $dir = dirname($this->logFilePath());
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
+                error_log('[Yadin][SnapshotDiag] Unable to create diagnostics log directory.');
                 return;
             }
         }
@@ -275,17 +279,21 @@ final class SnapshotDiagnosticsLogger
         $htaccessPath = $dir . '/.htaccess';
         if (!is_file($htaccessPath)) {
             $denyRule = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n";
-            @file_put_contents($htaccessPath, $denyRule, LOCK_EX);
+            if (@file_put_contents($htaccessPath, $denyRule, LOCK_EX) === false) {
+                error_log('[Yadin][SnapshotDiag] Unable to write diagnostics .htaccess guard.');
+            }
         }
 
         $lockPath = $dir . '/.snapshot_diagnostics.lock';
         $lockHandle = @fopen($lockPath, 'c+');
         if ($lockHandle === false) {
+            error_log('[Yadin][SnapshotDiag] Unable to open diagnostics lock file.');
             return;
         }
 
         try {
             if (!@flock($lockHandle, LOCK_EX)) {
+                error_log('[Yadin][SnapshotDiag] Unable to acquire exclusive lock on diagnostics file.');
                 return;
             }
 
@@ -309,6 +317,7 @@ final class SnapshotDiagnosticsLogger
 
             $encoded = json_encode($entries, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
             if ($encoded === false) {
+                error_log('[Yadin][SnapshotDiag] json_encode failed: ' . json_last_error_msg());
                 return;
             }
 
@@ -317,6 +326,7 @@ final class SnapshotDiagnosticsLogger
                 array_shift($entries);
                 $encoded = json_encode($entries, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
                 if ($encoded === false) {
+                    error_log('[Yadin][SnapshotDiag] json_encode failed while trimming: ' . json_last_error_msg());
                     return;
                 }
             }
@@ -324,7 +334,12 @@ final class SnapshotDiagnosticsLogger
             $tmpPath = $path . '.tmp.' . getmypid();
             if (@file_put_contents($tmpPath, $encoded, LOCK_EX) !== false) {
                 @chmod($tmpPath, 0640);
-                @rename($tmpPath, $path);
+                if (!@rename($tmpPath, $path)) {
+                    @unlink($tmpPath);
+                    error_log('[Yadin][SnapshotDiag] Unable to atomically rename diagnostics temp file.');
+                }
+            } else {
+                error_log('[Yadin][SnapshotDiag] Unable to write diagnostics temp file.');
             }
         } finally {
             @flock($lockHandle, LOCK_UN);

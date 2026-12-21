@@ -75,7 +75,7 @@ final class VocabularyController
                 'Referrer-Policy' => 'no-referrer',
             ], $encoded);
         } catch (\Throwable $e) {
-            if ($this->snapshotDiagnostics !== null) {
+            if ($this->snapshotDiagnostics !== null && !($e instanceof ApiException && $e->statusCode < 500)) {
                 $this->snapshotDiagnostics->recordFailure($e, $diag, $this->queryService->pdo());
             }
             throw $e;
@@ -89,7 +89,42 @@ final class VocabularyController
         $conceptId = isset($request->query['conceptId']) && is_string($request->query['conceptId']) && trim($request->query['conceptId']) !== ''
             ? trim($request->query['conceptId'])
             : (isset($request->query['concept_id']) && is_string($request->query['concept_id']) ? trim($request->query['concept_id']) : null);
-        return Response::json($this->queryService->getGlobalRelations($cursor, $limit, $conceptId));
+        $diag = [
+            'correlationId' => $request->correlationId,
+            'endpoint' => '/api/v1/vocabulary/relations',
+            'cursor' => $cursor,
+            'limit' => $limit,
+            'sinceRevision' => null,
+            'stage' => 'relations:query',
+            'conceptId' => null,
+            'conceptPublicId' => $conceptId,
+            'relatedPublicId' => null,
+        ];
+
+        try {
+            $payload = $this->queryService->getGlobalRelations($cursor, $limit, $conceptId);
+            $diag['stage'] = 'response:json_encode';
+            $diag['conceptPublicId'] = null;
+            $encoded = json_encode(
+                $payload,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($encoded === false) {
+                throw new \RuntimeException('Relations JSON encoding failed: ' . json_last_error_msg());
+            }
+            return new Response(200, [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'Cache-Control' => 'no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'no-referrer',
+            ], $encoded);
+        } catch (\Throwable $e) {
+            if ($this->snapshotDiagnostics !== null && !($e instanceof ApiException && $e->statusCode < 500)) {
+                $this->snapshotDiagnostics->recordFailure($e, $diag, $this->queryService->pdo());
+            }
+            throw $e;
+        }
     }
 
     public function changes(Request $request): Response
@@ -139,7 +174,7 @@ final class VocabularyController
                 'Referrer-Policy' => 'no-referrer',
             ], $encoded);
         } catch (\Throwable $e) {
-            if ($this->snapshotDiagnostics !== null) {
+            if ($this->snapshotDiagnostics !== null && !($e instanceof ApiException && $e->statusCode < 500)) {
                 $this->snapshotDiagnostics->recordFailure($e, $diag, $this->queryService->pdo());
             }
             throw $e;
@@ -253,11 +288,12 @@ final class VocabularyController
         }
         $cursor = max(0, (int) $cursorRaw);
         $limit = max(1, min(100, (int) $limitRaw));
+        $lang = $this->resolveDiagnosticLanguage($body['lang'] ?? null);
 
         $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
         $started = microtime(true);
         try {
-            $report = $this->queryService->probeRelationsForCursor($cursor, $limit);
+            $report = $this->queryService->probeRelationsForCursor($cursor, $limit, $lang);
             $report['elapsedMs'] = round((microtime(true) - $started) * 1000.0, 2);
             $report['runtime'] = $logger->probeRuntime($this->queryService->pdo());
             return Response::json($report);
@@ -284,6 +320,59 @@ final class VocabularyController
                 'failure' => $entry,
             ]);
         }
+    }
+
+    /**
+     * Admin-only read-only breakdown explaining exact causes behind any Manifest/Snapshot
+     * relation discrepancy. Never deletes or modifies any database row.
+     */
+    public function relationsAudit(Request $request): Response
+    {
+        $lang = $this->resolveDiagnosticLanguage($request->query['lang'] ?? null);
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        $started = microtime(true);
+        try {
+            $report = $this->queryService->auditGlobalRelationsBreakdown($lang);
+            $report['elapsedMs'] = round((microtime(true) - $started) * 1000.0, 2);
+            $report['runtime'] = $logger->probeRuntime($this->queryService->pdo());
+            return Response::json($report);
+        } catch (\Throwable $e) {
+            $elapsedMs = round((microtime(true) - $started) * 1000.0, 2);
+            $diag = [
+                'correlationId' => $request->correlationId,
+                'endpoint' => '/api/v1/admin/diagnostics/snapshot/relations-audit',
+                'cursor' => null,
+                'limit' => null,
+                'sinceRevision' => null,
+                'stage' => 'relationsAudit:execute',
+                'conceptId' => null,
+                'conceptPublicId' => null,
+                'relatedPublicId' => null,
+            ];
+            $entry = $logger->recordFailure($e, $diag, $this->queryService->pdo(), true);
+            return Response::json([
+                'ok' => false,
+                'languageCode' => $lang,
+                'elapsedMs' => $elapsedMs,
+                'diagnosticsEnabled' => $logger->isEnabled(),
+                'failure' => $entry,
+            ]);
+        }
+    }
+
+    private function resolveDiagnosticLanguage(mixed $raw): string
+    {
+        if ($raw === null || (is_string($raw) && trim($raw) === '')) {
+            return VocabularyQueryService::DEFAULT_GLOBAL_LANGUAGE;
+        }
+        if (!is_string($raw)) {
+            throw new ApiException('VALIDATION_ERROR', 'lang must be a string language code.', 422, ['field' => 'lang']);
+        }
+        $lang = strtolower(trim($raw));
+        if (!in_array($lang, ['es', 'fa'], true)) {
+            throw new ApiException('VALIDATION_ERROR', 'lang must be "es" or "fa".', 422, ['field' => 'lang']);
+        }
+        return $lang;
     }
 
     /**

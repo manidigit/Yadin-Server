@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 3.3) - قرارداد مشترک و مستقل از زبان روابط، ممیزی علت مغایرت، پوشش کامل خطا و تلاش مجدد کنترل‌شده — 2026-12-21
+
+- **قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط (`src/Services/VocabularyQueryService.php` و `src/Services/PersonalVocabularyService.php`):**
+  - تعریف `buildRelationValidityClause()` بدون هاردکد `'es'` (زبان به‌صورت پارامتر ورودی برای استفاده مشترک کاتالوگ `es` و `fa` و جدایی کامل از `translations`) و یکسان‌سازی `getManifest()`، `getGlobalRelations()` و `hydrateConcepts()` روی مالکیت، فعال بودن، انتشار، حذف‌نشدن و زبان هر دو انتهای رابطه با حفظ کامل دو کوئری مستقل + `PDO::PARAM_INT` + `ksort` عددی.
+  - اتصال هر ۳ فراخوانی `PersonalVocabularyService::hydrateConcepts()` به `RELATION_SCOPE_PERSONAL` و `$userId` برای جلوگیری از نشت یا افتادن روابط شخصی.
+- **ممیزی شمارشی فقط‌خواندنی بدون حذف هیچ داده‌ای (`auditGlobalRelationsBreakdown()`، `GET /api/v1/admin/diagnostics/snapshot/relations-audit`، `database/audits/snapshot_relations_discrepancy_audit.sql`):**
+  - افزودن گزارش تفکیکی علل هم‌پوشان (`relationOwnerNotNull`، `endpointMissingRow`، `endpointOwnerNotNull`، `endpointInactive`، `endpointNotPublished`، `endpointSoftDeleted`، `endpointWrongLanguage`)، دکمه «ممیزی علت مغایرت روابط» در پنل مدیریت (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`) و اسکریپت مستقل SQL قابل اجرا در phpMyAdmin.
+- **پوشش کامل ثبت خطا از ورود درخواست تا پاسخ JSON (`SnapshotDiagnosticsLogger.php`، `Router.php`، `App.php`، `VocabularyController.php`، `index.php`):**
+  - ساخت پیش‌دستانه لاگر مستقل از DB، اتصال `Router::setUnexpectedErrorHandler()` برای ثبت خطاهای غیرمنتظره میدل‌ور/کانتینر/اتصال PDO روی `/snapshot`، `/changes` و `/relations` (بدون بازکردن اتصال DB جدید در کنترل‌کننده خطا)، گزارش سلامت نوشتن لاگ (`logFileExists`/`logDirWritable` + `error_log`)، عدم ثبت `4xx ApiException` و لایه نهایی `catch (\Throwable)` در `index.php`.
+- **تلاش مجدد کنترل‌شده، سازگاری نسخه کاتالوگ و جایگزینی اتمی (`web/js/core/sync.js` و `scripts/verify_snapshot_pagination.py`):**
+  - افزودن `isTransientReadError()` و `fetchWithReadRetry()` (حداکثر ۳ تلاش با تأخیر نمایی افزایشی و Jitter فقط روی خطاهای خواندنی موقت؛ بدون تلاش مجدد روی `400/401/403/404/405/409/422`)، مرحله‌بندی کامل در حافظه و حفظ کاتالوگ سالم قبلی در صورت شکست نهایی یا تغییر `revisionNumber` میان دانلود.
+  - ارتقای `scripts/verify_snapshot_pagination.py` با تلاش مجدد محدود، کنترل یکسانی `revisionNumber` روی تمام صفحات Snapshot و `/relations`، مقایسه `faContentRowsTotal` با `manifest.translationCount`، بررسی هر دو انتهای رابطه، تقارن دوسویه و برابری دقیق مجموعه شناسه‌های رابطه.
+- **آزمون‌ها و CI:** گسترش `tests/snapshot-relations-maria.php` (پوشش `es`/`fa`، ایزوله‌سازی شخصی، `auditGlobalRelationsBreakdown` و `EXPLAIN`)، افزودن `tests/snapshot-resilience.test.mjs` در `.github/workflows/deploy.yml`، به‌روزرسانی `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` و هم‌ترازی ماک قدیمی `tests/domain-algorithms.test.mjs`. مرحله 2B و مهاجرت `023*.sql` همچنان متوقف هستند.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 3.2) - رفع ریشه‌ای خطای حافظه MariaDB `10.6.28` در `hydrateConcepts:select_relations` — 2026-12-21
 
 - **رفع علت اصلی خطای `HTTP 500` زنده (`SQLSTATE[HY000] 5: Out of memory (Needed 4294967264 bytes)` در خط `466`):**

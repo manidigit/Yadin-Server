@@ -59,8 +59,40 @@ final class App
         $resolvedMigrationsDir = $migrationsDir
             ?? (defined('YADIN_ROOT') ? YADIN_ROOT . '/database/migrations' : dirname(__DIR__) . '/database/migrations');
 
+        // Eager, DB-independent diagnostics logger so even PDO connect / middleware failures are recorded.
+        $snapshotDiagnostics = new SnapshotDiagnosticsLogger();
+
         // Lazy container cache per router instance
         $services = [];
+        $router->setUnexpectedErrorHandler(static function (\Throwable $e, Request $req, string $correlationId, string $stage) use (&$services, $snapshotDiagnostics): void {
+            $path = '/' . trim($req->path, '/');
+            $tracked = [
+                '/api/v1/vocabulary/snapshot',
+                '/api/v1/vocabulary/changes',
+                '/api/v1/vocabulary/relations',
+            ];
+            if (!in_array($path, $tracked, true)) {
+                return;
+            }
+            $cursorRaw = $req->query['cursor'] ?? null;
+            $limitRaw = $req->query['limit'] ?? null;
+            $sinceRaw = $req->query['sinceRevision'] ?? $req->query['since_revision'] ?? null;
+            $diag = [
+                'correlationId' => $correlationId,
+                'endpoint' => $path,
+                'cursor' => is_numeric($cursorRaw) ? (int) $cursorRaw : null,
+                'limit' => is_numeric($limitRaw) ? (int) $limitRaw : null,
+                'sinceRevision' => is_numeric($sinceRaw) ? (int) $sinceRaw : null,
+                'stage' => $stage,
+                'conceptId' => null,
+                'conceptPublicId' => null,
+                'relatedPublicId' => null,
+            ];
+            // Never trigger a fresh DB connection inside the error handler.
+            $existingPdo = ($services['pdo'] ?? null) instanceof PDO ? $services['pdo'] : null;
+            $snapshotDiagnostics->recordFailure($e, $diag, $existingPdo, true);
+        });
+
         $getPdo = static function () use (&$services, $pdoProvider): PDO {
             if (!isset($services['pdo'])) {
                 $services['pdo'] = $pdoProvider();
@@ -68,7 +100,7 @@ final class App
             return $services['pdo'];
         };
 
-        $getContainer = static function () use (&$services, $getPdo, $resolvedMigrationsDir): array {
+        $getContainer = static function () use (&$services, $getPdo, $resolvedMigrationsDir, $snapshotDiagnostics): array {
             if (isset($services['container'])) {
                 return $services['container'];
             }
@@ -96,7 +128,6 @@ final class App
             $maintenanceService = new DatabaseMaintenanceService($pdo);
 
             $appVersionService = new AppVersionService();
-            $snapshotDiagnostics = new SnapshotDiagnosticsLogger();
             $services['container'] = [
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
@@ -265,6 +296,7 @@ final class App
         $router->get('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->post('/api/v1/admin/diagnostics/snapshot/probe', static fn(Request $r): Response => $getContainer()['vocabController']->probeSnapshot($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->post('/api/v1/admin/diagnostics/snapshot/probe-relations', static fn(Request $r): Response => $getContainer()['vocabController']->probeRelations($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
+        $router->get('/api/v1/admin/diagnostics/snapshot/relations-audit', static fn(Request $r): Response => $getContainer()['vocabController']->relationsAudit($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->delete('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->clearSnapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->post('/api/v1/admin/maintenance/optimize-storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->optimizeStorage($r), array_merge($adminChain, [$rateLimitMw('admin_maintenance', 120, 60, 30)]));
 

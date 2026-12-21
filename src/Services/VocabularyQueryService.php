@@ -8,6 +8,9 @@ use PDO;
 final class VocabularyQueryService
 {
     public const BUNDLED_BASELINE_REVISION = 126;
+    public const RELATION_SCOPE_GLOBAL = 'global';
+    public const RELATION_SCOPE_PERSONAL = 'personal';
+    public const DEFAULT_GLOBAL_LANGUAGE = 'es';
 
     public function __construct(private readonly PDO $pdo) {}
 
@@ -17,11 +20,86 @@ final class VocabularyQueryService
     }
 
     /**
+     * Builds the shared, language-independent relation validity SQL contract.
+     * Language filtering is strictly parameterized (never hardcoded inside this core helper)
+     * so both global Spanish and independent Persian catalogs can reuse the exact same rules.
+     *
+     * @return array{joins: string, where: string, params: list<array{value: int|string, type: int}>}
+     */
+    public static function buildRelationValidityClause(
+        string $scope = self::RELATION_SCOPE_GLOBAL,
+        ?int $ownerUserId = null,
+        ?string $languageCode = null,
+        string $relAlias = 'r',
+        string $srcAlias = 'sc',
+        string $tgtAlias = 'tc'
+    ): array {
+        if (!in_array($scope, [self::RELATION_SCOPE_GLOBAL, self::RELATION_SCOPE_PERSONAL], true)) {
+            throw new \InvalidArgumentException("Unsupported relation scope: {$scope}");
+        }
+
+        $normalizedLang = null;
+        if ($languageCode !== null && trim($languageCode) !== '') {
+            $normalizedLang = strtolower(trim($languageCode));
+            if (preg_match('/^[a-z]{2,8}$/', $normalizedLang) !== 1) {
+                throw new \InvalidArgumentException("Invalid languageCode: {$languageCode}");
+            }
+        }
+
+        $joins = "INNER JOIN concepts {$srcAlias} ON {$srcAlias}.id = {$relAlias}.source_concept_id
+                  INNER JOIN concepts {$tgtAlias} ON {$tgtAlias}.id = {$relAlias}.target_concept_id";
+
+        $clauses = ["{$relAlias}.deleted_at IS NULL"];
+        $params = [];
+
+        if ($scope === self::RELATION_SCOPE_GLOBAL) {
+            $clauses[] = "{$relAlias}.owner_user_id IS NULL";
+            $clauses[] = "{$srcAlias}.owner_user_id IS NULL";
+            $clauses[] = "{$srcAlias}.status = 'published'";
+            $clauses[] = "{$srcAlias}.active = 1";
+            $clauses[] = "{$srcAlias}.deleted_at IS NULL";
+            $clauses[] = "{$tgtAlias}.owner_user_id IS NULL";
+            $clauses[] = "{$tgtAlias}.status = 'published'";
+            $clauses[] = "{$tgtAlias}.active = 1";
+            $clauses[] = "{$tgtAlias}.deleted_at IS NULL";
+        } else {
+            if ($ownerUserId === null || $ownerUserId <= 0) {
+                throw new \InvalidArgumentException('Personal relation scope requires a positive ownerUserId.');
+            }
+            $clauses[] = "({$relAlias}.owner_user_id = ? OR {$relAlias}.owner_user_id IS NULL)";
+            $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
+
+            $clauses[] = "({$srcAlias}.owner_user_id = ? OR ({$srcAlias}.owner_user_id IS NULL AND {$srcAlias}.status = 'published'))";
+            $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
+            $clauses[] = "{$srcAlias}.active = 1";
+            $clauses[] = "{$srcAlias}.deleted_at IS NULL";
+
+            $clauses[] = "({$tgtAlias}.owner_user_id = ? OR ({$tgtAlias}.owner_user_id IS NULL AND {$tgtAlias}.status = 'published'))";
+            $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
+            $clauses[] = "{$tgtAlias}.active = 1";
+            $clauses[] = "{$tgtAlias}.deleted_at IS NULL";
+        }
+
+        if ($normalizedLang !== null) {
+            $clauses[] = "{$srcAlias}.language_code = ?";
+            $params[] = ['value' => $normalizedLang, 'type' => PDO::PARAM_STR];
+            $clauses[] = "{$tgtAlias}.language_code = ?";
+            $params[] = ['value' => $normalizedLang, 'type' => PDO::PARAM_STR];
+        }
+
+        return [
+            'joins' => $joins,
+            'where' => implode(' AND ', $clauses),
+            'params' => $params,
+        ];
+    }
+
+    /**
      * Returns current published global vocabulary manifest.
      *
      * @return array<string, mixed>
      */
-    public function getManifest(): array
+    public function getManifest(string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE): array
     {
         $revStmt = $this->pdo->query(
             'SELECT revision_number, seed_version, concept_count, snapshot_sha256, snapshot_size_bytes, changelog_fa, changelog_en, published_at
@@ -31,9 +109,18 @@ final class VocabularyQueryService
         );
         $rev = $revStmt->fetch(PDO::FETCH_ASSOC);
 
-        $livePublishedCount = (int) $this->pdo->query(
-            "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND status = 'published' AND active = 1"
-        )->fetchColumn();
+        $liveStmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM concepts
+             WHERE owner_user_id IS NULL
+               AND language_code = ?
+               AND status = 'published'
+               AND active = 1
+               AND deleted_at IS NULL"
+        );
+        $liveStmt->bindValue(1, strtolower(trim($languageCode)), PDO::PARAM_STR);
+        $liveStmt->execute();
+        $livePublishedCount = (int) $liveStmt->fetchColumn();
+
         $categoriesCount = (int) $this->pdo->query(
             'SELECT COUNT(*) FROM categories WHERE owner_user_id IS NULL'
         )->fetchColumn();
@@ -44,7 +131,7 @@ final class VocabularyQueryService
         if (\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
             $catalogModelVersion = 2;
             $persianConceptCount = (int) $this->pdo->query(
-                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'fa' AND status = 'published' AND active = 1"
+                "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'fa' AND status = 'published' AND active = 1 AND deleted_at IS NULL"
             )->fetchColumn();
             $translationCount = (int) $this->pdo->query(
                 'SELECT COUNT(*) FROM translations WHERE owner_user_id IS NULL AND deleted_at IS NULL'
@@ -54,12 +141,15 @@ final class VocabularyQueryService
         // Older installations can still read the manifest before applying migration 005.
         $relationsCount = null;
         try {
-            $relationsCount = (int) $this->pdo->query(
-                'SELECT COUNT(*) FROM concept_relations r
-                 INNER JOIN concepts sc ON sc.id = r.source_concept_id AND sc.owner_user_id IS NULL AND sc.active = 1
-                 INNER JOIN concepts tc ON tc.id = r.target_concept_id AND tc.owner_user_id IS NULL AND tc.active = 1
-                 WHERE r.owner_user_id IS NULL AND r.deleted_at IS NULL'
-            )->fetchColumn();
+            $contract = self::buildRelationValidityClause(self::RELATION_SCOPE_GLOBAL, null, $languageCode, 'r', 'sc', 'tc');
+            $relCountStmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM concept_relations r
+                 {$contract['joins']}
+                 WHERE {$contract['where']}"
+            );
+            $this->bindTypedParams($relCountStmt, $contract['params'], 0);
+            $relCountStmt->execute();
+            $relationsCount = (int) $relCountStmt->fetchColumn();
         } catch (\PDOException $error) {
             if ($error->getCode() !== '42S02' && !str_contains($error->getMessage(), 'no such table: concept_relations')) {
                 throw $error;
@@ -139,8 +229,12 @@ final class VocabularyQueryService
      * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor (stage, conceptId, conceptPublicId).
      * @return array<string, mixed>
      */
-    public function getSnapshot(int $cursor, int $limit, ?array &$diagCtx = null): array
-    {
+    public function getSnapshot(
+        int $cursor,
+        int $limit,
+        ?array &$diagCtx = null,
+        string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE
+    ): array {
         if (is_array($diagCtx)) {
             $diagCtx['stage'] = 'getSnapshot:latest_revision';
             $diagCtx['conceptId'] = null;
@@ -160,13 +254,15 @@ final class VocabularyQueryService
              FROM concepts c
              LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
              WHERE c.owner_user_id IS NULL
-               AND c.language_code = 'es'
+               AND c.language_code = :lang
                AND c.status = 'published'
                AND c.active = 1
+               AND c.deleted_at IS NULL
                AND c.id > :cursor
              ORDER BY c.id ASC
              LIMIT :limit"
         );
+        $stmt->bindValue(':lang', strtolower(trim($languageCode)), PDO::PARAM_STR);
         $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
         $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
         $stmt->execute();
@@ -177,7 +273,7 @@ final class VocabularyQueryService
             array_pop($rows);
         }
 
-        $items = $this->hydrateConcepts($rows, $diagCtx);
+        $items = $this->hydrateConcepts($rows, $diagCtx, self::RELATION_SCOPE_GLOBAL, null, $languageCode);
         $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
 
         $response = [
@@ -265,14 +361,15 @@ final class VocabularyQueryService
                     cat.public_id AS primary_category_public_id
                  FROM concepts c
                  LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
-                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = 'es' AND c.status = 'published'"
+                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = 'es' AND c.status = 'published' AND c.deleted_at IS NULL"
             );
             if (is_array($diagCtx)) {
                 $diagCtx['stage'] = 'getChanges:select_upsert_concepts';
             }
-            $cStmt->execute($conceptIdsToLoad);
+            $this->bindIntList($cStmt, $conceptIdsToLoad);
+            $cStmt->execute();
             $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            foreach ($this->hydrateConcepts($cRows, $diagCtx) as $hc) {
+            foreach ($this->hydrateConcepts($cRows, $diagCtx, self::RELATION_SCOPE_GLOBAL, null, self::DEFAULT_GLOBAL_LANGUAGE) as $hc) {
                 $hydratedByPublicId[$hc['id']] = $hc;
             }
         }
@@ -319,8 +416,13 @@ final class VocabularyQueryService
      * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor.
      * @return list<array<string, mixed>>
      */
-    public function hydrateConcepts(array $conceptRows, ?array &$diagCtx = null): array
-    {
+    public function hydrateConcepts(
+        array $conceptRows,
+        ?array &$diagCtx = null,
+        string $relationScope = self::RELATION_SCOPE_GLOBAL,
+        ?int $ownerUserId = null,
+        ?string $languageCode = null
+    ): array {
         if ($conceptRows === []) {
             return [];
         }
@@ -452,9 +554,12 @@ final class VocabularyQueryService
         // On MariaDB 10.6.28 with native prepared statements (ATTR_EMULATE_PREPARES = false),
         // the combined OR + ORDER BY id ASC query over source_concept_id/target_concept_id triggered:
         // SQLSTATE[HY000] 5: Out of memory (Needed 4294967264 bytes / 0xFFFFFFE0 uint32 underflow).
+        // Both branches apply the shared, language-independent relation validity contract (both endpoints joined via PK).
+        $relContract = self::buildRelationValidityClause($relationScope, $ownerUserId, $languageCode, 'r', 'sc', 'tc');
         $uniqueRelationsById = [];
-        $selectRelationCols = 'id, public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
-                    relation_type, is_bidirectional, confidence, source, note';
+        $selectRelationCols = 'r.id, r.public_id, r.source_concept_id, r.source_concept_public_id,
+                    r.target_concept_id, r.target_concept_public_id,
+                    r.relation_type, r.is_bidirectional, r.confidence, r.source, r.note';
 
         if (is_array($diagCtx)) {
             $diagCtx['stage'] = 'hydrateConcepts:select_relations_source';
@@ -464,11 +569,13 @@ final class VocabularyQueryService
         }
         $relSourceStmt = $this->pdo->prepare(
             "SELECT {$selectRelationCols}
-             FROM concept_relations
-             WHERE source_concept_id IN ({$placeholders})
-               AND deleted_at IS NULL"
+             FROM concept_relations r
+             {$relContract['joins']}
+             WHERE r.source_concept_id IN ({$placeholders})
+               AND {$relContract['where']}"
         );
         $this->bindIntList($relSourceStmt, $ids);
+        $this->bindTypedParams($relSourceStmt, $relContract['params'], count($ids));
         $relSourceStmt->execute();
         foreach ($relSourceStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
             $uniqueRelationsById[(int) $rel['id']] = $rel;
@@ -482,12 +589,14 @@ final class VocabularyQueryService
         }
         $relTargetStmt = $this->pdo->prepare(
             "SELECT {$selectRelationCols}
-             FROM concept_relations
-             WHERE target_concept_id IN ({$placeholders})
-               AND is_bidirectional = 1
-               AND deleted_at IS NULL"
+             FROM concept_relations r
+             {$relContract['joins']}
+             WHERE r.target_concept_id IN ({$placeholders})
+               AND r.is_bidirectional = 1
+               AND {$relContract['where']}"
         );
         $this->bindIntList($relTargetStmt, $ids);
+        $this->bindTypedParams($relTargetStmt, $relContract['params'], count($ids));
         $relTargetStmt->execute();
         foreach ($relTargetStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
             $uniqueRelationsById[(int) $rel['id']] = $rel;
@@ -573,33 +682,40 @@ final class VocabularyQueryService
      *
      * @return array<string, mixed>
      */
-    public function getGlobalRelations(int $cursor, int $limit, ?string $conceptId = null): array
-    {
+    public function getGlobalRelations(
+        int $cursor,
+        int $limit,
+        ?string $conceptId = null,
+        string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE
+    ): array {
         $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
 
+        $contract = self::buildRelationValidityClause(self::RELATION_SCOPE_GLOBAL, null, $languageCode, 'r', 'sc', 'tc');
         $hasConceptFilter = $conceptId !== null && trim($conceptId) !== '';
-        $where = 'WHERE r.owner_user_id IS NULL AND r.deleted_at IS NULL AND r.id > :cursor';
+        $where = "WHERE {$contract['where']} AND r.id > ?";
         if ($hasConceptFilter) {
-            $where .= ' AND (r.source_concept_public_id = :cid OR (r.target_concept_public_id = :cid2 AND r.is_bidirectional = 1))';
+            $where .= ' AND (r.source_concept_public_id = ? OR (r.target_concept_public_id = ? AND r.is_bidirectional = 1))';
         }
 
         $stmt = $this->pdo->prepare(
             "SELECT r.id, r.public_id, r.source_concept_public_id, r.target_concept_public_id,
                     r.relation_type, r.is_bidirectional, r.confidence, r.source, r.note
              FROM concept_relations r
-             INNER JOIN concepts sc ON sc.id = r.source_concept_id AND sc.owner_user_id IS NULL AND sc.active = 1
-             INNER JOIN concepts tc ON tc.id = r.target_concept_id AND tc.owner_user_id IS NULL AND tc.active = 1
+             {$contract['joins']}
              {$where}
              ORDER BY r.id ASC
-             LIMIT :limit"
+             LIMIT ?"
         );
-        $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
-        $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
+        $offset = 0;
+        $this->bindTypedParams($stmt, $contract['params'], $offset);
+        $offset += count($contract['params']);
+        $stmt->bindValue(++$offset, $cursor, PDO::PARAM_INT);
         if ($hasConceptFilter) {
             $cid = strtolower(trim($conceptId));
-            $stmt->bindValue(':cid', $cid, PDO::PARAM_STR);
-            $stmt->bindValue(':cid2', $cid, PDO::PARAM_STR);
+            $stmt->bindValue(++$offset, $cid, PDO::PARAM_STR);
+            $stmt->bindValue(++$offset, $cid, PDO::PARAM_STR);
         }
+        $stmt->bindValue(++$offset, $limit + 1, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
@@ -636,8 +752,11 @@ final class VocabularyQueryService
      *
      * @return array<string, mixed>
      */
-    public function probeRelationsForCursor(int $cursor, int $limit): array
-    {
+    public function probeRelationsForCursor(
+        int $cursor,
+        int $limit,
+        string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE
+    ): array {
         $driver = 'unknown';
         try {
             $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -653,17 +772,20 @@ final class VocabularyQueryService
             }
         }
 
+        $normalizedLang = strtolower(trim($languageCode));
         $cStmt = $this->pdo->prepare(
             "SELECT c.id, c.public_id
              FROM concepts c
              WHERE c.owner_user_id IS NULL
-               AND c.language_code = 'es'
+               AND c.language_code = :lang
                AND c.status = 'published'
                AND c.active = 1
+               AND c.deleted_at IS NULL
                AND c.id > :cursor
              ORDER BY c.id ASC
              LIMIT :limit"
         );
+        $cStmt->bindValue(':lang', $normalizedLang, PDO::PARAM_STR);
         $cStmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
         $cStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $cStmt->execute();
@@ -710,6 +832,7 @@ final class VocabularyQueryService
         if ($ids === []) {
             return [
                 'ok' => true,
+                'languageCode' => $normalizedLang,
                 'cursor' => $cursor,
                 'limit' => $limit,
                 'conceptCount' => 0,
@@ -727,11 +850,12 @@ final class VocabularyQueryService
             ];
         }
 
+        $contract = self::buildRelationValidityClause(self::RELATION_SCOPE_GLOBAL, null, $normalizedLang, 'r', 'sc', 'tc');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $selectCols = 'id, public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note';
+        $selectCols = 'r.id, r.public_id, r.source_concept_id, r.source_concept_public_id, r.target_concept_id, r.target_concept_public_id, r.relation_type, r.is_bidirectional, r.confidence, r.source, r.note';
         $branchSql = [
-            'source' => "SELECT {$selectCols} FROM concept_relations WHERE source_concept_id IN ({$placeholders}) AND deleted_at IS NULL",
-            'target' => "SELECT {$selectCols} FROM concept_relations WHERE target_concept_id IN ({$placeholders}) AND is_bidirectional = 1 AND deleted_at IS NULL",
+            'source' => "SELECT {$selectCols} FROM concept_relations r {$contract['joins']} WHERE r.source_concept_id IN ({$placeholders}) AND {$contract['where']}",
+            'target' => "SELECT {$selectCols} FROM concept_relations r {$contract['joins']} WHERE r.target_concept_id IN ({$placeholders}) AND r.is_bidirectional = 1 AND {$contract['where']}",
         ];
 
         $branchResults = [];
@@ -746,6 +870,7 @@ final class VocabularyQueryService
                     try {
                         $exStmt = $this->pdo->prepare('EXPLAIN ' . $sql);
                         $this->bindIntList($exStmt, $ids);
+                        $this->bindTypedParams($exStmt, $contract['params'], count($ids));
                         $exStmt->execute();
                         foreach ($exStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
                             $explain[] = [
@@ -766,6 +891,7 @@ final class VocabularyQueryService
                     try {
                         $exStmt = $this->pdo->prepare('EXPLAIN QUERY PLAN ' . $sql);
                         $this->bindIntList($exStmt, $ids);
+                        $this->bindTypedParams($exStmt, $contract['params'], count($ids));
                         $exStmt->execute();
                         foreach ($exStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
                             $explain[] = ['detail' => (string) ($er['detail'] ?? '')];
@@ -777,6 +903,7 @@ final class VocabularyQueryService
 
                 $stmt = $this->pdo->prepare($sql);
                 $this->bindIntList($stmt, $ids);
+                $this->bindTypedParams($stmt, $contract['params'], count($ids));
                 $stmt->execute();
                 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
                 foreach ($rows as $row) {
@@ -816,6 +943,7 @@ final class VocabularyQueryService
 
         return [
             'ok' => $allOk,
+            'languageCode' => $normalizedLang,
             'cursor' => $cursor,
             'limit' => $limit,
             'conceptCount' => count($ids),
@@ -831,6 +959,259 @@ final class VocabularyQueryService
     }
 
     /**
+     * Strictly read-only diagnostic breakdown explaining exact counts behind any discrepancy
+     * between legacy Manifest, legacy unfiltered hydrateConcepts(), and the canonical contract.
+     * Never deletes or modifies any database row and exposes zero personal data or text content.
+     *
+     * @return array<string, mixed>
+     */
+    public function auditGlobalRelationsBreakdown(string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE): array
+    {
+        $normalizedLang = strtolower(trim($languageCode));
+        if (preg_match('/^[a-z]{2,8}$/', $normalizedLang) !== 1) {
+            throw new \InvalidArgumentException("Invalid languageCode: {$languageCode}");
+        }
+
+        $isCanonical = static fn(?array $c, string $lang): bool =>
+            $c !== null
+            && $c['owner_user_id'] === null
+            && (string) $c['status'] === 'published'
+            && ((int) $c['active']) === 1
+            && $c['deleted_at'] === null
+            && (string) $c['language_code'] === $lang;
+
+        $isLegacyActiveGlobal = static fn(?array $c): bool =>
+            $c !== null
+            && $c['owner_user_id'] === null
+            && ((int) $c['active']) === 1;
+
+        $stmt = $this->pdo->query(
+            'SELECT
+                r.id AS rel_id,
+                r.public_id AS rel_public_id,
+                r.owner_user_id AS rel_owner_user_id,
+                r.relation_type,
+                r.is_bidirectional,
+                r.source_concept_id,
+                r.source_concept_public_id,
+                r.target_concept_id,
+                r.target_concept_public_id,
+                sc.id AS sc_exists,
+                sc.public_id AS sc_public_id,
+                sc.owner_user_id AS sc_owner_user_id,
+                sc.language_code AS sc_language_code,
+                sc.status AS sc_status,
+                sc.active AS sc_active,
+                sc.deleted_at AS sc_deleted_at,
+                tc.id AS tc_exists,
+                tc.public_id AS tc_public_id,
+                tc.owner_user_id AS tc_owner_user_id,
+                tc.language_code AS tc_language_code,
+                tc.status AS tc_status,
+                tc.active AS tc_active,
+                tc.deleted_at AS tc_deleted_at
+             FROM concept_relations r
+             LEFT JOIN concepts sc ON sc.id = r.source_concept_id
+             LEFT JOIN concepts tc ON tc.id = r.target_concept_id
+             WHERE r.deleted_at IS NULL
+             ORDER BY r.id ASC'
+        );
+
+        $symmetricTypes = ['SYNONYM' => true, 'ANTONYM' => true, 'CONTRAST' => true, 'RELATED_TO' => true];
+        $manifestLegacyActiveOnlyCount = 0;
+        $snapshotLegacyUnfilteredCount = 0;
+        $canonicalValidCount = 0;
+        $relationsWithAnyInvalidEndpoint = 0;
+        $symmetricWithoutBidirectionalCount = 0;
+        $reasons = [
+            'relationOwnerNotNull' => 0,
+            'endpointMissingRow' => 0,
+            'endpointOwnerNotNull' => 0,
+            'endpointInactive' => 0,
+            'endpointNotPublished' => 0,
+            'endpointSoftDeleted' => 0,
+            'endpointWrongLanguage' => 0,
+        ];
+        $invalidEndpoints = [];
+        $sampleInvalidRelations = [];
+
+        while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $sc = $row['sc_exists'] !== null ? [
+                'id' => (int) $row['sc_exists'],
+                'public_id' => (string) $row['sc_public_id'],
+                'owner_user_id' => $row['sc_owner_user_id'],
+                'language_code' => (string) $row['sc_language_code'],
+                'status' => (string) $row['sc_status'],
+                'active' => (int) $row['sc_active'],
+                'deleted_at' => $row['sc_deleted_at'],
+            ] : null;
+            $tc = $row['tc_exists'] !== null ? [
+                'id' => (int) $row['tc_exists'],
+                'public_id' => (string) $row['tc_public_id'],
+                'owner_user_id' => $row['tc_owner_user_id'],
+                'language_code' => (string) $row['tc_language_code'],
+                'status' => (string) $row['tc_status'],
+                'active' => (int) $row['tc_active'],
+                'deleted_at' => $row['tc_deleted_at'],
+            ] : null;
+
+            $relIsGlobal = $row['rel_owner_user_id'] === null;
+            $isBi = ((int) $row['is_bidirectional']) === 1;
+            $srcCanon = $isCanonical($sc, $normalizedLang);
+            $tgtCanon = $isCanonical($tc, $normalizedLang);
+
+            if ($relIsGlobal && $isLegacyActiveGlobal($sc) && $isLegacyActiveGlobal($tc)) {
+                $manifestLegacyActiveOnlyCount++;
+            }
+
+            // Old hydrateConcepts() attached any non-deleted relation where source was in Snapshot OR (isBi && target was in Snapshot)
+            $legacyIncludedInSnapshot = $srcCanon || ($isBi && $tgtCanon);
+            if ($legacyIncludedInSnapshot) {
+                $snapshotLegacyUnfilteredCount++;
+            }
+
+            if ($relIsGlobal && $srcCanon && $tgtCanon) {
+                $canonicalValidCount++;
+                if (isset($symmetricTypes[(string) $row['relation_type']]) && !$isBi) {
+                    $symmetricWithoutBidirectionalCount++;
+                }
+                continue;
+            }
+
+            // Only classify discrepancies that actually touch the target catalog's canonical concepts
+            if (!$legacyIncludedInSnapshot && !($relIsGlobal && $isLegacyActiveGlobal($sc) && $isLegacyActiveGlobal($tc))) {
+                continue;
+            }
+
+            $relationsWithAnyInvalidEndpoint++;
+            $relReasons = [];
+            if (!$relIsGlobal) {
+                $reasons['relationOwnerNotNull']++;
+                $relReasons[] = 'relationOwnerNotNull';
+            }
+
+            $inspectEndpoint = static function (?array $ep, int $epId, string $epPubId, string $role) use (
+                $normalizedLang,
+                &$reasons,
+                &$relReasons,
+                &$invalidEndpoints
+            ): void {
+                if ($ep === null) {
+                    $relReasons[] = "{$role}:missingRow";
+                    $key = "missing:{$epId}";
+                    if (!isset($invalidEndpoints[$key])) {
+                        $invalidEndpoints[$key] = [
+                            'conceptId' => $epId,
+                            'publicId' => $epPubId,
+                            'exists' => false,
+                            'ownerIsNull' => null,
+                            'languageCode' => null,
+                            'status' => null,
+                            'active' => null,
+                            'isDeleted' => null,
+                            'relationCount' => 0,
+                        ];
+                    }
+                    $invalidEndpoints[$key]['relationCount']++;
+                    return;
+                }
+                $bad = false;
+                if ($ep['owner_user_id'] !== null) {
+                    $relReasons[] = "{$role}:ownerNotNull";
+                    $bad = true;
+                }
+                if ($ep['active'] !== 1) {
+                    $relReasons[] = "{$role}:inactive";
+                    $bad = true;
+                }
+                if ($ep['status'] !== 'published') {
+                    $relReasons[] = "{$role}:notPublished";
+                    $bad = true;
+                }
+                if ($ep['deleted_at'] !== null) {
+                    $relReasons[] = "{$role}:softDeleted";
+                    $bad = true;
+                }
+                if ($ep['language_code'] !== $normalizedLang) {
+                    $relReasons[] = "{$role}:wrongLanguage";
+                    $bad = true;
+                }
+                if ($bad) {
+                    $key = "id:{$epId}";
+                    if (!isset($invalidEndpoints[$key])) {
+                        $invalidEndpoints[$key] = [
+                            'conceptId' => $epId,
+                            'publicId' => $ep['public_id'],
+                            'exists' => true,
+                            'ownerIsNull' => $ep['owner_user_id'] === null,
+                            'languageCode' => $ep['language_code'],
+                            'status' => $ep['status'],
+                            'active' => $ep['active'] === 1,
+                            'isDeleted' => $ep['deleted_at'] !== null,
+                            'relationCount' => 0,
+                        ];
+                    }
+                    $invalidEndpoints[$key]['relationCount']++;
+                }
+            };
+
+            $hasMissingErr = ($sc === null) || ($tc === null);
+            $hasOwnerErr = ($sc !== null && $sc['owner_user_id'] !== null) || ($tc !== null && $tc['owner_user_id'] !== null);
+            $hasInactiveErr = ($sc !== null && $sc['active'] !== 1) || ($tc !== null && $tc['active'] !== 1);
+            $hasUnpubErr = ($sc !== null && $sc['status'] !== 'published') || ($tc !== null && $tc['status'] !== 'published');
+            $hasDelErr = ($sc !== null && $sc['deleted_at'] !== null) || ($tc !== null && $tc['deleted_at'] !== null);
+            $hasLangErr = ($sc !== null && $sc['language_code'] !== $normalizedLang) || ($tc !== null && $tc['language_code'] !== $normalizedLang);
+            if ($hasMissingErr) $reasons['endpointMissingRow']++;
+            if ($hasOwnerErr) $reasons['endpointOwnerNotNull']++;
+            if ($hasInactiveErr) $reasons['endpointInactive']++;
+            if ($hasUnpubErr) $reasons['endpointNotPublished']++;
+            if ($hasDelErr) $reasons['endpointSoftDeleted']++;
+            if ($hasLangErr) $reasons['endpointWrongLanguage']++;
+
+            $inspectEndpoint($sc, (int) $row['source_concept_id'], (string) $row['source_concept_public_id'], 'source');
+            $inspectEndpoint($tc, (int) $row['target_concept_id'], (string) $row['target_concept_public_id'], 'target');
+
+            if (count($sampleInvalidRelations) < 50) {
+                $sampleInvalidRelations[] = [
+                    'relationId' => (int) $row['rel_id'],
+                    'relationPublicId' => (string) $row['rel_public_id'],
+                    'relationOwnerIsNull' => $relIsGlobal,
+                    'relationType' => (string) $row['relation_type'],
+                    'isBidirectional' => $isBi,
+                    'sourceConceptId' => (int) $row['source_concept_id'],
+                    'targetConceptId' => (int) $row['target_concept_id'],
+                    'reasons' => $relReasons,
+                ];
+            }
+        }
+
+        $endpointsList = array_values($invalidEndpoints);
+        usort($endpointsList, static fn(array $a, array $b): int => $b['relationCount'] <=> $a['relationCount']);
+
+        return [
+            'ok' => true,
+            'readOnly' => true,
+            'noDataDeleted' => true,
+            'languageCode' => $normalizedLang,
+            'counts' => [
+                'canonicalValidCount' => $canonicalValidCount,
+                'manifestLegacyActiveOnlyCount' => $manifestLegacyActiveOnlyCount,
+                'snapshotLegacyUnfilteredCount' => $snapshotLegacyUnfilteredCount,
+                'legacySnapshotMinusManifest' => $snapshotLegacyUnfilteredCount - $manifestLegacyActiveOnlyCount,
+                'manifestLegacyMinusCanonical' => $manifestLegacyActiveOnlyCount - $canonicalValidCount,
+                'legacySnapshotMinusCanonical' => $snapshotLegacyUnfilteredCount - $canonicalValidCount,
+                'relationsWithAnyInvalidEndpoint' => $relationsWithAnyInvalidEndpoint,
+                'symmetricWithoutBidirectionalCount' => $symmetricWithoutBidirectionalCount,
+            ],
+            'overlappingReasons' => true,
+            'reasons' => $reasons,
+            'distinctInvalidEndpointIdsCount' => count($endpointsList),
+            'invalidEndpointsSample' => array_slice($endpointsList, 0, 50),
+            'sampleInvalidRelations' => $sampleInvalidRelations,
+        ];
+    }
+
+    /**
      * Binds positional integer parameters explicitly as PDO::PARAM_INT so native prepared
      * statements (ATTR_EMULATE_PREPARES = false) transmit binary integers instead of strings.
      *
@@ -840,6 +1221,18 @@ final class VocabularyQueryService
     {
         foreach (array_values($ids) as $idx => $id) {
             $stmt->bindValue($idx + 1, (int) $id, PDO::PARAM_INT);
+        }
+    }
+
+    /**
+     * Binds positional typed parameters after an optional offset (used by the shared relation contract).
+     *
+     * @param list<array{value: int|string, type: int}> $params
+     */
+    private function bindTypedParams(\PDOStatement $stmt, array $params, int $offset): void
+    {
+        foreach (array_values($params) as $idx => $param) {
+            $stmt->bindValue($offset + $idx + 1, $param['value'], $param['type']);
         }
     }
 }

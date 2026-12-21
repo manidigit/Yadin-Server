@@ -23,28 +23,101 @@ const ENTITY_PUSH_PRIORITY = {
   personal_relation: 11,
 };
 
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+const PERMANENT_HTTP_STATUSES = new Set([400, 401, 403, 404, 405, 409, 422]);
+
+export function isTransientReadError(err) {
+  if (!err) return false;
+  const status = Number(err.status ?? err.statusCode ?? NaN);
+  if (Number.isFinite(status)) {
+    if (PERMANENT_HTTP_STATUSES.has(status)) return false;
+    if (status === 0 || TRANSIENT_HTTP_STATUSES.has(status)) return true;
+  }
+  const code = String(err.code || '').toUpperCase();
+  if (code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'ABORT_ERR') {
+    return true;
+  }
+  return false;
+}
+
+export async function fetchWithReadRetry(fn, {
+  maxRetries = 3,
+  baseDelayMs = 250,
+  jitterRatio = 0.25,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  random = Math.random,
+  onRetry = null,
+} = {}) {
+  const safeMaxRetries = Math.max(0, Math.min(3, Number(maxRetries) || 0));
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      if (attempt >= safeMaxRetries || !isTransientReadError(err)) {
+        throw err;
+      }
+      const expDelay = baseDelayMs * (2 ** attempt);
+      const jitter = expDelay * jitterRatio * (random() * 2 - 1);
+      const delayMs = Math.max(10, Math.round(expDelay + jitter));
+      attempt += 1;
+      if (typeof onRetry === 'function') {
+        onRetry({ attempt, delayMs, error: err });
+      }
+      await sleep(delayMs);
+    }
+  }
+}
+
 export class YadinSyncManager {
-  constructor(api, db) {
+  constructor(api, db, retryOptions = {}) {
     this.api = api;
     this.db = db;
     this._syncing = false;
+    this._retryOptions = retryOptions;
+  }
+
+  _readWithRetry(fn, context = null) {
+    return fetchWithReadRetry(fn, {
+      ...this._retryOptions,
+      onRetry: context && typeof this._retryOptions.onRetry === 'function'
+        ? (info) => this._retryOptions.onRetry({ ...info, context })
+        : this._retryOptions.onRetry,
+    });
   }
 
   /**
-   * Downloads active global concept relations from /api/v1/vocabulary/relations
-   * and attaches outgoing relation arrays onto cached globalConcepts in IndexedDB.
+   * Downloads active global concept relations from /api/v1/vocabulary/relations,
+   * validates revision consistency across all pages, and only updates IndexedDB
+   * after the entire relation set is received cleanly.
    */
   async _syncGlobalRelations(serverRev, onProgress = null) {
     const relsBySource = new Map();
+    const seenRelIds = new Set();
     let cursor = 0;
     let hasMore = true;
     let totalFetched = 0;
 
     while (hasMore) {
-      const page = await this.api.vocabularyRelations(cursor, 1000);
+      const requestCursor = cursor;
+      const page = await this._readWithRetry(
+        () => this.api.vocabularyRelations(requestCursor, 1000),
+        { phase: 'global_relations', cursor: requestCursor }
+      );
+      const pageRev = Number(page?.revisionNumber ?? serverRev);
+      if (serverRev > 0 && pageRev !== serverRev) {
+        const err = new Error(`Catalog revision changed during relations sync (${serverRev} -> ${pageRev}).`);
+        err.code = 'CATALOG_REVISION_CHANGED';
+        throw err;
+      }
+
       const items = page?.items || [];
       for (const rel of items) {
         if (!rel?.sourceConceptId) continue;
+        if (rel.id) {
+          if (seenRelIds.has(rel.id)) continue;
+          seenRelIds.add(rel.id);
+        }
         let list = relsBySource.get(rel.sourceConceptId);
         if (!list) {
           list = [];
@@ -52,12 +125,24 @@ export class YadinSyncManager {
         }
         list.push(rel);
       }
-      totalFetched += items.length;
+      totalFetched = seenRelIds.size > 0 ? seenRelIds.size : (totalFetched + items.length);
       if (onProgress) {
         onProgress({ phase: 'global_relations', loaded: totalFetched, total: totalFetched });
       }
-      hasMore = Boolean(page?.hasMore && page?.nextCursor);
-      cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
+
+      const nextHasMore = Boolean(page?.hasMore && page?.nextCursor !== null && page?.nextCursor !== undefined);
+      if (!nextHasMore) {
+        hasMore = false;
+        break;
+      }
+      const nextCursor = Number(page.nextCursor);
+      if (!Number.isFinite(nextCursor) || nextCursor <= requestCursor) {
+        const err = new Error(`Invalid non-monotonic relations cursor (${requestCursor} -> ${page?.nextCursor}).`);
+        err.code = 'INVALID_PAGINATION_CURSOR';
+        throw err;
+      }
+      cursor = nextCursor;
+      hasMore = true;
     }
 
     const allConcepts = await this.db.getAllGlobalConcepts();
@@ -77,14 +162,19 @@ export class YadinSyncManager {
   }
 
   /**
-   * Syncs global vocabulary incrementally (manifest -> resumable snapshot on first load or changes delta).
+   * Syncs global vocabulary with bounded transient retries, strict revision consistency,
+   * and full in-memory staging before mutating IndexedDB so an incomplete download
+   * never corrupts or wipes a healthy local catalog.
    */
   async syncGlobalVocabulary(onProgress = null, cache = null) {
-    const manifest = await this.api.vocabularyManifest();
-    const serverRev = Number(manifest?.revisionNumber || 0);
+    let manifest = await this._readWithRetry(
+      () => this.api.vocabularyManifest(),
+      { phase: 'global_manifest' }
+    );
+    let serverRev = Number(manifest?.revisionNumber || 0);
     const localRev = Number(await this.db.getMeta('global_vocab_revision', 0));
-    const expectedCount = Number(manifest?.conceptCount || 0);
-    const expectedRelationsCount = manifest?.relationsCount;
+    let expectedCount = Number(manifest?.conceptCount || 0);
+    let expectedRelationsCount = manifest?.relationsCount;
 
     // AUD-10: Detect when server has no published revision (e.g. after database reset)
     if (serverRev === 0) {
@@ -128,30 +218,58 @@ export class YadinSyncManager {
     const needsPriorityStageUpgrade = localRev > 0 && priorityStageSyncedRev === 0 && expectedCount > 0;
 
     if (localRev > 0 && localRev < serverRev && !needsBaselineSnapshotUpgrade && !needsPriorityStageUpgrade) {
-      // Incremental delta sync via /api/v1/vocabulary/changes
+      // Stage incremental delta sync via /api/v1/vocabulary/changes before writing to IndexedDB
       let cursor = 0;
       let hasMore = true;
-      let applied = 0;
+      const stagedChanges = [];
       while (hasMore) {
-        const res = await this.api.vocabularyChanges(localRev, cursor, 500);
+        const requestCursor = cursor;
+        const res = await this._readWithRetry(
+          () => this.api.vocabularyChanges(localRev, requestCursor, 500),
+          { phase: 'global_changes', cursor: requestCursor }
+        );
+        const pageRev = Number(res?.revisionNumber ?? serverRev);
+        if (pageRev !== serverRev) {
+          const err = new Error(`Catalog revision changed during delta sync (${serverRev} -> ${pageRev}).`);
+          err.code = 'CATALOG_REVISION_CHANGED';
+          throw err;
+        }
         const changes = res?.changes || [];
-        const toUpsert = [];
-        for (const ch of changes) {
-          if (ch.operation === 'delete') {
-            await this.db.deleteGlobalConcept(ch.conceptId);
-          } else if (ch.operation === 'upsert' && ch.concept) {
-            toUpsert.push(ch.concept);
-          }
+        stagedChanges.push(...changes);
+        if (onProgress) onProgress({ phase: 'global_changes', loaded: stagedChanges.length, total: stagedChanges.length });
+        const nextHasMore = Boolean(res?.hasMore && res?.nextCursor !== null && res?.nextCursor !== undefined);
+        if (!nextHasMore) {
+          hasMore = false;
+          break;
         }
-        if (toUpsert.length > 0) {
-          await this.db.putGlobalConceptsBatch(toUpsert);
+        const nextCursor = Number(res.nextCursor);
+        if (!Number.isFinite(nextCursor) || nextCursor <= requestCursor) {
+          const err = new Error(`Invalid non-monotonic changes cursor (${requestCursor} -> ${res?.nextCursor}).`);
+          err.code = 'INVALID_PAGINATION_CURSOR';
+          throw err;
         }
-        applied += changes.length;
-        hasMore = Boolean(res?.hasMore && res?.nextCursor);
-        cursor = res?.nextCursor ? Number(res.nextCursor) : cursor;
-        if (onProgress) onProgress({ phase: 'global_changes', loaded: applied, total: applied });
+        cursor = nextCursor;
       }
-      const cats = await this.api.vocabularyCategories();
+
+      const cats = await this._readWithRetry(
+        () => this.api.vocabularyCategories(),
+        { phase: 'global_categories' }
+      );
+      const toUpsert = [];
+      const toDelete = [];
+      for (const ch of stagedChanges) {
+        if (ch.operation === 'delete') {
+          toDelete.push(ch.conceptId);
+        } else if (ch.operation === 'upsert' && ch.concept) {
+          toUpsert.push(ch.concept);
+        }
+      }
+      for (const delId of toDelete) {
+        await this.db.deleteGlobalConcept(delId);
+      }
+      if (toUpsert.length > 0) {
+        await this.db.putGlobalConceptsBatch(toUpsert);
+      }
       if (cats?.items) await this.db.putGlobalCategories(cats.items);
       await this._syncGlobalRelations(serverRev, onProgress);
       await this.db.setMeta('global_vocab_revision', serverRev);
@@ -160,56 +278,114 @@ export class YadinSyncManager {
       return { revision: serverRev, conceptCount: expectedCount, updated: true };
     }
 
-    // AUD-11: Resumable full snapshot download in paginated chunks of 500 without destructive upfront wipe
-    const savedProgress = await this.db.getMeta('global_snapshot_progress', null);
-    let cursor = 0;
-    let loaded = 0;
-    if (savedProgress && Number(savedProgress.targetRev) === serverRev && Number(savedProgress.cursor) > 0) {
-      cursor = Number(savedProgress.cursor);
-      loaded = Number(savedProgress.loaded || 0);
+    // Full snapshot staging: fetch ALL pages for a single revision before touching live IndexedDB.
+    // Allows at most 1 clean restart from cursor=0 if server revision advances mid-download.
+    let stagedConcepts = [];
+    let stagedCategories = null;
+    let attemptRestart = 0;
+
+    while (true) {
+      stagedConcepts = [];
+      stagedCategories = null;
+      const seenConceptIds = new Set();
+      let cursor = 0;
+      let hasMore = true;
+      let revisionDrifted = false;
+
+      while (hasMore) {
+        const requestCursor = cursor;
+        const page = await this._readWithRetry(
+          () => this.api.vocabularySnapshot(requestCursor, 500),
+          { phase: 'global_snapshot', cursor: requestCursor }
+        );
+
+        const pageRev = Number(page?.revisionNumber ?? 0);
+        if (pageRev !== serverRev) {
+          revisionDrifted = true;
+          break;
+        }
+
+        if (requestCursor === 0 && Array.isArray(page?.categories)) {
+          stagedCategories = page.categories;
+        }
+
+        const items = Array.isArray(page?.items) ? page.items : null;
+        if (items === null) {
+          const err = new Error('Snapshot page returned invalid items payload.');
+          err.code = 'INVALID_SNAPSHOT_PAYLOAD';
+          throw err;
+        }
+
+        for (const item of items) {
+          if (item?.id) {
+            if (seenConceptIds.has(item.id)) continue;
+            seenConceptIds.add(item.id);
+          }
+          stagedConcepts.push(item);
+        }
+
+        if (onProgress) {
+          onProgress({ phase: 'global_snapshot', loaded: stagedConcepts.length, total: Math.max(expectedCount, stagedConcepts.length) });
+        }
+
+        const nextHasMore = Boolean(page?.hasMore && page?.nextCursor !== null && page?.nextCursor !== undefined);
+        if (!nextHasMore) {
+          hasMore = false;
+          break;
+        }
+        const nextCursor = Number(page.nextCursor);
+        if (!Number.isFinite(nextCursor) || nextCursor <= requestCursor) {
+          const err = new Error(`Invalid non-monotonic snapshot cursor (${requestCursor} -> ${page?.nextCursor}).`);
+          err.code = 'INVALID_PAGINATION_CURSOR';
+          throw err;
+        }
+        cursor = nextCursor;
+      }
+
+      if (revisionDrifted) {
+        if (attemptRestart >= 1) {
+          const err = new Error('Catalog revision changed repeatedly during snapshot download; keeping existing local catalog.');
+          err.code = 'CATALOG_REVISION_CHANGED';
+          throw err;
+        }
+        attemptRestart += 1;
+        manifest = await this._readWithRetry(
+          () => this.api.vocabularyManifest(),
+          { phase: 'global_manifest_restart' }
+        );
+        serverRev = Number(manifest?.revisionNumber || 0);
+        expectedCount = Number(manifest?.conceptCount || 0);
+        expectedRelationsCount = manifest?.relationsCount;
+        continue;
+      }
+
+      if (expectedCount > 0 && stagedConcepts.length !== expectedCount) {
+        const err = new Error(`Incomplete snapshot received (${stagedConcepts.length}/${expectedCount}); keeping existing local catalog.`);
+        err.code = 'INCOMPLETE_SNAPSHOT';
+        throw err;
+      }
+      break;
     }
 
-    let hasMore = true;
-    while (hasMore) {
-      const page = await this.api.vocabularySnapshot(cursor, 500);
-      if (cursor === 0) {
-        // Only clear old snapshot once page 0 has been fetched from the network
-        if (localRev > serverRev) {
-          await this.db.clearGlobalConcepts();
-        }
-        if (Array.isArray(page?.categories)) {
-          await this.db.putGlobalCategories(page.categories);
-        }
-      }
-      const items = page?.items || [];
-      if (items.length > 0) {
-        await this.db.putGlobalConceptsBatch(items);
-        loaded += items.length;
-      }
-      if (onProgress) {
-        onProgress({ phase: 'global_snapshot', loaded, total: Math.max(expectedCount, loaded) });
-      }
-      hasMore = Boolean(page?.hasMore && page?.nextCursor);
-      cursor = page?.nextCursor ? Number(page.nextCursor) : cursor;
-
-      if (hasMore) {
-        await this.db.setMeta('global_snapshot_progress', {
-          targetRev: serverRev,
-          cursor,
-          loaded,
-        });
-      }
+    // Commit staged snapshot only after 100% of pages succeeded for a consistent revision.
+    if (Array.isArray(stagedCategories)) {
+      await this.db.putGlobalCategories(stagedCategories);
+    }
+    if (typeof this.db.clearGlobalConcepts === 'function') {
+      await this.db.clearGlobalConcepts();
+    }
+    const batchSize = 500;
+    for (let i = 0; i < stagedConcepts.length; i += batchSize) {
+      await this.db.putGlobalConceptsBatch(stagedConcepts.slice(i, i + batchSize));
     }
 
     await this.db.setMeta('global_snapshot_progress', null);
     await this.db.setMeta('global_vocab_revision', serverRev);
-    if (loaded >= expectedCount) {
-      await this.db.setMeta('global_complete_snapshot_rev', serverRev);
-      await this.db.setMeta('global_priority_stage_rev', serverRev);
-    }
+    await this.db.setMeta('global_complete_snapshot_rev', serverRev);
+    await this.db.setMeta('global_priority_stage_rev', serverRev);
     await this.db.setMeta('global_relations_synced_count', Number.isInteger(expectedRelationsCount) ? expectedRelationsCount : null);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
-    return { revision: serverRev, conceptCount: loaded, updated: true };
+    return { revision: serverRev, conceptCount: stagedConcepts.length, updated: true };
   }
 
   /**

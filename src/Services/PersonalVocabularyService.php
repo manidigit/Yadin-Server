@@ -86,7 +86,14 @@ final class PersonalVocabularyService
             array_pop($rows);
         }
 
-        $items = $this->queryService->hydrateConcepts($rows);
+        $diagCtx = null;
+        $items = $this->queryService->hydrateConcepts(
+            $rows,
+            $diagCtx,
+            VocabularyQueryService::RELATION_SCOPE_PERSONAL,
+            $userId,
+            null
+        );
         $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
 
         return [
@@ -107,7 +114,14 @@ final class PersonalVocabularyService
         if ($row === null) {
             throw new ApiException('NOT_FOUND', 'Private vocabulary concept not found.', 404);
         }
-        return $this->queryService->hydrateConcepts([$row])[0];
+        $diagCtx = null;
+        return $this->queryService->hydrateConcepts(
+            [$row],
+            $diagCtx,
+            VocabularyQueryService::RELATION_SCOPE_PERSONAL,
+            $userId,
+            null
+        )[0];
     }
 
     /**
@@ -717,7 +731,14 @@ final class PersonalVocabularyService
         if ($row === null) {
             throw new ApiException('INTERNAL_ERROR', 'Failed to reload created concept.', 500);
         }
-        return $this->queryService->hydrateConcepts([$row])[0];
+        $diagCtx = null;
+        return $this->queryService->hydrateConcepts(
+            [$row],
+            $diagCtx,
+            VocabularyQueryService::RELATION_SCOPE_PERSONAL,
+            $userId,
+            null
+        )[0];
     }
 
     /**
