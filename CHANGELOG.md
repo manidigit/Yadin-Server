@@ -11,6 +11,7 @@
   - جمع‌آوری شمارنده‌های مقایسه سایه‌ای (`questionsChecked`، `v5AvailableCount`، `multiEquivalentCount`، `v5FallbackCount`) در `web/js/main.js` و `web/js/ui/reviewViews.js` هنگام ساخت سؤالات چهارگزینه‌ای و نمایش وضعیت زنده نسخه ۵ در کارت گزارش حجم پنل مدیر (`web/js/ui/adminView.js`).
 - **تجمیع باگ‌ها و به‌روزرسانی مستندات (`docs/V5_REMAINING_TASKS.md` و `docs/V5_STEP5_CUTOVER_RUNBOOK.md`):**
   - ثبت باگ اختلاف ساعت MariaDB (`NOW()` به‌جای `UTC_TIMESTAMP()` در `StorageDiagnosticsService.php` و `DatabaseMaintenanceService.php`)، هم‌ترازی اندروید با `/api/v1/ready` و سایر موارد تعویق‌افتاده در بخش ۶ فایل `docs/V5_REMAINING_TASKS.md` برای حل یکجا پس از بررسی `shadow`.
+  - اضافه کردن ۳ باگ جدید کشف‌شده در تست‌های زنده مرور سایه‌ای به بخش ۶ سند باگ‌ها: (۱) عدم تجمیع چندمعنایی در گزینه‌های آزمون ۴گزینه‌ای، (۲) منطق و نمایش کتابخانه در جهت معکوس (`REVERSE`) در وب و هم‌ترازی باگ پرچم/متن در `WordItemCard` اندروید، و (۳) عدم تطابق شمارش تعداد کلمات در جهت معکوس در داشبورد و پیش‌نمایش مرور.
 - **راستی‌آزمایی:** افزودن تست‌های واحد `resolveEffectiveV5CutoverMode` در `tests/bilingual-review.test.mjs` و بررسی پیکربندی در `tests/test_v5_step5_cutover.py`؛ عبور کامل آزمون‌های وب (`62/62`)، بررسی نحو جاوااسکریپت (`node --check`) و آزمون‌های پایتون (`42` موفق و `1` رد مشروط نبود بذر محلی).
 
 ## Web Admin & Docs - شفاف‌سازی خطای وضعیت مهاجرت، تصحیح کوئری‌های پیش‌پرواز و ثبت تاییدیه سرور زنده — 2026-12-21
