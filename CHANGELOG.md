@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Web Admin & Docs - شفاف‌سازی خطای وضعیت مهاجرت، تصحیح کوئری‌های پیش‌پرواز و ثبت تاییدیه سرور زنده — 2026-12-21
+
+- **شفاف‌سازی خطاهای بررسی و اجرای مهاجرت در پنل وب (`web/js/main.js` و `web/js/ui/adminView.js`):**
+  - افزودن وضعیت‌های `adminMigrationStatusKnown` و `adminMigrationError` تا در صورت خطای `GET /api/v1/admin/setup/status` دیگر عبارت گمراه‌کننده «مهاجرت معوقی گزارش نشده است.» نمایش داده نشود و دکمه «بررسی مجدد وضعیت» همراه با متن دقیق خطا ارائه گردد.
+  - در `adminApplyMigrations()`: در صورت وقفه زمانی یا قطع پاسخ درخواست (Proxy Timeout)، وضعیت سرور بلافاصله از `/api/v1/admin/setup/status` دوباره بررسی می‌شود تا اگر مهاجرت‌ها در پس‌زمینه تکمیل شده باشند، به‌صورت شفاف تایید شوند و در غیر این صورت خطا قابل مشاهده باقی بماند.
+- **اصلاح مستندات و هم‌ترازی با داده‌های سرور زنده (`docs/V5_STEP5_CUTOVER_RUNBOOK.md` و `docs/V5_REMAINING_TASKS.md`):**
+  - تصحیح نام جدول‌ها و ستون‌ها در کوئری‌های پیش‌پرواز (`schema_migrations.version`، `user_learning_states`، `user_difficulty_states`، `catalog_ambiguity_audit.audit_kind`، `user_review_sessions` و `user_card_state.direction`).
+  - ثبت نتایج تاییدشده سرور زنده (`migrations: up_to_date`، `concepts: 38,140`، `translations: 29,260`، `catalog_id_mappings: 28,774`، `catalog_ambiguity_audit: 487`، `user_card_state: 5,551`، `reviewedDifference: 0`)، تیک زدن تکمیل ۰۲۱/۰۲۲ و افزودن یادآوری پاک‌سازی توکن‌های منقضی و فضای آزاد InnoDB پیش از ورود به مرحله `shadow`، همراه با حفظ کامل checksum فایل `021` روی سرور.
+- **راستی‌آزمایی:** بررسی نحو تمام فایل‌های جاوااسکریپت وب (`node --check`)، عبور آزمون‌های وب (`61/61`) و آزمون‌های پایتون (`42` موفق و `1` رد مشروط نبود بذر محلی).
+
 ## Backend & Database - رفع خطای ۵۰۰ در اجرای مهاجرت ۰۲۱ و ارتقای مدیریت خطای ادمین — 2026-12-20
 
 - **سازگاری DDL مایگریشن ۰۲۱ با MariaDB (`database/migrations/021_bilingual_concepts_and_translations.sql`):**

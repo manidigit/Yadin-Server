@@ -227,16 +227,39 @@ export function renderAdminView(ctx) {
     : null;
 
   const migration = state.adminMigrationPending
-      ? el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '10px' } },
-          el('span', {}, 'به‌روزرسانی ساختار پایگاه داده در انتظار اجراست.'),
-          el('button', {
-            type: 'button',
-            className: 'btn btn-primary btn-sm',
-            disabled: Boolean(state.adminMigrationBusy),
-            onClick: () => actions.adminApplyMigrations(),
-          }, state.adminMigrationBusy ? 'در حال اجرا...' : 'اجرای مهاجرت دیتابیس')
+      ? el('div', { className: 'alert-warning stack', style: { gap: '8px' } },
+          el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '10px' } },
+            el('span', {}, 'به‌روزرسانی ساختار پایگاه داده در انتظار اجراست.'),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-primary btn-sm',
+              disabled: Boolean(state.adminMigrationBusy),
+              onClick: () => actions.adminApplyMigrations(),
+            }, state.adminMigrationBusy ? 'در حال اجرا...' : 'اجرای مهاجرت دیتابیس')
+          ),
+          state.adminMigrationError
+            ? el('div', { className: 'muted', style: { color: 'var(--danger-color)', fontSize: '0.84rem' } }, state.adminMigrationError)
+            : null
         )
-      : null;
+      : (state.adminMigrationError
+          ? el('div', { className: 'alert-warning row-between', style: { flexWrap: 'wrap', gap: '10px' } },
+              el('span', {}, `خطا در بررسی وضعیت مهاجرت: ${state.adminMigrationError}`),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-sm',
+                onClick: () => actions.loadAdminSubscriptionPolicy(),
+              }, 'بررسی مجدد وضعیت')
+            )
+          : (!state.adminMigrationStatusKnown
+              ? el('div', { className: 'row-between muted', style: { flexWrap: 'wrap', gap: '10px', fontSize: '0.88rem' } },
+                  el('span', {}, 'وضعیت مهاجرت پایگاه داده هنوز بررسی نشده است.'),
+                  el('button', {
+                    type: 'button',
+                    className: 'btn btn-secondary btn-sm',
+                    onClick: () => actions.loadAdminSubscriptionPolicy(),
+                  }, 'بررسی وضعیت مهاجرت')
+                )
+              : null));
   const policyCard = el('form', {
     className: 'card stack',
     id: 'admin-subscription-policy-card',

@@ -178,6 +178,8 @@ const state = {
   adminSubscriptionPolicy: null,
   adminSubscriptionPolicyBusy: false,
   adminMigrationPending: false,
+  adminMigrationStatusKnown: false,
+  adminMigrationError: null,
   adminMigrationBusy: false,
   adminSeedBusy: false,
   adminDrafts: [],
@@ -3856,14 +3858,23 @@ const actions = {
   loadAdminSubscriptionPolicy: async () => {
     if (state.user?.role !== 'admin') return;
     try {
-      const [policyRes, setupRes] = await Promise.all([
-        api.adminGetSubscriptionPolicy().catch(() => null),
-        api.adminSetupStatus().catch(() => null),
+      const [policyResult, setupResult] = await Promise.allSettled([
+        api.adminGetSubscriptionPolicy(),
+        api.adminSetupStatus(),
       ]);
-      if (policyRes?.policy) {
-        state.adminSubscriptionPolicy = policyRes.policy;
+      if (policyResult.status === 'fulfilled' && policyResult.value?.policy) {
+        state.adminSubscriptionPolicy = policyResult.value.policy;
       }
-      state.adminMigrationPending = Boolean(setupRes && setupRes.migrationsReady === false);
+      if (setupResult.status === 'fulfilled' && setupResult.value && typeof setupResult.value.migrationsReady === 'boolean') {
+        state.adminMigrationStatusKnown = true;
+        state.adminMigrationPending = setupResult.value.migrationsReady === false;
+        state.adminMigrationError = null;
+      } else {
+        state.adminMigrationStatusKnown = false;
+        state.adminMigrationError = setupResult.status === 'rejected'
+          ? (setupResult.reason instanceof ApiError ? setupResult.reason.message : 'خطا در بررسی وضعیت مهاجرت پایگاه داده')
+          : 'پاسخ معتبری از بررسی وضعیت مهاجرت دریافت نشد.';
+      }
       render();
     } catch {
       // Keep default policy fallback cleanly
@@ -3892,10 +3903,13 @@ const actions = {
   adminApplyMigrations: async () => {
     if (state.user?.role !== 'admin' || state.adminMigrationBusy) return;
     state.adminMigrationBusy = true;
+    state.adminMigrationError = null;
     render();
     try {
       const res = await api.adminApplyMigrations();
+      state.adminMigrationStatusKnown = true;
       state.adminMigrationPending = Boolean(res && res.ready === false);
+      state.adminMigrationError = null;
       showToast('مهاجرت دیتابیس با موفقیت اجرا شد.', 'success');
       await Promise.all([
         actions.refreshSubscriptionStatus({ silent: true }),
@@ -3903,7 +3917,27 @@ const actions = {
         actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all'),
       ]);
     } catch (e) {
-      showToast(e instanceof ApiError ? e.message : 'خطا در اجرای مهاجرت دیتابیس', 'error');
+      const errMsg = e instanceof ApiError ? e.message : 'خطا یا وقفه زمانی در اجرای مهاجرت دیتابیس';
+      const verify = await api.adminSetupStatus().catch(() => null);
+      if (verify && typeof verify.migrationsReady === 'boolean') {
+        state.adminMigrationStatusKnown = true;
+        state.adminMigrationPending = verify.migrationsReady === false;
+        if (verify.migrationsReady) {
+          state.adminMigrationError = null;
+          showToast('اتصال پاسخ با وقفه قطع شد، اما بررسی مجدد تایید کرد که مهاجرت‌ها اکنون کامل شده‌اند.', 'success');
+          await Promise.all([
+            actions.refreshSubscriptionStatus({ silent: true }),
+            actions.loadAdminUsers(state.adminUsersSubscriptionFilter || 'all'),
+          ]);
+        } else {
+          state.adminMigrationError = errMsg;
+          showToast(errMsg, 'error');
+        }
+      } else {
+        state.adminMigrationStatusKnown = false;
+        state.adminMigrationError = errMsg;
+        showToast(errMsg, 'error');
+      }
     } finally {
       state.adminMigrationBusy = false;
       render();
@@ -4319,6 +4353,8 @@ function resetSessionState() {
   state.adminSubscriptionPolicy = null;
   state.adminSubscriptionPolicyBusy = false;
   state.adminMigrationPending = false;
+  state.adminMigrationStatusKnown = false;
+  state.adminMigrationError = null;
   state.adminMigrationBusy = false;
   state.adminDrafts = [];
   state.adminDraftsMap = new Map();

@@ -50,14 +50,14 @@
 
 ## ۳. چک‌لیست پیش‌پرواز روی MariaDB زنده (فقط‌خواندنی)
 
-پیش از تغییر `V5_BILINGUAL_REVIEW_MODE` از `legacy`، این کوئری‌ها باید روی سرور واقعی اجرا و تأیید شوند:
+بخش اصلی این آمار هم‌اکنون در گزارش حجم دیتابیس پنل ادمین و خروجی `/api/v1/ready` تأیید شده است. در صورت نیاز به بررسی مستقیم در phpMyAdmin، از کوئری‌های دقیق زیر استفاده کنید:
 
 ```sql
 -- ۱) تأیید اجرای مهاجرت‌های 021 و 022
-SELECT filename, applied_at
+SELECT version, applied_at
 FROM schema_migrations
-WHERE filename IN ('021_bilingual_concepts_and_translations.sql', '022_user_card_state_v5.sql')
-ORDER BY filename;
+WHERE version IN ('021_bilingual_concepts_and_translations.sql', '022_user_card_state_v5.sql')
+ORDER BY version;
 
 -- ۲) وضعیت شمارش جداول جدید در برابر قدیمی
 SELECT
@@ -65,18 +65,18 @@ SELECT
   (SELECT COUNT(*) FROM concepts WHERE language_code = 'fa') AS fa_concepts,
   (SELECT COUNT(*) FROM translations WHERE deleted_at IS NULL) AS active_translations,
   (SELECT COUNT(*) FROM user_card_state WHERE deleted_at IS NULL) AS lazy_card_states,
-  (SELECT COUNT(*) FROM learning_states) AS legacy_learning_rows,
-  (SELECT COUNT(*) FROM difficulty_states) AS legacy_difficulty_rows;
+  (SELECT COUNT(*) FROM user_learning_states) AS legacy_learning_rows,
+  (SELECT COUNT(*) FROM user_difficulty_states) AS legacy_difficulty_rows;
 
 -- ۳) گروه‌های مبهم حل‌نشده پیش از فعال‌سازی کاربران واقعی
-SELECT reason, COUNT(*) AS cnt
+SELECT audit_kind, status, COUNT(*) AS cnt
 FROM catalog_ambiguity_audit
-GROUP BY reason
+GROUP BY audit_kind, status
 ORDER BY cnt DESC;
 
--- ۴) جلسات باز و عملیات همگام‌سازی معلق
-SELECT status, COUNT(*) AS cnt FROM review_sessions GROUP BY status;
-SELECT entity_type, COUNT(*) AS cnt FROM user_card_state WHERE rev = 0 GROUP BY entity_type;
+-- ۴) جلسات باز و وضعیت کارت‌های تنبل
+SELECT status, COUNT(*) AS cnt FROM user_review_sessions GROUP BY status;
+SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL GROUP BY direction;
 ```
 
 ---

@@ -16,31 +16,31 @@
 
 | بخش | وضعیت | آخرین نتیجه تأییدشده |
 | --- | --- | --- |
-| بک‌اند (PHP/MariaDB schema `021`/`022`، `V5CutoverConfig`، `SyncService`) | کد آماده با پیش‌فرض ایمن (`legacy` + `legacyDualWrite = true`) | نیازمند اجرای زنده `tests/run.php` و MariaDB (بخش ۲) |
-| پایتون (آزمون‌های پذیرش، مهاجرت، سایه‌ای و گام ۵) | کامل و سبز | **`42/42`** موفق (`3.280s`) |
-| وب (IndexedDB `v4`، `bilingualReview.js`، صف یکتای `fa`، همگام‌سازی دوسویه) | کامل و سبز | **`61/61`** موفق (`420.9ms`) |
+| بک‌اند و دیتابیس زنده (`021`/`022`، `V5CutoverConfig`، `SyncService`) | **تاییدشده روی سرور زنده** (`legacy` + `legacyDualWrite = true`) | `migrations: up_to_date`، `userCardStateTableReady: true`، `reviewedDifference: 0` |
+| آزمون‌های PHP و CI (`tests/run.php` و `validate-mariadb`) | سبز در GitHub Actions | کل مسیرهای CI سبز و مستقر روی سرور |
+| پایتون (آزمون‌های پذیرش، مهاجرت، سایه‌ای و گام ۵) | کامل و سبز | **`43/43`** (یا `42` موفق + `1` رد مشروط نبود فایل seed محلی) |
+| وب (IndexedDB `v4`، `bilingualReview.js`، صف یکتای `fa`، شفافیت وضعیت مهاجرت) | کامل و سبز | **`61/61`** موفق |
 | اندروید (Room `v18`، `BilingualReviewEngine`، صف یکتای `fa`، همگام‌سازی دوسویه) | کامل و سبز | **`193/193`** در `26` مجموعه (۰ خطا) |
 
 ---
 
-## ۲. اقدامات الزامی روی سرور زنده و گیتهاب (خارج از این کانتینر)
+## ۲. اقدامات سرور زنده و گیتهاب
 
-به دلیل نبود `php` CLI و سرور زنده MariaDB در محیط توسعه فعلی، موارد زیر هنوز اجرا نشده‌اند و باید پیش از فعال‌سازی حالت `shadow` یا `bilingual` انجام شوند:
-
-- [ ] **پشتیبان‌گیری کامل MariaDB** پیش از هرگونه تغییر روی سرور عملیاتی.
-- [ ] **اجرای آزمون‌های PHP در CI یا سرور آزمایشی:** `php tests/run.php`.
-- [ ] **اعمال مهاجرت‌های افزایشی روی MariaDB زنده:**
-  - `database/migrations/021_bilingual_concepts_and_translations.sql`
-  - `database/migrations/022_user_card_state_v5.sql`
-- [ ] **اجرای کوئری‌های پیش‌پرواز فقط‌خواندنی** مندرج در بخش ۳ فایل `docs/V5_STEP5_CUTOVER_RUNBOOK.md` (بررسی ثبت `021`/`022`، شمارش `concepts`/`translations`/`user_card_state`، بررسی `catalog_ambiguity_audit` و جلسات باز).
-- [ ] **بررسی سلامت API:** فراخوانی `/api/v1/ready` و اطمینان از `v5Cutover.userCardStateTableReady = true`، `v5Cutover.reviewMode = "legacy"` و `v5Cutover.rollbackReady = true`.
-- [ ] **بیلد نهایی اندروید در GitHub Actions** و اطمینان از موفقیت `assembleDebug`/بیلد انتشار با داده زنده سرور (`scripts/sync_live_seed.py`).
+- [x] **اجرای آزمون‌های PHP در CI:** `php tests/run.php` و `validate-mariadb` سبز شد.
+- [x] **اعمال مهاجرت‌های افزایشی روی MariaDB زنده:**
+  - `021_bilingual_concepts_and_translations.sql` (`concepts: 38,140`، `translations: 29,260`، `catalog_id_mappings: 28,774`، `catalog_ambiguity_audit: 487`)
+  - `022_user_card_state_v5.sql` (`user_card_state: 5,551` ردیف فعال در برابر `11,356` ردیف بدون تمرین در `user_difficulty_states`)
+- [x] **بررسی سلامت API و گزارش حجم پایگاه داده:** `/api/v1/ready` (`migrations: "up_to_date"`، `userCardStateTableReady: true`، `rollbackReady: true`) و `/api/v1/admin/setup/status` (`migrationsReady: true`) و `storage/diagnostics` (`reviewedDifference: 0`، `warnings: []`) تایید شدند.
+- [ ] **پشتیبان‌گیری کامل MariaDB** پیش از تغییر متغیر محیطی `V5_BILINGUAL_REVIEW_MODE` روی سرور عملیاتی.
+- [ ] **اجرای نگهداری دوره‌ای دیتابیس (توصیه‌شده بر اساس گزارش `2026-12-21`):** پاک‌سازی توکن‌های منقضی (`accessTokens: 92/92` و `refreshTokens: 90/100` منقضی/لغوشده) و بهینه‌سازی فضای آزاد InnoDB (`~60 MB freeMb`) از بخش نگهداری پنل ادمین.
+- [ ] **(اختیاری) اجرای کوئری‌های پیش‌پرواز اصلاح‌شده در phpMyAdmin** مندرج در بخش ۳ فایل `docs/V5_STEP5_CUTOVER_RUNBOOK.md` برای تفکیک دقیق `es` vs `fa`.
+- [ ] **بیلد نهایی اندروید در GitHub Actions** و اطمینان از موفقیت بیلد انتشار با داده زنده سرور.
 
 ---
 
 ## ۳. فعال‌سازی مرحله‌ای و بازه پایش ۱۴ تا ۳۰ روزه
 
-> **قانون ایمنی:** تا پایان حداقل **۱۴ روز** (و پیش‌فرض **۳۰ روز**) پایش پایدار و تأیید نهایی کارفرما، **هیچ جدول قدیمی** (`contents`، `learning_states`، `difficulty_states`) **نباید حذف شود** (`legacyCleanupPermitted = false`).
+> **قانون ایمنی:** تا پایان حداقل **۱۴ روز** (و پیش‌فرض **۳۰ روز**) پایش پایدار و تأیید نهایی کارفرما، **هیچ جدول قدیمی** (`contents`، `user_learning_states`، `user_difficulty_states`) **نباید حذف شود** (`legacyCleanupPermitted = false`). همچنین فایل `021_bilingual_concepts_and_translations.sql` پس از ثبت روی سرور زنده نباید تغییر داده شود تا تطابق Checksum در `schema_migrations` حفظ گردد.
 
 - [ ] **مرحله ۱ — حالت سایه‌ای (`shadow`):** تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` با حفظ `V5_LEGACY_DUAL_WRITE=true` و `V5_LAZY_CARD_STATE_READS=false`؛ پایش `shadowComparison` و نبود خطای ساخت سؤال یا ناهماهنگی آمار.
 - [ ] **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** فعال‌سازی برای گروه کوچک آزمایشی روی وب و اندروید (با حفظ نوشتن دوگانه) و بررسی نرخ بازگشت آزمون به فلش‌کارت، خطاهای ۴۰۹/۴۲۲ همگام‌سازی و نبود تکراری‌شماری تلاش‌های آفلاین.
