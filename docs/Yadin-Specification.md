@@ -54,6 +54,8 @@
 
 [دفتر تصمیم‌های گذشته](#s20) برای پیگیری شناسه‌هاست. شرایط فعال در فصل موضوعی ثبت می‌شوند. پیشنهادهای باز تا پیش از اجرا، شرط فعلی محصول محسوب نمی‌شوند.
 
+> **به‌روزرسانی معماری چندزبانه (`2026-12-21` — `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** هدف نهایی یادین موتور آموزش چندزبانه مستقل از زبان است که در فاز کنونی برای فارسی (`fa`) و اسپانیایی (`es`) در هر دو جهت (`es -> fa` و `fa -> es`) با استقلال کامل برنامه آموزشی، طبقه‌بندی ۲۰ مرحله‌ای، سختی پایه، دسته‌بندی و پالایش داده‌ها برای مدخل‌های فارسی تکمیل می‌شود. قوانین جایگزین در فصل‌های `4`، `6`، `15` و `17` هم‌راستا شده‌اند و وضعیت گام‌به‌گام در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md` مستند است.
+
 [فهرست فصل‌ها](#toc)
 
 <a id="s2"></a>
@@ -204,10 +206,9 @@ enum class ImportReviewStatus { PENDING, APPROVED, REJECTED }
 enum class ImportReviewReason { LOW_CONFIDENCE, CONFLICT, ORPHAN_SOURCE, ORPHAN_TRANSLATION, UNKNOWN_FORMAT, NOTE_TOO_LONG, TOO_MANY_TRANSLATIONS, INVALID_ROW }
 ```
 
-مفهوم جهت:
-در جفت es به fa، جهت NORMAL یعنی سؤال اسپانیایی و جواب فارسی.
-جهت REVERSE یعنی سؤال فارسی و جواب اسپانیایی.
-به‌طور کلی NORMAL یعنی سؤال زبان مبدأ جفت فعال و جواب زبان مقصد؛ REVERSE برعکس.
+مفهوم جهت و مسیر زبانی:
+در جفت `es` به `fa`، جهت `NORMAL` معادل مسیر `(promptLanguage = es, targetLanguage = fa)` است (سؤال اسپانیایی، جواب فارسی) و جهت `REVERSE` معادل مسیر `(promptLanguage = fa, targetLanguage = es)` است (سؤال فارسی، جواب اسپانیایی).
+در قرارداد جدید چندزبانه (`docs/MULTILINGUAL_LEARNING_AUDIT.md`)، کلید وضعیت کارت روی `(user_id, prompt_entry_id, target_language)` و `(promptLanguage, targetLanguage)` تکیه دارد و `NORMAL`/`REVERSE` صرفاً در لایه سازگاری جفت `es`/`fa` استفاده می‌شوند. هر زبان سؤال (`es` و `fa`) پروفایل آموزشی مستقل خود (`priority_stage`, `default_difficulty`, دسته‌ها و فراداده‌ها) را دارد.
 
 ## 4.3 جدول‌ها
 
@@ -885,9 +886,9 @@ data class ReviewFilters(
    - کارت‌های تازهٔ `stage > userStage` فقط پس از تمام شدن تازه‌های `1..userStage` و از **مرحلهٔ پیوستهٔ بعدی** وارد صف می‌شوند.
    - اگر ظرفیتی باقی بماند، به ترتیب از سررسید اولویت → تازهٔ اولویت → سررسید بالاتر → تازهٔ پیوستهٔ بعدی پر می‌شود تا کاربر دست‌خالی نماند.
 ۴. **فیلترهای فعال کاربر و حالت‌های `WEEKLY` / `MONTHLY` / `LEARNED`:** فیلترها در دیتابیس اعمال می‌شوند، سقف `userStage` برداشته می‌شود و ترتیب مرحله‌صعودی و قدیمی‌ترین معوقه حفظ می‌گردد.
-۵. **جهت معکوس (`REVERSE`):** سلسله‌مراتب سه‌لایهٔ جهت مقابل حفظ می‌شود: (۱) `NORMAL.stage = LEARNED`، (۲) `NORMAL.stage != LEARNED AND NORMAL.lastReviewedDay IS NOT NULL`، (۳) سایر واژگان واجد شرایط؛ و **درون هر لایه** دقیقاً همان منطق اولویت‌بندی مرحله و معوقهٔ بالا اعمال می‌گردد.
+۵. **اولویت سه‌باکتی جهت مقابل (`es -> fa` و `fa -> es` مطابق `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** در هر دو جهت و بدون وابستگی مرحله `fa` به مرحله `es`، پیش از برش `maxCards` سه باکت بدون هم‌پوشانی ساخته می‌شود: (۱) **مرورهای ضروری سررسیدشدهٔ مسیر جاری** طبق سیاست فعال، (۲) **همه نامزدهای مجاز باقی‌مانده که در مسیر مقابل دست‌کم یک پاسخ واقعی ثبت‌شده (صحیح یا غلط) روی مدخل مرتبط از طریق پیوند فعال و مجاز دارند** (یکتاشده بر پایه `prompt_entry_id` و بدون سهم درصدی ثابت)، (۳) **سایر نامزدهای مجاز مسیر جاری** طبق الگوریتم معمول و نسبت `۷۰/۳۰`. این اولویت صرفاً هنگام خواندن اعمال می‌شود و هرگز تسلط، سررسید، جعبه یا سختی را در جهت مقابل تغییر نمی‌دهد. *(قواعد پیشین ۳لایه وابسته به `NORMAL` روی صف `es` در جهت `REVERSE` جایگزین شده‌اند.)*
 ۶. **مرور مرتبط (`relatedReview = true` در `FLASHCARD`):** واژگان مرتبط مجاز با حداکثر `+2` مرحله تلرانس (`relStage <= anchorStage + 2`) می‌توانند تا سقف `maxCards` بلافاصله پس از لنگر قرار گیرند.
-۷. **کنترل دسترسی پایه:** سقف `maxNewPublicStage = 3` و سهمیهٔ روزانه برای حساب‌های پایه بدون تغییر پابرجاست.
+۷. **کنترل دسترسی پایه:** سقف `maxNewPublicStage = 3` و سهمیهٔ روزانه مشترک حساب (غیرقابل آزادشدن مجدد با تعویض مسیر) برای حساب‌های پایه بدون تغییر پابرجاست.
 
 هر مفهوم فقط یک‌بار در یک جلسه می‌آید و برش نهایی حداکثر به اندازهٔ `maxCards` (پیش‌فرض ۲۰) است.
 
@@ -3281,14 +3282,14 @@ Client Sync & Security Architecture
 
 ## Session selection
 
-- **Data-driven 20-stage progression (Android 3.5, Web & Migration 019):** The 20-stage assignment (`1..20`) lives directly on `concepts.priority_stage` (MariaDB) / `concepts.priorityStage` (Room v16, non-destructive `MIGRATION_15_16`), synced through API, seed export (`scripts/sync_live_seed.py`), cloud sync (`global_priority_stage_rev`), and backups. Hardcoded 13,465-UUID runtime lookup lists were removed from `PriorityPilot.kt` and `web/js/domain/priorityPilot.js`; `PriorityPilot.historicalGlobalIds` is retained solely for legacy `MIGRATION_14_15` and pre-v15 backups. Unseen `global` concepts with `NULL` stage fall back to `StageClassifier` / `stageClassifier.js`, while `personal` concepts stay `NULL` in storage and are placed at `userStage` during selection.
+- **Language-independent 20-stage progression (`2026-12-21` update via `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** Both `es` and `fa` entries maintain independent educational profiles (`concepts.priority_stage` `1..20` or explicit `UNCLASSIFIED` when evidence is insufficient, `default_difficulty`, `categoryIds`, `grammarRole`, `isNegative`) evaluated in the prompt language rather than inherited across translations. Unseen `global` concepts with `NULL` stage fall back to explicit `UNCLASSIFIED` (for uncurated entries) or their language's classifier (`StageClassifier` / `PersianStageClassifier`), while `personal` concepts stay `NULL` in storage and are placed at path-scoped `userStage` during selection.
 - **70/30 priority split & backlog balance (`docs/REVIEW_SELECTION_SYSTEM.md` Sections 5, 11, 13):**
-  - `userStage = min(20, max(1, totalUnlockedMedals + 1))` counting all 5 achievement branches (20 medals total).
+  - `userStage = min(20, max(1, totalUnlockedMedals + 1))` computed per learning path `(promptLanguage, targetLanguage)` from the 5 achievement branches (20 medals total).
   - In split-eligible automatic modes (`DAILY`, `RANDOM`, `FSRS`, `SM2` without active user filters): ~70% priority bucket (`effectiveStage <= userStage`, due oldest-overdue first then fresh) and ~30% higher practiced due bucket (`effectiveStage > userStage`). Constants (`0.70`, `0.30`, `MIN_FRESH_ON_BACKLOG = 1`) are configurable.
   - On due backlog, fresh share shrinks but never drops to zero (`MIN_FRESH_ON_BACKLOG = 1`) when eligible fresh cards exist; when due cards are scarce, fresh cards fill the remaining capacity.
   - Fresh cards from `stage > userStage` enter only after fresh cards in `1..userStage` are exhausted, taken from the next consecutive stage.
   - Active user filters and `WEEKLY` / `MONTHLY` / `LEARNED` modes remove the `userStage` cap while preserving ascending stage and overdue-first ordering.
-- **Reverse direction hierarchy (Section 12):** Reverse review (`Persian -> Spanish`) preserves `NORMAL LEARNED > NORMAL PRACTICED > NEW`, running the exact same Section 11 stage/overdue selection inside each of Tiers 1, 2, and 3 via the unified SQL metadata query (`getFilteredCandidateMetasByOppositeTier`).
+- **Bidirectional 3-bucket opposite-direction priority (`docs/MULTILINGUAL_LEARNING_AUDIT.md`):** In both `es -> fa` and `fa -> es`, read-time selection constructs three non-overlapping buckets before truncating to `maxCards`: (1) urgent due cards in the active path, (2) all remaining eligible candidates linked via active direct authorized `translations` to any entry with a submitted attempt (correct or wrong) in the opposite path (deduplicated by `prompt_entry_id`, with no fixed percentage cap and taking precedence over normal new/review ratios), and (3) remaining eligible candidates via the standard algorithm. Reading this priority never mutates state, mastery, difficulty, or due dates in the opposite direction. *(Supersedes the legacy ES-coupled 3-tier REVERSE rule.)*
 - **Unrestricted Review Setup counts & Basic gating:** Review Setup totals and difficulty breakdowns reflect all eligible concepts in the active filters. Basic-tier `maxNewPublicStage = 3` and daily quotas remain enforced identically in counts and session creation.
 - **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Future-scheduled cards (`nextReviewDay > today`) are never pulled out of SRS scheduling.
 - **Web asset cache busting:** `src/App.php` hashes `/web/js/domain/priorityPilot.js` and `/web/js/core/reviewEngine.js` in `__YADIN_ASSET_VER__`.
@@ -3306,7 +3307,7 @@ Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test test
 این اصول برای جلوگیری از به‌هم‌ریختگی دیتابیس در آینده و آماده‌سازی برای دسته‌بندی خودکار تعریف شده‌اند:
 
 1. **عدم وابستگی به ظرفیت عددی ثابت:** هیچ مرحله‌ای سقف یا کف عددی اجباری ندارد. تنها معیار ورود یک رکورد به یک مرحله، تطابق ویژگی‌های زبانی و کاربردی آن با معیارهای آن مرحله است.
-2. **تحلیل ۱۰۰٪ مبتنی بر زبان اسپانیایی (Language-First):** تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری واژگان منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود و ترجمهٔ فارسی صرفاً نقش نمایشی دارد (نه معیار طبقه‌بندی).
+2. **تحلیل ۱۰۰٪ مبتنی بر زبان سؤال (Prompt Language-First):** در برنامه اسپانیایی، تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود؛ به‌موازات آن، برای مدخل‌های فارسی نیز برنامه ۲۰‌مرحله‌ای، الگوریتم طبقه‌بندی، سختی پایه و پالایش **مستقل از ترجمه اسپانیایی** بر پایه بسامد، ساخت‌واژه، ثبت و دستور فارسی اجرا می‌شود (`docs/MULTILINGUAL_LEARNING_AUDIT.md` و `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`).
 3. **مستقل از برچسب‌های موضوعی عام (Topic-Agnostic):** برچسب موضوعی مثل «حمل‌ونقل» یا «سلامت» به تنهایی تعیین‌کنندهٔ مرحله نیست؛ بلکه **کاربرد روزمره در مقابل تخصصی بودن** ملاک است. برای نمونه، *subir* (سوار شدن)، *coger un taxi* (تاکسی گرفتن) و *me duele la cabeza* (سرم درد می‌کند) در مراحل ۱ تا ۳ قرار می‌گیرند، اما واژگان فنی آیین‌نامهٔ رانندگی یا اصطلاحات بالینی پزشکی به مراحل پایانی منتقل می‌شوند.
 4. **ترکیب متوازن دستور زبان و واژگان در هر مرحله:** هیچ مرحله‌ای تک‌بعدی (صرفاً فعل یا صرفاً اسم) نیست. در هر مرحله، گرامر هدف در کنار واژگان، صفات، قیود و عبارات هم‌سطح خود ارائه می‌شود تا کاربر بتواند بلافاصله جمله‌سازی کند.
 5. **تفکیک هوشمندانهٔ صرف افعال:** با توجه به ذخیره شدن افعال به‌صورت «ضمیر + فعل» در دیتابیس، تنها در **زمان حال ساده (Presente)** به دلیل حجم بالای افعال پایه و پرهیز از شوک شناختی به مبتدیان، ضمایر در ۳ مرحله تفکیک شده‌اند (`yo/tú` ← `él/ella/usted` ← `ضمایر جمع`). از زمان‌های گذشته به بعد، تمام ضمایر هر زمان در یک مرحلهٔ واحد تجمیع می‌شوند.
@@ -4833,6 +4834,11 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 | خواندن صف یا ایجاد جلسه خطا می‌دهد | خطای مرتبط نمایش داده می‌شود و وضعیت صف خالی گزارش نمی‌شود. |
 | مدخل دقیقاً در مرز زمان سررسید قرار دارد | نتیجهٔ شمارش و انتخاب برای همان زمان و فیلتر یکسان است. |
 
+## ممیزی و تکمیل موتور چندزبانه مستقل از زبان (۲۱ دسامبر ۲۰۲۶)
+
+- **وضعیت:** در دست اجرا طبق برنامه ۵‌مرحله‌ای (`docs/MULTILINGUAL_LEARNING_AUDIT.md` و `docs/V5_REMAINING_TASKS.md` بخش ۷).
+- **مرحله ۱ (تکمیل و گزارش‌شده در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`):** ثبت خط مبنای سبز (`62/62` وب و `42/43` پایتون)، اجرای مجموعه آزمون‌های قرمز پذیرش و اولویت (`5` موفق / `12` شکست در `tests/multilingual-priority-and-acceptance.test.mjs` و `1` موفق / `5` شکست در `tests/test_multilingual_audit.py`)، استخراج ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی و هم‌راستاسازی مشخصات.
+
 ## پالایش ورودی و حفاظت از معنی مستقل
 
 **اصلاح مشترک وب و اندروید ثبت شد.** برای داده‌های قبلی، پیشنهاد پالایش باید بررسی و تأیید شود. این تغییر مستقیماً پایگاه دادهٔ کاربران را ویرایش نمی‌کند. مبنای بررسی [نسخهٔ 823659c9](https://github.com/manidigit/Yadin-Server/tree/823659c98b6f1ae269c61fa12870f1037c77eaf9) است. برای داده‌های قدیمی، وضعیت هر شناسه پیش از تصمیم‌گیری دوباره بررسی شود.
@@ -5916,5 +5922,8 @@ node --test tests/domain-algorithms.test.mjs
 | D101 | حفظ دستاوردها و سختی در دو جهت و همگام‌سازی بدون حذف سوابق. طرح کنونی در فصل ۴ است. | فصل موضوعی |
 
 </details>
+
+### پیوست تجدیدنظر معماری چندزبانه (`2026-12-21`)
+- **`docs/MULTILINGUAL_LEARNING_AUDIT.md`:** تصویب استقلال کامل آموزشی فارسی (مرحله، سختی، دسته، پالایش مستقل)، تغییر کلید `user_card_state` به `(user_id, prompt_entry_id, target_language)` و اجرای اولویت سه‌باکتی دوطرفه جهت مقابل بدون انتقال وضعیت؛ وضعیت مرحله ۱ در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md` ثبت شده است.
 
 [فهرست فصل‌ها](#toc)

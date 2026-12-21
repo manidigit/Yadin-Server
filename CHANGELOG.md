@@ -2,6 +2,17 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 1 - ممیزی قابلیت‌های فارسی، آزمون‌های قرمز پذیرش و هم‌راستاسازی اسناد — 2026-12-21
+
+- **ایجاد مجموعه آزمون‌های قرمز پذیرش و اولویت جهت مقابل (`tests/multilingual-priority-and-acceptance.test.mjs` و `tests/test_multilingual_audit.py`):**
+  - پوشش تمام سناریوهای پذیرش حداقلی (`Minimal 1..8`)، ۷ سناریوی اولویت سه‌باکتی جهت مقابل (`Priority 1..7`)، قرارداد `(promptLanguage, targetLanguage)`، نمایش چندمعنایی آزمون، باگ شمارش داشبورد و گارد کاتالوگ خالی در وب (`17` آزمون: `5` موفق، `12` شکست عینی).
+  - پوشش قراردادهای P0/P1 سرور/SQL/اندروید (`022` در برابر `(user_id, prompt_entry_id, target_language)`، `SyncService.php`، فیلتر تک‌زبان `es`، `NOW() -> UTC_TIMESTAMP()`، و باگ‌های `BilingualReviewEngine.kt` / `LearningEligibilityQueryBuilder.kt` / `ReviewRepository.kt` / `LibraryScreen.kt`) به‌همراه آزمون بقا برای آشتی سوابق (`6` آزمون: `1` موفق، `5` شکست عینی).
+- **ماتریس هم‌ترازی آموزشی فارسی و گزارش مرحله ۱ (`docs/V5_MULTILINGUAL_STAGE1_REPORT.md`):**
+  - استخراج فهرست ۹بخشی قابلیت‌های آموزشی اسپانیایی و طراحی معادل مستقل فارسی (پاک‌سازی نگارشی، تحلیلگر ساخت‌واژی/نیم‌فاصله/اضافه/فعل مرکب، برنامه ۲۰مرحله‌ای + `UNCLASSIFIED`، ممیزی سختی پایه، فیلتر/فراداده چنددسته، روابط واژگانی، گزینه‌سازی متقارن آزمون، و زمان‌بندی/آمار/کتابخانه)، طرح اولویت سه‌باکتی دوطرفه و بسته بازبینی مشترک پیش از مرحله ۲ (مهاجرت `023+` و آشتی `022`).
+- **هم‌راستاسازی اسناد مرجع (`docs/Yadin-Specification.md`، `docs/yadin-db-new-architecture-proposal.md`، `docs/V5_STEP1_AUDIT_AND_CONTRACT.md`، `docs/V5_REMAINING_TASKS.md`):**
+  - جایگزینی قاعده قدیمی وابستگی مرحله فارسی به اسپانیایی و کلید `(concept_id, direction)` با استقلال آموزشی فارسی، کلید `(user_id, prompt_entry_id, target_language)` و اولویت سه‌باکتی دوطرفه، با حفظ کامل اسناد تاریخی گام‌های ۲ تا ۵.
+- **راستی‌آزمایی خط مبنا پیش از تغییرات کد تولیدی:** `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs` (`62/62` سبز)؛ `python3 -m unittest` روی ۸ مجموعه پایه پایتون (`42` موفق، `1` رد مشروط نبود `vocabulary_seed.json`).
+
 ## Architecture v5 Stage 1 (`shadow`) - فعال‌سازی حالت سایه‌ای روی سرور و وب + تجمیع فهرست باگ‌ها — 2026-12-21
 
 - **فعال‌سازی استقرار سرور روی `shadow` (`.github/workflows/deploy.yml`):**
