@@ -4002,6 +4002,103 @@ const actions = {
     }
   },
 
+  loadAdminSnapshotDiagnostics: async () => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    render();
+    try {
+      state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
+      showToast('گزارش تشخیصی Snapshot دریافت شد.', 'success');
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در دریافت گزارش تشخیصی Snapshot';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
+  probeAdminSnapshot: async (cursor = 0, limit = 1) => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    state.adminSnapshotProbeCursor = Number(cursor) || 0;
+    state.adminSnapshotProbeLimit = Math.max(1, Math.min(100, Number(limit) || 1));
+    render();
+    try {
+      const res = await api.adminProbeSnapshot(state.adminSnapshotProbeCursor, state.adminSnapshotProbeLimit);
+      state.adminSnapshotProbeResult = res || null;
+      if (res?.ok) {
+        showToast(`آزمایش cursor=${state.adminSnapshotProbeCursor} موفق بود.`, 'success');
+      } else {
+        showToast(`خطا در cursor=${state.adminSnapshotProbeCursor}: ${res?.failure?.stage || 'نامشخص'}`, 'error');
+        // Refresh ring buffer so latest recorded entry shows immediately.
+        try {
+          state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
+        } catch {
+          // Keep probe result visible.
+        }
+      }
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در اجرای آزمایش زنده Snapshot';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
+  clearAdminSnapshotDiagnostics: async () => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    render();
+    try {
+      await api.adminClearSnapshotDiagnostics();
+      state.adminSnapshotProbeResult = null;
+      state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
+      showToast('لاگ تشخیصی Snapshot پاک شد.', 'success');
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در پاک کردن لاگ تشخیصی Snapshot';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
+  copyAdminSnapshotDiagnostics: async () => {
+    const payload = {
+      report: state.adminSnapshotDiagReport || null,
+      lastProbe: state.adminSnapshotProbeResult || null,
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        showToast('گزارش تشخیصی Snapshot در کلیپ‌بورد کپی شد.', 'success');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.getElementById('admin-snapshot-diag-json');
+      if (ta) {
+        ta.focus();
+        ta.select();
+        if (document.execCommand && document.execCommand('copy')) {
+          showToast('گزارش تشخیصی کپی شد.', 'success');
+          return;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+    showToast('متن JSON داخل کادر انتخاب شد؛ لطفاً دستی کپی کنید.', 'info');
+  },
+
   copyAdminStorageDiagnostics: async () => {
     if (!state.adminStorageReport) return;
     const text = JSON.stringify(state.adminStorageReport, null, 2);

@@ -37,6 +37,7 @@ use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\UserService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
+use Yadin\Support\SnapshotDiagnosticsLogger;
 use Yadin\Support\V5CutoverConfig;
 
 final class App
@@ -95,13 +96,14 @@ final class App
             $maintenanceService = new DatabaseMaintenanceService($pdo);
 
             $appVersionService = new AppVersionService();
+            $snapshotDiagnostics = new SnapshotDiagnosticsLogger();
             $services['container'] = [
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
                 'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics, $maintenanceService),
                 'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
-                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts),
+                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts, $snapshotDiagnostics),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab, $subscriptions),
                 'settingsController' => new SettingsController($settingsService),
                 'syncController' => new SyncController($syncService),
@@ -260,6 +262,9 @@ final class App
         $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
         $router->put('/api/v1/admin/app/version', static fn(Request $r): Response => $getContainer()['appVersionController']->update($r), array_merge($adminChain, [$rateLimitMw('admin_app_version', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->storageDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
+        $router->get('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
+        $router->post('/api/v1/admin/diagnostics/snapshot/probe', static fn(Request $r): Response => $getContainer()['vocabController']->probeSnapshot($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
+        $router->delete('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->clearSnapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->post('/api/v1/admin/maintenance/optimize-storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->optimizeStorage($r), array_merge($adminChain, [$rateLimitMw('admin_maintenance', 120, 60, 30)]));
 
         // -----------------------------------------------------------------

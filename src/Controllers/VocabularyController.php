@@ -12,6 +12,7 @@ use Yadin\Services\SeedImportService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
 use Yadin\Support\Env;
+use Yadin\Support\SnapshotDiagnosticsLogger;
 use Yadin\Validation\Validator;
 
 final class VocabularyController
@@ -21,7 +22,8 @@ final class VocabularyController
         private readonly VocabularyPublisherService $publisherService,
         private readonly SeedImportService $seedImportService,
         private readonly AuditLogger $auditLogger,
-        private readonly ?AdminVocabularyDraftService $draftService = null
+        private readonly ?AdminVocabularyDraftService $draftService = null,
+        private readonly ?SnapshotDiagnosticsLogger $snapshotDiagnostics = null
     ) {}
 
     public function manifest(Request $request): Response
@@ -40,7 +42,44 @@ final class VocabularyController
     {
         $cursor = Validator::paginationCursor($request->query);
         $limit = Validator::paginationLimit($request->query, 100, 500);
-        return Response::json($this->queryService->getSnapshot($cursor, $limit));
+        $diag = [
+            'correlationId' => $request->correlationId,
+            'endpoint' => '/api/v1/vocabulary/snapshot',
+            'cursor' => $cursor,
+            'limit' => $limit,
+            'sinceRevision' => null,
+            'stage' => 'snapshot:init',
+            'conceptId' => null,
+            'conceptPublicId' => null,
+            'relatedPublicId' => null,
+        ];
+
+        try {
+            $payload = $this->queryService->getSnapshot($cursor, $limit, $diag);
+            $diag['stage'] = 'response:json_encode';
+            $diag['conceptId'] = null;
+            $diag['conceptPublicId'] = null;
+            $diag['relatedPublicId'] = null;
+            $encoded = json_encode(
+                $payload,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($encoded === false) {
+                throw new \RuntimeException('Snapshot JSON encoding failed: ' . json_last_error_msg());
+            }
+            return new Response(200, [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'Cache-Control' => 'no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'no-referrer',
+            ], $encoded);
+        } catch (\Throwable $e) {
+            if ($this->snapshotDiagnostics !== null) {
+                $this->snapshotDiagnostics->recordFailure($e, $diag, $this->queryService->pdo());
+            }
+            throw $e;
+        }
     }
 
     public function relations(Request $request): Response
@@ -67,8 +106,143 @@ final class VocabularyController
         $sinceRevision = (int) $sinceRaw;
         $cursor = Validator::paginationCursor($request->query);
         $limit = Validator::paginationLimit($request->query, 100, 500);
+        $diag = [
+            'correlationId' => $request->correlationId,
+            'endpoint' => '/api/v1/vocabulary/changes',
+            'cursor' => $cursor,
+            'limit' => $limit,
+            'sinceRevision' => $sinceRevision,
+            'stage' => 'changes:init',
+            'conceptId' => null,
+            'conceptPublicId' => null,
+            'relatedPublicId' => null,
+        ];
 
-        return Response::json($this->queryService->getChanges($sinceRevision, $cursor, $limit));
+        try {
+            $payload = $this->queryService->getChanges($sinceRevision, $cursor, $limit, $diag);
+            $diag['stage'] = 'response:json_encode';
+            $diag['conceptId'] = null;
+            $diag['conceptPublicId'] = null;
+            $diag['relatedPublicId'] = null;
+            $encoded = json_encode(
+                $payload,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($encoded === false) {
+                throw new \RuntimeException('Changes JSON encoding failed: ' . json_last_error_msg());
+            }
+            return new Response(200, [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'Cache-Control' => 'no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'no-referrer',
+            ], $encoded);
+        } catch (\Throwable $e) {
+            if ($this->snapshotDiagnostics !== null) {
+                $this->snapshotDiagnostics->recordFailure($e, $diag, $this->queryService->pdo());
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Admin-only read of bounded snapshot diagnostic entries (cPanel-friendly, zero SSH/log access needed).
+     */
+    public function snapshotDiagnostics(Request $request): Response
+    {
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        return Response::json($logger->readReport($this->queryService->pdo()));
+    }
+
+    /**
+     * Admin-only read-only live probe for a specific (cursor, limit) page.
+     * Never drops or alters concepts; returns exact sanitized failure stage/entry to authenticated admins.
+     */
+    public function probeSnapshot(Request $request): Response
+    {
+        $body = trim($request->body) !== '' ? $request->json(4096) : [];
+        $cursorRaw = $body['cursor'] ?? 0;
+        $limitRaw = $body['limit'] ?? 1;
+        if (!is_int($cursorRaw) && !(is_string($cursorRaw) && ctype_digit($cursorRaw))) {
+            throw new ApiException('VALIDATION_ERROR', 'cursor must be a non-negative integer.', 422, ['field' => 'cursor']);
+        }
+        if (!is_int($limitRaw) && !(is_string($limitRaw) && ctype_digit($limitRaw))) {
+            throw new ApiException('VALIDATION_ERROR', 'limit must be a positive integer.', 422, ['field' => 'limit']);
+        }
+        $cursor = max(0, (int) $cursorRaw);
+        $limit = max(1, min(100, (int) $limitRaw));
+
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        $diag = [
+            'correlationId' => $request->correlationId,
+            'endpoint' => '/api/v1/admin/diagnostics/snapshot/probe',
+            'cursor' => $cursor,
+            'limit' => $limit,
+            'sinceRevision' => null,
+            'stage' => 'probe:init',
+            'conceptId' => null,
+            'conceptPublicId' => null,
+            'relatedPublicId' => null,
+        ];
+
+        $started = microtime(true);
+        try {
+            $payload = $this->queryService->getSnapshot($cursor, $limit, $diag);
+            $diag['stage'] = 'response:json_encode';
+            $diag['conceptId'] = null;
+            $diag['conceptPublicId'] = null;
+            $diag['relatedPublicId'] = null;
+            $encoded = json_encode(
+                $payload,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            $jsonError = $encoded === false ? json_last_error_msg() : null;
+            $elapsedMs = round((microtime(true) - $started) * 1000.0, 2);
+
+            if ($encoded === false) {
+                throw new \RuntimeException('Snapshot probe JSON encoding failed: ' . $jsonError);
+            }
+
+            $items = is_array($payload['items'] ?? null) ? $payload['items'] : [];
+            $firstItem = $items[0] ?? null;
+            return Response::json([
+                'ok' => true,
+                'cursor' => $cursor,
+                'limit' => $limit,
+                'revisionNumber' => (int) ($payload['revisionNumber'] ?? 0),
+                'itemCount' => count($items),
+                'hasMore' => (bool) ($payload['hasMore'] ?? false),
+                'nextCursor' => $payload['nextCursor'] ?? null,
+                'hasCategories' => array_key_exists('categories', $payload),
+                'firstConceptPublicId' => is_array($firstItem) ? ($firstItem['id'] ?? null) : null,
+                'firstConceptContentsCount' => is_array($firstItem) && is_array($firstItem['contents'] ?? null) ? count($firstItem['contents']) : 0,
+                'firstConceptRelationsCount' => is_array($firstItem) && is_array($firstItem['relations'] ?? null) ? count($firstItem['relations']) : 0,
+                'jsonBytes' => strlen($encoded),
+                'elapsedMs' => $elapsedMs,
+                'runtime' => $logger->probeRuntime($this->queryService->pdo()),
+            ]);
+        } catch (\Throwable $e) {
+            $elapsedMs = round((microtime(true) - $started) * 1000.0, 2);
+            $entry = $logger->recordFailure($e, $diag, $this->queryService->pdo(), true);
+            return Response::json([
+                'ok' => false,
+                'cursor' => $cursor,
+                'limit' => $limit,
+                'elapsedMs' => $elapsedMs,
+                'diagnosticsEnabled' => $logger->isEnabled(),
+                'failure' => $entry,
+            ]);
+        }
+    }
+
+    /**
+     * Admin-only clear of the bounded snapshot diagnostic log buffer.
+     */
+    public function clearSnapshotDiagnostics(Request $request): Response
+    {
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        return Response::json($logger->clear());
     }
 
     public function publish(Request $request): Response

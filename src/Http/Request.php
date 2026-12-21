@@ -29,7 +29,8 @@ final class Request
         public readonly string $body,
         public readonly string $remoteIp = '127.0.0.1',
         public readonly array $routeParams = [],
-        public readonly ?array $auth = null
+        public readonly ?array $auth = null,
+        public readonly string $correlationId = ''
     ) {
         $normalized = [];
         foreach ($headers as $k => $v) {
@@ -130,7 +131,8 @@ final class Request
             $this->body,
             $this->remoteIp,
             $params,
-            $this->auth
+            $this->auth,
+            $this->correlationId
         );
     }
 
@@ -147,7 +149,23 @@ final class Request
             $this->body,
             $this->remoteIp,
             $this->routeParams,
-            $auth
+            $auth,
+            $this->correlationId
+        );
+    }
+
+    public function withCorrelationId(string $correlationId): self
+    {
+        return new self(
+            $this->method,
+            $this->path,
+            $this->query,
+            $this->headers,
+            $this->body,
+            $this->remoteIp,
+            $this->routeParams,
+            $this->auth,
+            $correlationId
         );
     }
 

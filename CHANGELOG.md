@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 3) - ابزار تشخیصی cPanel، اصلاح SQL و سررسید، ارزیابی `v3_fresh_draft` و CI MariaDB — 2026-12-21
+
+- **محور ۱ — ابزار تشخیصی کنترل‌شده Snapshot برای cPanel و آزمون صفحه‌بندی کامل (`src/Support/SnapshotDiagnosticsLogger.php`، `src/Http/Request.php`، `src/Http/Router.php`، `src/Services/VocabularyQueryService.php`، `src/Controllers/VocabularyController.php`، `src/App.php`، `web/js/`، `scripts/verify_snapshot_pagination.py`):**
+  - افزودن لاگر حلقوی امن و قابل خاموش‌سازی (`SNAPSHOT_DIAGNOSTICS_ENABLED`، سقف `10..250` ورودی و `256 KiB`، سانسور PII و حفاظت `.htaccess`) همراه با ردیابی مرحله/شناسه در `hydrateConcepts()` بدون حذف یا عبور خاموش از هیچ مدخلی.
+  - افزودن ۳ مسیر احرازهویت‌شده مدیر (`/api/v1/admin/diagnostics/snapshot`، `/probe`، `DELETE`) و کارت فارسی `snapshotDiagCard` در پنل مدیریت وب (تست سریع `cursor=0|1|5000` بدون نیاز به SSH یا لاگ PHP) به‌همراه اسکریپت `scripts/verify_snapshot_pagination.py` برای بررسی کامل صفحه‌بندی از ابتدا تا انتها.
+- **محور ۲ — اصلاح مستقل `target_language` و پیوندهای FA/ES در ممیزی SQL (`database/audits/stage2a_pre_migration_readonly_audit.sql`):**
+  - حذف `valid_fa_count = 1` سخت‌کدشده و دورزدن `OR`، اعتبارسنجی مستقل `valid_es_to_fa_count` و `fa_has_valid_es` در CTE `eligible_reverse_cards`، کنترل `target_language` در بخش‌های ۲ تا ۵ و افزودن ستون `future_due_rows_preserved`.
+- **محور ۳ — حفظ تاریخ‌های آینده در `CONFIRMATION_REVIEW` (`scripts/stage2a_migration_audit.py` و `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`):**
+  - جایگزینی `min(reference_day, earliest_due)` با حفظ تاریخ معتبر آینده (`FUTURE_DUE_PRESERVED`، `immediateForcedDueApplied = false`) و افزودن `queueAdmissionPolicy` برای جلوگیری از فشار بر صف روزانه.
+- **محور ۴ — ارزیابی مستقل جدید فارسی `v3_fresh_draft` (`scripts/evaluate_persian_stage2a.py` و `docs/V5_STAGE2A_PERSIAN_EVALUATION.md`):**
+  - جایگزینی بنچمارک نسخه ۲ با ۴۸ نمونه جدید بدون هم‌پوشانی با `STAGE_LEXICONS` و نسخه ۲ (`PENDING_REAL_HUMAN_REVIEW`، بدون ادعای اعتبارسنجی انسانی قطعی)، تفکیک `CLEAN_STANDALONE` (`17/173` = `9.83%`) از `AMBIGUOUS_COMPOUND_HOLD` (`455`) و گزارش دقیق معیارها در آستانه `0.55` (`12/48` پوشش، `0/12` دقیق، `3/12` `±۱` مرحله، `7/12` در بازه، `FP=0`، `FN=18`).
+- **محور ۵ — آزمون اجرایی MariaDB 10.6 و CI (`tests/stage2a-sql-audit-maria.php` و `.github/workflows/deploy.yml`):**
+  - افزودن آزمون واقعی دیتابیس موقت MariaDB برای ممیزی فقط‌خواندنی و اتصال `test_stage2a_multilingual_audit.py`، `py_compile`، `tests/bilingual-review.test.mjs` و `tests/stage2a-sql-audit-maria.php` به GitHub Actions.
+- **راستی‌آزمایی محلی:** `tests/test_stage2a_multilingual_audit.py` (**`12/12`**)، ۸ مجموعه پایه پایتون (**`42` موفق، `1` skip**)، `domain-algorithms.test.mjs` (**`62/62`**)، `bilingual-review.test.mjs` (**`12/12`**)، `node --check` و `py_compile` سبز؛ `php -l` و `stage2a-sql-audit-maria.php` پس از انتقال در GitHub Actions اجرا می‌شوند. مهاجرت `023*.sql` و مرحله 2B همچنان متوقف هستند.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 2) - اصلاحات ۷گانه بازبینی مستقل — 2026-12-21
 
 - **اصلاح ممیزی SQL فقط‌خواندنی (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** حذف شمارش خام `COUNT(DISTINCT tr.fa_id)` و جایگزینی با شمارش روی مفاهیم معتبر (`fa_from_es.id`/`es_from_fa.id`) با کنترل کامل مالکیت (`owner_scope_key`)، `active=1`، `status='published'`، `deleted_at IS NULL`، زبان دقیق، تفکیک `ALREADY_FA_KEYED_REVERSE` از `LEGACY_ES_KEYED_REVERSE` و محاسبه بار کاری `CONFIRMATION_REVIEW`.

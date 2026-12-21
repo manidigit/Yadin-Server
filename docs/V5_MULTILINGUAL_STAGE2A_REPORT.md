@@ -122,7 +122,72 @@
 
 ---
 
-## ۸. پیش‌نیازهای باز پیش از تأیید مرحله 2B
+## ۸. پیش‌نیازهای باز پیش از تأیید مرحله 2B (وضعیت پیش از نسخه ۳)
 1. بررسی لاگ PHP سرور برای `correlationId: 27538979-9d59-47ca-90ac-b8e6b00b8447` و رفع استثنای `VocabularyQueryService::hydrateConcepts()` تا `/vocabulary/snapshot` و `/vocabulary/changes` سالم شوند.
 2. اجرای `database/audits/stage2a_pre_migration_readonly_audit.sql` روی نسخه پشتیبان واقعی MariaDB (شامل سوابق واقعی کاربران) و ارسال خروجی.
 3. تأمین/افزودن یک جدول بسامد واقعی فارسی و خروجی پاک‌سازی‌شده کاتالوگ `concepts` (`language_code = 'fa'`) برای پالایش و کالیبراسیون آماری طبقه‌بند پیش از اجرای نهایی `023`.
+
+---
+
+## ۹. تکمیل ۵ محور مصوب نسخه ۳ مرحله 2A (`2026-12-21`)
+
+> **محدوده ایمنی:** مرحله **2B** و مهاجرت `023*.sql` همچنان **متوقف** هستند. هیچ تغییری در داده‌های عملیاتی یا مهاجرت‌های `001..022` اعمال نشده است. برای رفع خطای `500` هیچ مدخلی حذف، رد یا به‌صورت خاموش نادیده گرفته نشده است.
+
+### محور ۱ — ابزار تشخیصی کنترل‌شده Snapshot سازگار با هاست اشتراکی cPanel + آزمون کامل صفحه‌بندی
+- **بک‌اند (`src/Support/SnapshotDiagnosticsLogger.php`، `src/Http/Request.php`، `src/Http/Router.php`، `src/Services/VocabularyQueryService.php`، `src/Controllers/VocabularyController.php`، `src/App.php`):**
+  - بافر حلقوی محدود در `<STORAGE_PATH>/logs/snapshot_diagnostics.json` (پیش‌فرض فعال، قابل خاموش‌سازی فوری با `SNAPSHOT_DIAGNOSTICS_ENABLED=false`، سقف `SNAPSHOT_DIAGNOSTICS_MAX_ENTRIES` بین `10..250` و سقف سخت `256 KiB` همراه با `flock` و نوشتن اتمیک `0640`).
+  - ایجاد خودکار `<STORAGE_PATH>/logs/.htaccess` (`Require all denied` / `Deny from all`) برای ایمنی روی Apache/cPanel.
+  - پاک‌سازی کامل داده‌های حساس پیش از ذخیره: حذف کنترل‌کاراکترها، سانسور ایمیل/Bearer/`password|secret|token|dsn`، جایگزینی `/home*/<user>` با `/home/[user]`، مسیرهای نسبی و حداکثر ۵ فریم پشته بدون آرگومان؛ پاسخ عمومی خطای `500` همچنان بدون افشای جزئیات باقی می‌ماند.
+  - ردیابی مرحله‌به‌مرحله در `getSnapshot()`، `getChanges()` و `hydrateConcepts()` (`stage`، `conceptId`، `conceptPublicId`، `relatedPublicId`) و گزارش وضعیت افزونه‌های PHP (`mbstring`، `intl`، `Normalizer`، `pdo_mysql`، `json`، `emulatePrepares`، `storageWritable`).
+  - ۳ مسیر احرازهویت‌شده و محدودشده به مدیر در `App.php`:
+    - `GET /api/v1/admin/diagnostics/snapshot`
+    - `POST /api/v1/admin/diagnostics/snapshot/probe` (بررسی زنده فقط‌خواندنی برای `{cursor, limit}`)
+    - `DELETE /api/v1/admin/diagnostics/snapshot`
+- **پنل مدیریت وب (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`):**
+  - افزودن کارت فارسی `snapshotDiagCard` با دکمه‌های تست سریع (`cursor=0`، `cursor=1`، `cursor=5000`)، فرم سفارشی `cursor`/`limit`، وضعیت افزونه‌های سرور، نمایش نتیجه آخرین بررسی، جدول خطاهای ثبت‌شده، کپی JSON و پاک‌سازی لاگ — **بدون نیاز به SSH یا دسترسی به لاگ PHP هاست**.
+- **آزمون دریافت کامل صفحه‌بندی‌شده (`scripts/verify_snapshot_pagination.py`):**
+  - خواندن `/vocabulary/manifest`، پیمایش کامل `/vocabulary/snapshot` از `cursor=0` تا `hasMore=false`، بررسی `HTTP 200`، یکنواختی صعودی `cursor`، صفر تکرار `id`، وجود `categories` در صفحه اول، هم‌سانی `revisionNumber`، شمارش `contents`/`relations`، تطبیق دقیق تعداد دریافت‌شده با `manifest.conceptCount` و بررسی اختیاری `/vocabulary/relations`.
+- **وضعیت واقعی خطای زنده:** ریشه اصلی خطای `500` روی `cursor=0|1` **هنوز تا زمان استقرار و اجرای اولین پروب در پنل مدیریت cPanel قطعی نشده است**. به محض دریافت استثنای واقعی، اصلاح مستقیم بدون حذف یا عبور خاموش از مدخل‌ها انجام خواهد شد.
+
+### محور ۲ — اصلاح ممیزی SQL فقط‌خواندنی (`database/audits/stage2a_pre_migration_readonly_audit.sql`)
+- افزودن اعتبارسنجی صریح `target_language` (`NORMAL -> 'fa'` و `REVERSE -> 'es'`) در بخش‌های ۲، ۳، ۴ و ۵ (`INVALID_TARGET_LANGUAGE`، `target_lang_is_valid`، `invalid_target_language_rows`).
+- **رفع باگ خطوط پیشین ۳۴۹ تا ۳۸۶:** حذف کامل `valid_fa_count = 1` سخت‌کدشده برای ردیف‌های فارسی و حذف دورزدن `OR`؛ تفکیک مستقل `valid_es_to_fa_count` (برای `src_lang = 'es'`) و `fa_has_valid_es` (برای `src_lang = 'fa'`) درون CTE `eligible_reverse_cards` و افزودن ستون `future_due_rows_preserved`.
+
+### محور ۳ — اصلاح سیاست سررسید `CONFIRMATION_REVIEW` (`scripts/stage2a_migration_audit.py` و `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`)
+- حذف کامل `min(reference_day, earliest_due)` که تمام کارت‌های مرور تأییدی را به‌زور سررسید فوری می‌کرد.
+- حفظ تاریخ‌های معتبر آینده (`dueStatus: "FUTURE_DUE_PRESERVED"`، `dueDateOrigin: "PRESERVED_EARLIEST_LEGACY_DUE"`، `immediateForcedDueApplied: false`) و مدیریت ورود به صف با `queueAdmissionPolicy` (`preemptsOverdueDailyCore: false`، `maxPerSessionFraction: 0.15`، `maxPerSessionHardCap: 3`، `deferredWhenOverdueBacklogExceeds: 20`، `manualConfirmationQueueAllowed: true`).
+- نتیجه بازتولید `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`: `futureDueDatesPreserved: 1`، `immediateForcedDueAppliedCount: 0`، `permanentAutoDowngradesApplied: 0`، `futureDueDatesPreservedNoForcedImmediateDue: true`.
+
+### محور ۴ — ارزیابی مستقل جدید فارسی `v3_fresh_draft` (`scripts/evaluate_persian_stage2a.py` و `docs/V5_STAGE2A_PERSIAN_EVALUATION.md`)
+- جایگزینی کامل بنچمارک نسخه ۲ با مجموعه **۴۸نمونه‌ای کاملاً جدید (`v3_fresh_draft`)** که با گارد خودکار صفر هم‌پوشانی هم با `STAGE_LEXICONS` و هم با `PREVIOUS_V2_HOLDOUT_ITEMS` دارد.
+- برچسب‌گذاری صریح: `humanValidationStatus = "PENDING_REAL_HUMAN_REVIEW"` و `authoritativeHumanValidationClaimed = false` (هیچ ادعای اعتبارسنجی انسانی قطعی نمی‌شود).
+- تفکیک دقیق مدخل‌های مستقل آماده انتشار (`CLEAN_STANDALONE`: **`17/173`** طبقه‌بندی‌شده = **`9.83%`**، `156` `UNCLASSIFIED`) از صف مجزای مرکب/مبهم (`AMBIGUOUS_COMPOUND_HOLD`: `455` رکورد خارج از معیار آماده انتشار).
+- نتایج دقیق روی `v3_fresh_draft` (آستانه‌های `0.35..0.65` / `0.75`):
+  - پوشش: **`12/48` (`25.0%`)** / `10/48` (`20.83%`)
+  - دقت مرحله دقیق: **`0/12` (`0.0%`)** / `0/10` (`0.0%`)
+  - دقت `±۱` مرحله: **`3/12` (`25.0%`)** / `2/10` (`20.0%`)
+  - دقت در بازه هدف: **`7/12` (`58.33%`)** / `6/10` (`60.0%`)
+  - `FP = 0`، `FN = 18` (و `20` در آستانه `0.75`). این اعداد به‌وضوح نشان می‌دهند طبقه‌بند فعلی پیش از کالیبراسیون با پیکره بسامد واقعی فارسی و بازبینی انسانی واقعی هنوز آماده اعمال تولیدی نیست.
+
+### محور ۵ — آزمون اجرایی MariaDB 10.6 و اتصال به CI (`tests/stage2a-sql-audit-maria.php` و `.github/workflows/deploy.yml`)
+- ایجاد `tests/stage2a-sql-audit-maria.php` روی دیتابیس موقت MariaDB (`yadin_stage2a_audit_test`) با اعمال `001..022` و داده‌های تله‌ای شامل مدخل فارسی یتیم (بدون پیوند اسپانیایی)، `target_language` اشتباه در `NORMAL` و `REVERSE`، پیوند به مقصد حذف‌شده، نقض مالکیت و برخورد ۳طرفه با تاریخ‌های آینده.
+- افزودن `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs`، `py_compile` و `tests/test_stage2a_multilingual_audit.py` به شغل `validate` و `php tests/stage2a-sql-audit-maria.php` به شغل `validate-mariadb` در `.github/workflows/deploy.yml`.
+
+### نتایج واقعی آزمون‌های محلی نسخه ۳
+| مجموعه آزمون | نتیجه واقعی |
+|---|---|
+| `python3 -m unittest tests/test_stage2a_multilingual_audit.py -v` | **`12/12` موفق** |
+| ۸ مجموعه پایه پایتون | **`43` اجرا: `42` موفق، `1` رد مشروط (`skip`)** (نبود `vocabulary_seed.json` محلی) |
+| `node --check` (۴ فایل JS ویرایش‌شده) | **موفق (۰ خطا)** |
+| `node --test tests/domain-algorithms.test.mjs` | **`62/62` موفق** |
+| `node --test tests/bilingual-review.test.mjs` | **`12/12` موفق** |
+| `python3 -m py_compile` (۵ اسکریپت پایتون) | **`py_compile OK`** |
+| بررسی متوازن‌بودن جداکننده‌های PHP (۷ فایل) | **موفق (`DELIM_OK` روی هر ۷ فایل)** |
+| `php -l` و `php tests/stage2a-sql-audit-maria.php` | **در این محیط ابزار `php`/`mariadb` نصب نیست؛ در GitHub Actions پس از انتقال اجرا می‌شوند.** |
+
+### گام‌های بعدی پس از انتقال به GitHub
+1. اطمینان از سبزشدن `php -l`، `tests/run.php` و `php tests/stage2a-sql-audit-maria.php` در GitHub Actions.
+2. پس از استقرار، از پنل مدیریت وب (بخش دیتابیس) روی دکمه‌های بررسی زنده **`cursor=0`** و **`cursor=1`** کلیک کنید و خروجی JSON دقیق استثنا را ارسال نمایید.
+3. پس از رفع علت اصلی، اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100` برای تأیید کامل دریافت کل کاتالوگ.
+4. اجرای `database/audits/stage2a_pre_migration_readonly_audit.sql` روی نسخه پشتیبان واقعی MariaDB و ادامه تصمیم‌گیری درباره 2B.
+

@@ -11,6 +11,11 @@ final class VocabularyQueryService
 
     public function __construct(private readonly PDO $pdo) {}
 
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     /**
      * Returns current published global vocabulary manifest.
      *
@@ -131,12 +136,22 @@ final class VocabularyQueryService
      * Paginated initial snapshot of published global vocabulary.
      * Strictly excludes draft, archived, and user-owned private concepts.
      *
+     * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor (stage, conceptId, conceptPublicId).
      * @return array<string, mixed>
      */
-    public function getSnapshot(int $cursor, int $limit): array
+    public function getSnapshot(int $cursor, int $limit, ?array &$diagCtx = null): array
     {
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'getSnapshot:latest_revision';
+            $diagCtx['conceptId'] = null;
+            $diagCtx['conceptPublicId'] = null;
+            $diagCtx['relatedPublicId'] = null;
+        }
         $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'getSnapshot:select_concepts';
+        }
         $stmt = $this->pdo->prepare(
             "SELECT
                 c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
@@ -162,7 +177,7 @@ final class VocabularyQueryService
             array_pop($rows);
         }
 
-        $items = $this->hydrateConcepts($rows);
+        $items = $this->hydrateConcepts($rows, $diagCtx);
         $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
 
         $response = [
@@ -173,6 +188,12 @@ final class VocabularyQueryService
         ];
 
         if ($cursor === 0) {
+            if (is_array($diagCtx)) {
+                $diagCtx['stage'] = 'getSnapshot:global_categories';
+                $diagCtx['conceptId'] = null;
+                $diagCtx['conceptPublicId'] = null;
+                $diagCtx['relatedPublicId'] = null;
+            }
             $response['categories'] = $this->getGlobalCategories();
         }
 
@@ -182,12 +203,22 @@ final class VocabularyQueryService
     /**
      * Incremental revision changes since a given revision number, with tombstones for deleted/obsolete concepts.
      *
+     * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor.
      * @return array<string, mixed>
      */
-    public function getChanges(int $sinceRevision, int $cursor, int $limit): array
+    public function getChanges(int $sinceRevision, int $cursor, int $limit, ?array &$diagCtx = null): array
     {
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'getChanges:latest_revision';
+            $diagCtx['conceptId'] = null;
+            $diagCtx['conceptPublicId'] = null;
+            $diagCtx['relatedPublicId'] = null;
+        }
         $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'getChanges:select_changes';
+        }
         $stmt = $this->pdo->prepare(
             'SELECT
                 vc.id AS change_id,
@@ -236,9 +267,12 @@ final class VocabularyQueryService
                  LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
                  WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = 'es' AND c.status = 'published'"
             );
+            if (is_array($diagCtx)) {
+                $diagCtx['stage'] = 'getChanges:select_upsert_concepts';
+            }
             $cStmt->execute($conceptIdsToLoad);
             $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            foreach ($this->hydrateConcepts($cRows) as $hc) {
+            foreach ($this->hydrateConcepts($cRows, $diagCtx) as $hc) {
                 $hydratedByPublicId[$hc['id']] = $hc;
             }
         }
@@ -282,17 +316,28 @@ final class VocabularyQueryService
      * Hydrates a batch of concept rows with ordered contents and category UUID lists.
      *
      * @param list<array<string, mixed>> $conceptRows
+     * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor.
      * @return list<array<string, mixed>>
      */
-    public function hydrateConcepts(array $conceptRows): array
+    public function hydrateConcepts(array $conceptRows, ?array &$diagCtx = null): array
     {
         if ($conceptRows === []) {
             return [];
         }
 
         $ids = array_map(static fn(array $r): int => (int) $r['id'], $conceptRows);
+        $publicIdByConceptId = [];
+        foreach ($conceptRows as $cr) {
+            $publicIdByConceptId[(int) $cr['id']] = (string) ($cr['public_id'] ?? '');
+        }
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:select_contents';
+            $diagCtx['conceptId'] = $ids[0] ?? null;
+            $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
+            $diagCtx['relatedPublicId'] = null;
+        }
         $contentsStmt = $this->pdo->prepare(
             "SELECT public_id, concept_id, language_code, content_type, content_text, canonical_key, note, translation_index
              FROM contents
@@ -301,8 +346,16 @@ final class VocabularyQueryService
         );
         $contentsStmt->execute($ids);
         $contentsByConcept = [];
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:map_contents';
+        }
         foreach ($contentsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $ct) {
             $cid = (int) $ct['concept_id'];
+            if (is_array($diagCtx)) {
+                $diagCtx['conceptId'] = $cid;
+                $diagCtx['conceptPublicId'] = $publicIdByConceptId[$cid] ?? null;
+                $diagCtx['relatedPublicId'] = isset($ct['public_id']) ? (string) $ct['public_id'] : null;
+            }
             $contentsByConcept[$cid][] = [
                 'id' => (string) $ct['public_id'],
                 'languageCode' => (string) $ct['language_code'],
@@ -315,7 +368,16 @@ final class VocabularyQueryService
         }
 
         // Synthesize missing contents cleanly from v5 translations + FA concepts when a concept lacks legacy FA contents
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:check_bilingual_schema';
+            $diagCtx['relatedPublicId'] = null;
+        }
         if (\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+            if (is_array($diagCtx)) {
+                $diagCtx['stage'] = 'hydrateConcepts:select_translations';
+                $diagCtx['conceptId'] = $ids[0] ?? null;
+                $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
+            }
             $trStmt = $this->pdo->prepare(
                 "SELECT t.public_id, t.es_id, t.es_order, t.note, fa.full_text
                  FROM translations t
@@ -330,7 +392,15 @@ final class VocabularyQueryService
             foreach ($trStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $tr) {
                 $trByConcept[(int) $tr['es_id']][] = $tr;
             }
+            if (is_array($diagCtx)) {
+                $diagCtx['stage'] = 'hydrateConcepts:synthesize_translation_row';
+            }
             foreach ($trByConcept as $cid => $trRows) {
+                if (is_array($diagCtx)) {
+                    $diagCtx['conceptId'] = (int) $cid;
+                    $diagCtx['conceptPublicId'] = $publicIdByConceptId[(int) $cid] ?? null;
+                    $diagCtx['relatedPublicId'] = null;
+                }
                 $existingRows = $contentsByConcept[$cid] ?? [];
                 $hasFa = false;
                 foreach ($existingRows as $er) {
@@ -341,6 +411,9 @@ final class VocabularyQueryService
                 }
                 if (!$hasFa) {
                     foreach ($trRows as $tr) {
+                        if (is_array($diagCtx)) {
+                            $diagCtx['relatedPublicId'] = isset($tr['public_id']) ? (string) $tr['public_id'] : null;
+                        }
                         $faText = (string) $tr['full_text'];
                         $contentsByConcept[$cid][] = [
                             'id' => (string) $tr['public_id'],
@@ -356,6 +429,12 @@ final class VocabularyQueryService
             }
         }
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:select_categories';
+            $diagCtx['conceptId'] = $ids[0] ?? null;
+            $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
+            $diagCtx['relatedPublicId'] = null;
+        }
         $catsStmt = $this->pdo->prepare(
             "SELECT cc.concept_id, cat.public_id AS category_public_id
              FROM concept_categories cc
@@ -369,6 +448,12 @@ final class VocabularyQueryService
             $catsByConcept[(int) $cc['concept_id']][] = (string) $cc['category_public_id'];
         }
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:select_relations';
+            $diagCtx['conceptId'] = $ids[0] ?? null;
+            $diagCtx['conceptPublicId'] = isset($ids[0]) ? ($publicIdByConceptId[$ids[0]] ?? null) : null;
+            $diagCtx['relatedPublicId'] = null;
+        }
         $relStmt = $this->pdo->prepare(
             "SELECT public_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id,
                     relation_type, is_bidirectional, confidence, source, note
@@ -381,7 +466,17 @@ final class VocabularyQueryService
         $relStmt->execute(array_merge($ids, $ids));
         $idSet = array_fill_keys($ids, true);
         $relsBySourceConcept = [];
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:map_relations';
+        }
         foreach ($relStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rel) {
+            $srcId = (int) $rel['source_concept_id'];
+            $tgtId = (int) $rel['target_concept_id'];
+            if (is_array($diagCtx)) {
+                $diagCtx['conceptId'] = isset($idSet[$srcId]) ? $srcId : $tgtId;
+                $diagCtx['conceptPublicId'] = $publicIdByConceptId[$diagCtx['conceptId']] ?? null;
+                $diagCtx['relatedPublicId'] = isset($rel['public_id']) ? (string) $rel['public_id'] : null;
+            }
             $isBi = ((int) $rel['is_bidirectional']) === 1;
             $item = [
                 'id' => (string) $rel['public_id'],
@@ -393,8 +488,6 @@ final class VocabularyQueryService
                 'source' => (string) $rel['source'],
                 'note' => $rel['note'] !== null ? (string) $rel['note'] : null,
             ];
-            $srcId = (int) $rel['source_concept_id'];
-            $tgtId = (int) $rel['target_concept_id'];
             if (isset($idSet[$srcId])) {
                 $relsBySourceConcept[$srcId][] = $item;
             }
@@ -403,9 +496,17 @@ final class VocabularyQueryService
             }
         }
 
+        if (is_array($diagCtx)) {
+            $diagCtx['stage'] = 'hydrateConcepts:assemble_concept';
+            $diagCtx['relatedPublicId'] = null;
+        }
         $result = [];
         foreach ($conceptRows as $row) {
             $cid = (int) $row['id'];
+            if (is_array($diagCtx)) {
+                $diagCtx['conceptId'] = $cid;
+                $diagCtx['conceptPublicId'] = $publicIdByConceptId[$cid] ?? null;
+            }
             $catIds = $catsByConcept[$cid] ?? [];
             $primaryCatPub = $row['primary_category_public_id'] !== null ? (string) $row['primary_category_public_id'] : null;
             if ($primaryCatPub !== null && !in_array($primaryCatPub, $catIds, true)) {

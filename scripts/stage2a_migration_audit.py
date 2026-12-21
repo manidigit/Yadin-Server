@@ -153,22 +153,42 @@ def build_confirmation_review_plan(
     Rules:
       - NEVER applies an automatic permanent downgrade to `min(stage)`.
       - Preserves ALL original legacy source card rows and their highest stage snapshot.
-      - Schedules a prompt confirmation check (`confirmationDueDay = min(reference_day, earliestDue)`).
+      - NEVER forces immediate due via `min(reference_day, earliest_due)`:
+          * Valid future due dates (`earliest_due > reference_day`) are PRESERVED intact.
+          * Already due/overdue dates stay at their earliest observed due date.
+          * Only rows lacking any legacy due date default to `reference_day`.
+      - Queue entry is governed by backlog & session capacity (`queueAdmissionPolicy`)
+        so confirmation reviews never flood or preempt core overdue DAILY reviews.
       - Final state is resolved ONLY after a real confirmation attempt through the app's scheduler.
     """
     ranks = [STAGE_ORDER[r["stage"]] for r in group_rows]
     min_rank = min(ranks)
     max_rank = max(ranks)
     inv_stage = {v: k for k, v in STAGE_ORDER.items()}
-    valid_dues = [str(r["next_review_day"]) for r in group_rows if r.get("next_review_day")]
-    earliest_due = min(valid_dues) if valid_dues else reference_day
-    confirmation_due = min(reference_day, earliest_due)
+    valid_dues = sorted(str(r["next_review_day"]) for r in group_rows if r.get("next_review_day"))
+    if valid_dues:
+        earliest_due = valid_dues[0]
+        latest_due = valid_dues[-1]
+        due_origin = "PRESERVED_EARLIEST_LEGACY_DUE"
+        # Preserve valid future due dates intact; never pull future cards forward to reference_day.
+        confirmation_due = earliest_due
+        if earliest_due > reference_day:
+            due_status = "FUTURE_DUE_PRESERVED"
+        else:
+            due_status = "ALREADY_DUE_OR_OVERDUE"
+    else:
+        earliest_due = reference_day
+        latest_due = reference_day
+        confirmation_due = reference_day
+        due_origin = "DEFAULT_NO_LEGACY_DUE"
+        due_status = "NO_LEGACY_DUE_DEFAULTED"
 
     divergent = min_rank < max_rank
     return {
         "policy": "CONFIRMATION_REVIEW",
         "confirmationStatus": "PENDING_CONFIRMATION",
         "permanentAutoDowngradeApplied": False,
+        "immediateForcedDueApplied": False,
         "targetFaId": target_fa_id,
         "targetFaText": target_fa_text,
         "preservedLegacyCardIds": [int(r["id"]) for r in group_rows],
@@ -178,7 +198,18 @@ def build_confirmation_review_plan(
         "lowestPeerStageObserved": inv_stage[min_rank],
         "hasDivergentLegacyStages": divergent,
         "confirmationDueDay": confirmation_due,
+        "dueDateOrigin": due_origin,
+        "dueStatus": due_status,
         "earliestPeerDueDay": earliest_due,
+        "latestPeerDueDay": latest_due,
+        "queueAdmissionPolicy": {
+            "priorityTier": "CONFIRMATION_REVIEW_LOW_DISRUPTION",
+            "preemptsOverdueDailyCore": False,
+            "maxPerSessionFraction": 0.15,
+            "maxPerSessionHardCap": 3,
+            "deferredWhenOverdueBacklogExceeds": 20,
+            "manualConfirmationQueueAllowed": True,
+        },
         "replayAssessment": replay_assessment,
         "resolutionRules": {
             "onCorrectConfirmation": (
@@ -190,7 +221,8 @@ def build_confirmation_review_plan(
                 "and record the attempt with explicit algorithm_version; set status=CONFIRMED_ADJUSTED."
             ),
             "whileUnanswered": (
-                "Keep all legacy rows immutable and show 'نیازمند مرور تأییدی' without reducing Learned stats."
+                "Keep all legacy rows immutable, preserve valid future due dates, and show "
+                "'نیازمند مرور تأییدی' without reducing Learned stats or flooding active backlog."
             ),
         },
     }
@@ -375,6 +407,8 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
         "confirmationReviewGroups": 0,
         "learnedRowsProtectedFromAutoDowngrade": 0,
         "permanentAutoDowngradesApplied": 0,
+        "futureDueDatesPreserved": 0,
+        "immediateForcedDueAppliedCount": 0,
     }
     invariants = {
         "conservationOk": True,
@@ -384,6 +418,7 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
         "ambiguousHistoryDeletedCount": 0,
         "ambiguousHistoryDuplicatedCount": 0,
         "legacyRowsPreservedForConfirmationReview": True,
+        "futureDueDatesPreservedNoForcedImmediateDue": True,
     }
 
     for (uid, direction) in sorted(cards_by_user_dir.keys()):
@@ -399,6 +434,7 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
         replay_ready_groups = 0
         confirmation_review_groups = 0
         protected_learned_rows = 0
+        future_due_preserved_groups = 0
         confirmation_plans: list[dict[str, Any]] = []
         row_audit_samples: list[dict[str, Any]] = []
 
@@ -516,6 +552,8 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
                                 replay_assessment=grp_replay,
                             )
                             confirmation_plans.append(plan)
+                            if plan["dueStatus"] == "FUTURE_DUE_PRESERVED":
+                                future_due_preserved_groups += 1
                             min_rank = min(STAGE_ORDER[gr["stage"]] for gr in group_rows)
                             protected_learned_rows += sum(
                                 1 for gr in group_rows if gr["stage"] == "LEARNED" and min_rank < STAGE_ORDER["LEARNED"]
@@ -550,6 +588,8 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
                 "nToOneCollisionGroups": len(collision_groups_seen),
                 "replayReadyCompleteGroups": replay_ready_groups,
                 "confirmationReviewGroups": confirmation_review_groups,
+                "futureDueDatesPreserved": future_due_preserved_groups,
+                "immediateForcedDueAppliedCount": 0,
                 "learnedRowsProtectedFromAutoDowngrade": protected_learned_rows,
                 "permanentAutoDowngradesApplied": 0,
             },
@@ -573,6 +613,7 @@ def run_readonly_audit(dataset: dict[str, Any], *, reference_day: str = "2026-12
         totals["replayReadyCompleteGroups"] += replay_ready_groups
         totals["confirmationReviewGroups"] += confirmation_review_groups
         totals["learnedRowsProtectedFromAutoDowngrade"] += protected_learned_rows
+        totals["futureDueDatesPreserved"] += future_due_preserved_groups
 
     return {
         "schema": "yadin.v5.stage2a.migration_audit.v2",

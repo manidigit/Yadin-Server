@@ -1,15 +1,16 @@
--- Stage 2A Pre-Migration Read-Only Audit — Revision 2 (MariaDB 10.6+)
+-- Stage 2A Pre-Migration Read-Only Audit — Revision 3 (MariaDB 10.6+)
 -- STRICTLY READ-ONLY: Contains ZERO DDL/DML writes (no INSERT, UPDATE, DELETE, ALTER, DROP, TRUNCATE).
 -- Usage on a live backup / replica snapshot (NEVER run directly against production without snapshot/replica):
 --   mysql --default-character-set=utf8mb4 -u <user> -p <backup_db_name> < database/audits/stage2a_pre_migration_readonly_audit.sql
 --
--- Revision 2 fixes per independent review:
---   1. Counts ONLY valid target concepts (COUNT(DISTINCT fa.id) / COUNT(DISTINCT es.id) after full JOIN checks),
+-- Revision 2 & 3 fixes per independent reviews:
+--   1. Counts ONLY valid target concepts (COUNT(DISTINCT fa_from_es.id) / COUNT(DISTINCT es_from_fa.id) after full JOIN checks),
 --      never raw COUNT(DISTINCT tr.fa_id) which could include deleted/inactive/unpublished/wrong-lang/wrong-owner rows.
 --   2. Enforces ownership scope matching (global NULL->0 or same user_id), active=1, deleted_at IS NULL,
---      status='published', and exact language_code ('es' or 'fa') in EVERY section.
---   3. Separately audits REVERSE rows whose concept_id ALREADY points to a valid Persian ('fa') concept
---      vs legacy ES-keyed REVERSE rows.
+--      status='published', exact language_code ('es' or 'fa'), AND valid target_language ('fa' for NORMAL, 'es' for REVERSE)
+--      across Sections 2, 3, 4, and 5.
+--   3. Removes hardcoded valid_fa_count = 1 and OR bypass in Section 5; validates ES->FA and FA->ES links independently
+--      via eligible_reverse_cards CTE before counting N-to-1 groups, and reports future_due_rows_preserved.
 --   4. Evaluates N-to-1 collision groups under the approved CONFIRMATION_REVIEW policy (preserving legacy rows
 --      and reporting confirmation workload + history completeness, alongside read-only stage-spread diagnostics).
 
@@ -63,6 +64,8 @@ SELECT 'user_direction_baseline' AS section,
            WHEN c.id IS NULL THEN 'MISSING_CONCEPT'
            WHEN c.deleted_at IS NOT NULL OR c.active <> 1 OR c.status <> 'published' THEN 'INACTIVE_OR_UNPUBLISHED'
            WHEN c.owner_user_id IS NOT NULL AND c.owner_user_id <> ucs.user_id THEN 'WRONG_OWNER_SCOPE'
+           WHEN ucs.direction = 'NORMAL' AND ucs.target_language <> 'fa' THEN 'INVALID_TARGET_LANGUAGE'
+           WHEN ucs.direction = 'REVERSE' AND ucs.target_language <> 'es' THEN 'INVALID_TARGET_LANGUAGE'
            WHEN ucs.direction = 'NORMAL' AND c.language_code = 'es' THEN 'VALID_ES_KEYED_NORMAL'
            WHEN ucs.direction = 'REVERSE' AND c.language_code = 'fa' THEN 'ALREADY_FA_KEYED_REVERSE'
            WHEN ucs.direction = 'REVERSE' AND c.language_code = 'es' THEN 'LEGACY_ES_KEYED_REVERSE'
@@ -100,6 +103,11 @@ WITH card_base AS (
         c.status AS src_status,
         c.deleted_at AS src_deleted_at,
         CASE
+            WHEN (ucs.direction = 'NORMAL' AND ucs.target_language = 'fa')
+              OR (ucs.direction = 'REVERSE' AND ucs.target_language = 'es')
+            THEN 1 ELSE 0
+        END AS target_lang_is_valid,
+        CASE
             WHEN c.id IS NOT NULL
              AND c.deleted_at IS NULL
              AND c.active = 1
@@ -121,20 +129,20 @@ card_links AS (
             WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'fa' AND tr_fa.id IS NOT NULL THEN tr_fa.es_id
             ELSE NULL
         END) AS raw_tr_target_count,
-        -- Count ONLY valid, active, published, same-scope, right-language target concepts
+        -- Count ONLY valid, active, published, same-scope, right-language target concepts with matching target_language
         COUNT(DISTINCT CASE
-            WHEN cb.direction = 'NORMAL' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
-            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
-            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'fa' AND es_from_fa.id IS NOT NULL THEN es_from_fa.id
+            WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'NORMAL' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
+            WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
+            WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'REVERSE' AND cb.src_lang = 'fa' AND es_from_fa.id IS NOT NULL THEN es_from_fa.id
             ELSE NULL
         END) AS valid_target_count,
-        -- Deterministic single target FA id ONLY for legacy ES-keyed REVERSE with exactly 1 valid FA target
+        -- Deterministic single target FA id ONLY for legacy ES-keyed REVERSE with valid target_language & 1 valid FA target
         MIN(CASE
-            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
+            WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL THEN fa_from_es.id
             ELSE NULL
         END) AS first_valid_fa_id,
         SUM(CASE
-            WHEN cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL
+            WHEN cb.target_lang_is_valid = 1 AND cb.direction = 'REVERSE' AND cb.src_lang = 'es' AND fa_from_es.id IS NOT NULL
              AND (fa_from_es.full_text LIKE '%،%' OR fa_from_es.full_text LIKE '%,%' OR fa_from_es.full_text LIKE '%/%' OR fa_from_es.full_text LIKE '%؛%' OR fa_from_es.full_text LIKE '%;%')
             THEN 1 ELSE 0
         END) AS compound_valid_fa_links
@@ -170,16 +178,17 @@ card_links AS (
      AND es_from_fa.deleted_at IS NULL
     GROUP BY cb.ucs_id, cb.user_id, cb.concept_id, cb.direction, cb.target_language,
              cb.stage, cb.next_review_day, cb.src_exists_id, cb.src_owner_user_id,
-             cb.src_scope_key, cb.src_lang, cb.src_active, cb.src_status, cb.src_deleted_at, cb.src_is_valid
+             cb.src_scope_key, cb.src_lang, cb.src_active, cb.src_status, cb.src_deleted_at,
+             cb.target_lang_is_valid, cb.src_is_valid
 ),
--- Compute resolved prompt_entry_id (FA id) for ALL valid REVERSE rows (both already-FA and single-target legacy ES)
+-- Compute resolved prompt_entry_id (FA id) for ALL valid REVERSE rows with target_language = 'es'
 reverse_prompt_candidates AS (
     SELECT
         ucs_id,
         user_id,
         CASE
-            WHEN src_is_valid = 1 AND src_lang = 'fa' AND valid_target_count >= 1 THEN concept_id
-            WHEN src_is_valid = 1 AND src_lang = 'es' AND valid_target_count = 1 THEN first_valid_fa_id
+            WHEN target_lang_is_valid = 1 AND src_is_valid = 1 AND src_lang = 'fa' AND valid_target_count >= 1 THEN concept_id
+            WHEN target_lang_is_valid = 1 AND src_is_valid = 1 AND src_lang = 'es' AND valid_target_count = 1 THEN first_valid_fa_id
             ELSE NULL
         END AS resolved_fa_id
     FROM card_links
@@ -209,7 +218,7 @@ classified AS (
         COALESCE(hs.history_rows, 0) AS history_rows,
         CASE WHEN cl.raw_tr_target_count > cl.valid_target_count THEN 1 ELSE 0 END AS had_invalid_tr_targets,
         CASE
-            WHEN cl.src_is_valid = 0 THEN 'ZERO_TARGET'
+            WHEN cl.src_is_valid = 0 OR cl.target_lang_is_valid = 0 THEN 'ZERO_TARGET'
             WHEN cl.direction = 'NORMAL' AND cl.src_lang <> 'es' THEN 'ZERO_TARGET'
             WHEN cl.direction = 'NORMAL' AND cl.valid_target_count = 0 THEN 'ZERO_TARGET'
             WHEN cl.direction = 'NORMAL' AND cl.valid_target_count >= 1 THEN 'ONE_TO_ONE'
@@ -223,9 +232,10 @@ classified AS (
             ELSE 'ZERO_TARGET'
         END AS cardinality_kind,
         CASE
-            WHEN cl.src_is_valid = 0 THEN 'UNRESOLVED'
+            WHEN cl.src_is_valid = 0 OR cl.target_lang_is_valid = 0 THEN 'UNRESOLVED'
             WHEN cl.direction = 'NORMAL' AND cl.src_lang = 'es' AND cl.valid_target_count >= 1 AND cl.target_language = 'fa' THEN 'MAPPED_EXACT'
             WHEN cl.direction = 'NORMAL' THEN 'UNRESOLVED'
+            WHEN cl.direction = 'REVERSE' AND cl.target_language <> 'es' THEN 'UNRESOLVED'
             WHEN cl.direction = 'REVERSE' AND cl.src_lang = 'fa' AND cl.valid_target_count = 0 THEN 'UNRESOLVED'
             WHEN cl.direction = 'REVERSE' AND cl.src_lang = 'fa' AND COALESCE(rfi.rows_sharing_fa_prompt, 1) = 1 THEN 'MAPPED_EXACT'
             WHEN cl.direction = 'REVERSE' AND cl.src_lang = 'fa' AND COALESCE(rfi.rows_sharing_fa_prompt, 1) > 1 THEN 'MAPPED_CONSERVATIVE'
@@ -245,7 +255,8 @@ SELECT 'reconciliation_and_cardinality_by_user_dir' AS section,
        user_id,
        direction,
        COUNT(*) AS total_input_rows,
-       SUM(CASE WHEN direction = 'REVERSE' AND src_is_valid = 1 AND src_lang = 'fa' THEN 1 ELSE 0 END) AS already_fa_keyed_reverse_rows,
+       SUM(CASE WHEN target_lang_is_valid = 0 THEN 1 ELSE 0 END) AS invalid_target_language_rows,
+       SUM(CASE WHEN direction = 'REVERSE' AND src_is_valid = 1 AND target_lang_is_valid = 1 AND src_lang = 'fa' THEN 1 ELSE 0 END) AS already_fa_keyed_reverse_rows,
        SUM(CASE WHEN had_invalid_tr_targets = 1 THEN 1 ELSE 0 END) AS rows_with_filtered_invalid_links,
        SUM(CASE WHEN cardinality_kind = 'ONE_TO_ONE' THEN 1 ELSE 0 END) AS count_1_to_1,
        SUM(CASE WHEN cardinality_kind = 'N_TO_ONE' THEN 1 ELSE 0 END) AS count_n_to_1,
@@ -302,6 +313,7 @@ WITH reverse_valid_targets AS (
      AND fa.active = 1 AND fa.status = 'published' AND fa.deleted_at IS NULL
     WHERE ucs.deleted_at IS NULL
       AND ucs.direction = 'REVERSE'
+      AND ucs.target_language = 'es'
       AND (
           (c.language_code = 'fa' AND EXISTS (
               SELECT 1 FROM translations tr2
@@ -342,12 +354,19 @@ WITH card_links_single_fa AS (
         ucs.id AS ucs_id,
         ucs.user_id,
         ucs.concept_id,
+        ucs.target_language,
         ucs.stage,
         FIELD(ucs.stage, 'DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED') AS stage_rank,
         ucs.next_review_day,
         ucs.total_reviews,
-        CASE WHEN c.language_code = 'fa' THEN c.id ELSE MIN(fa.id) END AS resolved_fa_id,
-        CASE WHEN c.language_code = 'fa' THEN 1 ELSE COUNT(DISTINCT fa.id) END AS valid_fa_count,
+        c.language_code AS src_lang,
+        CASE
+            WHEN c.language_code = 'fa' THEN c.id
+            WHEN c.language_code = 'es' THEN MIN(fa.id)
+            ELSE NULL
+        END AS resolved_fa_id,
+        -- Independent per-language validity checks (never hardcode valid_fa_count = 1 for FA rows)
+        CASE WHEN c.language_code = 'es' THEN COUNT(DISTINCT fa.id) ELSE 0 END AS valid_es_to_fa_count,
         CASE WHEN c.language_code = 'fa' AND EXISTS (
             SELECT 1 FROM translations tr2
             INNER JOIN concepts es2 ON es2.id = tr2.es_id
@@ -369,8 +388,20 @@ WITH card_links_single_fa AS (
       ON fa.id = tr.fa_id
      AND fa.owner_scope_key = tr.owner_scope_key
      AND fa.language_code = 'fa' AND fa.active = 1 AND fa.status = 'published' AND fa.deleted_at IS NULL
-    WHERE ucs.deleted_at IS NULL AND ucs.direction = 'REVERSE'
-    GROUP BY ucs.id, ucs.user_id, ucs.concept_id, ucs.stage, ucs.next_review_day, ucs.total_reviews, c.language_code, c.id, c.owner_scope_key
+    WHERE ucs.deleted_at IS NULL
+      AND ucs.direction = 'REVERSE'
+      AND ucs.target_language = 'es'
+    GROUP BY ucs.id, ucs.user_id, ucs.concept_id, ucs.target_language, ucs.stage, ucs.next_review_day, ucs.total_reviews, c.language_code, c.id, c.owner_scope_key
+),
+eligible_reverse_cards AS (
+    SELECT *
+    FROM card_links_single_fa
+    WHERE resolved_fa_id IS NOT NULL
+      AND target_language = 'es'
+      AND (
+          (src_lang = 'es' AND valid_es_to_fa_count = 1)
+          OR (src_lang = 'fa' AND fa_has_valid_es = 1)
+      )
 ),
 n_to_1_groups AS (
     SELECT
@@ -381,9 +412,7 @@ n_to_1_groups AS (
         MAX(stage_rank) AS max_stage_rank,
         MIN(next_review_day) AS earliest_due_day,
         MAX(next_review_day) AS latest_due_day
-    FROM card_links_single_fa
-    WHERE resolved_fa_id IS NOT NULL
-      AND (valid_fa_count = 1 OR fa_has_valid_es = 1)
+    FROM eligible_reverse_cards
     GROUP BY user_id, resolved_fa_id
     HAVING COUNT(*) > 1
 )
@@ -394,9 +423,9 @@ SELECT 'n_to_1_confirmation_review_workload_by_user' AS section,
        COUNT(*) AS affected_source_rows,
        SUM(CASE WHEN ng.min_stage_rank < ng.max_stage_rank THEN 1 ELSE 0 END) AS rows_with_divergent_legacy_stages,
        SUM(CASE WHEN cl.stage = 'LEARNED' AND ng.min_stage_rank < 4 THEN 1 ELSE 0 END) AS learned_rows_protected_from_auto_downgrade,
-       SUM(CASE WHEN cl.next_review_day IS NOT NULL AND ng.earliest_due_day IS NOT NULL AND cl.next_review_day > ng.earliest_due_day THEN 1 ELSE 0 END) AS rows_with_earlier_peer_due_day
-FROM card_links_single_fa cl
+       SUM(CASE WHEN cl.next_review_day IS NOT NULL AND ng.earliest_due_day IS NOT NULL AND cl.next_review_day > ng.earliest_due_day THEN 1 ELSE 0 END) AS rows_with_earlier_peer_due_day,
+       SUM(CASE WHEN cl.next_review_day IS NOT NULL AND cl.next_review_day > DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d') THEN 1 ELSE 0 END) AS future_due_rows_preserved
+FROM eligible_reverse_cards cl
 JOIN n_to_1_groups ng ON ng.user_id = cl.user_id AND ng.resolved_fa_id = cl.resolved_fa_id
-WHERE cl.resolved_fa_id IS NOT NULL AND (cl.valid_fa_count = 1 OR cl.fa_has_valid_es = 1)
 GROUP BY cl.user_id
 ORDER BY cl.user_id;

@@ -126,7 +126,7 @@ final class Router
                 return Response::error('NOT_FOUND', 'Endpoint not found.', 404, [], $correlationId);
             }
 
-            $boundRequest = $req->withRouteParams($matchedParams);
+            $boundRequest = $req->withRouteParams($matchedParams)->withCorrelationId($correlationId);
             $coreHandler = $matchedRoute['handler'];
 
             $next = static function (Request $innerReq) use ($coreHandler): Response {

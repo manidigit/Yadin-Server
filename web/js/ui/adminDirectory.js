@@ -240,7 +240,7 @@ export function adminTabs(ctx, parts, options, duration) {
     section('policy','تنظیمات عمومی اشتراک • '+(parts.policy.enforcementEnabled?'محدودیت فعال':'محدودیت خاموش'),parts.policyCard));
   const content=stack(section('queue','صف انتشار و ابزارهای واژگان',parts.stagingCard,true),
     section('ota','انتشار اندروید',parts.otaCard),section('seed','ورود بسته رسمی',parts.seedCard),
-    section('db','نگهداری و گزارش حجم پایگاه داده',stack(parts.storageCard, parts.migration||'مهاجرت معوقی گزارش نشده است.'),true));
+    section('db','نگهداری و گزارش حجم پایگاه داده',stack(parts.snapshotDiagCard, parts.storageCard, parts.migration||'مهاجرت معوقی گزارش نشده است.'),true));
   const tabs=grid();
   const root=stack(tabs,users,content);
   root.classList.add('admin-directory');

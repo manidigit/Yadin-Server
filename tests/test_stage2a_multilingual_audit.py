@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """
-Stage 2A Revision-2 Verification Tests:
-  1. Read-only SQL audit strictness (validates active/published/deleted/owner/lang,
-     uses fa.id/es.id instead of raw tr.fa_id, separates already-FA-keyed REVERSE rows).
+Stage 2A Revision-3 Verification Tests:
+  1. Read-only SQL audit strictness (validates active/published/deleted/owner/lang AND target_language
+     across Sections 2-5; removes hardcoded valid_fa_count=1 and OR bypass; reports future_due_rows_preserved).
   2. Static check preventing tautological assertions (`or True`, `assert True`).
   3. Real negative test blocking cross-direction history leakage (`ValueError`).
   4. Migration simulator confirmation-review policy (zero permanent auto-downgrade,
-     zero approximate FSRS/SM-2 formula replay, full legacy row preservation).
+     preserves valid future due dates, enforces queueAdmissionPolicy, zero approximate replay).
   5. Standalone Persian preprocessing layer before classification.
-  6. Non-circular out-of-lexicon evaluation, uncalibrated score labeling & threshold sweep.
-  7. Stage 2A scope boundary (no 023*.sql created).
+  6. Disjoint v3 Persian holdout (zero overlap with BOTH STAGE_LEXICONS and PREVIOUS_V2_HOLDOUT_ITEMS),
+     granular exact / ±1 / in-range / coverage metrics, standalone vs compound-hold split,
+     and explicit PENDING_REAL_HUMAN_REVIEW status.
+  7. Snapshot diagnostics backend/UI/verifier script and CI wiring (no row skipping, no 023*.sql).
 """
 
 from __future__ import annotations
 
 import inspect
 import json
+import py_compile
 import re
 import sys
 import unittest
@@ -32,8 +35,8 @@ import persian_preprocessing_stage2a as pp  # noqa: E402
 import stage2a_migration_audit as sma  # noqa: E402
 
 
-class Stage2ARev2SqlAuditTest(unittest.TestCase):
-    def test_sql_audit_is_read_only_and_validates_target_owner_status_and_fa_keyed_rows(self) -> None:
+class Stage2ARev3SqlAuditAndCiTest(unittest.TestCase):
+    def test_sql_audit_is_read_only_and_independently_validates_target_language_and_links(self) -> None:
         sql_path = REPO_ROOT / "database" / "audits" / "stage2a_pre_migration_readonly_audit.sql"
         self.assertTrue(sql_path.exists())
         raw = sql_path.read_text(encoding="utf-8")
@@ -48,8 +51,9 @@ class Stage2ARev2SqlAuditTest(unittest.TestCase):
         )
         self.assertIsNone(forbidden_dml_ddl.search(non_comment))
 
-        # Must NOT count raw tr.fa_id as a valid target!
+        # Must NOT count raw tr.fa_id or reintroduce the hardcoded valid_fa_count = 1 bug!
         self.assertNotIn("COUNT(DISTINCT tr.fa_id)", non_comment)
+        self.assertNotIn("valid_fa_count", non_comment)
         self.assertIn("fa_from_es.id", non_comment)
         self.assertIn("es_from_fa.id", non_comment)
 
@@ -58,13 +62,21 @@ class Stage2ARev2SqlAuditTest(unittest.TestCase):
             "status = 'published'",
             "active = 1",
             "deleted_at IS NULL",
+            "target_lang_is_valid",
+            "INVALID_TARGET_LANGUAGE",
+            "invalid_target_language_rows",
             "ALREADY_FA_KEYED_REVERSE",
             "LEGACY_ES_KEYED_REVERSE",
             "already_fa_keyed_reverse_rows",
             "rows_with_filtered_invalid_links",
             "invalid_or_orphan_translation_links",
+            "valid_es_to_fa_count",
+            "fa_has_valid_es",
+            "eligible_reverse_cards",
+            "future_due_rows_preserved",
             "n_to_1_confirmation_review_workload_by_user",
             "learned_rows_protected_from_auto_downgrade",
+            "ucs.target_language = 'es'",
             "MAPPED_EXACT",
             "MAPPED_CONSERVATIVE",
             "AMBIGUOUS_COMPOUND",
@@ -73,15 +85,33 @@ class Stage2ARev2SqlAuditTest(unittest.TestCase):
         ):
             self.assertIn(required_token, non_comment, f"Missing required SQL audit guard/column: {required_token}")
 
+    def test_mariadb_sql_audit_test_and_ci_workflow_wired(self) -> None:
+        maria_test = REPO_ROOT / "tests" / "stage2a-sql-audit-maria.php"
+        self.assertTrue(maria_test.exists())
+        maria_src = maria_test.read_text(encoding="utf-8")
+        self.assertIn("stage2a_pre_migration_readonly_audit.sql", maria_src)
+        self.assertIn("future_due_rows_preserved", maria_src)
+        self.assertIn("INVALID_TARGET_LANGUAGE", maria_src)
+
+        workflow = (REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("tests/bilingual-review.test.mjs", workflow)
+        self.assertIn("tests/test_stage2a_multilingual_audit.py", workflow)
+        self.assertIn("tests/stage2a-sql-audit-maria.php", workflow)
+
     def test_no_stage2b_migration_created_yet(self) -> None:
         migrations_023 = list((REPO_ROOT / "database" / "migrations").glob("023*.sql"))
         self.assertEqual(migrations_023, [], "Stage 2A must not create operational migration 023 yet")
 
 
-class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
+class Stage2ARev3MigrationPolicyAndTautologyTest(unittest.TestCase):
     def test_no_tautological_or_true_assertions_in_stage2a_scripts(self) -> None:
         tautology_re = re.compile(r"\bor\s+True\b|\bassert\s+True\b")
-        for rel in ("scripts/stage2a_migration_audit.py", "scripts/persian_preprocessing_stage2a.py", "scripts/evaluate_persian_stage2a.py"):
+        for rel in (
+            "scripts/stage2a_migration_audit.py",
+            "scripts/persian_preprocessing_stage2a.py",
+            "scripts/evaluate_persian_stage2a.py",
+            "scripts/verify_snapshot_pagination.py",
+        ):
             content = (REPO_ROOT / rel).read_text(encoding="utf-8")
             self.assertIsNone(tautology_re.search(content), f"Tautological assertion found in {rel}")
 
@@ -93,7 +123,6 @@ class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sma.assess_history_replayability(contaminated_attempts, expected_direction="REVERSE", strict_direction=True)
 
-        # In audit/non-strict inspection mode, cross-direction attempts are explicitly counted & excluded
         res = sma.assess_history_replayability(contaminated_attempts, expected_direction="REVERSE", strict_direction=False)
         self.assertEqual(res["crossDirectionBlockedCount"], 1)
         self.assertEqual(res["crossDirectionBlockedAttemptIds"], ["n-1"])
@@ -113,6 +142,51 @@ class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
         self.assertTrue(res["requiresRealAppEngine"])
         self.assertFalse(res["approximateFormulaExecuted"])
 
+    def test_confirmation_review_preserves_future_due_dates_and_uses_backlog_policy(self) -> None:
+        replay = {"replayStatus": "NO_HISTORY"}
+        future_plan = sma.build_confirmation_review_plan(
+            [
+                {"id": 1, "concept_id": 11, "stage": "LEARNED", "next_review_day": "2026-12-28"},
+                {"id": 2, "concept_id": 12, "stage": "WEEKLY", "next_review_day": "2027-01-05"},
+            ],
+            reference_day="2026-12-21",
+            target_fa_id=101,
+            target_fa_text="خانه",
+            replay_assessment=replay,
+        )
+        self.assertEqual(future_plan["dueDateOrigin"], "PRESERVED_EARLIEST_LEGACY_DUE")
+        self.assertEqual(future_plan["dueStatus"], "FUTURE_DUE_PRESERVED")
+        self.assertEqual(future_plan["confirmationDueDay"], "2026-12-28")
+        self.assertEqual(future_plan["latestPeerDueDay"], "2027-01-05")
+        self.assertFalse(future_plan["immediateForcedDueApplied"])
+        self.assertFalse(future_plan["queueAdmissionPolicy"]["preemptsOverdueDailyCore"])
+        self.assertEqual(future_plan["queueAdmissionPolicy"]["maxPerSessionHardCap"], 3)
+        self.assertEqual(future_plan["queueAdmissionPolicy"]["deferredWhenOverdueBacklogExceeds"], 20)
+
+        overdue_plan = sma.build_confirmation_review_plan(
+            [{"id": 3, "concept_id": 13, "stage": "MONTHLY", "next_review_day": "2026-12-10"}],
+            reference_day="2026-12-21",
+            target_fa_id=102,
+            target_fa_text="کتاب",
+            replay_assessment=replay,
+        )
+        self.assertEqual(overdue_plan["dueDateOrigin"], "PRESERVED_EARLIEST_LEGACY_DUE")
+        self.assertEqual(overdue_plan["dueStatus"], "ALREADY_DUE_OR_OVERDUE")
+        self.assertEqual(overdue_plan["confirmationDueDay"], "2026-12-10")
+        self.assertFalse(overdue_plan["immediateForcedDueApplied"])
+
+        missing_due_plan = sma.build_confirmation_review_plan(
+            [{"id": 4, "concept_id": 14, "stage": "DAILY", "next_review_day": None}],
+            reference_day="2026-12-21",
+            target_fa_id=103,
+            target_fa_text="آب",
+            replay_assessment=replay,
+        )
+        self.assertEqual(missing_due_plan["dueDateOrigin"], "DEFAULT_NO_LEGACY_DUE")
+        self.assertEqual(missing_due_plan["dueStatus"], "NO_LEGACY_DUE_DEFAULTED")
+        self.assertEqual(missing_due_plan["confirmationDueDay"], "2026-12-21")
+        self.assertFalse(missing_due_plan["immediateForcedDueApplied"])
+
     def test_simulator_enforces_confirmation_review_and_filters_invalid_targets(self) -> None:
         dataset = sma.build_realistic_multiuser_fixture()
         report = sma.run_readonly_audit(dataset)
@@ -124,6 +198,7 @@ class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
         self.assertEqual(report["invariants"]["approximateFormulaExecutedCount"], 0)
         self.assertEqual(report["invariants"]["artificialFsrsSm2BlendCount"], 0)
         self.assertTrue(report["invariants"]["legacyRowsPreservedForConfirmationReview"])
+        self.assertTrue(report["invariants"]["futureDueDatesPreservedNoForcedImmediateDue"])
 
         totals = report["summaryTotals"]
         self.assertEqual(
@@ -134,12 +209,11 @@ class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
             totals["cardinalityOneToOne"] + totals["cardinalityNToOne"] + totals["cardinalityOneToN"] + totals["cardinalityNoTarget"],
             totals["totalInputRows"],
         )
-        # Confirms deleted FA link & wrong-owner personal link were filtered out!
         self.assertEqual(totals["rowsWithFilteredInvalidLinks"], 2)
-        # Confirms already-FA-keyed REVERSE rows were separated!
         self.assertEqual(totals["alreadyFaKeyedReverseRows"], 2)
-        # Confirms zero automatic permanent downgrades under CONFIRMATION_REVIEW!
         self.assertEqual(totals["permanentAutoDowngradesApplied"], 0)
+        self.assertEqual(totals["immediateForcedDueAppliedCount"], 0)
+        self.assertGreater(totals["futureDueDatesPreserved"], 0)
         self.assertGreater(totals["confirmationReviewGroups"], 0)
         self.assertGreater(totals["learnedRowsProtectedFromAutoDowngrade"], 0)
 
@@ -149,7 +223,7 @@ class Stage2ARev2MigrationPolicyAndTautologyTest(unittest.TestCase):
         self.assertEqual(committed["summaryTotals"], report["summaryTotals"])
 
 
-class Stage2ARev2PersianPreprocessingAndValidationTest(unittest.TestCase):
+class Stage2ARev3PersianPreprocessingAndValidationTest(unittest.TestCase):
     def test_preprocessing_layer_rejects_noise_and_never_auto_merges_or_splits(self) -> None:
         batch = pp.preprocess_batch([
             {"text": "» در «", "source": "sql"},
@@ -166,9 +240,9 @@ class Stage2ARev2PersianPreprocessingAndValidationTest(unittest.TestCase):
         self.assertFalse(batch["autoSemanticMergePerformed"])
         self.assertFalse(batch["autoSemanticSplitPerformed"])
         self.assertEqual(batch["rejectedNoiseCount"], 4)
-        self.assertEqual(batch["exactDuplicatesSkippedCount"], 1)  # لطفاً / لطفا
-        self.assertEqual(batch["ambiguousCompoundHoldCount"], 1)   # خانه، منزل kept intact
-        self.assertEqual(batch["orthographicVariantClusterCount"], 1)  # صاحب‌خانه / صاحبخانه reported, NOT merged
+        self.assertEqual(batch["exactDuplicatesSkippedCount"], 1)
+        self.assertEqual(batch["ambiguousCompoundHoldCount"], 1)
+        self.assertEqual(batch["orthographicVariantClusterCount"], 1)
 
         by_head = {row["headword"]: row for row in batch["accepted"]}
         self.assertEqual(by_head["خانه"]["extracted_note"], "مفرد")
@@ -196,10 +270,14 @@ class Stage2ARev2PersianPreprocessingAndValidationTest(unittest.TestCase):
         self.assertEqual(homograph.priority_stage, 1)
         self.assertEqual(homograph.default_difficulty, "HARD")
 
-    def test_non_circular_holdout_disjoint_and_threshold_comparison_persisted(self) -> None:
+    def test_v3_holdout_disjoint_from_lexicon_and_v2_and_reports_granular_metrics(self) -> None:
         cal_keys = set(pc.WORD_TO_CORPUS_STAGE.keys())
-        for text, _, _, _, _ in ep.OUT_OF_LEXICON_HOLDOUT:
-            self.assertNotIn(pc.match_key(text), cal_keys, f"Holdout leakage for: {text}")
+        prev_v2_keys = {pc.match_key(t) for t in ep.PREVIOUS_V2_HOLDOUT_ITEMS}
+        self.assertEqual(len(ep.OUT_OF_LEXICON_HOLDOUT), 48)
+        for text, _, _, _, _, _ in ep.OUT_OF_LEXICON_HOLDOUT:
+            mk = pc.match_key(text)
+            self.assertNotIn(mk, cal_keys, f"Lexicon leakage for: {text}")
+            self.assertNotIn(mk, prev_v2_keys, f"V2 holdout overlap for: {text}")
 
         eval_path = REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_SAMPLES.json"
         self.assertTrue(eval_path.exists())
@@ -208,13 +286,70 @@ class Stage2ARev2PersianPreprocessingAndValidationTest(unittest.TestCase):
         self.assertFalse(data["spanishDataUsed"])
         self.assertFalse(data["artificialBucketBalancingUsed"])
         self.assertFalse(data["scoreIsCalibratedProbability"])
-        self.assertTrue(data["outOfLexiconRepoEvaluation"]["strictlyDisjointFromCalibrationLexicon"])
-        self.assertTrue(data["independentHoldoutBenchmark"]["strictlyDisjointFromCalibrationLexicon"])
-        self.assertGreater(data["preprocessingSummary"]["rejectedNoiseCount"], 0)
-        self.assertGreater(data["outOfLexiconRepoEvaluation"]["excludedInLexiconRepoMatches"], 0)
+        self.assertEqual(data["humanValidationStatus"], "PENDING_REAL_HUMAN_REVIEW")
+        self.assertFalse(data["authoritativeHumanValidationClaimed"])
 
-        thresholds = [row["threshold"] for row in data["independentHoldoutBenchmark"]["thresholdComparison"]]
+        repo_eval = data["outOfLexiconRepoEvaluation"]
+        self.assertTrue(repo_eval["strictlyDisjointFromCalibrationLexicon"])
+        self.assertGreater(repo_eval["excludedInLexiconRepoMatches"], 0)
+        standalone = repo_eval["publicationReadyStandalone"]
+        compound = repo_eval["ambiguousCompoundHold"]
+        self.assertTrue(compound["excludedFromPublicationReadyMetrics"])
+        self.assertEqual(standalone["totalEvaluated"] + compound["totalHeld"], repo_eval["totalOutOfLexiconEvaluated"])
+
+        bench = data["independentHoldoutBenchmark"]
+        self.assertTrue(bench["strictlyDisjointFromCalibrationLexicon"])
+        self.assertTrue(bench["strictlyDisjointFromPreviousV2Holdout"])
+        self.assertEqual(bench["humanValidationStatus"], "PENDING_REAL_HUMAN_REVIEW")
+        self.assertFalse(bench["authoritativeHumanValidationClaimed"])
+
+        thresholds = [row["threshold"] for row in bench["thresholdComparison"]]
         self.assertEqual(thresholds, [0.35, 0.45, 0.55, 0.65, 0.75])
+        for row in bench["thresholdComparison"]:
+            for metric_key in (
+                "exactStageCorrect",
+                "exactStageAccuracyOnClassifiedPct",
+                "withinOneStageCorrect",
+                "withinOneStageAccuracyOnClassifiedPct",
+                "inRangeStageCorrect",
+                "stageCheckedCount",
+                "stageInExpectedRangeOnClassifiedPct",
+            ):
+                self.assertIn(metric_key, row)
+
+
+class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
+    def test_snapshot_diagnostics_backend_ui_and_verifier_present_without_row_skipping(self) -> None:
+        logger_src = (REPO_ROOT / "src" / "Support" / "SnapshotDiagnosticsLogger.php").read_text(encoding="utf-8")
+        self.assertIn("SNAPSHOT_DIAGNOSTICS_ENABLED", logger_src)
+        self.assertIn("MAX_FILE_BYTES", logger_src)
+        self.assertIn("Require all denied", logger_src)
+        self.assertIn("[redacted-email]", logger_src)
+
+        app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
+        for route in (
+            "/api/v1/admin/diagnostics/snapshot",
+            "/api/v1/admin/diagnostics/snapshot/probe",
+        ):
+            self.assertIn(route, app_src)
+
+        controller_src = (REPO_ROOT / "src" / "Controllers" / "VocabularyController.php").read_text(encoding="utf-8")
+        self.assertIn("function snapshotDiagnostics(", controller_src)
+        self.assertIn("function probeSnapshot(", controller_src)
+        self.assertIn("function clearSnapshotDiagnostics(", controller_src)
+
+        admin_view_src = (REPO_ROOT / "web" / "js" / "ui" / "adminView.js").read_text(encoding="utf-8")
+        admin_dir_src = (REPO_ROOT / "web" / "js" / "ui" / "adminDirectory.js").read_text(encoding="utf-8")
+        self.assertIn("snapshotDiagCard", admin_view_src)
+        self.assertIn("snapshotDiagCard", admin_dir_src)
+
+        verifier = REPO_ROOT / "scripts" / "verify_snapshot_pagination.py"
+        self.assertTrue(verifier.exists())
+        py_compile.compile(str(verifier), doraise=True)
+        verifier_src = verifier.read_text(encoding="utf-8")
+        self.assertIn("/vocabulary/manifest", verifier_src)
+        self.assertIn("/vocabulary/snapshot", verifier_src)
+        self.assertIn("hasMore", verifier_src)
 
 
 if __name__ == "__main__":
