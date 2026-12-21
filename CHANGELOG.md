@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A - ممیزی فقط‌خواندنی پیش از مهاجرت، شبیه‌سازی آشتی سوابق و طبقه‌بند مستقل فارسی — 2026-12-21
+
+- **اسکریپت SQL فقط‌خواندنی MariaDB و شبیه‌ساز آشتی (`database/audits/stage2a_pre_migration_readonly_audit.sql` و `scripts/stage2a_migration_audit.py`):**
+  - تهیه ممیزی ۵بخش کاملاً Read-Only (`SET SESSION TRANSACTION READ ONLY;`) برای تفکیک `1-to-1`، `N-to-1`، `1-to-N`، `ZERO_TARGET`، چهار دسته آشتی (`MAPPED_EXACT`، `MAPPED_CONSERVATIVE`، `AMBIGUOUS_COMPOUND`، `UNRESOLVED`)، سوابق تکراری، برخوردهای `REVERSE`، افت احتمالی سطح لایتنر و جابه‌جایی سررسید به تفکیک کاربر و جهت.
+  - اجرای شبیه‌سازی چهارکاربره (`docs/V5_STAGE2A_MIGRATION_SIMULATION.json`): `22` ردیف ورودی (`MAPPED_EXACT: 9`, `MAPPED_CONSERVATIVE: 8`, `AMBIGUOUS_COMPOUND: 2`, `UNRESOLVED: 3`) با حفظ قانون بقا، `0` انتقال بین‌جهتی، `0` ترکیب مصنوعی FSRS/SM-2، `0` حذف/تکثیر سابقه مبهم، `2` تلاش تکراری یکتاسازی‌شده، `1` گروه بازپخش کامل و `3` گروه شبیه‌سازی محافظه‌کارانه (`4` افت سطح شامل `3` تنزل `LEARNED` و `4` جابه‌جایی سررسید).
+- **طبقه‌بند مستقل ۲۰مرحله‌ای و سختی پایه فارسی (`scripts/persian_classifier_stage2a.py` و `scripts/evaluate_persian_stage2a.py`):**
+  - پیاده‌سازی موتور مستقل از اسپانیایی با ۱۰ معیار فارسی‌محور، تفکیک کامل مرحله از سختی، عدم تعادل‌سازی مصنوعی مراحل، خروجی صریح `UNCLASSIFIED` زیر آستانه اطمینان `0.55` و استثنا کردن قیدهای تنوین‌دار روزمره (`لطفاً`، `حتماً`، `واقعاً` و...) از ثبت رسمی `WRITTEN_FORMAL`.
+  - تولید `docs/V5_STAGE2A_PERSIAN_EVALUATION.md` و `docs/V5_STAGE2A_PERSIAN_SAMPLES.json` روی `2,016` مدخل (`1,315` طبقه‌بندی‌شده، `701` `UNCLASSIFIED` و `>= 30` نمونه برای هر مرحله ۱ تا ۲۰ و `UNCLASSIFIED`).
+- **مستندات و محدودیت محیطی (`docs/V5_MULTILINGUAL_STAGE2A_REPORT.md` و `docs/V5_REMAINING_TASKS.md`):**
+  - ثبت گزارش کامل 2A، تفکیک مرحله ۲ به `2A` و `2B` (بدون ایجاد `023*.sql` و بدون تغییر کد تولیدی یا دیتابیس زنده)، و ثبت خطای زنده `HTTP 500` روی `/api/v1/vocabulary/snapshot` (`correlationId: ab54264c-13dc-413f-a0a7-28196c37c015`).
+- **راستی‌آزمایی:** افزودن و عبور `tests/test_stage2a_multilingual_audit.py` (`7/7` موفق)؛ حفظ خط مبنای وب (`62/62` موفق) و پایتون (`42` موفق، `1` رد مشروط نبود بذر محلی).
+
 ## Multilingual Architecture v5 Stage 1 - ممیزی قابلیت‌های فارسی، آزمون‌های قرمز پذیرش و هم‌راستاسازی اسناد — 2026-12-21
 
 - **ایجاد مجموعه آزمون‌های قرمز پذیرش و اولویت جهت مقابل (`tests/multilingual-priority-and-acceptance.test.mjs` و `tests/test_multilingual_audit.py`):**

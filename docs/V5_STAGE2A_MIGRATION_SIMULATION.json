@@ -1,0 +1,520 @@
+{
+  "schema": "yadin.v5.stage2a.migration_audit",
+  "mode": "READ_ONLY_DRY_RUN_SIMULATION",
+  "operationalDatabaseModified": false,
+  "referenceDay": "2026-12-21",
+  "invariants": {
+    "conservationOk": true,
+    "crossDirectionTransferCount": 0,
+    "artificialFsrsSm2BlendCount": 0,
+    "ambiguousHistoryDeletedCount": 0,
+    "ambiguousHistoryDuplicatedCount": 0
+  },
+  "summaryTotals": {
+    "totalInputRows": 22,
+    "mappedExact": 9,
+    "mappedConservative": 8,
+    "ambiguousCompound": 2,
+    "unresolved": 3,
+    "cardinalityOneToOne": 8,
+    "cardinalityNToOne": 8,
+    "cardinalityOneToN": 3,
+    "cardinalityNoTarget": 3,
+    "duplicateHistoryAttemptRows": 2,
+    "reverseTargetCollisionGroups": 4,
+    "potentialLevelDrops": 4,
+    "learnedDowngraded": 3,
+    "potentialDueDateShifts": 4,
+    "newlyOverdueCards": 4,
+    "replayedCompleteHistoryGroups": 1,
+    "simulatedConservativeIncompleteGroups": 3
+  },
+  "perUserDirection": [
+    {
+      "userId": 1,
+      "direction": "NORMAL",
+      "promptLanguage": "es",
+      "targetLanguage": "fa",
+      "totalInputRows": 3,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 2,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 1
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 2,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 1
+      },
+      "historyAudit": {
+        "totalHistoryRows": 3,
+        "uniqueAttemptIds": 3,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 1,
+        "cardsMissingHistory": 2
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 1,
+        "afterConservativeSimLearnedCount": 1,
+        "progressDeltaPct": 0.0
+      },
+      "samples": [
+        {
+          "legacyCardId": 3,
+          "direction": "NORMAL",
+          "class": "UNRESOLVED",
+          "cardinality": "NO_TARGET",
+          "reason": "missing_or_inactive_es_concept"
+        }
+      ]
+    },
+    {
+      "userId": 1,
+      "direction": "REVERSE",
+      "promptLanguage": "fa",
+      "targetLanguage": "es",
+      "totalInputRows": 7,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 1,
+        "MAPPED_CONSERVATIVE": 4,
+        "AMBIGUOUS_COMPOUND": 1,
+        "UNRESOLVED": 1
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 0,
+        "N_TO_ONE": 4,
+        "ONE_TO_N": 2,
+        "NO_TARGET": 1
+      },
+      "historyAudit": {
+        "totalHistoryRows": 7,
+        "uniqueAttemptIds": 6,
+        "duplicateAttemptIdRows": 1,
+        "sameTimestampCollisionRows": 1,
+        "cardsWithCompleteHistory": 3,
+        "cardsWithIncompleteHistory": 1,
+        "cardsMissingHistory": 3
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 2,
+        "completeHistoryReplayGroups": 1,
+        "conservativeSimulationOnlyGroups": 1,
+        "potentialLeitnerLevelDrops": 2,
+        "levelDropRatePct": 28.57,
+        "learnedCardsDowngraded": 1,
+        "stageTransitions": {
+          "LEARNED->DAILY": 1,
+          "MONTHLY->DAILY": 1
+        },
+        "potentialDueDateShifts": 2,
+        "meanDueShiftDays": 18.0,
+        "maxDueShiftDays": 21,
+        "newlyOverdueCards": 2,
+        "beforeLearnedCount": 1,
+        "afterConservativeSimLearnedCount": 0,
+        "progressDeltaPct": -14.29
+      },
+      "samples": [
+        {
+          "targetFaId": 101,
+          "targetFaText": "خانه",
+          "collidingEsConceptIds": [
+            1,
+            2
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "DAILY"
+          ],
+          "conservativeStage": "DAILY",
+          "conservativeDueDay": "2026-12-20",
+          "replayedStage": "DAILY",
+          "replayedDueDay": "2026-12-20",
+          "simulationMode": "HISTORY_REPLAY_AND_CONSERVATIVE_COMPARED",
+          "blendedFsrsSm2": false
+        },
+        {
+          "targetFaId": 102,
+          "targetFaText": "خودرو",
+          "collidingEsConceptIds": [
+            3,
+            4
+          ],
+          "legacyStages": [
+            "MONTHLY",
+            "DAILY"
+          ],
+          "conservativeStage": "DAILY",
+          "conservativeDueDay": "2026-12-21",
+          "replayedStage": null,
+          "replayedDueDay": null,
+          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
+          "blendedFsrsSm2": false
+        },
+        {
+          "legacyCardId": 9,
+          "direction": "REVERSE",
+          "class": "AMBIGUOUS_COMPOUND",
+          "cardinality": "ONE_TO_N",
+          "candidateFaIds": [
+            105
+          ],
+          "policy": "HOLD_IN_AUDIT_QUEUE_NO_DUPLICATION"
+        },
+        {
+          "legacyCardId": 10,
+          "direction": "REVERSE",
+          "class": "UNRESOLVED",
+          "cardinality": "NO_TARGET",
+          "reason": "no_active_translation_target"
+        }
+      ]
+    },
+    {
+      "userId": 2,
+      "direction": "NORMAL",
+      "promptLanguage": "es",
+      "targetLanguage": "fa",
+      "totalInputRows": 2,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 2,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 0
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 2,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 0
+      },
+      "historyAudit": {
+        "totalHistoryRows": 1,
+        "uniqueAttemptIds": 1,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 1,
+        "cardsMissingHistory": 1
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 1,
+        "afterConservativeSimLearnedCount": 1,
+        "progressDeltaPct": 0.0
+      },
+      "samples": []
+    },
+    {
+      "userId": 2,
+      "direction": "REVERSE",
+      "promptLanguage": "fa",
+      "targetLanguage": "es",
+      "totalInputRows": 2,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 1,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 1,
+        "UNRESOLVED": 0
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 1,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 1,
+        "NO_TARGET": 0
+      },
+      "historyAudit": {
+        "totalHistoryRows": 2,
+        "uniqueAttemptIds": 2,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 2,
+        "cardsMissingHistory": 0
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 1,
+        "afterConservativeSimLearnedCount": 1,
+        "progressDeltaPct": 0.0
+      },
+      "samples": [
+        {
+          "legacyCardId": 13,
+          "direction": "REVERSE",
+          "class": "AMBIGUOUS_COMPOUND",
+          "cardinality": "ONE_TO_N",
+          "candidateFaIds": [
+            103,
+            104
+          ],
+          "policy": "HOLD_IN_AUDIT_QUEUE_NO_DUPLICATION"
+        }
+      ]
+    },
+    {
+      "userId": 3,
+      "direction": "NORMAL",
+      "promptLanguage": "es",
+      "targetLanguage": "fa",
+      "totalInputRows": 1,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 1,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 0
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 1,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 0
+      },
+      "historyAudit": {
+        "totalHistoryRows": 0,
+        "uniqueAttemptIds": 0,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 0,
+        "cardsMissingHistory": 1
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 0,
+        "afterConservativeSimLearnedCount": 0,
+        "progressDeltaPct": 0.0
+      },
+      "samples": []
+    },
+    {
+      "userId": 3,
+      "direction": "REVERSE",
+      "promptLanguage": "fa",
+      "targetLanguage": "es",
+      "totalInputRows": 4,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 0,
+        "MAPPED_CONSERVATIVE": 4,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 0
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 0,
+        "N_TO_ONE": 4,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 0
+      },
+      "historyAudit": {
+        "totalHistoryRows": 2,
+        "uniqueAttemptIds": 2,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 2,
+        "cardsMissingHistory": 2
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 2,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 2,
+        "potentialLeitnerLevelDrops": 2,
+        "levelDropRatePct": 50.0,
+        "learnedCardsDowngraded": 2,
+        "stageTransitions": {
+          "LEARNED->DAILY": 1,
+          "LEARNED->WEEKLY": 1
+        },
+        "potentialDueDateShifts": 2,
+        "meanDueShiftDays": 27.0,
+        "maxDueShiftDays": 28,
+        "newlyOverdueCards": 2,
+        "beforeLearnedCount": 2,
+        "afterConservativeSimLearnedCount": 0,
+        "progressDeltaPct": -50.0
+      },
+      "samples": [
+        {
+          "targetFaId": 102,
+          "targetFaText": "خودرو",
+          "collidingEsConceptIds": [
+            3,
+            4
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "WEEKLY"
+          ],
+          "conservativeStage": "WEEKLY",
+          "conservativeDueDay": "2026-12-21",
+          "replayedStage": null,
+          "replayedDueDay": null,
+          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
+          "blendedFsrsSm2": false
+        },
+        {
+          "targetFaId": 108,
+          "targetFaText": "صاحب‌خانه",
+          "collidingEsConceptIds": [
+            9,
+            10
+          ],
+          "legacyStages": [
+            "LEARNED",
+            "DAILY"
+          ],
+          "conservativeStage": "DAILY",
+          "conservativeDueDay": "2026-12-19",
+          "replayedStage": null,
+          "replayedDueDay": null,
+          "simulationMode": "CONSERVATIVE_SIMULATION_ONLY",
+          "blendedFsrsSm2": false
+        }
+      ]
+    },
+    {
+      "userId": 4,
+      "direction": "NORMAL",
+      "promptLanguage": "es",
+      "targetLanguage": "fa",
+      "totalInputRows": 1,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 1,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 0
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 1,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 0
+      },
+      "historyAudit": {
+        "totalHistoryRows": 0,
+        "uniqueAttemptIds": 0,
+        "duplicateAttemptIdRows": 0,
+        "sameTimestampCollisionRows": 0,
+        "cardsWithCompleteHistory": 0,
+        "cardsWithIncompleteHistory": 0,
+        "cardsMissingHistory": 1
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 0,
+        "afterConservativeSimLearnedCount": 0,
+        "progressDeltaPct": 0.0
+      },
+      "samples": []
+    },
+    {
+      "userId": 4,
+      "direction": "REVERSE",
+      "promptLanguage": "fa",
+      "targetLanguage": "es",
+      "totalInputRows": 2,
+      "reconciliationClasses": {
+        "MAPPED_EXACT": 1,
+        "MAPPED_CONSERVATIVE": 0,
+        "AMBIGUOUS_COMPOUND": 0,
+        "UNRESOLVED": 1
+      },
+      "cardinalities": {
+        "ONE_TO_ONE": 1,
+        "N_TO_ONE": 0,
+        "ONE_TO_N": 0,
+        "NO_TARGET": 1
+      },
+      "historyAudit": {
+        "totalHistoryRows": 2,
+        "uniqueAttemptIds": 1,
+        "duplicateAttemptIdRows": 1,
+        "sameTimestampCollisionRows": 1,
+        "cardsWithCompleteHistory": 1,
+        "cardsWithIncompleteHistory": 0,
+        "cardsMissingHistory": 1
+      },
+      "collisionAndConservativeSimulation": {
+        "nToOneCollisionGroups": 0,
+        "completeHistoryReplayGroups": 0,
+        "conservativeSimulationOnlyGroups": 0,
+        "potentialLeitnerLevelDrops": 0,
+        "levelDropRatePct": 0.0,
+        "learnedCardsDowngraded": 0,
+        "stageTransitions": {},
+        "potentialDueDateShifts": 0,
+        "meanDueShiftDays": 0.0,
+        "maxDueShiftDays": 0,
+        "newlyOverdueCards": 0,
+        "beforeLearnedCount": 0,
+        "afterConservativeSimLearnedCount": 0,
+        "progressDeltaPct": 0.0
+      },
+      "samples": [
+        {
+          "legacyCardId": 21,
+          "direction": "REVERSE",
+          "class": "UNRESOLVED",
+          "cardinality": "NO_TARGET",
+          "reason": "no_active_translation_target"
+        }
+      ]
+    }
+  ],
+  "dataSource": "stage2a_dry_run_4user_fixture"
+}
