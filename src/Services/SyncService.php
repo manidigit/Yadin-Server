@@ -1675,9 +1675,10 @@ final class SyncService
         if ($operation !== 'upsert') {
             return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'UNSUPPORTED_OPERATION', 'user_card_state supports upsert only.');
         }
-        $conceptPubId = is_string($payload['conceptId'] ?? null) ? trim($payload['conceptId']) : '';
+        $promptEntryPubId = is_string($payload['promptEntryId'] ?? null) ? trim($payload['promptEntryId']) : '';
+        $conceptPubId = $promptEntryPubId !== '' ? $promptEntryPubId : (is_string($payload['conceptId'] ?? null) ? trim($payload['conceptId']) : '');
         if ($conceptPubId === '') {
-            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'VALIDATION_ERROR', 'conceptId is required.');
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'VALIDATION_ERROR', 'conceptId or promptEntryId is required.');
         }
         $conceptInternalId = $this->resolveAccessibleConceptId($userId, $conceptPubId);
         if ($conceptInternalId === null) {

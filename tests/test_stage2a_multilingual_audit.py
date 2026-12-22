@@ -11,7 +11,7 @@ Stage 2A Revision-3 Verification Tests:
   6. Disjoint v3 Persian holdout (zero overlap with BOTH STAGE_LEXICONS and PREVIOUS_V2_HOLDOUT_ITEMS),
      granular exact / ±1 / in-range / coverage metrics, standalone vs compound-hold split,
      and explicit PENDING_REAL_HUMAN_REVIEW status.
-  7. Snapshot diagnostics backend/UI/verifier script and CI wiring (no row skipping, no 023*.sql).
+  7. Snapshot diagnostics backend/UI/verifier script, CI wiring (no row skipping), and strict 023/024 separation.
 """
 
 from __future__ import annotations

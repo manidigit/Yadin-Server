@@ -123,6 +123,7 @@ object SyncPayloadBuilder {
     ): Map<String, Any?> = linkedMapOf(
         "id" to entity.id,
         "conceptId" to entity.conceptId,
+        "promptEntryId" to entity.conceptId,
         "direction" to entity.direction.name,
         "targetLanguage" to entity.targetLanguage,
         "stage" to entity.stage.name,

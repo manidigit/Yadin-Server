@@ -92,3 +92,22 @@
 2. **بازگشت در سطح اپلیکیشن:** در صورت بروز هرگونه خطای همگام‌سازی یا نمایش، متغیر `V5_BILINGUAL_REVIEW_MODE` همچنان قابل بازگشت به `shadow` یا `legacy` است؛ کلید قدیمی `uq_user_card_state_key` و تمام ردیف‌های قبلی `user_card_state` حفظ شده‌اند.
 3. **بازگشت مهاجرت `023`:** چون فقط ۷ ردیف شناخته‌شده اصلاح می‌شوند و نسخه کاتالوگ `fix_023_dual_id_relations` ثبت شده است، پیش از استقرار روی سرور زنده تهیه نسخه پشتیبان MariaDB توصیه می‌شود.
 4. **ممیزی پس از استقرار:** اجرای `scripts/verify_snapshot_pagination.py` روی کاتالوگ زنده باید صفر شناسه عمومی مفقود را تأیید کند.
+
+---
+
+## ۷. اصلاح خطاهای CI پس از پیاده‌سازی مرحله 2B (`2026-12-22`)
+
+1. **خطای MariaDB در `tests/stage2a-sql-audit-maria.php:43`:**
+   - **علت ریشه‌ای:** این آزمون تمام فایل‌های `database/migrations/` (شامل `023` و `024`) را اجرا می‌کرد و سپس با محدودیت قدیمی مرحله 2A هنگام دیدن فایل `023*` خطا می‌داد.
+   - **اصلاح:** ایجاد دایرکتوری موقت ایزوله شامل صرفاً مهاجرت‌های پیش از `023` (`001..022`) برای آزمون Stage 2A (با پاک‌سازی در `finally`)، در حالی که `tests/stage2b-migration-maria.php` مهاجرت‌های `023` و `024` را به‌صورت مستقل آزمون می‌کند. همچنین `tests/stage2b-migration-maria.php` از `MigrationRunner::splitSqlStatements()` به‌جای `explode(';')` استفاده می‌کند تا با اجرای تولیدی کاملاً همسان باشد.
+   - **پاک‌سازی ارجاعات قدیمی:** توضیح قدیمی `no 023*.sql` در docstring فایل `tests/test_stage2a_multilingual_audit.py` و وضعیت قدیمی توقف در `docs/V5_REMAINING_TASKS.md` به‌روزرسانی شدند.
+
+2. **خطای اندروید در `V5CutoverConfigTest.kt:153` (`buildReversePromptQueueDeduplicatesAndSyncPayloadOmitsDeprecatedColumns`):**
+   - **علت ریشه‌ای:** در مرحله 2B، `BilingualReviewEngine.kt` به درستی به ارث بردن `priorityStage` از مقصد اسپانیایی را برای کارت فارسی (`REVERSE`) متوقف کرد؛ اما فیکسچر آزمون `fa-home` و `fa-book` را بدون `priorityStage` (`null`) ساخته بود، بنابراین هر دو با `Int.MAX_VALUE` و سپس نام شناسه (`fa-book` قبل از `fa-home`) مرتب می‌شدند.
+   - **اصلاح منطق واقعی و هم‌ترازی Sync:**
+     - `BilingualReviewEngine.kt`: محاسبه `promptStage` و `inStageFilter` یک‌بار بیرون حلقه لینک‌ها (تطابق دقیق با `bilingualReview.js`) و اعتبارسنجی `target.languageCode == expectedTargetLang` حین یکتاسازی `validTargets`.
+     - `SyncPayloadBuilder.kt`، `CloudSyncManager.kt` و `SyncService.php`: افزودن/پذیرش فیلد `promptEntryId` در کنار `conceptId` برای سازگاری عقب‌رو، بدون هاردکد کردن زبان از روی جهت و بدون ستون‌های منسوخ‌شده.
+     - `V5CutoverConfigTest.kt`: تعیین `priorityStage` مستقل برای `fa-home` (`1`) و `fa-book` (`3`) همراه با مراحل متضاد اسپانیایی (`10`، `20` و `1`) و لینک تکراری برای اثبات یکتاسازی و عدم نشت مرحله اسپانیایی، و افزودن آزمون مستقل `reverseQueueNeverInheritsSpanishTargetStageWhenPersianStageIsNull`.
+
+3. **تأیید محلی انجام‌شده:** `python3 -m unittest` (`34/34` موفق)، `node --test` (`85/85` موفق)، توازن جداکننده‌های PHP (`3/3`) و Kotlin (`4/4`) موفق. آزمون‌های MariaDB و Gradle در GitHub Actions CI اجرا و تأیید می‌شوند.
+

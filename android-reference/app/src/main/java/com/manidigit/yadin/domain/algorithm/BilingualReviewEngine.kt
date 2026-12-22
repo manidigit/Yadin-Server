@@ -120,27 +120,23 @@ object BilingualReviewEngine {
             )
             .toList()
 
+        val expectedTargetLang = if (isReverse) "es" else "fa"
+        val promptStage = promptConcept.priorityStage
+        val inStageFilter = (stageFilter == null || (promptStage != null && promptStage == stageFilter)) &&
+            (maxStage == null || promptStage == null || promptStage <= maxStage || promptConcept.scope != "global")
+
         val targets = ArrayList<BilingualTargetEntry>(relevantLinks.size)
         val seenIds = HashSet<String>()
-        var minPriorityStage: Int? = null
-        var anyMatchesStage = false
 
         for (tr in relevantLinks) {
             val targetId = if (isReverse) tr.esId else tr.faId
             if (!seenIds.add(targetId)) continue
             val target = conceptsById[targetId] ?: continue
             if (!target.active) continue
+            if (!target.languageCode.equals(expectedTargetLang, ignoreCase = true)) continue
             if (!isScopeAccessible(target.scope, allowedPersonalScopes)) continue
             val targetText = target.fullText?.let { TextUtilities.cleanText(it) }?.takeIf { it.isNotEmpty() }
                 ?: continue
-
-            val promptStage = promptConcept.priorityStage
-            if (promptStage != null && (minPriorityStage == null || promptStage < minPriorityStage)) {
-                minPriorityStage = promptStage
-            }
-            val inStageFilter = (stageFilter == null || promptStage == stageFilter) &&
-                (maxStage == null || promptStage == null || promptStage <= maxStage || promptConcept.scope != "global")
-            if (inStageFilter) anyMatchesStage = true
 
             targets.add(
                 BilingualTargetEntry(
@@ -157,18 +153,17 @@ object BilingualReviewEngine {
 
         if (targets.isEmpty()) return null
 
-        val eligible = (stageFilter == null && maxStage == null) || anyMatchesStage
-        val primary = targets.firstOrNull { it.inStageFilter } ?: targets.first()
+        val primary = targets.first()
 
         return BilingualPromptQuestion(
             promptId = promptConcept.id,
             promptText = promptText,
             promptLanguage = expectedPromptLang,
-            targetLanguage = if (isReverse) "es" else "fa",
+            targetLanguage = expectedTargetLang,
             direction = direction,
             catalogRevision = catalogRevision,
-            minPriorityStage = minPriorityStage,
-            eligibleForPrompt = eligible,
+            minPriorityStage = promptStage,
+            eligibleForPrompt = inStageFilter,
             primaryAnswerId = primary.id,
             primaryAnswer = primary.text,
             validTargets = targets,

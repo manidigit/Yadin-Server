@@ -103,17 +103,8 @@ try {
 
     $execSqlFile = static function (PDO $pdo, string $file): void {
         $raw = (string) file_get_contents($file);
-        $statements = array_filter(array_map('trim', explode(';', $raw)));
-        foreach ($statements as $stmt) {
-            $nonCommentLines = array_filter(
-                explode("\n", $stmt),
-                static fn(string $line): bool => !str_starts_with(ltrim($line), '--')
-            );
-            $clean = trim(implode("\n", $nonCommentLines));
-            if ($clean === '') {
-                continue;
-            }
-            $pdo->exec($clean);
+        foreach (MigrationRunner::splitSqlStatements($raw) as $statement) {
+            $pdo->exec($statement);
         }
     };
 

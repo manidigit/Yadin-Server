@@ -124,27 +124,29 @@ class V5CutoverConfigTest {
         val concepts = mapOf(
             "fa-home" to ConceptEntity(
                 id = "fa-home", categoryId = "cat", entryType = EntryType.WORD,
-                languageCode = "fa", fullText = "خانه", scope = "global", active = true
+                languageCode = "fa", fullText = "خانه", priorityStage = 1, scope = "global", active = true
             ),
             "fa-book" to ConceptEntity(
                 id = "fa-book", categoryId = "cat", entryType = EntryType.WORD,
-                languageCode = "fa", fullText = "کتاب", scope = "global", active = true
+                languageCode = "fa", fullText = "کتاب", priorityStage = 3, scope = "global", active = true
             ),
+            // Intentionally assign contrasting Spanish stages to verify REVERSE never inherits ES target stages.
             "es-casa" to ConceptEntity(
                 id = "es-casa", categoryId = "cat", entryType = EntryType.WORD,
-                languageCode = "es", fullText = "casa", priorityStage = 1, scope = "global", active = true
+                languageCode = "es", fullText = "casa", priorityStage = 10, scope = "global", active = true
             ),
             "es-hogar" to ConceptEntity(
                 id = "es-hogar", categoryId = "cat", entryType = EntryType.WORD,
-                languageCode = "es", fullText = "hogar", priorityStage = 2, scope = "global", active = true
+                languageCode = "es", fullText = "hogar", priorityStage = 20, scope = "global", active = true
             ),
             "es-libro" to ConceptEntity(
                 id = "es-libro", categoryId = "cat", entryType = EntryType.WORD,
-                languageCode = "es", fullText = "libro", priorityStage = 3, scope = "global", active = true
+                languageCode = "es", fullText = "libro", priorityStage = 1, scope = "global", active = true
             )
         )
         val translations = listOf(
             TranslationEntity(id = "t1", esId = "es-casa", faId = "fa-home", esOrder = 0, faOrder = 0, scope = "global"),
+            TranslationEntity(id = "t1-dup", esId = "es-casa", faId = "fa-home", esOrder = 1, faOrder = 2, scope = "global"),
             TranslationEntity(id = "t2", esId = "es-hogar", faId = "fa-home", esOrder = 0, faOrder = 1, scope = "global"),
             TranslationEntity(id = "t3", esId = "es-libro", faId = "fa-book", esOrder = 0, faOrder = 0, scope = "global")
         )
@@ -153,7 +155,9 @@ class V5CutoverConfigTest {
         assertEquals("fa-home", queue[0].promptId)
         assertEquals(1, queue[0].minPriorityStage)
         assertEquals(2, queue[0].validTargets.size)
+        assertEquals(setOf("es-casa", "es-hogar"), queue[0].validAnswerIds)
         assertEquals("fa-book", queue[1].promptId)
+        assertEquals(3, queue[1].minPriorityStage)
 
         val ucs = com.manidigit.yadin.data.local.entity.UserCardStateEntity(
             id = "ucs-1",
@@ -170,10 +174,44 @@ class V5CutoverConfigTest {
         val payload = com.manidigit.yadin.data.sync.SyncPayloadBuilder.userCardStatePayload(ucs)
         assertEquals("user_card_state", com.manidigit.yadin.data.sync.SyncPayloadBuilder.ENTITY_USER_CARD_STATE)
         assertEquals("fa-home", payload["conceptId"])
+        assertEquals("fa-home", payload["promptEntryId"])
         assertEquals("REVERSE", payload["direction"])
         assertEquals("es", payload["targetLanguage"])
         assertEquals(3, payload["totalReviews"])
         assertFalse(payload.containsKey("monthlyWrongCount"))
         assertFalse(payload.containsKey("hasPathFailure"))
+    }
+
+    @Test
+    fun reverseQueueNeverInheritsSpanishTargetStageWhenPersianStageIsNull() {
+        val concepts = mapOf(
+            "fa-home" to ConceptEntity(
+                id = "fa-home", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "خانه", priorityStage = null, scope = "global", active = true
+            ),
+            "fa-book" to ConceptEntity(
+                id = "fa-book", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "کتاب", priorityStage = null, scope = "global", active = true
+            ),
+            "es-casa" to ConceptEntity(
+                id = "es-casa", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "es", fullText = "casa", priorityStage = 1, scope = "global", active = true
+            ),
+            "es-libro" to ConceptEntity(
+                id = "es-libro", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "es", fullText = "libro", priorityStage = 3, scope = "global", active = true
+            )
+        )
+        val translations = listOf(
+            TranslationEntity(id = "t1", esId = "es-casa", faId = "fa-home", esOrder = 0, faOrder = 0, scope = "global"),
+            TranslationEntity(id = "t2", esId = "es-libro", faId = "fa-book", esOrder = 0, faOrder = 0, scope = "global")
+        )
+        val queue = BilingualReviewEngine.buildReversePromptQueue(concepts, translations)
+        assertEquals(2, queue.size)
+        // Both null FA stages stay null (no ES stage leak) and tie-break deterministically by promptId.
+        assertEquals("fa-book", queue[0].promptId)
+        assertNull(queue[0].minPriorityStage)
+        assertEquals("fa-home", queue[1].promptId)
+        assertNull(queue[1].minPriorityStage)
     }
 }

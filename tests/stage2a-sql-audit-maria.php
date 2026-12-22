@@ -21,7 +21,25 @@ $dbName = 'yadin_stage2a_audit_test';
 $root->exec("DROP DATABASE IF EXISTS {$dbName}");
 $root->exec("CREATE DATABASE {$dbName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 
+$stage2aMigrationsDir = sys_get_temp_dir() . '/yadin_stage2a_migrations_' . bin2hex(random_bytes(6));
+if (!mkdir($stage2aMigrationsDir, 0700, true) && !is_dir($stage2aMigrationsDir)) {
+    throw new RuntimeException('Failed to create temporary Stage 2A migrations directory.');
+}
+
 try {
+    $sourceMigrationsDir = __DIR__ . '/../database/migrations';
+    $migrationFiles = glob($sourceMigrationsDir . '/*.sql') ?: [];
+    sort($migrationFiles, SORT_STRING);
+    foreach ($migrationFiles as $sourcePath) {
+        $filename = basename($sourcePath);
+        if (strcmp($filename, '023') >= 0) {
+            continue;
+        }
+        if (!copy($sourcePath, $stage2aMigrationsDir . '/' . $filename)) {
+            throw new RuntimeException("Failed to copy Stage 2A migration fixture: {$filename}");
+        }
+    }
+
     $db = new PDO(
         "mysql:host=127.0.0.1;port=$port;dbname={$dbName};charset=utf8mb4",
         'root',
@@ -29,7 +47,7 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
 
-    $runner = new MigrationRunner($db, __DIR__ . '/../database/migrations');
+    $runner = new MigrationRunner($db, $stage2aMigrationsDir);
     $applied = $runner->migratePending();
     if (!in_array('021_bilingual_concepts_and_translations.sql', $applied, true)
         || !in_array('022_user_card_state_v5.sql', $applied, true)
@@ -37,10 +55,11 @@ try {
         throw new RuntimeException('Expected migrations 021 and 022 to be applied cleanly.');
     }
 
-    // Ensure no Stage 2B migration 023 exists yet
+    // Stage 2A audit must execute exclusively against the pre-023/pre-024 baseline (001..022).
+    // Migrations 023 and 024 are verified separately by tests/stage2b-migration-maria.php.
     foreach ($applied as $file) {
-        if (str_starts_with($file, '023')) {
-            throw new RuntimeException("Unexpected Stage 2B migration applied: {$file}");
+        if (strcmp($file, '023') >= 0) {
+            throw new RuntimeException("Stage 2A baseline unexpectedly included migration: {$file}");
         }
     }
 
@@ -229,6 +248,11 @@ try {
     echo "MariaDB Stage 2A read-only SQL audit verification passed\n";
 } finally {
     $root->exec("DROP DATABASE IF EXISTS {$dbName}");
+    $tmpFiles = glob($stage2aMigrationsDir . '/*.sql') ?: [];
+    foreach ($tmpFiles as $tmpFile) {
+        @unlink($tmpFile);
+    }
+    @rmdir($stage2aMigrationsDir);
 }
 
 function assertEq(mixed $actual, mixed $expected, string $label): void

@@ -1184,7 +1184,8 @@ class CloudSyncManager(
 
             SyncPayloadBuilder.ENTITY_USER_CARD_STATE -> {
                 val ucsDao = database.userCardStateDao()
-                val conceptId = payload.str("conceptId")?.trim().orEmpty()
+                val conceptId = payload.str("promptEntryId")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: payload.str("conceptId")?.trim().orEmpty()
                 if (conceptId.isEmpty() || conceptDao.getConceptById(conceptId) == null) return false
                 val dir = parseEnum(payload.str("direction"), CardDirection.NORMAL)
                 val existing = ucsDao.getState(conceptId, dir)
