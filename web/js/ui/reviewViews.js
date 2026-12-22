@@ -19,6 +19,7 @@ import {
   getCardIntervalPreviews,
   getPromptAndAnswer,
   RELATION_TYPE_LABELS,
+  resolveActivePromptPool,
   resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
 
@@ -112,7 +113,16 @@ export function computeReviewSetupCounts(state, entitlement = null) {
   let lockedNewStageCount = 0;
   const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
 
-  for (const c of state.allConcepts || []) {
+  const { pool: setupConcepts } = resolveActivePromptPool({
+    concepts: state.allConcepts || [],
+    direction: dir,
+    settings: state.settings,
+    serverCutover: state.serverCutover || null,
+    bilingualCatalog: state.bilingualCatalog || null,
+    currentUserId: state.user?.id ?? null,
+  });
+
+  for (const c of setupConcepts) {
     if (c.active === false) continue;
     if (setup.scope === 'GLOBAL' && c.scope !== 'global') continue;
     if (setup.scope === 'PERSONAL' && c.scope !== 'personal') continue;
@@ -888,12 +898,23 @@ function renderQuizBody(ctx, header, session, item, concept) {
   );
 
   const autoAdvSec = Number(state.settings.quizAutoAdvanceSeconds ?? 5);
+  const fullAnswerDisplay = String(q.combinedAnswerDisplay || q.answer || '').trim();
+  const hasMultipleMeanings = Array.isArray(q.validAnswerTexts) && q.validAnswerTexts.length > 1;
+  const answerDirAttr = q.answerDir === 'ltr' ? 'ltr' : 'rtl';
   const nextBar = answered
     ? el('div', { className: 'gemini-card row-between' },
         el('div', {},
           el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
-            q.selectedIndex === q.correctIndex ? 'پاسخ صحیح!' : `پاسخ درست: ${q.answer}`
+            q.selectedIndex === q.correctIndex
+              ? 'پاسخ صحیح!'
+              : el('span', {}, 'پاسخ درست: ', el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay))
           ),
+          q.selectedIndex === q.correctIndex && hasMultipleMeanings
+            ? el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '4px' } },
+                'همه معانی معتبر: ',
+                el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay)
+              )
+            : null,
           autoAdvSec > 0
             ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
                 `انتقال خودکار پس از ${formatFaNumber(autoAdvSec)} ثانیه...`

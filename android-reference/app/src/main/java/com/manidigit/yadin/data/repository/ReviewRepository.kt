@@ -156,6 +156,160 @@ class ReviewRepository(
         )
     }
 
+    private suspend fun prioritizeFilteredBilingualReverseIds(
+        queue: List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>,
+        filters: ReviewFilters,
+        today: String,
+        isFullAccess: Boolean,
+        maxNewPublicStage: Int,
+        practicedIds: Set<String>
+    ): List<String> {
+        if (queue.isEmpty()) return emptyList()
+        val trDao = database?.translationDao() ?: return emptyList()
+        val translations = trDao.getAllActiveTranslations()
+        if (translations.isEmpty()) return emptyList()
+
+        val conceptsById = HashMap<String, ConceptEntity>()
+        conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
+        conceptDao.getConceptsByLanguage("fa").forEach { conceptsById[it.id] = it }
+
+        val expandedTypes = expandEntryTypes(filters.entryTypes).toSet()
+        val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
+        val hasCatFilter = filters.categoryIds.isNotEmpty()
+        val hasTypeFilter = expandedTypes.isNotEmpty()
+        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
+
+        val faIds = queue.map { it.promptId }
+        val learningReverseById = HashMap<String, LearningStateEntity>()
+        val difficultyReverseById = HashMap<String, DifficultyStateEntity>()
+        val learningNormalById = HashMap<String, LearningStateEntity>()
+        val linkedEsIds = translations.asSequence().filter { it.deletedAt == null }.map { it.esId }.distinct().toList()
+
+        faIds.chunked(300).forEach { chunk ->
+            learningDao.getLearningStatesForConceptsByDirection(chunk, CardDirection.REVERSE).forEach {
+                learningReverseById[it.conceptId] = it
+            }
+            learningDao.getDifficultyStatesForConcepts(chunk, CardDirection.REVERSE).forEach {
+                difficultyReverseById[it.conceptId] = it
+            }
+        }
+        linkedEsIds.chunked(300).forEach { chunk ->
+            learningDao.getLearningStatesForConceptsByDirection(chunk, CardDirection.NORMAL).forEach {
+                learningNormalById[it.conceptId] = it
+            }
+        }
+
+        val focusedIds = if (filters.onlyFocused || filters.freePracticeFocus) {
+            database?.focusConceptDao()?.getFocusedConceptIds()?.toHashSet() ?: emptySet()
+        } else {
+            emptySet()
+        }
+
+        val categoriesByConcept = HashMap<String, MutableSet<String>>()
+        if (hasCatFilter) {
+            conceptDao.getAllConceptCategories().forEach { join ->
+                categoriesByConcept.getOrPut(join.conceptId) { mutableSetOf() }.add(join.categoryId)
+            }
+        }
+
+        fun isStatePracticed(ls: LearningStateEntity?): Boolean = ls != null && (
+            !ls.lastReviewedDay.isNullOrBlank() ||
+                ls.stage != Stage.DAILY ||
+                ls.sm2Repetitions > 0 ||
+                ls.fsrsReps > 0
+            )
+
+        fun isUrgentDue(ls: LearningStateEntity?): Boolean {
+            if (ls == null) return false
+            val due = ls.nextReviewDay ?: return false
+            return isStatePracticed(ls) && due <= today
+        }
+
+        val eligible = queue.filter { q ->
+            val fa = conceptsById[q.promptId] ?: return@filter false
+            val esTargets = q.validTargets.mapNotNull { conceptsById[it.id] }
+            val ls = learningReverseById[fa.id]
+            val ds = difficultyReverseById[fa.id]
+            val practiced = isStatePracticed(ls)
+
+            if ((filters.onlyFocused || filters.freePracticeFocus) && fa.id !in focusedIds && esTargets.none { it.id in focusedIds }) {
+                return@filter false
+            }
+            if (hasTypeFilter && fa.entryType.name !in expandedTypes && esTargets.none { it.entryType.name in expandedTypes }) {
+                return@filter false
+            }
+            if (hasRoleFilter && (fa.grammarRole !in filters.grammarRoles) && esTargets.none { it.grammarRole in filters.grammarRoles }) {
+                return@filter false
+            }
+            if (filters.onlyNegatives && !fa.isNegative && esTargets.none { it.isNegative }) {
+                return@filter false
+            }
+            if (hasCatFilter) {
+                val faCats = buildSet {
+                    fa.categoryId?.let { add(it) }
+                    categoriesByConcept[fa.id]?.let { addAll(it) }
+                }
+                val anyEsMatches = esTargets.any { es ->
+                    (es.categoryId != null && es.categoryId in filters.categoryIds) ||
+                        (categoriesByConcept[es.id]?.any { it in filters.categoryIds } == true)
+                }
+                if (faCats.none { it in filters.categoryIds } && !anyEsMatches) {
+                    return@filter false
+                }
+            }
+            if (hasDiffFilter) {
+                val currentDiff = ds?.current ?: VocabularyDifficulty.EASY
+                if (currentDiff !in filters.difficulties) return@filter false
+            }
+            if (!filters.freePracticeFocus) {
+                when (filters.practiceFilter) {
+                    SmartPracticeFilter.UNPRACTICED -> if (practiced) return@filter false
+                    SmartPracticeFilter.PRACTICED -> if (!practiced) return@filter false
+                    SmartPracticeFilter.ALL -> Unit
+                }
+                if (filters.reviewType == ReviewType.DAILY ||
+                    filters.reviewType == ReviewType.SM2 ||
+                    filters.reviewType == ReviewType.FSRS
+                ) {
+                    val due = ls?.nextReviewDay
+                    if (practiced && due != null && due > today) {
+                        return@filter false
+                    }
+                }
+            }
+            if (!isFullAccess) {
+                val ok = SubscriptionEntitlement.isConceptEntitled(
+                    conceptId = fa.id,
+                    scope = fa.scope,
+                    isFullAccess = false,
+                    maxNewPublicStage = maxNewPublicStage,
+                    practicedConceptIds = practicedIds,
+                    stageResolver = { fa.priorityStage }
+                )
+                if (!ok) return@filter false
+            }
+            true
+        }
+
+        val oppositePracticedIds = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.collectOppositePracticedPromptIds(
+            conceptsById = conceptsById,
+            translations = translations,
+            activeDirection = CardDirection.REVERSE,
+            isPracticed = { id, oppDir ->
+                if (oppDir == CardDirection.NORMAL) isStatePracticed(learningNormalById[id]) else isStatePracticed(learningReverseById[id])
+            }
+        )
+
+        val ordered = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.partitionByOppositeDirectionPriority(
+            candidates = eligible,
+            isUrgentDue = { q -> isUrgentDue(learningReverseById[q.promptId]) },
+            idOf = { it.promptId },
+            oppositePracticedIds = oppositePracticedIds
+        )
+
+        return ordered.map { it.promptId }.take(filters.maxCards)
+    }
+
     private fun expandEntryTypes(types: Set<EntryType>): List<String> {
         if (types.isEmpty()) return emptyList()
         val expanded = mutableSetOf<String>()
@@ -433,9 +587,15 @@ class ReviewRepository(
         }
 
         val bilingualReverseIds = if (filters.direction == CardDirection.REVERSE) {
-            loadDeduplicatedReversePromptQueue()
-                .map { it.promptId }
-                .take(filters.maxCards)
+            val reverseQueue = loadDeduplicatedReversePromptQueue()
+            prioritizeFilteredBilingualReverseIds(
+                queue = reverseQueue,
+                filters = filters,
+                today = today,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            )
         } else {
             emptyList()
         }
@@ -1338,6 +1498,7 @@ class ReviewRepository(
         val orphanItemIds = mutableListOf<String>()
         val baseTargetLang = LanguageConstants.DEFAULT_TARGET_LANGUAGE
 
+        val trDaoForCards = database?.translationDao()
         for (item in items) {
             val concept = conceptsMap[item.conceptId]
             if (concept == null) {
@@ -1346,41 +1507,64 @@ class ReviewRepository(
             }
             val contents = contentsByConcept[item.conceptId].orEmpty().filter { it.text.isNotBlank() }
 
-            val sourceContents = contents.filter { it.languageCode != baseTargetLang }
-            val targetContents = contents.filter { it.languageCode == baseTargetLang }
+            val isFaPromptCard = item.direction == CardDirection.REVERSE &&
+                concept.languageCode.equals(baseTargetLang, ignoreCase = true)
 
-            val primarySource = sourceContents.firstOrNull()
-            val targetTranslations = targetContents.map { it.text.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-            if (primarySource == null || targetTranslations.isEmpty()) {
-                orphanItemIds.add(item.id)
-                continue
+            val prompt: String
+            val answers: List<String>
+            val cardNote: String?
+
+            if (isFaPromptCard) {
+                val faPromptText = concept.fullText?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: contents.firstOrNull { it.languageCode == baseTargetLang }?.text?.trim()
+                val linkedEs = trDaoForCards?.getActiveEsForFa(concept.id).orEmpty()
+                val esAnswers = linkedEs.map { it.linkedText.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                if (faPromptText.isNullOrBlank() || esAnswers.isEmpty()) {
+                    orphanItemIds.add(item.id)
+                    continue
+                }
+                prompt = faPromptText
+                answers = esAnswers
+                cardNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
+            } else {
+                val sourceContents = contents.filter { it.languageCode != baseTargetLang }
+                val targetContents = contents.filter { it.languageCode == baseTargetLang }
+
+                val primarySource = sourceContents.firstOrNull()
+                val targetTranslations = targetContents.map { it.text.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                if (primarySource == null || targetTranslations.isEmpty()) {
+                    orphanItemIds.add(item.id)
+                    continue
+                }
+
+                val sourceVariants = sourceContents.map { it.text.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .ifEmpty { listOf(primarySource.text.trim()) }
+
+                prompt = if (item.direction == CardDirection.NORMAL) {
+                    sourceVariants.joinToString(" / ")
+                } else {
+                    targetTranslations.joinToString("، ")
+                }
+                answers = if (item.direction == CardDirection.NORMAL) {
+                    targetTranslations
+                } else {
+                    sourceVariants
+                }
+                cardNote = primarySource.note
+                    ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
             }
-
-            val sourceVariants = sourceContents.map { it.text.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-                .ifEmpty { listOf(primarySource.text.trim()) }
 
             val learning = learningMap[item.conceptId to item.direction]
             val stage = learning?.stage ?: Stage.DAILY
             val diffState = difficultyMap[item.conceptId to item.direction]
             val diff = diffState?.current ?: VocabularyDifficulty.EASY
             val category = concept.categoryId?.let { categoryNameMap[it] }
-
-            val prompt = if (item.direction == CardDirection.NORMAL) {
-                sourceVariants.joinToString(" / ")
-            } else {
-                targetTranslations.joinToString("، ")
-            }
-            val answers = if (item.direction == CardDirection.NORMAL) {
-                targetTranslations
-            } else {
-                sourceVariants
-            }
-            val cardNote = primarySource.note
-                ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
 
             val cardRelations = relationsByConcept[item.conceptId].orEmpty()
                 .deduplicateByRelatedConcept()
@@ -1500,6 +1684,22 @@ class ReviewRepository(
         val bilingualBlockedSemanticsByCard = HashMap<String, List<QuizDistractorScorer.PrecomputedSemantic>>()
         if (bilingualActive && trDao != null) {
             for (cId in sessionConceptIds) {
+                val isFaPrompt = loaded.conceptsMap[cId]?.languageCode.equals("fa", ignoreCase = true)
+                if (isFaPrompt) {
+                    val esLinks = trDao.getActiveEsForFa(cId)
+                    if (esLinks.isEmpty()) continue
+                    val eqIds = HashSet<String>()
+                    val eqTexts = HashSet<String>()
+                    for (es in esLinks) {
+                        eqIds.add(es.linkedConceptId)
+                        if (es.linkedText.isNotBlank()) {
+                            eqTexts.add(es.linkedText)
+                        }
+                    }
+                    bilingualBlockedIdsByCard[cId] = eqIds
+                    bilingualBlockedSemanticsByCard[cId] = eqTexts.map { QuizDistractorScorer.precomputeSemantic(it) }
+                    continue
+                }
                 val faLinks = trDao.getActiveFaForEs(cId)
                 if (faLinks.isEmpty()) continue
                 if (targetDirection == CardDirection.REVERSE) {

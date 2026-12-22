@@ -1330,7 +1330,66 @@ final class SyncService
      */
     public function getCutoverStatus(): array
     {
-        return V5CutoverConfig::statusSnapshot($this->userCardStateTableExists());
+        $status = V5CutoverConfig::statusSnapshot($this->userCardStateTableExists());
+        $status['reconciliationSummary'] = $this->readReconciliationSummaryCounts();
+        return $status;
+    }
+
+    /**
+     * Read-only non-PII aggregate counts from user_card_state_reconciliation for cutover monitoring.
+     *
+     * @return array<string, int>|null
+     */
+    private function readReconciliationSummaryCounts(): ?array
+    {
+        try {
+            $stmt = $this->pdo->query(
+                'SELECT resolution_status, COUNT(*) AS cnt FROM user_card_state_reconciliation GROUP BY resolution_status'
+            );
+            if ($stmt === false) {
+                return null;
+            }
+            $summary = ['total' => 0];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $statusKey = (string) ($row['resolution_status'] ?? 'UNKNOWN');
+                $count = (int) ($row['cnt'] ?? 0);
+                $summary[$statusKey] = $count;
+                $summary['total'] += $count;
+            }
+            return $summary;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Looks up a user_card_state row by multilingual prompt key first when columns exist,
+     * falling back to the legacy (user_id, concept_id, direction) rollback-safe unique key.
+     *
+     * @return array<string, mixed>|false
+     */
+    private function findUserCardStateRow(
+        int $userId,
+        int $conceptInternalId,
+        string $direction,
+        string $targetLang,
+        string $columns = 'id, rev, client_updated_at'
+    ): array|false {
+        if ($this->userCardStateHasPromptColumns()) {
+            $sel = $this->pdo->prepare(
+                "SELECT {$columns} FROM user_card_state WHERE user_id = :uid AND prompt_entry_id = :peid AND target_language = :tlang LIMIT 1"
+            );
+            $sel->execute(['uid' => $userId, 'peid' => $conceptInternalId, 'tlang' => $targetLang]);
+            $row = $sel->fetch(PDO::FETCH_ASSOC);
+            if ($row !== false) {
+                return $row;
+            }
+        }
+        $legacySel = $this->pdo->prepare(
+            "SELECT {$columns} FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1"
+        );
+        $legacySel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+        return $legacySel->fetch(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -1391,17 +1450,13 @@ final class SyncService
             && $stage === 'DAILY'
             && $sm2Reps === 0
             && $fsrsReps === 0;
-        $sel = $this->pdo->prepare(
-            'SELECT id, rev, client_updated_at FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-        );
-        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-        $existing = $sel->fetch(PDO::FETCH_ASSOC);
-        if ($existing === false && $isUntouched) {
-            return;
-        }
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, rev, client_updated_at');
+        if ($existing === false && $isUntouched) {
+            return;
+        }
         if ($existing !== false) {
             $this->pdo->prepare(
                 'UPDATE user_card_state
@@ -1500,17 +1555,13 @@ final class SyncService
             && $consecutiveCorrect === 0
             && $consecutiveWrong === 0
             && $hasReachedVeryHard === 0;
-        $sel = $this->pdo->prepare(
-            'SELECT id, has_reached_very_hard, client_updated_at FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-        );
-        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-        $existing = $sel->fetch(PDO::FETCH_ASSOC);
-        if ($existing === false && $isUntouched) {
-            return;
-        }
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, has_reached_very_hard, client_updated_at');
+        if ($existing === false && $isUntouched) {
+            return;
+        }
         if ($existing !== false) {
             $effectiveVh = ($hasReachedVeryHard === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
             $this->pdo->prepare(
@@ -1585,11 +1636,8 @@ final class SyncService
         if (!$this->userCardStateTableExists()) {
             return;
         }
-        $sel = $this->pdo->prepare(
-            'SELECT id, last_attempt_at, last_device_id FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-        );
-        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $pair['targetLanguage'], 'id, last_attempt_at, last_device_id');
         $lapseInc = $isCorrect === 1 ? 0 : 1;
         if ($existing !== false) {
             $prevAt = (int) $existing['last_attempt_at'];
@@ -1615,7 +1663,6 @@ final class SyncService
                 'uid' => $userId,
             ]);
         } else {
-            $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
             $hasPromptCols = $this->userCardStateHasPromptColumns();
             $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
             $extraVal = $hasPromptCols ? ', :peid, :plang' : '';

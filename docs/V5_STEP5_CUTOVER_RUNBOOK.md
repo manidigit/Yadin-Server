@@ -108,10 +108,11 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 | مجموعه آزمون | نتیجه |
 | --- | --- |
-| پایتون (`python3 -m unittest discover -s tests -v`) | **`42/42`** موفق (`3.280s`) |
-| وب (`node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs`) | **`61/61`** موفق (`420.9ms`) |
+| پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`) | **`64/64`** موفق (با ۱ رد مشروط نبود فایل seed محلی) |
+| وب (`node --test tests/*.test.mjs`) | **`87/87`** موفق (`521ms`) در ۴ مجموعه آزمون |
 | اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) | **`193/193`** در `26` مجموعه (۰ خطا، ۰ ناموفق) |
 
 > **یادآوری صادقانه محدودیت محیط:** به دلیل نبود `php` CLI و سرور زنده MariaDB در این کانتینر، `tests/run.php` و کوئری‌های بخش ۳ روی داده واقعی کاربران در محیط عملیاتی پیش از تعویض `V5_BILINGUAL_REVIEW_MODE` باید اجرا شوند.
 
 برای چک‌لیست یکپارچه موارد باقیمانده (سرور زنده، پایش ۱۴ تا ۳۰ روزه، تست روی دستگاه واقعی، `487` مدخل ترکیبی و `5` جفت نیم‌فاصله و دو مورد تعویق‌افتاده) فایل `docs/V5_REMAINING_TASKS.md` را ببینید.
+

@@ -99,6 +99,44 @@ export function resolveEffectiveV5CutoverMode(settings, serverCutover = null) {
   return 'legacy';
 }
 
+/**
+ * Shared prompt-pool selector across Dashboard stats, Review Setup counts, Library view,
+ * and Review Session builder so REVERSE deduplicated Persian counts stay strictly consistent.
+ */
+export function resolveActivePromptPool({
+  concepts = [],
+  direction = 'NORMAL',
+  settings = null,
+  v5CutoverMode = null,
+  serverCutover = null,
+  bilingualCatalog = null,
+  currentUserId = null,
+} = {}) {
+  const activeDir = String(direction || settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
+    ? 'REVERSE'
+    : 'NORMAL';
+  const effectiveMode = v5CutoverMode
+    ? resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode })
+    : resolveEffectiveV5CutoverMode(settings || {}, serverCutover);
+  const useReverseFaPool = activeDir === 'REVERSE'
+    && effectiveMode === 'bilingual'
+    && Boolean(bilingualCatalog?.faById?.size);
+  if (useReverseFaPool) {
+    return {
+      pool: buildReverseFaPromptPool(bilingualCatalog, { currentUserId }),
+      isReverseFaPool: true,
+      effectiveMode,
+      activeDir,
+    };
+  }
+  return {
+    pool: Array.isArray(concepts) ? concepts : [],
+    isReverseFaPool: false,
+    effectiveMode,
+    activeDir,
+  };
+}
+
 function parseBoolSetting(val, fallback) {
   if (typeof val === 'boolean') return val;
   if (val === 'true' || val === '1' || val === 1) return true;
@@ -259,17 +297,19 @@ export function computeDashboardStats({
   focusMap = null,
   bilingualCatalog = null,
   currentUserId = null,
+  v5CutoverMode = null,
+  serverCutover = null,
 }) {
   const today = todayDayString();
-  const activeDir = String(settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
-    ? 'REVERSE'
-    : 'NORMAL';
-  const useReverseFaStats = activeDir === 'REVERSE'
-    && resolveReviewCutoverMode(settings || {}) === 'bilingual'
-    && Boolean(bilingualCatalog?.faById?.size);
-  const statsConcepts = useReverseFaStats
-    ? buildReverseFaPromptPool(bilingualCatalog, { currentUserId })
-    : concepts;
+  const { pool: statsConcepts, activeDir } = resolveActivePromptPool({
+    concepts,
+    direction: settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL',
+    settings,
+    v5CutoverMode,
+    serverCutover,
+    bilingualCatalog,
+    currentUserId,
+  });
   const dueCounts = { NORMAL: 0, REVERSE: 0 };
   const stageCounts = {
     NORMAL: { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 },
@@ -1440,6 +1480,10 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
   shuffleInPlace(options);
   const correctIndex = options.findIndex((o) => o.isCorrect);
 
+  const legacyValidTexts = Array.from(new Set(
+    (Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
+      .concat(answer ? [answer] : [])
+  ));
   const legacyResult = {
     prompt,
     promptDir,
@@ -1448,6 +1492,8 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
     spanishText,
     options: options.map((o) => o.text),
     correctIndex,
+    validAnswerTexts: legacyValidTexts,
+    combinedAnswerDisplay: legacyValidTexts.join('، ') || answer,
   };
   if (cutoverMode === 'shadow' && bilingualCatalog && targetConcept?.id) {
     const promptId = resolvePromptId();
@@ -1456,12 +1502,14 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
       currentUserId: buildOptions?.currentUserId ?? null,
       stageFilter: buildOptions?.stageFilter ?? null,
       maxStage: buildOptions?.maxStage ?? null,
-      rng: buildOptions?.rng,
+      shuffle: typeof buildOptions?.shuffle === 'function' ? buildOptions.shuffle : ((arr) => shuffleInPlace([...arr])),
     }) : null;
+    const isFallback = Boolean(v5Shadow && (v5Shadow.mode === 'FLASHCARD' || !v5Shadow.quizQuestion));
     legacyResult.shadowComparison = {
       mode: 'shadow',
       v5Available: Boolean(v5Shadow),
-      v5FallbackFlashcard: Boolean(v5Shadow?.isFallbackFlashcard),
+      v5FallbackFlashcard: isFallback,
+      v5FallbackReason: v5Shadow?.fallbackReason || null,
       v5ValidAnswerCount: v5Shadow?.question?.validTargets?.length || 0,
       v5OptionCount: v5Shadow?.quizQuestion?.options?.length || 0,
     };

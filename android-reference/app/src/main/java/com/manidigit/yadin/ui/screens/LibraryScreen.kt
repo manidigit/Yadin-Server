@@ -485,16 +485,24 @@ fun WordItemCard(
     val dimensions = LocalYadinDimensions.current
 
     val isReverse = direction == com.manidigit.yadin.domain.model.CardDirection.REVERSE
+    val isFaConcept = word.sourceContent.languageCode.equals("fa", ignoreCase = true)
     val primaryTargetText = word.targetContents.joinToString("، ") { it.text }
-    val displayPromptText = if (isReverse) {
-        primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
+    val primaryEsSpeakText = if (isFaConcept) {
+        word.targetContents.firstOrNull { !it.languageCode.equals("fa", ignoreCase = true) && it.text.isNotBlank() }?.text
+            ?: word.sourceContent.text.takeIf { !TextUtilities.isRtlText(it) }
+            .orEmpty()
     } else {
         word.sourceContent.text
     }
-    val displayAnswerText = if (isReverse) {
-        word.sourceContent.text
-    } else {
-        primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
+    val displayPromptText = when {
+        isFaConcept && isReverse -> word.sourceContent.text
+        isReverse -> primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
+        else -> word.sourceContent.text
+    }
+    val displayAnswerText = when {
+        isFaConcept && isReverse -> primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
+        isReverse -> word.sourceContent.text
+        else -> primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
     }
     val (sourceFlag, targetFlag) = if (isReverse) {
         "🇮🇷" to "🇪🇸"
@@ -628,7 +636,12 @@ fun WordItemCard(
                     onToggle = onToggleFocus,
                     modifier = Modifier.testTag("library_focus_${word.concept.id}")
                 )
-                SpeakButton(text = word.sourceContent.text, languageCode = word.sourceContent.languageCode)
+                if (primaryEsSpeakText.isNotBlank()) {
+                    SpeakButton(
+                        text = primaryEsSpeakText,
+                        languageCode = com.manidigit.yadin.domain.model.LanguageConstants.DEFAULT_SOURCE_LANGUAGE
+                    )
+                }
             }
         }
     }

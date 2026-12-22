@@ -67,6 +67,19 @@ class CloudApiClient(
         CloudJsonCodec.parseAuthConfig(response.body)
     }
 
+    suspend fun fetchReadyCutover(): ServerV5CutoverDto? = withContext(Dispatchers.IO) {
+        val response = executeRawRequest(
+            method = "GET",
+            path = "/ready",
+            jsonBody = null,
+            bearerToken = null
+        )
+        if (response.status !in 200..299) {
+            return@withContext null
+        }
+        CloudJsonCodec.parseReadyCutover(response.body)
+    }
+
     suspend fun login(identifier: String, password: String): CloudAccountSession = withContext(Dispatchers.IO) {
         val cleanId = identifier.trim()
         if (cleanId.isEmpty() || password.isEmpty()) {

@@ -226,6 +226,7 @@ class CloudSyncManager(
 
                 // ۳. همگام‌سازی دسته‌بندی‌های سراسری و شخصی پیش از دریافت واژگان و تغییرات (AUD-15, AUD-21, AUD-28)
                 syncCategoriesFromServer()
+                syncServerV5CutoverSafely()
 
                 // ۴. اگر این حساب برای اولین بار روی این دستگاه همگام می‌شود، تنظیمات و واژگان شخصی سرور را دریافت کن
                 if (isFirstSyncForAccount) {
@@ -895,6 +896,27 @@ class CloudSyncManager(
     /**
      * همگام‌سازی دسته‌بندی‌های سراسری و شخصی کاربر از سرور پیش از اعمال واژگان (AUD-15, AUD-21).
      */
+    private suspend fun syncServerV5CutoverSafely() {
+        try {
+            val dto = apiClient.fetchReadyCutover() ?: return
+            val mode = com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(dto.bilingualReviewMode)
+            val safeWindow = dto.monitoringWindowDays.coerceIn(
+                com.manidigit.yadin.domain.config.V5CutoverConfig.MIN_MONITORING_WINDOW_DAYS,
+                365
+            )
+            val safeRule = dto.nToOneRule.trim().lowercase().ifEmpty {
+                com.manidigit.yadin.domain.config.V5CutoverConfig.N_TO_ONE_CONSERVATIVE
+            }
+            settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE, mode.wireValue))
+            settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS, dto.lazyCardStateReads.toString()))
+            settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE, dto.legacyDualWrite.toString()))
+            settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_N_TO_ONE_RULE, safeRule))
+            settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_MONITORING_WINDOW_DAYS, safeWindow.toString()))
+        } catch (_: Exception) {
+            // Offline or unreachable /ready must never block sync
+        }
+    }
+
     private suspend fun syncCategoriesFromServer() {
         try {
             val globalCats = try {

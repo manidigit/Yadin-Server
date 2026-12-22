@@ -14,7 +14,9 @@ import {
   buildQuizQuestion,
   computeDashboardStats,
   extractConceptTexts,
+  resolveActivePromptPool,
 } from '../web/js/core/reviewEngine.js';
+import { computeReviewSetupCounts } from '../web/js/ui/reviewViews.js';
 
 function makeBilingualCatalogFixture() {
   const esConcepts = [
@@ -900,4 +902,127 @@ test('Priority Acceptance 7: practicing FA->ES prioritizes linked ES->FA cards s
   assert.ok(pickedIds.has('es-hogar'), 'Linked es-hogar must be prioritized via FA->ES opposite history');
   assert.ok(pickedIds.has('es-vivienda'), 'Linked es-vivienda (even stage 10) must be prioritized in NORMAL via Bucket 2');
   assert.equal(learningMap.has('es-casa:NORMAL'), false, 'Reading priority must NOT create synthetic state in opposite path');
+});
+
+test('Stage 4 Parity: resolveActivePromptPool and computeReviewSetupCounts agree in REVERSE bilingual mode and report DAILY_QUOTA_REACHED', () => {
+  const catalog = makeBilingualCatalogFixture();
+  const esConcepts = Array.from(catalog.esById.values());
+  const poolReverse = resolveActivePromptPool({
+    concepts: esConcepts,
+    direction: 'REVERSE',
+    settings: { v5BilingualReviewMode: 'bilingual' },
+    v5CutoverMode: 'bilingual',
+    serverCutover: null,
+    bilingualCatalog: catalog,
+    currentUserId: null,
+  });
+  const stats = computeDashboardStats({
+    concepts: esConcepts,
+    categories: [],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    historyRows: [],
+    settings: { defaultDirection: 'REVERSE', v5BilingualReviewMode: 'bilingual' },
+    focusMap: new Map(),
+    bilingualCatalog: catalog,
+    v5CutoverMode: 'bilingual',
+    serverCutover: null,
+    currentUserId: null,
+  });
+  const setupZeroQuota = computeReviewSetupCounts({
+    allConcepts: esConcepts,
+    categories: [],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    focusMap: new Map(),
+    historyRows: [],
+    settings: { v5BilingualReviewMode: 'bilingual' },
+    serverCutover: null,
+    bilingualCatalog: catalog,
+    user: { id: 1 },
+    reviewSetup: {
+      direction: 'REVERSE',
+      reviewType: 'DAILY',
+      practiceFilter: 'ALL',
+      maxCards: 20,
+      onlyFocused: false,
+      freePracticeFocus: false,
+      categoryIds: [],
+      entryTypes: [],
+      grammarRoles: [],
+      onlyNegatives: false,
+      difficulties: [],
+    },
+  }, {
+    isFullAccess: false,
+    entitlements: { maxDailyReviews: 0, maxNewPublicStage: 3 },
+  });
+
+  assert.equal(poolReverse.pool.every((c) => c.languageCode === 'fa'), true, 'REVERSE bilingual pool must contain unique FA prompts only');
+  assert.equal(stats.totalConcepts, poolReverse.pool.length, 'Dashboard totalConcepts must match resolveActivePromptPool count');
+  assert.equal(setupZeroQuota.stopReason, 'DAILY_QUOTA_REACHED');
+  assert.equal(setupZeroQuota.quota.remaining, 0);
+  assert.ok(setupZeroQuota.eligibleTotal > 0, 'eligibleTotal reflects filter pool size');
+});
+
+test('Stage 4 Parity: buildQuizQuestion shadow branch uses shuffle, computes v5FallbackFlashcard accurately, and preserves legacy option IDs', () => {
+  const catalog = makeBilingualCatalogFixture();
+  const legacyConcepts = [
+    {
+      id: 'es-casa',
+      categoryId: 'cat-home',
+      entryType: 'WORD',
+      active: true,
+      contents: [
+        { languageCode: 'es', text: 'casa', translationIndex: 0 },
+        { languageCode: 'fa', text: 'خانه', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-perro',
+      categoryId: 'cat-nature',
+      entryType: 'WORD',
+      active: true,
+      contents: [
+        { languageCode: 'es', text: 'perro', translationIndex: 0 },
+        { languageCode: 'fa', text: 'سگ', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-libro',
+      categoryId: 'cat-edu',
+      entryType: 'WORD',
+      active: true,
+      contents: [
+        { languageCode: 'es', text: 'libro', translationIndex: 0 },
+        { languageCode: 'fa', text: 'کتاب', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-mesa',
+      categoryId: 'cat-home',
+      entryType: 'WORD',
+      active: true,
+      contents: [
+        { languageCode: 'es', text: 'mesa', translationIndex: 0 },
+        { languageCode: 'fa', text: 'میز', translationIndex: 0 },
+      ],
+    },
+  ];
+  const target = legacyConcepts[0];
+
+  const qShadow = buildQuizQuestion(target, legacyConcepts, 'NORMAL', 'BEGINNER', new Map(), {
+    v5CutoverMode: 'shadow',
+    bilingualCatalog: catalog,
+    promptId: 'es-casa',
+    rng: () => 0.25,
+  });
+  assert.ok(qShadow, 'Shadow mode must produce legacy quiz question');
+  assert.equal(qShadow.cutoverEngine, undefined, 'Shadow mode preserves untouched legacy output without cutoverEngine tag');
+  assert.ok(qShadow.shadowComparison, 'shadowComparison metadata must be attached in shadow mode');
+  assert.equal(qShadow.shadowComparison.mode, 'shadow');
+  assert.equal(typeof qShadow.shadowComparison.v5FallbackFlashcard, 'boolean');
+  assert.equal(qShadow.options.length, 4);
+  assert.ok(String(qShadow.combinedAnswerDisplay || '').length > 0);
+  assert.equal(qShadow.options[qShadow.correctIndex], qShadow.answer);
 });

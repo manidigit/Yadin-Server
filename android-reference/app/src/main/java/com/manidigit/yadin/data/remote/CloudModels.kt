@@ -528,6 +528,23 @@ object CloudJsonCodec {
         return SimpleJson.stringify(mapOf("operations" to opMaps))
     }
 
+    fun parseReadyCutover(jsonText: String): ServerV5CutoverDto? {
+        return try {
+            val map = SimpleJson.parseObject(jsonText)
+            val cutover = map.obj("v5Cutover") ?: return null
+            ServerV5CutoverDto(
+                bilingualReviewMode = cutover.str("bilingualReviewMode") ?: "legacy",
+                lazyCardStateReads = cutover.boolVal("lazyCardStateReads", false),
+                legacyDualWrite = cutover.boolVal("legacyDualWrite", true),
+                nToOneRule = cutover.str("nToOneRule") ?: "conservative",
+                monitoringWindowDays = cutover.intVal("monitoringWindowDays", 30),
+                userCardStateTableReady = cutover.boolVal("userCardStateTableReady", false)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun extractApiError(httpStatus: Int, body: String): CloudApiException {
         return try {
             val map = SimpleJson.parseObject(body)
@@ -540,3 +557,12 @@ object CloudJsonCodec {
         }
     }
 }
+
+data class ServerV5CutoverDto(
+    val bilingualReviewMode: String,
+    val lazyCardStateReads: Boolean,
+    val legacyDualWrite: Boolean,
+    val nToOneRule: String,
+    val monitoringWindowDays: Int,
+    val userCardStateTableReady: Boolean
+)

@@ -214,4 +214,96 @@ class V5CutoverConfigTest {
         assertEquals("fa-home", queue[1].promptId)
         assertNull(queue[1].minPriorityStage)
     }
+
+    @Test
+    fun oppositeDirectionPriorityRespectsThreeBucketsAndIgnoresDeletedLinks() {
+        val concepts = mapOf(
+            "fa-due" to ConceptEntity(
+                id = "fa-due", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "آب", priorityStage = 5, scope = "global", active = true
+            ),
+            "fa-opp" to ConceptEntity(
+                id = "fa-opp", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "خانه", priorityStage = 10, scope = "global", active = true
+            ),
+            "fa-deleted-link" to ConceptEntity(
+                id = "fa-deleted-link", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "کتاب", priorityStage = 2, scope = "global", active = true
+            ),
+            "fa-normal" to ConceptEntity(
+                id = "fa-normal", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "fa", fullText = "نان", priorityStage = 3, scope = "global", active = true
+            ),
+            "es-casa" to ConceptEntity(
+                id = "es-casa", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "es", fullText = "casa", priorityStage = 1, scope = "global", active = true
+            ),
+            "es-hogar" to ConceptEntity(
+                id = "es-hogar", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "es", fullText = "hogar", priorityStage = 4, scope = "global", active = true
+            ),
+            "es-libro" to ConceptEntity(
+                id = "es-libro", categoryId = "cat", entryType = EntryType.WORD,
+                languageCode = "es", fullText = "libro", priorityStage = 1, scope = "global", active = true
+            )
+        )
+        val translations = listOf(
+            TranslationEntity(id = "t1", esId = "es-casa", faId = "fa-opp", esOrder = 0, faOrder = 0, scope = "global"),
+            TranslationEntity(id = "t2", esId = "es-hogar", faId = "fa-opp", esOrder = 0, faOrder = 1, scope = "global"),
+            TranslationEntity(id = "t3-del", esId = "es-libro", faId = "fa-deleted-link", esOrder = 0, faOrder = 0, scope = "global", deletedAt = 999L)
+        )
+        val practicedNormal = setOf("es-casa", "es-libro")
+        val oppIds = BilingualReviewEngine.collectOppositePracticedPromptIds(
+            conceptsById = concepts,
+            translations = translations,
+            activeDirection = CardDirection.REVERSE,
+            isPracticed = { id, dir -> dir == CardDirection.NORMAL && id in practicedNormal }
+        )
+        assertEquals(setOf("fa-opp"), oppIds)
+
+        val ordered = BilingualReviewEngine.partitionByOppositeDirectionPriority(
+            candidates = listOf("fa-normal", "fa-deleted-link", "fa-opp", "fa-due"),
+            isUrgentDue = { it == "fa-due" },
+            idOf = { it },
+            oppositePracticedIds = oppIds
+        )
+        assertEquals(listOf("fa-due", "fa-opp", "fa-normal", "fa-deleted-link"), ordered)
+
+        val faOppQuestion = BilingualReviewEngine.buildPromptQuestion(
+            promptId = "fa-opp",
+            direction = CardDirection.REVERSE,
+            conceptsById = concepts,
+            translations = translations
+        )
+        assertNotNull(faOppQuestion)
+        assertEquals("casa، hogar", faOppQuestion!!.combinedAnswerDisplay)
+    }
+
+    @Test
+    fun parseReadyCutoverParsesValidPayloadAndFailsSoftWhenMalformed() {
+        val validJson = """
+            {
+              "status": "ready",
+              "v5Cutover": {
+                "bilingualReviewMode": "shadow",
+                "lazyCardStateReads": false,
+                "legacyDualWrite": true,
+                "nToOneRule": "conservative",
+                "monitoringWindowDays": 30,
+                "userCardStateTableReady": true
+              }
+            }
+        """.trimIndent()
+        val parsed = com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover(validJson)
+        assertNotNull(parsed)
+        assertEquals("shadow", parsed!!.bilingualReviewMode)
+        assertFalse(parsed.lazyCardStateReads)
+        assertTrue(parsed.legacyDualWrite)
+        assertEquals("conservative", parsed.nToOneRule)
+        assertEquals(30, parsed.monitoringWindowDays)
+        assertTrue(parsed.userCardStateTableReady)
+
+        assertNull(com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover("{}"))
+        assertNull(com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover("not-json"))
+    }
 }

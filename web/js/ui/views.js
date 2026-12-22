@@ -43,6 +43,7 @@ import {
   extractConceptTexts,
   getTieredAchievementGroups,
   RELATION_TYPE_LABELS,
+  resolveActivePromptPool,
 } from '../core/reviewEngine.js';
 
 const STAGE_LABELS = {
@@ -980,7 +981,16 @@ export function renderLibraryView(ctx) {
   const start = (f.page - 1) * pageSize;
   const slice = filtered.slice(start, start + pageSize);
 
-  const totalActiveCount = state.allConcepts.filter((c) => c.active !== false).length;
+  const dir = state.settings?.defaultDirection || 'NORMAL';
+  const { pool: activePool } = resolveActivePromptPool({
+    concepts: state.allConcepts,
+    direction: dir,
+    settings: state.settings,
+    serverCutover: state.serverCutover || null,
+    bilingualCatalog: state.bilingualCatalog || null,
+    currentUserId: state.user?.id ?? null,
+  });
+  const totalActiveCount = activePool.filter((c) => c.active !== false).length;
   const personalActiveCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false).length;
   const trashCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active === false).length;
 
@@ -1244,7 +1254,11 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
 
   return el('div', { className: 'word-cards-list' },
     ...slice.map((concept) => {
-      const { primaryEs, combinedFa, faRows } = extractConceptTexts(concept);
+      const { primaryEs, primaryFa, combinedFa, allEsTexts, faRows } = extractConceptTexts(concept);
+      const isFaPrompt = String(concept.languageCode || '').toLowerCase() === 'fa';
+      const combinedEs = allEsTexts.join('، ');
+      const displayFaText = isFaPrompt ? (concept.fullText || primaryFa || combinedFa) : combinedFa;
+      const displayEsText = isFaPrompt ? (combinedEs || primaryEs) : primaryEs;
       const firstNote = faRows.map((r) => String(r.note || '').trim()).find(Boolean) || '';
       const ls = state.learningMap.get(`${concept.id}:${dir}`);
       const ds = state.difficultyMap.get(`${concept.id}:${dir}`);
@@ -1253,13 +1267,13 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
       const stageMeta = STAGE_META[stageKey] || STAGE_META.DAILY;
       const diffMeta = DIFF_META_MAP[diffKey] || DIFF_META_MAP.EASY;
 
-      const draft = state.user?.role === 'admin' && concept.scope !== 'personal'
+      const draft = state.user?.role === 'admin' && !isFaPrompt && concept.scope !== 'personal'
         ? state.adminDraftsMap?.get(concept.id) || null
         : null;
       const isFocused = Boolean(state.focusMap?.has(concept.id));
       const relCount = state.relationsByConcept?.get(concept.id)?.length || 0;
       const isInactivePersonal = concept.scope === 'personal' && concept.active === false;
-      const isReverse = dir === 'REVERSE';
+      const isReverse = dir === 'REVERSE' || isFaPrompt;
 
       const speakBtn = primaryEs && state.settings.ttsEnabled !== false
         ? el('button', {
@@ -1282,11 +1296,11 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
           isReverse
             ? el('div', { className: 'word-card-fa-wrap', style: { flex: 1, minWidth: 0 } },
                 el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0, marginTop: '2px' } }, '🇮🇷'),
-                el('div', { className: 'word-fa-blue' }, combinedFa || '—')
+                el('div', { className: 'word-fa-blue', dir: 'rtl' }, displayFaText || '—')
               )
             : el('div', { className: 'word-card-es-wrap' },
                 el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0 } }, '🇪🇸'),
-                el('span', { className: 'word-card-es' }, primaryEs || '—')
+                el('span', { className: 'word-card-es', dir: 'ltr' }, displayEsText || '—')
               ),
           el('div', { className: 'word-card-pills' },
             el('span', { className: `status-pill ${stageMeta.tone}` },
@@ -1314,11 +1328,11 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
           isReverse
             ? el('div', { className: 'word-card-es-wrap' },
                 el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0 } }, '🇪🇸'),
-                el('span', { className: 'word-card-es', style: { color: 'var(--primary)' } }, primaryEs || '—')
+                el('span', { className: 'word-card-es', dir: 'ltr', style: { color: 'var(--primary)' } }, displayEsText || '—')
               )
             : el('div', { className: 'word-card-fa-wrap' },
                 el('span', { 'aria-hidden': 'true', style: { fontSize: '1.05rem', flexShrink: 0, marginTop: '2px' } }, '🇮🇷'),
-                el('div', { className: 'word-fa-blue' }, combinedFa || '—')
+                el('div', { className: 'word-fa-blue', dir: 'rtl' }, displayFaText || '—')
               ),
           speakBtn
         ),
@@ -1394,8 +1408,18 @@ export function filterConcepts(state) {
   const qNorm = normalizeForSearch(f.query || '');
   const dir = state.settings?.defaultDirection || 'NORMAL';
   const showTrash = f.scope === 'INACTIVE';
+  const { pool: sourceConcepts } = showTrash
+    ? { pool: state.allConcepts || [] }
+    : resolveActivePromptPool({
+        concepts: state.allConcepts || [],
+        direction: dir,
+        settings: state.settings,
+        serverCutover: state.serverCutover || null,
+        bilingualCatalog: state.bilingualCatalog || null,
+        currentUserId: state.user?.id ?? null,
+      });
 
-  const matchedList = state.allConcepts.filter((c) => {
+  const matchedList = sourceConcepts.filter((c) => {
     if (showTrash) {
       if (c.scope !== 'personal' || c.active !== false) return false;
     } else {
@@ -2857,6 +2881,46 @@ export function buildWordDetailModal(ctx, concept) {
     }, svgIcon('link', 15), 'ثبت ارتباط معنایی')
   );
 
+  const isFaPrompt = String(concept.languageCode || '').toLowerCase() === 'fa';
+  const faPromptTitle = concept.fullText || faRows[0]?.text || '';
+  const detailHeading = isFaPrompt
+    ? el('div', { className: 'row-between', style: { gap: '10px' } },
+        el('h2', { className: 'fa-text', dir: 'rtl', style: { margin: 0, fontSize: '1.6rem' } }, faPromptTitle),
+        el('span', { className: 'badge badge-primary' }, 'fa ← es')
+      )
+    : el('div', { className: 'row-between', style: { gap: '10px' } },
+        el('h2', { className: 'es-text', dir: 'ltr', style: { margin: 0, fontSize: '1.6rem' } }, primaryEs),
+        primaryEs ? el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => speakSpanish(primaryEs, state.settings),
+        }, svgIcon('volume', 16), 'تلفظ') : null
+      );
+  const detailTranslations = isFaPrompt
+    ? el('div', { className: 'translation-list' },
+        ...esRows.map((row) =>
+          el('div', { className: 'translation-item row-between', style: { gap: '8px' } },
+            el('div', { className: 'translation-item-main es-text', dir: 'ltr' }, row.text),
+            state.settings.ttsEnabled !== false
+              ? el('button', {
+                  type: 'button',
+                  className: 'btn btn-secondary btn-sm',
+                  'aria-label': `تلفظ ${row.text}`,
+                  onClick: () => speakSpanish(row.text, state.settings),
+                }, svgIcon('volume', 14))
+              : null
+          )
+        )
+      )
+    : el('div', { className: 'translation-list' },
+        ...faRows.map((row) =>
+          el('div', { className: 'translation-item' },
+            el('div', { className: 'translation-item-main', dir: 'rtl' }, row.text),
+            row.note ? el('div', { className: 'translation-item-note' }, row.note) : null
+          )
+        )
+      );
+
   return el('div', { className: 'modal-card stack' },
     el('div', { className: 'row-between' },
       el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
@@ -2867,27 +2931,10 @@ export function buildWordDetailModal(ctx, concept) {
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
-    el('div', { className: 'row-between', style: { gap: '10px' } },
-      el('h2', { className: 'es-text', style: { margin: 0, fontSize: '1.6rem' } }, primaryEs),
-      primaryEs ? el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        onClick: () => speakSpanish(primaryEs, state.settings),
-      }, svgIcon('volume', 16), 'تلفظ') : null
-    ),
-    el('div', { className: 'translation-list' },
-      ...faRows.map((row) =>
-        el('div', { className: 'translation-item' },
-          el('div', { className: 'translation-item-main' }, row.text),
-          row.note ? el('div', { className: 'translation-item-note' }, row.note) : null
-        )
-      )
-    ),
-    esRows.length > 1
-      ? el('div', { className: 'muted', style: { fontSize: '0.84rem' } },
-          'صورت‌های دیگر: ',
-          el('span', { className: 'es-text' }, esRows.slice(1).map((r) => r.text).join(' / '))
-        )
+    detailHeading,
+    detailTranslations,
+    (!isFaPrompt && esRows.length > 1)
+      ? el('div', { className: 'text-sm text-muted', dir: 'ltr' }, `املاهای دیگر: ${esRows.slice(1).map((r) => r.text).join('، ')}`)
       : null,
     el('div', { className: 'focus-pool-banner stack', style: { gap: '8px' } },
       el('div', { className: 'row-between' },

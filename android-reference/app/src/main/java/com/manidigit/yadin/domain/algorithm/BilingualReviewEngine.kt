@@ -36,7 +36,10 @@ data class BilingualPromptQuestion(
     val validTargets: List<BilingualTargetEntry>,
     val validAnswerIds: Set<String>,
     val validAnswerNormalized: Set<String>
-)
+) {
+    val combinedAnswerDisplay: String
+        get() = validTargets.joinToString("، ") { it.text }
+}
 
 data class BilingualQuizQuestion(
     val promptId: String,
@@ -48,7 +51,10 @@ data class BilingualQuizQuestion(
     val optionIds: List<String>,
     val correctIndex: Int,
     val validAnswerTexts: List<String>
-)
+) {
+    val combinedAnswerDisplay: String
+        get() = validAnswerTexts.joinToString("، ")
+}
 
 data class BilingualQuizBuildResult(
     val isFallbackFlashcard: Boolean,
@@ -496,5 +502,79 @@ object BilingualReviewEngine {
             }
             .filter { it.eligibleForPrompt && it.validTargets.isNotEmpty() }
             .sortedWith(compareBy({ it.minPriorityStage ?: Int.MAX_VALUE }, { it.promptId }))
+    }
+
+    /**
+     * Symmetric read-only lookup of active prompt IDs in [activeDirection] that have at least one
+     * directly linked, active, accessible concept practiced in the opposite direction.
+     * Never mutates learning state or creates synthetic attempts.
+     */
+    fun collectOppositePracticedPromptIds(
+        conceptsById: Map<String, ConceptEntity>,
+        translations: List<TranslationEntity>,
+        activeDirection: CardDirection,
+        isPracticed: (conceptId: String, oppositeDirection: CardDirection) -> Boolean,
+        allowedPersonalScopes: Set<String> = setOf("personal")
+    ): Set<String> {
+        val isActiveReverse = activeDirection == CardDirection.REVERSE
+        val oppositeDirection = if (isActiveReverse) CardDirection.NORMAL else CardDirection.REVERSE
+        val expectedOppLang = if (isActiveReverse) "es" else "fa"
+        val expectedActiveLang = if (isActiveReverse) "fa" else "es"
+
+        val result = HashSet<String>()
+        for (tr in translations) {
+            if (tr.deletedAt != null) continue
+            if (!isScopeAccessible(tr.scope, allowedPersonalScopes)) continue
+
+            val oppId = if (isActiveReverse) tr.esId else tr.faId
+            val activeId = if (isActiveReverse) tr.faId else tr.esId
+            val oppNode = conceptsById[oppId] ?: continue
+            val activeNode = conceptsById[activeId] ?: continue
+
+            if (!oppNode.active || !activeNode.active) continue
+            if (!oppNode.languageCode.equals(expectedOppLang, ignoreCase = true)) continue
+            if (!activeNode.languageCode.equals(expectedActiveLang, ignoreCase = true)) continue
+            if (!isScopeAccessible(oppNode.scope, allowedPersonalScopes)) continue
+            if (!isScopeAccessible(activeNode.scope, allowedPersonalScopes)) continue
+
+            if (isPracticed(oppId, oppositeDirection)) {
+                result.add(activeId)
+            }
+        }
+        return result
+    }
+
+    /**
+     * Approved 3-bucket pre-slice priority ordering for bilingual sessions:
+     * 1. Urgent due items in the active direction (always preserved ahead of new/priority items)
+     * 2. Eligible items directly linked to a prompt practiced in the opposite direction (no fixed cap)
+     * 3. Remaining eligible candidates in their original order
+     */
+    fun <T> partitionByOppositeDirectionPriority(
+        candidates: List<T>,
+        isUrgentDue: (T) -> Boolean,
+        idOf: (T) -> String,
+        oppositePracticedIds: Set<String>
+    ): List<T> {
+        if (candidates.isEmpty()) return emptyList()
+        if (oppositePracticedIds.isEmpty()) {
+            val due = ArrayList<T>()
+            val rest = ArrayList<T>()
+            for (item in candidates) {
+                if (isUrgentDue(item)) due.add(item) else rest.add(item)
+            }
+            return due + rest
+        }
+        val bucket1Urgent = ArrayList<T>()
+        val bucket2Opposite = ArrayList<T>()
+        val bucket3Normal = ArrayList<T>()
+        for (item in candidates) {
+            when {
+                isUrgentDue(item) -> bucket1Urgent.add(item)
+                idOf(item) in oppositePracticedIds -> bucket2Opposite.add(item)
+                else -> bucket3Normal.add(item)
+            }
+        }
+        return bucket1Urgent + bucket2Opposite + bucket3Normal
     }
 }

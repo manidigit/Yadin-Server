@@ -177,4 +177,20 @@ class SettingsRepository(
     suspend fun setV5LegacyDualWrite(enabled: Boolean) {
         saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE, enabled.toString())
     }
+
+    suspend fun applyServerV5Cutover(dto: com.manidigit.yadin.data.remote.ServerV5CutoverDto) {
+        val mode = com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(dto.bilingualReviewMode)
+        val safeWindow = dto.monitoringWindowDays.coerceIn(
+            com.manidigit.yadin.domain.config.V5CutoverConfig.MIN_MONITORING_WINDOW_DAYS,
+            365
+        )
+        val safeRule = dto.nToOneRule.trim().lowercase().ifEmpty {
+            com.manidigit.yadin.domain.config.V5CutoverConfig.N_TO_ONE_CONSERVATIVE
+        }
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE, mode.wireValue)
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS, dto.lazyCardStateReads.toString())
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE, dto.legacyDualWrite.toString())
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_N_TO_ONE_RULE, safeRule)
+        saveSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_MONITORING_WINDOW_DAYS, safeWindow.toString())
+    }
 }

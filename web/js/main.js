@@ -519,6 +519,8 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     hasHydratedReviewSetup = true;
   }
 
+  const v5Mode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
+  const activeBilingualCatalog = ensureBilingualCatalog(v5Mode);
   state.stats = computeDashboardStats({
     concepts: state.allConcepts,
     categories: state.categories,
@@ -527,11 +529,50 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     historyRows: state.historyRows,
     settings: state.settings,
     focusMap: state.focusMap,
-    bilingualCatalog: state.bilingualCatalog || null,
+    bilingualCatalog: activeBilingualCatalog,
     currentUserId: state.user?.id ?? null,
+    v5CutoverMode: v5Mode,
+    serverCutover: state.serverCutover || null,
   });
 
   computeEntitlementFromState();
+}
+
+function ensureBilingualCatalog(effectiveMode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover)) {
+  if (effectiveMode === 'legacy') {
+    return null;
+  }
+  const catKey = `${state.globalRevision}:${state.allConcepts.length}`;
+  if (!state.bilingualCatalog || state.bilingualCatalogKey !== catKey) {
+    state.bilingualCatalog = buildBilingualCatalogIndex(state.allConcepts, {
+      catalogRevision: state.globalRevision,
+    });
+    state.bilingualCatalogKey = catKey;
+  }
+  return state.bilingualCatalog;
+}
+
+function refreshStatsForCutoverChange(previousMode) {
+  const nextMode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
+  if (nextMode === previousMode && (nextMode === 'legacy' || state.bilingualCatalog)) {
+    return;
+  }
+  const activeBilingualCatalog = ensureBilingualCatalog(nextMode);
+  if (state.allConcepts.length > 0 && state.user?.id) {
+    state.stats = computeDashboardStats({
+      concepts: state.allConcepts,
+      categories: state.categories,
+      learningMap: state.learningMap,
+      difficultyMap: state.difficultyMap,
+      historyRows: state.historyRows,
+      settings: state.settings,
+      focusMap: state.focusMap,
+      bilingualCatalog: activeBilingualCatalog,
+      currentUserId: state.user?.id ?? null,
+      v5CutoverMode: nextMode,
+      serverCutover: state.serverCutover || null,
+    });
+  }
 }
 
 async function reconcileAchievementsFromLocalDb({ pushIfChanged = false, extraSessionOverride = null, sessions = null } = {}) {
@@ -913,17 +954,7 @@ const actions = {
   startSession: () => {
     const entitlement = computeEntitlementFromState();
     const v5Mode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
-    let activeBilingualCatalog = null;
-    if (v5Mode !== 'legacy') {
-      const catKey = `${state.globalRevision}:${state.allConcepts.length}`;
-      if (!state.bilingualCatalog || state.bilingualCatalogKey !== catKey) {
-        state.bilingualCatalog = buildBilingualCatalogIndex(state.allConcepts, {
-          catalogRevision: state.globalRevision,
-        });
-        state.bilingualCatalogKey = catKey;
-      }
-      activeBilingualCatalog = state.bilingualCatalog;
-    }
+    const activeBilingualCatalog = ensureBilingualCatalog(v5Mode);
     const s = buildReviewSession({
       concepts: state.allConcepts,
       learningMap: state.learningMap,
@@ -3905,7 +3936,9 @@ const actions = {
         state.adminSubscriptionPolicy = policyResult.value.policy;
       }
       if (readyResult.status === 'fulfilled' && readyResult.value?.v5Cutover) {
+        const previousMode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
         state.serverCutover = readyResult.value.v5Cutover;
+        refreshStatsForCutoverChange(previousMode);
       }
       if (setupResult.status === 'fulfilled' && setupResult.value && typeof setupResult.value.migrationsReady === 'boolean') {
         state.adminMigrationStatusKnown = true;
@@ -4890,7 +4923,12 @@ async function loadServerCutoverStatus() {
   try {
     const res = await api.ready();
     if (res?.v5Cutover && typeof res.v5Cutover === 'object') {
+      const previousMode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
       state.serverCutover = res.v5Cutover;
+      refreshStatsForCutoverChange(previousMode);
+      if (resolveEffectiveV5CutoverMode(state.settings, state.serverCutover) !== previousMode && state.user?.id) {
+        render();
+      }
     }
   } catch {
     // Non-critical server cutover readiness check
