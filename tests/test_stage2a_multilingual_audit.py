@@ -576,6 +576,110 @@ class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
         self.assertEqual(bad_report["snapshot"]["bidirectionalMismatchCount"], 1)
         self.assertEqual(bad_report["relations"]["snapshotOnlyRelationIdsCount"], 2)
 
+    def test_dual_id_audit_contracts_and_verifier_drift_detection(self) -> None:
+        import verify_snapshot_pagination as vsp
+
+        # 1. Read-only SQL audit safety checks
+        dual_sql = REPO_ROOT / "database" / "audits" / "dual_id_integrity_audit.sql"
+        self.assertTrue(dual_sql.exists())
+        sql_raw = dual_sql.read_text(encoding="utf-8")
+        self.assertIn("SET SESSION TRANSACTION READ ONLY;", sql_raw)
+        non_comment = "\n".join(line for line in sql_raw.splitlines() if not line.lstrip().startswith("--"))
+        self.assertIsNone(re.search(r"\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE|CREATE\s+TABLE|REPLACE\s+INTO)\b", non_comment, re.IGNORECASE))
+        for rel_pub in (
+            "0b0eb7c7-ff7d-435c-b013-34390bdaecaa",
+            "af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7",
+            "c71ed12c-bf08-412f-a37f-6ab227c10207",
+            "61d7bd9c-7691-4e2d-ab47-62f1bfd5c872",
+            "e3c3747e-fd85-49f5-af4b-9a01db115a46",
+            "3fcea680-8976-48ea-bc76-10edcc58970a",
+            "7530540d-c40d-479c-978e-54cbc82fef40",
+        ):
+            self.assertIn(rel_pub, sql_raw)
+
+        # 2. Admin panel API/backend/UI wiring
+        app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/admin/diagnostics/snapshot/dual-id-audit", app_src)
+        ctrl_src = (REPO_ROOT / "src" / "Controllers" / "VocabularyController.php").read_text(encoding="utf-8")
+        self.assertIn("function dualIdAudit(", ctrl_src)
+        svc_src = (REPO_ROOT / "src" / "Services" / "DualIdIntegrityAuditService.php").read_text(encoding="utf-8")
+        self.assertIn("class DualIdIntegrityAuditService", svc_src)
+        self.assertIn("KNOWN_MIGRATION_017_RELATIONS", svc_src)
+        self.assertIsNone(re.search(r"\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+TABLE|DROP\s+TABLE)\b", svc_src, re.IGNORECASE))
+        api_js = (REPO_ROOT / "web" / "js" / "core" / "api.js").read_text(encoding="utf-8")
+        self.assertIn("adminSnapshotDualIdAudit(", api_js)
+        main_js = (REPO_ROOT / "web" / "js" / "main.js").read_text(encoding="utf-8")
+        self.assertIn("runAdminSnapshotDualIdAudit:", main_js)
+        admin_view_js = (REPO_ROOT / "web" / "js" / "ui" / "adminView.js").read_text(encoding="utf-8")
+        self.assertIn("ممیزی شناسه‌های داخلی و عمومی", admin_view_js)
+
+        # 3. Verifier detects prefix-reconstructed missing UUIDs, attachment mismatch (even if wrong UUID exists), and endpoint tuple mismatch
+        real_src = "2ee77e0b-c7e1-4a20-a837-7a42e7522ca0"
+        wrong_src = "2ee77e0b-bf8a-5fd5-bc8e-48269925a198"
+        real_dst = "c516c941-e578-49cc-bc4b-be10f296a365"
+        other_id = "aaaaaaaa-0000-4000-8000-000000000001"
+
+        def fake_drift(url: str, timeout: int) -> tuple[int, dict]:
+            if "/manifest" in url:
+                return 200, {"revisionNumber": 144, "conceptCount": 3, "relationsCount": 2}
+            if "/snapshot?" in url:
+                return 200, {
+                    "revisionNumber": 144,
+                    "categories": [],
+                    "hasMore": False,
+                    "items": [
+                        {
+                            "id": real_src,
+                            "contents": [{"languageCode": "es"}],
+                            "relations": [
+                                {
+                                    "id": "0b0eb7c7-ff7d-435c-b013-34390bdaecaa",
+                                    "sourceConceptId": wrong_src,
+                                    "targetConceptId": real_dst,
+                                    "relationType": "INFLECTED_FORM",
+                                    "isBidirectional": False,
+                                },
+                                {
+                                    "id": "rel-tuple-drift",
+                                    "sourceConceptId": other_id,
+                                    "targetConceptId": real_dst,
+                                    "relationType": "INFLECTED_FORM",
+                                    "isBidirectional": False,
+                                },
+                            ],
+                        },
+                        {"id": real_dst, "contents": [{"languageCode": "es"}], "relations": []},
+                        {"id": other_id, "contents": [{"languageCode": "es"}], "relations": []},
+                    ],
+                }
+            return 200, {
+                "revisionNumber": 144,
+                "hasMore": False,
+                "items": [
+                    {
+                        "id": "0b0eb7c7-ff7d-435c-b013-34390bdaecaa",
+                        "sourceConceptId": wrong_src,
+                        "targetConceptId": real_dst,
+                        "relationType": "INFLECTED_FORM",
+                        "isBidirectional": False,
+                    },
+                    {
+                        "id": "rel-tuple-drift",
+                        "sourceConceptId": real_src,  # differs from snapshot's other_id!
+                        "targetConceptId": real_dst,
+                        "relationType": "INFLECTED_FORM",
+                        "isBidirectional": False,
+                    },
+                ],
+            }
+
+        drift_report = vsp.verify_snapshot_pagination("https://example.test", getter=fake_drift, sleep_fn=lambda _: None)
+        self.assertFalse(drift_report["ok"])
+        self.assertEqual(drift_report["snapshot"]["internalVsPublicIdSuspectCount"], 2)
+        self.assertEqual(drift_report["snapshot"]["prefixMatchCandidates"].get(wrong_src), [real_src])
+        self.assertEqual(drift_report["relations"]["endpointTupleMismatchCount"], 1)
+        self.assertFalse(drift_report["relations"]["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

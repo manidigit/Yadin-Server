@@ -4095,6 +4095,28 @@ const actions = {
     }
   },
 
+  runAdminSnapshotDualIdAudit: async () => {
+    if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
+    state.adminSnapshotDiagBusy = true;
+    state.adminSnapshotDiagError = null;
+    render();
+    try {
+      const res = await api.adminSnapshotDualIdAudit();
+      state.adminSnapshotDualIdAuditResult = res || null;
+      if (res?.ok) {
+        showToast('گزارش ممیزی شناسه‌های داخلی و عمومی دریافت شد.', 'success');
+      } else {
+        showToast('اجرای ممیزی شناسه‌های داخلی و عمومی ناموفق بود.', 'error');
+      }
+    } catch (e) {
+      state.adminSnapshotDiagError = e instanceof ApiError ? e.message : 'خطا در اجرای ممیزی شناسه‌های داخلی و عمومی';
+      showToast(state.adminSnapshotDiagError, 'error');
+    } finally {
+      state.adminSnapshotDiagBusy = false;
+      render();
+    }
+  },
+
   clearAdminSnapshotDiagnostics: async () => {
     if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
     state.adminSnapshotDiagBusy = true;
@@ -4105,6 +4127,7 @@ const actions = {
       state.adminSnapshotProbeResult = null;
       state.adminSnapshotRelationsProbeResult = null;
       state.adminSnapshotRelationsAuditResult = null;
+      state.adminSnapshotDualIdAuditResult = null;
       state.adminSnapshotDiagReport = await api.adminSnapshotDiagnostics();
       showToast('لاگ تشخیصی Snapshot پاک شد.', 'success');
     } catch (e) {
@@ -4122,6 +4145,7 @@ const actions = {
       lastProbe: state.adminSnapshotProbeResult || null,
       relationsProbe: state.adminSnapshotRelationsProbeResult || null,
       relationsAudit: state.adminSnapshotRelationsAuditResult || null,
+      dualIdAudit: state.adminSnapshotDualIdAuditResult || null,
     };
     const text = JSON.stringify(payload, null, 2);
     try {

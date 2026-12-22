@@ -360,6 +360,43 @@ final class VocabularyController
         }
     }
 
+    /**
+     * Admin-only read-only dual-ID integrity audit comparing numeric internal FKs
+     * against stored public_id UUIDs across concept_relations, translations, and
+     * all other dual-ID tables. Never deletes or modifies any database row.
+     */
+    public function dualIdAudit(Request $request): Response
+    {
+        $logger = $this->snapshotDiagnostics ?? new SnapshotDiagnosticsLogger();
+        $started = microtime(true);
+        try {
+            $report = $this->queryService->auditDualIdIntegrity();
+            $report['elapsedMs'] = round((microtime(true) - $started) * 1000.0, 2);
+            $report['runtime'] = $logger->probeRuntime($this->queryService->pdo());
+            return Response::json($report);
+        } catch (\Throwable $e) {
+            $elapsedMs = round((microtime(true) - $started) * 1000.0, 2);
+            $diag = [
+                'correlationId' => $request->correlationId,
+                'endpoint' => '/api/v1/admin/diagnostics/snapshot/dual-id-audit',
+                'cursor' => null,
+                'limit' => null,
+                'sinceRevision' => null,
+                'stage' => 'dualIdAudit:execute',
+                'conceptId' => null,
+                'conceptPublicId' => null,
+                'relatedPublicId' => null,
+            ];
+            $entry = $logger->recordFailure($e, $diag, $this->queryService->pdo(), true);
+            return Response::json([
+                'ok' => false,
+                'elapsedMs' => $elapsedMs,
+                'diagnosticsEnabled' => $logger->isEnabled(),
+                'failure' => $entry,
+            ]);
+        }
+    }
+
     private function resolveDiagnosticLanguage(mixed $raw): string
     {
         if ($raw === null || (is_string($raw) && trim($raw) === '')) {

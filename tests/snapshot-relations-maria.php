@@ -5,6 +5,7 @@ require dirname(__DIR__) . '/bootstrap/app.php';
 require_once dirname(__DIR__) . '/database/MigrationRunner.php';
 
 use Yadin\Database\MigrationRunner;
+use Yadin\Services\DualIdIntegrityAuditService;
 use Yadin\Services\VocabularyQueryService;
 
 $port = (int) getenv('DB_PORT');
@@ -289,6 +290,8 @@ try {
     assertRelSame(2, $audit['reasons']['endpointWrongLanguage'], 'audit reason endpointWrongLanguage (110,113)');
     assertRelSame(6, $audit['distinctInvalidEndpointIdsCount'], 'audit distinctInvalidEndpointIdsCount (10,20,21,22,30,31)');
 
+    assertRelSame(0, $audit['dualIdIntegrity']['counts']['anyMismatch'], 'clean seeded relations have zero dual-ID mismatches');
+
     // 5. Verify independent branch diagnostic probe with EXPLAIN on MariaDB
     $probe0 = $svc->probeRelationsForCursor(0, 1, 'es');
     assertRelSame(true, $probe0['ok'], 'probeRelations(0,1) ok');
@@ -304,7 +307,91 @@ try {
         throw new RuntimeException('Expected non-empty EXPLAIN output from MariaDB probe.');
     }
 
-    echo "MariaDB snapshot relations regression test passed (shared contract, language-independent ES/FA, personal isolation, discrepancy audit, 2-branch PARAM_INT & EXPLAIN).\n";
+    // 6. Dual-ID integrity regression tests (reproducing migration 017 prefix-mismatch + direction drift + translations + vocabulary_changes)
+    $db->exec("
+        INSERT INTO concepts (id, public_id, owner_user_id, language_code, full_text, entry_type, status, active, deleted_at)
+        VALUES
+            (40, '2ee77e0b-c7e1-4a20-a837-7a42e7522ca0', NULL, 'es', 'subió',    'WORD', 'published', 1, NULL),
+            (41, 'c516c941-e578-49cc-bc4b-be10f296a365', NULL, 'es', 'Subir',    'WORD', 'published', 1, NULL),
+            (42, 'd8a3ee25-4814-4102-8c08-e55bd160b333', NULL, 'es', 'dependen', 'WORD', 'published', 1, NULL),
+            (43, 'e66c2bb4-d8eb-5150-b2f9-b3100116a395', NULL, 'es', 'depender', 'WORD', 'published', 1, NULL)
+    ");
+
+    // 0b0eb7c7: numeric direction OK (subió -> Subir), source public_id drifted to fabricated 017 UUID
+    // af0e25d4: numeric direction REVERSED (depender -> dependen), BOTH public_ids drifted to fabricated 017 UUIDs
+    $db->exec("
+        INSERT INTO concept_relations (
+            id, public_id, owner_user_id,
+            source_concept_id, source_concept_public_id,
+            target_concept_id, target_concept_public_id,
+            relation_type, is_bidirectional, confidence, source, note, deleted_at
+        ) VALUES
+            (201, '0b0eb7c7-ff7d-435c-b013-34390bdaecaa', NULL, 40, '2ee77e0b-bf8a-5fd5-bc8e-48269925a198', 41, 'c516c941-e578-49cc-bc4b-be10f296a365', 'INFLECTED_FORM', 0, 0.95, 'SEED', 'subio->subir', NULL),
+            (202, 'af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7', NULL, 43, 'd8a3ee25-6052-514b-b658-c5812420092a', 42, 'e66c2bb4-621a-5fb3-9e92-e174576d72b1', 'INFLECTED_FORM', 0, 0.95, 'SEED', 'reversed', NULL)
+    ");
+
+    // Seed a translations row with drifted es_public_id and fa_public_id
+    $db->exec("
+        INSERT INTO translations (
+            id, public_id, owner_user_id, es_id, fa_id, es_public_id, fa_public_id, es_order, fa_order, source
+        ) VALUES (
+            1, '60000000-0000-4000-8000-000000000001', NULL, 1, 30,
+            '20000000-0000-5000-8000-999999999991',
+            '20000000-0000-5000-8000-999999999992',
+            0, 0, 'SEED'
+        )
+    ");
+
+    // Seed a vocabulary_changes row with drifted concept_public_id
+    $revId = (int) $db->query('SELECT id FROM vocabulary_revisions WHERE revision_number = 1')->fetchColumn();
+    $db->prepare("
+        INSERT INTO vocabulary_changes (revision_id, concept_id, concept_public_id, operation, payload_json)
+        VALUES (?, 1, '20000000-0000-5000-8000-999999999999', 'upsert', NULL)
+    ")->execute([$revId]);
+
+    $storedBefore = $db->query("SELECT source_concept_public_id FROM concept_relations WHERE id = 201")->fetchColumn();
+    $dualAudit = (new DualIdIntegrityAuditService($db))->run();
+    $storedAfter = $db->query("SELECT source_concept_public_id FROM concept_relations WHERE id = 201")->fetchColumn();
+
+    assertRelSame($storedBefore, $storedAfter, 'DualIdIntegrityAuditService must never mutate rows');
+    assertRelSame(true, $dualAudit['ok'], 'dualAudit ok');
+    assertRelSame(true, $dualAudit['readOnly'], 'dualAudit readOnly');
+    assertRelSame(true, $dualAudit['noDataModified'], 'dualAudit noDataModified');
+    assertRelSame(true, $dualAudit['hasAnyDualIdMismatch'], 'dualAudit detects mismatches');
+    assertRelSame(2, $dualAudit['conceptRelations']['counts']['anyMismatch'], 'dualAudit concept_relations anyMismatch == 2');
+    assertRelSame(2, $dualAudit['conceptRelations']['counts']['sourcePublicIdMismatch'], 'dualAudit sourcePublicIdMismatch == 2');
+    assertRelSame(1, $dualAudit['conceptRelations']['counts']['targetPublicIdMismatch'], 'dualAudit targetPublicIdMismatch == 1');
+    assertRelSame(1, $dualAudit['translations']['counts']['esPublicIdMismatch'], 'dualAudit translations esPublicIdMismatch == 1');
+    assertRelSame(1, $dualAudit['translations']['counts']['faPublicIdMismatch'], 'dualAudit translations faPublicIdMismatch == 1');
+
+    $byRelPub = [];
+    foreach ($dualAudit['conceptRelations']['affectedSevenRelations'] as $ar) {
+        $byRelPub[$ar['relationPublicId']] = $ar;
+    }
+    assertRelSame('DIRECTION_OK', $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['directionCheck']['status'], '0b0eb7c7 direction OK');
+    assertRelSame('subió', $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['source']['realText'], '0b0eb7c7 real src text');
+    assertRelSame('2ee77e0b-c7e1-4a20-a837-7a42e7522ca0', $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['source']['realPublicId'], '0b0eb7c7 real src public_id');
+    assertRelSame('2ee77e0b-bf8a-5fd5-bc8e-48269925a198', $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['source']['storedPublicId'], '0b0eb7c7 stored src public_id');
+    assertRelSame(false, $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['source']['storedExistsInConcepts'], '0b0eb7c7 stored src absent in concepts');
+    assertRelSame(true, $byRelPub['0b0eb7c7-ff7d-435c-b013-34390bdaecaa']['target']['storedMatchesReal'], '0b0eb7c7 target matches real');
+
+    assertRelSame('DIRECTION_REVERSED', $byRelPub['af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7']['directionCheck']['status'], 'af0e25d4 reversed direction caught');
+    assertRelSame('depender', $byRelPub['af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7']['source']['realText'], 'af0e25d4 actual src text is depender');
+    assertRelSame('dependen', $byRelPub['af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7']['target']['realText'], 'af0e25d4 actual tgt text is dependen');
+
+    $vcCheck = null;
+    foreach ($dualAudit['otherDualIdTables'] as $ot) {
+        if ($ot['check'] === 'vocabulary_changes.concept') {
+            $vcCheck = $ot;
+            break;
+        }
+    }
+    assertRelSame(1, $vcCheck['publicIdMismatch'] ?? null, 'vocabulary_changes dual-ID mismatch caught');
+
+    $auditAfterDrift = $svc->auditGlobalRelationsBreakdown('es');
+    assertRelSame(2, $auditAfterDrift['dualIdIntegrity']['counts']['anyMismatch'], 'relations-audit embeds dualIdIntegrity mismatch count');
+
+    echo "MariaDB snapshot relations regression test passed (shared contract, language-independent ES/FA, personal isolation, discrepancy audit, 2-branch PARAM_INT & EXPLAIN, dual-ID integrity audit).\n";
 } finally {
     $root->exec("DROP DATABASE IF EXISTS {$dbName}");
 }

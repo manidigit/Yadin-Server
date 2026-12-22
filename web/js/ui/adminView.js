@@ -893,10 +893,11 @@ export function renderAdminView(ctx) {
   const snapProbe = state.adminSnapshotProbeResult || null;
   const snapRelProbe = state.adminSnapshotRelationsProbeResult || null;
   const snapRelAudit = state.adminSnapshotRelationsAuditResult || null;
+  const snapDualIdAudit = state.adminSnapshotDualIdAuditResult || null;
   const snapEntries = Array.isArray(snapDiag?.entries) ? snapDiag.entries : [];
-  const snapRuntime = snapProbe?.runtime || snapRelProbe?.runtime || snapRelAudit?.runtime || snapDiag?.runtime || null;
-  const snapJsonObj = (snapDiag || snapProbe || snapRelProbe || snapRelAudit)
-    ? { report: snapDiag, lastProbe: snapProbe, relationsProbe: snapRelProbe, relationsAudit: snapRelAudit }
+  const snapRuntime = snapProbe?.runtime || snapRelProbe?.runtime || snapRelAudit?.runtime || snapDualIdAudit?.runtime || snapDiag?.runtime || null;
+  const snapJsonObj = (snapDiag || snapProbe || snapRelProbe || snapRelAudit || snapDualIdAudit)
+    ? { report: snapDiag, lastProbe: snapProbe, relationsProbe: snapRelProbe, relationsAudit: snapRelAudit, dualIdAudit: snapDualIdAudit }
     : null;
   const snapJsonText = snapJsonObj ? JSON.stringify(snapJsonObj, null, 2) : '';
   const probeCursorVal = state.adminSnapshotProbeCursor ?? 0;
@@ -951,6 +952,12 @@ export function renderAdminView(ctx) {
         disabled: Boolean(state.adminSnapshotDiagBusy),
         onClick: () => actions.runAdminSnapshotRelationsAudit('es'),
       }, 'ممیزی علت مغایرت روابط'),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminSnapshotDiagBusy),
+        onClick: () => actions.runAdminSnapshotDualIdAudit(),
+      }, 'ممیزی شناسه‌های داخلی و عمومی'),
       snapJsonObj
         ? el('button', {
             type: 'button',
@@ -1101,6 +1108,89 @@ export function renderAdminView(ctx) {
                     : 'reasons: none (all relations match canonical contract)'
                 );
               })()
+            : null,
+          snapRelAudit.dualIdIntegrity?.counts
+            ? el('div', {
+                className: 'muted',
+                style: {
+                  direction: 'ltr',
+                  textAlign: 'left',
+                  overflowWrap: 'anywhere',
+                  color: Number(snapRelAudit.dualIdIntegrity.counts.anyMismatch || 0) > 0 ? 'var(--danger-color)' : undefined,
+                },
+              },
+                `dualId: anyMismatch=${snapRelAudit.dualIdIntegrity.counts.anyMismatch ?? 0} • srcMismatch=${snapRelAudit.dualIdIntegrity.counts.sourcePublicIdMismatch ?? 0} • tgtMismatch=${snapRelAudit.dualIdIntegrity.counts.targetPublicIdMismatch ?? 0} • missingRow=${snapRelAudit.dualIdIntegrity.counts.missingEndpointRow ?? 0}`
+              )
+            : null
+        )
+      : null,
+    snapDualIdAudit
+      ? el('div', {
+          className: 'card stack',
+          style: {
+            borderColor: snapDualIdAudit.ok
+              ? (snapDualIdAudit.hasAnyDualIdMismatch ? 'var(--danger-color)' : 'var(--success-color, #16a34a)')
+              : 'var(--danger-color)',
+            padding: '10px 12px',
+            gap: '6px',
+            margin: 0,
+            fontSize: '0.82rem',
+          },
+        },
+          el('strong', {}, snapDualIdAudit.ok
+            ? `ممیزی فقط‌خواندنی شناسه‌های داخلی و عمومی: کل مغایرت‌ها=${snapDualIdAudit.totalPublicIdMismatches ?? 0} • concept_relations=${snapDualIdAudit.conceptRelations?.counts?.anyMismatch ?? 0} • translations=${snapDualIdAudit.translations?.counts?.anyIssue ?? 0} (${snapDualIdAudit.elapsedMs ?? 0}ms)`
+            : 'اجرای ممیزی شناسه‌های داخلی و عمومی ناموفق بود'
+          ),
+          snapDualIdAudit.conceptRelations?.counts
+            ? el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                `concept_relations: total=${snapDualIdAudit.conceptRelations.counts.totalRows ?? 0} | srcMismatch=${snapDualIdAudit.conceptRelations.counts.sourcePublicIdMismatch ?? 0} | tgtMismatch=${snapDualIdAudit.conceptRelations.counts.targetPublicIdMismatch ?? 0} | anyMismatch=${snapDualIdAudit.conceptRelations.counts.anyMismatch ?? 0} | caseOnly=${snapDualIdAudit.conceptRelations.counts.caseOnlyMismatch ?? 0} | missingRow=${snapDualIdAudit.conceptRelations.counts.missingEndpointRow ?? 0}`
+              )
+            : null,
+          snapDualIdAudit.translations?.present
+            ? el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                `translations: total=${snapDualIdAudit.translations.counts?.totalRows ?? 0} | esMismatch=${snapDualIdAudit.translations.counts?.esPublicIdMismatch ?? 0} | faMismatch=${snapDualIdAudit.translations.counts?.faPublicIdMismatch ?? 0} | wrongLang=${snapDualIdAudit.translations.counts?.wrongLanguage ?? 0} | scopeMismatch=${snapDualIdAudit.translations.counts?.ownerScopeMismatch ?? 0}`
+              )
+            : null,
+          Array.isArray(snapDualIdAudit.otherDualIdTables)
+            ? el('div', { className: 'muted', style: { direction: 'ltr', textAlign: 'left', overflowWrap: 'anywhere' } },
+                'otherTables: ' + snapDualIdAudit.otherDualIdTables
+                  .map((t) => t.present ? `${t.check}(mismatch=${t.publicIdMismatch ?? 0},missing=${t.missingFkRow ?? 0})` : `${t.check}(absent)`)
+                  .join(' • ')
+              )
+            : null,
+          Array.isArray(snapDualIdAudit.conceptRelations?.affectedSevenRelations) && snapDualIdAudit.conceptRelations.affectedSevenRelations.length > 0
+            ? el('div', { className: 'table-wrap' },
+                el('table', { className: 'data-table' },
+                  el('thead', {},
+                    el('tr', {},
+                      el('th', {}, 'رابطه / نوع'),
+                      el('th', {}, 'مبدأ واقعی (عددی / متن / تطابق)'),
+                      el('th', {}, 'مقصد واقعی (عددی / متن / تطابق)'),
+                      el('th', {}, 'وضعیت جهت')
+                    )
+                  ),
+                  el('tbody', {},
+                    ...snapDualIdAudit.conceptRelations.affectedSevenRelations.map((r) => el('tr', {},
+                      el('td', { className: 'es-text', style: { fontSize: '0.73rem', direction: 'ltr' } },
+                        `${String(r.relationPublicId || '').slice(0, 8)}… (${r.presentInDatabase ? `${r.relationType}/bi=${r.isBidirectional ? 1 : 0}` : 'ABSENT'})`
+                      ),
+                      el('td', { className: 'es-text', style: { fontSize: '0.73rem', direction: 'ltr' } },
+                        r.presentInDatabase && r.source
+                          ? `#${r.source.numericId} "${r.source.realText ?? '-'}" real=${String(r.source.realPublicId ?? '-').slice(0, 8)}… stored=${String(r.source.storedPublicId ?? '-').slice(0, 8)}… match=${String(r.source.storedMatchesReal)} exp="${r.source.expectedWord}"`
+                          : `exp="${r.expectedSourceWord ?? '-'}"`
+                      ),
+                      el('td', { className: 'es-text', style: { fontSize: '0.73rem', direction: 'ltr' } },
+                        r.presentInDatabase && r.target
+                          ? `#${r.target.numericId} "${r.target.realText ?? '-'}" real=${String(r.target.realPublicId ?? '-').slice(0, 8)}… stored=${String(r.target.storedPublicId ?? '-').slice(0, 8)}… match=${String(r.target.storedMatchesReal)} exp="${r.target.expectedWord}"`
+                          : `exp="${r.expectedTargetWord ?? '-'}"`
+                      ),
+                      el('td', { className: 'es-text', style: { fontSize: '0.73rem', direction: 'ltr' } },
+                        String(r.directionCheck?.status || 'UNKNOWN')
+                      )
+                    ))
+                  )
+                )
+              )
             : null
         )
       : null,

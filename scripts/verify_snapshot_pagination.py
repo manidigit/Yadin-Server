@@ -15,8 +15,12 @@ Verifies:
       * Snapshot unique relation IDs == manifest.relationsCount
       * Both sourceConceptId and targetConceptId exist in received snapshot concepts
       * Bidirectional completeness (isBidirectional=true appears on both distinct endpoints; directed on source only)
+      * Internal-vs-public ID drift detection (attached concept ID must match sourceConceptId, or targetConceptId when bidirectional — catches drift even when wrong UUID exists in snapshot!)
+      * 8-char UUID prefix candidate hints for missing endpoint UUIDs
       * Per-concept duplicate relation ID count == 0
-      * Exact set equality between Snapshot unique relation IDs and /vocabulary/relations unique relation IDs
+      * Exact set AND endpoint-tuple equality between Snapshot relations and /vocabulary/relations
+  - Note: For full DB-side numeric-vs-public ID comparison (including translations & other dual-ID tables),
+    call the authenticated admin endpoint GET /api/v1/admin/diagnostics/snapshot/dual-id-audit.
 """
 
 from __future__ import annotations
@@ -295,16 +299,41 @@ def verify_snapshot_pagination(
             }
         cursor = next_cursor_int
 
-    # Validate snapshot relation endpoints and bidirectional attachment symmetry
+    # Index seen concept UUIDs by 8-char prefix to flag prefix-reconstructed wrong UUIDs (e.g. migration 017 bug)
+    seen_by_prefix: dict[str, list[str]] = {}
+    for cid_seen in seen_ids:
+        if len(cid_seen) >= 8:
+            seen_by_prefix.setdefault(cid_seen[:8].lower(), []).append(cid_seen)
+
+    # Validate snapshot relation endpoints, internal-vs-public ID attachment symmetry, and prefix hints
     missing_concept_ids: set[str] = set()
     invalid_endpoint_relation_count = 0
     sample_invalid_endpoint_relations: list[dict[str, Any]] = []
     bidirectional_mismatches: list[dict[str, Any]] = []
+    internal_vs_public_suspects: list[dict[str, Any]] = []
+    prefix_match_candidates: dict[str, list[str]] = {}
 
     for rid, rel in snapshot_relations_by_id.items():
         src = str(rel.get("sourceConceptId") or "")
         tgt = str(rel.get("targetConceptId") or "")
         is_bi = bool(rel.get("isBidirectional"))
+        attached = relation_attached_concepts.get(rid, set())
+        expected_attached = {src, tgt} if (is_bi and src != tgt) else {src}
+
+        # Check attachment mismatch even when endpoints are missing: if attached concept ID is
+        # outside {src, tgt} (or != src for directed), numeric FK and stored public_id have diverged!
+        unexpected_attached = attached - expected_attached
+        if unexpected_attached:
+            if len(internal_vs_public_suspects) < 50:
+                internal_vs_public_suspects.append({
+                    "id": rid,
+                    "relationType": rel.get("relationType"),
+                    "isBidirectional": is_bi,
+                    "sourceConceptId": src,
+                    "targetConceptId": tgt,
+                    "attachedConcepts": sorted(attached),
+                    "unexpectedAttachedConcepts": sorted(unexpected_attached),
+                })
 
         src_missing = not src or src not in seen_ids
         tgt_missing = not tgt or tgt not in seen_ids
@@ -312,20 +341,30 @@ def verify_snapshot_pagination(
             invalid_endpoint_relation_count += 1
             if src_missing and src:
                 missing_concept_ids.add(src)
+                cands = seen_by_prefix.get(src[:8].lower()) if len(src) >= 8 else None
+                if cands:
+                    prefix_match_candidates[src] = sorted(cands)
             if tgt_missing and tgt:
                 missing_concept_ids.add(tgt)
+                cands = seen_by_prefix.get(tgt[:8].lower()) if len(tgt) >= 8 else None
+                if cands:
+                    prefix_match_candidates[tgt] = sorted(cands)
             if len(sample_invalid_endpoint_relations) < 50:
                 sample_invalid_endpoint_relations.append({
                     "id": rid,
+                    "relationType": rel.get("relationType"),
+                    "isBidirectional": is_bi,
                     "sourceConceptId": src,
                     "targetConceptId": tgt,
                     "srcMissing": src_missing,
                     "tgtMissing": tgt_missing,
+                    "attachedConcepts": sorted(attached),
+                    "unexpectedAttachedConcepts": sorted(unexpected_attached),
+                    "srcPrefixCandidates": seen_by_prefix.get(src[:8].lower(), []) if (src_missing and len(src) >= 8) else [],
+                    "tgtPrefixCandidates": seen_by_prefix.get(tgt[:8].lower(), []) if (tgt_missing and len(tgt) >= 8) else [],
                 })
             continue
 
-        attached = relation_attached_concepts.get(rid, set())
-        expected_attached = {src, tgt} if (is_bi and src != tgt) else {src}
         if attached != expected_attached:
             if len(bidirectional_mismatches) < 50:
                 bidirectional_mismatches.append({
@@ -349,6 +388,7 @@ def verify_snapshot_pagination(
         rel_total = 0
         rel_pages = 0
         rel_dups = 0
+        endpoint_tuple_mismatches: list[dict[str, Any]] = []
         while True:
             rel_pages += 1
             qs = urllib.parse.urlencode({"cursor": rel_cursor, "limit": 500})
@@ -367,6 +407,36 @@ def verify_snapshot_pagination(
                     rel_dups += 1
                 else:
                     endpoint_rel_ids.add(rid)
+                    snap_rel = snapshot_relations_by_id.get(rid)
+                    if snap_rel is not None:
+                        snap_tuple = (
+                            str(snap_rel.get("sourceConceptId") or ""),
+                            str(snap_rel.get("targetConceptId") or ""),
+                            str(snap_rel.get("relationType") or ""),
+                            bool(snap_rel.get("isBidirectional")),
+                        )
+                        ep_tuple = (
+                            str(ri.get("sourceConceptId") or ""),
+                            str(ri.get("targetConceptId") or ""),
+                            str(ri.get("relationType") or ""),
+                            bool(ri.get("isBidirectional")),
+                        )
+                        if snap_tuple != ep_tuple and len(endpoint_tuple_mismatches) < 50:
+                            endpoint_tuple_mismatches.append({
+                                "id": rid,
+                                "snapshot": {
+                                    "sourceConceptId": snap_tuple[0],
+                                    "targetConceptId": snap_tuple[1],
+                                    "relationType": snap_tuple[2],
+                                    "isBidirectional": snap_tuple[3],
+                                },
+                                "relationsEndpoint": {
+                                    "sourceConceptId": ep_tuple[0],
+                                    "targetConceptId": ep_tuple[1],
+                                    "relationType": ep_tuple[2],
+                                    "isBidirectional": ep_tuple[3],
+                                },
+                            })
             rel_total += len(ritems)
             if not rpayload.get("hasMore"):
                 snapshot_only = snapshot_rel_ids - endpoint_rel_ids
@@ -381,6 +451,7 @@ def verify_snapshot_pagination(
                         and (expected_relations is None or rel_total == int(expected_relations))
                         and len(snapshot_only) == 0
                         and len(endpoint_only) == 0
+                        and len(endpoint_tuple_mismatches) == 0
                         and rel_rev_consistent
                     ),
                     "pages": rel_pages,
@@ -392,6 +463,8 @@ def verify_snapshot_pagination(
                     "revisionsSeen": sorted(relations_revisions_seen),
                     "snapshotOnlyRelationIdsCount": len(snapshot_only),
                     "endpointOnlyRelationIdsCount": len(endpoint_only),
+                    "endpointTupleMismatchCount": len(endpoint_tuple_mismatches),
+                    "sampleEndpointTupleMismatches": endpoint_tuple_mismatches,
                     "sampleSnapshotOnlyIds": sorted(snapshot_only)[:20],
                     "sampleEndpointOnlyIds": sorted(endpoint_only)[:20],
                 }
@@ -421,6 +494,7 @@ def verify_snapshot_pagination(
         snapshot_rel_matches_manifest
         and invalid_endpoint_relation_count == 0
         and len(bidirectional_mismatches) == 0
+        and len(internal_vs_public_suspects) == 0
         and per_concept_duplicate_relations == 0
     )
     ok = (
@@ -463,6 +537,10 @@ def verify_snapshot_pagination(
             "uniqueRelationIds": len(snapshot_rel_ids),
             "relationsMatchManifest": snapshot_rel_matches_manifest,
             "invalidEndpointRelationCount": invalid_endpoint_relation_count,
+            "internalVsPublicIdSuspectCount": len(internal_vs_public_suspects),
+            "sampleInternalVsPublicIdSuspects": internal_vs_public_suspects,
+            "prefixMatchCandidatesCount": len(prefix_match_candidates),
+            "prefixMatchCandidates": prefix_match_candidates,
             "missingConceptIdsCount": len(missing_concept_ids),
             "sampleMissingConceptIds": sorted(missing_concept_ids)[:50],
             "sampleInvalidEndpointRelations": sample_invalid_endpoint_relations,

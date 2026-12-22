@@ -483,6 +483,9 @@ export class YadinApiClient {
       query: { lang: lang === 'fa' ? 'fa' : 'es' },
     });
   }
+  adminSnapshotDualIdAudit() {
+    return this.request('GET', '/admin/diagnostics/snapshot/dual-id-audit');
+  }
   adminClearSnapshotDiagnostics() { return this.request('DELETE', '/admin/diagnostics/snapshot'); }
   adminOptimizeStorage(retentionDays = 30) {
     return this.request('POST', '/admin/maintenance/optimize-storage', { body: { retentionDays } });

@@ -1218,7 +1218,19 @@ final class VocabularyQueryService
             'distinctInvalidEndpointIdsCount' => count($endpointsList),
             'invalidEndpointsSample' => array_slice($endpointsList, 0, 50),
             'sampleInvalidRelations' => $sampleInvalidRelations,
+            'dualIdIntegrity' => (new DualIdIntegrityAuditService($this->pdo))->summarizeConceptRelations(),
         ];
+    }
+
+    /**
+     * Strictly read-only dual-ID integrity audit across concept_relations, translations,
+     * and all other dual-ID tables.
+     *
+     * @return array<string, mixed>
+     */
+    public function auditDualIdIntegrity(): array
+    {
+        return (new DualIdIntegrityAuditService($this->pdo))->run();
     }
 
     /**
