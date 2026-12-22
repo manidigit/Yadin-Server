@@ -78,6 +78,7 @@ try {
             (4,  '20000000-0000-4000-8000-000000000004', NULL, 'es', 'cuatro',   'WORD',  'published', 1, NULL),
             (10, '20000000-0000-4000-8000-000000000010', 1,    'es', 'mio_a',    'WORD',  'published', 1, NULL),
             (11, '20000000-0000-4000-8000-000000000011', 1,    'es', 'mio_b',    'WORD',  'published', 1, NULL),
+            (12, '20000000-0000-4000-8000-000000000012', 2,    'es', 'suyo_c',   'WORD',  'published', 1, NULL),
             (20, '20000000-0000-4000-8000-000000000020', NULL, 'es', 'inactivo', 'WORD',  'published', 0, NULL),
             (21, '20000000-0000-4000-8000-000000000021', NULL, 'es', 'borrador', 'WORD',  'draft',     1, NULL),
             (22, '20000000-0000-4000-8000-000000000022', NULL, 'es', 'borrado',  'WORD',  'published', 1, '2026-12-19 00:00:00'),
@@ -128,7 +129,9 @@ try {
             (110, '50000000-0000-4000-8000-000000000110', NULL, 1,  '20000000-0000-4000-8000-000000000001', 30, '20000000-0000-4000-8000-000000000030', 'RELATED_TO',   1, 0.6, 'SEED', 'wronglng', NULL),
             (111, '50000000-0000-4000-8000-000000000111', 1,    1,  '20000000-0000-4000-8000-000000000001', 10, '20000000-0000-4000-8000-000000000010', 'RELATED_TO',   1, 1.0, 'USER', 'pers_glb', NULL),
             (112, '50000000-0000-4000-8000-000000000112', NULL, 1,  '20000000-0000-4000-8000-000000000001', 10, '20000000-0000-4000-8000-000000000010', 'RELATED_TO',   1, 0.5, 'SEED', 'glb_pers', NULL),
-            (113, '50000000-0000-4000-8000-000000000113', NULL, 30, '20000000-0000-4000-8000-000000000030', 31, '20000000-0000-4000-8000-000000000031', 'SYNONYM',      1, 1.0, 'SEED', 'fa_pair',  NULL)
+            (113, '50000000-0000-4000-8000-000000000113', NULL, 30, '20000000-0000-4000-8000-000000000030', 31, '20000000-0000-4000-8000-000000000031', 'SYNONYM',      1, 1.0, 'SEED', 'fa_pair',  NULL),
+            (114, '50000000-0000-4000-8000-000000000114', 2,    12, '20000000-0000-4000-8000-000000000012', 12, '20000000-0000-4000-8000-000000000012', 'RELATED_TO',   1, 1.0, 'USER', 'u2_pers',  NULL),
+            (115, '50000000-0000-4000-8000-000000000115', 1,    10, '20000000-0000-4000-8000-000000000010', 12, '20000000-0000-4000-8000-000000000012', 'RELATED_TO',   1, 0.5, 'USER', 'cross_usr',NULL)
     ");
 
     $svc = new VocabularyQueryService($db);
@@ -206,13 +209,17 @@ try {
     assertRelSame(['50000000-0000-4000-8000-000000000113'], array_column($snapFa['items'][0]['relations'], 'id'), 'FA concept 30 sees only FA relation 113');
     assertRelSame(['50000000-0000-4000-8000-000000000113'], array_column($snapFa['items'][1]['relations'], 'id'), 'FA concept 31 sees only FA relation 113');
 
-    // 3. Personal scope isolation: user 1 sees 106 & 111; user 2 sees neither; global scope sees neither
+    // 3. Personal scope isolation:
+    //    - user 1 sees 106 & 111 on concept 10 (must strictly reject unowned mixed relation 112 & cross-user 115)
+    //    - user 2 sees only own 114 on concept 12 (never 106, 111, 112, or 115)
+    //    - global scope sees neither personal relation nor mixed relation 112 (and row 112 stays untouched in DB)
+    assertRelSame(1, (int) $db->query('SELECT COUNT(*) FROM concept_relations WHERE id = 112')->fetchColumn(), 'row 112 remains physically stored');
     $pRows = $db->query(
         "SELECT c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
                 c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
                 NULL AS primary_category_public_id
          FROM concepts c
-         WHERE c.id IN (10, 11)
+         WHERE c.id IN (10, 11, 12)
          ORDER BY c.id ASC"
     )->fetchAll(PDO::FETCH_ASSOC);
     $nullDiag = null;
@@ -227,30 +234,60 @@ try {
         array_column($pUser1[1]['relations'], 'id'),
         'user 1 personal concept 11 sees own relation 106'
     );
+    assertRelSame([], $pUser1[2]['relations'], 'user 1 cannot see user 2 relations or cross-user relation 115 on concept 12');
+
     $pUser2 = $svc->hydrateConcepts($pRows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_PERSONAL, 2, null);
     assertRelSame([], $pUser2[0]['relations'], 'user 2 cannot see user 1 personal relations on concept 10');
     assertRelSame([], $pUser2[1]['relations'], 'user 2 cannot see user 1 personal relations on concept 11');
+    assertRelSame(
+        ['50000000-0000-4000-8000-000000000114'],
+        array_column($pUser2[2]['relations'], 'id'),
+        'user 2 sees only own relation 114 on concept 12 (rejects cross-user 115)'
+    );
+
+    // User 1 hydrating global concept 1 in personal scope ('es') sees canonical global (101,102,103) + own personal-to-global (111), NOT unowned mixed 112
+    $g1Rows = $db->query(
+        "SELECT c.id, c.public_id, c.entry_type, c.grammar_role, c.is_negative, c.primary_category_id, c.default_difficulty,
+                c.priority_stage, c.active, c.version, c.client_created_at, c.client_updated_at, c.created_at, c.updated_at,
+                NULL AS primary_category_public_id
+         FROM concepts c
+         WHERE c.id = 1"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    $g1User1 = $svc->hydrateConcepts($g1Rows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_PERSONAL, 1, 'es');
+    assertRelSame(
+        [
+            '50000000-0000-4000-8000-000000000101',
+            '50000000-0000-4000-8000-000000000102',
+            '50000000-0000-4000-8000-000000000103',
+            '50000000-0000-4000-8000-000000000111',
+        ],
+        array_column($g1User1[0]['relations'], 'id'),
+        'user 1 personal scope on global concept 1 includes 111 and excludes unowned mixed 112'
+    );
+
     $pGlobal = $svc->hydrateConcepts($pRows, $nullDiag, VocabularyQueryService::RELATION_SCOPE_GLOBAL, null, null);
     assertRelSame([], $pGlobal[0]['relations'], 'global scope hides personal concept 10 relations');
+    assertRelSame([], $pGlobal[2]['relations'], 'global scope hides personal concept 12 relations');
 
     // 4. Read-only discrepancy audit breakdown matches seeded invalid relations exactly
     $audit = $svc->auditGlobalRelationsBreakdown('es');
     assertRelSame(true, $audit['ok'], 'auditGlobalRelationsBreakdown ok');
     assertRelSame(true, $audit['readOnly'], 'auditGlobalRelationsBreakdown readOnly');
     assertRelSame(4, $audit['counts']['canonicalValidCount'], 'audit canonicalValidCount');
-    // Legacy manifest (owner NULL + active=1): 4 canonical + 108(draft) + 109(softdel) + 110(fa) = 7
-    assertRelSame(7, $audit['counts']['manifestLegacyActiveOnlyCount'], 'audit manifestLegacyActiveOnlyCount');
-    // Legacy unfiltered snapshot: 4 canonical + 107(inactive) + 108(draft) + 109(softdel) + 110(fa) + 111(pers_glb) + 112(glb_pers) = 10
+    // Legacy manifest (owner NULL + active=1, without language filter): 4 canonical + 108(draft) + 109(softdel) + 110(1<->30 fa) + 113(30<->31 fa_pair) = 8
+    assertRelSame(8, $audit['counts']['manifestLegacyActiveOnlyCount'], 'audit manifestLegacyActiveOnlyCount');
+    // Legacy unfiltered snapshot (canonical ES source or bi-target): 4 canonical + 107(inactive) + 108(draft) + 109(softdel) + 110(fa) + 111(pers_glb) + 112(glb_pers) = 10
     assertRelSame(10, $audit['counts']['snapshotLegacyUnfilteredCount'], 'audit snapshotLegacyUnfilteredCount');
-    assertRelSame(3, $audit['counts']['legacySnapshotMinusManifest'], 'audit legacySnapshotMinusManifest (107,111,112)');
-    assertRelSame(6, $audit['counts']['relationsWithAnyInvalidEndpoint'], 'audit relationsWithAnyInvalidEndpoint (107..112)');
+    // Net discrepancy: +3 in snapshot only (107,111,112) minus 1 in manifest only (113) = 2
+    assertRelSame(2, $audit['counts']['legacySnapshotMinusManifest'], 'audit legacySnapshotMinusManifest');
+    assertRelSame(7, $audit['counts']['relationsWithAnyInvalidEndpoint'], 'audit relationsWithAnyInvalidEndpoint (107..113)');
     assertRelSame(1, $audit['reasons']['relationOwnerNotNull'], 'audit reason relationOwnerNotNull (111)');
     assertRelSame(2, $audit['reasons']['endpointOwnerNotNull'], 'audit reason endpointOwnerNotNull (111,112)');
     assertRelSame(1, $audit['reasons']['endpointInactive'], 'audit reason endpointInactive (107)');
     assertRelSame(1, $audit['reasons']['endpointNotPublished'], 'audit reason endpointNotPublished (108)');
     assertRelSame(1, $audit['reasons']['endpointSoftDeleted'], 'audit reason endpointSoftDeleted (109)');
-    assertRelSame(1, $audit['reasons']['endpointWrongLanguage'], 'audit reason endpointWrongLanguage (110)');
-    assertRelSame(5, $audit['distinctInvalidEndpointIdsCount'], 'audit distinctInvalidEndpointIdsCount (10,20,21,22,30)');
+    assertRelSame(2, $audit['reasons']['endpointWrongLanguage'], 'audit reason endpointWrongLanguage (110,113)');
+    assertRelSame(6, $audit['distinctInvalidEndpointIdsCount'], 'audit distinctInvalidEndpointIdsCount (10,20,21,22,30,31)');
 
     // 5. Verify independent branch diagnostic probe with EXPLAIN on MariaDB
     $probe0 = $svc->probeRelationsForCursor(0, 1, 'es');

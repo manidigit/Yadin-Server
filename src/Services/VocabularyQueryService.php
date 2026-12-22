@@ -66,16 +66,26 @@ final class VocabularyQueryService
             if ($ownerUserId === null || $ownerUserId <= 0) {
                 throw new \InvalidArgumentException('Personal relation scope requires a positive ownerUserId.');
             }
-            $clauses[] = "({$relAlias}.owner_user_id = ? OR {$relAlias}.owner_user_id IS NULL)";
+            $clauses[] = "(
+                (
+                    {$relAlias}.owner_user_id IS NULL
+                    AND {$srcAlias}.owner_user_id IS NULL
+                    AND {$srcAlias}.status = 'published'
+                    AND {$tgtAlias}.owner_user_id IS NULL
+                    AND {$tgtAlias}.status = 'published'
+                )
+                OR
+                (
+                    {$relAlias}.owner_user_id = ?
+                    AND ({$srcAlias}.owner_user_id = ? OR ({$srcAlias}.owner_user_id IS NULL AND {$srcAlias}.status = 'published'))
+                    AND ({$tgtAlias}.owner_user_id = ? OR ({$tgtAlias}.owner_user_id IS NULL AND {$tgtAlias}.status = 'published'))
+                )
+            )";
             $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
-
-            $clauses[] = "({$srcAlias}.owner_user_id = ? OR ({$srcAlias}.owner_user_id IS NULL AND {$srcAlias}.status = 'published'))";
+            $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
             $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
             $clauses[] = "{$srcAlias}.active = 1";
             $clauses[] = "{$srcAlias}.deleted_at IS NULL";
-
-            $clauses[] = "({$tgtAlias}.owner_user_id = ? OR ({$tgtAlias}.owner_user_id IS NULL AND {$tgtAlias}.status = 'published'))";
-            $params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];
             $clauses[] = "{$tgtAlias}.active = 1";
             $clauses[] = "{$tgtAlias}.deleted_at IS NULL";
         }

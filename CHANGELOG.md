@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Multilingual Architecture v5 Stage 2A (Revision 3.4) - رفع نشت رابطه مختلط `112` در دامنه شخصی (`RELATION_SCOPE_PERSONAL`) و هم‌ترازی آزمون ممیزی MariaDB — 2026-12-22
+
+- **رفع خطای `validate-mariadb` در `tests/snapshot-relations-maria.php` (خط `220`) و سخت‌گیرانه‌سازی `buildRelationValidityClause()` (`src/Services/VocabularyQueryService.php`):**
+  - در شاخه `RELATION_SCOPE_PERSONAL`، ترکیب شرط `r.owner_user_id = ? OR r.owner_user_id IS NULL` به دو بند جفت‌شده مجزا تبدیل شد: رابطه بدون مالک (`r.owner_user_id IS NULL`) فقط زمانی مجاز است که **هر دو انتها** عمومی (`owner_user_id IS NULL`)، منتشرشده، فعال و حذف‌نشده باشند؛ و هر رابطه‌ای که حداقل یک انتهای شخصی دارد باید دقیقاً متعلق به همان `$ownerUserId` باشد (`r.owner_user_id = ?` و هر انتها یا عمومی معتبر یا متعلق به همان کاربر باشد).
+  - رابطه مختلط بدون مالک `112` بدون هیچ حذف فیزیکی از دیتابیس، توسط قرارداد پرس‌وجو رد می‌شود و هیچ رابطه‌ای از کاربر دیگر قابل مشاهده نیست.
+- **بازبینی کامل assertionهای پایین‌دست و پوشش چندکاربره (`tests/snapshot-relations-maria.php` و `tests/test_stage2a_multilingual_audit.py`):**
+  - حفظ کامل انتظار خط `220` (`[106, 111]`)، افزودن مدخل شخصی `12` و روابط `114` (متعلق به کاربر ۲) و `115` (رابطه نامعتبر بین‌کاربری کاربر ۱ به مدخل کاربر ۲) برای آزمون ایزوله‌سازی چندکاربره و آزمایش هیدراتاسیون مدخل عمومی `1` با `RELATION_SCOPE_PERSONAL`.
+  - هم‌ترازی شمارنده‌های بخش `auditGlobalRelationsBreakdown('es')` در `tests/snapshot-relations-maria.php` (خطوط `241` تا `253`) با محاسبه دقیق ردیف `113` (جفت `fa <-> fa` فعال عمومی که `Manifest` قدیمی بدون فیلتر زبان می‌شمرد: `manifestLegacyActiveOnlyCount = 8`، `legacySnapshotMinusManifest = 2`، `relationsWithAnyInvalidEndpoint = 7`، `endpointWrongLanguage = 2`، `distinctInvalidEndpointIdsCount = 6`).
+  - افزودن گارد ایستا در `tests/test_stage2a_multilingual_audit.py` و تأیید محلی تمام حالات از طریق شبیه‌ساز دقیق SQLite (`22/22` پایتون و `68/68` وب سبز). مرحله 2B و مهاجرت `023*.sql` همچنان متوقف هستند.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 3.3) - قرارداد مشترک و مستقل از زبان روابط، ممیزی علت مغایرت، پوشش کامل خطا و تلاش مجدد کنترل‌شده — 2026-12-21
 
 - **قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط (`src/Services/VocabularyQueryService.php` و `src/Services/PersonalVocabularyService.php`):**

@@ -306,3 +306,24 @@
   2. کلیک روی **«ممیزی علت مغایرت روابط»** و **«تست دو شاخه روابط»** در پنل مدیریت برای ثبت علت واقعی اختلاف ۶۳/۷۰ رابطه و تأیید `eq_ref` در `EXPLAIN`.
   3. اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin --limit 500` و تأیید `ok: true`.
   4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+
+---
+
+## ۱۳. اصلاح ایزوله‌سازی مالکیت در `RELATION_SCOPE_PERSONAL` و بازبینی تمام بخش‌های `snapshot-relations-maria.php` (نسخه ۳.۴ — `2026-12-22`)
+
+### ۱. علت شکست CI روی خط `220` (`tests/snapshot-relations-maria.php`)
+- در `VocabularyQueryService::buildRelationValidityClause()`، شاخه `RELATION_SCOPE_PERSONAL` به‌طور مستقل شرط `(r.owner_user_id = ? OR r.owner_user_id IS NULL)` را می‌گذاشت. در نتیجه رابطه مختلط `112` (`r.owner_user_id IS NULL` با مبدأ عمومی `1` و مقصد شخصی `10` متعلق به کاربر `1`) هر دو بخش شرط را رد می‌کرد و همراه `[106, 111]` برگردانده می‌شد.
+
+### ۲. اصلاح قرارداد (`src/Services/VocabularyQueryService.php`)
+- شرط مالکیت در `RELATION_SCOPE_PERSONAL` به دو حالت کاملاً تفکیک‌شده اصلاح شد:
+  1. **رابطه عمومی بدون مالک (`r.owner_user_id IS NULL`):** تنها زمانی معتبر است که **هر دو انتها** (`sc` و `tc`) عمومی (`owner_user_id IS NULL`)، منتشرشده (`status = 'published'`)، فعال (`active = 1`) و حذف‌نشده (`deleted_at IS NULL`) باشند.
+  2. **رابطه شخصی (`r.owner_user_id = $ownerUserId`):** فقط برای همان کاربر مجاز است و هر دو انتها باید یا مدخل عمومی معتبر (`owner_user_id IS NULL AND status = 'published'`) یا مدخل شخصی فعال و حذف‌نشده متعلق به همان کاربر (`owner_user_id = $ownerUserId`) باشند.
+- هیچ داده‌ای حذف نشده و رابطه `112` همچنان بدون تغییر در پایگاه داده باقی می‌ماند؛ همچنین معماری دو کوئری مستقل + `PDO::PARAM_INT` + `ksort` عددی کاملاً حفظ شده است.
+
+### ۳. بازبینی تمام assertionهای پایین‌دست و پوشش چندکاربره
+- در `tests/snapshot-relations-maria.php`:
+  - انتظار خط `220` (`[106, 111]`) بدون تغییر حفظ شد.
+  - داده‌های کاربر ۲ (مدخل `12`، رابطه شخصی `114` و رابطه نامعتبر بین‌کاربری `115` از کاربر ۱ به مدخل کاربر ۲) و هیدراتاسیون مدخل عمومی `1` با `RELATION_SCOPE_PERSONAL` اضافه شدند تا مسدودسازی متقابل بین کاربران و پذیرش `111` / رد `112` به‌طور کامل آزمایش شود.
+  - با ردیابی دقیق خطوط `237` تا `254` مشخص شد که ردیف آزمایشی `113` (رابطه عمومی فعال `fa <-> fa`) طبق منطق واقعی `Manifest` قدیمی بدون فیلتر زبان، جزو `manifestLegacyActiveOnlyCount` (`8` به‌جای `7`) و `endpointWrongLanguage` (`2` به‌جای `1`) قرار می‌گیرد (`legacySnapshotMinusManifest = 2`، `relationsWithAnyInvalidEndpoint = 7`، `distinctInvalidEndpointIdsCount = 6`). تمام این شمارنده‌ها با `auditGlobalRelationsBreakdown('es')` و `snapshot_relations_discrepancy_audit.sql` تطبیق داده شدند.
+- در `tests/test_stage2a_multilingual_audit.py` گارد ایستا برای ساختار جفت‌شده `RELATION_SCOPE_PERSONAL` و `3` پارامتر `PDO::PARAM_INT` افزوده شد. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+

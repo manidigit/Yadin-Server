@@ -396,12 +396,17 @@ class Stage2ARev3SnapshotDiagnosticsAndVerifierTest(unittest.TestCase):
         self.assertIn("public function probeRelationsForCursor(", query_src)
         self.assertIn("public function auditGlobalRelationsBreakdown(", query_src)
 
-        # Core shared relation contract must NEVER hardcode 'es'
+        # Core shared relation contract must NEVER hardcode 'es' and must pair unowned global relations with both global endpoints
         contract_start = query_src.index("public static function buildRelationValidityClause(")
         contract_end = query_src.index("public function getManifest(")
         contract_body = query_src[contract_start:contract_end]
         self.assertNotIn("'es'", contract_body)
         self.assertNotIn("'es'", hydrate_body)
+        self.assertNotIn("({$relAlias}.owner_user_id = ? OR {$relAlias}.owner_user_id IS NULL)", contract_body)
+        self.assertIn("{$relAlias}.owner_user_id IS NULL", contract_body)
+        self.assertIn("AND {$srcAlias}.owner_user_id IS NULL", contract_body)
+        self.assertIn("AND {$tgtAlias}.owner_user_id IS NULL", contract_body)
+        self.assertEqual(contract_body.count("$params[] = ['value' => $ownerUserId, 'type' => PDO::PARAM_INT];"), 3)
 
         app_src = (REPO_ROOT / "src" / "App.php").read_text(encoding="utf-8")
         self.assertIn("/api/v1/admin/diagnostics/snapshot/probe-relations", app_src)
