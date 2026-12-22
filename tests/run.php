@@ -136,18 +136,68 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
         assertEquals(true, $runner->status()['ready'], 'Ready after migrate');
         assertEquals([], $runner->migratePending(), 'Second run is idempotent no-op');
 
-        // Tamper with already-applied migration and assert refusal
+        // Tamper with already-applied migration and assert refusal (and DB checksum untouched)
+        $recorded001 = $runner->getAppliedMigrations()['001_test.sql']['checksum'];
+        $recorded002 = $runner->getAppliedMigrations()['002_test.sql']['checksum'];
         file_put_contents($tmpDir . '/001_test.sql', 'CREATE TABLE t1 (id INTEGER PRIMARY KEY, x TEXT);');
         $threw = false;
+        $mismatchMsg = '';
         try {
             $runner->migratePending();
         } catch (RuntimeException $e) {
-            $threw = str_contains($e->getMessage(), 'Checksum mismatch');
+            $mismatchMsg = $e->getMessage();
+            $threw = str_contains($mismatchMsg, 'Checksum mismatch')
+                && str_contains($mismatchMsg, 'recorded=')
+                && str_contains($mismatchMsg, 'disk=')
+                && str_contains($mismatchMsg, 'normalized=');
         }
-        assertTrue($threw, 'Tampered migration must be rejected');
+        assertTrue($threw, 'Tampered migration must be rejected with diagnostic prefixes');
+        assertEquals($recorded001, $runner->getAppliedMigrations()['001_test.sql']['checksum'], 'DB checksum must not be overwritten on tamper');
+
+        // Formatting-only differences (CRLF, UTF-8 BOM + CRLF, CR, trailing EOF newline) must match safely
+        // without re-running the migration or rewriting schema_migrations.checksum.
+        $base001 = 'CREATE TABLE t1 (id INTEGER PRIMARY KEY);';
+        $formattingVariants = [
+            "CREATE TABLE t1 (id INTEGER PRIMARY KEY);\r\n",
+            "\xEF\xBB\xBF" . $base001 . "\r\n",
+            $base001 . "\r",
+            $base001 . "\n",
+        ];
+        foreach ($formattingVariants as $idx => $variant) {
+            file_put_contents($tmpDir . '/001_test.sql', $variant);
+            assertEquals([], $runner->migratePending(), "Formatting variant #{$idx} must not re-run 001");
+            assertEquals($recorded001, $runner->getAppliedMigrations()['001_test.sql']['checksum'], "Formatting variant #{$idx} must not overwrite DB checksum");
+        }
+
+        // Verify multi-line CRLF/CR/LF and BOM equivalence plus strict rejection of internal whitespace or SQL edits
+        $multiLf = "CREATE TABLE t3 (id INTEGER PRIMARY KEY);\nINSERT INTO t3 VALUES (1);\n";
+        $multiLfHash = MigrationRunner::computeRawChecksum($multiLf);
+        $multiCrlf = "\xEF\xBB\xBFCREATE TABLE t3 (id INTEGER PRIMARY KEY);\r\nINSERT INTO t3 VALUES (1);\r\n";
+        $multiCrNoEof = "CREATE TABLE t3 (id INTEGER PRIMARY KEY);\rINSERT INTO t3 VALUES (1);";
+        $multiExtraBlank = "CREATE TABLE t3 (id INTEGER PRIMARY KEY);\n\nINSERT INTO t3 VALUES (1);\n";
+        $multiChangedSpace = "CREATE TABLE t3  (id INTEGER PRIMARY KEY);\nINSERT INTO t3 VALUES (1);\n";
+        $multiChangedComment = "-- note\n" . $multiLf;
+        assertTrue(MigrationRunner::checksumMatches($multiLfHash, $multiCrlf), 'BOM + CRLF multi-line variant must match');
+        assertTrue(MigrationRunner::checksumMatches($multiLfHash, $multiCrNoEof), 'CR without EOF newline variant must match');
+        assertEquals(false, MigrationRunner::checksumMatches($multiLfHash, $multiExtraBlank), 'Internal blank line change must be rejected');
+        assertEquals(false, MigrationRunner::checksumMatches($multiLfHash, $multiChangedSpace), 'Internal whitespace change must be rejected');
+        assertEquals(false, MigrationRunner::checksumMatches($multiLfHash, $multiChangedComment), 'Comment change must be rejected');
+
+        // Restore formatting-equivalent 001 and verify a new pending migration 003 runs cleanly
+        file_put_contents($tmpDir . '/001_test.sql', "\xEF\xBB\xBF" . $base001 . "\r\n");
+        file_put_contents($tmpDir . '/003_test.sql', "CREATE TABLE t3 (id INTEGER PRIMARY KEY);\n");
+        assertEquals(['003_test.sql'], $runner->migratePending(), 'Only new pending migration 003 must apply');
+        assertEquals($recorded001, $runner->getAppliedMigrations()['001_test.sql']['checksum'], '001 recorded checksum stays intact');
+        assertEquals($recorded002, $runner->getAppliedMigrations()['002_test.sql']['checksum'], '002 recorded checksum stays intact');
+        assertEquals(
+            MigrationRunner::computeRawChecksum("CREATE TABLE t3 (id INTEGER PRIMARY KEY);\n"),
+            $runner->getAppliedMigrations()['003_test.sql']['checksum'],
+            'New migration records raw SHA-256'
+        );
     } finally {
         @unlink($tmpDir . '/001_test.sql');
         @unlink($tmpDir . '/002_test.sql');
+        @unlink($tmpDir . '/003_test.sql');
         @rmdir($tmpDir);
     }
 });

@@ -102,11 +102,18 @@ final class MigrationRunner
             if ($sql === false) {
                 throw new RuntimeException("Unable to read migration file: {$file}");
             }
-            $checksum = hash('sha256', $sql);
+            $rawChecksum = self::computeRawChecksum($sql);
 
             if (isset($applied[$file])) {
-                if (!hash_equals($applied[$file]['checksum'], $checksum)) {
-                    throw new RuntimeException("Checksum mismatch for already-applied migration {$file}. Refusing to proceed.");
+                $recordedChecksum = $applied[$file]['checksum'];
+                if (!self::checksumMatches($recordedChecksum, $sql)) {
+                    throw new RuntimeException(sprintf(
+                        'Checksum mismatch for already-applied migration %s (recorded=%s, disk=%s, normalized=%s). Formatting-only equivalence (BOM, line endings, EOF newline) did not match; refusing to proceed or rewrite schema_migrations.',
+                        $file,
+                        substr($recordedChecksum, 0, 12),
+                        substr($rawChecksum, 0, 12),
+                        substr(self::computeNormalizedChecksum($sql), 0, 12)
+                    ));
                 }
                 continue;
             }
@@ -131,7 +138,7 @@ final class MigrationRunner
             );
             $stmt->execute([
                 'version' => $file,
-                'checksum' => $checksum,
+                'checksum' => $rawChecksum,
                 'applied_at' => gmdate('Y-m-d H:i:s'),
             ]);
             $newlyApplied[] = $file;
@@ -178,6 +185,62 @@ final class MigrationRunner
         );
         $stmt->execute(['name' => $table]);
         return $stmt->fetchColumn() !== false;
+    }
+
+    public static function computeRawChecksum(string $sql): string
+    {
+        return hash('sha256', $sql);
+    }
+
+    /**
+     * Canonicalizes strictly non-semantic file formatting (UTF-8 BOM, CRLF/CR/LF,
+     * and trailing EOF newline(s)). Does NOT modify SQL tokens, comments, quotes,
+     * indentation, or internal blank lines.
+     */
+    public static function normalizeForChecksum(string $sql): string
+    {
+        if (str_starts_with($sql, "\xEF\xBB\xBF")) {
+            $sql = substr($sql, 3);
+        }
+        $normalized = str_replace(["\r\n", "\r"], "\n", $sql);
+        return rtrim($normalized, "\n");
+    }
+
+    public static function computeNormalizedChecksum(string $sql): string
+    {
+        return hash('sha256', self::normalizeForChecksum($sql));
+    }
+
+    /**
+     * Checks whether a recorded schema_migrations SHA-256 matches the disk SQL either
+     * byte-for-byte or under a strictly formatting-only transformation (optional UTF-8 BOM,
+     * CRLF/CR/LF line endings, and absent vs single trailing EOF newline).
+     * Never matches real content, comment, or internal whitespace differences.
+     */
+    public static function checksumMatches(string $recordedChecksum, string $diskSql): bool
+    {
+        if (hash_equals($recordedChecksum, self::computeRawChecksum($diskSql))) {
+            return true;
+        }
+
+        $base = self::normalizeForChecksum($diskSql);
+        if (hash_equals($recordedChecksum, hash('sha256', $base))) {
+            return true;
+        }
+
+        foreach (['', "\xEF\xBB\xBF"] as $bom) {
+            foreach (["\n", "\r\n", "\r"] as $eol) {
+                $withEol = ($eol === "\n") ? $base : str_replace("\n", $eol, $base);
+                if (hash_equals($recordedChecksum, hash('sha256', $bom . $withEol))) {
+                    return true;
+                }
+                if (hash_equals($recordedChecksum, hash('sha256', $bom . $withEol . $eol))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
