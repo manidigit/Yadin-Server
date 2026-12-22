@@ -194,6 +194,117 @@ test('Migrations: SQL structure, forward-only safety, and MigrationRunner checks
             $runner->getAppliedMigrations()['003_test.sql']['checksum'],
             'New migration records raw SHA-256'
         );
+
+        // Pinned migration 021 historical->current compatibility: strict pair + schema check, no re-run, no DB checksum overwrite
+        $m021File = '021_bilingual_concepts_and_translations.sql';
+        $m021HistSha = 'f29232e35a7659e624976c57716151a725368ef2571a5b5c04c499ec4f955209';
+        $m021DiskBytes = (string) file_get_contents($migDir . '/' . $m021File);
+        $compatDir = sys_get_temp_dir() . '/yadin_mig021_compat_' . bin2hex(random_bytes(4));
+        mkdir($compatDir, 0700, true);
+        try {
+            file_put_contents($compatDir . '/' . $m021File, $m021DiskBytes);
+            $cDb = new PDO('sqlite::memory:');
+            $cDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $cDb->exec('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)');
+            $cDb->prepare('INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?, ?, ?)')->execute([
+                $m021File, $m021HistSha, '2026-12-20 00:00:00',
+            ]);
+            $cRunner = new MigrationRunner($cDb, $compatDir);
+
+            // A) Without concepts.active_unique_hash, pinned 021 compat MUST refuse.
+            $cDb->exec('CREATE TABLE concepts (id INTEGER PRIMARY KEY, owner_user_id INTEGER NULL, language_code TEXT, full_text TEXT, active INTEGER, deleted_at TEXT NULL)');
+            $rejectedNoCol = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedNoCol = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedNoCol, '021 compat must reject when active_unique_hash column is missing');
+
+            // B) With generated column present but missing unique index, MUST still refuse.
+            $cDb->exec('DROP TABLE concepts');
+            $cDb->exec("CREATE TABLE concepts (
+                id INTEGER PRIMARY KEY,
+                owner_user_id INTEGER NULL,
+                language_code TEXT,
+                full_text TEXT,
+                active INTEGER,
+                deleted_at TEXT NULL,
+                active_unique_hash CHAR(64) GENERATED ALWAYS AS (
+                    CASE WHEN deleted_at IS NULL AND active = 1 AND full_text IS NOT NULL
+                         THEN COALESCE(owner_user_id, 0) || ':' || language_code || ':' || full_text
+                         ELSE NULL END
+                ) STORED
+            )");
+            $rejectedNoIdx = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedNoIdx = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedNoIdx, '021 compat must reject when unique index is missing');
+
+            // C) With non-unique index, MUST still refuse.
+            $cDb->exec('CREATE INDEX uq_concepts_active_scope_lang_hash ON concepts (active_unique_hash)');
+            $rejectedNonUnique = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedNonUnique = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedNonUnique, '021 compat must reject non-unique index');
+
+            // D) With valid generated CHAR(64) column + UNIQUE index, MUST pass without re-running 021 or rewriting checksum, and still apply 022.
+            $cDb->exec('DROP INDEX uq_concepts_active_scope_lang_hash');
+            $cDb->exec('CREATE UNIQUE INDEX uq_concepts_active_scope_lang_hash ON concepts (active_unique_hash)');
+            file_put_contents($compatDir . '/022_after_021.sql', 'CREATE TABLE t_after_021 (id INTEGER PRIMARY KEY);');
+            assertEquals(['022_after_021.sql'], $cRunner->migratePending(), '021 compat must skip 021 and apply only pending 022');
+            assertEquals($m021HistSha, $cRunner->getAppliedMigrations()[$m021File]['checksum'], '021 stored checksum must remain unchanged');
+
+            // E) Wrong recorded hash must still be rejected even with valid schema.
+            $cDb->prepare('UPDATE schema_migrations SET checksum = ? WHERE version = ?')->execute([
+                str_repeat('a', 64), $m021File,
+            ]);
+            $rejectedWrongHist = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedWrongHist = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedWrongHist, '021 compat must reject unpinned recorded checksum');
+
+            // F) Restore pinned historical hash, alter disk 021 bytes -> MUST still reject.
+            $cDb->prepare('UPDATE schema_migrations SET checksum = ? WHERE version = ?')->execute([
+                $m021HistSha, $m021File,
+            ]);
+            file_put_contents($compatDir . '/' . $m021File, $m021DiskBytes . "\n-- tampered\n");
+            $rejectedTamperedDisk = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedTamperedDisk = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedTamperedDisk, '021 compat must reject altered disk content');
+
+            // G) Same pinned hash pair on a different filename -> MUST reject.
+            file_put_contents($compatDir . '/020_fake.sql', $m021DiskBytes);
+            file_put_contents($compatDir . '/' . $m021File, $m021DiskBytes);
+            $cDb->prepare('INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?, ?, ?)')->execute([
+                '020_fake.sql', $m021HistSha, '2026-12-20 00:00:00',
+            ]);
+            $rejectedWrongName = false;
+            try {
+                $cRunner->migratePending();
+            } catch (RuntimeException $e) {
+                $rejectedWrongName = str_contains($e->getMessage(), 'Checksum mismatch');
+            }
+            assertTrue($rejectedWrongName, '021 compat must apply strictly to 021 filename only');
+        } finally {
+            @unlink($compatDir . '/020_fake.sql');
+            @unlink($compatDir . '/' . $m021File);
+            @unlink($compatDir . '/022_after_021.sql');
+            @rmdir($compatDir);
+        }
     } finally {
         @unlink($tmpDir . '/001_test.sql');
         @unlink($tmpDir . '/002_test.sql');
