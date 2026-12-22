@@ -111,3 +111,15 @@
 
 3. **تأیید محلی انجام‌شده:** `python3 -m unittest` (`34/34` موفق)، `node --test` (`85/85` موفق)، توازن جداکننده‌های PHP (`3/3`) و Kotlin (`4/4`) موفق. آزمون‌های MariaDB و Gradle در GitHub Actions CI اجرا و تأیید می‌شوند.
 
+4. **اصلاح بعدی آزمون `tests/stage2b-migration-maria.php` و ارزیابی کلید قدیمی `uq_user_card_state_key`:**
+   - **علت خطای MariaDB (`1062 Duplicate entry '10-201-REVERSE'`):** ردیف‌های اول و ششم داده آزمایشی هر دو از `concept_id = 201` و `direction = 'REVERSE'` استفاده می‌کردند که با کلید یکتای قدیمی `uq_user_card_state_key (user_id, concept_id, direction)` تعارض داشت.
+   - **اصلاح فیکسچر و پیشگیری از خطای متوالی بعدی:**
+     - تعریف مدخل مستقل اسپانیایی `205` (`lang_err`, UUID: `80000000-0000-4000-8000-000000000205`) برای سناریوی `INVALID_TARGET_LANGUAGE`.
+     - **کشف پیشگیرانه:** ستون‌های `created_at` و `updated_at` در جدول `user_card_state` از نوع `DATETIME NOT NULL` هستند اما فیکسچر عدد صحیح `1000` را ارسال می‌کرد (ریسک خطای `1292 Incorrect datetime value` در حالت Strict MariaDB بلافاصله پس از رفع خطای `1062`)؛ تمام ردیف‌ها با مقدار معتبر `'2026-12-20 10:00:00'` اصلاح شدند.
+     - افزودن راستی‌آزمایی‌های صریح برای `resolved_prompt_entry_id = NULL` روی ردیف `205`، استخراج `prompt_language` از `concepts.language_code` (نه حدس از `direction`)، `resolved_prompt_entry_id = 301` روی ردیف فارسی، و حضور هم‌زمان هر دو کلید یکتای `uq_user_card_state_prompt_target` و `uq_user_card_state_key`.
+   - **ارزیابی معماری کلید قدیمی `uq_user_card_state_key` برای توسعه چندزبانه:**
+     - در فاز گذار مرحله **2B** (جفت فعلی `es ↔ fa`)، حفظ `uq_user_card_state_key` کنار `uq_user_card_state_prompt_target` عمدی و ایمن است تا امکان بازگشت آنی و سازگاری با دوگانه‌نویسی قدیمی (`SyncService.php`) حفظ شود؛ بنابراین **حذف نشد**.
+     - در توسعه آینده به **۳ زبان یا بیشتر** (مثلاً `fa → es` و `fa → en` روی یک مدخل فارسی)، کلید قدیمی `uq_user_card_state_key (user_id, concept_id, direction)` **مانع** درج ردیف دوم با `target_language` متفاوت خواهد شد (و کلیدخوانی/دوگانه‌نویسی قدیمی در `SyncService.php` خطوط `1360`، `1395` و `1732` نیز هنوز بر پایه `(concept_id, direction)` است).
+     - **برنامه اصلاح نهایی:** حذف `uq_user_card_state_key` و مهاجرت کامل مسیرهای `SyncService.php` به `(prompt_entry_id, target_language)` باید در یک مهاجرت افزایشی جداگانه پس از بازنشستگی کامل کلاینت‌های قدیمی و `V5_LEGACY_DUAL_WRITE` (همراه با نسخه پشتیبان MariaDB) انجام شود.
+
+

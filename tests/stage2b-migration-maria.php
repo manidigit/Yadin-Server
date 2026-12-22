@@ -171,6 +171,7 @@ try {
             (202, '80000000-0000-4000-8000-000000000202', NULL, 'es', 'hogar',     'WORD', 'published', 1, NULL),
             (203, '80000000-0000-4000-8000-000000000203', NULL, 'es', 'ambiguo',   'WORD', 'published', 1, NULL),
             (204, '80000000-0000-4000-8000-000000000204', NULL, 'es', 'sin_fa',    'WORD', 'published', 1, NULL),
+            (205, '80000000-0000-4000-8000-000000000205', NULL, 'es', 'lang_err',  'WORD', 'published', 1, NULL),
             (301, '80000000-0000-4000-8000-000000000301', NULL, 'fa', 'خانه',      'WORD', 'published', 1, NULL),
             (302, '80000000-0000-4000-8000-000000000302', NULL, 'fa', 'معنای اول', 'WORD', 'published', 1, NULL),
             (303, '80000000-0000-4000-8000-000000000303', NULL, 'fa', 'معنای دوم', 'WORD', 'published', 1, NULL)
@@ -189,12 +190,12 @@ try {
             stage, next_review_day, last_reviewed_day, total_reviews, total_correct, lapses,
             rev, client_updated_at, created_at, updated_at
         ) VALUES
-            ('82000000-0000-4000-8000-000000000001', 10, 201, '80000000-0000-4000-8000-000000000201', 'REVERSE', 'es', 'LEARNED', '2026-12-28', '2026-12-20', 5, 5, 0, 1, 1000, 1000, 1000),
-            ('82000000-0000-4000-8000-000000000002', 10, 202, '80000000-0000-4000-8000-000000000202', 'REVERSE', 'es', 'WEEKLY',  '2027-01-05', '2026-12-19', 2, 1, 1, 1, 1000, 1000, 1000),
-            ('82000000-0000-4000-8000-000000000003', 10, 203, '80000000-0000-4000-8000-000000000203', 'REVERSE', 'es', 'DAILY',   NULL,         NULL,         1, 1, 0, 1, 1000, 1000, 1000),
-            ('82000000-0000-4000-8000-000000000004', 10, 204, '80000000-0000-4000-8000-000000000204', 'REVERSE', 'es', 'DAILY',   NULL,         NULL,         1, 0, 1, 1, 1000, 1000, 1000),
-            ('82000000-0000-4000-8000-000000000005', 10, 301, '80000000-0000-4000-8000-000000000301', 'REVERSE', 'es', 'MONTHLY', '2027-01-10', '2026-12-20', 4, 4, 0, 1, 1000, 1000, 1000),
-            ('82000000-0000-4000-8000-000000000006', 10, 201, '80000000-0000-4000-8000-000000000201', 'REVERSE', 'fa', 'DAILY',   NULL,         NULL,         1, 1, 0, 1, 1000, 1000, 1000)
+            ('82000000-0000-4000-8000-000000000001', 10, 201, '80000000-0000-4000-8000-000000000201', 'REVERSE', 'es', 'LEARNED', '2026-12-28', '2026-12-20', 5, 5, 0, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00'),
+            ('82000000-0000-4000-8000-000000000002', 10, 202, '80000000-0000-4000-8000-000000000202', 'REVERSE', 'es', 'WEEKLY',  '2027-01-05', '2026-12-19', 2, 1, 1, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00'),
+            ('82000000-0000-4000-8000-000000000003', 10, 203, '80000000-0000-4000-8000-000000000203', 'REVERSE', 'es', 'DAILY',   NULL,         NULL,         1, 1, 0, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00'),
+            ('82000000-0000-4000-8000-000000000004', 10, 204, '80000000-0000-4000-8000-000000000204', 'REVERSE', 'es', 'DAILY',   NULL,         NULL,         1, 0, 1, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00'),
+            ('82000000-0000-4000-8000-000000000005', 10, 301, '80000000-0000-4000-8000-000000000301', 'REVERSE', 'es', 'MONTHLY', '2027-01-10', '2026-12-20', 4, 4, 0, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00'),
+            ('82000000-0000-4000-8000-000000000006', 10, 205, '80000000-0000-4000-8000-000000000205', 'REVERSE', 'fa', 'DAILY',   NULL,         NULL,         1, 1, 0, 1, 1000, '2026-12-20 10:00:00', '2026-12-20 10:00:00')
     ");
 
     $sql024 = $migrationsDir . '/024_stage2b_multilingual_learning_state.sql';
@@ -215,7 +216,10 @@ try {
     assertStage2bSame('AMBIGUOUS_COMPOUND', $reconRows[2]['reconciliation_status'], '1->N row held as AMBIGUOUS_COMPOUND');
     assertStage2bSame('UNRESOLVED', $reconRows[3]['reconciliation_status'], 'no-FA row held as UNRESOLVED');
     assertStage2bSame('ALREADY_FA_KEYED', $reconRows[4]['reconciliation_status'], 'FA-keyed REVERSE preserved');
+    assertStage2bSame(301, (int) $reconRows[4]['resolved_prompt_entry_id'], 'FA-keyed REVERSE resolves to FA concept 301');
+    assertStage2bSame(205, (int) $reconRows[5]['legacy_concept_id'], 'INVALID_TARGET_LANGUAGE row uses dedicated concept 205');
     assertStage2bSame('INVALID_TARGET_LANGUAGE', $reconRows[5]['reconciliation_status'], 'REVERSE with target_language=fa flagged invalid');
+    assertStage2bSame(null, $reconRows[5]['resolved_prompt_entry_id'], 'INVALID_TARGET_LANGUAGE must leave resolved_prompt_entry_id NULL');
 
     // Protected LEARNED row in user_card_state keeps stage=LEARNED & future due date=2026-12-28.
     $casaState = $db->query("
@@ -231,7 +235,17 @@ try {
     assertStage2bSame('2026-12-28', $casaState['confirmation_due_day'], 'confirmation_due_day preserves future due date');
     assertStage2bSame('2026-12-28', $casaState['next_review_day'], 'next_review_day preserved');
 
-    // Confirm canonical unique key exists.
+    // Confirm prompt_language on concept 205 was backfilled from concepts.language_code (not guessed from direction).
+    $invalidLangState = $db->query("
+        SELECT prompt_entry_id, prompt_language, target_language
+        FROM user_card_state
+        WHERE public_id = '82000000-0000-4000-8000-000000000006'
+    ")->fetch();
+    assertStage2bSame(205, (int) $invalidLangState['prompt_entry_id'], 'concept 205 prompt_entry_id backfilled');
+    assertStage2bSame('es', $invalidLangState['prompt_language'], 'concept 205 prompt_language read from concepts');
+    assertStage2bSame('fa', $invalidLangState['target_language'], 'concept 205 target_language retained for audit');
+
+    // Confirm both canonical and rollback-safe legacy unique keys remain intact during Stage 2B.
     $uqCount = (int) $db->query("
         SELECT COUNT(*)
         FROM information_schema.STATISTICS
@@ -240,6 +254,14 @@ try {
           AND INDEX_NAME = 'uq_user_card_state_prompt_target'
     ")->fetchColumn();
     assertStage2bSame(3, $uqCount, 'uq_user_card_state_prompt_target must cover 3 columns');
+    $legacyUqCount = (int) $db->query("
+        SELECT COUNT(*)
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'user_card_state'
+          AND INDEX_NAME = 'uq_user_card_state_key'
+    ")->fetchColumn();
+    assertStage2bSame(3, $legacyUqCount, 'legacy uq_user_card_state_key remains intact during Stage 2B transition');
 
     // Idempotent re-run of 024 must succeed with zero duplicates.
     $execSqlFile($db, $sql024);
