@@ -432,7 +432,17 @@ class ReviewRepository(
             reviewSessionDao.getPracticedConceptIds().toHashSet()
         }
 
-        val rawMetas = if (filters.direction == CardDirection.REVERSE) {
+        val bilingualReverseIds = if (filters.direction == CardDirection.REVERSE) {
+            loadDeduplicatedReversePromptQueue()
+                .map { it.promptId }
+                .take(filters.maxCards)
+        } else {
+            emptyList()
+        }
+
+        val rawMetas = if (bilingualReverseIds.isNotEmpty()) {
+            emptyList()
+        } else if (filters.direction == CardDirection.REVERSE) {
             learningDao.getFilteredCandidateMetasByOppositeTier(
                 direction = CardDirection.REVERSE,
                 oppositeDirection = CardDirection.NORMAL,
@@ -491,7 +501,9 @@ class ReviewRepository(
 
         val eligibleIdSet = entitledMetas.mapTo(HashSet(entitledMetas.size)) { it.conceptId }
 
-        val selectedIds = if (filters.direction == CardDirection.REVERSE) {
+        val selectedIds = if (bilingualReverseIds.isNotEmpty()) {
+            bilingualReverseIds
+        } else if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
                 candidates = entitledMetas,
                 stageMap = stageMap,

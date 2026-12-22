@@ -100,9 +100,20 @@ class Stage2ARev3SqlAuditAndCiTest(unittest.TestCase):
         self.assertIn("tests/test_stage2a_multilingual_audit.py", workflow)
         self.assertIn("tests/stage2a-sql-audit-maria.php", workflow)
 
-    def test_no_stage2b_migration_created_yet(self) -> None:
-        migrations_023 = list((REPO_ROOT / "database" / "migrations").glob("023*.sql"))
-        self.assertEqual(migrations_023, [], "Stage 2A must not create operational migration 023 yet")
+    def test_stage2b_and_relation_fix_migrations_are_strictly_separated(self) -> None:
+        m023 = REPO_ROOT / "database" / "migrations" / "023_fix_migration017_dual_id_relations.sql"
+        m024 = REPO_ROOT / "database" / "migrations" / "024_stage2b_multilingual_learning_state.sql"
+        self.assertTrue(m023.exists(), "Expected migration 023 for the 7 broken relations fix")
+        self.assertTrue(m024.exists(), "Expected migration 024 for Stage 2B learning state")
+
+        sql_023 = m023.read_text(encoding="utf-8")
+        sql_024 = m024.read_text(encoding="utf-8")
+        # Strict separation: 023 must NEVER touch user learning state tables; 024 must NEVER modify concept_relations
+        self.assertNotIn("user_card_state", sql_023)
+        self.assertNotIn("user_learning_states", sql_023)
+        self.assertNotIn("UPDATE concept_relations", sql_024)
+        self.assertIn("prompt_entry_id", sql_024)
+        self.assertIn("user_card_state_reconciliation", sql_024)
 
 
 class Stage2ARev3MigrationPolicyAndTautologyTest(unittest.TestCase):

@@ -147,16 +147,29 @@ final class PersonalVocabularyService
                 throw new ApiException('CONFLICT', 'A concept with this ID already exists.', 409);
             }
 
-            $esFullText = BilingualCatalogHelper::extractEsFullText($validated['contents']);
+            $conceptLang = is_string($payload['languageCode'] ?? null) && preg_match('/^[a-z]{2,12}$/', strtolower(trim($payload['languageCode'])))
+                ? strtolower(trim($payload['languageCode']))
+                : 'es';
+            $esFullText = $conceptLang === 'es'
+                ? BilingualCatalogHelper::extractEsFullText($validated['contents'])
+                : null;
+            if ($esFullText === null && $conceptLang !== 'es') {
+                foreach ($validated['contents'] as $ct) {
+                    if (strtolower((string) ($ct['languageCode'] ?? '')) === $conceptLang && trim((string) ($ct['text'] ?? '')) !== '') {
+                        $esFullText = BilingualCatalogHelper::cleanCatalogText((string) $ct['text']);
+                        break;
+                    }
+                }
+            }
             if ($esFullText !== null && BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
                 $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
                 $textCond = $isMysql ? 'CAST(full_text AS BINARY) = CAST(:ft AS BINARY)' : 'full_text = :ft';
                 $dupTextStmt = $this->pdo->prepare(
                     "SELECT public_id FROM concepts
-                     WHERE owner_user_id = :uid AND language_code = 'es' AND active = 1 AND deleted_at IS NULL AND {$textCond}
+                     WHERE owner_user_id = :uid AND language_code = :lang AND active = 1 AND deleted_at IS NULL AND {$textCond}
                      LIMIT 1"
                 );
-                $dupTextStmt->execute(['uid' => $userId, 'ft' => $esFullText]);
+                $dupTextStmt->execute(['uid' => $userId, 'lang' => $conceptLang, 'ft' => $esFullText]);
                 $dupEsPub = $dupTextStmt->fetchColumn();
                 if ($dupEsPub !== false) {
                     throw new ApiException(
@@ -178,10 +191,11 @@ final class PersonalVocabularyService
 
             $this->pdo->prepare(
                 "INSERT INTO concepts (public_id, owner_user_id, language_code, full_text, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES (:pub, :uid, 'es', :ft, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
+                 VALUES (:pub, :uid, :lang, :ft, :etype, :grole, :isneg, :pcat, :diff, 'published', 1, 1, :ccat, :cuat, NULL, :now, :now2)"
             )->execute([
                 'pub' => $pubId,
                 'uid' => $userId,
+                'lang' => $conceptLang,
                 'ft' => $esFullText,
                 'etype' => $validated['entryType'],
                 'grole' => $validated['grammarRole'],
@@ -277,18 +291,30 @@ final class PersonalVocabularyService
                 );
             }
 
+            $existingLang = strtolower(trim((string) ($existing['language_code'] ?? 'es')));
+            if ($existingLang === '') {
+                $existingLang = 'es';
+            }
             $esFullText = $validated['contents'] !== null
-                ? BilingualCatalogHelper::extractEsFullText($validated['contents'])
+                ? ($existingLang === 'es' ? BilingualCatalogHelper::extractEsFullText($validated['contents']) : null)
                 : null;
+            if ($esFullText === null && $validated['contents'] !== null && $existingLang !== 'es') {
+                foreach ($validated['contents'] as $ct) {
+                    if (strtolower((string) ($ct['languageCode'] ?? '')) === $existingLang && trim((string) ($ct['text'] ?? '')) !== '') {
+                        $esFullText = BilingualCatalogHelper::cleanCatalogText((string) $ct['text']);
+                        break;
+                    }
+                }
+            }
             if ($esFullText !== null && $newActive && BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
                 $isMysql = ((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql';
                 $textCond = $isMysql ? 'CAST(full_text AS BINARY) = CAST(:ft AS BINARY)' : 'full_text = :ft';
                 $dupTextStmt = $this->pdo->prepare(
                     "SELECT public_id FROM concepts
-                     WHERE owner_user_id = :uid AND language_code = 'es' AND active = 1 AND deleted_at IS NULL AND id <> :id AND {$textCond}
+                     WHERE owner_user_id = :uid AND language_code = :lang AND active = 1 AND deleted_at IS NULL AND id <> :id AND {$textCond}
                      LIMIT 1"
                 );
-                $dupTextStmt->execute(['uid' => $userId, 'id' => $conceptInternalId, 'ft' => $esFullText]);
+                $dupTextStmt->execute(['uid' => $userId, 'lang' => $existingLang, 'id' => $conceptInternalId, 'ft' => $esFullText]);
                 $dupEsPub = $dupTextStmt->fetchColumn();
                 if ($dupEsPub !== false) {
                     throw new ApiException(

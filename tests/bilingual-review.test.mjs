@@ -128,12 +128,22 @@ test('Option A evaluation + lazy user_card_state updates prompt only and dedupli
 });
 
 test('Cross-stage distractor blocking & flashcard fallback when < 3 distractors remain', () => {
+  const faKhane = {
+    id: 'fa:0:خانه',
+    languageCode: 'fa',
+    fullText: 'خانه',
+    scope: 'global',
+    active: true,
+    priorityStage: 1,
+    contents: [{ languageCode: 'fa', text: 'خانه' }],
+  };
   const catalog = buildBilingualCatalogIndex([
     makeEsConcept('es-casa', 'casa', ['خانه'], { priorityStage: 1 }),
     makeEsConcept('es-mansion', 'mansión', ['خانه'], { priorityStage: 10 }),
     makeEsConcept('es-libro', 'libro', ['کتاب'], { priorityStage: 1 }),
     makeEsConcept('es-mesa', 'mesa', ['میز'], { priorityStage: 1 }),
     makeEsConcept('es-silla', 'silla', ['صندلی'], { priorityStage: 1 }),
+    faKhane,
   ]);
 
   const quiz = buildBilingualQuizQuestion(catalog, 'fa:0:خانه', 'REVERSE', { stageFilter: 1 });
@@ -148,6 +158,7 @@ test('Cross-stage distractor blocking & flashcard fallback when < 3 distractors 
     makeEsConcept('es-mansion', 'mansión', ['خانه'], { priorityStage: 10 }),
     makeEsConcept('es-libro', 'libro', ['کتاب'], { priorityStage: 1 }),
     makeEsConcept('es-mesa', 'mesa', ['میز'], { priorityStage: 1 }),
+    faKhane,
   ]);
   const fallback = buildBilingualQuizQuestion(tinyCatalog, 'fa:0:خانه', 'REVERSE', { stageFilter: 1 });
   assert.equal(fallback.mode, 'FLASHCARD');
@@ -373,7 +384,7 @@ test('Step 6 buildReverseFaPromptPool and buildReviewSession deduplicate shared 
   assert.equal(faPool.length, 4);
   const khane = faPool.find((x) => x.fullText === 'خانه');
   assert.ok(khane);
-  assert.equal(khane.priorityStage, 1);
+  assert.equal(khane.priorityStage, null);
   assert.equal(khane.linkedEsIds.length, 2);
 
   const session = buildReviewSession({

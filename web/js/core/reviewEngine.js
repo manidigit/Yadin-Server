@@ -24,7 +24,7 @@ import {
   Sm2Algorithm,
   Sm2Quality,
 } from '../domain/algorithms.js';
-import { buildBilingualQuizQuestion, buildReverseFaPromptPool } from '../domain/bilingualReview.js';
+import { buildBilingualQuizQuestion, buildReverseFaPromptPool, collectOppositePracticedPromptIds } from '../domain/bilingualReview.js';
 
 export const GRAMMAR_ROLE_LABELS = {
   VERB: 'فعل',
@@ -257,11 +257,19 @@ export function computeDashboardStats({
   historyRows,
   settings,
   focusMap = null,
+  bilingualCatalog = null,
+  currentUserId = null,
 }) {
   const today = todayDayString();
   const activeDir = String(settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
     ? 'REVERSE'
     : 'NORMAL';
+  const useReverseFaStats = activeDir === 'REVERSE'
+    && resolveReviewCutoverMode(settings || {}) === 'bilingual'
+    && Boolean(bilingualCatalog?.faById?.size);
+  const statsConcepts = useReverseFaStats
+    ? buildReverseFaPromptPool(bilingualCatalog, { currentUserId })
+    : concepts;
   const dueCounts = { NORMAL: 0, REVERSE: 0 };
   const stageCounts = {
     NORMAL: { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 },
@@ -302,7 +310,7 @@ export function computeDashboardStats({
     }
   }
 
-  for (const concept of concepts) {
+  for (const concept of statsConcepts) {
     if (concept.active === false) continue;
     activeConceptsCount++;
     if (focusMap && focusMap.has(concept.id)) focusedCount++;
@@ -961,9 +969,11 @@ export function buildReviewSession({
         ? new Set([difficultyFilter])
         : null;
 
-  const useDeduplicatedReversePool = direction === 'REVERSE'
-    && resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode }) === 'bilingual'
-    && Boolean(bilingualCatalog?.faById?.size);
+  const isBilingualCutover = resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode }) === 'bilingual';
+  const useDeduplicatedReversePool = direction === 'REVERSE' && isBilingualCutover;
+  if (useDeduplicatedReversePool && !bilingualCatalog?.faById?.size) {
+    throw new Error('Bilingual catalog is empty or unavailable for REVERSE review session.');
+  }
   const candidateSource = useDeduplicatedReversePool
     ? buildReverseFaPromptPool(bilingualCatalog, { currentUserId })
     : concepts;
@@ -1002,6 +1012,20 @@ export function buildReviewSession({
       );
       if (practiceFilter === 'PRACTICED' && !isPracticed) return false;
       if (practiceFilter === 'UNPRACTICED' && isPracticed) return false;
+    }
+    if (isBilingualCutover && direction === 'NORMAL' && bilingualCatalog?.translationsByEsId) {
+      const links = bilingualCatalog.translationsByEsId.get(c.id) || [];
+      const hasAccessibleFa = links.some((tr) => {
+        if (!tr || tr.deletedAt) return false;
+        const linkOk = tr.scope !== 'personal' || (currentUserId != null && String(tr.ownerUserId) === String(currentUserId));
+        if (!linkOk) return false;
+        const fa = bilingualCatalog.faById?.get(tr.faId);
+        if (!fa || fa.active === false || !fa.fullText) return false;
+        return fa.scope !== 'personal' || (currentUserId != null && String(fa.ownerUserId) === String(currentUserId));
+      });
+      if ((c.fullText || extractConceptTexts(c).primaryEs) && hasAccessibleFa) {
+        return true;
+      }
     }
     const { primaryEs, primaryFa } = extractConceptTexts(c);
     return Boolean(primaryEs && primaryFa);
@@ -1103,13 +1127,49 @@ export function buildReviewSession({
   const isSplitEligibleReviewType = ['DAILY', 'RANDOM', 'FSRS', 'SM2'].includes(reviewType);
   const applyUserStageSplit = isSplitEligibleReviewType && !filtersActive;
 
+  // Approved 3-bucket opposite-direction priority (read-only; never creates synthetic attempts or overrides due/filter locks):
+  //   Bucket 1: Urgent due cards in the active direction
+  //   Bucket 2: Remaining eligible cards linked directly to opposite-direction practiced concepts (no fixed % cap)
+  //   Bucket 3: Remaining eligible cards in normal prioritized order
+  const oppositePracticedIds = (!ignoreSchedulingLocks && isBilingualCutover && bilingualCatalog?.faById?.size && pool.length > 0)
+    ? collectOppositePracticedPromptIds(bilingualCatalog, learningMap, direction, { currentUserId })
+    : new Set();
+
   // Always order candidates by stage ascending and overdue-first; apply 70/30 userStage split only when no user filter is active on smart/daily/random queues.
+  // When opposite-direction priority applies, defer truncation until after Bucket 1/2/3 partitioning so eligible linked cards are never dropped prematurely.
   pool = prioritizeReviewPool(pool, learningMap, direction, {
     userStage,
     categoryMap: categoryNameMap,
-    limit: effectiveLimit > 0 ? effectiveLimit : requestedLimit,
+    limit: oppositePracticedIds.size > 0 ? pool.length : (effectiveLimit > 0 ? effectiveLimit : requestedLimit),
     applyUserStageSplit,
   });
+
+  if (oppositePracticedIds.size > 0) {
+    const bucket1Due = [];
+    const bucket2Opposite = [];
+    const bucket3Normal = [];
+    for (const c of pool) {
+      const ls = learningMap.get(`${c.id}:${direction}`);
+      const stage = ls?.stage || 'DAILY';
+      const isPracticed = Boolean(
+        ls && (
+          ls.lastReviewedDay ||
+          stage !== 'DAILY' ||
+          (ls.sm2Repetitions || 0) > 0 ||
+          (ls.fsrsReps || 0) > 0
+        )
+      );
+      const isUrgentDue = isPracticed && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today));
+      if (isUrgentDue) {
+        bucket1Due.push(c);
+      } else if (oppositePracticedIds.has(c.id)) {
+        bucket2Opposite.push(c);
+      } else {
+        bucket3Normal.push(c);
+      }
+    }
+    pool = [...bucket1Due, ...bucket2Opposite, ...bucket3Normal];
+  }
   const sessionId = uuidV4();
   const usedDistractorCounts = new Map();
 
@@ -1238,23 +1298,25 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
       stageFilter: buildOptions?.stageFilter ?? null,
       maxStage: buildOptions?.maxStage ?? null,
       usedDistractorCounts,
-      rng: buildOptions?.rng,
+      shuffle: typeof buildOptions?.shuffle === 'function' ? buildOptions.shuffle : ((arr) => shuffleInPlace([...arr])),
     }) : null;
     if (v5Res) {
-      if (v5Res.isFallbackFlashcard || !v5Res.quizQuestion) {
+      if (v5Res.mode === 'FLASHCARD' || !v5Res.quizQuestion) {
         return null;
       }
       const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
+      const validTexts = Array.isArray(v5Res.quizQuestion.validAnswerTexts) ? v5Res.quizQuestion.validAnswerTexts : [];
       return {
-        prompt: v5Res.quizQuestion.promptText || prompt,
+        prompt: v5Res.quizQuestion.prompt || prompt,
         promptDir: direction === 'REVERSE' ? 'rtl' : promptDir,
-        answer: v5Res.quizQuestion.primaryAnswer || answer,
+        answer: v5Res.quizQuestion.answer || answer,
         answerDir: direction === 'REVERSE' ? 'ltr' : answerDir,
-        spanishText: direction === 'REVERSE' ? (v5Res.quizQuestion.primaryAnswer || spanishText) : (v5Res.quizQuestion.promptText || spanishText),
+        spanishText: direction === 'REVERSE' ? (v5Res.quizQuestion.answer || spanishText) : (v5Res.quizQuestion.prompt || spanishText),
         options: v5Res.quizQuestion.options,
         correctIndex: v5Res.quizQuestion.correctIndex,
         optionIds: v5Res.quizQuestion.optionIds,
-        validAnswerTexts: v5Res.quizQuestion.validAnswerTexts,
+        validAnswerTexts: validTexts,
+        combinedAnswerDisplay: v5Res.quizQuestion.combinedAnswerDisplay || validTexts.join('، '),
         cutoverEngine: 'bilingual-v5',
       };
     }

@@ -27,7 +27,7 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         # (user_id, prompt_entry_id, target_language) (or concept_id -> prompt_entry_id uniqueness)
         has_prompt_target_unique = bool(
             re.search(
-                r"UNIQUE\s+(?:KEY\s+\w+\s*)?\(\s*user_id\s*,\s*prompt_entry_id\s*,\s*target_language\s*\)",
+                r"UNIQUE\s+(?:KEY\s+(?:IF\s+NOT\s+EXISTS\s+)?\w+\s*)?\(\s*user_id\s*,\s*prompt_entry_id\s*,\s*target_language\s*\)",
                 schema_sql,
                 re.IGNORECASE,
             )

@@ -38,11 +38,11 @@ jobs:
       - name: JavaScript syntax check
         run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run web domain algorithm parity tests
-        run: node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs tests/snapshot-resilience.test.mjs
-      - name: Validate Stage 2A Python scripts and unit tests
+        run: node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs tests/multilingual-priority-and-acceptance.test.mjs tests/snapshot-resilience.test.mjs
+      - name: Validate Stage 2A & 2B Python scripts and unit tests
         run: |
           python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py
-          python3 -m unittest tests/test_stage2a_multilingual_audit.py -v
+          python3 -m unittest tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py -v
 
   validate-mariadb:
     runs-on: ubuntu-latest
@@ -84,6 +84,10 @@ jobs:
         env:
           DB_PORT: ${{ job.services.db.ports[3306] }}
         run: php tests/snapshot-relations-maria.php
+      - name: Verify migrations 023 (dual-ID fix) and 024 (Stage 2B learning state) against disposable MariaDB
+        env:
+          DB_PORT: ${{ job.services.db.ports[3306] }}
+        run: php tests/stage2b-migration-maria.php
 
   deploy:
     needs: [validate, validate-mariadb]

@@ -44,6 +44,7 @@ final class SyncService
     private const DEVICE_ONLY_SETTING_KEYS = ['seedImported', 'seedVersion', 'seedRevision'];
     private ?bool $hasHistoryQuotaColumns = null;
     private ?bool $hasUserCardStateTable = null;
+    private ?bool $hasUserCardStatePromptCols = null;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -1259,6 +1260,69 @@ final class SyncService
         }
     }
 
+    private function userCardStateHasPromptColumns(): bool
+    {
+        if ($this->hasUserCardStatePromptCols !== null) {
+            return $this->hasUserCardStatePromptCols;
+        }
+        try {
+            $this->pdo->query('SELECT prompt_entry_id, prompt_language FROM user_card_state LIMIT 0');
+            return $this->hasUserCardStatePromptCols = true;
+        } catch (\Throwable) {
+            return $this->hasUserCardStatePromptCols = false;
+        }
+    }
+
+    private function lookupConceptLanguage(int $conceptInternalId): ?string
+    {
+        try {
+            $stmt = $this->pdo->prepare('SELECT language_code FROM concepts WHERE id = :cid LIMIT 1');
+            $stmt->execute(['cid' => $conceptInternalId]);
+            $val = $stmt->fetchColumn();
+            return is_string($val) && trim($val) !== '' ? strtolower(trim($val)) : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Resolves an explicit language pair (promptLanguage, targetLanguage) while keeping
+     * backward compatibility with legacy NORMAL (es->fa) and REVERSE (fa->es) requests.
+     *
+     * @return array{direction: string, promptLanguage: string, targetLanguage: string}
+     */
+    private function resolveLanguagePair(
+        string $rawDirection,
+        ?string $rawPromptLang = null,
+        ?string $rawTargetLang = null,
+        ?string $conceptLanguage = null
+    ): array {
+        $dir = strtoupper(trim($rawDirection));
+        if (!in_array($dir, self::ALLOWED_DIRECTIONS, true)) {
+            $dir = 'NORMAL';
+        }
+        $legacyPair = match ($dir) {
+            'REVERSE' => ['fa', 'es'],
+            default => ['es', 'fa'],
+        };
+        $normLang = static function (?string $v): ?string {
+            if ($v === null) {
+                return null;
+            }
+            $c = strtolower(trim($v));
+            return preg_match('/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/', $c) === 1 ? $c : null;
+        };
+
+        $promptLang = $normLang($rawPromptLang) ?? $normLang($conceptLanguage) ?? $legacyPair[0];
+        $targetLang = $normLang($rawTargetLang) ?? ($promptLang === 'fa' ? 'es' : ($promptLang === 'es' ? 'fa' : $legacyPair[1]));
+
+        return [
+            'direction' => $dir,
+            'promptLanguage' => $promptLang,
+            'targetLanguage' => $targetLang,
+        ];
+    }
+
     /**
      * Architecture v5 Step 5: exposes current reversible cutover configuration and schema readiness.
      *
@@ -1280,14 +1344,15 @@ final class SyncService
         if (!V5CutoverConfig::isLazyCardStateReadsEnabled() || !$this->userCardStateTableExists()) {
             return null;
         }
+        $promptCols = $this->userCardStateHasPromptColumns() ? ', prompt_entry_id, prompt_language' : '';
         $stmt = $this->pdo->prepare(
-            'SELECT public_id, concept_public_id, direction, target_language, stage, next_review_day, last_reviewed_day,
+            "SELECT public_id, concept_public_id, direction, target_language{$promptCols}, stage, next_review_day, last_reviewed_day,
                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id, rev, client_updated_at
              FROM user_card_state
-             WHERE user_id = :uid AND deleted_at IS NULL'
+             WHERE user_id = :uid AND deleted_at IS NULL"
         );
         $stmt->execute(['uid' => $userId]);
         $map = [];
@@ -1334,7 +1399,9 @@ final class SyncService
         if ($existing === false && $isUntouched) {
             return;
         }
-        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
+        $targetLang = $pair['targetLanguage'];
+        $promptLang = $pair['promptLanguage'];
         if ($existing !== false) {
             $this->pdo->prepare(
                 'UPDATE user_card_state
@@ -1362,24 +1429,10 @@ final class SyncService
                 'uid' => $userId,
             ]);
         } else {
-            $this->pdo->prepare(
-                'INSERT INTO user_card_state
-                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
-                     stage, next_review_day, last_reviewed_day,
-                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
-                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
-                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
-                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
-                     rev, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES
-                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
-                     :stage, :next_day, :last_day,
-                     :sm2_reps, :sm2_ef, :sm2_int,
-                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
-                     \'EASY\', 0, 0, 0,
-                     0, 0, :lapses, 0, 0,
-                     1, :cuat, NULL, :now, :now2)'
-            )->execute([
+            $hasPromptCols = $this->userCardStateHasPromptColumns();
+            $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
+            $extraVal = $hasPromptCols ? ', :peid, :plang' : '';
+            $params = [
                 'pub' => $fallbackPubId,
                 'uid' => $userId,
                 'cid' => $conceptInternalId,
@@ -1401,7 +1454,29 @@ final class SyncService
                 'cuat' => $clientUpdatedAt,
                 'now' => $now,
                 'now2' => $now,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $params['peid'] = $conceptInternalId;
+                $params['plang'] = $promptLang;
+            }
+            $this->pdo->prepare(
+                "INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language{$extraCol},
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang{$extraVal},
+                     :stage, :next_day, :last_day,
+                     :sm2_reps, :sm2_ef, :sm2_int,
+                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
+                     'EASY', 0, 0, 0,
+                     0, 0, :lapses, 0, 0,
+                     1, :cuat, NULL, :now, :now2)"
+            )->execute($params);
         }
     }
 
@@ -1433,7 +1508,9 @@ final class SyncService
         if ($existing === false && $isUntouched) {
             return;
         }
-        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
+        $targetLang = $pair['targetLanguage'];
+        $promptLang = $pair['promptLanguage'];
         if ($existing !== false) {
             $effectiveVh = ($hasReachedVeryHard === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
             $this->pdo->prepare(
@@ -1452,24 +1529,10 @@ final class SyncService
                 'uid' => $userId,
             ]);
         } else {
-            $this->pdo->prepare(
-                'INSERT INTO user_card_state
-                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
-                     stage, next_review_day, last_reviewed_day,
-                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
-                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
-                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
-                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
-                     rev, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES
-                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
-                     \'DAILY\', NULL, NULL,
-                     0, 2.5, 0,
-                     0.0, 5.0, 0, 0, 0,
-                     :diff, :cc, :cw, :vh,
-                     0, 0, 0, 0, 0,
-                     1, :cuat, NULL, :now, :now2)'
-            )->execute([
+            $hasPromptCols = $this->userCardStateHasPromptColumns();
+            $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
+            $extraVal = $hasPromptCols ? ', :peid, :plang' : '';
+            $params = [
                 'pub' => $fallbackPubId,
                 'uid' => $userId,
                 'cid' => $conceptInternalId,
@@ -1483,7 +1546,29 @@ final class SyncService
                 'cuat' => $clientUpdatedAt,
                 'now' => $now,
                 'now2' => $now,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $params['peid'] = $conceptInternalId;
+                $params['plang'] = $promptLang;
+            }
+            $this->pdo->prepare(
+                "INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language{$extraCol},
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang{$extraVal},
+                     'DAILY', NULL, NULL,
+                     0, 2.5, 0,
+                     0.0, 5.0, 0, 0, 0,
+                     :diff, :cc, :cw, :vh,
+                     0, 0, 0, 0, 0,
+                     1, :cuat, NULL, :now, :now2)"
+            )->execute($params);
         }
     }
 
@@ -1530,23 +1615,17 @@ final class SyncService
                 'uid' => $userId,
             ]);
         } else {
-            $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
-            $this->pdo->prepare(
-                'INSERT INTO user_card_state
-                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
-                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
-                     rev, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES
-                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
-                     1, :ok, :lap, :lat, :ldev,
-                     1, :cuat, NULL, :now, :now2)'
-            )->execute([
+            $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
+            $hasPromptCols = $this->userCardStateHasPromptColumns();
+            $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
+            $extraVal = $hasPromptCols ? ', :peid, :plang' : '';
+            $params = [
                 'pub' => Uuid::v4(),
                 'uid' => $userId,
                 'cid' => $conceptInternalId,
                 'cpub' => $conceptPubId,
                 'dir' => $direction,
-                'tlang' => $targetLang,
+                'tlang' => $pair['targetLanguage'],
                 'ok' => $isCorrect,
                 'lap' => $lapseInc,
                 'lat' => $reviewedAt,
@@ -1554,7 +1633,21 @@ final class SyncService
                 'cuat' => $reviewedAt,
                 'now' => $now,
                 'now2' => $now,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $params['peid'] = $conceptInternalId;
+                $params['plang'] = $pair['promptLanguage'];
+            }
+            $this->pdo->prepare(
+                "INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language{$extraCol},
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang{$extraVal},
+                     1, :ok, :lap, :lat, :ldev,
+                     1, :cuat, NULL, :now, :now2)"
+            )->execute($params);
         }
     }
 
@@ -1602,7 +1695,14 @@ final class SyncService
         if (!in_array($difficulty, self::ALLOWED_DIFFICULTIES, true)) {
             $difficulty = 'EASY';
         }
-        $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        $rawPromptLang = is_string($payload['promptLanguage'] ?? null) ? $payload['promptLanguage'] : null;
+        $rawTargetLang = is_string($payload['targetLanguage'] ?? null) ? $payload['targetLanguage'] : null;
+        $pair = $this->resolveLanguagePair($direction, $rawPromptLang, $rawTargetLang, $this->lookupConceptLanguage($conceptInternalId));
+        $promptLang = $pair['promptLanguage'];
+        $targetLang = $pair['targetLanguage'];
+        if ($promptLang === $targetLang) {
+            return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'VALIDATION_ERROR', 'promptLanguage and targetLanguage must be distinct.');
+        }
         $nextReviewDay = is_string($payload['nextReviewDay'] ?? null) && $payload['nextReviewDay'] !== '' ? substr(trim($payload['nextReviewDay']), 0, 10) : null;
         $lastReviewedDay = is_string($payload['lastReviewedDay'] ?? null) && $payload['lastReviewedDay'] !== '' ? substr(trim($payload['lastReviewedDay']), 0, 10) : null;
         $sm2Reps = max(0, (int) ($payload['sm2Repetitions'] ?? 0));
@@ -1620,11 +1720,27 @@ final class SyncService
         $attemptAt = max(0, (int) ($payload['lastAttemptAt'] ?? $clientUpdatedAt));
         $devId = $deviceId ?? 0;
 
-        $sel = $this->pdo->prepare(
-            'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-        );
-        $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-        $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        $hasPromptCols = $this->userCardStateHasPromptColumns();
+        if ($hasPromptCols) {
+            $sel = $this->pdo->prepare(
+                'SELECT * FROM user_card_state WHERE user_id = :uid AND prompt_entry_id = :peid AND target_language = :tlang LIMIT 1'
+            );
+            $sel->execute(['uid' => $userId, 'peid' => $conceptInternalId, 'tlang' => $targetLang]);
+            $existing = $sel->fetch(PDO::FETCH_ASSOC);
+            if ($existing === false) {
+                $legacySel = $this->pdo->prepare(
+                    'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+                );
+                $legacySel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+                $existing = $legacySel->fetch(PDO::FETCH_ASSOC);
+            }
+        } else {
+            $sel = $this->pdo->prepare(
+                'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
+            );
+            $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
+            $existing = $sel->fetch(PDO::FETCH_ASSOC);
+        }
 
         if ($existing !== false) {
             $effectivePubId = (string) $existing['public_id'];
@@ -1664,6 +1780,8 @@ final class SyncService
                 $record = [
                     'id' => $effectivePubId,
                     'conceptId' => $conceptPubId,
+                    'promptEntryId' => $conceptPubId,
+                    'promptLanguage' => $promptLang,
                     'direction' => $direction,
                     'targetLanguage' => $targetLang,
                     'stage' => $stage,
@@ -1707,6 +1825,8 @@ final class SyncService
                 $record = [
                     'id' => $effectivePubId,
                     'conceptId' => $conceptPubId,
+                    'promptEntryId' => $conceptPubId,
+                    'promptLanguage' => $promptLang,
                     'direction' => $direction,
                     'targetLanguage' => (string) $existing['target_language'],
                     'stage' => (string) $existing['stage'],
@@ -1739,24 +1859,9 @@ final class SyncService
         } else {
             $effectivePubId = Uuid::isValid($entityId) ? strtolower($entityId) : Uuid::v4();
             $newRev = 1;
-            $this->pdo->prepare(
-                'INSERT INTO user_card_state
-                    (public_id, user_id, concept_id, concept_public_id, direction, target_language,
-                     stage, next_review_day, last_reviewed_day,
-                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
-                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
-                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
-                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
-                     rev, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES
-                    (:pub, :uid, :cid, :cpub, :dir, :tlang,
-                     :stage, :next_day, :last_day,
-                     :sm2_reps, :sm2_ef, :sm2_int,
-                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
-                     :diff, :cc, :cw, :vh,
-                     0, 0, :fsrs_lapses2, :lat, :ldev,
-                     1, :cuat, NULL, :now, :now2)'
-            )->execute([
+            $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
+            $extraVal = $hasPromptCols ? ', :peid, :plang' : '';
+            $insParams = [
                 'pub' => $effectivePubId, 'uid' => $userId, 'cid' => $conceptInternalId, 'cpub' => $conceptPubId,
                 'dir' => $direction, 'tlang' => $targetLang,
                 'stage' => $stage, 'next_day' => $nextReviewDay, 'last_day' => $lastReviewedDay,
@@ -1766,10 +1871,34 @@ final class SyncService
                 'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $vh,
                 'fsrs_lapses2' => $fsrsLapses, 'lat' => $attemptAt, 'ldev' => $devId,
                 'cuat' => $clientUpdatedAt, 'now' => $now, 'now2' => $now,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $insParams['peid'] = $conceptInternalId;
+                $insParams['plang'] = $promptLang;
+            }
+            $this->pdo->prepare(
+                "INSERT INTO user_card_state
+                    (public_id, user_id, concept_id, concept_public_id, direction, target_language{$extraCol},
+                     stage, next_review_day, last_reviewed_day,
+                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
+                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
+                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
+                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
+                     rev, client_updated_at, deleted_at, created_at, updated_at)
+                 VALUES
+                    (:pub, :uid, :cid, :cpub, :dir, :tlang{$extraVal},
+                     :stage, :next_day, :last_day,
+                     :sm2_reps, :sm2_ef, :sm2_int,
+                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
+                     :diff, :cc, :cw, :vh,
+                     0, 0, :fsrs_lapses2, :lat, :ldev,
+                     1, :cuat, NULL, :now, :now2)"
+            )->execute($insParams);
             $record = [
                 'id' => $effectivePubId,
                 'conceptId' => $conceptPubId,
+                'promptEntryId' => $conceptPubId,
+                'promptLanguage' => $promptLang,
                 'direction' => $direction,
                 'targetLanguage' => $targetLang,
                 'stage' => $stage,

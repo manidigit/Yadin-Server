@@ -325,5 +325,18 @@
   - انتظار خط `220` (`[106, 111]`) بدون تغییر حفظ شد.
   - داده‌های کاربر ۲ (مدخل `12`، رابطه شخصی `114` و رابطه نامعتبر بین‌کاربری `115` از کاربر ۱ به مدخل کاربر ۲) و هیدراتاسیون مدخل عمومی `1` با `RELATION_SCOPE_PERSONAL` اضافه شدند تا مسدودسازی متقابل بین کاربران و پذیرش `111` / رد `112` به‌طور کامل آزمایش شود.
   - با ردیابی دقیق خطوط `237` تا `254` مشخص شد که ردیف آزمایشی `113` (رابطه عمومی فعال `fa <-> fa`) طبق منطق واقعی `Manifest` قدیمی بدون فیلتر زبان، جزو `manifestLegacyActiveOnlyCount` (`8` به‌جای `7`) و `endpointWrongLanguage` (`2` به‌جای `1`) قرار می‌گیرد (`legacySnapshotMinusManifest = 2`، `relationsWithAnyInvalidEndpoint = 7`، `distinctInvalidEndpointIdsCount = 6`). تمام این شمارنده‌ها با `auditGlobalRelationsBreakdown('es')` و `snapshot_relations_discrepancy_audit.sql` تطبیق داده شدند.
-- در `tests/test_stage2a_multilingual_audit.py` گارد ایستا برای ساختار جفت‌شده `RELATION_SCOPE_PERSONAL` و `3` پارامتر `PDO::PARAM_INT` افزوده شد. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+- در `tests/test_stage2a_multilingual_audit.py` گارد ایستا برای ساختار جفت‌شده `RELATION_SCOPE_PERSONAL` و `3` پارامتر `PDO::PARAM_INT` افزوده شد.
+
+---
+
+## ۱۴. جمع‌بندی و بسته‌شدن مرحله 2A (`2026-12-22`)
+
+- **وضعیت:** **مرحله 2A تکمیل و بسته شد.**
+- **دستاوردهای تحویل‌شده در مرحله 2A:**
+  - رفع ریشه‌ای خطای `HTTP 500` در `hydrateConcepts` با دو کوئری مستقل + `PDO::PARAM_INT` + `ksort` عددی.
+  - هم‌ترازی کامل تعداد روابط `Manifest` و `Snapshot` (`17,593` رابطه) با قرارداد مشترک `buildRelationValidityClause()` و ایزوله‌سازی کامل مالکیت شخصی (`RELATION_SCOPE_PERSONAL`).
+  - ابزار ممیزی فقط‌خواندنی SQL/ادمین برای تشخیص اختلاف شناسه‌های داخلی و عمومی (Dual-ID) و تأیید علت ریشه‌ای ۷ رابطه مهاجرت `017`.
+  - تکمیل سیاست غیرمخرب `CONFIRMATION_REVIEW`، حفظ تاریخ‌های سررسید آینده، لایه پالایش فارسی و ارزیابی غیرچرخه‌ای `v3_fresh_draft`.
+- **انتقال به مرحله بعدی:** با تأیید اجرای کامل، اصلاح ۷ رابطه در مهاجرت جداگانه `023_fix_migration017_dual_id_relations.sql` و پیاده‌سازی معماری مستقل فارسی (مرحله **2B**) در مهاجرت `024_stage2b_multilingual_learning_state.sql` و لایه‌های بک‌اند/وب/اندروید انجام شد. جزئیات کامل در **`docs/V5_STAGE2B_IMPLEMENTATION_REPORT.md`** ثبت شده است.
+
 

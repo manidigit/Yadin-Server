@@ -74,7 +74,7 @@ final class StorageDiagnosticsService
         $byteLenExpr = static fn(string $col): string => $isMysql
             ? "OCTET_LENGTH(COALESCE({$col}, ''))"
             : "LENGTH(CAST(COALESCE({$col}, '') AS BLOB))";
-        $nowExpr = $isMysql ? 'NOW()' : "datetime('now')";
+        $nowExpr = $isMysql ? 'UTC_TIMESTAMP()' : "datetime('now')";
 
         $syncOperationsBreakdown = $this->runSafe(
             $warnings,

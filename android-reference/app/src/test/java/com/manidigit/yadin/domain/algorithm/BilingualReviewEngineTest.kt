@@ -27,13 +27,13 @@ class BilingualReviewEngineTest {
         fullText = text
     )
 
-    private fun fa(id: String, text: String, scope: String = "global") = ConceptEntity(
+    private fun fa(id: String, text: String, scope: String = "global", stage: Int? = null) = ConceptEntity(
         id = id,
         entryType = EntryType.WORD,
         categoryId = "cat-1",
         active = true,
         scope = scope,
-        priorityStage = null,
+        priorityStage = stage,
         languageCode = "fa",
         fullText = text
     )
@@ -92,7 +92,7 @@ class BilingualReviewEngineTest {
             es("es-libro", "libro", stage = 1),
             es("es-mesa", "mesa", stage = 1),
             es("es-silla", "silla", stage = 1),
-            fa("fa-khane", "خانه")
+            fa("fa-khane", "خانه", stage = 1)
         ).associateBy { it.id }
         val links = listOf(
             tr("t1", "es-casa", "fa-khane"),

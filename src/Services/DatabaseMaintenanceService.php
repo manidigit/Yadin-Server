@@ -48,9 +48,9 @@ final class DatabaseMaintenanceService
     public function runBatch(string $step, int $cursor, bool $legacy = false): array
     {
         $mysql = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
-        $now = $mysql ? 'NOW()' : "datetime('now')";
+        $now = $mysql ? 'UTC_TIMESTAMP()' : "datetime('now')";
         $older = static fn(int $days): string => $mysql
-            ? "NOW() - INTERVAL {$days} DAY" : "datetime('now', '-{$days} days')";
+            ? "UTC_TIMESTAMP() - INTERVAL {$days} DAY" : "datetime('now', '-{$days} days')";
         $expired = "expires_at < {$now} OR revoked_at IS NOT NULL";
         $closed = "SELECT id FROM user_review_sessions WHERE status IN ('COMPLETED','ABANDONED')";
         $jobs = [

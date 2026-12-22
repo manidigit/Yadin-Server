@@ -527,6 +527,8 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     historyRows: state.historyRows,
     settings: state.settings,
     focusMap: state.focusMap,
+    bilingualCatalog: state.bilingualCatalog || null,
+    currentUserId: state.user?.id ?? null,
   });
 
   computeEntitlementFromState();

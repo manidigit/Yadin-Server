@@ -126,9 +126,11 @@ object LearningEligibilityQueryBuilder {
         pilotIds: List<String> = emptyList(),
         allowGlobalFreshFallback: Int = 1,
         pilotEnabled: Int? = null,
-        exactStage: Stage? = null
+        exactStage: Stage? = null,
+        promptLanguage: String = "es"
     ) {
-        sql.append(" WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = ? AND (")
+        sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND ls.direction = ? AND (")
+        args.add(promptLanguage)
         args.add(direction.name)
         appendDuePredicate(
             sql = sql,
@@ -257,7 +259,8 @@ object LearningEligibilityQueryBuilder {
         reviewType: String,
         todayDayString: String,
         practiceFilter: String = "ALL",
-        exactStage: Stage? = null
+        exactStage: Stage? = null,
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val sql = StringBuilder(
@@ -271,7 +274,8 @@ object LearningEligibilityQueryBuilder {
             reviewType = reviewType,
             todayDayString = todayDayString,
             practiceFilter = practiceFilter,
-            exactStage = exactStage
+            exactStage = exactStage,
+            promptLanguage = promptLanguage
         )
         return SqlQuerySpec(sql.toString(), args)
     }
@@ -295,7 +299,8 @@ object LearningEligibilityQueryBuilder {
         onlyNegatives: Int = 0,
         pilotBucket: Int = 0,
         pilotIds: List<String> = emptyList(),
-        allowGlobalFreshFallback: Int = 1
+        allowGlobalFreshFallback: Int = 1,
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val sql = StringBuilder(
@@ -323,7 +328,8 @@ object LearningEligibilityQueryBuilder {
             entryTypes = entryTypes,
             pilotBucket = pilotBucket,
             pilotIds = pilotIds,
-            allowGlobalFreshFallback = allowGlobalFreshFallback
+            allowGlobalFreshFallback = allowGlobalFreshFallback,
+            promptLanguage = promptLanguage
         )
         sql.append(" ORDER BY RANDOM() LIMIT ?")
         args.add(limit)
@@ -351,7 +357,8 @@ object LearningEligibilityQueryBuilder {
         onlyNegatives: Int = 0,
         pilotBucket: Int = 0,
         pilotIds: List<String> = emptyList(),
-        allowGlobalFreshFallback: Int = 1
+        allowGlobalFreshFallback: Int = 1,
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val sql = StringBuilder(
@@ -382,7 +389,8 @@ object LearningEligibilityQueryBuilder {
             priorityTier = priorityTier,
             pilotBucket = pilotBucket,
             pilotIds = pilotIds,
-            allowGlobalFreshFallback = allowGlobalFreshFallback
+            allowGlobalFreshFallback = allowGlobalFreshFallback,
+            promptLanguage = promptLanguage
         )
         sql.append(" ORDER BY RANDOM() LIMIT ?")
         args.add(limit)
@@ -406,7 +414,8 @@ object LearningEligibilityQueryBuilder {
         grammarRoles: List<String> = emptyList(),
         onlyNegatives: Int = 0,
         pilotEnabled: Int = 0,
-        pilotIds: List<String> = emptyList()
+        pilotIds: List<String> = emptyList(),
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val sql = StringBuilder(
@@ -433,7 +442,8 @@ object LearningEligibilityQueryBuilder {
             hasEntryTypeFilter = hasEntryTypeFilter,
             entryTypes = entryTypes,
             pilotIds = pilotIds,
-            pilotEnabled = pilotEnabled
+            pilotEnabled = pilotEnabled,
+            promptLanguage = promptLanguage
         )
         return SqlQuerySpec(sql.toString(), args)
     }
@@ -453,7 +463,8 @@ object LearningEligibilityQueryBuilder {
         grammarRoles: List<String> = emptyList(),
         onlyNegatives: Int = 0,
         pilotEnabled: Int = 0,
-        pilotIds: List<String> = emptyList()
+        pilotIds: List<String> = emptyList(),
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val sql = StringBuilder(
@@ -479,7 +490,8 @@ object LearningEligibilityQueryBuilder {
             hasEntryTypeFilter = hasEntryTypeFilter,
             entryTypes = entryTypes,
             pilotIds = pilotIds,
-            pilotEnabled = pilotEnabled
+            pilotEnabled = pilotEnabled,
+            promptLanguage = promptLanguage
         )
         sql.append(" GROUP BY COALESCE(ds.current, 'EASY')")
         return SqlQuerySpec(sql.toString(), args)
@@ -499,7 +511,8 @@ object LearningEligibilityQueryBuilder {
         hasGrammarRoleFilter: Int = 0,
         grammarRoles: List<String> = emptyList(),
         onlyNegatives: Int = 0,
-        oppositeDirection: CardDirection? = null
+        oppositeDirection: CardDirection? = null,
+        promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
         val oppTierSelect = if (oppositeDirection != null) {
@@ -541,7 +554,8 @@ object LearningEligibilityQueryBuilder {
             hasCategoryFilter = hasCategoryFilter,
             categoryIds = categoryIds,
             hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes
+            entryTypes = entryTypes,
+            promptLanguage = promptLanguage
         )
         return SqlQuerySpec(sql.toString(), args)
     }

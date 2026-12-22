@@ -91,7 +91,13 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
         scope,
         ownerUserId,
         scopeKey,
-        priorityStage: null,
+        priorityStage: c.priorityStage ?? null,
+        grammarRole: c.grammarRole ?? null,
+        isNegative: Boolean(c.isNegative),
+        categoryId: c.categoryId ?? null,
+        categoryIds: Array.isArray(c.categoryIds) ? [...c.categoryIds] : (c.categoryId ? [c.categoryId] : []),
+        defaultDifficulty: c.defaultDifficulty || 'EASY',
+        entryType: c.entryType || 'WORD',
         active: c.active !== false,
       };
       faById.set(faNode.id, faNode);
@@ -138,8 +144,12 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
             scope: es.scope,
             ownerUserId: es.ownerUserId,
             scopeKey: es.scopeKey,
-            entryType: es.entryType || 'WORD',
-            categoryId: es.categoryId || null,
+            entryType: 'WORD',
+            grammarRole: null,
+            isNegative: false,
+            categoryId: null,
+            categoryIds: [],
+            defaultDifficulty: 'EASY',
             priorityStage: null,
             active: es.active !== false,
           };
@@ -197,8 +207,15 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
   currentUserId = null,
   stageFilter = null,
   maxStage = null,
+  promptLanguage = null,
+  targetLanguage = null,
 } = {}) {
   const isReverse = direction === 'REVERSE';
+  const effectivePromptLang = String(promptLanguage || (isReverse ? 'fa' : 'es')).trim().toLowerCase();
+  const effectiveTargetLang = String(targetLanguage || (isReverse ? 'es' : 'fa')).trim().toLowerCase();
+  if (!effectivePromptLang || !effectiveTargetLang || effectivePromptLang === effectiveTargetLang) {
+    throw new Error(`Invalid language pair: promptLanguage (${effectivePromptLang}) and targetLanguage (${effectiveTargetLang}) must be distinct.`);
+  }
   const promptNode = isReverse ? catalog.faById.get(promptId) : catalog.esById.get(promptId);
   if (!promptNode || promptNode.active === false) return null;
   if (!isAccessibleScope(promptNode.scope, promptNode.ownerUserId, currentUserId)) return null;
@@ -215,10 +232,13 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
 
   if (accessibleLinks.length === 0) return null;
 
+  // Stage eligibility is governed strictly by the PROMPT concept's own stage — never by target equivalents.
+  const promptStage = promptNode.priorityStage ?? null;
+  const eligibleForPrompt = (stageFilter === null || (promptStage !== null && promptStage === stageFilter))
+    && (maxStage === null || promptStage === null || promptStage <= maxStage || promptNode.scope === 'personal');
+
   const validTargets = [];
   const seenTargetIds = new Set();
-  let targetMatchesStage = false;
-  let minPriorityStage = null;
 
   for (const tr of accessibleLinks) {
     const targetId = isReverse ? tr.esId : tr.faId;
@@ -227,43 +247,32 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
     const targetNode = isReverse ? catalog.esById.get(targetId) : catalog.faById.get(targetId);
     if (!targetNode || !targetNode.fullText) continue;
 
-    const esStage = isReverse ? (targetNode.priorityStage ?? null) : (promptNode.priorityStage ?? null);
-    if (esStage !== null && (minPriorityStage === null || esStage < minPriorityStage)) {
-      minPriorityStage = esStage;
-    }
-
-    const inStageFilter = (stageFilter === null || (esStage !== null && esStage === stageFilter))
-      && (maxStage === null || esStage === null || esStage <= maxStage || targetNode.scope === 'personal');
-    if (inStageFilter) {
-      targetMatchesStage = true;
-    }
-
     validTargets.push({
       id: targetNode.id,
       text: targetNode.fullText,
       note: tr.note || null,
       order: isReverse ? (tr.faOrder ?? 0) : (tr.esOrder ?? 0),
-      priorityStage: esStage,
-      inStageFilter,
+      priorityStage: targetNode.priorityStage ?? null,
+      inStageFilter: eligibleForPrompt,
       scope: targetNode.scope,
     });
   }
 
   if (validTargets.length === 0) return null;
 
-  const eligibleForPrompt = (stageFilter === null && maxStage === null) ? true : targetMatchesStage;
-  const preferredPrimary = validTargets.find((t) => t.inStageFilter) || validTargets[0];
+  const preferredPrimary = validTargets[0];
 
   return {
     promptId: promptNode.id,
     promptText: promptNode.fullText,
-    promptLanguage: isReverse ? 'fa' : 'es',
-    targetLanguage: isReverse ? 'es' : 'fa',
+    promptLanguage: effectivePromptLang,
+    targetLanguage: effectiveTargetLang,
     direction: isReverse ? 'REVERSE' : 'NORMAL',
-    promptDir: isReverse ? 'rtl' : 'ltr',
-    answerDir: isReverse ? 'ltr' : 'rtl',
+    promptDir: effectivePromptLang === 'fa' ? 'rtl' : 'ltr',
+    answerDir: effectiveTargetLang === 'fa' ? 'rtl' : 'ltr',
     catalogRevision: catalog.catalogRevision,
-    minPriorityStage,
+    promptPriorityStage: promptStage,
+    minPriorityStage: promptStage,
     eligibleForPrompt,
     primaryAnswerId: preferredPrimary.id,
     primaryAnswer: preferredPrimary.text,
@@ -271,7 +280,52 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
     validAnswerIds: new Set(validTargets.map((t) => t.id)),
     validAnswerTexts: validTargets.map((t) => t.text),
     validAnswerNormalized: new Set(validTargets.map((t) => cleanCatalogText(t.text).toLowerCase())),
+    combinedAnswerDisplay: validTargets.map((t) => t.text).join('، '),
   };
+}
+
+/**
+ * Symmetric read-only lookup of active prompt IDs in `activeDirection` that have at least one
+ * directly linked, active, accessible concept practiced in the opposite direction.
+ * Never mutates learningMap or creates synthetic attempts.
+ */
+export function collectOppositePracticedPromptIds(catalog, learningMap, activeDirection, { currentUserId = null } = {}) {
+  const result = new Set();
+  if (!catalog || !learningMap || typeof learningMap.get !== 'function') return result;
+
+  const isActiveReverse = activeDirection === 'REVERSE';
+  const oppDirection = isActiveReverse ? 'NORMAL' : 'REVERSE';
+  const oppMap = isActiveReverse ? catalog.esById : catalog.faById;
+  const activeMap = isActiveReverse ? catalog.faById : catalog.esById;
+  const linksByOpp = isActiveReverse ? catalog.translationsByEsId : catalog.translationsByFaId;
+
+  const isPracticedState = (ls) => Boolean(
+    ls && (
+      ls.lastReviewedDay ||
+      (ls.stage && ls.stage !== 'DAILY') ||
+      (ls.sm2Repetitions || 0) > 0 ||
+      (ls.fsrsReps || 0) > 0
+    )
+  );
+
+  for (const oppNode of oppMap.values()) {
+    if (!oppNode || oppNode.active === false) continue;
+    if (!isAccessibleScope(oppNode.scope, oppNode.ownerUserId, currentUserId)) continue;
+    const oppState = learningMap.get(`${oppNode.id}:${oppDirection}`);
+    if (!isPracticedState(oppState)) continue;
+
+    const links = linksByOpp.get(oppNode.id) || [];
+    for (const tr of links) {
+      if (!tr || tr.deletedAt) continue;
+      if (!isAccessibleScope(tr.scope, tr.ownerUserId, currentUserId)) continue;
+      const activeId = isActiveReverse ? tr.faId : tr.esId;
+      const activeNode = activeMap.get(activeId);
+      if (!activeNode || activeNode.active === false) continue;
+      if (!isAccessibleScope(activeNode.scope, activeNode.ownerUserId, currentUserId)) continue;
+      result.add(activeId);
+    }
+  }
+  return result;
 }
 
 /**
@@ -300,8 +354,11 @@ export function buildReverseFaPromptPool(catalog, {
       scope: faNode.scope,
       ownerUserId: faNode.ownerUserId ?? null,
       active: true,
-      priorityStage: q.minPriorityStage,
+      priorityStage: faNode.priorityStage ?? null,
+      grammarRole: faNode.grammarRole ?? null,
+      isNegative: Boolean(faNode.isNegative),
       categoryId: faNode.categoryId || null,
+      categoryIds: Array.isArray(faNode.categoryIds) ? [...faNode.categoryIds] : (faNode.categoryId ? [faNode.categoryId] : []),
       entryType: faNode.entryType || 'WORD',
       defaultDifficulty: faNode.defaultDifficulty || 'EASY',
       linkedEsIds: q.validTargets.map((t) => t.id),
@@ -444,6 +501,7 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
       optionIds: orderedOptions.map((o) => o.id),
       correctIndex,
       validAnswerTexts: question.validAnswerTexts,
+      combinedAnswerDisplay: question.combinedAnswerDisplay,
     },
   };
 }

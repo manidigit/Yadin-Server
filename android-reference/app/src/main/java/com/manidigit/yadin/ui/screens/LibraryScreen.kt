@@ -484,22 +484,34 @@ fun WordItemCard(
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
 
-    val (sourceFlag, targetFlag) = if (direction == com.manidigit.yadin.domain.model.CardDirection.NORMAL) {
-        "🇪🇸" to "🇮🇷"
+    val isReverse = direction == com.manidigit.yadin.domain.model.CardDirection.REVERSE
+    val primaryTargetText = word.targetContents.joinToString("، ") { it.text }
+    val displayPromptText = if (isReverse) {
+        primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
     } else {
+        word.sourceContent.text
+    }
+    val displayAnswerText = if (isReverse) {
+        word.sourceContent.text
+    } else {
+        primaryTargetText.ifEmpty { stringResource(R.string.word_no_translation) }
+    }
+    val (sourceFlag, targetFlag) = if (isReverse) {
         "🇮🇷" to "🇪🇸"
+    } else {
+        "🇪🇸" to "🇮🇷"
     }
 
-    val activeLearning = if (direction == com.manidigit.yadin.domain.model.CardDirection.NORMAL) {
-        word.normalLearning
-    } else {
+    val activeLearning = if (isReverse) {
         word.reverseLearning
+    } else {
+        word.normalLearning
     }
 
-    val activeDifficulty = if (direction == com.manidigit.yadin.domain.model.CardDirection.NORMAL) {
-        word.normalDifficulty
-    } else {
+    val activeDifficulty = if (isReverse) {
         word.reverseDifficulty
+    } else {
+        word.normalDifficulty
     }
 
     YadinCard(
@@ -530,11 +542,11 @@ fun WordItemCard(
                             text = sourceFlag,
                             fontSize = 14.sp
                         )
-                        val isSourceLtr = (direction == com.manidigit.yadin.domain.model.CardDirection.NORMAL) || !TextUtilities.isRtlText(word.sourceContent.text)
-                        CompositionLocalProvider(LocalLayoutDirection provides (if (isSourceLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
+                        val isPromptLtr = !TextUtilities.isRtlText(displayPromptText)
+                        CompositionLocalProvider(LocalLayoutDirection provides (if (isPromptLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                             Text(
-                                text = word.sourceContent.text,
-                                style = MaterialTheme.typography.titleMedium.copy(textDirection = if (isSourceLtr) TextDirection.Ltr else TextDirection.Rtl),
+                                text = displayPromptText,
+                                style = MaterialTheme.typography.titleMedium.copy(textDirection = if (isPromptLtr) TextDirection.Ltr else TextDirection.Rtl),
                                 fontWeight = FontWeight.Bold,
                                 color = colors.onSurface
                             )
@@ -566,7 +578,7 @@ fun WordItemCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 // Target Translation
-                val trans = word.targetContents.joinToString("، ") { it.text }
+                val isAnswerLtr = !TextUtilities.isRtlText(displayAnswerText)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -575,12 +587,14 @@ fun WordItemCard(
                         text = targetFlag,
                         fontSize = 14.sp
                     )
-                    Text(
-                        text = trans.ifEmpty { stringResource(R.string.word_no_translation) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides (if (isAnswerLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
+                        Text(
+                            text = displayAnswerText,
+                            style = MaterialTheme.typography.bodyMedium.copy(textDirection = if (isAnswerLtr) TextDirection.Ltr else TextDirection.Rtl),
+                            color = colors.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
                 if (!word.sourceContent.note.isNullOrBlank()) {

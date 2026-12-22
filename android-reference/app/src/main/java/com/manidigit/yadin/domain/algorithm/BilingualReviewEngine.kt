@@ -134,12 +134,12 @@ object BilingualReviewEngine {
             val targetText = target.fullText?.let { TextUtilities.cleanText(it) }?.takeIf { it.isNotEmpty() }
                 ?: continue
 
-            val esStage = if (isReverse) target.priorityStage else promptConcept.priorityStage
-            if (esStage != null && (minPriorityStage == null || esStage < minPriorityStage)) {
-                minPriorityStage = esStage
+            val promptStage = promptConcept.priorityStage
+            if (promptStage != null && (minPriorityStage == null || promptStage < minPriorityStage)) {
+                minPriorityStage = promptStage
             }
-            val inStageFilter = (stageFilter == null || esStage == stageFilter) &&
-                (maxStage == null || esStage == null || esStage <= maxStage || target.scope != "global")
+            val inStageFilter = (stageFilter == null || promptStage == stageFilter) &&
+                (maxStage == null || promptStage == null || promptStage <= maxStage || promptConcept.scope != "global")
             if (inStageFilter) anyMatchesStage = true
 
             targets.add(
@@ -148,7 +148,7 @@ object BilingualReviewEngine {
                     text = targetText,
                     note = tr.note,
                     order = if (isReverse) tr.faOrder else tr.esOrder,
-                    priorityStage = esStage,
+                    priorityStage = target.priorityStage,
                     inStageFilter = inStageFilter,
                     scope = target.scope
                 )

@@ -312,8 +312,12 @@ final class VocabularyQueryService
      * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor.
      * @return array<string, mixed>
      */
-    public function getChanges(int $sinceRevision, int $cursor, int $limit, ?array &$diagCtx = null): array
+    public function getChanges(int $sinceRevision, int $cursor, int $limit, ?array &$diagCtx = null, string $languageCode = self::DEFAULT_GLOBAL_LANGUAGE): array
     {
+        $lang = strtolower(trim($languageCode));
+        if ($lang === '' || !preg_match('/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/', $lang)) {
+            $lang = self::DEFAULT_GLOBAL_LANGUAGE;
+        }
         if (is_array($diagCtx)) {
             $diagCtx['stage'] = 'getChanges:latest_revision';
             $diagCtx['conceptId'] = null;
@@ -371,15 +375,16 @@ final class VocabularyQueryService
                     cat.public_id AS primary_category_public_id
                  FROM concepts c
                  LEFT JOIN categories cat ON cat.id = c.primary_category_id AND cat.owner_user_id IS NULL
-                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = 'es' AND c.status = 'published' AND c.deleted_at IS NULL"
+                 WHERE c.id IN ({$placeholders}) AND c.owner_user_id IS NULL AND c.language_code = ? AND c.status = 'published' AND c.deleted_at IS NULL"
             );
             if (is_array($diagCtx)) {
                 $diagCtx['stage'] = 'getChanges:select_upsert_concepts';
             }
             $this->bindIntList($cStmt, $conceptIdsToLoad);
+            $cStmt->bindValue(count($conceptIdsToLoad) + 1, $lang, PDO::PARAM_STR);
             $cStmt->execute();
             $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            foreach ($this->hydrateConcepts($cRows, $diagCtx, self::RELATION_SCOPE_GLOBAL, null, self::DEFAULT_GLOBAL_LANGUAGE) as $hc) {
+            foreach ($this->hydrateConcepts($cRows, $diagCtx, self::RELATION_SCOPE_GLOBAL, null, $lang) as $hc) {
                 $hydratedByPublicId[$hc['id']] = $hc;
             }
         }

@@ -93,7 +93,7 @@ function verifyMigration017(int $port): void {
             [4, 'a203e563-4586-55d5-b057-dbe4d733ea1c', 'Minería'],
             [5, '877c362e-8982-4a17-89eb-6336cffcb68f', 'ghost'],
             [6, '10a1eb04-7e7b-4b67-9f56-b96b630cec69', 'la cadera'],
-            [7, '2ee77e0b-bf8a-5fd5-bc8e-48269925a198', 'subió'],
+            [7, '2ee77e0b-c7e1-4a20-a837-7a42e7522ca0', 'subió'],
             [8, 'c516c941-e578-49cc-bc4b-be10f296a365', 'Subir'],
             [9, '99f647a2-72c0-5a09-8996-4a1c477379c9', 'nueve'],
             [10, '786bf28c-9780-4f07-ad6b-c4ed69c9efef', 'Nuevo'],
@@ -137,7 +137,7 @@ function verifyMigration017(int $port): void {
         $db->exec("INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, source, note) VALUES
             ('00ceba27-ec09-4aee-b9da-e7359d4b02c9', NULL, 9, '99f647a2-72c0-5a09-8996-4a1c477379c9', 11, '743b7537-85ba-538e-94af-06a73d60be8f', 'CONTRAST', 1, 'SEED', 'bad'),
             ('ad3e2435-7096-460d-af80-c1698e67b454', NULL, 1, '27bc6876-2c5c-499b-86cd-3b9aad6bad5f', 11, '743b7537-85ba-538e-94af-06a73d60be8f', 'RELATED_TO', 0, 'SEED', 'remap'),
-            ('0b0eb7c7-ff7d-435c-b013-34390bdaecaa', NULL, 7, '2ee77e0b-bf8a-5fd5-bc8e-48269925a198', 8, 'c516c941-e578-49cc-bc4b-be10f296a365', 'CONTRAST', 1, 'SEED', 'inflected')");
+            ('0b0eb7c7-ff7d-435c-b013-34390bdaecaa', NULL, 7, '2ee77e0b-c7e1-4a20-a837-7a42e7522ca0', 8, 'c516c941-e578-49cc-bc4b-be10f296a365', 'CONTRAST', 1, 'SEED', 'inflected')");
 
         $m017 = file_get_contents(__DIR__ . '/../database/migrations/017_vocabulary_audit_and_relations_fix.sql');
         for ($run = 1; $run <= 2; $run++) {
