@@ -599,7 +599,7 @@ final class VocabularyQueryService
             $diagCtx['stage'] = 'hydrateConcepts:check_bilingual_schema';
             $diagCtx['relatedPublicId'] = null;
         }
-        if (strtolower(trim($languageCode)) !== 'fa' && \Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+        if (($languageCode === null || strtolower(trim($languageCode)) !== 'fa') && \Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
             if (is_array($diagCtx)) {
                 $diagCtx['stage'] = 'hydrateConcepts:select_translations';
                 $diagCtx['conceptId'] = $ids[0] ?? null;

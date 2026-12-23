@@ -86,8 +86,8 @@ class TestPersianCatalogAdmin(unittest.TestCase):
         # getChanges must isolate by c.language_code = :lang and payload languageCode
         self.assertIn("c.owner_user_id IS NULL AND c.language_code = :lang", query_svc)
         self.assertIn("$payloadLang !== $lang", query_svc)
-        # hydrateConcepts must not query t.es_id IN (...) for fa rows
-        self.assertIn("strtolower(trim($languageCode)) !== 'fa' && \\Yadin\\Support\\BilingualCatalogHelper::hasBilingualSchema", query_svc)
+        # hydrateConcepts must not query t.es_id IN (...) for fa rows and must handle nullable $languageCode safely
+        self.assertIn("($languageCode === null || strtolower(trim($languageCode)) !== 'fa') && \\Yadin\\Support\\BilingualCatalogHelper::hasBilingualSchema", query_svc)
         # Compact persian-metadata endpoint wired safely
         self.assertIn("function getCustomizedPersianMetadata", query_svc)
         self.assertIn("function persianMetadata", ctrl)
