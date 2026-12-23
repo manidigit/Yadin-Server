@@ -190,7 +190,7 @@ class ReviewQueueRoomIntegrationTest {
                 entryType = EntryType.WORD,
                 categoryId = "cat_travel",
                 active = true,
-                grammarRole = GrammarRole.VERB,
+                grammarRole = GrammarRole.NOUN,
                 isNegative = false,
                 scope = "global",
                 priorityStage = null,

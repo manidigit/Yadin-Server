@@ -13,7 +13,7 @@ Added in-memory Room integration and cross-platform parity tests, hardened snaps
 <!-- /android -->
 
 - **ارتقای نسخه نمایشی به `3.7` همراه با گارد خودکار (`scripts/bump_android_version.py` و `tests/test_android_version_sync.py`):** کنترل اجباری همگامی `android-reference/version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` و توقف سریع بیلد CI در صورت تغییر کد `app/src/main/` بدون افزایش شماره نسخه.
-- **پوشش اصلاحات پس از `3.6`:** رفع خطاهای کامپایل و هم‌ترازی قراردادی در `ReviewQueueRoomIntegrationTest.kt` و `Arch01CrossPlatformParityTest.kt`، افزودن `testOptions { unitTests.isIncludeAndroidResources = true }` در `android-reference/app/build.gradle.kts`، اصلاح `BUG-01` در وب و تجمیع مستندات.
+- **پوشش اصلاحات پس از `3.6` و پاس شدن کامل تست‌های واحد اندروید:** رفع خطاهای کامپایل و هم‌ترازی قراردادی در `ReviewQueueRoomIntegrationTest.kt` و `Arch01CrossPlatformParityTest.kt`، جداسازی نقش گرامری مدخل سطح بالا جهت رفع تداخل با فیلتر فعل، افزودن `testOptions { unitTests.isIncludeAndroidResources = true }` در `android-reference/app/build.gradle.kts`، اصلاح `BUG-01` در وب و تجمیع مستندات.
 
 ## Android 3.6 — 2026-12-23
 
