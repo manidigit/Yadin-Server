@@ -89,9 +89,15 @@ class StatisticsViewModel(
             .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0.0)
     }
 
-    val dailyStats: StateFlow<List<DayCountRaw>> = combine(_progressDirection, _refreshTrigger) { dir, _ -> dir }
-        .flatMapLatest { dir -> vocabularyRepo.getRecentDailyStatsFlow(dir) }
+    val dailyStats: StateFlow<List<DayCountRaw>> = _refreshTrigger
+        .flatMapLatest { vocabularyRepo.getRecentDailyStatsFlow(null) }
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun getDirectionDailyStatsFlow(directionFlow: StateFlow<CardDirection>): StateFlow<List<DayCountRaw>> {
+        return combine(directionFlow, _refreshTrigger) { dir, _ -> dir }
+            .flatMapLatest { dir -> vocabularyRepo.getRecentDailyStatsFlow(dir) }
+            .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
 
     fun getPracticedWordsCountFlow(directionFlow: StateFlow<CardDirection>): StateFlow<Int> {
         return combine(directionFlow, _refreshTrigger) { dir, _ -> dir }
@@ -112,12 +118,18 @@ class StatisticsViewModel(
     val achievements: StateFlow<List<AchievementEntity>> = reviewRepo.getAllAchievementsFlow()
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val totalCorrectReviewsCount: StateFlow<Int> = combine(_progressDirection, _refreshTrigger) { dir, _ -> dir }
-        .flatMapLatest { dir -> vocabularyRepo.getTotalCorrectReviewsCountFlow(dir) }
+    val totalCorrectReviewsCount: StateFlow<Int> = _refreshTrigger
+        .flatMapLatest { vocabularyRepo.getTotalCorrectReviewsCountFlow(null) }
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
 
-    fun getRetentionMetricsFlow(directionFlow: StateFlow<CardDirection>): StateFlow<com.manidigit.yadin.domain.model.RetentionMetrics> {
+    fun getDirectionTotalCorrectReviewsCountFlow(directionFlow: StateFlow<CardDirection>): StateFlow<Int> {
         return combine(directionFlow, _refreshTrigger) { dir, _ -> dir }
+            .flatMapLatest { dir -> vocabularyRepo.getTotalCorrectReviewsCountFlow(dir) }
+            .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
+    }
+
+    fun getRetentionMetricsFlow(directionFlow: StateFlow<CardDirection>): StateFlow<com.manidigit.yadin.domain.model.RetentionMetrics> {
+        return combine(directionFlow, dailyStats, _refreshTrigger) { dir, _, _ -> dir }
             .flatMapLatest { dir ->
                 kotlinx.coroutines.flow.flow {
                     emit(vocabularyRepo.getRetentionMetrics(dir))
@@ -131,7 +143,7 @@ class StatisticsViewModel(
     }
 
     fun getUpcomingForecastFlow(directionFlow: StateFlow<CardDirection>): StateFlow<List<com.manidigit.yadin.domain.model.ReviewForecastItem>> {
-        return combine(directionFlow, _refreshTrigger) { dir, _ -> dir }
+        return combine(directionFlow, dailyStats, _refreshTrigger) { dir, _, _ -> dir }
             .flatMapLatest { dir ->
                 kotlinx.coroutines.flow.flow {
                     emit(vocabularyRepo.getUpcomingDueForecast(dir))
@@ -141,16 +153,16 @@ class StatisticsViewModel(
     }
 
     val studyHourBuckets: StateFlow<List<com.manidigit.yadin.domain.model.StudyHourBucket>> =
-        combine(_progressDirection, _refreshTrigger) { dir, _ -> dir }
-            .flatMapLatest { dir ->
+        combine(dailyStats, _refreshTrigger) { _, trig -> trig }
+            .flatMapLatest {
                 kotlinx.coroutines.flow.flow {
-                    emit(vocabularyRepo.getStudyHourBuckets(dir))
+                    emit(vocabularyRepo.getStudyHourBuckets(null))
                 }
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun getCategoryMasteryFlow(directionFlow: StateFlow<CardDirection>): StateFlow<List<com.manidigit.yadin.domain.model.CategoryMasteryItem>> {
-        return combine(directionFlow, _refreshTrigger) { dir, _ -> dir }
+        return combine(directionFlow, dailyStats, _refreshTrigger) { dir, _, _ -> dir }
             .flatMapLatest { dir ->
                 kotlinx.coroutines.flow.flow {
                     emit(vocabularyRepo.getCategoryMasteryBreakdown(dir))

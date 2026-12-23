@@ -55,6 +55,8 @@ fun RetentionGaugeCard(
     )
 
     val (statusTextRes, statusColor) = when {
+        metrics.isCatalogEmpty -> R.string.stats_catalog_empty to colors.onSurfaceVariant
+        !metrics.hasSamples -> R.string.stats_no_history to colors.onSurfaceVariant
         metrics.retentionScore >= 75 -> R.string.retention_level_high to colors.success
         metrics.retentionScore >= 45 -> R.string.retention_level_medium to colors.info
         else -> R.string.retention_level_growing to colors.warning
@@ -109,7 +111,9 @@ fun RetentionGaugeCard(
                         )
 
                         // کمان پرشده پیشرفت (Progress Arc - شروع از بالای دایره در جهت عقربه‌های ساعت)
-                        val progressSweep = (animatedScore / 100f).coerceIn(0f, 1f) * 360f
+                        val progressSweep = if (!metrics.isCatalogEmpty && metrics.hasSamples) {
+                            (animatedScore / 100f).coerceIn(0f, 1f) * 360f
+                        } else 0f
                         if (progressSweep > 0f) {
                             drawArc(
                                 color = arcColor,
@@ -125,7 +129,11 @@ fun RetentionGaugeCard(
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "${metrics.retentionScore.formatDigits()}%",
+                            text = if (metrics.isCatalogEmpty || !metrics.hasSamples) {
+                                stringResource(R.string.stats_streak_loading)
+                            } else {
+                                "${metrics.retentionScore.formatDigits()}%"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
                             color = colors.onSurface
@@ -164,15 +172,73 @@ fun RetentionGaugeCard(
                     }
 
                     Text(
-                        text = stringResource(
-                            R.string.retention_active_words_fmt,
-                            metrics.practicedWords.formatDigits(),
-                            metrics.totalWords.formatDigits()
-                        ),
+                        text = when {
+                            metrics.isCatalogEmpty -> stringResource(R.string.retention_empty_catalog_desc)
+                            !metrics.hasSamples -> stringResource(R.string.retention_no_samples_desc)
+                            else -> stringResource(
+                                R.string.retention_active_words_fmt,
+                                metrics.practicedWords.formatDigits(),
+                                metrics.totalWords.formatDigits()
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
+                }
+            }
+
+            if (metrics.youngRetentionScore != null || metrics.matureRetentionScore != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    metrics.youngRetentionScore?.let { youngScore ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.primary.copy(alpha = 0.10f))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.retention_young_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${youngScore.formatDigits()}%",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primary
+                                )
+                            }
+                        }
+                    }
+                    metrics.matureRetentionScore?.let { matureScore ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.success.copy(alpha = 0.10f))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.retention_mature_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${matureScore.formatDigits()}%",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.success
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

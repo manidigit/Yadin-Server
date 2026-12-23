@@ -1606,6 +1606,12 @@ table.data-table th {
   font-weight: 800;
   white-space: nowrap;
 }
+.streak-pill.is-inactive,
+.streak-pill.is-loading {
+  background: var(--surface-var);
+  border-color: var(--outline);
+  color: var(--text-muted);
+}
 
 /* 4-Column & 3-Column Pastel Tile Grids (Stay multi-column on Mobile like Android!) */
 .pastel-grid-4 {
@@ -2165,6 +2171,14 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   font-size: 0.78rem;
   color: var(--text-muted);
   font-weight: 600;
+}
+.streak-strip.is-inactive {
+  background: var(--surface-var);
+  border-color: var(--outline);
+  color: var(--text);
+}
+.streak-strip.is-inactive .streak-strip-title {
+  color: var(--text);
 }
 
 /* SVG Donut Gauge */

@@ -79,6 +79,23 @@ let quizAutoAdvanceTimer = null;
 let hasHydratedReviewSetup = false;
 let lastMeRefreshMs = 0;
 let loadingLocalSession = api.isAuthenticated();
+let latestHydrateSeq = 0;
+
+function deduplicateHistoryRecords(rows) {
+  const seen = new Set();
+  const deduped = [];
+  for (const r of rows || []) {
+    if (!r) continue;
+    const key = r.reviewAttemptId || r.id;
+    if (key) {
+      const kStr = String(key);
+      if (seen.has(kStr)) continue;
+      seen.add(kStr);
+    }
+    deduped.push(r);
+  }
+  return deduped;
+}
 
 function clearQuizTimer() {
   if (quizAutoAdvanceTimer) {
@@ -430,6 +447,7 @@ async function syncInitialBrowserTimeZoneIfMissing() {
 async function hydrateFromLocalDb(reuseLibrary = false) {
   const userId = state.user?.id;
   if (!userId) return;
+  const myHydrateSeq = ++latestHydrateSeq;
 
   const [
     globalCats,
@@ -465,7 +483,7 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     db.getMeta(getQuotaTzMetaKey(userId), null),
   ]);
 
-  if (state.user?.id !== userId) return;
+  if (state.user?.id !== userId || myHydrateSeq !== latestHydrateSeq) return;
   if (reuseLibrary && Number(globalRev) !== state.globalRevision) return hydrateFromLocalDb();
   state.globalRevision = Number(globalRev || 0);
   state.pendingOpsCount = pendingOps.length;
@@ -504,7 +522,7 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
   }
   state.userCardStateMap = ucsMap;
 
-  state.historyRows = historyRows;
+  state.historyRows = deduplicateHistoryRecords(historyRows);
   state.achievements = achievementRows;
   state.settings = mergeSettings(settingRows);
   applyTheme(state.settings.themeMode, state.settings.themeId);
@@ -1068,7 +1086,11 @@ const actions = {
     if (res.userCardState) {
       state.userCardStateMap.set(key, res.userCardState);
     }
-    state.historyRows.push(res.historyRecord);
+    const recKey = res.historyRecord?.reviewAttemptId || res.historyRecord?.id;
+    const alreadyInHistory = recKey && state.historyRows.some((r) => (r.reviewAttemptId || r.id) === recKey);
+    if (!alreadyInHistory) {
+      state.historyRows.push(res.historyRecord);
+    }
     session.results.push({ conceptId: concept.id, isCorrect: res.isCorrect });
 
     state.studyCardRevealed = false;
@@ -3316,8 +3338,17 @@ const actions = {
 
   savePersonalWord: async (publicId, payload) => {
     if (!state.user?.id) return;
+    if (String(payload?.languageCode || '').toLowerCase() === 'fa') {
+      showToast('واژهٔ فارسی کتابخانهٔ عمومی در این بخش قابل ویرایش نیست.', 'error');
+      return;
+    }
     const userId = state.user.id;
     try {
+      const targetInAll = publicId ? state.allConcepts?.find((c) => c.id === publicId) : null;
+      if (targetInAll && (targetInAll.scope !== 'personal' || String(targetInAll.languageCode || '').toLowerCase() === 'fa')) {
+        showToast('تنها واژگان شخصی کاربر قابل ویرایش در این بخش هستند.', 'error');
+        return;
+      }
       const existing = publicId ? await db.getUserRecord('personalConcepts', userId, publicId) : null;
       const conceptId = publicId || uuidV4();
       const baseVer = existing?.version ?? null;
@@ -3368,6 +3399,10 @@ const actions = {
 
   deletePersonalWord: async (concept) => {
     if (!concept?.id || !state.user?.id) return;
+    if (concept.scope !== 'personal' || String(concept.languageCode || '').toLowerCase() === 'fa') {
+      showToast('فقط واژگان شخصی قابل انتقال به سطل زباله هستند.', 'error');
+      return;
+    }
     if (!window.confirm('این واژه شخصی به سطل زباله منتقل شود؟')) return;
     const userId = state.user.id;
     try {

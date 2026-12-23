@@ -83,10 +83,15 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 ## ۴. مراحل فعال‌سازی تدریجی (Staged Rollout)
 
-1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` و `022`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
-2. **مرحله ۱ — مقایسه سایه‌ای (`shadow`):** تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` در `.github/workflows/deploy.yml` (با حفظ `V5_LEGACY_DUAL_WRITE=true` و `V5_LAZY_CARD_STATE_READS=false`) و دریافت خودکار آن توسط کلاینت وب از `/api/v1/ready` (`resolveEffectiveV5CutoverMode`) همراه با نمایش شمارنده‌های نشست در پنل ادمین.
-3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** فعال‌سازی برای گروه محدود آزمایشی روی وب و اندروید با حفظ نوشتن دوگانه (`V5_LEGACY_DUAL_WRITE=true`) و بررسی نرخ بازگشت به فلش‌کارت، خطاهای ۴۰۹/۴۲۲ همگام‌سازی و نبود تکراری‌شماری تلاش‌های آفلاین.
-4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه:** تنظیم `V5_BILINGUAL_REVIEW_MODE=bilingual` و سپس `V5_LAZY_CARD_STATE_READS=true` (همچنان با `V5_LEGACY_DUAL_WRITE=true`). پس از پایان حداقل ۱۴ تا ۳۰ روز پایداری، تصمیم‌گیری جداگانه درباره پاک‌سازی جداول قدیمی انجام می‌شود.
+1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` تا `024`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
+2. **مرحله ۱ — مقایسه سایه‌ای (`shadow` — وضعیت فعلی سرور):** در خط ۱۷۰ `.github/workflows/deploy.yml` تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` (همراه با `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true`) قرار دارد. کلاینت وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) به‌طور خودکار مقدار `/api/v1/ready` را دریافت می‌کنند.
+3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** پیش از تعویض سراسری یا برای حساب‌های آزمایشی، از عدم افزایش خطاهای `409`/`422` همگام‌سازی و نبود تکثیر تلاش‌های آفلاین اطمینان حاصل کنید؛ کلاینت‌های قدیمی اندروید (پیش از APK `3.5` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
+4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه (تغییر دقیق هاست/CI):**
+   پس از گرفتن پشتیبان کامل از MariaDB، در خط ۱۷۰ فایل `.github/workflows/deploy.yml` مقادیر را به شکل زیر تغییر دهید و دیپلوی کنید:
+   - `V5_BILINGUAL_REVIEW_MODE=bilingual`
+   - `V5_LAZY_CARD_STATE_READS=true`
+   - `V5_LEGACY_DUAL_WRITE=true` *(در کل دوره پایش ۱۴ تا ۳۰ روزه حتماً `true` بماند)*
+   پس از دیپلوی، `/api/v1/ready` باید `v5Cutover.reviewMode = "bilingual"`, `lazyCardStateReads = true`, `legacyDualWrite = true` و `rollbackReady = true` را برگرداند. هیچ جدول قدیمی پیش از پایان دوره پایش و تأیید نهایی مالک محصول حذف نمی‌شود.
 
 ---
 
@@ -94,12 +99,12 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 به دلیل حفظ کامل نوشتن دوگانه در کل بازه پایش، بازگشت بدون از دست رفتن هیچ مروری انجام می‌شود:
 
-1. تغییر متغیرهای سرور به:
-   - `V5_BILINGUAL_REVIEW_MODE=legacy`
+1. تغییر متغیرهای سرور (خط ۱۷۰ `.github/workflows/deploy.yml` و اجرای مجدد دیپلوی) به:
+   - `V5_BILINGUAL_REVIEW_MODE=legacy` *(یا `shadow` در صورت نیاز به حفظ جمع‌آوری سایه‌ای)*
    - `V5_LAZY_CARD_STATE_READS=false`
    - `V5_LEGACY_DUAL_WRITE=true`
-2. تغییر تنظیمات کلاینت وب/اندروید (`v5BilingualReviewMode = 'legacy'`, `v5LazyCardStateReads = false`).
-3. راستی‌آزمایی `/api/v1/ready` برای اطمینان از `v5Cutover.reviewMode = "legacy"` و `rollbackReady = true`.
+2. کلاینت‌های وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) در اولین فراخوانی `/api/v1/ready` به‌صورت خودکار به حالت سرور برمی‌گردند (یا در صورت تنظیم دستی، `v5BilingualReviewMode = 'legacy'` و `v5LazyCardStateReads = false` قرار دهید).
+3. راستی‌آزمایی `https://yadin.manico.es/yadin/api/v1/ready` برای اطمینان از `v5Cutover.reviewMode` و `rollbackReady = true`.
 4. هیچ داده‌ای در `user_card_state`، `translations` یا جداول قدیمی حذف نشود تا علت مغایرت بررسی گردد.
 
 ---
@@ -108,11 +113,11 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 | مجموعه آزمون | نتیجه |
 | --- | --- |
-| پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`) | **`64/64`** موفق (با ۱ رد مشروط نبود فایل seed محلی) |
-| وب (`node --test tests/*.test.mjs`) | **`87/87`** موفق (`521ms`) در ۴ مجموعه آزمون |
-| اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) | **`193/193`** در `26` مجموعه (۰ خطا، ۰ ناموفق) |
+| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`66` موفق + `1` رد مشروط** (`67` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
+| وب (`node --test tests/*.test.mjs` + `node --check`) | **`90/90` موفق** (`0` خطای سینتکس) |
+| اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) و PHP (`tests/run.php` + `validate-mariadb`) | پس از افزودن تست‌های نهایی (`ClockAndDayMathTest`، `ViewModelsLogicTest`، `BilingualReviewEngineTest`) اجرای آن‌ها توسط **GitHub Actions CI** انجام می‌شود؛ اعتبارسنجی محلی XML و ساختار کاتلین موفق بوده است |
 
-> **یادآوری صادقانه محدودیت محیط:** به دلیل نبود `php` CLI و سرور زنده MariaDB در این کانتینر، `tests/run.php` و کوئری‌های بخش ۳ روی داده واقعی کاربران در محیط عملیاتی پیش از تعویض `V5_BILINGUAL_REVIEW_MODE` باید اجرا شوند.
+> **یادآوری صادقانه محدودیت محیط:** به دلیل نبود Gradle/Java، `php` CLI و سرور زنده MariaDB در این کانتینر، عبور بیلد GitHub Actions CI، پشتیبان‌گیری دیتابیس و آزمون عملی مالک محصول روی گوشی/مرورگر واقعی پیش از تعویض `V5_BILINGUAL_REVIEW_MODE=bilingual` الزامی است.
 
-برای چک‌لیست یکپارچه موارد باقیمانده (سرور زنده، پایش ۱۴ تا ۳۰ روزه، تست روی دستگاه واقعی، `487` مدخل ترکیبی و `5` جفت نیم‌فاصله و دو مورد تعویق‌افتاده) فایل `docs/V5_REMAINING_TASKS.md` را ببینید.
+برای پیگیری وضعیت ۸ الزام تکمیلی، سند `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` و برای چک‌لیست یکپارچه موارد باقیمانده، فایل `docs/V5_REMAINING_TASKS.md` را ببینید.
 

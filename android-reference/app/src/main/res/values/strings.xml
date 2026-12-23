@@ -990,6 +990,26 @@ libro: کتاب</string>
     <string name="related_queue_hint">اگر چند کلمهٔ مرتبط برای مرور آماده باشند، تا حد امکان پشت سر هم می‌آیند.</string>
     <string name="related_less">نمایش کمتر</string>
     <string name="related_more">نمایش %1$s مورد دیگر</string>
+    <string name="stats_section_account_title">کل حساب — همه جهت‌ها</string>
+    <string name="stats_section_account_subtitle">آمار تجمیعی مداومت و تمرین‌ها در تمام جهت‌های یادگیری</string>
+    <string name="stats_section_direction_title">آمار جهت فعال</string>
+    <string name="stats_label_best_streak">بهترین رکورد متوالی</string>
+    <string name="stats_label_active_days">روزهای فعال</string>
+    <string name="stats_label_today_attempts">تمرین امروز (کل حساب)</string>
+    <string name="stats_label_total_attempts">تعداد تمرین‌ها (کل حساب)</string>
+    <string name="stats_label_practiced_words">تعداد واژه‌های تمرین‌شده</string>
+    <string name="stats_label_direction_attempts">تعداد تمرین‌های این جهت</string>
+    <string name="stats_learned_ratio_fmt">%1$s / %2$s واژه یادگرفته</string>
+    <string name="stats_no_history">بدون سابقه</string>
+    <string name="stats_catalog_empty">واژه‌ای موجود نیست</string>
+    <string name="stats_streak_loading">…</string>
+    <string name="stats_catalog_preparing_title">در حال آماده‌سازی فهرست فارسی</string>
+    <string name="stats_catalog_preparing_desc">واژگان جهت فارسی به اسپانیایی هنوز آماده نشده‌اند و شمارنده پس از همگام‌سازی نمایش داده می‌شود.</string>
+    <string name="retention_young_label">حافظه کوتاه‌مدت / میانی</string>
+    <string name="retention_mature_label">حافظه بلندمدت</string>
+    <string name="retention_no_samples_desc">هنوز تمرینی در این جهت ثبت نشده است.</string>
+    <string name="retention_empty_catalog_desc">در این جهت هنوز واژه فعالی آماده نیست.</string>
+    <string name="word_readonly_bilingual_badge">مدخل عمومی مستقل (فقط خواندنی)</string>
     <string-array name="study_sections">
         <item>با این کلمات اشتباه نگیر</item>
         <item>مترادف‌ها</item>

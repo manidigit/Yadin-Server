@@ -319,7 +319,14 @@ data class StatisticsSummary(
     val dueMonthlyCount: Int = 0,
     val availableLearnedCount: Int = 0,
     val unpracticedCount: Int = 0,
-    val duePracticedCount: Int = 0
+    val duePracticedCount: Int = 0,
+    val accountReviewedTodayCount: Int = 0,
+    val accountTotalReviewsCount: Int = 0,
+    val bestStreakDays: Int = 0,
+    val activeDaysCount: Int = 0,
+    val hasDirectionHistory: Boolean = false,
+    val isLoaded: Boolean = false,
+    val isCatalogReadyForDirection: Boolean = true
 )
 
 data class DailyReviewCount(

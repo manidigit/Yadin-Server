@@ -6,8 +6,21 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import kotlinx.coroutines.flow.Flow
 
 data class LinkedTranslationText(
+    val translationId: String,
+    val linkedConceptId: String,
+    val linkedText: String,
+    val orderIndex: Int,
+    val note: String?,
+    val example: String?,
+    val source: String,
+    val scope: String
+)
+
+data class LinkedTranslationTextWithPrompt(
+    val promptId: String,
     val translationId: String,
     val linkedConceptId: String,
     val linkedText: String,
@@ -79,6 +92,82 @@ interface TranslationDao {
         """
     )
     suspend fun getActiveEsForFa(faId: String): List<LinkedTranslationText>
+
+    @Query(
+        """
+        SELECT
+            t.esId AS promptId,
+            t.id AS translationId,
+            fc.id AS linkedConceptId,
+            COALESCE(fc.fullText, '') AS linkedText,
+            t.esOrder AS orderIndex,
+            t.note AS note,
+            t.example AS example,
+            t.source AS source,
+            t.scope AS scope
+        FROM translations t
+        INNER JOIN concepts fc ON fc.id = t.faId
+        WHERE t.esId IN (:esIds)
+          AND t.deletedAt IS NULL
+          AND fc.languageCode = 'fa'
+          AND fc.active = 1
+        ORDER BY t.esId ASC, t.esOrder ASC, t.id ASC
+        """
+    )
+    suspend fun getActiveFaForEsBatch(esIds: List<String>): List<LinkedTranslationTextWithPrompt>
+
+    @Query(
+        """
+        SELECT
+            t.faId AS promptId,
+            t.id AS translationId,
+            ec.id AS linkedConceptId,
+            COALESCE(ec.fullText, '') AS linkedText,
+            t.faOrder AS orderIndex,
+            t.note AS note,
+            t.example AS example,
+            t.source AS source,
+            t.scope AS scope
+        FROM translations t
+        INNER JOIN concepts ec ON ec.id = t.esId
+        WHERE t.faId IN (:faIds)
+          AND t.deletedAt IS NULL
+          AND ec.languageCode = 'es'
+          AND ec.active = 1
+        ORDER BY t.faId ASC, t.faOrder ASC, t.id ASC
+        """
+    )
+    suspend fun getActiveEsForFaBatch(faIds: List<String>): List<LinkedTranslationTextWithPrompt>
+
+    @Query(
+        """
+        SELECT COUNT(DISTINCT fc.id)
+        FROM concepts fc
+        INNER JOIN translations t ON t.faId = fc.id
+        INNER JOIN concepts ec ON ec.id = t.esId
+        WHERE fc.active = 1
+          AND fc.languageCode = 'fa'
+          AND t.deletedAt IS NULL
+          AND ec.active = 1
+          AND ec.languageCode = 'es'
+        """
+    )
+    suspend fun getActiveFaPromptCount(): Int
+
+    @Query(
+        """
+        SELECT COUNT(DISTINCT fc.id)
+        FROM concepts fc
+        INNER JOIN translations t ON t.faId = fc.id
+        INNER JOIN concepts ec ON ec.id = t.esId
+        WHERE fc.active = 1
+          AND fc.languageCode = 'fa'
+          AND t.deletedAt IS NULL
+          AND ec.active = 1
+          AND ec.languageCode = 'es'
+        """
+    )
+    fun getActiveFaPromptCountFlow(): Flow<Int>
 
     @Query(
         """

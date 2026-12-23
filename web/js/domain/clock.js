@@ -118,6 +118,44 @@ export function calculateStreakDays(days, today = todayDayString()) {
 }
 
 /**
+ * Computes longest consecutive study streak in history up to `today` (never drops below 1 when days exist).
+ * Mirrors ClockAndDayMath.calculateBestStreakDays.
+ * @param {string[]} days
+ * @param {string} [today]
+ * @returns {number}
+ */
+export function calculateBestStreakDays(days, today = todayDayString()) {
+  if (!Array.isArray(days) || days.length === 0) return 0;
+  const sortedAsc = Array.from(
+    new Set(days.filter((d) => parseDay(d) !== null && d <= today))
+  ).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (sortedAsc.length === 0) return 0;
+  let best = 1;
+  let current = 1;
+  for (let i = 1; i < sortedAsc.length; i++) {
+    if (daysBetween(sortedAsc[i - 1], sortedAsc[i]) === 1) {
+      current++;
+      if (current > best) best = current;
+    } else {
+      current = 1;
+    }
+  }
+  return best;
+}
+
+/**
+ * Counts distinct valid active calendar days up to `today`.
+ * Mirrors ClockAndDayMath.countDistinctActiveDays.
+ * @param {string[]} days
+ * @param {string} [today]
+ * @returns {number}
+ */
+export function countDistinctActiveDays(days, today = todayDayString()) {
+  if (!Array.isArray(days) || days.length === 0) return 0;
+  return new Set(days.filter((d) => parseDay(d) !== null && d <= today)).size;
+}
+
+/**
  * Generates a RFC 4122 v4 UUID using Web Crypto.
  * @returns {string}
  */

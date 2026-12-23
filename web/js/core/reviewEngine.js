@@ -11,7 +11,15 @@ import {
   isConceptEntitled,
 } from '../domain/subscriptionEntitlement.js';
 import { orderRelatedReview, reviewPriority } from '../domain/relatedReview.js';
-import { calculateStreakDays, isDue, now, todayDayString, uuidV4 } from '../domain/clock.js';
+import {
+  calculateBestStreakDays,
+  calculateStreakDays,
+  countDistinctActiveDays,
+  isDue,
+  now,
+  todayDayString,
+  uuidV4,
+} from '../domain/clock.js';
 import {
   ACHIEVEMENT_CATALOG,
   AchievementTierEvaluator,
@@ -118,13 +126,20 @@ export function resolveActivePromptPool({
   const effectiveMode = v5CutoverMode
     ? resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode })
     : resolveEffectiveV5CutoverMode(settings || {}, serverCutover);
-  const useReverseFaPool = activeDir === 'REVERSE'
-    && effectiveMode === 'bilingual'
-    && Boolean(bilingualCatalog?.faById?.size);
-  if (useReverseFaPool) {
+  if (activeDir === 'REVERSE' && effectiveMode === 'bilingual') {
+    if (!bilingualCatalog?.faById?.size) {
+      return {
+        pool: [],
+        isReverseFaPool: true,
+        catalogPreparing: true,
+        effectiveMode,
+        activeDir,
+      };
+    }
     return {
       pool: buildReverseFaPromptPool(bilingualCatalog, { currentUserId }),
       isReverseFaPool: true,
+      catalogPreparing: false,
       effectiveMode,
       activeDir,
     };
@@ -132,6 +147,7 @@ export function resolveActivePromptPool({
   return {
     pool: Array.isArray(concepts) ? concepts : [],
     isReverseFaPool: false,
+    catalogPreparing: false,
     effectiveMode,
     activeDir,
   };
@@ -301,7 +317,12 @@ export function computeDashboardStats({
   serverCutover = null,
 }) {
   const today = todayDayString();
-  const { pool: statsConcepts, activeDir } = resolveActivePromptPool({
+  const {
+    pool: statsConcepts,
+    activeDir,
+    catalogPreparing = false,
+    isReverseFaPool = false,
+  } = resolveActivePromptPool({
     concepts,
     direction: settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL',
     settings,
@@ -333,8 +354,35 @@ export function computeDashboardStats({
   let activeConceptsCount = 0;
   let overdueForecastCount = 0;
 
-  // Fallback daily counts derived from practiced learningStates in case historyRows hasn't synced yet
-  const learningDayFallbackCounts = new Map();
+  // Direction-scoped fallback counts (only for activeDir when historyRows has not synced yet)
+  const dirLearningDayFallbackCounts = new Map();
+  // Account-wide fallback counts across BOTH NORMAL & REVERSE so streak & daily activity stay invariant across direction switches
+  const accountLearningDayFallbackCounts = new Map();
+  const inactiveConceptIds = new Set();
+  for (const c of concepts || []) {
+    if (c && c.active === false && c.id) {
+      inactiveConceptIds.add(c.id);
+    }
+  }
+  for (const ls of learningMap?.values?.() || []) {
+    if (!ls || !ls.lastReviewedDay) continue;
+    if (ls.conceptId && inactiveConceptIds.has(ls.conceptId)) continue;
+    const lsStage = ls.stage || 'DAILY';
+    const lsPracticed = Boolean(
+      ls.lastReviewedDay ||
+      lsStage !== 'DAILY' ||
+      (ls.sm2Repetitions || 0) > 0 ||
+      (ls.fsrsReps || 0) > 0
+    );
+    if (!lsPracticed) continue;
+    const prev = accountLearningDayFallbackCounts.get(ls.lastReviewedDay) || { total: 0, correct: 0 };
+    prev.total++;
+    if (lsStage !== 'DAILY' || (ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) {
+      prev.correct++;
+    }
+    accountLearningDayFallbackCounts.set(ls.lastReviewedDay, prev);
+  }
+
   // Upcoming 7-day forecast map (today+1 .. today+7) scoped to activeDir
   const forecastMap = new Map();
   for (let i = 1; i <= 7; i++) {
@@ -378,12 +426,16 @@ export function computeDashboardStats({
       );
 
       if (isPracticed) {
-        practicedConcepts.add(concept.id);
-        if (dir === activeDir) isConceptPracticedActive = true;
+        if (dir === activeDir) {
+          practicedConcepts.add(concept.id);
+          isConceptPracticedActive = true;
+        }
         practiceCounts[dir].PRACTICED++;
         if (stage === 'LEARNED') {
-          learnedGlobalConcepts.add(concept.id);
-          if (dir === activeDir) isConceptLearnedActive = true;
+          if (dir === activeDir) {
+            learnedGlobalConcepts.add(concept.id);
+            isConceptLearnedActive = true;
+          }
           if (dir === 'NORMAL') learnedNormalCount++;
         }
         const reviewedToday = ls.lastReviewedDay === today;
@@ -409,17 +461,16 @@ export function computeDashboardStats({
         if (stageBoxAvailable) {
           stageDueCounts[dir][stage] = (stageDueCounts[dir][stage] || 0) + 1;
         }
-        if (ls.lastReviewedDay) {
-          const prev = learningDayFallbackCounts.get(ls.lastReviewedDay) || { total: 0, correct: 0 };
+        if (dir === activeDir && ls.lastReviewedDay) {
+          const prev = dirLearningDayFallbackCounts.get(ls.lastReviewedDay) || { total: 0, correct: 0 };
           prev.total++;
           if (stage !== 'DAILY' || (ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) {
             prev.correct++;
           }
-          learningDayFallbackCounts.set(ls.lastReviewedDay, prev);
+          dirLearningDayFallbackCounts.set(ls.lastReviewedDay, prev);
         }
       } else {
         practiceCounts[dir].UNPRACTICED++;
-        // Unpracticed cards in DAILY stage are also available to start learning in Leitner DAILY box
         stageDueCounts[dir][stage] = (stageDueCounts[dir][stage] || 0) + 1;
       }
 
@@ -427,9 +478,9 @@ export function computeDashboardStats({
       const diffDir = dsDir?.currentDifficulty || concept.defaultDifficulty || 'EASY';
       if (dir === activeDir) {
         difficultyCounts[diffDir] = (difficultyCounts[diffDir] || 0) + 1;
-      }
-      if (dsDir?.hasReachedVeryHard && (diffDir === 'EASY' || diffDir === 'MEDIUM')) {
-        masteredHardConcepts.add(concept.id);
+        if (dsDir?.hasReachedVeryHard && (diffDir === 'EASY' || diffDir === 'MEDIUM')) {
+          masteredHardConcepts.add(concept.id);
+        }
       }
     }
 
@@ -444,7 +495,21 @@ export function computeDashboardStats({
   }
   const masteredHardCount = masteredHardConcepts.size;
 
-  // Last 30 days map for interactive 7/14/30 day chart
+  // Deduplicate historyRows by reviewAttemptId/id so offline retries never double-count
+  const dedupHistory = [];
+  const seenAttemptKeys = new Set();
+  for (const h of historyRows || []) {
+    if (!h) continue;
+    const dedupKey = h.reviewAttemptId || h.id;
+    if (dedupKey) {
+      const keyStr = String(dedupKey);
+      if (seenAttemptKeys.has(keyStr)) continue;
+      seenAttemptKeys.add(keyStr);
+    }
+    dedupHistory.push(h);
+  }
+
+  // Last 30 days map (ACCOUNT-WIDE across all learning directions)
   const last30Map = new Map();
   for (let i = 29; i >= 0; i--) {
     const dayStr = formatLocalDayOffset(-i);
@@ -453,19 +518,30 @@ export function computeDashboardStats({
   const day7Cutoff = formatLocalDayOffset(-6);
   const day30Cutoff = formatLocalDayOffset(-29);
 
-  let todayReviews = 0;
-  let todayCorrect = 0;
-  let weekReviews = 0;
-  let weekCorrect = 0;
-  let monthReviews = 0;
-  let monthCorrect = 0;
-  let totalReviews = 0;
-  let totalCorrect = 0;
+  // Account-wide counters
+  let accountTodayReviews = 0;
+  let accountTodayCorrect = 0;
+  let accountWeekReviews = 0;
+  let accountWeekCorrect = 0;
+  let accountMonthReviews = 0;
+  let accountMonthCorrect = 0;
+  let accountTotalReviews = 0;
+  let accountTotalCorrect = 0;
+  const accountActiveDaysSet = new Set();
 
-  let matureReviews = 0;
-  let matureCorrect = 0;
-  let youngReviews = 0;
-  let youngCorrect = 0;
+  // Active-direction counters
+  let dirTodayReviews = 0;
+  let dirTodayCorrect = 0;
+  let dirWeekReviews = 0;
+  let dirWeekCorrect = 0;
+  let dirMonthReviews = 0;
+  let dirMonthCorrect = 0;
+  let dirTotalReviews = 0;
+  let dirTotalCorrect = 0;
+  let dirMatureReviews = 0;
+  let dirMatureCorrect = 0;
+  let dirYoungReviews = 0;
+  let dirYoungCorrect = 0;
 
   const hourBuckets = [
     { id: 'MORNING', label: 'صبح (۵ تا ۱۱)', range: [5, 11], count: 0, correct: 0 },
@@ -474,21 +550,14 @@ export function computeDashboardStats({
     { id: 'NIGHT', label: 'شبانگاه (۲۲ تا ۴)', range: [22, 4], count: 0, correct: 0 },
   ];
 
-  const activeDaysSet = new Set();
-
-  for (const h of historyRows || []) {
-    totalReviews++;
+  for (const h of dedupHistory) {
+    const hDir = String(h.direction || 'NORMAL').toUpperCase() === 'REVERSE' ? 'REVERSE' : 'NORMAL';
+    const isActiveDirRow = hDir === activeDir;
     const isCorr = Boolean(h.isCorrect);
-    if (isCorr) totalCorrect++;
 
-    const stBefore = h.stageBefore || 'DAILY';
-    if (stBefore === 'MONTHLY' || stBefore === 'LEARNED') {
-      matureReviews++;
-      if (isCorr) matureCorrect++;
-    } else {
-      youngReviews++;
-      if (isCorr) youngCorrect++;
-    }
+    // Account-wide accumulation
+    accountTotalReviews++;
+    if (isCorr) accountTotalCorrect++;
 
     if (h.reviewedAt) {
       const d = new Date(Number(h.reviewedAt));
@@ -501,18 +570,18 @@ export function computeDashboardStats({
     }
 
     if (h.reviewedDay) {
-      activeDaysSet.add(h.reviewedDay);
+      accountActiveDaysSet.add(h.reviewedDay);
       if (h.reviewedDay === today) {
-        todayReviews++;
-        if (isCorr) todayCorrect++;
+        accountTodayReviews++;
+        if (isCorr) accountTodayCorrect++;
       }
       if (h.reviewedDay >= day7Cutoff && h.reviewedDay <= today) {
-        weekReviews++;
-        if (isCorr) weekCorrect++;
+        accountWeekReviews++;
+        if (isCorr) accountWeekCorrect++;
       }
       if (h.reviewedDay >= day30Cutoff && h.reviewedDay <= today) {
-        monthReviews++;
-        if (isCorr) monthCorrect++;
+        accountMonthReviews++;
+        if (isCorr) accountMonthCorrect++;
       }
       if (last30Map.has(h.reviewedDay)) {
         const entry = last30Map.get(h.reviewedDay);
@@ -520,43 +589,103 @@ export function computeDashboardStats({
         if (isCorr) entry.correct++;
       }
     }
+
+    // Active-direction accumulation
+    if (isActiveDirRow) {
+      dirTotalReviews++;
+      if (isCorr) dirTotalCorrect++;
+
+      const stBefore = h.stageBefore || 'DAILY';
+      if (stBefore === 'MONTHLY' || stBefore === 'LEARNED') {
+        dirMatureReviews++;
+        if (isCorr) dirMatureCorrect++;
+      } else {
+        dirYoungReviews++;
+        if (isCorr) dirYoungCorrect++;
+      }
+
+      if (h.reviewedDay) {
+        if (h.reviewedDay === today) {
+          dirTodayReviews++;
+          if (isCorr) dirTodayCorrect++;
+        }
+        if (h.reviewedDay >= day7Cutoff && h.reviewedDay <= today) {
+          dirWeekReviews++;
+          if (isCorr) dirWeekCorrect++;
+        }
+        if (h.reviewedDay >= day30Cutoff && h.reviewedDay <= today) {
+          dirMonthReviews++;
+          if (isCorr) dirMonthCorrect++;
+        }
+      }
+    }
   }
 
-  // Merge fallback active days from practiced learningStates so streak and chart never show 0 if history was partially backfilled
-  for (const [dayStr, fb] of learningDayFallbackCounts.entries()) {
-    activeDaysSet.add(dayStr);
+  // Merge account-wide fallback days from learningStates so streak & chart remain consistent if historyRows hasn't synced yet
+  const accountTotalHistoryBeforeFallback = accountTotalReviews;
+  for (const [dayStr, fb] of accountLearningDayFallbackCounts.entries()) {
+    accountActiveDaysSet.add(dayStr);
     if (last30Map.has(dayStr)) {
       const entry = last30Map.get(dayStr);
       if (entry.total === 0 && fb.total > 0) {
         entry.total = fb.total;
         entry.correct = fb.correct;
-        if (dayStr === today && todayReviews === 0) {
-          todayReviews = fb.total;
-          todayCorrect = fb.correct;
+        if (dayStr === today && accountTodayReviews === 0) {
+          accountTodayReviews = fb.total;
+          accountTodayCorrect = fb.correct;
         }
-        if (dayStr >= day7Cutoff && dayStr <= today) {
-          weekReviews += fb.total;
-          weekCorrect += fb.correct;
+        if (dayStr >= day7Cutoff && dayStr <= today && accountWeekReviews === 0) {
+          accountWeekReviews += fb.total;
+          accountWeekCorrect += fb.correct;
         }
-        if (dayStr >= day30Cutoff && dayStr <= today) {
-          monthReviews += fb.total;
-          monthCorrect += fb.correct;
+        if (dayStr >= day30Cutoff && dayStr <= today && accountMonthReviews === 0) {
+          accountMonthReviews += fb.total;
+          accountMonthCorrect += fb.correct;
         }
       }
     }
-    if (totalReviews === 0) {
-      totalReviews += fb.total;
-      totalCorrect += fb.correct;
+    if (accountTotalHistoryBeforeFallback === 0) {
+      accountTotalReviews += fb.total;
+      accountTotalCorrect += fb.correct;
     }
   }
 
-  const streakDays = calculateStreakDays(Array.from(activeDaysSet), today);
+  // Active-direction fallback when that direction has zero historyRows (strictly isolated to activeDir)
+  const dirHasRealHistory = dirTotalReviews > 0;
+  if (!dirHasRealHistory && dirLearningDayFallbackCounts.size > 0) {
+    for (const [dayStr, fb] of dirLearningDayFallbackCounts.entries()) {
+      dirTotalReviews += fb.total;
+      dirTotalCorrect += fb.correct;
+      if (dayStr === today) {
+        dirTodayReviews += fb.total;
+        dirTodayCorrect += fb.correct;
+      }
+      if (dayStr >= day7Cutoff && dayStr <= today) {
+        dirWeekReviews += fb.total;
+        dirWeekCorrect += fb.correct;
+      }
+      if (dayStr >= day30Cutoff && dayStr <= today) {
+        dirMonthReviews += fb.total;
+        dirMonthCorrect += fb.correct;
+      }
+    }
+  }
+
+  const accountDayList = Array.from(accountActiveDaysSet);
+  const streakDays = calculateStreakDays(accountDayList, today);
+  const bestStreakDays = calculateBestStreakDays(accountDayList, today);
+  const activeDaysCount = countDistinctActiveDays(accountDayList, today);
   const pct = (c, t) => (t > 0 ? Math.round((c / t) * 100) : 0);
-  const accuracy = pct(totalCorrect, totalReviews);
-  const todayAccuracy = pct(todayCorrect, todayReviews);
-  const weekAccuracy = pct(weekCorrect, weekReviews);
-  const monthAccuracy = pct(monthCorrect, monthReviews);
+
+  const accountAccuracy = pct(accountTotalCorrect, accountTotalReviews);
+  const accountTodayAccuracy = pct(accountTodayCorrect, accountTodayReviews);
   const dailyGoal = Math.max(1, Number(settings?.dailyGoal || 20));
+  const dailyGoalPct = Math.min(100, Math.round((accountTodayReviews / dailyGoal) * 100));
+
+  const dirAccuracy = pct(dirTotalCorrect, dirTotalReviews);
+  const dirTodayAccuracy = pct(dirTodayCorrect, dirTodayReviews);
+  const dirWeekAccuracy = pct(dirWeekCorrect, dirWeekReviews);
+  const dirMonthAccuracy = pct(dirMonthCorrect, dirMonthReviews);
 
   const last30Days = Array.from(last30Map.values());
   const last7Days = last30Days.slice(-7);
@@ -584,6 +713,7 @@ export function computeDashboardStats({
   const monthlyActive = stageCounts[activeDir].MONTHLY || 0;
   const weeklyActive = stageCounts[activeDir].WEEKLY || 0;
   const practicedActive = practiceCounts[activeDir].PRACTICED || 0;
+  const masteryPct = activeConceptsCount > 0 ? Math.round((learnedActive / activeConceptsCount) * 100) : 0;
   const dailyPracticedActive = Math.max(0, practicedActive - learnedActive - monthlyActive - weeklyActive);
   const retentionScore = activeConceptsCount > 0
     ? Math.min(
@@ -598,12 +728,19 @@ export function computeDashboardStats({
       )
     : 0;
 
+  const hasDirectionHistory = dirHasRealHistory || dirTotalReviews > 0;
+  const isCatalogEmpty = !catalogPreparing && activeConceptsCount === 0;
+
   const forecastDays = Array.from(forecastMap.values());
   const dueTomorrow = overdueForecastCount + (forecastDays[0]?.dueCount || 0);
   const dueNext3 = overdueForecastCount + forecastDays.slice(0, 3).reduce((acc, f) => acc + (f.dueCount || 0), 0);
   const dueNext7 = overdueForecastCount + forecastDays.slice(0, 7).reduce((acc, f) => acc + (f.dueCount || 0), 0);
 
   return {
+    activeDir,
+    isReverseFaPool,
+    catalogPreparing,
+    isCatalogEmpty,
     totalConcepts: activeConceptsCount,
     focusedCount,
     dueCounts,
@@ -611,35 +748,67 @@ export function computeDashboardStats({
     stageDueCounts,
     practiceCounts,
     difficultyCounts,
-    practicedCount: practicedConcepts.size,
+    practicedCount: practicedActive,
+    practicedActiveCount: practicedActive,
     learnedNormalCount,
-    learnedTotalCount: learnedGlobalConcepts.size,
+    learnedActiveCount: learnedActive,
+    learnedTotalCount: learnedActive,
+    masteryPct,
     masteredHardCount,
-    todayReviews,
-    todayCorrect,
-    todayAccuracy,
-    dailyGoal,
-    dailyGoalPct: Math.min(100, Math.round((todayReviews / dailyGoal) * 100)),
-    totalReviews,
-    totalCorrect,
-    accuracy,
+    // Account-wide summary (invariant when switching NORMAL <-> REVERSE)
+    account: {
+      streakDays,
+      bestStreakDays,
+      activeDaysCount,
+      todayReviews: accountTodayReviews,
+      todayCorrect: accountTodayCorrect,
+      todayAccuracy: accountTodayAccuracy,
+      totalReviews: accountTotalReviews,
+      totalCorrect: accountTotalCorrect,
+      accuracy: accountAccuracy,
+      dailyGoal,
+      dailyGoalPct,
+      last7Days,
+      last30Days,
+      studyHourBuckets,
+    },
     streakDays,
-    activeDaysCount: activeDaysSet.size,
+    bestStreakDays,
+    activeDaysCount,
+    todayReviews: accountTodayReviews,
+    todayCorrect: accountTodayCorrect,
+    todayAccuracy: accountTodayAccuracy,
+    dailyGoal,
+    dailyGoalPct,
+    accountTotalReviews,
+    accountTotalCorrect,
+    accountAccuracy,
     last7Days,
     last30Days,
+    studyHourBuckets,
+    // Direction-scoped training stats (strictly activeDir)
+    directionReviews: dirTotalReviews,
+    directionCorrect: dirTotalCorrect,
+    directionAccuracy: dirAccuracy,
+    hasDirectionHistory,
+    totalReviews: dirTotalReviews,
+    totalCorrect: dirTotalCorrect,
+    accuracy: dirAccuracy,
     accuracyBreakdown: {
-      today: { total: todayReviews, correct: todayCorrect, accuracy: todayAccuracy },
-      week: { total: weekReviews, correct: weekCorrect, accuracy: weekAccuracy },
-      month: { total: monthReviews, correct: monthCorrect, accuracy: monthAccuracy },
-      allTime: { total: totalReviews, correct: totalCorrect, accuracy },
+      today: { total: dirTodayReviews, correct: dirTodayCorrect, accuracy: dirTodayAccuracy },
+      week: { total: dirWeekReviews, correct: dirWeekCorrect, accuracy: dirWeekAccuracy },
+      month: { total: dirMonthReviews, correct: dirMonthCorrect, accuracy: dirMonthAccuracy },
+      allTime: { total: dirTotalReviews, correct: dirTotalCorrect, accuracy: dirAccuracy },
     },
     retentionMetrics: {
       retentionScore,
-      overallRetention: accuracy,
-      matureRetention: matureReviews > 0 ? pct(matureCorrect, matureReviews) : accuracy,
-      youngRetention: youngReviews > 0 ? pct(youngCorrect, youngReviews) : accuracy,
-      matureReviews,
-      youngReviews,
+      hasSamples: hasDirectionHistory,
+      isCatalogEmpty,
+      overallRetention: hasDirectionHistory ? dirAccuracy : null,
+      matureRetention: dirMatureReviews > 0 ? pct(dirMatureCorrect, dirMatureReviews) : null,
+      youngRetention: dirYoungReviews > 0 ? pct(dirYoungCorrect, dirYoungReviews) : null,
+      matureReviews: dirMatureReviews,
+      youngReviews: dirYoungReviews,
       practicedActive,
       totalActive: activeConceptsCount,
     },
@@ -650,7 +819,6 @@ export function computeDashboardStats({
       next3Days: dueNext3,
       next7Days: dueNext7,
     },
-    studyHourBuckets,
     categoryMastery,
   };
 }

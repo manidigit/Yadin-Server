@@ -138,6 +138,10 @@ fun WordDetailScreen(
         )
     }
 
+    val isReadOnlyConcept = word.concept.scope.equals("global", ignoreCase = true) ||
+        word.sourceContent.languageCode.equals("fa", ignoreCase = true)
+    val isEditableWord = !studyPreview && !isReadOnlyConcept
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -174,8 +178,8 @@ fun WordDetailScreen(
                         onToggle = { onToggleFocus(word.concept.id) },
                         modifier = Modifier.testTag("word_detail_focus_button")
                     )
-                    if (!studyPreview) IconButton(
-                    onClick = { showDeleteDialog = true },
+                    if (isEditableWord) IconButton(
+                        onClick = { showDeleteDialog = true },
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
@@ -257,9 +261,35 @@ fun WordDetailScreen(
                                 color = colors.onSurface
                             )
                         }
-                        SpeakButton(
-                            text = word.sourceContent.text,
-                            languageCode = word.sourceContent.languageCode
+                        val isFaSource = word.sourceContent.languageCode.equals("fa", ignoreCase = true)
+                        val heroSpeakText = if (isFaSource) {
+                            word.targetContents.firstOrNull { !it.languageCode.equals("fa", ignoreCase = true) && it.text.isNotBlank() }?.text.orEmpty()
+                        } else {
+                            word.sourceContent.text
+                        }
+                        val heroSpeakLang = if (isFaSource) {
+                            com.manidigit.yadin.domain.model.LanguageConstants.DEFAULT_SOURCE_LANGUAGE
+                        } else {
+                            word.sourceContent.languageCode
+                        }
+                        if (heroSpeakText.isNotBlank()) {
+                            SpeakButton(
+                                text = heroSpeakText,
+                                languageCode = heroSpeakLang
+                            )
+                        }
+                    }
+
+                    if (!studyPreview && isReadOnlyConcept) {
+                        Text(
+                            text = stringResource(R.string.word_readonly_bilingual_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.surfaceVariant.copy(alpha = 0.5f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
 
@@ -590,8 +620,8 @@ fun WordDetailScreen(
             }
         }
 
-        // Edit Button
-        if (!studyPreview) Button(
+        // Edit Button (only for editable personal words)
+        if (isEditableWord) Button(
             onClick = onEdit,
             modifier = Modifier
                 .fillMaxWidth()
@@ -699,7 +729,7 @@ private fun RelationItemRow(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (relation.relatedSourceText.isNotBlank()) {
+            if (relation.relatedSourceText.isNotBlank() && !TextUtilities.isRtlText(relation.relatedSourceText)) {
                 SpeakButton(text = relation.relatedSourceText, languageCode = "es")
             }
             if (onDelete != null) {

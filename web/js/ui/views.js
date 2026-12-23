@@ -599,6 +599,16 @@ export function renderHomeView(ctx) {
   const stDue = stats.stageDueCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
   const diffCounts = stats.difficultyCounts || { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
 
+  const isInitialLibraryLoading = !state.libraryChecked && !state.allConcepts?.length && !state.globalRevision;
+  const accountStats = stats.account || {};
+  const accountTodayReviews = Number(accountStats.todayReviews ?? stats.todayReviews ?? 0);
+  const streakClassName = isInitialLibraryLoading
+    ? 'streak-pill is-loading'
+    : (accountTodayReviews > 0 ? 'streak-pill' : 'streak-pill is-inactive');
+  const streakLabel = isInitialLibraryLoading
+    ? '… روز'
+    : `${formatFaNumber(accountStats.streakDays ?? stats.streakDays ?? 0)} روز`;
+
   // Brand Header (Sparkles badge + Yadin + Direction toggle on right; Streak pill on left)
   const brandHeader = el('div', { className: 'home-brand-row' },
     el('div', { className: 'home-brand-id' },
@@ -622,10 +632,10 @@ export function renderHomeView(ctx) {
         : null,
       el('button', {
         type: 'button',
-        className: 'streak-pill',
-        title: 'مشاهده آمار و پیشرفت',
+        className: streakClassName,
+        title: 'رگبار متوالی حساب — مشاهده آمار و پیشرفت',
         onClick: () => actions.navigate('progress'),
-      }, svgIcon('flame', 18), `${formatFaNumber(stats.streakDays)} روز`)
+      }, svgIcon('flame', 18), streakLabel)
     )
   );
 
@@ -675,34 +685,74 @@ export function renderHomeView(ctx) {
     );
   }
 
+  const accountDailyGoal = Number(accountStats.dailyGoal ?? stats.dailyGoal ?? 20);
+  const accountDailyGoalPct = Number(accountStats.dailyGoalPct ?? stats.dailyGoalPct ?? 0);
+  const accountBestStreak = Number(accountStats.bestStreakDays ?? stats.bestStreakDays ?? 0);
+  const accountTodayBanner = el('div', { className: 'gemini-card stack', style: { gap: '8px', padding: '12px 16px' } },
+    el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+      el('div', { className: 'row', style: { gap: '8px' } },
+        svgIcon('flame', 18),
+        el('strong', { style: { fontSize: '0.88rem' } }, 'پیشرفت امروز حساب (همه جهت‌ها)'),
+        accountBestStreak > 0
+          ? el('span', { className: 'badge' }, `بهترین رکورد: ${formatFaNumber(accountBestStreak)} روز`)
+          : null
+      ),
+      el('span', { className: 'status-pill tone-blue', style: { fontSize: '0.78rem' } },
+        `${formatFaNumber(accountTodayReviews)} از ${formatFaNumber(accountDailyGoal)} تلاش (${formatFaNumber(accountDailyGoalPct)}٪)`
+      )
+    ),
+    el('div', { className: 'progress-track' },
+      el('div', { className: 'progress-fill fill-amber', style: { width: `${accountDailyGoalPct}%` } })
+    )
+  );
+
+  const catalogPreparingBanner = stats.catalogPreparing
+    ? el('div', { className: 'alert-warning', role: 'status', style: { fontSize: '0.84rem' } },
+        'در حال آماده‌سازی فهرست فارسی… آمار این جهت پس از ساخت فهرست دوزبانه نمایش داده می‌شود.'
+      )
+    : (stats.isCatalogEmpty
+        ? el('div', { className: 'gemini-card muted', role: 'status', style: { fontSize: '0.84rem', padding: '12px 16px' } },
+            'در جهت فعال هنوز واژه‌ای موجود نیست.'
+          )
+        : null);
+
+  const masteryRatioLabel = stats.catalogPreparing
+    ? 'در حال آماده‌سازی…'
+    : `${formatFaNumber(stats.learnedActiveCount ?? stCounts.LEARNED ?? 0)} از ${formatFaNumber(stats.totalConcepts || 0)} (${formatFaNumber(stats.masteryPct ?? 0)}٪)`;
+
   // Card 1: Word Status Summary (خلاصه وضعیت کلمات) — 4 pastel tiles
   const summaryCard = el('div', { className: 'gemini-card' },
-    geminiSectionHead('خلاصه وضعیت کلمات', 'book', 'tone-blue'),
+    geminiSectionHead(
+      'خلاصه وضعیت کلمات جهت فعال',
+      'book',
+      'tone-blue',
+      el('span', { className: 'status-pill tone-green', style: { fontSize: '0.76rem' } }, `تسلط: ${masteryRatioLabel}`)
+    ),
     el('div', { className: 'pastel-grid-4' },
       ...[
         {
-          val: stats.totalConcepts,
+          val: stats.catalogPreparing ? '…' : formatFaNumber(stats.totalConcepts),
           label: 'کل کلمات',
           tone: 'tone-blue',
           icon: 'book',
           onClick: () => { state.libraryFilter.scope = 'ALL'; state.libraryFilter.stage = 'ALL'; state.libraryFilter.difficulty = 'ALL'; actions.navigate('library'); },
         },
         {
-          val: pCounts.PRACTICED,
+          val: stats.catalogPreparing ? '…' : formatFaNumber(pCounts.PRACTICED),
           label: 'تمرین‌شده‌ها',
           tone: 'tone-purple',
           icon: 'clipboardCheck',
           onClick: () => { state.libraryFilter.scope = 'PRACTICED'; state.libraryFilter.stage = 'ALL'; actions.navigate('library'); },
         },
         {
-          val: pCounts.UNPRACTICED,
+          val: stats.catalogPreparing ? '…' : formatFaNumber(pCounts.UNPRACTICED),
           label: 'تمرین‌نشده',
           tone: 'tone-amber',
           icon: 'hourglass',
           onClick: () => { state.libraryFilter.scope = 'UNPRACTICED'; state.libraryFilter.stage = 'ALL'; actions.navigate('library'); },
         },
         {
-          val: stCounts.LEARNED,
+          val: stats.catalogPreparing ? '…' : formatFaNumber(stCounts.LEARNED),
           label: 'یادگرفته',
           tone: 'tone-green',
           icon: 'verified',
@@ -715,7 +765,7 @@ export function renderHomeView(ctx) {
           onClick: t.onClick,
         },
           svgIcon(t.icon, 20),
-          el('div', { className: 'pastel-tile-val' }, formatFaNumber(t.val)),
+          el('div', { className: 'pastel-tile-val' }, t.val),
           el('div', { className: 'pastel-tile-title' }, t.label)
         )
       )
@@ -814,10 +864,13 @@ export function renderHomeView(ctx) {
     el('button', {
       type: 'button',
       className: 'review-start-cta home-quick-cta',
+      disabled: Boolean(stats.catalogPreparing),
       onClick: () => actions.quickStartReview(dir),
     },
       svgIcon('play', 20),
-      `شروع مرور سریع (${formatFaNumber(stats.dueCounts?.[dir] || 0)} سررسید امروز)`
+      stats.catalogPreparing
+        ? 'در حال آماده‌سازی فهرست فارسی…'
+        : `شروع مرور سریع (${formatFaNumber(stats.dueCounts?.[dir] || 0)} سررسید امروز)`
     ),
     el('button', {
       type: 'button',
@@ -831,6 +884,8 @@ export function renderHomeView(ctx) {
     brandHeader,
     syncProgressBanner,
     homeSubBanner,
+    accountTodayBanner,
+    catalogPreparingBanner,
     summaryCard,
     focusPoolCard,
     leitnerCard,
@@ -982,7 +1037,7 @@ export function renderLibraryView(ctx) {
   const slice = filtered.slice(start, start + pageSize);
 
   const dir = state.settings?.defaultDirection || 'NORMAL';
-  const { pool: activePool } = resolveActivePromptPool({
+  const { pool: activePool, catalogPreparing = false } = resolveActivePromptPool({
     concepts: state.allConcepts,
     direction: dir,
     settings: state.settings,
@@ -1008,7 +1063,9 @@ export function renderLibraryView(ctx) {
         el('div', { className: 'screen-head-sub' },
           f.scope === 'INACTIVE'
             ? `${formatFaNumber(filtered.length)} واژه حذف‌شده از ${formatFaNumber(trashCount)}`
-            : `${formatFaNumber(filtered.length)} واژه از ${formatFaNumber(totalActiveCount)}`
+            : (catalogPreparing
+                ? 'در حال آماده‌سازی کتابخانه فارسی…'
+                : `${formatFaNumber(filtered.length)} واژه از ${formatFaNumber(totalActiveCount)}`)
         )
       )
     ),
@@ -1241,25 +1298,37 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
   const f = state.libraryFilter;
   const dir = state.settings?.defaultDirection || 'NORMAL';
   const activeCount = state.allConcepts.filter((c) => c.active !== false).length;
+  const { catalogPreparing = false } = f.scope === 'INACTIVE'
+    ? { catalogPreparing: false }
+    : resolveActivePromptPool({
+        concepts: state.allConcepts || [],
+        direction: dir,
+        settings: state.settings,
+        serverCutover: state.serverCutover || null,
+        bilingualCatalog: state.bilingualCatalog || null,
+        currentUserId: state.user?.id ?? null,
+      });
 
   if (slice.length === 0) {
     return el('div', { className: 'gemini-card empty-state' },
       f.scope === 'INACTIVE'
         ? 'سطل زباله خالی است؛ واژه‌های شخصی حذف‌شده اینجا نگهداری می‌شوند و قابل بازیابی هستند.'
-        : (activeCount === 0
-            ? 'هنوز واژه‌ای در حافظه محلی نیست. دکمه همگام‌سازی را بزنید یا یک واژه شخصی اضافه کنید.'
-            : 'هیچ واژه‌ای با این فیلتر یافت نشد.')
+        : (catalogPreparing
+            ? 'در حال آماده‌سازی کتابخانه فارسی… پس از تکمیل فهرست دوزبانه، واژگان نمایش داده می‌شوند.'
+            : (activeCount === 0
+                ? 'هنوز واژه‌ای در حافظه محلی نیست. دکمه همگام‌سازی را بزنید یا یک واژه شخصی اضافه کنید.'
+                : 'هیچ واژه‌ای با این فیلتر یافت نشد.'))
     );
   }
 
   return el('div', { className: 'word-cards-list' },
     ...slice.map((concept) => {
-      const { primaryEs, primaryFa, combinedFa, allEsTexts, faRows } = extractConceptTexts(concept);
+      const { primaryEs, primaryFa, combinedFa, allEsTexts, faRows, esRows } = extractConceptTexts(concept);
       const isFaPrompt = String(concept.languageCode || '').toLowerCase() === 'fa';
       const combinedEs = allEsTexts.join('، ');
       const displayFaText = isFaPrompt ? (concept.fullText || primaryFa || combinedFa) : combinedFa;
       const displayEsText = isFaPrompt ? (combinedEs || primaryEs) : primaryEs;
-      const firstNote = faRows.map((r) => String(r.note || '').trim()).find(Boolean) || '';
+      const firstNote = [...faRows, ...esRows].map((r) => String(r.note || '').trim()).find(Boolean) || '';
       const ls = state.learningMap.get(`${concept.id}:${dir}`);
       const ds = state.difficultyMap.get(`${concept.id}:${dir}`);
       const diffKey = ds?.currentDifficulty || concept.defaultDifficulty || 'EASY';
@@ -1539,26 +1608,43 @@ const ACH_CAT_ICON = {
 export function renderProgressView(ctx) {
   const { state, actions } = ctx;
   const stats = state.stats;
+  const accountStats = stats.account || {};
   const dir = state.settings.defaultDirection || 'NORMAL';
+  const dirLabel = dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی';
   const stCounts = stats.stageCounts?.[dir] || { DAILY: 0, WEEKLY: 0, MONTHLY: 0, LEARNED: 0 };
   const pCounts = stats.practiceCounts?.[dir] || { ALL: stats.totalConcepts, PRACTICED: stats.practicedCount, UNPRACTICED: 0 };
   const diffCounts = stats.difficultyCounts || { EASY: 0, MEDIUM: 0, HARD: 0, VERY_HARD: 0 };
 
+  const accountStreakDays = Number(accountStats.streakDays ?? stats.streakDays ?? 0);
+  const accountBestStreakDays = Number(accountStats.bestStreakDays ?? stats.bestStreakDays ?? 0);
+  const accountActiveDaysCount = Number(accountStats.activeDaysCount ?? stats.activeDaysCount ?? 0);
+  const accountTodayReviews = Number(accountStats.todayReviews ?? stats.todayReviews ?? 0);
+  const accountTotalReviews = Number(accountStats.totalReviews ?? stats.accountTotalReviews ?? 0);
+  const accountAccuracy = Number(accountStats.accuracy ?? stats.accountAccuracy ?? 0);
+
+  const dirTotalReviews = Number(stats.directionReviews ?? stats.totalReviews ?? 0);
+  const dirAccuracy = Number(stats.directionAccuracy ?? stats.accuracy ?? 0);
+  const hasDirHistory = Boolean(stats.hasDirectionHistory ?? dirTotalReviews > 0);
+  const isCatalogEmpty = Boolean(stats.isCatalogEmpty);
+  const catalogPreparing = Boolean(stats.catalogPreparing);
+
   const chartDays = Number(state.progressChartDays || 7);
-  const chartSlice = (stats.last30Days || stats.last7Days || []).slice(-chartDays);
+  const chartSlice = (accountStats.last30Days || stats.last30Days || stats.last7Days || []).slice(-chartDays);
   const maxDayTotal = Math.max(1, ...chartSlice.map((d) => d.total));
   const groups = getTieredAchievementGroups(state.achievements);
 
   const accBrk = stats.accuracyBreakdown || {
-    today: { total: stats.todayReviews, correct: stats.todayCorrect, accuracy: stats.todayAccuracy },
-    week: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
-    month: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
-    allTime: { total: stats.totalReviews, correct: stats.totalCorrect, accuracy: stats.accuracy },
+    today: { total: 0, correct: 0, accuracy: 0 },
+    week: { total: 0, correct: 0, accuracy: 0 },
+    month: { total: 0, correct: 0, accuracy: 0 },
+    allTime: { total: dirTotalReviews, correct: stats.directionCorrect ?? 0, accuracy: dirAccuracy },
   };
   const ret = stats.retentionMetrics || {
-    overallRetention: stats.accuracy,
-    matureRetention: stats.accuracy,
-    youngRetention: stats.accuracy,
+    retentionScore: 0,
+    hasSamples: hasDirHistory,
+    overallRetention: hasDirHistory ? dirAccuracy : null,
+    matureRetention: null,
+    youngRetention: null,
     matureReviews: 0,
     youngReviews: 0,
   };
@@ -1576,98 +1662,60 @@ export function renderProgressView(ctx) {
         el('h2', { className: 'screen-head-title' }, 'آمار و پیشرفت')
       )
     ),
-    el('span', { className: 'status-pill tone-blue' },
-      dir === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'
-    )
+    el('span', { className: 'status-pill tone-blue' }, dirLabel)
   );
 
-  // 1. Golden Streak Strip
-  const streakStrip = el('div', { className: 'streak-strip' },
+  // =========================================================================
+  // SECTION A: ACCOUNT-WIDE STATS (کل حساب — همه جهت‌ها)
+  // =========================================================================
+  const accountSectionTitle = el('div', { className: 'row-between', style: { padding: '2px 4px', flexWrap: 'wrap', gap: '8px' } },
+    el('strong', { style: { fontSize: '0.95rem' } }, 'کل حساب — همه جهت‌ها'),
+    el('span', { className: 'badge' }, 'ثابت در تغییر جهت یادگیری')
+  );
+
+  // 1. Golden/Grey Account Streak Strip
+  const streakStrip = el('div', { className: `streak-strip ${accountTodayReviews > 0 ? '' : 'is-inactive'}`.trim() },
     el('div', { className: 'section-head-main' },
-      el('span', { className: 'section-icon-circle tone-amber' }, svgIcon('flame', 22)),
+      el('span', { className: `section-icon-circle ${accountTodayReviews > 0 ? 'tone-amber' : ''}` }, svgIcon('flame', 22)),
       el('div', {},
         el('div', { className: 'streak-strip-title' },
-          `رگبار متوالی: ${formatFaNumber(stats.streakDays)} روز تمرین مستمر و پیوسته`
+          accountTodayReviews > 0
+            ? `رگبار متوالی: ${formatFaNumber(accountStreakDays)} روز تمرین مستمر و پیوسته`
+            : `رگبار فعلی حساب: ${formatFaNumber(accountStreakDays)} روز (امروز هنوز مروری ثبت نشده)`
         ),
         el('div', { className: 'streak-strip-sub' },
-          `کل روزهای فعال: ${formatFaNumber(stats.activeDaysCount || stats.streakDays)} روز • مرور امروز: ${formatFaNumber(stats.todayReviews)} واژه`
+          `بهترین رکورد: ${formatFaNumber(accountBestStreakDays)} روز • کل روزهای فعال: ${formatFaNumber(accountActiveDaysCount)} روز • تلاش امروز: ${formatFaNumber(accountTodayReviews)}`
         )
       )
     )
   );
 
-  // 2. Single Gemini Card with 3 Pastel Summary Tiles (دقت کل، یادگرفته، کل تمرین‌شده)
-  const topSummaryCard = el('div', { className: 'gemini-card' },
+  const accountSummaryCard = el('div', { className: 'gemini-card' },
     el('div', { className: 'pastel-grid-3' },
+      el('div', { className: 'pastel-tile tone-amber' },
+        svgIcon('flame', 20),
+        el('div', { className: 'pastel-tile-val' }, `${formatFaNumber(accountBestStreakDays)} روز`),
+        el('div', { className: 'pastel-tile-title' }, 'بهترین رکورد حساب')
+      ),
+      el('div', { className: 'pastel-tile tone-blue' },
+        svgIcon('clipboardCheck', 20),
+        el('div', { className: 'pastel-tile-val' }, formatFaNumber(accountTotalReviews)),
+        el('div', { className: 'pastel-tile-title' }, 'کل تلاش‌های حساب')
+      ),
       el('div', { className: 'pastel-tile tone-green' },
         svgIcon('checkCircle', 20),
-        el('div', { className: 'pastel-tile-val' }, `${formatFaNumber(stats.accuracy)}٪`),
-        el('div', { className: 'pastel-tile-title' }, 'دقت کل')
-      ),
-      el('div', { className: 'pastel-tile tone-teal' },
-        svgIcon('verified', 20),
-        el('div', { className: 'pastel-tile-val' }, formatFaNumber(stCounts.LEARNED || 0)),
-        el('div', { className: 'pastel-tile-title' }, 'یادگرفته')
-      ),
-      el('div', { className: 'pastel-tile tone-purple' },
-        svgIcon('clipboardCheck', 20),
-        el('div', { className: 'pastel-tile-val' }, formatFaNumber(pCounts.PRACTICED || 0)),
-        el('div', { className: 'pastel-tile-title' }, 'کل تمرین‌شده')
+        el('div', { className: 'pastel-tile-val' },
+          accountTotalReviews > 0 ? `${formatFaNumber(accountAccuracy)}٪` : 'بدون سابقه'
+        ),
+        el('div', { className: 'pastel-tile-title' }, 'دقت کل حساب')
       )
     )
   );
 
-  // 3. Retention & Memory Stability Donut Card (شاخص پایداری و ماندگاری حافظه)
-  const learnedCnt = stCounts.LEARNED || 0;
-  const inProgressCnt = (stCounts.WEEKLY || 0) + (stCounts.MONTHLY || 0);
-  const currentDailyPracticed = Math.max(0, (pCounts.PRACTICED || 0) - learnedCnt - inProgressCnt);
-  const newWordsCnt = pCounts.UNPRACTICED || 0;
-
-  const donutSegments = [
-    { label: 'یادگرفته', value: learnedCnt, color: 'var(--success)' },
-    { label: 'در حال یادگیری', value: inProgressCnt, color: 'var(--purple)' },
-    { label: 'مرورهای جاری', value: currentDailyPracticed, color: 'var(--primary)' },
-    { label: 'کلمات جدید', value: newWordsCnt, color: 'var(--warning)' },
-  ];
-
-  const retentionScore = ret.retentionScore ?? ret.overallRetention ?? 0;
-  const retentionPill = retentionScore >= 75
-    ? { label: 'عالی', tone: 'tone-green' }
-    : retentionScore >= 45
-      ? { label: 'مناسب', tone: 'tone-blue' }
-      : { label: 'در حال رشد', tone: 'tone-amber' };
-
-  const retentionCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
-    geminiSectionHead(
-      'شاخص پایداری و ماندگاری حافظه',
-      'brain',
-      'tone-purple',
-      el('span', { className: `status-pill ${retentionPill.tone}` }, retentionPill.label)
-    ),
-    el('div', { className: 'donut-layout' },
-      buildRetentionDonut(retentionScore, donutSegments),
-      el('div', { className: 'donut-legend' },
-        ...donutSegments.map((seg) =>
-          el('div', { className: 'donut-legend-row' },
-            el('div', { className: 'row', style: { gap: '8px' } },
-              el('span', { className: 'donut-dot', style: { background: seg.color } }),
-              el('span', {}, seg.label)
-            ),
-            el('strong', {}, `${formatFaNumber(seg.value)} واژه`)
-          )
-        )
-      )
-    ),
-    el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', paddingTop: '6px', borderTop: '1px solid var(--outline)', flexWrap: 'wrap', gap: '6px' } },
-      el('span', {}, `واژگان فعال: ${formatFaNumber(ret.practicedActive ?? (pCounts.PRACTICED || 0))} از ${formatFaNumber(ret.totalActive ?? stats.totalConcepts)}`),
-      el('span', {}, `جوان: ${formatFaNumber(ret.youngRetention)}٪ • بالغ: ${formatFaNumber(ret.matureRetention)}٪`)
-    )
-  );
-
-  // 4. Review Activity Dual-Segment Capsule Bar Chart (فعالیت مرور)
+  // Review Activity Dual-Segment Capsule Bar Chart (فعالیت مرور — همه جهت‌ها)
   const chartCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
     geminiSectionHead(
-      'فعالیت مرور',
+      'فعالیت مرور حساب (همه جهت‌ها)',
       'chart',
       'tone-blue',
       el('div', { className: 'row', style: { gap: '6px' } },
@@ -1735,7 +1783,108 @@ export function renderProgressView(ctx) {
     )
   );
 
-  // 5. Upcoming Forecast 3-Column Card (پیش‌بینی موعد مرورهای آینده - تجمیعی با معوقه‌ها)
+  // =========================================================================
+  // SECTION B: ACTIVE DIRECTION STATS (آمار جهت فعال)
+  // =========================================================================
+  const directionSectionTitle = el('div', { className: 'row-between', style: { padding: '6px 4px 2px', flexWrap: 'wrap', gap: '8px' } },
+    el('strong', { style: { fontSize: '0.95rem' } }, `آمار جهت فعال — ${dirLabel}`),
+    el('span', { className: 'status-pill tone-blue' },
+      catalogPreparing
+        ? 'در حال آماده‌سازی…'
+        : isCatalogEmpty
+          ? 'واژه‌ای موجود نیست'
+          : `تسلط: ${formatFaNumber(stCounts.LEARNED || 0)} از ${formatFaNumber(stats.totalConcepts || 0)} (${formatFaNumber(stats.masteryPct ?? 0)}٪)`
+    )
+  );
+
+  const dirNoticeBanner = catalogPreparing
+    ? el('div', { className: 'alert-warning', role: 'status', style: { fontSize: '0.84rem' } },
+        'در حال آماده‌سازی فهرست فارسی… آمار تخصصی این جهت پس از تکمیل فهرست دوزبانه محاسبه می‌شود.'
+      )
+    : (isCatalogEmpty
+        ? el('div', { className: 'gemini-card muted', role: 'status', style: { fontSize: '0.84rem', padding: '12px 16px' } },
+            'در جهت فعال واژه‌ای موجود نیست.'
+          )
+        : null);
+
+  // 2. Single Gemini Card with 3 Pastel Summary Tiles (دقت این جهت، تمرین‌های این جهت، واژه‌های تمرین‌شده)
+  const dirAccuracyDisplay = isCatalogEmpty
+    ? 'واژه‌ای موجود نیست'
+    : (hasDirHistory ? `${formatFaNumber(dirAccuracy)}٪` : 'بدون سابقه');
+
+  const topSummaryCard = el('div', { className: 'gemini-card' },
+    el('div', { className: 'pastel-grid-3' },
+      el('div', { className: 'pastel-tile tone-green' },
+        svgIcon('checkCircle', 20),
+        el('div', { className: 'pastel-tile-val', style: hasDirHistory ? {} : { fontSize: '0.98rem' } }, dirAccuracyDisplay),
+        el('div', { className: 'pastel-tile-title' }, 'دقت این جهت')
+      ),
+      el('div', { className: 'pastel-tile tone-teal' },
+        svgIcon('bolt', 20),
+        el('div', { className: 'pastel-tile-val' }, formatFaNumber(dirTotalReviews)),
+        el('div', { className: 'pastel-tile-title' }, 'تعداد تمرین‌های این جهت')
+      ),
+      el('div', { className: 'pastel-tile tone-purple' },
+        svgIcon('clipboardCheck', 20),
+        el('div', { className: 'pastel-tile-val' }, formatFaNumber(pCounts.PRACTICED || 0)),
+        el('div', { className: 'pastel-tile-title' }, 'واژه‌های تمرین‌شده')
+      )
+    )
+  );
+
+  // 3. Retention & Memory Stability Donut Card (شاخص پایداری و ماندگاری حافظه جهت فعال)
+  const learnedCnt = stCounts.LEARNED || 0;
+  const inProgressCnt = (stCounts.WEEKLY || 0) + (stCounts.MONTHLY || 0);
+  const currentDailyPracticed = Math.max(0, (pCounts.PRACTICED || 0) - learnedCnt - inProgressCnt);
+  const newWordsCnt = pCounts.UNPRACTICED || 0;
+
+  const donutSegments = [
+    { label: 'یادگرفته', value: learnedCnt, color: 'var(--success)' },
+    { label: 'در حال یادگیری', value: inProgressCnt, color: 'var(--purple)' },
+    { label: 'مرورهای جاری', value: currentDailyPracticed, color: 'var(--primary)' },
+    { label: 'کلمات جدید', value: newWordsCnt, color: 'var(--warning)' },
+  ];
+
+  const retentionScore = ret.retentionScore ?? 0;
+  const retentionPill = !hasDirHistory
+    ? { label: isCatalogEmpty ? 'واژه‌ای موجود نیست' : 'بدون سابقه', tone: 'tone-blue' }
+    : retentionScore >= 75
+      ? { label: 'عالی', tone: 'tone-green' }
+      : retentionScore >= 45
+        ? { label: 'مناسب', tone: 'tone-blue' }
+        : { label: 'در حال رشد', tone: 'tone-amber' };
+
+  const youngText = ret.youngRetention == null ? 'بدون سابقه' : `${formatFaNumber(ret.youngRetention)}٪`;
+  const matureText = ret.matureRetention == null ? 'بدون سابقه' : `${formatFaNumber(ret.matureRetention)}٪`;
+
+  const retentionCard = el('div', { className: 'gemini-card stack', style: { gap: '12px' } },
+    geminiSectionHead(
+      'شاخص پایداری و ماندگاری حافظه (جهت فعال)',
+      'brain',
+      'tone-purple',
+      el('span', { className: `status-pill ${retentionPill.tone}` }, retentionPill.label)
+    ),
+    el('div', { className: 'donut-layout' },
+      buildRetentionDonut(retentionScore, donutSegments),
+      el('div', { className: 'donut-legend' },
+        ...donutSegments.map((seg) =>
+          el('div', { className: 'donut-legend-row' },
+            el('div', { className: 'row', style: { gap: '8px' } },
+              el('span', { className: 'donut-dot', style: { background: seg.color } }),
+              el('span', {}, seg.label)
+            ),
+            el('strong', {}, `${formatFaNumber(seg.value)} واژه`)
+          )
+        )
+      )
+    ),
+    el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', paddingTop: '6px', borderTop: '1px solid var(--outline)', flexWrap: 'wrap', gap: '6px' } },
+      el('span', {}, `واژگان تمرین‌شده جهت: ${formatFaNumber(ret.practicedActive ?? (pCounts.PRACTICED || 0))} از ${formatFaNumber(ret.totalActive ?? stats.totalConcepts)} • آموخته‌شده: ${formatFaNumber(learnedCnt)}`),
+      el('span', {}, `جوان: ${youngText} • بالغ: ${matureText}`)
+    )
+  );
+
+  // 5. Upcoming Forecast 3-Column Card (پیش‌بینی موعد مرورهای آینده جهت فعال)
   const forecastList = stats.upcomingForecast || [];
   const fSum = stats.upcomingForecastSummary;
   const dueTomorrow = fSum ? fSum.tomorrow : (forecastList[0]?.dueCount || 0);
@@ -1745,7 +1894,7 @@ export function renderProgressView(ctx) {
 
   const forecastCard = el('div', { className: 'gemini-card' },
     geminiSectionHead(
-      'پیش‌بینی موعد مرورهای آینده',
+      'پیش‌بینی موعد مرورهای آینده (جهت فعال)',
       'calendar',
       'tone-blue',
       overdueCnt > 0
@@ -1785,7 +1934,7 @@ export function renderProgressView(ctx) {
         return el('div', { className: 'stack', style: { gap: '5px' } },
           el('div', { className: 'row-between', style: { fontSize: '0.85rem' } },
             el('div', { className: 'row', style: { gap: '6px' } },
-              el('span', { className: `ui-icon`, style: { color: `var(--tile-${meta.tone.replace('tone-', '')}-fg)` } }, svgIcon(meta.icon, 16)),
+              el('span', { className: 'ui-icon', style: { color: `var(--tile-${meta.tone.replace('tone-', '')}-fg)` } }, svgIcon(meta.icon, 16)),
               el('strong', {}, meta.label)
             ),
             el('span', { className: 'muted', style: { fontWeight: 700 } }, `${formatFaNumber(cnt)} (${formatFaNumber(pct)}٪)`)
@@ -1818,14 +1967,14 @@ export function renderProgressView(ctx) {
     )
   );
 
-  // 7. Study Habits (Golden Hours) & Category Mastery
-  const hourBuckets = stats.studyHourBuckets || [];
+  // 7. Study Habits (Golden Hours - Account-Wide) & Category Mastery (Direction-Scoped)
+  const hourBuckets = accountStats.studyHourBuckets || stats.studyHourBuckets || [];
   const peakBucket = hourBuckets.find((b) => b.isPeak) || null;
   const topCategories = stats.categoryMastery || [];
 
   const habitsAndCategoriesGrid = el('div', { className: 'grid-2' },
     el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
-      geminiSectionHead('عادات مطالعه و ساعات طلایی', 'clock', 'tone-amber'),
+      geminiSectionHead('عادات مطالعه و ساعات طلایی (کل حساب)', 'clock', 'tone-amber'),
       peakBucket
         ? el('div', { className: 'status-pill tone-amber', style: { width: '100%', justifyContent: 'center', padding: '8px 12px', borderRadius: '14px' } },
             svgIcon('sparkles', 16),
@@ -1836,20 +1985,20 @@ export function renderProgressView(ctx) {
         el('div', { className: 'stack', style: { gap: '5px' } },
           el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
             el('strong', {}, b.label),
-            el('span', { style: { fontWeight: 800, color: b.accuracy >= 80 ? 'var(--success)' : 'var(--warning)' } },
-              `${formatFaNumber(b.count)} مرور • ${formatFaNumber(b.accuracy)}٪`
+            el('span', { style: { fontWeight: 800, color: b.count === 0 ? 'var(--text-muted)' : (b.accuracy >= 80 ? 'var(--success)' : 'var(--warning)') } },
+              b.count > 0 ? `${formatFaNumber(b.count)} مرور • ${formatFaNumber(b.accuracy)}٪` : 'بدون سابقه'
             )
           ),
           el('div', { className: 'progress-track' },
-            el('div', { className: `progress-fill ${b.isPeak ? 'fill-amber' : 'fill-blue'}`, style: { width: `${b.accuracy}%` } })
+            el('div', { className: `progress-fill ${b.isPeak ? 'fill-amber' : 'fill-blue'}`, style: { width: `${b.count > 0 ? b.accuracy : 0}%` } })
           )
         )
       )
     ),
     el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
-      geminiSectionHead('میزان تسلط به تفکیک موضوعات', 'category', 'tone-purple'),
+      geminiSectionHead('میزان تسلط به تفکیک موضوعات (جهت فعال)', 'category', 'tone-purple'),
       topCategories.length === 0
-        ? el('p', { className: 'muted', style: { margin: 0 } }, 'هنوز دسته‌بندی تمرین‌شده‌ای ثبت نشده است.')
+        ? el('p', { className: 'muted', style: { margin: 0 } }, 'هنوز دسته‌بندی واجد شرایطی ثبت نشده است.')
         : el('div', { className: 'stack', style: { gap: '10px' } },
             ...topCategories.map((cat) => {
               const masteryPct = cat.learnedPct ?? 0;
@@ -1870,27 +2019,33 @@ export function renderProgressView(ctx) {
     )
   );
 
-  // 8. Accuracy Breakdown Card (دقت مرور: امروز / این هفته / این ماه / مجموع کل)
+  // 8. Accuracy Breakdown Card (دقت مرور در جهت فعال: امروز / این هفته / این ماه / مجموع کل)
   const accuracyCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
-    geminiSectionHead('دقت مرور', 'checkCircle', 'tone-green'),
+    geminiSectionHead('دقت مرور (جهت فعال)', 'checkCircle', 'tone-green'),
+    isCatalogEmpty
+      ? el('p', { className: 'muted', style: { margin: 0 } }, 'در این جهت واژه‌ای موجود نیست.')
+      : null,
     ...[
       { title: 'امروز', data: accBrk.today, fill: 'fill-blue' },
       { title: 'این هفته', data: accBrk.week, fill: 'fill-teal' },
       { title: 'این ماه', data: accBrk.month, fill: 'fill-purple' },
       { title: 'مجموع کل', data: accBrk.allTime, fill: 'fill-green' },
-    ].map((row) =>
-      el('div', { className: 'stack', style: { gap: '4px' } },
+    ].map((row) => {
+      const hasBucketSamples = Number(row.data?.total || 0) > 0;
+      return el('div', { className: 'stack', style: { gap: '4px' } },
         el('div', { className: 'row-between', style: { fontSize: '0.84rem' } },
           el('strong', {}, row.title),
           el('span', { className: 'muted', style: { fontWeight: 700 } },
-            `${formatFaNumber(row.data.accuracy)}٪ (${formatFaNumber(row.data.correct)} از ${formatFaNumber(row.data.total)})`
+            hasBucketSamples
+              ? `${formatFaNumber(row.data.accuracy)}٪ (${formatFaNumber(row.data.correct)} از ${formatFaNumber(row.data.total)})`
+              : 'بدون سابقه'
           )
         ),
         el('div', { className: 'progress-track' },
-          el('div', { className: `progress-fill ${row.fill}`, style: { width: `${row.data.accuracy}%` } })
+          el('div', { className: `progress-fill ${row.fill}`, style: { width: `${hasBucketSamples ? row.data.accuracy : 0}%` } })
         )
-      )
-    )
+      );
+    })
   );
 
   // 9. Tiered Achievements (دستاوردهای زنجیره‌ای)
@@ -1900,7 +2055,7 @@ export function renderProgressView(ctx) {
 
   const achSummaryCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
     geminiSectionHead(
-      'دستاوردهای زنجیره‌ای',
+      'دستاوردهای زنجیره‌ای (حفظ پیشرفت قبلی هنگام تغییر جهت)',
       'trophy',
       'tone-amber',
       el('span', { className: 'status-pill tone-amber' },
@@ -1959,14 +2114,18 @@ export function renderProgressView(ctx) {
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
+    accountSectionTitle,
     streakStrip,
+    accountSummaryCard,
+    chartCard,
+    directionSectionTitle,
+    dirNoticeBanner,
     topSummaryCard,
     retentionCard,
-    chartCard,
     forecastCard,
     stagesAndDiffGrid,
-    habitsAndCategoriesGrid,
     accuracyCard,
+    habitsAndCategoriesGrid,
     achSummaryCard,
     achCardsGrid
   );
@@ -2899,16 +3058,19 @@ export function buildWordDetailModal(ctx, concept) {
   const detailTranslations = isFaPrompt
     ? el('div', { className: 'translation-list' },
         ...esRows.map((row) =>
-          el('div', { className: 'translation-item row-between', style: { gap: '8px' } },
-            el('div', { className: 'translation-item-main es-text', dir: 'ltr' }, row.text),
-            state.settings.ttsEnabled !== false
-              ? el('button', {
-                  type: 'button',
-                  className: 'btn btn-secondary btn-sm',
-                  'aria-label': `تلفظ ${row.text}`,
-                  onClick: () => speakSpanish(row.text, state.settings),
-                }, svgIcon('volume', 14))
-              : null
+          el('div', { className: 'translation-item stack', style: { gap: '4px' } },
+            el('div', { className: 'row-between', style: { gap: '8px' } },
+              el('div', { className: 'translation-item-main es-text', dir: 'ltr' }, row.text),
+              state.settings.ttsEnabled !== false
+                ? el('button', {
+                    type: 'button',
+                    className: 'btn btn-secondary btn-sm',
+                    'aria-label': `تلفظ ${row.text}`,
+                    onClick: () => speakSpanish(row.text, state.settings),
+                  }, svgIcon('volume', 14))
+                : null
+            ),
+            row.note ? el('div', { className: 'translation-item-note' }, row.note) : null
           )
         )
       )
@@ -2927,7 +3089,7 @@ export function buildWordDetailModal(ctx, concept) {
         el('span', { className: 'badge' }, concept.entryType || 'WORD'),
         concept.scope === 'personal'
           ? el('span', { className: 'badge badge-primary' }, 'واژه شخصی')
-          : el('span', { className: 'badge badge-success' }, 'کتابخانهٔ عمومی')
+          : el('span', { className: 'badge badge-success' }, isFaPrompt ? 'نسخه خواندنی دوزبانه' : 'کتابخانهٔ عمومی')
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
@@ -3070,7 +3232,7 @@ export function buildWordDetailModal(ctx, concept) {
               : null
           )
         )
-      : state.user?.role === 'admin'
+      : (state.user?.role === 'admin' && !isFaPrompt)
         ? (() => {
             const draft = state.adminDraftsMap?.get(concept.id) || null;
             return el('div', { className: 'stack' },

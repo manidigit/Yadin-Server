@@ -65,6 +65,32 @@ object ClockAndDayMath {
         return streak
     }
 
+    fun calculateBestStreakDays(days: List<String>, today: String = todayDayString()): Int {
+        val sortedAsc = days.asSequence()
+            .filter { it.isNotBlank() && it <= today }
+            .distinct()
+            .sorted()
+            .toList()
+        if (sortedAsc.isEmpty()) return 0
+        var best = 1
+        var current = 1
+        for (i in 1 until sortedAsc.size) {
+            val prev = sortedAsc[i - 1]
+            val curr = sortedAsc[i]
+            if (daysBetween(prev, curr) == 1) {
+                current++
+                if (current > best) best = current
+            } else {
+                current = 1
+            }
+        }
+        return best
+    }
+
+    fun countDistinctActiveDays(days: List<String>, today: String = todayDayString()): Int {
+        return days.asSequence().filter { it.isNotBlank() && it <= today }.distinct().count()
+    }
+
     fun dayToEpochMillis(dayString: String?): Long {
         if (dayString.isNullOrBlank()) return 0L
         return try {

@@ -14,7 +14,11 @@ data class RetentionMetrics(
     val monthlyWords: Int,
     val weeklyWords: Int,
     val dailyWords: Int,
-    val unreviewedWords: Int
+    val unreviewedWords: Int,
+    val hasSamples: Boolean = practicedWords > 0,
+    val isCatalogEmpty: Boolean = totalWords == 0,
+    val youngRetentionScore: Int? = null,
+    val matureRetentionScore: Int? = null
 )
 
 /**

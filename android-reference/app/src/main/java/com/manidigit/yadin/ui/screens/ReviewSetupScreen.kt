@@ -719,12 +719,38 @@ fun ReviewSetupScreen(
         }
 
         // Bottom CTA Bar
+        val isCatalogReady = statistics?.isCatalogReadyForDirection ?: true
+        val showCatalogPreparing = statistics?.isLoaded == true && !isCatalogReady
         val isQuotaExhausted = subscriptionUiState?.isQuotaExhausted == true
-        val isStageLocked = !isQuotaExhausted && candidateCount == 0 && setupPreEntitlementCount > 0 &&
+        val isStageLocked = isCatalogReady && !isQuotaExhausted && candidateCount == 0 && setupPreEntitlementCount > 0 &&
             (sessionStopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW ||
              (subscriptionUiState?.isBasic == true))
 
-        if (isQuotaExhausted) {
+        if (showCatalogPreparing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.warning.copy(alpha = 0.12f))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.stats_catalog_preparing_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.warning,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.stats_catalog_preparing_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        } else if (isQuotaExhausted) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -765,9 +791,11 @@ fun ReviewSetupScreen(
             }
         }
 
-        val isReady = candidateCount > 0 && !isQuotaExhausted
+        val isReady = isCatalogReady && candidateCount > 0 && !isQuotaExhausted
         val actualSessionCards = minOf(candidateCount, selectedMaxCards)
-        val buttonText = if (isReady) {
+        val buttonText = if (showCatalogPreparing) {
+            stringResource(R.string.stats_catalog_preparing_title)
+        } else if (isReady) {
             if (candidateCount > selectedMaxCards) {
                 stringResource(R.string.review_setup_start_partial, actualSessionCards.formatDigits(), candidateCount.formatDigits())
             } else {

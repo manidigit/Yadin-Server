@@ -556,6 +556,7 @@ fun AppNavigator(
             val auditReport by viewModel.auditReport.collectAsStateWithLifecycle()
 
             val appDir by viewModel.appLanguageDirection.collectAsStateWithLifecycle()
+            val libStats by viewModel.statistics.collectAsStateWithLifecycle()
 
             LibraryScreen(
                 words = results,
@@ -569,6 +570,7 @@ fun AppNavigator(
                 onlyFocusedFilter = onlyFocused,
                 hasMoreResults = hasMore,
                 isLoadingMore = isLoadingMore,
+                isCatalogReady = !libStats.isLoaded || libStats.isCatalogReadyForDirection,
                 appLanguageDirection = appDir,
                 canBatchImport = subscriptionUiState.canBatchImport,
                 isAuditing = isAuditing,
@@ -776,6 +778,7 @@ fun AppNavigator(
             val progressPercent by viewModel.progressScorePercent.collectAsStateWithLifecycle()
             val statistics by viewModel.progressStatistics.collectAsStateWithLifecycle()
             val dailyStats by viewModel.dailyStats.collectAsStateWithLifecycle()
+            val directionDailyStats by viewModel.directionDailyStats.collectAsStateWithLifecycle()
             val practicedCount by viewModel.practicedWordsCount.collectAsStateWithLifecycle()
             val activeDirection by viewModel.progressDirection.collectAsStateWithLifecycle()
             val achievements by viewModel.achievements.collectAsStateWithLifecycle()
@@ -797,6 +800,7 @@ fun AppNavigator(
                 upcomingForecast = upcomingForecast,
                 studyHourBuckets = studyHourBuckets,
                 categoryMastery = categoryMastery,
+                directionDailyStats = directionDailyStats,
                 onRefresh = { viewModel.refreshStatistics() },
                 onBack = {
                     if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.Home)

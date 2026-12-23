@@ -133,11 +133,40 @@ fun HomeScreen(
                     }
                 }
 
-                // Controls: Streak Chip
+                // Controls: Account-wide Streak Chip
                 StreakChip(
                     streakDays = statistics.currentStreakDays,
-                    hasReviewedToday = statistics.reviewedTodayCount > 0
+                    hasReviewedToday = statistics.accountReviewedTodayCount > 0,
+                    isLoaded = statistics.isLoaded
                 )
+            }
+        }
+
+        if (statistics.isLoaded && !statistics.isCatalogReadyForDirection) {
+            item(key = "catalog_preparing_banner") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.warning.copy(alpha = 0.12f))
+                        .border(1.dp, colors.warning.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("home_catalog_preparing_banner")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.stats_catalog_preparing_title),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.warning
+                        )
+                        Text(
+                            text = stringResource(R.string.stats_catalog_preparing_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -257,35 +286,36 @@ fun HomeScreen(
                         iconTint = colors.primary
                     )
 
-                    // 4 Metric Tiles: کل کلمات، تمرین‌شده‌ها، تمرین‌نشده‌ها، تثبیت‌شده‌ها
+                    val statsReady = statistics.isLoaded && statistics.isCatalogReadyForDirection
+                    val loadingPlaceholder = stringResource(R.string.stats_streak_loading)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         YadinStatTile(
                             title = stringResource(R.string.home_total_words),
-                            value = totalWords.formatDigits(),
+                            value = if (statsReady) totalWords.formatDigits() else loadingPlaceholder,
                             icon = getVocabStatIcon(VocabStatType.TOTAL),
                             accentColor = getVocabStatColor(VocabStatType.TOTAL, colors),
                             modifier = Modifier.weight(1f)
                         )
                         YadinStatTile(
                             title = stringResource(R.string.home_practiced_words),
-                            value = practicedCount.formatDigits(),
+                            value = if (statsReady) practicedCount.formatDigits() else loadingPlaceholder,
                             icon = getVocabStatIcon(VocabStatType.PRACTICED),
                             accentColor = getVocabStatColor(VocabStatType.PRACTICED, colors),
                             modifier = Modifier.weight(1f)
                         )
                         YadinStatTile(
                             title = stringResource(R.string.home_unpracticed_words),
-                            value = unpracticedCount.formatDigits(),
+                            value = if (statsReady) unpracticedCount.formatDigits() else loadingPlaceholder,
                             icon = getVocabStatIcon(VocabStatType.UNPRACTICED),
                             accentColor = getVocabStatColor(VocabStatType.UNPRACTICED, colors),
                             modifier = Modifier.weight(1f)
                         )
                         YadinStatTile(
                             title = stringResource(R.string.home_mastered_words),
-                            value = learnedCount.formatDigits(),
+                            value = if (statsReady) learnedCount.formatDigits() else loadingPlaceholder,
                             icon = getVocabStatIcon(VocabStatType.MASTERED),
                             accentColor = getVocabStatColor(VocabStatType.MASTERED, colors),
                             modifier = Modifier.weight(1f)

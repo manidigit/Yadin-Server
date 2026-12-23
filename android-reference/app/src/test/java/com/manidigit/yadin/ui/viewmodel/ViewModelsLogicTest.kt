@@ -87,4 +87,65 @@ class ViewModelsLogicTest {
         val differentCardAttempt = "${sessionId}_${conceptId}_${direction}_${cardIndex + 1}"
         assertNotEquals("Attempt IDs for different card indices must be distinct", attemptId1, differentCardAttempt)
     }
+
+    @Test
+    fun `StatisticsSummary and RetentionMetrics isolate active direction while preserving account-wide metrics`() {
+        val normalSummary = com.manidigit.yadin.domain.model.StatisticsSummary(
+            totalWords = 100,
+            activeWords = 100,
+            dailyStageCount = 90,
+            weeklyStageCount = 7,
+            monthlyStageCount = 3,
+            learnedStageCount = 0,
+            dueTodayCount = 50,
+            reviewedTodayCount = 10,
+            currentStreakDays = 4,
+            totalReviewsCount = 10,
+            easyCount = 100,
+            mediumCount = 0,
+            hardCount = 0,
+            veryHardCount = 0,
+            accountReviewedTodayCount = 10,
+            accountTotalReviewsCount = 10,
+            bestStreakDays = 12,
+            activeDaysCount = 18,
+            hasDirectionHistory = true,
+            isLoaded = true,
+            isCatalogReadyForDirection = true
+        )
+        val reverseEmptySummary = normalSummary.copy(
+            totalWords = 60,
+            activeWords = 60,
+            weeklyStageCount = 0,
+            monthlyStageCount = 0,
+            reviewedTodayCount = 0,
+            totalReviewsCount = 0,
+            hasDirectionHistory = false
+        )
+
+        // Switching to REVERSE keeps account-wide fields invariant while direction-scoped totals reflect REVERSE (0)
+        assertEquals(4, reverseEmptySummary.currentStreakDays)
+        assertEquals(12, reverseEmptySummary.bestStreakDays)
+        assertEquals(18, reverseEmptySummary.activeDaysCount)
+        assertEquals(10, reverseEmptySummary.accountReviewedTodayCount)
+        assertEquals(10, reverseEmptySummary.accountTotalReviewsCount)
+        assertEquals(0, reverseEmptySummary.totalReviewsCount)
+        assertFalse(reverseEmptySummary.hasDirectionHistory)
+
+        // RetentionMetrics with zero samples keeps nullable young/mature scores null instead of fake 0%
+        val noSampleRetention = com.manidigit.yadin.domain.model.RetentionMetrics(
+            retentionScore = 0,
+            totalWords = 60,
+            practicedWords = 0,
+            learnedWords = 0,
+            monthlyWords = 0,
+            weeklyWords = 0,
+            dailyWords = 60,
+            unreviewedWords = 60
+        )
+        assertFalse(noSampleRetention.hasSamples)
+        assertFalse(noSampleRetention.isCatalogEmpty)
+        assertEquals(null, noSampleRetention.youngRetentionScore)
+        assertEquals(null, noSampleRetention.matureRetentionScore)
+    }
 }

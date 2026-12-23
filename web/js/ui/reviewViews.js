@@ -113,7 +113,7 @@ export function computeReviewSetupCounts(state, entitlement = null) {
   let lockedNewStageCount = 0;
   const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
 
-  const { pool: setupConcepts } = resolveActivePromptPool({
+  const { pool: setupConcepts, catalogPreparing = false } = resolveActivePromptPool({
     concepts: state.allConcepts || [],
     direction: dir,
     settings: state.settings,
@@ -226,7 +226,7 @@ export function computeReviewSetupCounts(state, entitlement = null) {
       })
     : null;
 
-  return { byDiff, practice, stages, eligibleTotal, focusedTotal, quota, stopReason, lockedNewStageCount };
+  return { byDiff, practice, stages, eligibleTotal, focusedTotal, quota, stopReason, lockedNewStageCount, catalogPreparing };
 }
 
 function resolveCategoryName(categories, concept) {
@@ -567,7 +567,12 @@ export function renderReviewSetupView(ctx) {
   let ctaLabel = counts.eligibleTotal > effectiveSessionCount
     ? `شروع مرور (${formatFaNumber(effectiveSessionCount)} از ${formatFaNumber(counts.eligibleTotal)} واژه)`
     : `شروع مرور (${formatFaNumber(effectiveSessionCount)} واژه)`;
-  if (counts.stopReason === 'DAILY_QUOTA_REACHED') {
+  if (counts.catalogPreparing) {
+    ctaLabel = 'در حال آماده‌سازی فهرست فارسی…';
+    emptyReasonBanner = el('div', { className: 'alert-warning', role: 'status', style: { fontSize: '0.84rem' } },
+      'در حال آماده‌سازی فهرست فارسی… شمارش و صف مرور فارسی پس از ساخت فهرست دوزبانه فعال می‌شود.'
+    );
+  } else if (counts.stopReason === 'DAILY_QUOTA_REACHED') {
     const capNum = formatFaNumber(counts.quota.limit ?? 0);
     ctaLabel = `سقف روزانه پایه (${capNum} پاسخ) تکمیل شده است`;
     emptyReasonBanner = el('div', { className: 'alert-error', style: { fontSize: '0.84rem' } },
@@ -587,7 +592,7 @@ export function renderReviewSetupView(ctx) {
   const startCta = el('button', {
     type: 'button',
     className: 'review-start-cta',
-    disabled: effectiveSessionCount === 0,
+    disabled: Boolean(counts.catalogPreparing || effectiveSessionCount === 0),
     onClick: () => actions.startSession(),
   },
     svgIcon('play', 22),

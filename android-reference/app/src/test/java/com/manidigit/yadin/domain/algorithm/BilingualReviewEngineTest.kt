@@ -183,4 +183,32 @@ class BilingualReviewEngineTest {
             )
         )
     }
+
+    @Test
+    fun testReversePromptDedupAcceptsEveryValidSpanishTranslation() {
+        val concepts = listOf(
+            es("es-casa", "casa", stage = 1),
+            es("es-hogar", "hogar", stage = 4),
+            es("es-vivienda", "vivienda", stage = 9),
+            fa("fa-khane", "خانه", stage = 1)
+        ).associateBy { it.id }
+        val links = listOf(
+            tr("t1", "es-casa", "fa-khane", 0, 0),
+            tr("t2", "es-hogar", "fa-khane", 0, 1),
+            tr("t3", "es-vivienda", "fa-khane", 0, 2)
+        )
+
+        val queue = BilingualReviewEngine.buildReversePromptQueue(concepts, links)
+        assertEquals(1, queue.size)
+        val prompt = queue.first()
+        assertEquals("fa-khane", prompt.promptId)
+        assertEquals(setOf("es-casa", "es-hogar", "es-vivienda"), prompt.validAnswerIds)
+
+        // Evaluating against third-order Spanish equivalent ("es-vivienda") succeeds and targets only FA prompt state
+        val eval = BilingualReviewEngine.evaluateAnswer(prompt, isQuiz = true, selectedOptionId = "es-vivienda")
+        assertTrue(eval.isCorrect)
+        assertTrue(eval.updatedPromptOnly)
+        assertFalse(eval.updatesTargets)
+        assertEquals(1, eval.attemptCountDelta)
+    }
 }

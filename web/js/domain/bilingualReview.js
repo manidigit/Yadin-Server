@@ -365,7 +365,12 @@ export function buildReverseFaPromptPool(catalog, {
       linkedEsTexts: q.validAnswerTexts,
       contents: [
         { languageCode: 'fa', text: faNode.fullText, translationIndex: 0 },
-        ...q.validTargets.map((t, idx) => ({ languageCode: 'es', text: t.text, translationIndex: idx })),
+        ...q.validTargets.map((t, idx) => ({
+          languageCode: 'es',
+          text: t.text,
+          note: t.note || null,
+          translationIndex: idx,
+        })),
       ],
     });
   }

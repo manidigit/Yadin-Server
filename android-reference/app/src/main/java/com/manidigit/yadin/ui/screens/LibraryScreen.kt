@@ -104,6 +104,7 @@ fun LibraryScreen(
     onlyFocusedFilter: Boolean = false,
     hasMoreResults: Boolean = false,
     isLoadingMore: Boolean = false,
+    isCatalogReady: Boolean = true,
     appLanguageDirection: com.manidigit.yadin.domain.model.CardDirection = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
     onSearchChange: (String) -> Unit,
     onCategoryFilterChange: (String?) -> Unit,
@@ -363,11 +364,31 @@ fun LibraryScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (showOnlyInactive) stringResource(R.string.library_empty_trash) else stringResource(R.string.library_empty_search),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
+                    if (!showOnlyInactive && !isCatalogReady) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_catalog_preparing_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.warning
+                            )
+                            Text(
+                                text = stringResource(R.string.stats_catalog_preparing_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = if (showOnlyInactive) stringResource(R.string.library_empty_trash) else stringResource(R.string.library_empty_search),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
                 LazyColumn(

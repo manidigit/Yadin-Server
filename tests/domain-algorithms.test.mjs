@@ -3234,3 +3234,170 @@ test('AdminDirectory dirty tracking: compares real values, ignores reverts and u
   role.value = 'admin';
   assert.equal(isFormDirty(form, baseline, new Set([role])), true);
 });
+
+test('Clock math: calculateBestStreakDays, countDistinctActiveDays, and yesterday 45 -> today 46 continuation', async () => {
+  const {
+    addDays,
+    calculateBestStreakDays,
+    calculateStreakDays,
+    countDistinctActiveDays,
+  } = await import('../web/js/domain/clock.js');
+
+  const today = '2026-10-05';
+  const yesterday = addDays(today, -1);
+  const days45 = Array.from({ length: 45 }, (_, i) => addDays(yesterday, -i));
+
+  assert.equal(calculateStreakDays(days45, today), 45);
+  assert.equal(calculateBestStreakDays(days45, today), 45);
+
+  const days46Once = [...days45, today];
+  const days46Twice = [...days46Once, today];
+  assert.equal(calculateStreakDays(days46Once, today), 46);
+  assert.equal(calculateStreakDays(days46Twice, today), 46);
+  assert.equal(calculateBestStreakDays(days46Twice, today), 46);
+  assert.equal(countDistinctActiveDays([...days46Twice, '2026-10-09'], today), 46);
+
+  const twoDaysLater = addDays(today, 2);
+  assert.equal(calculateStreakDays(days46Once, twoDaysLater), 0);
+  assert.equal(calculateStreakDays([...days46Once, twoDaysLater], twoDaysLater), 1);
+  assert.equal(calculateBestStreakDays([...days46Once, twoDaysLater], twoDaysLater), 46);
+});
+
+test('Requirement 5: Account-wide vs Active-Direction stats isolation, catalogPreparing guard, and offline duplicate attempt dedup', async () => {
+  const { computeDashboardStats, resolveActivePromptPool } = await import('../web/js/core/reviewEngine.js');
+  const { buildBilingualCatalogIndex } = await import('../web/js/domain/bilingualReview.js');
+  const { addDays, todayDayString } = await import('../web/js/domain/clock.js');
+
+  const today = todayDayString();
+  const yesterday = addDays(today, -1);
+
+  const concepts = Array.from({ length: 10 }, (_, idx) => ({
+    id: `es-${idx + 1}`,
+    languageCode: 'es',
+    fullText: `palabra${idx + 1}`,
+    scope: 'global',
+    active: true,
+    categoryId: 'cat-1',
+    categoryIds: ['cat-1'],
+    defaultDifficulty: 'EASY',
+    contents: [
+      { languageCode: 'es', text: `palabra${idx + 1}`, translationIndex: 0 },
+      { languageCode: 'fa', text: `واژه${idx + 1}`, translationIndex: 0 },
+    ],
+  }));
+
+  // 1) Bilingual REVERSE before bilingualCatalog finishes building -> catalogPreparing=true, pool=[]
+  const preparingPool = resolveActivePromptPool({
+    concepts,
+    direction: 'REVERSE',
+    v5CutoverMode: 'bilingual',
+    bilingualCatalog: null,
+  });
+  assert.equal(preparingPool.catalogPreparing, true);
+  assert.equal(preparingPool.isReverseFaPool, true);
+  assert.equal(preparingPool.pool.length, 0);
+
+  const catalog = buildBilingualCatalogIndex(concepts, { catalogRevision: 145 });
+
+  // Build 10 NORMAL attempts (7 correct, 3 wrong => 70% accuracy) + 1 duplicate retry row that must NOT double-count
+  const historyRows = Array.from({ length: 10 }, (_, i) => ({
+    id: `hist-${i + 1}`,
+    reviewAttemptId: `attempt-${i + 1}`,
+    conceptId: concepts[i].id,
+    direction: 'NORMAL',
+    isCorrect: i < 7,
+    reviewedDay: i < 8 ? today : yesterday,
+    reviewedAt: Date.now(),
+    stageBefore: i < 5 ? 'DAILY' : 'MONTHLY',
+  }));
+  // Offline retry with identical reviewAttemptId
+  historyRows.push({
+    id: 'hist-dup',
+    reviewAttemptId: 'attempt-1',
+    conceptId: concepts[0].id,
+    direction: 'NORMAL',
+    isCorrect: true,
+    reviewedDay: today,
+    reviewedAt: Date.now(),
+    stageBefore: 'DAILY',
+  });
+
+  const learningMap = new Map([
+    ['es-1:NORMAL', { conceptId: 'es-1', direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: today }],
+    ['es-2:NORMAL', { conceptId: 'es-2', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterday }],
+  ]);
+
+  const statsNormal = computeDashboardStats({
+    concepts,
+    categories: [{ id: 'cat-1', name: 'عمومی' }],
+    learningMap,
+    difficultyMap: new Map(),
+    historyRows,
+    settings: { defaultDirection: 'NORMAL', dailyGoal: 20 },
+    bilingualCatalog: catalog,
+    v5CutoverMode: 'bilingual',
+  });
+
+  assert.equal(statsNormal.activeDir, 'NORMAL');
+  assert.equal(statsNormal.hasDirectionHistory, true);
+  assert.equal(statsNormal.directionReviews, 10);
+  assert.equal(statsNormal.directionCorrect, 7);
+  assert.equal(statsNormal.directionAccuracy, 70);
+  assert.equal(statsNormal.accuracy, 70);
+  assert.equal(statsNormal.learnedActiveCount, 1);
+  assert.equal(statsNormal.practicedActiveCount, 2);
+  assert.equal(statsNormal.account.streakDays, 2);
+  assert.equal(statsNormal.account.bestStreakDays, 2);
+  assert.equal(statsNormal.account.activeDaysCount, 2);
+  assert.equal(statsNormal.account.todayReviews, 8);
+  assert.equal(statsNormal.account.totalReviews, 10);
+  assert.equal(statsNormal.account.accuracy, 70);
+
+  // Switch to REVERSE (0 exercises in REVERSE)
+  const statsReverse = computeDashboardStats({
+    concepts,
+    categories: [{ id: 'cat-1', name: 'عمومی' }],
+    learningMap,
+    difficultyMap: new Map(),
+    historyRows,
+    settings: { defaultDirection: 'REVERSE', dailyGoal: 20 },
+    bilingualCatalog: catalog,
+    v5CutoverMode: 'bilingual',
+  });
+
+  // Direction-scoped stats drop strictly to 0 / no-history without leaking NORMAL's 70%
+  assert.equal(statsReverse.activeDir, 'REVERSE');
+  assert.equal(statsReverse.hasDirectionHistory, false);
+  assert.equal(statsReverse.directionReviews, 0);
+  assert.equal(statsReverse.directionAccuracy, 0);
+  assert.equal(statsReverse.learnedActiveCount, 0);
+  assert.equal(statsReverse.practicedActiveCount, 0);
+  assert.equal(statsReverse.retentionMetrics.hasSamples, false);
+  assert.equal(statsReverse.retentionMetrics.overallRetention, null);
+  assert.equal(statsReverse.retentionMetrics.youngRetention, null);
+  assert.equal(statsReverse.retentionMetrics.matureRetention, null);
+
+  // Account-wide stats remain 100% invariant
+  assert.equal(statsReverse.account.streakDays, statsNormal.account.streakDays);
+  assert.equal(statsReverse.account.bestStreakDays, statsNormal.account.bestStreakDays);
+  assert.equal(statsReverse.account.activeDaysCount, statsNormal.account.activeDaysCount);
+  assert.equal(statsReverse.account.todayReviews, statsNormal.account.todayReviews);
+  assert.equal(statsReverse.account.totalReviews, statsNormal.account.totalReviews);
+  assert.equal(statsReverse.account.accuracy, statsNormal.account.accuracy);
+  assert.deepEqual(statsReverse.account.last7Days, statsNormal.account.last7Days);
+  assert.deepEqual(statsReverse.account.studyHourBuckets, statsNormal.account.studyHourBuckets);
+
+  // Empty direction catalog flags isCatalogEmpty cleanly
+  const statsEmptyRev = computeDashboardStats({
+    concepts: [],
+    categories: [],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    historyRows,
+    settings: { defaultDirection: 'NORMAL' },
+    bilingualCatalog: null,
+    v5CutoverMode: 'legacy',
+  });
+  assert.equal(statsEmptyRev.isCatalogEmpty, true);
+  assert.equal(statsEmptyRev.catalogPreparing, false);
+});

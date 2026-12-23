@@ -156,18 +156,39 @@ class ReviewRepository(
         )
     }
 
-    private suspend fun prioritizeFilteredBilingualReverseIds(
+    private data class FilteredBilingualReverseResult(
+        val ordered: List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>,
+        val preEntitlementCount: Int,
+        val difficultyByPromptId: Map<String, VocabularyDifficulty>
+    )
+
+    private fun isLearningStatePracticed(ls: LearningStateEntity?): Boolean = ls != null && (
+        !ls.lastReviewedDay.isNullOrBlank() ||
+            ls.stage != Stage.DAILY ||
+            ls.sm2Repetitions > 0 ||
+            ls.fsrsReps > 0
+        )
+
+    private fun isLearningStateUrgentDue(ls: LearningStateEntity?, today: String): Boolean {
+        if (ls == null) return false
+        val due = ls.nextReviewDay ?: return false
+        return isLearningStatePracticed(ls) && due <= today
+    }
+
+    private suspend fun evaluateBilingualReverseQueue(
         queue: List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>,
         filters: ReviewFilters,
         today: String,
         isFullAccess: Boolean,
         maxNewPublicStage: Int,
         practicedIds: Set<String>
-    ): List<String> {
-        if (queue.isEmpty()) return emptyList()
-        val trDao = database?.translationDao() ?: return emptyList()
+    ): FilteredBilingualReverseResult {
+        val trDao = database?.translationDao()
+            ?: return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
         val translations = trDao.getAllActiveTranslations()
-        if (translations.isEmpty()) return emptyList()
+        if (queue.isEmpty() || translations.isEmpty()) {
+            return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
+        }
 
         val conceptsById = HashMap<String, ConceptEntity>()
         conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
@@ -200,7 +221,7 @@ class ReviewRepository(
         }
 
         val focusedIds = if (filters.onlyFocused || filters.freePracticeFocus) {
-            database?.focusConceptDao()?.getFocusedConceptIds()?.toHashSet() ?: emptySet()
+            database.focusConceptDao().getFocusedConceptIds().toHashSet()
         } else {
             emptySet()
         }
@@ -212,36 +233,23 @@ class ReviewRepository(
             }
         }
 
-        fun isStatePracticed(ls: LearningStateEntity?): Boolean = ls != null && (
-            !ls.lastReviewedDay.isNullOrBlank() ||
-                ls.stage != Stage.DAILY ||
-                ls.sm2Repetitions > 0 ||
-                ls.fsrsReps > 0
-            )
-
-        fun isUrgentDue(ls: LearningStateEntity?): Boolean {
-            if (ls == null) return false
-            val due = ls.nextReviewDay ?: return false
-            return isStatePracticed(ls) && due <= today
-        }
-
-        val eligible = queue.filter { q ->
+        // Req #3: FA metadata must belong strictly to FA concepts — never inherit ES entryType/grammarRole/negative/categories/focus
+        val preEntitlement = queue.filter { q ->
             val fa = conceptsById[q.promptId] ?: return@filter false
-            val esTargets = q.validTargets.mapNotNull { conceptsById[it.id] }
             val ls = learningReverseById[fa.id]
             val ds = difficultyReverseById[fa.id]
-            val practiced = isStatePracticed(ls)
+            val practiced = isLearningStatePracticed(ls)
 
-            if ((filters.onlyFocused || filters.freePracticeFocus) && fa.id !in focusedIds && esTargets.none { it.id in focusedIds }) {
+            if ((filters.onlyFocused || filters.freePracticeFocus) && fa.id !in focusedIds) {
                 return@filter false
             }
-            if (hasTypeFilter && fa.entryType.name !in expandedTypes && esTargets.none { it.entryType.name in expandedTypes }) {
+            if (hasTypeFilter && fa.entryType.name !in expandedTypes) {
                 return@filter false
             }
-            if (hasRoleFilter && (fa.grammarRole !in filters.grammarRoles) && esTargets.none { it.grammarRole in filters.grammarRoles }) {
+            if (hasRoleFilter && (fa.grammarRole !in filters.grammarRoles)) {
                 return@filter false
             }
-            if (filters.onlyNegatives && !fa.isNegative && esTargets.none { it.isNegative }) {
+            if (filters.onlyNegatives && !fa.isNegative) {
                 return@filter false
             }
             if (hasCatFilter) {
@@ -249,11 +257,7 @@ class ReviewRepository(
                     fa.categoryId?.let { add(it) }
                     categoriesByConcept[fa.id]?.let { addAll(it) }
                 }
-                val anyEsMatches = esTargets.any { es ->
-                    (es.categoryId != null && es.categoryId in filters.categoryIds) ||
-                        (categoriesByConcept[es.id]?.any { it in filters.categoryIds } == true)
-                }
-                if (faCats.none { it in filters.categoryIds } && !anyEsMatches) {
+                if (faCats.none { it in filters.categoryIds }) {
                     return@filter false
                 }
             }
@@ -277,8 +281,15 @@ class ReviewRepository(
                     }
                 }
             }
-            if (!isFullAccess) {
-                val ok = SubscriptionEntitlement.isConceptEntitled(
+            true
+        }
+
+        val eligible = if (isFullAccess) {
+            preEntitlement
+        } else {
+            preEntitlement.filter { q ->
+                val fa = conceptsById[q.promptId] ?: return@filter false
+                SubscriptionEntitlement.isConceptEntitled(
                     conceptId = fa.id,
                     scope = fa.scope,
                     isFullAccess = false,
@@ -286,9 +297,7 @@ class ReviewRepository(
                     practicedConceptIds = practicedIds,
                     stageResolver = { fa.priorityStage }
                 )
-                if (!ok) return@filter false
             }
-            true
         }
 
         val oppositePracticedIds = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.collectOppositePracticedPromptIds(
@@ -296,18 +305,31 @@ class ReviewRepository(
             translations = translations,
             activeDirection = CardDirection.REVERSE,
             isPracticed = { id, oppDir ->
-                if (oppDir == CardDirection.NORMAL) isStatePracticed(learningNormalById[id]) else isStatePracticed(learningReverseById[id])
+                if (oppDir == CardDirection.NORMAL) {
+                    isLearningStatePracticed(learningNormalById[id])
+                } else {
+                    isLearningStatePracticed(learningReverseById[id])
+                }
             }
         )
 
         val ordered = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.partitionByOppositeDirectionPriority(
             candidates = eligible,
-            isUrgentDue = { q -> isUrgentDue(learningReverseById[q.promptId]) },
+            isUrgentDue = { q -> isLearningStateUrgentDue(learningReverseById[q.promptId], today) },
             idOf = { it.promptId },
             oppositePracticedIds = oppositePracticedIds
         )
 
-        return ordered.map { it.promptId }.take(filters.maxCards)
+        val diffByPrompt = HashMap<String, VocabularyDifficulty>(ordered.size)
+        for (q in ordered) {
+            diffByPrompt[q.promptId] = difficultyReverseById[q.promptId]?.current ?: VocabularyDifficulty.EASY
+        }
+
+        return FilteredBilingualReverseResult(
+            ordered = ordered,
+            preEntitlementCount = preEntitlement.size,
+            difficultyByPromptId = diffByPrompt
+        )
     }
 
     private fun expandEntryTypes(types: Set<EntryType>): List<String> {
@@ -469,6 +491,41 @@ class ReviewRepository(
         maxNewPublicStage: Int = 3
     ): CandidateCountResult = withContext(Dispatchers.IO) {
         val today = ClockAndDayMath.todayDayString()
+        val cutover = resolveV5CutoverConfig()
+        val trDao = database?.translationDao()
+        if (filters.direction == CardDirection.REVERSE &&
+            cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
+            trDao != null
+        ) {
+            if (trDao.getActiveFaPromptCount() == 0) {
+                return@withContext CandidateCountResult(
+                    entitledCount = 0,
+                    preEntitlementCount = 0,
+                    difficultyCounts = VocabularyDifficulty.entries.associateWith { 0 }
+                )
+            }
+            val practicedIds = if (isFullAccess) emptySet() else reviewSessionDao.getPracticedConceptIds().toHashSet()
+            val reverseQueue = loadDeduplicatedReversePromptQueue()
+            val evaluated = evaluateBilingualReverseQueue(
+                queue = reverseQueue,
+                filters = filters,
+                today = today,
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage,
+                practicedIds = practicedIds
+            )
+            val difficultyMap = VocabularyDifficulty.entries.associateWith { 0 }.toMutableMap()
+            for (q in evaluated.ordered) {
+                val diff = evaluated.difficultyByPromptId[q.promptId] ?: VocabularyDifficulty.EASY
+                difficultyMap[diff] = (difficultyMap[diff] ?: 0) + 1
+            }
+            return@withContext CandidateCountResult(
+                entitledCount = evaluated.ordered.size,
+                preEntitlementCount = evaluated.preEntitlementCount,
+                difficultyCounts = difficultyMap
+            )
+        }
+
         val expandedTypes = expandEntryTypes(filters.entryTypes)
         val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
         val hasCatFilter = filters.categoryIds.isNotEmpty()
@@ -586,21 +643,32 @@ class ReviewRepository(
             reviewSessionDao.getPracticedConceptIds().toHashSet()
         }
 
-        val bilingualReverseIds = if (filters.direction == CardDirection.REVERSE) {
-            val reverseQueue = loadDeduplicatedReversePromptQueue()
-            prioritizeFilteredBilingualReverseIds(
-                queue = reverseQueue,
-                filters = filters,
-                today = today,
-                isFullAccess = isFullAccess,
-                maxNewPublicStage = maxNewPublicStage,
-                practicedIds = practicedIds
-            )
+        val cutover = resolveV5CutoverConfig()
+        val trDao = database?.translationDao()
+        val isBilingualReverseActive = filters.direction == CardDirection.REVERSE &&
+            cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
+            trDao != null
+
+        val bilingualReverseIds = if (isBilingualReverseActive) {
+            if (trDao!!.getActiveFaPromptCount() == 0) {
+                emptyList()
+            } else {
+                val reverseQueue = loadDeduplicatedReversePromptQueue()
+                evaluateBilingualReverseQueue(
+                    queue = reverseQueue,
+                    filters = filters,
+                    today = today,
+                    isFullAccess = isFullAccess,
+                    maxNewPublicStage = maxNewPublicStage,
+                    practicedIds = practicedIds
+                ).ordered.map { it.promptId }.take(filters.maxCards)
+            }
         } else {
             emptyList()
         }
 
-        val rawMetas = if (bilingualReverseIds.isNotEmpty()) {
+        val rawMetas = if (isBilingualReverseActive) {
+            // Req #1 & #3: Never fall back to ES REVERSE rows when independent FA bilingual mode is active
             emptyList()
         } else if (filters.direction == CardDirection.REVERSE) {
             learningDao.getFilteredCandidateMetasByOppositeTier(
@@ -661,7 +729,7 @@ class ReviewRepository(
 
         val eligibleIdSet = entitledMetas.mapTo(HashSet(entitledMetas.size)) { it.conceptId }
 
-        val selectedIds = if (bilingualReverseIds.isNotEmpty()) {
+        val selectedIds = if (isBilingualReverseActive) {
             bilingualReverseIds
         } else if (filters.direction == CardDirection.REVERSE) {
             selectReversePrioritizedConceptIds(
@@ -676,6 +744,83 @@ class ReviewRepository(
                 practicedIds = practicedIds,
                 eligibleIdsByTier = entitledMetas.groupBy({ it.oppositeTier }, { it.conceptId }).mapValues { it.value.toHashSet() }
             )
+        } else if (
+            cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
+            trDao != null &&
+            trDao.getActiveTranslationCount() > 0 &&
+            entitledMetas.isNotEmpty()
+        ) {
+            val translations = trDao.getAllActiveTranslations()
+            val conceptsById = HashMap<String, ConceptEntity>()
+            conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
+            conceptDao.getConceptsByLanguage("fa").forEach { conceptsById[it.id] = it }
+            val linkedFaIds = translations.asSequence()
+                .filter { it.deletedAt == null }
+                .map { it.faId }
+                .distinct()
+                .toList()
+            val reverseLearningById = HashMap<String, LearningStateEntity>()
+            linkedFaIds.chunked(300).forEach { chunk ->
+                learningDao.getLearningStatesForConceptsByDirection(chunk, CardDirection.REVERSE).forEach {
+                    reverseLearningById[it.conceptId] = it
+                }
+            }
+            val oppositePracticedIds = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.collectOppositePracticedPromptIds(
+                conceptsById = conceptsById,
+                translations = translations,
+                activeDirection = CardDirection.NORMAL,
+                isPracticed = { id, _ -> isLearningStatePracticed(reverseLearningById[id]) }
+            )
+            val bucket1 = ArrayList<com.manidigit.yadin.data.local.dao.CandidateMetaRaw>()
+            val bucket2 = ArrayList<com.manidigit.yadin.data.local.dao.CandidateMetaRaw>()
+            val bucket3 = ArrayList<com.manidigit.yadin.data.local.dao.CandidateMetaRaw>()
+            for (meta in entitledMetas) {
+                val urgent = meta.isPracticed != 0 && meta.nextReviewDay != null && meta.nextReviewDay <= today
+                when {
+                    urgent -> bucket1.add(meta)
+                    meta.conceptId in oppositePracticedIds -> bucket2.add(meta)
+                    else -> bucket3.add(meta)
+                }
+            }
+            val orderedSelected = ArrayList<String>(filters.maxCards)
+            val seenSelected = HashSet<String>(filters.maxCards)
+            for (bucket in listOf(bucket1, bucket2, bucket3)) {
+                val remaining = filters.maxCards - orderedSelected.size
+                if (remaining <= 0) break
+                if (bucket.isEmpty()) continue
+                val bucketIds = bucket.mapTo(HashSet(bucket.size)) { it.conceptId }
+                val baseBucket = selectCandidatesWithPrioritySplit(
+                    candidates = bucket.map { meta ->
+                        SelectionCandidate(
+                            conceptId = meta.conceptId,
+                            scope = meta.scope,
+                            priorityStage = stageMap[meta.conceptId],
+                            isPracticed = meta.isPracticed != 0,
+                            nextReviewDay = meta.nextReviewDay
+                        )
+                    },
+                    maxCards = remaining,
+                    userStage = userStage,
+                    applyUserStageSplit = applyUserStageSplit
+                )
+                val promotedBucket = promoteRelatedWithTolerance(
+                    baseSelected = baseBucket,
+                    maxCards = remaining,
+                    filters = filters,
+                    stageMap = stageMap,
+                    isFullAccess = isFullAccess,
+                    maxNewPublicStage = maxNewPublicStage,
+                    practicedIds = practicedIds
+                ) { candidateIds ->
+                    candidateIds.filter { it in bucketIds && it !in seenSelected }
+                }
+                for (cid in orderFlashcards(promotedBucket, filters, today)) {
+                    if (seenSelected.add(cid)) {
+                        orderedSelected.add(cid)
+                    }
+                }
+            }
+            orderedSelected
         } else {
             val baseSelected = selectCandidatesWithPrioritySplit(
                 candidates = entitledMetas.map { meta ->
@@ -704,7 +849,9 @@ class ReviewRepository(
             }
         }
 
-        val conceptIds = if (filters.direction == CardDirection.NORMAL) {
+        val conceptIds = if (filters.direction == CardDirection.NORMAL &&
+            !(cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL && trDao != null)
+        ) {
             orderFlashcards(selectedIds, filters, today)
         } else {
             selectedIds
@@ -1924,7 +2071,13 @@ class ReviewRepository(
 
         for (card in cards) {
             val distinctTranslations = card.targetTranslations.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            val correctAnswer = distinctTranslations.joinToString("، ")
+            val isFaPromptReverse = targetDirection == CardDirection.REVERSE &&
+                loaded.conceptsMap[card.conceptId]?.languageCode.equals("fa", ignoreCase = true)
+            val correctAnswer = if (isFaPromptReverse) {
+                distinctTranslations.firstOrNull().orEmpty()
+            } else {
+                distinctTranslations.joinToString("، ")
+            }
             val correctSemantic = QuizDistractorScorer.precomputeSemantic(correctAnswer)
             val partStrings = (distinctTranslations + QuizDistractorScorer.extractSegments(correctAnswer)).distinct()
             val partsSemantics = partStrings.map { seg ->

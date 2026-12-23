@@ -264,10 +264,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val progressDirection: StateFlow<CardDirection> get() = settingsVm.appLanguageDirection
     val progressScorePercent: StateFlow<Double> = statisticsVm.getProgressScoreFlow(settingsVm.appLanguageDirection)
     val dailyStats: StateFlow<List<DayCountRaw>> get() = statisticsVm.dailyStats
+    val directionDailyStats: StateFlow<List<DayCountRaw>> = statisticsVm.getDirectionDailyStatsFlow(settingsVm.appLanguageDirection)
     val practicedWordsCount: StateFlow<Int> = statisticsVm.getPracticedWordsCountFlow(settingsVm.appLanguageDirection)
     val progressStatistics: StateFlow<StatisticsSummary> get() = statistics
     val achievements: StateFlow<List<AchievementEntity>> get() = statisticsVm.achievements
-    val totalCorrectReviewsCount: StateFlow<Int> = statisticsVm.totalCorrectReviewsCount
+    val totalCorrectReviewsCount: StateFlow<Int> = statisticsVm.getDirectionTotalCorrectReviewsCountFlow(settingsVm.appLanguageDirection)
     val retentionMetrics: StateFlow<com.manidigit.yadin.domain.model.RetentionMetrics> = statisticsVm.getRetentionMetricsFlow(settingsVm.appLanguageDirection)
     val upcomingForecast: StateFlow<List<com.manidigit.yadin.domain.model.ReviewForecastItem>> = statisticsVm.getUpcomingForecastFlow(settingsVm.appLanguageDirection)
     val studyHourBuckets: StateFlow<List<com.manidigit.yadin.domain.model.StudyHourBucket>> get() = statisticsVm.studyHourBuckets

@@ -116,122 +116,143 @@ interface ReviewSessionDao {
     suspend fun repointReviewSessionItems(oldConceptIds: List<String>, newConceptId: String)
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay = :dayString
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.reviewedDay = :dayString
     """)
     fun getReviewCountForDayFlow(dayString: String): Flow<Int>
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay = :dayString AND rh.direction = :direction
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.reviewedDay = :dayString AND rh.direction = :direction
     """)
     fun getReviewCountForDayFlow(dayString: String, direction: CardDirection): Flow<Int>
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay = :dayString
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.reviewedDay = :dayString
     """)
     suspend fun getReviewCountForDay(dayString: String): Int
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
     """)
     fun getTotalReviewsCountFlow(): Flow<Int>
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.direction = :direction
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.direction = :direction
     """)
     fun getTotalReviewsCountFlow(direction: CardDirection): Flow<Int>
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.isCorrect = 1
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.isCorrect = 1
     """)
     fun getTotalCorrectReviewsCountFlow(): Flow<Int>
 
     @Query("""
-        SELECT COUNT(*) FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.isCorrect = 1 AND rh.direction = :direction
+        SELECT COUNT(DISTINCT COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id))
+        FROM review_history rh
+        WHERE rh.isCorrect = 1 AND rh.direction = :direction
     """)
     fun getTotalCorrectReviewsCountFlow(direction: CardDirection): Flow<Int>
 
     @Query("""
         SELECT DISTINCT rh.reviewedDay FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL
+        WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != ''
         ORDER BY rh.reviewedDay DESC
     """)
     suspend fun getDistinctReviewedDays(): List<String>
 
     @Query("""
         SELECT DISTINCT rh.reviewedDay FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL AND rh.direction = :direction
+        WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != '' AND rh.direction = :direction
         ORDER BY rh.reviewedDay DESC
     """)
     suspend fun getDistinctReviewedDays(direction: CardDirection): List<String>
 
     @Query("""
-        SELECT 
-            rh.reviewedDay AS reviewedDay,
+        SELECT
+            sub.reviewedDay AS reviewedDay,
             COUNT(*) AS totalCount,
-            SUM(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS correctCount
-        FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL
-        GROUP BY rh.reviewedDay
-        ORDER BY rh.reviewedDay DESC
+            SUM(sub.isCorrect) AS correctCount
+        FROM (
+            SELECT
+                rh.reviewedDay AS reviewedDay,
+                COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id) AS attemptKey,
+                MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
+            FROM review_history rh
+            WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != ''
+            GROUP BY rh.reviewedDay, attemptKey
+        ) sub
+        GROUP BY sub.reviewedDay
+        ORDER BY sub.reviewedDay DESC
         LIMIT :limit
     """)
     suspend fun getRecentDailyStats(limit: Int = 90): List<DayCountRaw>
 
     @Query("""
-        SELECT 
-            rh.reviewedDay AS reviewedDay,
+        SELECT
+            sub.reviewedDay AS reviewedDay,
             COUNT(*) AS totalCount,
-            SUM(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS correctCount
-        FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL AND rh.direction = :direction
-        GROUP BY rh.reviewedDay
-        ORDER BY rh.reviewedDay DESC
+            SUM(sub.isCorrect) AS correctCount
+        FROM (
+            SELECT
+                rh.reviewedDay AS reviewedDay,
+                COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id) AS attemptKey,
+                MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
+            FROM review_history rh
+            WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != '' AND rh.direction = :direction
+            GROUP BY rh.reviewedDay, attemptKey
+        ) sub
+        GROUP BY sub.reviewedDay
+        ORDER BY sub.reviewedDay DESC
         LIMIT :limit
     """)
     suspend fun getRecentDailyStats(limit: Int = 90, direction: CardDirection): List<DayCountRaw>
 
     @Query("""
-        SELECT 
-            rh.reviewedDay AS reviewedDay,
+        SELECT
+            sub.reviewedDay AS reviewedDay,
             COUNT(*) AS totalCount,
-            SUM(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS correctCount
-        FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL
-        GROUP BY rh.reviewedDay
-        ORDER BY rh.reviewedDay DESC
+            SUM(sub.isCorrect) AS correctCount
+        FROM (
+            SELECT
+                rh.reviewedDay AS reviewedDay,
+                COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id) AS attemptKey,
+                MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
+            FROM review_history rh
+            WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != ''
+            GROUP BY rh.reviewedDay, attemptKey
+        ) sub
+        GROUP BY sub.reviewedDay
+        ORDER BY sub.reviewedDay DESC
         LIMIT :limit
     """)
     fun getRecentDailyStatsFlow(limit: Int = 90): Flow<List<DayCountRaw>>
 
     @Query("""
-        SELECT 
-            rh.reviewedDay AS reviewedDay,
+        SELECT
+            sub.reviewedDay AS reviewedDay,
             COUNT(*) AS totalCount,
-            SUM(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS correctCount
-        FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.reviewedDay IS NOT NULL AND rh.direction = :direction
-        GROUP BY rh.reviewedDay
-        ORDER BY rh.reviewedDay DESC
+            SUM(sub.isCorrect) AS correctCount
+        FROM (
+            SELECT
+                rh.reviewedDay AS reviewedDay,
+                COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id) AS attemptKey,
+                MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
+            FROM review_history rh
+            WHERE rh.reviewedDay IS NOT NULL AND rh.reviewedDay != '' AND rh.direction = :direction
+            GROUP BY rh.reviewedDay, attemptKey
+        ) sub
+        GROUP BY sub.reviewedDay
+        ORDER BY sub.reviewedDay DESC
         LIMIT :limit
     """)
     fun getRecentDailyStatsFlow(limit: Int = 90, direction: CardDirection): Flow<List<DayCountRaw>>
@@ -279,22 +300,38 @@ interface ReviewSessionDao {
     suspend fun deleteEmptySessions()
 
     @Query("""
-        SELECT rh.reviewedAt AS reviewedAt, rh.isCorrect AS isCorrect
+        SELECT
+            MAX(rh.reviewedAt) AS reviewedAt,
+            MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
         FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1
-        ORDER BY rh.reviewedAt DESC LIMIT :limit
+        GROUP BY COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id)
+        ORDER BY reviewedAt DESC
+        LIMIT :limit
     """)
     suspend fun getRecentReviewTimestamps(limit: Int = 2000): List<ReviewTimestampRaw>
 
     @Query("""
-        SELECT rh.reviewedAt AS reviewedAt, rh.isCorrect AS isCorrect
+        SELECT
+            MAX(rh.reviewedAt) AS reviewedAt,
+            MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
         FROM review_history rh
-        INNER JOIN concepts c ON rh.conceptId = c.id
-        WHERE c.active = 1 AND rh.direction = :direction
-        ORDER BY rh.reviewedAt DESC LIMIT :limit
+        WHERE rh.direction = :direction
+        GROUP BY COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id)
+        ORDER BY reviewedAt DESC
+        LIMIT :limit
     """)
     suspend fun getRecentReviewTimestamps(limit: Int = 2000, direction: CardDirection): List<ReviewTimestampRaw>
+
+    @Query("""
+        SELECT
+            MAX(rh.reviewedAt) AS reviewedAt,
+            MAX(CASE WHEN rh.isCorrect = 1 THEN 1 ELSE 0 END) AS isCorrect
+        FROM review_history rh
+        GROUP BY COALESCE(NULLIF(rh.reviewAttemptId, ''), rh.id)
+        ORDER BY reviewedAt DESC
+        LIMIT :limit
+    """)
+    fun getRecentReviewTimestampsFlow(limit: Int = 2000): Flow<List<ReviewTimestampRaw>>
 
     @Query("""
         SELECT COUNT(*) FROM (

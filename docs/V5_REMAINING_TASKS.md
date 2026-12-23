@@ -1,8 +1,9 @@
 # چک‌لیست یکپارچه موارد باقیمانده — معماری نسخه ۵ (Yadin Architecture v5)
 
-تاریخ تنظیم: `2026-12-20`  
-وضعیت فعلی کد مخزن: **گام‌های ۱ تا ۵، اتصال واقعی UI/Repository وب و اندروید، صف یکتای فارسی در جهت معکوس (`REVERSE`) و همگام‌سازی دوسویه Push/Pull برای `user_card_state` کامل و در آزمون‌های قابل اجرا سبز هستند.**  
+تاریخ تنظیم: `2026-12-20` · به‌روزرسانی: `2026-12-23`  
+وضعیت فعلی کد مخزن: **گام‌های ۱ تا ۵ و هر ۸ الزام سند `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` در وب، اندروید و سرور پیاده‌سازی و در آزمون‌های قابل‌اجرای محلی سبز شده‌اند؛ اجرای CI گیت‌هاب، تعویض فلگ هاست به `bilingual` و تست عملی مالک محصول باقی مانده است.**  
 اسناد مرجع:
+- `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` (چک‌لیست و وضعیت اجرای ۸ الزام نهایی + یادداشت انتشار اندروید و دستورالعمل هاست)
 - `docs/yadin-db-new-architecture-proposal.md` (طرح نسخه ۵ نهایی)
 - `docs/V5_STEP1_AUDIT_AND_CONTRACT.md` (ممیزی و قرارداد داده)
 - `docs/V5_STEP2_CATALOG_REPORT.md` و `docs/V5_STEP2_AMBIGUITY_AUDIT.json` (کاتالوگ دوزبانه و ممیزی ابهام بذر `144`)
@@ -16,11 +17,11 @@
 
 | بخش | وضعیت | آخرین نتیجه تأییدشده |
 | --- | --- | --- |
-| بک‌اند و دیتابیس زنده (`021`/`022`/`023`/`024`، `V5CutoverConfig`، `SyncService`) | **تاییدشده روی سرور زنده** (`legacy` + `legacyDualWrite = true`، کاتالوگ ۱۴۵ با ۰ مغایرت) | `migrations: up_to_date`، `userCardStateTableReady: true`، `dualIdMismatch: 0` |
-| آزمون‌های PHP و CI (`tests/run.php` و `validate-mariadb` و `stage2b-migration-maria`) | سبز در GitHub Actions | کل مسیرهای CI سبز و مستقر روی سرور |
-| پایتون (آزمون‌های ممیزی، مهاجرت، سایه‌ای، گام ۵ و رگرسیون) | کامل و سبز | **`64/64`** موفق (با ۱ رد مشروط نبود فایل seed محلی) |
-| وب (IndexedDB `v4`، `bilingualReview.js`، صف یکتای `fa`، اولویت سه‌باکتی و تجمیع پاسخ‌ها) | کامل و سبز | **`87/87`** موفق (`521ms`) |
-| اندروید (Room `v18`، `BilingualReviewEngine`، صف یکتای `fa`، اولویت سه‌باکتی و همگام‌سازی دوسویه) | کامل و سبز | **`193/193`** در `26` مجموعه (۰ خطا) |
+| بک‌اند و دیتابیس زنده (`021`/`022`/`023`/`024`، `V5CutoverConfig`، `SyncService`) | **تاییدشده روی سرور زنده** (`shadow` + `legacyDualWrite = true`، کاتالوگ ۱۴۵ با ۰ مغایرت) | `migrations: up_to_date`، `userCardStateTableReady: true`، `dualIdMismatch: 0` |
+| آزمون‌های PHP و CI (`tests/run.php` و `validate-mariadb` و `stage2b-migration-maria`) | سبز در دور قبلی CI؛ در انتظار اجرای CI پس از آخرین تغییرات | اجرای خودکار در GitHub Actions |
+| پایتون (آزمون‌های ممیزی، مهاجرت، سایه‌ای، گام ۵ و الزامات ۸گانه) | کامل و سبز در کانتینر | **`66` موفق + `1` رد مشروط** (`67` کل؛ رد مشروط نبود فایل seed محلی) |
+| وب (IndexedDB `v4`، `bilingualReview.js`، `clock.js`، صف یکتای `fa`، تفکیک آمار و کتابخانه مستقل) | کامل و سبز در کانتینر | **`90/90` موفق** (`node --test`) + **`0` خطای سینتکس** (`node --check`) |
+| اندروید (Room `v18`، `BilingualReviewEngine`، تفکیک آمار، حذف سوایپ، اصلاح استمرار و کاتالوگ `fa`) | کد و تست‌ها کامل؛ بیلد پیشین `193/193` سبز بود و تست‌های جدید در انتظار CI هستند | اعتبارسنجی XML و تراز کاتلین در کانتینر موفق؛ `:app:testDebugUnitTest` در GitHub Actions |
 
 ---
 
@@ -103,9 +104,9 @@
   - وب: پیاده‌سازی `resolveActivePromptPool`، اولویت‌بندی سه‌باکتی جهت مقابل، یکپارچه‌سازی شاخص‌های کتابخانه و پیشخوان با صف یکتای فارسی، نمایش `combinedAnswerDisplay` و رفع باگ‌های حالت سایه‌ای و آزمون چندگزینه‌ای.
   - اندروید: پیاده‌سازی کامل استقلال جهت و صف فارسی در `ReviewRepository.kt` و `BilingualReviewEngine.kt`، تفکیک پرچم‌ها و متن‌های کتابخانه در `LibraryScreen.kt`، دریافت خودکار وضعیت کات‌اور از `/api/v1/ready` در `CloudApiClient.kt` و ذخیره در `SettingsRepository.kt`.
 - [x] **مرحله ۴ — آزمون‌های خودکار و راستی‌آزمایی برابری (Parity & Acceptance):**
-  - اجرای ۸۷ آزمون جاوااسکریپت (`tests/*.test.mjs`) با موفقیت ۱۰۰٪ (`87/87 pass`).
-  - اجرای ۶۴ آزمون پایتون با موفقیت ۱۰۰٪ (`64/64 pass`).
-  - اعتبارسنجی سینتکس و قراردادهای تمام فایل‌های تغییریافته بدون کوچک‌ترین خطا.
-- [ ] **مرحله ۵ — تست عملی نهایی توسط کاربر روی گوشی و مرورگر:**
-  - استقرار روی سرور و بررسی لاگ‌های حالت `shadow`.
-  - راستی‌آزمایی تجربه کاربری در وب و اندروید توسط کاربر طبق دستورالعمل `docs/V5_STEP5_CUTOVER_RUNBOOK.md`.
+  - اجرای ۹۰ آزمون جاوااسکریپت (`tests/*.test.mjs`) با موفقیت ۱۰۰٪ (`90/90 pass`) و `node --check` بدون خطا.
+  - اجرای ۶۷ آزمون پایتون (`66` موفق + `1` رد مشروط نبود فایل seed محلی).
+  - اعتبارسنجی XML منابع اندروید و تراز سینتکس فایل‌های کاتلین بدون خطا؛ تست‌های جدید اندروید و PHP در GitHub Actions CI اجرا می‌شوند.
+- [ ] **مرحله ۵ — فعال‌سازی هاست و تست عملی نهایی توسط مالک محصول روی گوشی و مرورگر:**
+  - عبور بیلد GitHub Actions، پشتیبان‌گیری از MariaDB و تغییر `.github/workflows/deploy.yml` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`).
+  - راستی‌آزمایی تجربه کاربری در وب و اندروید طبق `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` و `docs/V5_STEP5_CUTOVER_RUNBOOK.md`.

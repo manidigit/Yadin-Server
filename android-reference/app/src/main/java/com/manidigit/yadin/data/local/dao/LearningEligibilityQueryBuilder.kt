@@ -37,16 +37,21 @@ object LearningEligibilityQueryBuilder {
         todayDayString: String,
         practiceFilter: String,
         freePracticeFocus: Int,
-        exactStage: Stage? = null
+        exactStage: Stage? = null,
+        includeUninitialized: Boolean = false
     ) {
         if (freePracticeFocus == 1) {
             sql.append("EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)")
             return
         }
 
+        val stageExpr = if (includeUninitialized) "COALESCE(ls.stage, 'DAILY')" else "ls.stage"
+        val sm2RepsExpr = if (includeUninitialized) "COALESCE(ls.sm2Repetitions, 0)" else "ls.sm2Repetitions"
+        val fsrsRepsExpr = if (includeUninitialized) "COALESCE(ls.fsrsReps, 0)" else "ls.fsrsReps"
+
         if (exactStage == Stage.LEARNED) {
             sql.append(
-                "ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                "$stageExpr = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
             )
             args.add(todayDayString)
             args.add(todayDayString)
@@ -56,7 +61,7 @@ object LearningEligibilityQueryBuilder {
         when (reviewType) {
             "DAILY", "WEEKLY", "MONTHLY" -> {
                 sql.append(
-                    "ls.stage = ? AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                    "$stageExpr = ? AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
                 )
                 args.add(reviewType)
                 args.add(todayDayString)
@@ -65,8 +70,8 @@ object LearningEligibilityQueryBuilder {
 
             "LEARNED" -> {
                 sql.append(
-                    "ls.stage = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) " +
-                        "AND ((ls.nextReviewDay IS NULL AND ls.sm2Repetitions = 0 AND ls.fsrsReps = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
+                    "$stageExpr = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) " +
+                        "AND ((ls.nextReviewDay IS NULL AND $sm2RepsExpr = 0 AND $fsrsRepsExpr = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
                 )
                 args.add(todayDayString)
                 args.add(todayDayString)
@@ -74,7 +79,7 @@ object LearningEligibilityQueryBuilder {
 
             "RANDOM" -> {
                 sql.append(
-                    "ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                    "$stageExpr != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
                 )
                 args.add(todayDayString)
                 args.add(todayDayString)
@@ -83,8 +88,8 @@ object LearningEligibilityQueryBuilder {
             "SM2", "FSRS" -> {
                 sql.append(
                     "(ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (" +
-                        "(ls.stage != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) OR " +
-                        "(ls.stage = 'LEARNED' AND (ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?)" +
+                        "($stageExpr != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) OR " +
+                        "($stageExpr = 'LEARNED' AND ($sm2RepsExpr > 0 OR $fsrsRepsExpr > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?)" +
                         ")"
                 )
                 args.add(todayDayString)
@@ -127,11 +132,18 @@ object LearningEligibilityQueryBuilder {
         allowGlobalFreshFallback: Int = 1,
         pilotEnabled: Int? = null,
         exactStage: Stage? = null,
-        promptLanguage: String = "es"
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
     ) {
-        sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND ls.direction = ? AND (")
-        args.add(promptLanguage)
-        args.add(direction.name)
+        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
+        if (includeUninitialized) {
+            sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND (")
+            args.add(promptLanguage)
+        } else {
+            sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND ls.direction = ? AND (")
+            args.add(promptLanguage)
+            args.add(direction.name)
+        }
         appendDuePredicate(
             sql = sql,
             args = args,
@@ -139,9 +151,20 @@ object LearningEligibilityQueryBuilder {
             todayDayString = todayDayString,
             practiceFilter = practiceFilter,
             freePracticeFocus = freePracticeFocus,
-            exactStage = exactStage
+            exactStage = exactStage,
+            includeUninitialized = includeUninitialized
         )
         sql.append(")")
+        if (requireActiveEsLink) {
+            sql.append(
+                " AND EXISTS (" +
+                    "SELECT 1 FROM translations tr_req " +
+                    "INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId " +
+                    "WHERE tr_req.faId = c.id AND tr_req.deletedAt IS NULL " +
+                    "AND ec_req.active = 1 AND ec_req.languageCode = 'es'" +
+                    ")"
+            )
+        }
 
         if (onlyFocused != 0) {
             sql.append(" AND EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1)")
@@ -260,13 +283,23 @@ object LearningEligibilityQueryBuilder {
         todayDayString: String,
         practiceFilter: String = "ALL",
         exactStage: Stage? = null,
-        promptLanguage: String = "es"
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
-        val sql = StringBuilder(
-            "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id"
-        )
+        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
+        val sql = if (includeUninitialized) {
+            args.add(direction.name)
+            StringBuilder(
+                "SELECT COUNT(DISTINCT c.id) FROM concepts c " +
+                    "LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = ?)"
+            )
+        } else {
+            StringBuilder(
+                "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
+                    "INNER JOIN concepts c ON ls.conceptId = c.id"
+            )
+        }
         appendEligibilityWhere(
             sql = sql,
             args = args,
@@ -275,7 +308,8 @@ object LearningEligibilityQueryBuilder {
             todayDayString = todayDayString,
             practiceFilter = practiceFilter,
             exactStage = exactStage,
-            promptLanguage = promptLanguage
+            promptLanguage = promptLanguage,
+            requireActiveEsLink = requireActiveEsLink
         )
         return SqlQuerySpec(sql.toString(), args)
     }
@@ -512,9 +546,11 @@ object LearningEligibilityQueryBuilder {
         grammarRoles: List<String> = emptyList(),
         onlyNegatives: Int = 0,
         oppositeDirection: CardDirection? = null,
-        promptLanguage: String = "es"
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
+        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
         val oppTierSelect = if (oppositeDirection != null) {
             "CASE " +
                 "WHEN ls_opp.stage = 'LEARNED' THEN 1 " +
@@ -523,20 +559,44 @@ object LearningEligibilityQueryBuilder {
         } else {
             "3"
         }
-        val sql = StringBuilder(
-            "SELECT ls.conceptId AS conceptId, " +
-                "c.scope AS scope, " +
-                "COALESCE(ds.current, 'EASY') AS current, " +
-                "c.priorityStage AS priorityStage, " +
-                "ls.nextReviewDay AS nextReviewDay, " +
-                "CASE WHEN $IS_PRACTICED_SQL THEN 1 ELSE 0 END AS isPracticed, " +
-                "$oppTierSelect AS oppositeTier " +
-                "FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
-        )
+        val practicedExpr = if (includeUninitialized) {
+            "CASE WHEN ls.conceptId IS NOT NULL AND (ls.lastReviewedDay IS NOT NULL OR COALESCE(ls.stage, 'DAILY') != 'DAILY' OR COALESCE(ls.sm2Repetitions, 0) > 0 OR COALESCE(ls.fsrsReps, 0) > 0) THEN 1 ELSE 0 END"
+        } else {
+            "CASE WHEN $IS_PRACTICED_SQL THEN 1 ELSE 0 END"
+        }
+        val sql = if (includeUninitialized) {
+            args.add(direction.name)
+            args.add(direction.name)
+            StringBuilder(
+                "SELECT c.id AS conceptId, " +
+                    "c.scope AS scope, " +
+                    "COALESCE(ls.stage, 'DAILY') AS stage, " +
+                    "COALESCE(ds.current, 'EASY') AS current, " +
+                    "c.priorityStage AS priorityStage, " +
+                    "ls.nextReviewDay AS nextReviewDay, " +
+                    "$practicedExpr AS isPracticed, " +
+                    "$oppTierSelect AS oppositeTier " +
+                    "FROM concepts c " +
+                    "LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = ?) " +
+                    "LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = ?)"
+            )
+        } else {
+            StringBuilder(
+                "SELECT ls.conceptId AS conceptId, " +
+                    "c.scope AS scope, " +
+                    "COALESCE(ds.current, 'EASY') AS current, " +
+                    "c.priorityStage AS priorityStage, " +
+                    "ls.nextReviewDay AS nextReviewDay, " +
+                    "$practicedExpr AS isPracticed, " +
+                    "$oppTierSelect AS oppositeTier " +
+                    "FROM learning_states ls " +
+                    "INNER JOIN concepts c ON ls.conceptId = c.id " +
+                    "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+            )
+        }
         if (oppositeDirection != null) {
-            sql.append(" LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = ls.conceptId AND ls_opp.direction = ?)")
+            val idCol = if (includeUninitialized) "c.id" else "ls.conceptId"
+            sql.append(" LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = $idCol AND ls_opp.direction = ?)")
             args.add(oppositeDirection.name)
         }
         appendEligibilityWhere(
@@ -555,7 +615,8 @@ object LearningEligibilityQueryBuilder {
             categoryIds = categoryIds,
             hasEntryTypeFilter = hasEntryTypeFilter,
             entryTypes = entryTypes,
-            promptLanguage = promptLanguage
+            promptLanguage = promptLanguage,
+            requireActiveEsLink = requireActiveEsLink
         )
         return SqlQuerySpec(sql.toString(), args)
     }

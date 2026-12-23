@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
+import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
@@ -116,7 +117,7 @@ interface LearningDao {
 
     // Due cards for review:
     // Respects same-day lock (lastReviewedDay != today), Leitner scheduling, and mature SM-2/FSRS scheduled cards
-    @RawQuery(observedEntities = [LearningStateEntity::class, ConceptEntity::class])
+    @RawQuery(observedEntities = [LearningStateEntity::class, ConceptEntity::class, TranslationEntity::class])
     fun observeDueCountRaw(query: SupportSQLiteQuery): Flow<Int>
 
     @RawQuery
@@ -131,32 +132,53 @@ interface LearningDao {
     @RawQuery
     suspend fun queryFilteredCandidateMetasRaw(query: SupportSQLiteQuery): List<CandidateMetaRaw>
 
-    fun getDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+    fun getDueCountFlow(
+        direction: CardDirection,
+        todayDayString: String,
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
+    ): Flow<Int> =
         observeDueCountRaw(
             LearningEligibilityQueryBuilder.buildDueCountSpec(
                 direction = direction,
                 reviewType = "FSRS",
                 todayDayString = todayDayString,
-                practiceFilter = "ALL"
+                practiceFilter = "ALL",
+                promptLanguage = promptLanguage,
+                requireActiveEsLink = requireActiveEsLink
             ).toSupportSQLiteQuery()
         )
 
-    fun getPracticedDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+    fun getPracticedDueCountFlow(
+        direction: CardDirection,
+        todayDayString: String,
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
+    ): Flow<Int> =
         observeDueCountRaw(
             LearningEligibilityQueryBuilder.buildDueCountSpec(
                 direction = direction,
                 reviewType = "FSRS",
                 todayDayString = todayDayString,
-                practiceFilter = "PRACTICED"
+                practiceFilter = "PRACTICED",
+                promptLanguage = promptLanguage,
+                requireActiveEsLink = requireActiveEsLink
             ).toSupportSQLiteQuery()
         )
 
-    fun getRandomDueCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+    fun getRandomDueCountFlow(
+        direction: CardDirection,
+        todayDayString: String,
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
+    ): Flow<Int> =
         observeDueCountRaw(
             LearningEligibilityQueryBuilder.buildDueCountSpec(
                 direction = direction,
                 reviewType = "RANDOM",
-                todayDayString = todayDayString
+                todayDayString = todayDayString,
+                promptLanguage = promptLanguage,
+                requireActiveEsLink = requireActiveEsLink
             ).toSupportSQLiteQuery()
         )
 
@@ -201,24 +223,284 @@ interface LearningDao {
     """)
     suspend fun getStageBreakdown(direction: CardDirection): List<StageCount>
 
-    fun getDueCountByStageFlow(direction: CardDirection, stage: Stage, todayDayString: String): Flow<Int> =
+    fun getDueCountByStageFlow(
+        direction: CardDirection,
+        stage: Stage,
+        todayDayString: String,
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
+    ): Flow<Int> =
         observeDueCountRaw(
             LearningEligibilityQueryBuilder.buildDueCountSpec(
                 direction = direction,
                 reviewType = stage.name,
                 todayDayString = todayDayString,
-                exactStage = stage
+                exactStage = stage,
+                promptLanguage = promptLanguage,
+                requireActiveEsLink = requireActiveEsLink
             ).toSupportSQLiteQuery()
         )
 
-    fun getLearnedAvailableCountFlow(direction: CardDirection, todayDayString: String): Flow<Int> =
+    fun getLearnedAvailableCountFlow(
+        direction: CardDirection,
+        todayDayString: String,
+        promptLanguage: String = "es",
+        requireActiveEsLink: Boolean = false
+    ): Flow<Int> =
         observeDueCountRaw(
             LearningEligibilityQueryBuilder.buildDueCountSpec(
                 direction = direction,
                 reviewType = "LEARNED",
-                todayDayString = todayDayString
+                todayDayString = todayDayString,
+                promptLanguage = promptLanguage,
+                requireActiveEsLink = requireActiveEsLink
             ).toSupportSQLiteQuery()
         )
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND COALESCE(ls.stage, 'DAILY') = :stage
+    """)
+    fun getCountByStageForPromptFlow(
+        direction: CardDirection,
+        stage: Stage,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Flow<Int>
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND COALESCE(ls.stage, 'DAILY') = :stage
+    """)
+    suspend fun getCountByStageForPrompt(
+        direction: CardDirection,
+        stage: Stage,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Int
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND ls.lastReviewedDay IS NULL
+    """)
+    fun getUnstartedCountForPromptFlow(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Flow<Int>
+
+    @Query("""
+        SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count
+        FROM concepts c
+        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+        GROUP BY COALESCE(ds.current, 'EASY')
+    """)
+    fun getDifficultyBreakdownForPromptFlow(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Flow<List<DifficultyCount>>
+
+    @Query("""
+        SELECT
+            SUM(
+                CASE
+                    WHEN ls.lastReviewedDay IS NULL THEN 0.0
+                    WHEN ls.stage = 'LEARNED' THEN 100.0
+                    WHEN ls.stage = 'MONTHLY' THEN 80.0
+                    WHEN ls.stage = 'WEEKLY' THEN 60.0
+                    WHEN ls.stage = 'DAILY' THEN 35.0
+                    ELSE 0.0
+                END
+            ) AS totalScore,
+            COUNT(DISTINCT c.id) AS totalActive
+        FROM concepts c
+        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+    """)
+    fun getProgressScoreForPromptFlow(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Flow<ProgressCalculationRaw>
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND ls.lastReviewedDay IS NOT NULL
+    """)
+    fun getPracticedWordsCountForPromptFlow(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Flow<Int>
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND COALESCE(ls.stage, 'DAILY') = :stage
+          AND ls.lastReviewedDay IS NOT NULL
+    """)
+    suspend fun getPracticedCountByStageForPrompt(
+        direction: CardDirection,
+        stage: Stage,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Int
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        INNER JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND ds.hasReachedVeryHard = 1
+          AND (ds.current = 'EASY' OR ds.current = 'MEDIUM')
+    """)
+    suspend fun getMasteredHardWordsCountForPrompt(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Int
+
+    @Query("""
+        SELECT ls.nextReviewDay, COUNT(DISTINCT c.id) AS count
+        FROM concepts c
+        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND ls.nextReviewDay IS NOT NULL
+          AND (ls.stage != 'LEARNED' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)
+          AND ls.nextReviewDay >= :startDay AND ls.nextReviewDay <= :endDay
+        GROUP BY ls.nextReviewDay
+    """)
+    suspend fun getScheduledReviewsByDayForPrompt(
+        direction: CardDirection,
+        startDay: String,
+        endDay: String,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): List<DayScheduledRaw>
+
+    @Query("""
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations tr_req
+              INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+              WHERE tr_req.faId = c.id
+                AND tr_req.deletedAt IS NULL
+                AND ec_req.active = 1
+                AND ec_req.languageCode = 'es'
+          ))
+          AND ls.lastReviewedDay IS NOT NULL
+          AND ls.lastReviewedDay != :todayDayString
+          AND ls.nextReviewDay IS NOT NULL
+          AND ls.nextReviewDay <= :todayDayString
+          AND (ls.stage != 'LEARNED' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)
+    """)
+    suspend fun getOverduePracticedCountForPrompt(
+        direction: CardDirection,
+        todayDayString: String,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): Int
 
     suspend fun getFilteredCandidateConceptIds(
         direction: CardDirection,

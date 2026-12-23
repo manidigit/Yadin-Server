@@ -176,6 +176,56 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         self.assertEqual(len(classified["MAPPED_EXACT"]), 1)
         self.assertEqual(len(classified["AMBIGUOUS_UNRESOLVED"]), 1)
 
+    def test_remaining_requirements_flashcard_swipe_removed_on_android_and_web(self):
+        flashcard_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/FlashcardScreen.kt")
+        review_views_js = read_text("web/js/ui/reviewViews.js")
+        for forbidden in ["detectHorizontalDragGestures", "pointerInput", "offsetX", "SwipeDirection"]:
+            self.assertNotIn(
+                forbidden,
+                flashcard_kt,
+                f"FlashcardScreen.kt must not contain swipe gesture handler `{forbidden}`.",
+            )
+        for forbidden_js in ["touchstart", "touchmove", "touchend", "pointermove"]:
+            self.assertNotIn(forbidden_js, review_views_js.lower())
+
+    def test_remaining_requirements_account_vs_direction_stats_separation_android_and_web(self):
+        vocab_repo_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+        stats_vm_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/viewmodel/StatisticsViewModel.kt")
+        progress_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/ProgressScreen.kt")
+        review_engine_js = read_text("web/js/core/reviewEngine.js")
+        views_js = read_text("web/js/ui/views.js")
+
+        # Android keeps account-wide daily stats (direction = null) alongside direction-scoped stats
+        self.assertIn("getRecentDailyStatsFlow(null)", stats_vm_kt)
+        self.assertIn("getDirectionDailyStatsFlow", stats_vm_kt)
+        self.assertIn("calculateBestStreakDays", vocab_repo_kt)
+        self.assertIn("accountReviewedTodayCount", vocab_repo_kt)
+        self.assertIn("hasDirectionHistory", progress_kt)
+
+        # Web keeps account object + direction-scoped fields + distinct Persian section titles
+        self.assertIn("bestStreakDays", review_engine_js)
+        self.assertIn("hasDirectionHistory", review_engine_js)
+        self.assertIn("کل حساب — همه جهت‌ها", views_js)
+        self.assertIn("آمار جهت فعال", views_js)
+        self.assertIn("بدون سابقه", views_js)
+
+    def test_remaining_requirements_android_and_web_independent_fa_library_read_only_and_preparing_guard(self):
+        library_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/LibraryScreen.kt")
+        word_detail_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/WordDetailScreen.kt")
+        vocab_repo_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+        main_activity_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/MainActivity.kt")
+        views_js = read_text("web/js/ui/views.js")
+        main_js = read_text("web/js/main.js")
+
+        self.assertIn("isFaConcept", library_kt)
+        self.assertIn("isCatalogReady", library_kt)
+        self.assertIn("isCatalogReadyForDirection", vocab_repo_kt)
+        self.assertIn("isCatalogReadyForDirection", main_activity_kt)
+        self.assertIn("isReadOnlyConcept", word_detail_kt)
+        self.assertIn("word_readonly_bilingual_badge", word_detail_kt)
+        self.assertIn("catalogPreparing", views_js)
+        self.assertIn("latestHydrateSeq", main_js)
+
 
 if __name__ == "__main__":
     unittest.main()

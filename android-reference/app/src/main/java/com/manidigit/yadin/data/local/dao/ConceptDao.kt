@@ -84,6 +84,21 @@ interface ConceptDao {
     @Query("SELECT COUNT(*) FROM concepts WHERE active = 1 AND languageCode = 'es'")
     suspend fun getActiveConceptCount(): Int
 
+    @Query("""
+        SELECT COUNT(DISTINCT c.id) FROM concepts c
+        WHERE c.active = 1
+          AND c.languageCode = :promptLanguage
+          AND (:requireEsLink = 0 OR EXISTS (
+              SELECT 1 FROM translations t
+              INNER JOIN concepts ec ON ec.id = t.esId
+              WHERE t.faId = c.id
+                AND t.deletedAt IS NULL
+                AND ec.active = 1
+                AND ec.languageCode = 'es'
+          ))
+    """)
+    suspend fun getActiveConceptCountForPrompt(promptLanguage: String, requireEsLink: Int): Int
+
     @Query("SELECT COUNT(*) FROM concepts WHERE languageCode = 'es'")
     suspend fun getTotalConceptCount(): Int
 
@@ -251,14 +266,28 @@ interface ConceptDao {
         LEFT JOIN contents cnt ON c.id = cnt.conceptId
         LEFT JOIN learning_states ls ON (c.id = ls.conceptId AND ls.direction = :direction)
         LEFT JOIN difficulty_states ds ON (c.id = ds.conceptId AND ds.direction = :direction)
-        WHERE c.languageCode = 'es'
+        WHERE c.languageCode = :promptLanguage
         AND ((:onlyInactive = 0 AND c.active = 1) OR (:onlyInactive = 1 AND c.active = 0))
+        AND (:requireEsLink = 0 OR EXISTS (
+            SELECT 1 FROM translations tr_req
+            INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+            WHERE tr_req.faId = c.id
+              AND tr_req.deletedAt IS NULL
+              AND ec_req.active = 1
+              AND ec_req.languageCode = 'es'
+        ))
         AND (:query = '' 
+             OR c.fullText LIKE '%' || :query || '%'
              OR cnt.text LIKE '%' || :query || '%' 
              OR cnt.canonicalKey LIKE '%' || :query || '%' 
              OR cnt.note LIKE '%' || :query || '%'
              OR (:searchKey != '' AND (
-                 cnt.canonicalKey LIKE '%' || :searchKey || '%'
+                 c.fullText LIKE '%' || :searchKey || '%'
+                 OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                     LOWER(COALESCE(c.fullText, '')),
+                     'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
+                     LIKE '%' || :searchKey || '%'
+                 OR cnt.canonicalKey LIKE '%' || :searchKey || '%'
                  OR cnt.text LIKE '%' || :searchKey || '%'
                  OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
                     LOWER(cnt.canonicalKey),
@@ -266,7 +295,7 @@ interface ConceptDao {
                     'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
                     LIKE '%' || :searchKey || '%'
              ))
-             OR EXISTS (
+             OR (c.languageCode = 'es' AND EXISTS (
                  SELECT 1 FROM translations t
                  INNER JOIN concepts fc ON fc.id = t.faId
                  WHERE t.esId = c.id
@@ -284,10 +313,35 @@ interface ConceptDao {
                                LIKE '%' || :searchKey || '%'
                        ))
                    )
-             )
+             ))
+             OR (c.languageCode = 'fa' AND EXISTS (
+                 SELECT 1 FROM translations t
+                 INNER JOIN concepts ec ON ec.id = t.esId
+                 LEFT JOIN contents ec_cnt ON ec_cnt.conceptId = ec.id
+                 WHERE t.faId = c.id
+                   AND t.deletedAt IS NULL
+                   AND ec.languageCode = 'es'
+                   AND ec.active = 1
+                   AND (
+                       ec.fullText LIKE '%' || :query || '%'
+                       OR t.note LIKE '%' || :query || '%'
+                       OR ec_cnt.text LIKE '%' || :query || '%'
+                       OR ec_cnt.canonicalKey LIKE '%' || :query || '%'
+                       OR ec_cnt.note LIKE '%' || :query || '%'
+                       OR (:searchKey != '' AND (
+                           ec.fullText LIKE '%' || :searchKey || '%'
+                           OR ec_cnt.canonicalKey LIKE '%' || :searchKey || '%'
+                           OR ec_cnt.text LIKE '%' || :searchKey || '%'
+                           OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                               LOWER(COALESCE(ec_cnt.canonicalKey, ec.fullText, '')),
+                               'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u'), 'ü', 'u'), 'ñ', 'n'), '${'\u200C'}', '')
+                               LIKE '%' || :searchKey || '%'
+                       ))
+                   )
+             ))
         )
         AND (:categoryId IS NULL OR c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
-        AND (:stage IS NULL OR ls.stage = :stage)
+        AND (:stage IS NULL OR COALESCE(ls.stage, 'DAILY') = :stage)
         AND (:difficulty IS NULL OR COALESCE(ds.current, 'EASY') = :difficulty)
         AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
         AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
@@ -308,7 +362,9 @@ interface ConceptDao {
         grammarRoles: List<String> = listOf(""),
         onlyNegatives: Int = 0,
         limit: Int = 50,
-        offset: Int = 0
+        offset: Int = 0,
+        promptLanguage: String = "es",
+        requireEsLink: Int = 0
     ): List<ConceptEntity>
 
     @Query("""
@@ -429,4 +485,37 @@ interface ConceptDao {
         ORDER BY totalWords DESC
     """)
     suspend fun getCategoryMasteryRaw(direction: CardDirection): List<CategoryMasteryRaw>
+
+    @Query("""
+        SELECT 
+            cat.id AS categoryId,
+            cat.name AS categoryName,
+            COUNT(DISTINCT c.id) AS totalWords,
+            COUNT(DISTINCT CASE WHEN ls.stage = 'LEARNED' THEN c.id END) AS learnedWords
+        FROM categories cat
+        INNER JOIN concepts c ON (
+            c.active = 1 AND c.languageCode = :promptLanguage
+            AND (:requireEsLink = 0 OR EXISTS (
+                SELECT 1 FROM translations tr_req
+                INNER JOIN concepts ec_req ON ec_req.id = tr_req.esId
+                WHERE tr_req.faId = c.id
+                  AND tr_req.deletedAt IS NULL
+                  AND ec_req.active = 1
+                  AND ec_req.languageCode = 'es'
+            ))
+            AND (
+                c.categoryId = cat.id OR
+                EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = cat.id)
+            )
+        )
+        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        GROUP BY cat.id
+        HAVING totalWords > 0
+        ORDER BY totalWords DESC
+    """)
+    suspend fun getCategoryMasteryRawForPrompt(
+        direction: CardDirection,
+        promptLanguage: String,
+        requireEsLink: Int
+    ): List<CategoryMasteryRaw>
 }

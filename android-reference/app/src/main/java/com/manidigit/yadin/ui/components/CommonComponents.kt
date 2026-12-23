@@ -529,18 +529,20 @@ fun FocusStarButton(
 fun StreakChip(
     streakDays: Int,
     hasReviewedToday: Boolean = false,
+    isLoaded: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalYadinColors.current
     val shapes = LocalYadinShapes.current
     val shape = shapes.pill
-    val contentColor = if (hasReviewedToday) colors.warning else colors.onSurfaceVariant
-    val backgroundColor = if (hasReviewedToday) {
+    val isActiveToday = isLoaded && hasReviewedToday
+    val contentColor = if (isActiveToday) colors.warning else colors.onSurfaceVariant
+    val backgroundColor = if (isActiveToday) {
         colors.warning.copy(alpha = 0.18f)
     } else {
         colors.onSurfaceVariant.copy(alpha = 0.14f)
     }
-    val borderColor = if (hasReviewedToday) {
+    val borderColor = if (isActiveToday) {
         colors.warning.copy(alpha = 0.45f)
     } else {
         colors.outline.copy(alpha = 0.55f)
@@ -562,7 +564,11 @@ fun StreakChip(
             modifier = Modifier.size(18.dp)
         )
         Text(
-            text = "${streakDays.formatDigits()} ${stringResource(R.string.home_streak_days_suffix)}",
+            text = if (!isLoaded) {
+                stringResource(R.string.stats_streak_loading)
+            } else {
+                "${streakDays.formatDigits()} ${stringResource(R.string.home_streak_days_suffix)}"
+            },
             color = contentColor,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold

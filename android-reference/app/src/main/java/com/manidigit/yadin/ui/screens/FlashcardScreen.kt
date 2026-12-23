@@ -1,13 +1,9 @@
 package com.manidigit.yadin.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -246,17 +242,9 @@ fun FlashcardScreen(
     val backScrollState = rememberScrollState()
     val cardListState = rememberLazyListState()
 
-    var dragOffset by remember { mutableStateOf(0f) }
-    val animatedOffsetX by animateFloatAsState(
-        targetValue = dragOffset,
-        animationSpec = spring(),
-        label = "dragOffset"
-    )
-
     val rotationAnimatable = remember { Animatable(0f) }
 
     LaunchedEffect(currentIndex) {
-        dragOffset = 0f
         showHelpDialog = false
         hintRevealCount = 0
         frontScrollState.scrollTo(0)
@@ -412,33 +400,7 @@ fun FlashcardScreen(
                     .fillMaxSize()
                     .graphicsLayer {
                         rotationY = rotationAnimatable.value
-                        translationX = animatedOffsetX
-                        rotationZ = (animatedOffsetX / 25f).coerceIn(-12f, 12f)
                         cameraDistance = 16f * density
-                    }
-                    .pointerInput(currentIndex, isFlipped, hasAnswered) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (!isFlipped || hasAnswered) {
-                                    dragOffset = 0f
-                                } else if (dragOffset > 150f) {
-                                    dragOffset = 0f
-                                    if (isSm2Mode || isFsrsMode) onSm2Answer(Sm2Quality.GOOD) else onAnswer(true)
-                                } else if (dragOffset < -150f) {
-                                    dragOffset = 0f
-                                    if (isSm2Mode || isFsrsMode) onSm2Answer(Sm2Quality.AGAIN) else onAnswer(false)
-                                } else {
-                                    dragOffset = 0f
-                                }
-                            },
-                            onDragCancel = { dragOffset = 0f },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                if (isFlipped && !hasAnswered) {
-                                    dragOffset += dragAmount
-                                }
-                            }
-                        )
                     }
                     .clickable(enabled = !rotationAnimatable.isRunning) { onFlip() },
                 shape = RoundedCornerShape(dimensions.cornerLarge),

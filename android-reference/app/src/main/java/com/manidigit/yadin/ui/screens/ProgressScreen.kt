@@ -87,6 +87,7 @@ fun ProgressScreen(
     upcomingForecast: List<ReviewForecastItem> = emptyList(),
     studyHourBuckets: List<StudyHourBucket> = emptyList(),
     categoryMastery: List<CategoryMasteryItem> = emptyList(),
+    directionDailyStats: List<DayCountRaw> = dailyStats,
     onRefresh: () -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -94,14 +95,16 @@ fun ProgressScreen(
     val dimensions = LocalYadinDimensions.current
     val context = LocalContext.current
 
+    val isCatalogReady = !statistics.isLoaded || statistics.isCatalogReadyForDirection
+    val hasDirectionHistory = statistics.hasDirectionHistory && statistics.totalReviewsCount > 0
     val totalReviewed = statistics.totalReviewsCount
-    val totalAccuracy = if (totalReviewed > 0) {
+    val totalAccuracy = if (hasDirectionHistory && totalReviewed > 0) {
         ((totalCorrectCount.toFloat() / totalReviewed) * 100).toInt().coerceIn(0, 100)
     } else 0
 
-    // Calculations for Review Accuracy breakdown (امروز، این هفته، این ماه، مجموع کل)
+    // Calculations for active-direction Review Accuracy breakdown (امروز، این هفته، این ماه، مجموع کل)
     val today = ClockAndDayMath.todayDayString()
-    val statMap = dailyStats.associateBy { it.reviewedDay }
+    val statMap = directionDailyStats.associateBy { it.reviewedDay }
 
     // امروز (Today)
     val todayStat = statMap[today]
@@ -157,74 +160,174 @@ fun ProgressScreen(
             )
         }
 
-        // نوار رگبار متوالی (Streak Badge)
-        if (statistics.currentStreakDays > 0) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.warning.copy(alpha = 0.12f))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = YadinIcons.streakFire,
-                        contentDescription = null,
-                        tint = colors.warning,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.progress_streak_days_fmt, statistics.currentStreakDays.formatDigits()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.warning
-                    )
-                }
-            }
-        }
-
-        // ۱. کارت‌های خلاصه (سه عدد با YadinStatTile و آیکون‌های استاندارد ۶گانه):
-        // - دقت کل: درصد
-        // - یادگرفته: تعداد واژه‌ها (School)
-        // - کل واژه‌ها تمرین شده: تعداد (AssignmentTurnedIn)
+        // بخش ۱: کل حساب — همه جهت‌ها (Account-wide metrics invariant to direction switch)
         item {
+            val streakLoading = !statistics.isLoaded
+            val reviewedTodayAccount = statistics.accountReviewedTodayCount > 0
+            val streakTint = if (reviewedTodayAccount && !streakLoading) colors.warning else colors.onSurfaceVariant
+            val streakValueText = if (streakLoading) {
+                stringResource(R.string.stats_streak_loading)
+            } else {
+                stringResource(R.string.progress_streak_days_fmt, statistics.currentStreakDays.formatDigits())
+            }
             YadinCard(
                 modifier = Modifier.fillMaxWidth(),
                 backgroundColor = colors.surface
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    YadinStatTile(
-                        title = stringResource(R.string.progress_total_accuracy),
-                        value = "${totalAccuracy.formatDigits()}%",
-                        icon = getReviewModeIcon(ReviewMode.QUIZ),
-                        accentColor = colors.success,
-                        modifier = Modifier.weight(1f)
+                    YadinSectionHeader(
+                        title = stringResource(R.string.stats_section_account_title),
+                        subtitle = stringResource(R.string.stats_section_account_subtitle),
+                        icon = YadinIcons.streakFire,
+                        iconTint = streakTint,
+                        trailingContent = {
+                            Text(
+                                text = streakValueText,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = streakTint
+                            )
+                        }
                     )
-                    YadinStatTile(
-                        title = stringResource(R.string.progress_mastered_words),
-                        value = statistics.learnedStageCount.formatDigits(),
-                        icon = getVocabStatIcon(VocabStatType.MASTERED),
-                        accentColor = getVocabStatColor(VocabStatType.MASTERED, colors),
-                        modifier = Modifier.weight(1f)
-                    )
-                    YadinStatTile(
-                        title = stringResource(R.string.progress_total_practiced),
-                        value = practicedCount.formatDigits(),
-                        icon = getVocabStatIcon(VocabStatType.PRACTICED),
-                        accentColor = getVocabStatColor(VocabStatType.PRACTICED, colors),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_best_streak),
+                            value = if (streakLoading) stringResource(R.string.stats_streak_loading) else statistics.bestStreakDays.formatDigits(),
+                            icon = YadinIcons.streakFire,
+                            accentColor = colors.warning,
+                            modifier = Modifier.weight(1f)
+                        )
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_active_days),
+                            value = if (streakLoading) stringResource(R.string.stats_streak_loading) else statistics.activeDaysCount.formatDigits(),
+                            icon = getStageIcon(Stage.MONTHLY),
+                            accentColor = colors.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_today_attempts),
+                            value = if (streakLoading) stringResource(R.string.stats_streak_loading) else statistics.accountReviewedTodayCount.formatDigits(),
+                            icon = getStageIcon(Stage.DAILY),
+                            accentColor = colors.success,
+                            modifier = Modifier.weight(1f)
+                        )
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_total_attempts),
+                            value = if (streakLoading) stringResource(R.string.stats_streak_loading) else statistics.accountTotalReviewsCount.formatDigits(),
+                            icon = getVocabStatIcon(VocabStatType.PRACTICED),
+                            accentColor = colors.accentPurple,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
 
+        // بخش ۲: آمار جهت فعال (Strict direction-scoped metrics)
+        item {
+            val dirText = when (activeDirection) {
+                CardDirection.NORMAL -> stringResource(R.string.settings_lang_normal)
+                CardDirection.REVERSE -> stringResource(R.string.settings_lang_reverse)
+            }
+            YadinCard(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.surface
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    YadinSectionHeader(
+                        title = stringResource(R.string.stats_section_direction_title),
+                        subtitle = if (isCatalogReady) {
+                            "$dirText • ${stringResource(R.string.stats_learned_ratio_fmt, statistics.learnedStageCount.formatDigits(), statistics.totalWords.formatDigits())}"
+                        } else {
+                            "$dirText • ${stringResource(R.string.stats_catalog_preparing_title)}"
+                        },
+                        icon = YadinIcons.languageDirection,
+                        iconTint = colors.primary
+                    )
+
+                    if (!isCatalogReady) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.warning.copy(alpha = 0.12f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_catalog_preparing_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.warning,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    val accuracyDisplay = when {
+                        !isCatalogReady -> stringResource(R.string.stats_catalog_empty)
+                        !hasDirectionHistory -> stringResource(R.string.stats_no_history)
+                        else -> "${totalAccuracy.formatDigits()}%"
+                    }
+                    val learnedDisplay = if (!isCatalogReady) {
+                        "—"
+                    } else {
+                        "${statistics.learnedStageCount.formatDigits()} / ${statistics.totalWords.formatDigits()}"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        YadinStatTile(
+                            title = stringResource(R.string.progress_total_accuracy),
+                            value = accuracyDisplay,
+                            icon = getReviewModeIcon(ReviewMode.QUIZ),
+                            accentColor = colors.success,
+                            modifier = Modifier.weight(1f)
+                        )
+                        YadinStatTile(
+                            title = stringResource(R.string.progress_mastered_words),
+                            value = learnedDisplay,
+                            icon = getVocabStatIcon(VocabStatType.MASTERED),
+                            accentColor = getVocabStatColor(VocabStatType.MASTERED, colors),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_practiced_words),
+                            value = if (!isCatalogReady) "—" else practicedCount.formatDigits(),
+                            icon = getVocabStatIcon(VocabStatType.PRACTICED),
+                            accentColor = getVocabStatColor(VocabStatType.PRACTICED, colors),
+                            modifier = Modifier.weight(1f)
+                        )
+                        YadinStatTile(
+                            title = stringResource(R.string.stats_label_direction_attempts),
+                            value = if (!isCatalogReady) "—" else totalReviewed.formatDigits(),
+                            icon = getReviewTypeIcon(ReviewType.RANDOM),
+                            accentColor = colors.secondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
 
         if (retentionMetrics != null) {
             item {
@@ -242,25 +345,29 @@ fun ProgressScreen(
                     ) {
                         YadinSectionHeader(
                             title = stringResource(R.string.progress_deep_retention),
-                            subtitle = stringResource(
-                                R.string.progress_retention_ratio,
-                                totalCorrectCount.formatDigits(),
-                                totalReviewed.formatDigits()
-                            ),
+                            subtitle = when {
+                                !isCatalogReady -> stringResource(R.string.stats_catalog_empty)
+                                !hasDirectionHistory -> stringResource(R.string.stats_no_history)
+                                else -> stringResource(
+                                    R.string.progress_retention_ratio,
+                                    totalCorrectCount.formatDigits(),
+                                    totalReviewed.formatDigits()
+                                )
+                            },
                             icon = getStageIcon(Stage.LEARNED),
                             iconTint = colors.success,
                             trailingContent = {
                                 Text(
-                                    text = "${totalAccuracy.formatDigits()}%",
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    text = if (hasDirectionHistory) "${totalAccuracy.formatDigits()}%" else stringResource(R.string.stats_no_history),
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Black,
-                                    color = colors.success
+                                    color = if (hasDirectionHistory) colors.success else colors.onSurfaceVariant
                                 )
                             }
                         )
 
                         LinearProgressIndicator(
-                            progress = { (totalAccuracy / 100f).coerceIn(0f, 1f) },
+                            progress = { if (hasDirectionHistory) (totalAccuracy / 100f).coerceIn(0f, 1f) else 0f },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -605,7 +712,9 @@ private fun AccuracyRow(
     percentage: Int,
     color: Color
 ) {
-    val fraction = (percentage / 100f).coerceIn(0f, 1f)
+    val colors = LocalYadinColors.current
+    val hasSamples = total > 0
+    val fraction = if (hasSamples) (percentage / 100f).coerceIn(0f, 1f) else 0f
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
@@ -619,15 +728,19 @@ private fun AccuracyRow(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = stringResource(
-                    R.string.progress_accuracy_ratio_fmt,
-                    correct.formatDigits(),
-                    total.formatDigits(),
-                    percentage.formatDigits()
-                ),
+                text = if (hasSamples) {
+                    stringResource(
+                        R.string.progress_accuracy_ratio_fmt,
+                        correct.formatDigits(),
+                        total.formatDigits(),
+                        percentage.formatDigits()
+                    )
+                } else {
+                    stringResource(R.string.stats_no_history)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = if (hasSamples) color else colors.onSurfaceVariant
             )
         }
         LinearProgressIndicator(
@@ -636,7 +749,7 @@ private fun AccuracyRow(
                 .fillMaxWidth()
                 .height(7.dp)
                 .clip(RoundedCornerShape(3.5.dp)),
-            color = color,
+            color = if (hasSamples) color else colors.onSurfaceVariant.copy(alpha = 0.25f),
             trackColor = color.copy(alpha = 0.15f)
         )
     }

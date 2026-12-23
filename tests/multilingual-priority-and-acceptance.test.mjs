@@ -1026,3 +1026,49 @@ test('Stage 4 Parity: buildQuizQuestion shadow branch uses shuffle, computes v5F
   assert.ok(String(qShadow.combinedAnswerDisplay || '').length > 0);
   assert.equal(qShadow.options[qShadow.correctIndex], qShadow.answer);
 });
+
+test('Remaining Requirements Parity: FA pool preserves notes, ReviewSetup exposes catalogPreparing, and Web flashcard has zero horizontal swipe handlers', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { buildReverseFaPromptPool } = await import('../web/js/domain/bilingualReview.js');
+
+  const catalog = makeBilingualCatalogFixture();
+  // Inject a note onto one translation link to confirm REVERSE library/search retains it
+  const firstTr = catalog.translations.find((t) => t.faId === 'fa-khane');
+  if (firstTr) firstTr.note = 'واژه پرکاربرد روزمره';
+
+  const pool = buildReverseFaPromptPool(catalog);
+  const khaneEntry = pool.find((p) => p.id === 'fa-khane');
+  assert.ok(khaneEntry, 'fa-khane must exist in deduplicated REVERSE pool');
+  assert.equal(khaneEntry.contents.some((c) => c.languageCode === 'es' && c.note === 'واژه پرکاربرد روزمره'), true);
+
+  // ReviewSetup in bilingual REVERSE while bilingualCatalog is still null reports catalogPreparing = true
+  const setupPreparing = computeReviewSetupCounts({
+    allConcepts: Array.from(catalog.esById.values()),
+    categories: [],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    focusMap: new Map(),
+    historyRows: [],
+    settings: { v5BilingualReviewMode: 'bilingual' },
+    serverCutover: null,
+    bilingualCatalog: null,
+    user: { id: 1 },
+    reviewSetup: {
+      direction: 'REVERSE',
+      reviewType: 'FSRS',
+      practiceFilter: 'ALL',
+      limit: 20,
+      onlyFocused: false,
+      freePracticeFocus: false,
+      categoryId: 'ALL',
+      entryTypeFilter: 'ALL',
+      difficultyFilter: 'ALL',
+    },
+  });
+  assert.equal(setupPreparing.catalogPreparing, true);
+
+  // Verify Web reviewViews.js does not register touch/pointer swipe handlers on flashcards
+  const reviewViewsSource = fs.readFileSync(path.resolve('web/js/ui/reviewViews.js'), 'utf8');
+  assert.equal(/ontouchstart|ontouchmove|ontouchend|onpointermove|pointerdown/i.test(reviewViewsSource), false);
+});

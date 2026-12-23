@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
@@ -63,10 +64,45 @@ class VocabularyRepository(
 
     private val focusConceptDao by lazy { database.focusConceptDao() }
     private val conceptRelationDao by lazy { database.conceptRelationDao() }
+    private val translationDao by lazy { database.translationDao() }
+    private val settingsDao by lazy { database.settingsDao() }
+
+    private fun isBilingualReverseFlow(direction: CardDirection): Flow<Boolean> {
+        if (direction != CardDirection.REVERSE) return flowOf(false)
+        return settingsDao.getSettingFlow(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
+            .map { raw ->
+                com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw) ==
+                    com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
+            }
+            .distinctUntilChanged()
+    }
+
+    private suspend fun isBilingualReverseActive(direction: CardDirection): Boolean {
+        if (direction != CardDirection.REVERSE) return false
+        val raw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
+        return com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw) ==
+            com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
+    }
 
     fun getDueCountFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Int> {
-        val today = ClockAndDayMath.todayDayString()
-        return learningDao.getDueCountFlow(direction, today)
+        return combine(
+            currentDateFlow,
+            isBilingualReverseFlow(direction),
+            translationDao.getActiveFaPromptCountFlow()
+        ) { today, bilingualReverse, faCount ->
+            Triple(today, bilingualReverse, faCount)
+        }.flatMapLatest { (today, bilingualReverse, faCount) ->
+            if (bilingualReverse && faCount == 0) {
+                flowOf(0)
+            } else {
+                learningDao.getDueCountFlow(
+                    direction = direction,
+                    todayDayString = today,
+                    promptLanguage = if (bilingualReverse) "fa" else "es",
+                    requireActiveEsLink = bilingualReverse
+                )
+            }
+        }
     }
 
     fun getAllCategoriesFlow(): Flow<List<Category>> {
@@ -349,8 +385,89 @@ class VocabularyRepository(
     suspend fun getWordDetail(conceptId: String): WordDetail? {
         val conceptEntity = conceptDao.getConceptById(conceptId) ?: return null
         val contents = conceptDao.getContentsForConcept(conceptId)
-        val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return null
-        val targetContentEntities = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+        val isFaConcept = conceptEntity.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
+
+        val sourceContent: Content
+        val targetContentsList: List<Content>
+        if (isFaConcept) {
+            val linkedEs = translationDao.getActiveEsForFa(conceptId)
+            val faText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() }
+                ?: contents.firstOrNull { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text?.trim()
+                ?: return null
+            val faNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
+                ?: contents.firstOrNull { !it.note.isNullOrBlank() }?.note
+            sourceContent = Content(
+                id = "fa_prompt_${conceptEntity.id}",
+                conceptId = conceptEntity.id,
+                languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
+                text = faText,
+                canonicalKey = TextUtilities.toCanonicalKey(faText),
+                note = faNote,
+                translationIndex = 0
+            )
+            val seenEs = HashSet<String>()
+            targetContentsList = linkedEs.mapNotNull { tr ->
+                val clean = tr.linkedText.trim()
+                if (clean.isEmpty() || !seenEs.add(clean.lowercase())) return@mapNotNull null
+                Content(
+                    id = tr.translationId,
+                    conceptId = conceptEntity.id,
+                    languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
+                    text = clean,
+                    canonicalKey = TextUtilities.toCanonicalKey(clean),
+                    note = tr.note,
+                    translationIndex = tr.orderIndex
+                )
+            }
+        } else {
+            val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return null
+            val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+            val trLinks = translationDao.getActiveFaForEs(conceptId)
+            sourceContent = Content(
+                id = sourceContentEntity.id,
+                conceptId = sourceContentEntity.conceptId,
+                languageCode = sourceContentEntity.languageCode,
+                text = sourceContentEntity.text,
+                canonicalKey = sourceContentEntity.canonicalKey,
+                note = sourceContentEntity.note,
+                translationIndex = sourceContentEntity.translationIndex
+            )
+            val seenFa = HashSet<String>()
+            val merged = mutableListOf<Content>()
+            for (item in legacyTargets) {
+                val clean = item.text.trim()
+                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                    merged.add(
+                        Content(
+                            id = item.id,
+                            conceptId = item.conceptId,
+                            languageCode = item.languageCode,
+                            text = clean,
+                            canonicalKey = item.canonicalKey,
+                            note = item.note,
+                            translationIndex = item.translationIndex
+                        )
+                    )
+                }
+            }
+            for (tr in trLinks) {
+                val clean = tr.linkedText.trim()
+                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                    merged.add(
+                        Content(
+                            id = tr.translationId,
+                            conceptId = conceptEntity.id,
+                            languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
+                            text = clean,
+                            canonicalKey = TextUtilities.toCanonicalKey(clean),
+                            note = tr.note,
+                            translationIndex = merged.size
+                        )
+                    )
+                }
+            }
+            targetContentsList = merged
+        }
 
         val normalLearning = learningDao.getLearningState(conceptId, CardDirection.NORMAL)?.let {
             LearningState(
@@ -441,26 +558,8 @@ class VocabularyRepository(
 
         return WordDetail(
             concept = domainConcept,
-            sourceContent = Content(
-                id = sourceContentEntity.id,
-                conceptId = sourceContentEntity.conceptId,
-                languageCode = sourceContentEntity.languageCode,
-                text = sourceContentEntity.text,
-                canonicalKey = sourceContentEntity.canonicalKey,
-                note = sourceContentEntity.note,
-                translationIndex = sourceContentEntity.translationIndex
-            ),
-            targetContents = targetContentEntities.map {
-                Content(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    languageCode = it.languageCode,
-                    text = it.text,
-                    canonicalKey = it.canonicalKey,
-                    note = it.note,
-                    translationIndex = it.translationIndex
-                )
-            },
+            sourceContent = sourceContent,
+            targetContents = targetContentsList,
             categories = categoriesList,
             normalLearning = normalLearning,
             reverseLearning = reverseLearning,
@@ -486,6 +585,10 @@ class VocabularyRepository(
         limit: Int = 50,
         offset: Int = 0
     ): Pair<List<WordDetail>, Boolean> {
+        val bilingualReverse = isBilingualReverseActive(direction)
+        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
+            return Pair(emptyList(), false)
+        }
         val trimmed = query.trim()
         val searchQuery = if (trimmed.isEmpty()) "" else TextUtilities.searchKey(trimmed)
         val hasRoleFilter = grammarRoles.isNotEmpty()
@@ -502,7 +605,9 @@ class VocabularyRepository(
             grammarRoles = if (hasRoleFilter) grammarRoles.map { it.name } else listOf(""),
             onlyNegatives = if (onlyNegatives) 1 else 0,
             limit = limit,
-            offset = offset
+            offset = offset,
+            promptLanguage = if (bilingualReverse) "fa" else "es",
+            requireEsLink = if (bilingualReverse) 1 else 0
         )
         if (entities.isEmpty()) return Pair(emptyList(), false)
         val details = batchLoadWordDetails(entities)
@@ -513,9 +618,25 @@ class VocabularyRepository(
     private suspend fun batchLoadWordDetails(entities: List<ConceptEntity>): List<WordDetail> {
         if (entities.isEmpty()) return emptyList()
         val conceptIds = entities.map { it.id }
+        val faIds = entities.filter {
+            it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
+        }.map { it.id }
+        val esIds = entities.filter {
+            !it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
+        }.map { it.id }
 
         // بهینه‌سازی ISS-32: واکشی دسته‌ای (Batch Fetch) جهت حذف کامل مشکل N+1 کوئری
         val contentsMap = conceptDao.getContentsForConcepts(conceptIds).groupBy { it.conceptId }
+        val esLinksByFaId = if (faIds.isNotEmpty()) {
+            faIds.chunked(300).flatMap { translationDao.getActiveEsForFaBatch(it) }.groupBy { it.promptId }
+        } else {
+            emptyMap()
+        }
+        val faLinksByEsId = if (esIds.isNotEmpty()) {
+            esIds.chunked(300).flatMap { translationDao.getActiveFaForEsBatch(it) }.groupBy { it.promptId }
+        } else {
+            emptyMap()
+        }
         val learningStatesMap = learningDao.getLearningStatesForConcepts(conceptIds).groupBy { it.conceptId }
         val difficultyStatesMap = learningDao.getAllDifficultyStatesForConcepts(conceptIds).groupBy { it.conceptId }
         val categoriesJoinMap = conceptDao.getCategoriesForConcepts(conceptIds).groupBy { it.conceptId }
@@ -523,8 +644,88 @@ class VocabularyRepository(
 
         return entities.mapNotNull { conceptEntity ->
             val contents = contentsMap[conceptEntity.id] ?: emptyList()
-            val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return@mapNotNull null
-            val targetContentEntities = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+            val isFaConcept = conceptEntity.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
+            val sourceContent: Content
+            val targetContentsList: List<Content>
+            if (isFaConcept) {
+                val linkedEs = esLinksByFaId[conceptEntity.id].orEmpty()
+                val faText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: contents.firstOrNull { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text?.trim()
+                    ?: return@mapNotNull null
+                val faNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
+                    ?: contents.firstOrNull { !it.note.isNullOrBlank() }?.note
+                sourceContent = Content(
+                    id = "fa_prompt_${conceptEntity.id}",
+                    conceptId = conceptEntity.id,
+                    languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
+                    text = faText,
+                    canonicalKey = TextUtilities.toCanonicalKey(faText),
+                    note = faNote,
+                    translationIndex = 0
+                )
+                val seenEs = HashSet<String>()
+                targetContentsList = linkedEs.mapNotNull { tr ->
+                    val clean = tr.linkedText.trim()
+                    if (clean.isEmpty() || !seenEs.add(clean.lowercase())) return@mapNotNull null
+                    Content(
+                        id = tr.translationId,
+                        conceptId = conceptEntity.id,
+                        languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
+                        text = clean,
+                        canonicalKey = TextUtilities.toCanonicalKey(clean),
+                        note = tr.note,
+                        translationIndex = tr.orderIndex
+                    )
+                }
+            } else {
+                val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return@mapNotNull null
+                val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+                val trLinks = faLinksByEsId[conceptEntity.id].orEmpty()
+                sourceContent = Content(
+                    id = sourceContentEntity.id,
+                    conceptId = sourceContentEntity.conceptId,
+                    languageCode = sourceContentEntity.languageCode,
+                    text = sourceContentEntity.text,
+                    canonicalKey = sourceContentEntity.canonicalKey,
+                    note = sourceContentEntity.note,
+                    translationIndex = sourceContentEntity.translationIndex
+                )
+                val seenFa = HashSet<String>()
+                val merged = mutableListOf<Content>()
+                for (item in legacyTargets) {
+                    val clean = item.text.trim()
+                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                        merged.add(
+                            Content(
+                                id = item.id,
+                                conceptId = item.conceptId,
+                                languageCode = item.languageCode,
+                                text = clean,
+                                canonicalKey = item.canonicalKey,
+                                note = item.note,
+                                translationIndex = item.translationIndex
+                            )
+                        )
+                    }
+                }
+                for (tr in trLinks) {
+                    val clean = tr.linkedText.trim()
+                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                        merged.add(
+                            Content(
+                                id = tr.translationId,
+                                conceptId = conceptEntity.id,
+                                languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
+                                text = clean,
+                                canonicalKey = TextUtilities.toCanonicalKey(clean),
+                                note = tr.note,
+                                translationIndex = merged.size
+                            )
+                        )
+                    }
+                }
+                targetContentsList = merged
+            }
 
             val lStates = learningStatesMap[conceptEntity.id] ?: emptyList()
             val normalLearning = lStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
@@ -610,26 +811,8 @@ class VocabularyRepository(
 
             WordDetail(
                 concept = domainConcept,
-                sourceContent = Content(
-                    id = sourceContentEntity.id,
-                    conceptId = sourceContentEntity.conceptId,
-                    languageCode = sourceContentEntity.languageCode,
-                    text = sourceContentEntity.text,
-                    canonicalKey = sourceContentEntity.canonicalKey,
-                    note = sourceContentEntity.note,
-                    translationIndex = sourceContentEntity.translationIndex
-                ),
-                targetContents = targetContentEntities.map {
-                    Content(
-                        id = it.id,
-                        conceptId = it.conceptId,
-                        languageCode = it.languageCode,
-                        text = it.text,
-                        canonicalKey = it.canonicalKey,
-                        note = it.note,
-                        translationIndex = it.translationIndex
-                    )
-                },
+                sourceContent = sourceContent,
+                targetContents = targetContentsList,
                 categories = categoriesList,
                 normalLearning = normalLearning,
                 reverseLearning = reverseLearning,
@@ -958,6 +1141,11 @@ class VocabularyRepository(
                         if (java.util.Locale.getDefault().language == "en") "Concept not found" else "مفهوم یافت نشد"
                     )
                 )
+            if (existing.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("مدخل عمومی مستقل فارسی فقط خواندنی است.")
+                )
+            }
             val now = System.currentTimeMillis()
             val effectivePrimaryCategory = categoryIds.firstOrNull() ?: categoryId
             val updatedConceptEntity = existing.copy(
@@ -1080,6 +1268,12 @@ class VocabularyRepository(
 
     suspend fun deleteWord(conceptId: String) {
         database.withTransaction {
+            val existing = conceptDao.getConceptById(conceptId) ?: return@withTransaction
+            if (existing.scope == "global" ||
+                existing.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
+            ) {
+                return@withTransaction
+            }
             conceptDao.softDeleteConcept(conceptId)
             database.translationDao().softDeleteByEsId(conceptId)
             syncOutboxRecorder?.recordPersonalConceptDelete(conceptId)
@@ -1103,13 +1297,27 @@ class VocabularyRepository(
     }
 
     fun getDifficultyBreakdownFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Map<VocabularyDifficulty, Int>> {
-        return learningDao.getDifficultyBreakdownFlow(direction).map { list ->
-            val map = list.associate { it.current to it.count }.toMutableMap()
-            VocabularyDifficulty.values().forEach { diff ->
-                if (!map.containsKey(diff)) map[diff] = 0
+        return combine(
+            isBilingualReverseFlow(direction),
+            translationDao.getActiveFaPromptCountFlow()
+        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
+            .flatMapLatest { (bilingualReverse, faCount) ->
+                if (bilingualReverse && faCount == 0) {
+                    flowOf(VocabularyDifficulty.entries.associateWith { 0 })
+                } else {
+                    learningDao.getDifficultyBreakdownForPromptFlow(
+                        direction = direction,
+                        promptLanguage = if (bilingualReverse) "fa" else "es",
+                        requireEsLink = if (bilingualReverse) 1 else 0
+                    ).map { list ->
+                        val map = list.associate { it.current to it.count }.toMutableMap()
+                        VocabularyDifficulty.values().forEach { diff ->
+                            if (!map.containsKey(diff)) map[diff] = 0
+                        }
+                        map
+                    }
+                }
             }
-            map
-        }
     }
 
     // ISS-23: Dynamic current date ticker flow so day transition across midnight updates due and streak queries reactively
@@ -1121,23 +1329,88 @@ class VocabularyRepository(
     }.distinctUntilChanged()
 
     fun getStatisticsSummary(direction: CardDirection = CardDirection.NORMAL): Flow<StatisticsSummary> {
-        return currentDateFlow.flatMapLatest { today ->
+        return combine(
+            currentDateFlow,
+            isBilingualReverseFlow(direction),
+            translationDao.getActiveFaPromptCountFlow()
+        ) { today, bilingualReverse, faCount ->
+            Triple(today, bilingualReverse, faCount)
+        }.flatMapLatest { (today, bilingualReverse, faCount) ->
+            data class AccountStatsHolder(
+                val reviewedToday: Int,
+                val totalReviews: Int,
+                val currentStreak: Int,
+                val bestStreak: Int,
+                val activeDays: Int
+            )
+            // Account-wide stats (invariant to direction toggle, deduped by unique reviewAttemptId, independent of active concepts)
+            val accountFlow: Flow<AccountStatsHolder> = combine(
+                reviewSessionDao.getReviewCountForDayFlow(today),
+                reviewSessionDao.getTotalReviewsCountFlow()
+            ) { accountReviewedToday, accountTotalReviews ->
+                val distinctDays = reviewSessionDao.getDistinctReviewedDays()
+                AccountStatsHolder(
+                    reviewedToday = accountReviewedToday,
+                    totalReviews = accountTotalReviews,
+                    currentStreak = ClockAndDayMath.calculateStreakDays(distinctDays, today),
+                    bestStreak = ClockAndDayMath.calculateBestStreakDays(distinctDays, today),
+                    activeDays = ClockAndDayMath.countDistinctActiveDays(distinctDays, today)
+                )
+            }
+
+            if (bilingualReverse && faCount == 0) {
+                return@flatMapLatest accountFlow.map { account ->
+                    StatisticsSummary(
+                        totalWords = 0,
+                        activeWords = 0,
+                        dailyStageCount = 0,
+                        weeklyStageCount = 0,
+                        monthlyStageCount = 0,
+                        learnedStageCount = 0,
+                        dueTodayCount = 0,
+                        reviewedTodayCount = 0,
+                        currentStreakDays = account.currentStreak,
+                        totalReviewsCount = 0,
+                        easyCount = 0,
+                        mediumCount = 0,
+                        hardCount = 0,
+                        veryHardCount = 0,
+                        dueDailyCount = 0,
+                        dueWeeklyCount = 0,
+                        dueMonthlyCount = 0,
+                        availableLearnedCount = 0,
+                        unpracticedCount = 0,
+                        duePracticedCount = 0,
+                        accountReviewedTodayCount = account.reviewedToday,
+                        accountTotalReviewsCount = account.totalReviews,
+                        bestStreakDays = account.bestStreak,
+                        activeDaysCount = account.activeDays,
+                        hasDirectionHistory = false,
+                        isLoaded = true,
+                        isCatalogReadyForDirection = false
+                    )
+                }
+            }
+
+            val promptLang = if (bilingualReverse) "fa" else "es"
+            val requireEsLinkInt = if (bilingualReverse) 1 else 0
+
             data class StageCountsHolder(val daily: Int, val weekly: Int, val monthly: Int, val learned: Int)
             val stageCountsFlow: Flow<StageCountsHolder> = combine(
-                learningDao.getCountByStageFlow(direction, Stage.DAILY),
-                learningDao.getCountByStageFlow(direction, Stage.WEEKLY),
-                learningDao.getCountByStageFlow(direction, Stage.MONTHLY),
-                learningDao.getCountByStageFlow(direction, Stage.LEARNED)
+                learningDao.getCountByStageForPromptFlow(direction, Stage.DAILY, promptLang, requireEsLinkInt),
+                learningDao.getCountByStageForPromptFlow(direction, Stage.WEEKLY, promptLang, requireEsLinkInt),
+                learningDao.getCountByStageForPromptFlow(direction, Stage.MONTHLY, promptLang, requireEsLinkInt),
+                learningDao.getCountByStageForPromptFlow(direction, Stage.LEARNED, promptLang, requireEsLinkInt)
             ) { daily, weekly, monthly, learned ->
                 StageCountsHolder(daily, weekly, monthly, learned)
             }
 
             data class StageDuesHolder(val dueDaily: Int, val dueWeekly: Int, val dueMonthly: Int, val availLearned: Int)
             val stageDueFlow: Flow<StageDuesHolder> = combine(
-                learningDao.getDueCountByStageFlow(direction, Stage.DAILY, today),
-                learningDao.getDueCountByStageFlow(direction, Stage.WEEKLY, today),
-                learningDao.getDueCountByStageFlow(direction, Stage.MONTHLY, today),
-                learningDao.getLearnedAvailableCountFlow(direction, today)
+                learningDao.getDueCountByStageFlow(direction, Stage.DAILY, today, promptLang, bilingualReverse),
+                learningDao.getDueCountByStageFlow(direction, Stage.WEEKLY, today, promptLang, bilingualReverse),
+                learningDao.getDueCountByStageFlow(direction, Stage.MONTHLY, today, promptLang, bilingualReverse),
+                learningDao.getLearnedAvailableCountFlow(direction, today, promptLang, bilingualReverse)
             ) { dueDaily, dueWeekly, dueMonthly, availLearned ->
                 StageDuesHolder(dueDaily, dueWeekly, dueMonthly, availLearned)
             }
@@ -1149,34 +1422,38 @@ class VocabularyRepository(
                 val totalReviews: Int
             )
             val reviewsFlow: Flow<ReviewsHolder> = combine(
-                learningDao.getDueCountFlow(direction, today),
-                learningDao.getPracticedDueCountFlow(direction, today),
+                learningDao.getDueCountFlow(direction, today, promptLang, bilingualReverse),
+                learningDao.getPracticedDueCountFlow(direction, today, promptLang, bilingualReverse),
                 reviewSessionDao.getReviewCountForDayFlow(today, direction),
                 reviewSessionDao.getTotalReviewsCountFlow(direction)
             ) { dueToday, duePracticed, reviewedToday, totalReviews ->
                 ReviewsHolder(dueToday, duePracticed, reviewedToday, totalReviews)
             }
 
-            combine(
+            data class DirectionBundle(
+                val stageCounts: StageCountsHolder,
+                val stageDues: StageDuesHolder,
+                val reviews: ReviewsHolder,
+                val diffList: List<com.manidigit.yadin.data.local.dao.DifficultyCount>,
+                val unstarted: Int
+            )
+            val directionFlow: Flow<DirectionBundle> = combine(
                 stageCountsFlow,
                 stageDueFlow,
                 reviewsFlow,
-                learningDao.getDifficultyBreakdownFlow(direction),
-                learningDao.getUnstartedCountFlow(direction)
+                learningDao.getDifficultyBreakdownForPromptFlow(direction, promptLang, requireEsLinkInt),
+                learningDao.getUnstartedCountForPromptFlow(direction, promptLang, requireEsLinkInt)
             ) { stageCounts, stageDues, reviews, diffList, unstarted ->
-                val daily = stageCounts.daily
-                val weekly = stageCounts.weekly
-                val monthly = stageCounts.monthly
-                val learned = stageCounts.learned
+                DirectionBundle(stageCounts, stageDues, reviews, diffList, unstarted)
+            }
 
-                val dueDaily = stageDues.dueDaily
-                val dueWeekly = stageDues.dueWeekly
-                val dueMonthly = stageDues.dueMonthly
-                val availLearned = stageDues.availLearned
-
+            combine(accountFlow, directionFlow) { account, dir ->
+                val daily = dir.stageCounts.daily
+                val weekly = dir.stageCounts.weekly
+                val monthly = dir.stageCounts.monthly
+                val learned = dir.stageCounts.learned
                 val totalWords = daily + weekly + monthly + learned
-
-                val diffBreakdown = diffList.associate { it.current to it.count }
+                val diffBreakdown = dir.diffList.associate { it.current to it.count }
 
                 StatisticsSummary(
                     totalWords = totalWords,
@@ -1185,20 +1462,27 @@ class VocabularyRepository(
                     weeklyStageCount = weekly,
                     monthlyStageCount = monthly,
                     learnedStageCount = learned,
-                    dueTodayCount = reviews.dueToday,
-                    reviewedTodayCount = reviews.reviewedToday,
-                    currentStreakDays = calculateStreakDays(reviewSessionDao.getDistinctReviewedDays(direction), today),
-                    totalReviewsCount = reviews.totalReviews,
+                    dueTodayCount = dir.reviews.dueToday,
+                    reviewedTodayCount = dir.reviews.reviewedToday,
+                    currentStreakDays = account.currentStreak,
+                    totalReviewsCount = dir.reviews.totalReviews,
                     easyCount = diffBreakdown[VocabularyDifficulty.EASY] ?: 0,
                     mediumCount = diffBreakdown[VocabularyDifficulty.MEDIUM] ?: 0,
                     hardCount = diffBreakdown[VocabularyDifficulty.HARD] ?: 0,
                     veryHardCount = diffBreakdown[VocabularyDifficulty.VERY_HARD] ?: 0,
-                    dueDailyCount = dueDaily,
-                    dueWeeklyCount = dueWeekly,
-                    dueMonthlyCount = dueMonthly,
-                    availableLearnedCount = availLearned,
-                    unpracticedCount = unstarted,
-                    duePracticedCount = reviews.duePracticed
+                    dueDailyCount = dir.stageDues.dueDaily,
+                    dueWeeklyCount = dir.stageDues.dueWeekly,
+                    dueMonthlyCount = dir.stageDues.dueMonthly,
+                    availableLearnedCount = dir.stageDues.availLearned,
+                    unpracticedCount = dir.unstarted,
+                    duePracticedCount = dir.reviews.duePracticed,
+                    accountReviewedTodayCount = account.reviewedToday,
+                    accountTotalReviewsCount = account.totalReviews,
+                    bestStreakDays = account.bestStreak,
+                    activeDaysCount = account.activeDays,
+                    hasDirectionHistory = dir.reviews.totalReviews > 0,
+                    isLoaded = true,
+                    isCatalogReadyForDirection = true
                 )
             }
         }
@@ -1535,14 +1819,28 @@ class VocabularyRepository(
     }
 
     fun getProgressScoreFlow(direction: CardDirection): Flow<Double> {
-        return learningDao.getProgressScoreFlow(direction).map { raw ->
-            if (raw.totalActive <= 0 || raw.totalScore == null) {
-                0.0
-            } else {
-                val score = raw.totalScore / raw.totalActive.toDouble()
-                Math.round(score * 10.0) / 10.0
+        return combine(
+            isBilingualReverseFlow(direction),
+            translationDao.getActiveFaPromptCountFlow()
+        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
+            .flatMapLatest { (bilingualReverse, faCount) ->
+                if (bilingualReverse && faCount == 0) {
+                    flowOf(0.0)
+                } else {
+                    learningDao.getProgressScoreForPromptFlow(
+                        direction = direction,
+                        promptLanguage = if (bilingualReverse) "fa" else "es",
+                        requireEsLink = if (bilingualReverse) 1 else 0
+                    ).map { raw ->
+                        if (raw.totalActive <= 0 || raw.totalScore == null) {
+                            0.0
+                        } else {
+                            val score = raw.totalScore / raw.totalActive.toDouble()
+                            Math.round(score * 10.0) / 10.0
+                        }
+                    }
+                }
             }
-        }
     }
 
     fun getRecentDailyStatsFlow(direction: CardDirection? = null): Flow<List<DayCountRaw>> {
@@ -1554,7 +1852,21 @@ class VocabularyRepository(
     }
 
     fun getPracticedWordsCountFlow(direction: CardDirection): Flow<Int> {
-        return learningDao.getPracticedWordsCountFlow(direction)
+        return combine(
+            isBilingualReverseFlow(direction),
+            translationDao.getActiveFaPromptCountFlow()
+        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
+            .flatMapLatest { (bilingualReverse, faCount) ->
+                if (bilingualReverse && faCount == 0) {
+                    flowOf(0)
+                } else {
+                    learningDao.getPracticedWordsCountForPromptFlow(
+                        direction = direction,
+                        promptLanguage = if (bilingualReverse) "fa" else "es",
+                        requireEsLink = if (bilingualReverse) 1 else 0
+                    )
+                }
+            }
     }
 
     private val auditService by lazy {
@@ -1607,19 +1919,61 @@ class VocabularyRepository(
     }
 
     suspend fun getRetentionMetrics(direction: CardDirection): com.manidigit.yadin.domain.model.RetentionMetrics {
-        val directionActive = learningDao.getActiveConceptCountForDirection(direction)
-        val totalActive = if (directionActive > 0) directionActive else conceptDao.getActiveConceptCount()
-        val learned = learningDao.getCountByStage(direction, Stage.LEARNED)
-        val monthly = learningDao.getCountByStage(direction, Stage.MONTHLY)
-        val weekly = learningDao.getCountByStage(direction, Stage.WEEKLY)
-        val practicedDaily = learningDao.getPracticedCountByStage(direction, Stage.DAILY)
+        val bilingualReverse = isBilingualReverseActive(direction)
+        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
+            return com.manidigit.yadin.domain.model.RetentionMetrics(
+                retentionScore = 0,
+                totalWords = 0,
+                practicedWords = 0,
+                learnedWords = 0,
+                monthlyWords = 0,
+                weeklyWords = 0,
+                dailyWords = 0,
+                unreviewedWords = 0,
+                hasSamples = false,
+                isCatalogEmpty = true,
+                youngRetentionScore = null,
+                matureRetentionScore = null
+            )
+        }
+        val promptLang = if (bilingualReverse) "fa" else "es"
+        val requireEsLink = if (bilingualReverse) 1 else 0
+        val totalActive = conceptDao.getActiveConceptCountForPrompt(promptLang, requireEsLink)
+        if (totalActive <= 0) {
+            return com.manidigit.yadin.domain.model.RetentionMetrics(
+                retentionScore = 0,
+                totalWords = 0,
+                practicedWords = 0,
+                learnedWords = 0,
+                monthlyWords = 0,
+                weeklyWords = 0,
+                dailyWords = 0,
+                unreviewedWords = 0,
+                hasSamples = false,
+                isCatalogEmpty = true,
+                youngRetentionScore = null,
+                matureRetentionScore = null
+            )
+        }
+        val learned = learningDao.getCountByStageForPrompt(direction, Stage.LEARNED, promptLang, requireEsLink)
+        val monthly = learningDao.getCountByStageForPrompt(direction, Stage.MONTHLY, promptLang, requireEsLink)
+        val weekly = learningDao.getCountByStageForPrompt(direction, Stage.WEEKLY, promptLang, requireEsLink)
+        val practicedDaily = learningDao.getPracticedCountByStageForPrompt(direction, Stage.DAILY, promptLang, requireEsLink)
         val practiced = learned + monthly + weekly + practicedDaily
         val unreviewed = (totalActive - practiced).coerceAtLeast(0)
 
-        val weightedScore = if (totalActive > 0) {
+        val weightedScore = if (practiced > 0) {
             val raw = (learned * 100.0 + monthly * 80.0 + weekly * 60.0 + practicedDaily * 35.0) / totalActive
             raw.roundToInt().coerceIn(0, 100)
         } else 0
+        val youngCount = weekly + practicedDaily
+        val youngScore = if (youngCount > 0) {
+            ((weekly * 60.0 + practicedDaily * 35.0) / youngCount).roundToInt().coerceIn(0, 100)
+        } else null
+        val matureCount = learned + monthly
+        val matureScore = if (matureCount > 0) {
+            ((learned * 100.0 + monthly * 80.0) / matureCount).roundToInt().coerceIn(0, 100)
+        } else null
 
         return com.manidigit.yadin.domain.model.RetentionMetrics(
             retentionScore = weightedScore,
@@ -1629,7 +1983,11 @@ class VocabularyRepository(
             monthlyWords = monthly,
             weeklyWords = weekly,
             dailyWords = practicedDaily,
-            unreviewedWords = unreviewed
+            unreviewedWords = unreviewed,
+            hasSamples = practiced > 0,
+            isCatalogEmpty = false,
+            youngRetentionScore = youngScore,
+            matureRetentionScore = matureScore
         )
     }
 
@@ -1639,8 +1997,19 @@ class VocabularyRepository(
         val day3 = ClockAndDayMath.addDays(today, 3)
         val day7 = ClockAndDayMath.addDays(today, 7)
 
-        val overdueCount = learningDao.getOverduePracticedCount(direction, today)
-        val scheduledList = learningDao.getScheduledReviewsByDay(direction, day1, day7)
+        val bilingualReverse = isBilingualReverseActive(direction)
+        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
+            return listOf(
+                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 1, dayString = day1, dueCount = 0),
+                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 3, dayString = day3, dueCount = 0),
+                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 7, dayString = day7, dueCount = 0)
+            )
+        }
+        val promptLang = if (bilingualReverse) "fa" else "es"
+        val requireEsLink = if (bilingualReverse) 1 else 0
+
+        val overdueCount = learningDao.getOverduePracticedCountForPrompt(direction, today, promptLang, requireEsLink)
+        val scheduledList = learningDao.getScheduledReviewsByDayForPrompt(direction, day1, day7, promptLang, requireEsLink)
         val scheduledMap = scheduledList.associateBy { it.nextReviewDay }
 
         val tomorrowCount = overdueCount + (scheduledMap[day1]?.count ?: 0)
@@ -1706,7 +2075,15 @@ class VocabularyRepository(
     }
 
     suspend fun getCategoryMasteryBreakdown(direction: CardDirection): List<com.manidigit.yadin.domain.model.CategoryMasteryItem> {
-        val raw = conceptDao.getCategoryMasteryRaw(direction)
+        val bilingualReverse = isBilingualReverseActive(direction)
+        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
+            return emptyList()
+        }
+        val raw = conceptDao.getCategoryMasteryRawForPrompt(
+            direction = direction,
+            promptLanguage = if (bilingualReverse) "fa" else "es",
+            requireEsLink = if (bilingualReverse) 1 else 0
+        )
         return raw.map { r ->
             val pct = if (r.totalWords > 0) ((r.learnedWords.toFloat() / r.totalWords) * 100).toInt() else 0
             com.manidigit.yadin.domain.model.CategoryMasteryItem(
