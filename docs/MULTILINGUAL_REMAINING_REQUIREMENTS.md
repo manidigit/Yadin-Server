@@ -1,12 +1,12 @@
 # یادین | الزامات باقی‌مانده آموزش فارسی و اسپانیایی
 
-ثبت در ۲۲ دسامبر ۲۰۲۶ · به‌روزرسانی پیاده‌سازی در ۲۳ دسامبر ۲۰۲۶ · وضعیت: **کد و تست‌های خودکار هر ۸ مورد تکمیل شده؛ در انتظار تأیید بیلد CI، تعویض فلگ سرور زنده از `shadow` به `bilingual` و تست عملی مالک محصول** · دامنه وب، اندروید و سرور
+ثبت در ۲۲ دسامبر ۲۰۲۶ · به‌روزرسانی پیاده‌سازی در ۲۳ دسامبر ۲۰۲۶ · وضعیت: **کد و تست‌های خودکار هر ۸ مورد تکمیل شده؛ `deploy.yml` به حالت `bilingual` + `lazyCardStateReads=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) تغییر کرده و پنل/API مستقل مدیریت کاتالوگ فارسی (`FA`) اضافه شده است؛ در انتظار پشتیبان‌گیری دیتابیس، استقرار CI و تست عملی مالک محصول** · دامنه وب، اندروید و سرور
 
-این سند برای ادامه مراحل ۳ تا ۵ است. تمام چک‌باکس‌های بسته‌شده (`[x]`) بر اساس کد واقعی روی دیسک و تست‌های خودکار تأیید شده‌اند؛ موارد عملیاتی هاست (تغییر متغیر محیطی سرور زنده و پشتیبان‌گیری) و تست عملی مالک محصول روی دستگاه واقعی عمداً باز (`[ ]`) نگه داشته شده‌اند.
+این سند برای ادامه مراحل ۳ تا ۵ است. تمام چک‌باکس‌های بسته‌شده (`[x]`) بر اساس کد واقعی روی دیسک و تست‌های خودکار تأیید شده‌اند؛ موارد عملیاتی هاست (پشتیبان‌گیری دیتابیس، استقرار روی سرور زنده و بررسی `/api/v1/ready`) و تست عملی مالک محصول روی دستگاه واقعی عمداً باز (`[ ]`) نگه داشته شده‌اند.
 
 ## نقطه شروع
 
-مهاجرت‌های ۰۲۳ و ۰۲۴ روی سرور اجرا شده‌اند. در زمان ثبت سند، نسخه عمومی ۱۴۵ شامل ۱۳٬۴۵۷ مدخل اسپانیایی، ۲۵٬۰۳۷ مدخل فارسی و ۲۹٬۱۸۳ پیوند ترجمه بود. این اعداد فقط تصویر همان نسخه‌اند. شمارنده‌ها باید از داده جاری محاسبه شوند. وضعیت فعلی سرور زنده در خط ۱۷۰ فایل `.github/workflows/deploy.yml` روی `V5_BILINGUAL_REVIEW_MODE=shadow`، `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true` تنظیم شده است. اجرای مهاجرت سرور به‌تنهایی فعال‌بودن موتور جدید یا ارتقای پایگاه محلی گوشی را اثبات نمی‌کند.
+مهاجرت‌های ۰۲۳ و ۰۲۴ روی سرور اجرا شده‌اند. در زمان ثبت سند، نسخه عمومی ۱۴۵ شامل ۱۳٬۴۵۷ مدخل اسپانیایی، ۲۵٬۰۳۷ مدخل فارسی و ۲۹٬۱۸۳ پیوند ترجمه بود. این اعداد فقط تصویر همان نسخه‌اند. شمارنده‌ها باید از داده جاری محاسبه شوند. در فایل `.github/workflows/deploy.yml` (خط ۱۷۰) پیکربندی استقرار به `V5_BILINGUAL_REVIEW_MODE=bilingual`، `V5_LAZY_CARD_STATE_READS=true` و `V5_LEGACY_DUAL_WRITE=true` به‌روز شده است تا پس از استقرار، موتور جدید با حفظ کامل بازگشت آنی و بدون از دست رفتن داده فعال شود. همچنین مدیریت مستقل کاتالوگ فارسی (مرحله ۱ تا ۲۰، سختی پایه، نقش دستوری، دسته اصلی و حالت نفی) در سرور و پنل وب ادمین اضافه شده است و هیچ فراداده‌ای از اسپانیایی کپی نمی‌شود.
 
 مراجع مرتبط
 
@@ -99,24 +99,27 @@
 
 ## وضعیت مؤثر موتور و دستورالعمل فعال‌سازی هاست (مورد ۳ و ۸)
 
-| لایه | حالت پیش‌فرض کد | منبع وضعیت مؤثر جاری | وضعیت فعلی |
+| لایه | حالت پیش‌فرض کد | منبع وضعیت مؤثر جاری | وضعیت در مخزن |
 | --- | --- | --- | --- |
-| **سرور PHP (`V5CutoverConfig.php`)** | `legacy` + `lazyCardStateReads=false` + `legacyDualWrite=true` | متغیرهای `.env` تولیدشده در خط ۱۷۰ `.github/workflows/deploy.yml` | **`shadow`** (`V5_BILINGUAL_REVIEW_MODE=shadow`, `V5_LAZY_CARD_STATE_READS=false`, `V5_LEGACY_DUAL_WRITE=true`) |
-| **وب (`reviewEngine.js`)** | `v5BilingualReviewMode='legacy'` | `resolveEffectiveV5CutoverMode(settings, serverCutover)` — در حالت پیش‌فرض محلی `legacy`، مقدار `/api/v1/ready` را می‌پذیرد | به‌طور خودکار تابع سرور است؛ پس از دیپلوی بعدی با تنظیم سرور به `bilingual` وارد حالت **`bilingual`** می‌شود |
+| **سرور PHP (`V5CutoverConfig.php`)** | `legacy` + `lazyCardStateReads=false` + `legacyDualWrite=true` | متغیرهای `.env` تولیدشده در خط ۱۷۰ `.github/workflows/deploy.yml` | **`bilingual`** (`V5_BILINGUAL_REVIEW_MODE=bilingual`, `V5_LAZY_CARD_STATE_READS=true`, `V5_LEGACY_DUAL_WRITE=true`) — اعمال روی سرور زنده با استقرار بعدی |
+| **وب (`reviewEngine.js`)** | `v5BilingualReviewMode='legacy'` | `resolveEffectiveV5CutoverMode(settings, serverCutover)` — در حالت پیش‌فرض محلی `legacy`، مقدار `/api/v1/ready` را می‌پذیرد | به‌طور خودکار تابع سرور است؛ پس از دیپلوی وارد حالت **`bilingual`** می‌شود |
 | **اندروید (`V5CutoverConfig.kt`)** | `LEGACY` + `lazyCardStateReads=false` + `legacyDualWrite=true` | `CloudSyncManager.syncServerV5CutoverSafely()` از `/api/v1/ready` مقدار را در `settingsDao` ذخیره می‌کند | پس از نخستین همگام‌سازی موفق، تابع مقدار `reviewMode` سرور است (آفلاین پیش از اولین همگام‌سازی: آخرین مقدار ذخیره‌شده یا `LEGACY`) |
 
-### تغییر دقیق موردنیاز روی هاست / CI برای فعال‌سازی نهایی موتور `bilingual`
+### پیکربندی فعال در `.github/workflows/deploy.yml` (خط ۱۷۰)
 
-برای فعال‌سازی نهایی روی سرور زنده، در خط ۱۷۰ فایل `.github/workflows/deploy.yml` (بخش ساخت `.env` در دیپلوی) پس از گرفتن بک‌اپ از MariaDB مقادیر زیر را جایگزین کنید و دیپلوی را اجرا کنید:
+پیکربندی استقرار به مقادیر امن `bilingual` برای دوره پایش ۳۰ روزه تغییر یافته است:
 
-- مقدار فعلی:
-  - `V5_BILINGUAL_REVIEW_MODE=shadow`
-  - `V5_LAZY_CARD_STATE_READS=false`
-  - `V5_LEGACY_DUAL_WRITE=true`
-- مقدار نهایی برای فعال‌سازی کامل `bilingual` در دوره پایش ۳۰ روزه:
-  - `V5_BILINGUAL_REVIEW_MODE=bilingual`
-  - `V5_LAZY_CARD_STATE_READS=true`
-  - `V5_LEGACY_DUAL_WRITE=true`
+- `V5_BILINGUAL_REVIEW_MODE=bilingual`
+- `V5_LAZY_CARD_STATE_READS=true`
+- `V5_LEGACY_DUAL_WRITE=true`
+
+### ابزار مدیریت مستقل کاتالوگ فارسی (`FA`) برای مدیر سیستم
+
+- **مسیرهای سرور (`src/App.php`، `src/Controllers/VocabularyController.php`، `src/Services/PersianCatalogAdminService.php`):**
+  - `GET /api/v1/admin/vocabulary/persian` (فیلتر بر اساس `q`، `classification`، `stage`، `difficulty`، `ambiguity`، `cursor`، `limit`)
+  - `PATCH /api/v1/admin/vocabulary/persian` (ویرایش مستقل `priorityStage`، `defaultDifficulty`، `grammarRole`، `isNegative` و `primaryCategoryId` با پشتیبانی از `dryRun: true`، تراکنش اتمی، ثبت یک `vocabulary_revisions` جدید، ثبت `vocabulary_changes` و لاگ `AuditLogger`)
+- **پنل وب مدیریت (`web/js/ui/adminPersianCatalogCard.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`، `web/js/main.js`، `web/js/core/api.js`):**
+  - بخش «مدیریت مستقل کاتالوگ فارسی (مرحله و سختی)» در تب محتوای پنل مدیریت با نمایش تمام معادل‌های اسپانیایی هر کلمه فارسی، ویرایش تک‌ردیفی و دسته‌ای، پیش‌نمایش قبل از ثبت و حفاظت کامل از داده (بدون کپی از اسپانیایی؛ مدخل‌های بررسی‌نشده `UNCLASSIFIED` می‌مانند).
 
 > **هشدار ایمنی:** مقدار `V5_LEGACY_DUAL_WRITE=true` را در کل دوره پایش (حداقل ۱۴ تا ۳۰ روز) **به هیچ وجه `false` نکنید** و هیچ جدول قدیمی (`contents`، `user_learning_states`، `user_difficulty_states`) را حذف نکنید.
 
@@ -150,7 +153,7 @@
 | --- | --- | --- |
 | بررسی سینتکس کل فایل‌های وب (`find web/js -name '*.js' -print0 \| xargs -0 -n1 node --check`) | **موفق (`0` خطا)** | اجراشده در همین کانتینر |
 | آزمون‌های واحد و قرارداد وب (`node --test tests/*.test.mjs`) | **`90/90` موفق** | اجراشده در همین کانتینر |
-| آزمون‌های پایتون ممیزی، پذیرش و کات‌اور (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`66` موفق + `1` رد مشروط** (`67` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
+| آزمون‌های پایتون ممیزی، پذیرش، کات‌اور و مدیریت فارسی (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`70` موفق + `1` رد مشروط** (`71` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
 | بررسی XML منابع اندروید (`strings.xml`)، تراز کروشه/پرانتز و ممیزی import فایل‌های کاتلین تغییریافته/اصلی | **موفق** (خطای `Unresolved reference` برای `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برطرف شد) | اجراشده در همین کانتینر |
 | بیلد و آزمون اندروید (`./gradlew :app:testDebugUnitTest`)، آزمون PHP (`tests/run.php`) و MariaDB (`validate-mariadb`) | **در انتظار اجرای GitHub Actions CI** | به دلیل نبود Gradle/Java/PHP/MariaDB در این کانتینر، اجرای آن‌ها در CI گیت‌هاب انجام می‌شود |
 
@@ -159,7 +162,9 @@
 ## چک‌لیست اقدامات عملیاتی و تأیید نهایی مالک محصول (باز)
 
 - [ ] عبور کامل گردش‌کار GitHub Actions پس از push (شامل `:app:testDebugUnitTest`، `tests/run.php` و `validate-mariadb`).
-- [ ] گرفتن پشتیبان کامل از دیتابیس زنده MariaDB پیش از تغییر فلگ کات‌اور.
-- [ ] تغییر خط ۱۷۰ `.github/workflows/deploy.yml` از `shadow` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) و استقرار روی سرور؛ بررسی `/api/v1/ready`.
-- [ ] تست عملی نهایی مالک برنامه روی مرورگر وب و گوشی اندروید واقعی (شامل ارتقای درجا از APK قبلی، زنجیره روزهای متوالی، تغییر جهت بدون نشت آمار، حذف سوایپ فلش‌کارت و همگام‌سازی آفلاین/آنلاین دو کلاینت).
+- [ ] گرفتن پشتیبان کامل از دیتابیس زنده MariaDB پیش از استقرار نسخه فعال `bilingual`.
+- [x] تغییر خط ۱۷۰ `.github/workflows/deploy.yml` از `shadow` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`).
+- [ ] بررسی `/api/v1/ready` روی سرور زنده پس از استقرار (`reviewMode = "bilingual"`, `lazyCardStateReads = true`, `legacyDualWrite = true`, `rollbackReady = true`).
+- [ ] بررسی و دسته‌بندی تدریجی مدخل‌های `UNCLASSIFIED` فارسی از بخش «مدیریت مستقل کاتالوگ فارسی» در پنل وب مدیریت (با حفظ ۵ جفت نیم‌فاصله و ۴۸۷ مدخل ترکیبی تا بازبینی معنایی).
+- [ ] تست عملی نهایی مالک برنامه روی مرورگر وب و گوشی اندروید واقعی (شامل ارتقای درجا از APK قبلی، زنجیره روزهای متوالی، تغییر جهت بدون نشت آمار، حذف سوایپ فلش‌کارت، پنل مدیریت فارسی و همگام‌سازی آفلاین/آنلاین دو کلاینت).
 

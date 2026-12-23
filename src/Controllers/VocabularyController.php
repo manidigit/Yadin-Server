@@ -8,6 +8,7 @@ use Yadin\Http\Request;
 use Yadin\Http\Response;
 use Yadin\Security\AuditLogger;
 use Yadin\Services\AdminVocabularyDraftService;
+use Yadin\Services\PersianCatalogAdminService;
 use Yadin\Services\SeedImportService;
 use Yadin\Services\VocabularyPublisherService;
 use Yadin\Services\VocabularyQueryService;
@@ -23,7 +24,8 @@ final class VocabularyController
         private readonly SeedImportService $seedImportService,
         private readonly AuditLogger $auditLogger,
         private readonly ?AdminVocabularyDraftService $draftService = null,
-        private readonly ?SnapshotDiagnosticsLogger $snapshotDiagnostics = null
+        private readonly ?SnapshotDiagnosticsLogger $snapshotDiagnostics = null,
+        private readonly ?PersianCatalogAdminService $persianAdminService = null
     ) {}
 
     public function manifest(Request $request): Response
@@ -490,6 +492,27 @@ final class VocabularyController
         $body = trim($request->body) !== '' ? $request->json(65536) : [];
         $result = $this->requireDraftService()->publishAllDrafts($adminUserId, $body, $request->remoteIp);
         return Response::json($result, 201);
+    }
+
+    public function listPersianCatalog(Request $request): Response
+    {
+        return Response::json($this->requirePersianAdminService()->listEntries($request->query));
+    }
+
+    public function updatePersianCatalog(Request $request): Response
+    {
+        $adminUserId = $request->userId();
+        $body = $request->json(524288); // 512 KiB max per Persian catalog batch update
+        $result = $this->requirePersianAdminService()->updateEntries($adminUserId, $body, $request->remoteIp);
+        return Response::json($result, 200);
+    }
+
+    private function requirePersianAdminService(): PersianCatalogAdminService
+    {
+        if ($this->persianAdminService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Persian catalog admin service is not configured.', 500);
+        }
+        return $this->persianAdminService;
     }
 
     private function requireDraftService(): AdminVocabularyDraftService

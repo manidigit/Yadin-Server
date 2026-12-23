@@ -84,10 +84,10 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 ## ۴. مراحل فعال‌سازی تدریجی (Staged Rollout)
 
 1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` تا `024`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
-2. **مرحله ۱ — مقایسه سایه‌ای (`shadow` — وضعیت فعلی سرور):** در خط ۱۷۰ `.github/workflows/deploy.yml` تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` (همراه با `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true`) قرار دارد. کلاینت وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) به‌طور خودکار مقدار `/api/v1/ready` را دریافت می‌کنند.
-3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** پیش از تعویض سراسری یا برای حساب‌های آزمایشی، از عدم افزایش خطاهای `409`/`422` همگام‌سازی و نبود تکثیر تلاش‌های آفلاین اطمینان حاصل کنید؛ کلاینت‌های قدیمی اندروید (پیش از APK `3.6` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
-4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه (تغییر دقیق هاست/CI):**
-   پس از گرفتن پشتیبان کامل از MariaDB، در خط ۱۷۰ فایل `.github/workflows/deploy.yml` مقادیر را به شکل زیر تغییر دهید و دیپلوی کنید:
+2. **مرحله ۱ — مقایسه سایه‌ای (`shadow` — انجام‌شده):** تا پیش از فعال‌سازی نهایی، `V5_BILINGUAL_REVIEW_MODE=shadow` با `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true` روی سرور فعال بود و کلاینت وب و اندروید از `/api/v1/ready` تبعیت کردند.
+3. **مرحله ۲ — آزمایش محدود و آماده‌سازی کلاینت‌ها:** کلاینت‌های قدیمی اندروید (پیش از APK `3.6` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
+4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه (اعمال‌شده در `.github/workflows/deploy.yml` خط ۱۷۰):**
+   پیش از push/دیپلوی، از MariaDB پشتیبان کامل بگیرید. مقادیر خط ۱۷۰ اکنون روی حالت `bilingual` تنظیم شده‌اند:
    - `V5_BILINGUAL_REVIEW_MODE=bilingual`
    - `V5_LAZY_CARD_STATE_READS=true`
    - `V5_LEGACY_DUAL_WRITE=true` *(در کل دوره پایش ۱۴ تا ۳۰ روزه حتماً `true` بماند)*
@@ -113,7 +113,7 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 | مجموعه آزمون | نتیجه |
 | --- | --- |
-| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`66` موفق + `1` رد مشروط** (`67` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
+| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`70` موفق + `1` رد مشروط** (`71` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
 | وب (`node --test tests/*.test.mjs` + `node --check`) | **`90/90` موفق** (`0` خطای سینتکس) |
 | اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) و PHP (`tests/run.php` + `validate-mariadb`) | پس از افزودن تست‌های نهایی (`ClockAndDayMathTest`، `ViewModelsLogicTest`، `BilingualReviewEngineTest`) اجرای آن‌ها توسط **GitHub Actions CI** انجام می‌شود؛ اعتبارسنجی محلی XML و ساختار کاتلین موفق بوده است |
 

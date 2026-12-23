@@ -239,6 +239,7 @@ export function adminTabs(ctx, parts, options, duration) {
     }):'کاربری پیدا نشد.',
     section('policy','تنظیمات عمومی اشتراک • '+(parts.policy.enforcementEnabled?'محدودیت فعال':'محدودیت خاموش'),parts.policyCard));
   const content=stack(section('queue','صف انتشار و ابزارهای واژگان',parts.stagingCard,true),
+    parts.persianCatalogCard ? section('persian','مدیریت مستقل کاتالوگ فارسی (مرحله و سختی)',parts.persianCatalogCard,true) : null,
     section('ota','انتشار اندروید',parts.otaCard),section('seed','ورود بسته رسمی',parts.seedCard),
     section('db','نگهداری و گزارش حجم پایگاه داده',stack(parts.snapshotDiagCard, parts.storageCard, parts.migration||'مهاجرت معوقی گزارش نشده است.'),true));
   const tabs=grid();
@@ -256,11 +257,11 @@ export function adminTabs(ctx, parts, options, duration) {
   root.prepend(css);
   const formStates=new Map();
   for (const form of root.querySelectorAll('form')) {
-    if (form!==search) formStates.set(form,{baseline:snapshotFormValues(form),touched:new Set()});
+    if (form!==search && form.dataset?.adminFilter!=='true') formStates.set(form,{baseline:snapshotFormValues(form),touched:new Set()});
   }
   const trackInteraction=e=>{
     const form=e.target?.form;
-    if (!form || form===search || !e.isTrusted || isAutofilledControl(e.target)) return;
+    if (!form || form===search || form.dataset?.adminFilter==='true' || !e.isTrusted || isAutofilledControl(e.target)) return;
     const entry=formStates.get(form);
     if (entry) entry.touched.add(e.target);
   };

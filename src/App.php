@@ -26,6 +26,7 @@ use Yadin\Services\AdminVocabularyDraftService;
 use Yadin\Services\AppVersionService;
 use Yadin\Services\AuthService;
 use Yadin\Services\DatabaseMaintenanceService;
+use Yadin\Services\PersianCatalogAdminService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
 use Yadin\Services\SettingsService;
@@ -120,6 +121,7 @@ final class App
             $vocabQuery = new VocabularyQueryService($pdo);
             $vocabPublisher = new VocabularyPublisherService($pdo, $vocabQuery, $auditLogger);
             $vocabDrafts = new AdminVocabularyDraftService($pdo, $vocabPublisher, $auditLogger, $resolvedMigrationsDir);
+            $persianAdmin = new PersianCatalogAdminService($pdo, $auditLogger);
             $seedImporter = new SeedImportService($pdo);
             $personalVocab = new PersonalVocabularyService($pdo, $vocabQuery);
             $settingsService = new SettingsService($pdo);
@@ -134,7 +136,7 @@ final class App
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
                 'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics, $maintenanceService),
                 'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
-                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts, $snapshotDiagnostics),
+                'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts, $snapshotDiagnostics, $persianAdmin),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab, $subscriptions),
                 'settingsController' => new SettingsController($settingsService),
                 'syncController' => new SyncController($syncService),
@@ -291,6 +293,8 @@ final class App
         $router->delete('/api/v1/admin/vocabulary/drafts', static fn(Request $r): Response => $getContainer()['vocabController']->clearDrafts($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 60, 60, 120)]));
         $router->delete('/api/v1/admin/vocabulary/drafts/{publicId}', static fn(Request $r): Response => $getContainer()['vocabController']->removeDraft($r), array_merge($adminChain, [$rateLimitMw('admin_draft_write', 240, 60, 120)]));
         $router->post('/api/v1/admin/vocabulary/import-seed', static fn(Request $r): Response => $getContainer()['vocabController']->importSeed($r), array_merge($adminChain, [$rateLimitMw('admin_seed', 5, 300, 300)]));
+        $router->get('/api/v1/admin/vocabulary/persian', static fn(Request $r): Response => $getContainer()['vocabController']->listPersianCatalog($r), array_merge($adminChain, [$rateLimitMw('admin_persian_read', 120, 60, 120)]));
+        $router->patch('/api/v1/admin/vocabulary/persian', static fn(Request $r): Response => $getContainer()['vocabController']->updatePersianCatalog($r), array_merge($adminChain, [$rateLimitMw('admin_persian_write', 60, 60, 120)]));
         $router->put('/api/v1/admin/app/version', static fn(Request $r): Response => $getContainer()['appVersionController']->update($r), array_merge($adminChain, [$rateLimitMw('admin_app_version', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->storageDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));

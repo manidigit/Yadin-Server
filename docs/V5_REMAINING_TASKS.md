@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | بک‌اند و دیتابیس زنده (`021`/`022`/`023`/`024`، `V5CutoverConfig`، `SyncService`) | **تاییدشده روی سرور زنده** (`shadow` + `legacyDualWrite = true`، کاتالوگ ۱۴۵ با ۰ مغایرت) | `migrations: up_to_date`، `userCardStateTableReady: true`، `dualIdMismatch: 0` |
 | آزمون‌های PHP و CI (`tests/run.php` و `validate-mariadb` و `stage2b-migration-maria`) | سبز در دور قبلی CI؛ در انتظار اجرای CI پس از آخرین تغییرات | اجرای خودکار در GitHub Actions |
-| پایتون (آزمون‌های ممیزی، مهاجرت، سایه‌ای، گام ۵ و الزامات ۸گانه) | کامل و سبز در کانتینر | **`66` موفق + `1` رد مشروط** (`67` کل؛ رد مشروط نبود فایل seed محلی) |
+| پایتون (آزمون‌های ممیزی، مهاجرت، سایه‌ای، گام ۵، الزامات ۸گانه و مدیریت فارسی) | کامل و سبز در کانتینر | **`70` موفق + `1` رد مشروط** (`71` کل؛ رد مشروط نبود فایل seed محلی) |
 | وب (IndexedDB `v4`، `bilingualReview.js`، `clock.js`، صف یکتای `fa`، تفکیک آمار و کتابخانه مستقل) | کامل و سبز در کانتینر | **`90/90` موفق** (`node --test`) + **`0` خطای سینتکس** (`node --check`) |
 | اندروید (`versionName = 3.6`، Room `v18`، `BilingualReviewEngine`، تفکیک آمار، حذف سوایپ، اصلاح استمرار و کاتالوگ `fa`) | کد، یادداشت انتشار و تست‌ها کامل؛ بیلد پیشین `193/193` سبز بود و تست‌های جدید در انتظار CI هستند | اعتبارسنجی XML و تراز کاتلین در کانتینر موفق؛ `:app:testDebugUnitTest` در GitHub Actions |
 
@@ -43,9 +43,9 @@
 
 > **قانون ایمنی:** تا پایان حداقل **۱۴ روز** (و پیش‌فرض **۳۰ روز**) پایش پایدار و تأیید نهایی کارفرما، **هیچ جدول قدیمی** (`contents`، `user_learning_states`، `user_difficulty_states`) **نباید حذف شود** (`legacyCleanupPermitted = false`). همچنین فایل `021_bilingual_concepts_and_translations.sql` پس از ثبت روی سرور زنده نباید تغییر داده شود تا تطابق Checksum در `schema_migrations` حفظ گردد.
 
-- [~] **مرحله ۱ — حالت سایه‌ای (`shadow`):** در `.github/workflows/deploy.yml` (`V5_BILINGUAL_REVIEW_MODE=shadow`، `V5_LEGACY_DUAL_WRITE=true`، `V5_LAZY_CARD_STATE_READS=false`) و کلاینت وب (`ready` + متریک‌های `shadowStats`) آماده و پیکربندی شد؛ پس از استقرار روی سرور، پایش زنده `shadowComparison` و همگام‌سازی اندروید با حالت `shadow` انجام می‌شود.
-- [ ] **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** فعال‌سازی برای گروه کوچک آزمایشی روی وب و اندروید (با حفظ نوشتن دوگانه) و بررسی نرخ بازگشت آزمون به فلش‌کارت، خطاهای ۴۰۹/۴۲۲ همگام‌سازی و نبود تکراری‌شماری تلاش‌های آفلاین.
-- [ ] **مرحله ۳ — فعال‌سازی کامل و پایش ۳۰ روزه:** تغییر به `V5_BILINGUAL_REVIEW_MODE=bilingual` و سپس `V5_LAZY_CARD_STATE_READS=true` (همچنان با `V5_LEGACY_DUAL_WRITE=true`).
+- [x] **مرحله ۱ — حالت سایه‌ای (`shadow`):** روی سرور فعال بود و سازگاری کلاینت وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) تأیید شد.
+- [x] **افزودن ابزار مستقل مدیریت کاتالوگ فارسی (`FA`):** API امن `GET`/`PATCH /api/v1/admin/vocabulary/persian` (`PersianCatalogAdminService.php`) و پنل وب `adminPersianCatalogCard.js` با پشتیبانی از `dryRun: true`، ثبت نسخه و لاگ ممیزی بدون کپی فراداده از اسپانیایی اضافه شد.
+- [~] **مرحله ۳ — فعال‌سازی کامل و پایش ۳۰ روزه:** خط ۱۷۰ `.github/workflows/deploy.yml` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) تغییر یافت؛ پس از پشتیبان‌گیری دیتابیس و استقرار، بررسی `/api/v1/ready` و پایش ۳۰ روزه آغاز می‌شود.
 - [ ] **بازبینی پایان پایش:** تنها پس از پایان بازه ۱۴ تا ۳۰ روزه بدون خطای بازگشتی، تصمیم‌گیری جداگانه درباره خاموش‌کردن نوشتن دوگانه و پاک‌سازی جداول قدیمی.
 - [ ] **بازگشت آنی (در صورت نیاز):** مطابق بخش ۵ فایل `docs/V5_STEP5_CUTOVER_RUNBOOK.md` (`V5_BILINGUAL_REVIEW_MODE=legacy`، `V5_LAZY_CARD_STATE_READS=false`، `V5_LEGACY_DUAL_WRITE=true`).
 

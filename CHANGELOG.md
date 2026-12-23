@@ -22,7 +22,11 @@ Completed independent Persian/Spanish learning support (v5), independent Persian
   - حذف کامل ثبت پاسخ یا جابه‌جایی کارت با کشیدن افقی در اندروید و حفظ لمس عمدی برای برگرداندن کارت و دکمه‌های صریح ارزیابی.
   - افزودن `import`های `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برای رفع خطای `:app:compileDebugKotlin`.
 - **ارتقای درجای پایگاه محلی و مستندات:**
-  - حفظ مسیر ارتقای غیرمخرب Room نسخه `1..18` (`MIGRATION_16_17` و `MIGRATION_17_18`)، به‌روزرسانی `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md`، `docs/V5_STEP5_CUTOVER_RUNBOOK.md`، `docs/V5_REMAINING_TASKS.md` و پیوست `docs/MULTILINGUAL_LEARNING_AUDIT.md` با دستورالعمل فعال‌سازی سرور از `shadow` به `bilingual` و بازگشت آنی.
+  - حفظ مسیر ارتقای غیرمخرب Room نسخه `1..18` (`MIGRATION_16_17` و `MIGRATION_17_18`)، به‌روزرسانی `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md`، `docs/V5_STEP5_CUTOVER_RUNBOOK.md`، `docs/V5_REMAINING_TASKS.md` و پیوست `docs/MULTILINGUAL_LEARNING_AUDIT.md`.
+- **فعال‌سازی امن حالت `bilingual` در استقرار و مدیریت مستقل کاتالوگ فارسی (`FA`):**
+  - تغییر خط ۱۷۰ `.github/workflows/deploy.yml` از `shadow` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` همراه با حفظ کامل `V5_LEGACY_DUAL_WRITE=true` جهت بازگشت آنی و بدون از دست رفتن داده.
+  - افزودن API امن مدیریت مستقل کاتالوگ فارسی (`src/Services/PersianCatalogAdminService.php`، `src/Controllers/VocabularyController.php`، `src/App.php` روی `GET`/`PATCH /api/v1/admin/vocabulary/persian`) با فیلتر `UNCLASSIFIED`/مرکب/چندمعادل، پیش‌نمایش `dryRun: true`، تراکنش اتمی، افزایش یک نسخه در `vocabulary_revisions`، ثبت در `vocabulary_changes` و `AuditLogger` بدون کپی هیچ فراداده‌ای از اسپانیایی.
+  - افزودن پنل مدیریت مستقل کاتالوگ فارسی در وب (`web/js/ui/adminPersianCatalogCard.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`، `web/js/core/api.js`، `web/js/main.js`) با نمایش تمام معادل‌های اسپانیایی، ویرایش تک‌ردیفی و دسته‌ای و آزمون رگرسیون `tests/test_persian_catalog_admin.py`.
 
 ## Multilingual Architecture v5 Stage 2A (Revision 3.4) - رفع نشت رابطه مختلط `112` در دامنه شخصی (`RELATION_SCOPE_PERSONAL`) و هم‌ترازی آزمون ممیزی MariaDB — 2026-12-22
 

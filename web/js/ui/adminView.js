@@ -1,4 +1,5 @@
 import { adminTabs, profileInputs, profileChanges } from './adminDirectory.js';
+import { renderPersianCatalogCard } from './adminPersianCatalogCard.js';
 /**
  * Administrator panel view (rendered strictly when user.role === 'admin').
  * Supports server-side staged vocabulary release queue (batch edit/add/archive -> single revision),
@@ -1234,12 +1235,15 @@ export function renderAdminView(ctx) {
       : null
   );
 
+  const persianCatalogCard = renderPersianCatalogCard(ctx);
+
   if (state.adminDirectory) {
-    return adminTabs(ctx, { stagingCard, policyCard, createUserForm, seedCard, otaCard, storageCard, snapshotDiagCard, migration, policy },
+    return adminTabs(ctx, { stagingCard, persianCatalogCard, policyCard, createUserForm, seedCard, otaCard, storageCard, snapshotDiagCard, migration, policy },
       SUBSCRIPTION_FILTER_OPTIONS, formatDurationSummary);
   }
   return el('div', { className: 'stack' },
     stagingCard,
+    persianCatalogCard,
     policyCard,
     usersCard,
     createUserForm,

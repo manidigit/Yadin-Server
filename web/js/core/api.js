@@ -464,6 +464,24 @@ export class YadinApiClient {
       query: relationsOnly ? { mode: 'relations' } : undefined,
     });
   }
+  adminListPersianCatalog(params = {}) {
+    const query = {};
+    if (params.q && String(params.q).trim()) query.q = String(params.q).trim();
+    if (params.classification && params.classification !== 'all') query.classification = params.classification;
+    if (params.stage !== undefined && params.stage !== null && String(params.stage).trim() !== '') {
+      query.stage = Number(params.stage);
+    }
+    if (params.difficulty && String(params.difficulty).trim() !== '') {
+      query.difficulty = String(params.difficulty).trim().toUpperCase();
+    }
+    if (params.ambiguity && params.ambiguity !== 'all') query.ambiguity = params.ambiguity;
+    query.cursor = Math.max(0, Number(params.cursor) || 0);
+    query.limit = Math.max(1, Math.min(100, Number(params.limit) || 25));
+    return this.request('GET', '/admin/vocabulary/persian', { query });
+  }
+  adminUpdatePersianCatalog(payload) {
+    return this.request('PATCH', '/admin/vocabulary/persian', { body: payload });
+  }
   appVersion() { return this.request('GET', '/app/version', { auth: false }); }
   adminUpdateAppVersion(payload) { return this.request('PUT', '/admin/app/version', { body: payload }); }
   adminStorageDiagnostics() { return this.request('GET', '/admin/diagnostics/storage'); }
