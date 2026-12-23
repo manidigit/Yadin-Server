@@ -497,10 +497,35 @@ final class PersianCatalogAdminService
                 }
                 $updStmt->execute();
 
+                $fullStmt = $this->pdo->prepare(
+                    "SELECT fa.public_id, fa.full_text, fa.entry_type, fa.grammar_role, fa.is_negative,
+                            fa.priority_stage, fa.default_difficulty, fa.active, fa.version, fa.updated_at,
+                            cat.public_id AS primary_category_public_id
+                     FROM concepts fa
+                     LEFT JOIN categories cat ON cat.id = fa.primary_category_id AND cat.owner_user_id IS NULL
+                     WHERE fa.id = :id LIMIT 1"
+                );
+                $fullStmt->bindValue(':id', $entry['internalId'], PDO::PARAM_INT);
+                $fullStmt->execute();
+                $freshRow = $fullStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $primaryCatPub = isset($freshRow['primary_category_public_id']) && $freshRow['primary_category_public_id'] !== null
+                    ? (string) $freshRow['primary_category_public_id']
+                    : null;
+
                 $payloadJson = json_encode([
-                    'id' => $entry['publicId'],
+                    'id' => (string) ($freshRow['public_id'] ?? $entry['publicId']),
                     'languageCode' => 'fa',
-                    'diff' => $entry['diff'],
+                    'fullText' => (string) ($freshRow['full_text'] ?? $entry['text']),
+                    'entryType' => (string) ($freshRow['entry_type'] ?? 'WORD'),
+                    'grammarRole' => isset($freshRow['grammar_role']) && $freshRow['grammar_role'] !== null ? (string) $freshRow['grammar_role'] : null,
+                    'isNegative' => ((int) ($freshRow['is_negative'] ?? 0)) === 1,
+                    'priorityStage' => isset($freshRow['priority_stage']) && $freshRow['priority_stage'] !== null ? (int) $freshRow['priority_stage'] : null,
+                    'defaultDifficulty' => (string) ($freshRow['default_difficulty'] ?? 'EASY'),
+                    'categoryId' => $primaryCatPub,
+                    'categoryIds' => $primaryCatPub !== null ? [$primaryCatPub] : [],
+                    'active' => ((int) ($freshRow['active'] ?? 1)) === 1,
+                    'version' => (int) ($freshRow['version'] ?? 1),
+                    'updatedAt' => str_replace(' ', 'T', (string) ($freshRow['updated_at'] ?? $now)) . 'Z',
                 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                 $this->pdo->prepare(

@@ -77,6 +77,54 @@ class TestPersianCatalogAdmin(unittest.TestCase):
         self.assertIn("parts.persianCatalogCard", admin_dir)
         self.assertIn("adminFilter", admin_dir)
 
+    def test_cross_language_changes_isolation_and_full_fa_payload(self) -> None:
+        query_svc = (ROOT / "src/Services/VocabularyQueryService.php").read_text(encoding="utf-8")
+        admin_svc = (ROOT / "src/Services/PersianCatalogAdminService.php").read_text(encoding="utf-8")
+        ctrl = (ROOT / "src/Controllers/VocabularyController.php").read_text(encoding="utf-8")
+        app_php = (ROOT / "src/App.php").read_text(encoding="utf-8")
+
+        # getChanges must isolate by c.language_code = :lang and payload languageCode
+        self.assertIn("c.owner_user_id IS NULL AND c.language_code = :lang", query_svc)
+        self.assertIn("$payloadLang !== $lang", query_svc)
+        # hydrateConcepts must not query t.es_id IN (...) for fa rows
+        self.assertIn("strtolower(trim($languageCode)) !== 'fa' && \\Yadin\\Support\\BilingualCatalogHelper::hasBilingualSchema", query_svc)
+        # Compact persian-metadata endpoint wired safely
+        self.assertIn("function getCustomizedPersianMetadata", query_svc)
+        self.assertIn("function persianMetadata", ctrl)
+        self.assertIn("parseCatalogLanguage", ctrl)
+        self.assertIn("'/api/v1/vocabulary/persian-metadata'", app_php)
+        # Persian admin service stores full hydrated fa concept payload, not partial diff
+        self.assertIn("'fullText' => (string) ($freshRow['full_text']", admin_svc)
+        self.assertIn("'priorityStage' =>", admin_svc)
+        self.assertIn("'defaultDifficulty' =>", admin_svc)
+        self.assertNotIn("'diff' => $entry['diff'],", admin_svc)
+
+    def test_web_and_android_sync_independent_persian_metadata(self) -> None:
+        api_js = (ROOT / "web/js/core/api.js").read_text(encoding="utf-8")
+        sync_js = (ROOT / "web/js/core/sync.js").read_text(encoding="utf-8")
+        bilingual_js = (ROOT / "web/js/domain/bilingualReview.js").read_text(encoding="utf-8")
+        main_js = (ROOT / "web/js/main.js").read_text(encoding="utf-8")
+        models_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/remote/CloudModels.kt").read_text(encoding="utf-8")
+        client_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/remote/CloudApiClient.kt").read_text(encoding="utf-8")
+        dao_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/TranslationDao.kt").read_text(encoding="utf-8")
+        sync_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/CloudSyncManager.kt").read_text(encoding="utf-8")
+
+        self.assertIn("vocabularyPersianMetadata", api_js)
+        self.assertIn("'/vocabulary/persian-metadata'", api_js)
+        self.assertIn("_syncGlobalPersianMetadata", sync_js)
+        self.assertIn("global_fa_metadata", sync_js)
+        self.assertIn("faMetadata = null", bilingual_js)
+        self.assertIn("faMetadata: faMetaList", main_js)
+
+        self.assertIn("ServerPersianMetadataPage", models_kt)
+        self.assertIn("parsePersianMetadataPage", models_kt)
+        self.assertIn("fetchPersianMetadata", client_kt)
+        self.assertIn("/vocabulary/persian-metadata", client_kt)
+        self.assertIn("clearCustomizedGlobalFaMetadata", dao_kt)
+        self.assertIn("updateGlobalFaMetadataById", dao_kt)
+        self.assertIn("updateGlobalFaMetadataByText", dao_kt)
+        self.assertIn("syncServerPersianMetadataSafely", sync_kt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,10 +40,33 @@ final class VocabularyController
         ]);
     }
 
+    public function persianMetadata(Request $request): Response
+    {
+        $cursor = Validator::paginationCursor($request->query);
+        $limit = Validator::paginationLimit($request->query, 500, 1000);
+        return Response::json($this->queryService->getCustomizedPersianMetadata($cursor, $limit));
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     */
+    private function parseCatalogLanguage(array $query): string
+    {
+        $raw = isset($query['lang']) && is_string($query['lang']) ? strtolower(trim($query['lang'])) : 'es';
+        if ($raw === '') {
+            return 'es';
+        }
+        if (!in_array($raw, ['es', 'fa'], true)) {
+            throw new ApiException('VALIDATION_ERROR', 'Query parameter lang must be es or fa.', 422, ['field' => 'lang']);
+        }
+        return $raw;
+    }
+
     public function snapshot(Request $request): Response
     {
         $cursor = Validator::paginationCursor($request->query);
         $limit = Validator::paginationLimit($request->query, 100, 500);
+        $lang = $this->parseCatalogLanguage($request->query);
         $diag = [
             'correlationId' => $request->correlationId,
             'endpoint' => '/api/v1/vocabulary/snapshot',
@@ -57,7 +80,7 @@ final class VocabularyController
         ];
 
         try {
-            $payload = $this->queryService->getSnapshot($cursor, $limit, $diag);
+            $payload = $this->queryService->getSnapshot($cursor, $limit, $diag, $lang);
             $diag['stage'] = 'response:json_encode';
             $diag['conceptId'] = null;
             $diag['conceptPublicId'] = null;
@@ -143,6 +166,7 @@ final class VocabularyController
         $sinceRevision = (int) $sinceRaw;
         $cursor = Validator::paginationCursor($request->query);
         $limit = Validator::paginationLimit($request->query, 100, 500);
+        $lang = $this->parseCatalogLanguage($request->query);
         $diag = [
             'correlationId' => $request->correlationId,
             'endpoint' => '/api/v1/vocabulary/changes',
@@ -156,7 +180,7 @@ final class VocabularyController
         ];
 
         try {
-            $payload = $this->queryService->getChanges($sinceRevision, $cursor, $limit, $diag);
+            $payload = $this->queryService->getChanges($sinceRevision, $cursor, $limit, $diag, $lang);
             $diag['stage'] = 'response:json_encode';
             $diag['conceptId'] = null;
             $diag['conceptPublicId'] = null;

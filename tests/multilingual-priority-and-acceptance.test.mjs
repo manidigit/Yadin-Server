@@ -1072,3 +1072,74 @@ test('Remaining Requirements Parity: FA pool preserves notes, ReviewSetup expose
   const reviewViewsSource = fs.readFileSync(path.resolve('web/js/ui/reviewViews.js'), 'utf8');
   assert.equal(/ontouchstart|ontouchmove|ontouchend|onpointermove|pointerdown/i.test(reviewViewsSource), false);
 });
+
+test('Independent Persian metadata sync overlays global FA nodes only, leaves ES and personal untouched, and clears on revert', async () => {
+  const { buildBilingualCatalogIndex, buildReverseFaPromptPool } = await import('../web/js/domain/bilingualReview.js');
+  const legacyConcepts = [
+    {
+      id: 'es-casa',
+      scope: 'global',
+      languageCode: 'es',
+      priorityStage: 1,
+      defaultDifficulty: 'EASY',
+      entryType: 'WORD',
+      contents: [
+        { languageCode: 'es', text: 'casa', translationIndex: 0 },
+        { languageCode: 'fa', text: 'خانه', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-personal-home',
+      scope: 'personal',
+      ownerUserId: 42,
+      languageCode: 'es',
+      priorityStage: 10,
+      defaultDifficulty: 'HARD',
+      entryType: 'WORD',
+      contents: [
+        { languageCode: 'es', text: 'morada', translationIndex: 0 },
+        { languageCode: 'fa', text: 'خانه', translationIndex: 0 },
+      ],
+    },
+  ];
+
+  const withMeta = buildBilingualCatalogIndex(legacyConcepts, {
+    catalogRevision: 150,
+    faMetadata: [
+      {
+        id: 'fa-global-khane-uuid',
+        languageCode: 'fa',
+        fullText: 'خانه',
+        entryType: 'WORD',
+        grammarRole: 'NOUN',
+        isNegative: false,
+        priorityStage: 4,
+        defaultDifficulty: 'MEDIUM',
+        categoryId: 'cat-home',
+        categoryIds: ['cat-home'],
+      },
+    ],
+  });
+
+  const pool = buildReverseFaPromptPool(withMeta, { currentUserId: 42 });
+  const globalFa = pool.find((p) => p.scope === 'global' && p.fullText === 'خانه');
+  const personalFa = pool.find((p) => p.scope === 'personal' && p.fullText === 'خانه');
+  assert.ok(globalFa);
+  assert.ok(personalFa);
+  assert.equal(globalFa.priorityStage, 4);
+  assert.equal(globalFa.defaultDifficulty, 'MEDIUM');
+  assert.equal(globalFa.grammarRole, 'NOUN');
+  assert.equal(globalFa.categoryId, 'cat-home');
+  // Personal entry must stay untouched by global FA metadata
+  assert.equal(personalFa.priorityStage, null);
+  assert.equal(personalFa.defaultDifficulty, 'EASY');
+  // ES concept must remain completely untouched
+  assert.equal(withMeta.esById.get('es-casa').priorityStage, 1);
+
+  // When admin reverts global FA entry back to UNCLASSIFIED defaults, metadata disappears
+  const reverted = buildBilingualCatalogIndex(legacyConcepts, { catalogRevision: 151, faMetadata: [] });
+  const revertedGlobalFa = buildReverseFaPromptPool(reverted, { currentUserId: 42 }).find((p) => p.scope === 'global' && p.fullText === 'خانه');
+  assert.equal(revertedGlobalFa.priorityStage, null);
+  assert.equal(revertedGlobalFa.defaultDifficulty, 'EASY');
+  assert.equal(revertedGlobalFa.grammarRole, null);
+});

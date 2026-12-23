@@ -391,6 +391,9 @@ export class YadinApiClient {
     if (conceptId) query.conceptId = conceptId;
     return this.request('GET', '/vocabulary/relations', { auth: false, query });
   }
+  vocabularyPersianMetadata(cursor = 0, limit = 500) {
+    return this.request('GET', '/vocabulary/persian-metadata', { auth: false, query: { cursor, limit } });
+  }
 
   // ---- Personal Vocabulary & Categories ----
   listPersonalVocabulary({ cursor = 0, limit = 200, q = '', includeDeleted = false } = {}) {

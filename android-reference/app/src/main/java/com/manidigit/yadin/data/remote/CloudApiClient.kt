@@ -285,7 +285,20 @@ class CloudApiClient(
         if (resp.status !in 200..299) {
             throw CloudJsonCodec.extractApiError(resp.status, resp.body)
         }
-        CloudJsonCodec.parseGlobalRelationsPage(resp.body)
+        return@withContext CloudJsonCodec.parseGlobalRelationsPage(resp.body)
+    }
+
+    suspend fun fetchPersianMetadata(
+        cursor: String? = null,
+        limit: Int = 500
+    ): ServerPersianMetadataPage = withContext(Dispatchers.IO) {
+        val safeCursor = cursor?.takeIf { it.isNotBlank() }?.let { URLEncoder.encode(it, "UTF-8") } ?: "0"
+        val path = "/vocabulary/persian-metadata?cursor=$safeCursor&limit=${limit.coerceIn(1, 1000)}"
+        val resp = executeRawRequest("GET", path, null, null)
+        if (resp.status !in 200..299) {
+            throw CloudJsonCodec.extractApiError(resp.status, resp.body)
+        }
+        CloudJsonCodec.parsePersianMetadataPage(resp.body)
     }
 
     // --- Authenticated request pipeline with single-flight refresh ---

@@ -140,6 +140,8 @@ const state = {
   userCardStateMap: new Map(),
   bilingualCatalog: null,
   bilingualCatalogKey: null,
+  globalFaMetadata: [],
+  globalFaMetadataRev: 0,
   focusMap: new Map(),
   personalRelations: [],
   relationsByConcept: new Map(),
@@ -480,6 +482,8 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     pendingOps,
     globalRev,
     savedTzState,
+    globalFaMetadata,
+    globalFaMetadataRev,
   ] = await Promise.all([
     db.getAllGlobalCategories(),
     reuseLibrary ? state.globalConcepts : db.getAllGlobalConcepts(),
@@ -496,11 +500,15 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
     db.getPendingSyncOps(userId),
     db.getMeta('global_vocab_revision', 0),
     db.getMeta(getQuotaTzMetaKey(userId), null),
+    db.getMeta('global_fa_metadata', []),
+    db.getMeta('global_fa_metadata_rev', 0),
   ]);
 
   if (state.user?.id !== userId || myHydrateSeq !== latestHydrateSeq) return;
   if (reuseLibrary && Number(globalRev) !== state.globalRevision) return hydrateFromLocalDb();
   state.globalRevision = Number(globalRev || 0);
+  state.globalFaMetadata = Array.isArray(globalFaMetadata) ? globalFaMetadata : [];
+  state.globalFaMetadataRev = Number(globalFaMetadataRev || 0);
   state.pendingOpsCount = pendingOps.length;
   state.quotaTzState = savedTzState || null;
   state.categories = [...globalCats, ...personalCats];
@@ -575,10 +583,12 @@ function ensureBilingualCatalog(effectiveMode = resolveEffectiveV5CutoverMode(st
   if (effectiveMode === 'legacy') {
     return null;
   }
-  const catKey = `${state.globalRevision}:${state.allConcepts.length}`;
+  const faMetaList = Array.isArray(state.globalFaMetadata) ? state.globalFaMetadata : [];
+  const catKey = `${state.globalRevision}:${state.allConcepts.length}:${state.globalFaMetadataRev || 0}:${faMetaList.length}`;
   if (!state.bilingualCatalog || state.bilingualCatalogKey !== catKey) {
     state.bilingualCatalog = buildBilingualCatalogIndex(state.allConcepts, {
       catalogRevision: state.globalRevision,
+      faMetadata: faMetaList,
     });
     state.bilingualCatalogKey = catKey;
   }
@@ -4806,6 +4816,8 @@ function resetSessionState() {
   state.allConcepts = [];
   state.bilingualCatalog = null;
   state.bilingualCatalogKey = null;
+  state.globalFaMetadata = [];
+  state.globalFaMetadataRev = 0;
   state.learningMap = new Map();
   state.difficultyMap = new Map();
   state.userCardStateMap = new Map();

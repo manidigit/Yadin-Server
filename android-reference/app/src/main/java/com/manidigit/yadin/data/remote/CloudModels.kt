@@ -105,6 +105,25 @@ data class ServerGlobalRelationsPage(
     val hasMore: Boolean
 )
 
+data class ServerPersianMetadataDto(
+    val id: String,
+    val fullText: String,
+    val entryType: String,
+    val grammarRole: String?,
+    val isNegative: Boolean,
+    val priorityStage: Int?,
+    val defaultDifficulty: String,
+    val categoryId: String?
+)
+
+data class ServerPersianMetadataPage(
+    val revisionNumber: Int,
+    val schemaReady: Boolean,
+    val items: List<ServerPersianMetadataDto>,
+    val nextCursor: String?,
+    val hasMore: Boolean
+)
+
 data class ServerConceptDto(
     val id: String,
     val entryType: String,
@@ -358,6 +377,34 @@ object CloudJsonCodec {
         }
         return ServerGlobalRelationsPage(
             revisionNumber = map.intVal("revisionNumber", 0),
+            items = items,
+            nextCursor = map.str("nextCursor")?.takeIf { it.isNotBlank() },
+            hasMore = map.boolVal("hasMore", false)
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun parsePersianMetadataPage(jsonText: String): ServerPersianMetadataPage {
+        val map = SimpleJson.parseObject(jsonText)
+        val items = map.arr("items").mapNotNull { raw ->
+            val obj = raw as? Map<String, Any?> ?: return@mapNotNull null
+            val id = obj.str("id")?.trim().orEmpty()
+            val fullText = obj.str("fullText")?.trim().orEmpty()
+            if (id.isEmpty() || fullText.isEmpty()) return@mapNotNull null
+            ServerPersianMetadataDto(
+                id = id,
+                fullText = fullText,
+                entryType = obj.str("entryType").orEmpty().ifBlank { "WORD" },
+                grammarRole = obj.str("grammarRole")?.trim()?.takeIf { it.isNotEmpty() },
+                isNegative = obj.boolVal("isNegative", false),
+                priorityStage = obj.intOrNull("priorityStage")?.takeIf { it in 1..20 },
+                defaultDifficulty = obj.str("defaultDifficulty").orEmpty().ifBlank { "EASY" },
+                categoryId = obj.str("categoryId")?.trim()?.takeIf { it.isNotEmpty() }
+            )
+        }
+        return ServerPersianMetadataPage(
+            revisionNumber = map.intVal("revisionNumber", 0),
+            schemaReady = map.boolVal("schemaReady", false),
             items = items,
             nextCursor = map.str("nextCursor")?.takeIf { it.isNotBlank() },
             hasMore = map.boolVal("hasMore", false)

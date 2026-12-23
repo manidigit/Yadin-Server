@@ -227,6 +227,7 @@ class CloudSyncManager(
                 // ۳. همگام‌سازی دسته‌بندی‌های سراسری و شخصی پیش از دریافت واژگان و تغییرات (AUD-15, AUD-21, AUD-28)
                 syncCategoriesFromServer()
                 syncServerV5CutoverSafely()
+                syncServerPersianMetadataSafely()
 
                 // ۴. اگر این حساب برای اولین بار روی این دستگاه همگام می‌شود، تنظیمات و واژگان شخصی سرور را دریافت کن
                 if (isFirstSyncForAccount) {
@@ -914,6 +915,70 @@ class CloudSyncManager(
             settingsDao.setSetting(SettingEntity(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_MONITORING_WINDOW_DAYS, safeWindow.toString()))
         } catch (_: Exception) {
             // Offline or unreachable /ready must never block sync
+        }
+    }
+
+    /**
+     * همگام‌سازی سبک فراداده مستقل واژگان فارسی (مرحله، نقش دستوری، نفی، دسته اصلی)
+     * فقط برای ردیف‌های سفارشی‌شده توسط مدیر و بدون دست‌زدن به مدخل‌های اسپانیایی یا شخصی.
+     */
+    private suspend fun syncServerPersianMetadataSafely() {
+        try {
+            val revKey = "global_fa_metadata_rev"
+            val cachedRev = syncDao.getMeta(revKey)?.toIntOrNull() ?: 0
+            val collected = mutableListOf<com.manidigit.yadin.data.remote.ServerPersianMetadataDto>()
+            var cursor: String? = "0"
+            var serverRev = 0
+            var schemaReady = false
+
+            while (true) {
+                val requestCursor = cursor
+                val page = apiClient.fetchPersianMetadata(cursor = requestCursor, limit = 500)
+                if (!page.schemaReady) return
+                schemaReady = true
+                serverRev = page.revisionNumber
+                if (requestCursor == "0" && cachedRev > 0 && cachedRev == serverRev) {
+                    return
+                }
+                collected.addAll(page.items)
+                if (!page.hasMore || page.nextCursor.isNullOrBlank() || page.nextCursor == requestCursor) {
+                    break
+                }
+                cursor = page.nextCursor
+            }
+
+            if (!schemaReady) return
+            val dao = database.translationDao()
+            val now = System.currentTimeMillis()
+            database.withTransaction {
+                dao.clearCustomizedGlobalFaMetadata()
+                for (dto in collected) {
+                    val role = GrammarRole.fromString(dto.grammarRole)
+                    val updatedById = dao.updateGlobalFaMetadataById(
+                        id = dto.id,
+                        priorityStage = dto.priorityStage,
+                        grammarRole = role,
+                        isNegative = dto.isNegative,
+                        categoryId = dto.categoryId,
+                        updatedAt = now
+                    )
+                    if (updatedById == 0) {
+                        dao.updateGlobalFaMetadataByText(
+                            fullText = dto.fullText,
+                            priorityStage = dto.priorityStage,
+                            grammarRole = role,
+                            isNegative = dto.isNegative,
+                            categoryId = dto.categoryId,
+                            updatedAt = now
+                        )
+                    }
+                }
+                if (serverRev > 0) {
+                    syncDao.setMeta(SyncMetadataEntity(revKey, serverRev.toString()))
+                }
+            }
+        } catch (_: Exception) {
+            // Offline or older servers without /vocabulary/persian-metadata must never block sync
         }
     }
 

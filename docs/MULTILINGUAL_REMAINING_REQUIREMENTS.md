@@ -120,6 +120,9 @@
   - `PATCH /api/v1/admin/vocabulary/persian` (ویرایش مستقل `priorityStage`، `defaultDifficulty`، `grammarRole`، `isNegative` و `primaryCategoryId` با پشتیبانی از `dryRun: true`، تراکنش اتمی، ثبت یک `vocabulary_revisions` جدید، ثبت `vocabulary_changes` و لاگ `AuditLogger`)
 - **پنل وب مدیریت (`web/js/ui/adminPersianCatalogCard.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`، `web/js/main.js`، `web/js/core/api.js`):**
   - بخش «مدیریت مستقل کاتالوگ فارسی (مرحله و سختی)» در تب محتوای پنل مدیریت با نمایش تمام معادل‌های اسپانیایی هر کلمه فارسی، ویرایش تک‌ردیفی و دسته‌ای، پیش‌نمایش قبل از ثبت و حفاظت کامل از داده (بدون کپی از اسپانیایی؛ مدخل‌های بررسی‌نشده `UNCLASSIFIED` می‌مانند).
+- **انتشار امن تغییرات مستقل فارسی به کاربران وب و اندروید:**
+  - `VocabularyQueryService::getChanges()` اکنون بر اساس `c.language_code = :lang` و `payload_json.languageCode` ایزوله است تا تغییرات فارسی هرگز به صف دلتای اسپانیایی کلاینت‌های قدیمی نشت نکند و `PersianCatalogAdminService` رکورد کامل مفهوم فارسی را در `vocabulary_changes` می‌نویسد.
+  - فید سبک `GET /api/v1/vocabulary/persian-metadata` فقط مدخل‌های فارسی سفارشی‌شده را برمی‌گرداند تا وب (`sync.js`، `bilingualReview.js`، `main.js`) و اندروید (`CloudModels.kt`، `CloudApiClient.kt`، `TranslationDao.kt`، `CloudSyncManager.kt`) بدون دانلود تمام ۲۵٬۰۰۰+ مدخل و بدون دست‌زدن به داده‌های شخصی یا اسپانیایی، مراحل و فراداده مستقل فارسی را دریافت کنند.
 
 > **هشدار ایمنی:** مقدار `V5_LEGACY_DUAL_WRITE=true` را در کل دوره پایش (حداقل ۱۴ تا ۳۰ روز) **به هیچ وجه `false` نکنید** و هیچ جدول قدیمی (`contents`، `user_learning_states`، `user_difficulty_states`) را حذف نکنید.
 
@@ -152,8 +155,8 @@
 | مجموعه آزمون | نتیجه اجرا | توضیح صادقانه محیط |
 | --- | --- | --- |
 | بررسی سینتکس کل فایل‌های وب (`find web/js -name '*.js' -print0 \| xargs -0 -n1 node --check`) | **موفق (`0` خطا)** | اجراشده در همین کانتینر |
-| آزمون‌های واحد و قرارداد وب (`node --test tests/*.test.mjs`) | **`90/90` موفق** | اجراشده در همین کانتینر |
-| آزمون‌های پایتون ممیزی، پذیرش، کات‌اور و مدیریت فارسی (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`70` موفق + `1` رد مشروط** (`71` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
+| آزمون‌های واحد و قرارداد وب (`node --test tests/*.test.mjs`) | **`91/91` موفق** | اجراشده در همین کانتینر |
+| آزمون‌های پایتون ممیزی، پذیرش، کات‌اور و مدیریت فارسی (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`72` موفق + `1` رد مشروط** (`73` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
 | بررسی XML منابع اندروید (`strings.xml`)، تراز کروشه/پرانتز و ممیزی import فایل‌های کاتلین تغییریافته/اصلی | **موفق** (خطای `Unresolved reference` برای `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برطرف شد) | اجراشده در همین کانتینر |
 | بیلد و آزمون اندروید (`./gradlew :app:testDebugUnitTest`)، آزمون PHP (`tests/run.php`) و MariaDB (`validate-mariadb`) | **در انتظار اجرای GitHub Actions CI** | به دلیل نبود Gradle/Java/PHP/MariaDB در این کانتینر، اجرای آن‌ها در CI گیت‌هاب انجام می‌شود |
 

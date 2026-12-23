@@ -113,8 +113,8 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 | مجموعه آزمون | نتیجه |
 | --- | --- |
-| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`70` موفق + `1` رد مشروط** (`71` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
-| وب (`node --test tests/*.test.mjs` + `node --check`) | **`90/90` موفق** (`0` خطای سینتکس) |
+| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`72` موفق + `1` رد مشروط** (`73` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
+| وب (`node --test tests/*.test.mjs` + `node --check`) | **`91/91` موفق** (`0` خطای سینتکس) |
 | اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) و PHP (`tests/run.php` + `validate-mariadb`) | پس از افزودن تست‌های نهایی (`ClockAndDayMathTest`، `ViewModelsLogicTest`، `BilingualReviewEngineTest`) اجرای آن‌ها توسط **GitHub Actions CI** انجام می‌شود؛ اعتبارسنجی محلی XML و ساختار کاتلین موفق بوده است |
 
 > **یادآوری صادقانه محدودیت محیط:** به دلیل نبود Gradle/Java، `php` CLI و سرور زنده MariaDB در این کانتینر، عبور بیلد GitHub Actions CI، پشتیبان‌گیری دیتابیس و آزمون عملی مالک محصول روی گوشی/مرورگر واقعی پیش از تعویض `V5_BILINGUAL_REVIEW_MODE=bilingual` الزامی است.

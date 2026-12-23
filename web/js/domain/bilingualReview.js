@@ -53,13 +53,23 @@ export function isAccessibleScope(recordScope, recordOwnerId, currentUserId = nu
  * Builds an in-memory bidirectional bilingual catalog index from concept objects
  * (supports legacy ES concepts with `.contents` AND explicit v5 `translations` arrays).
  */
-export function buildBilingualCatalogIndex(concepts, { translations = null, catalogRevision = 0 } = {}) {
+export function buildBilingualCatalogIndex(concepts, { translations = null, catalogRevision = 0, faMetadata = null } = {}) {
   const esById = new Map();
   const faById = new Map();
   const faByScopeAndText = new Map();
   const activeTranslations = [];
   const translationsByEsId = new Map();
   const translationsByFaId = new Map();
+  const faMetaById = new Map();
+  const faMetaByText = new Map();
+  if (Array.isArray(faMetadata)) {
+    for (const meta of faMetadata) {
+      if (!meta) continue;
+      if (meta.id) faMetaById.set(String(meta.id), meta);
+      const cleaned = cleanCatalogText(meta.fullText || meta.text || '');
+      if (cleaned) faMetaByText.set(cleaned, meta);
+    }
+  }
 
   const registerTranslation = (link) => {
     if (!link || link.deletedAt) return;
@@ -84,6 +94,11 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
     if (lang === 'fa') {
       const fullText = cleanCatalogText(c.fullText || c.text || '');
       if (!fullText) continue;
+      const meta = scope === 'global' ? (faMetaById.get(String(c.id)) || faMetaByText.get(fullText) || null) : null;
+      const effCatId = meta ? (meta.categoryId ?? null) : (c.categoryId ?? null);
+      const effCatIds = meta
+        ? (Array.isArray(meta.categoryIds) ? [...meta.categoryIds] : (effCatId ? [effCatId] : []))
+        : (Array.isArray(c.categoryIds) ? [...c.categoryIds] : (c.categoryId ? [c.categoryId] : []));
       const faNode = {
         ...c,
         languageCode: 'fa',
@@ -91,13 +106,13 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
         scope,
         ownerUserId,
         scopeKey,
-        priorityStage: c.priorityStage ?? null,
-        grammarRole: c.grammarRole ?? null,
-        isNegative: Boolean(c.isNegative),
-        categoryId: c.categoryId ?? null,
-        categoryIds: Array.isArray(c.categoryIds) ? [...c.categoryIds] : (c.categoryId ? [c.categoryId] : []),
-        defaultDifficulty: c.defaultDifficulty || 'EASY',
-        entryType: c.entryType || 'WORD',
+        priorityStage: meta ? (meta.priorityStage ?? null) : (c.priorityStage ?? null),
+        grammarRole: meta ? (meta.grammarRole ?? null) : (c.grammarRole ?? null),
+        isNegative: meta ? Boolean(meta.isNegative) : Boolean(c.isNegative),
+        categoryId: effCatId,
+        categoryIds: effCatIds,
+        defaultDifficulty: meta?.defaultDifficulty || c.defaultDifficulty || 'EASY',
+        entryType: meta?.entryType || c.entryType || 'WORD',
         active: c.active !== false,
       };
       faById.set(faNode.id, faNode);
@@ -137,6 +152,9 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
         const scopedKey = makeScopedFaKey(es.scopeKey, cleanedFa);
         let faNode = faByScopeAndText.get(scopedKey);
         if (!faNode) {
+          const meta = es.scope === 'global' ? (faMetaByText.get(cleanedFa) || null) : null;
+          const catId = meta?.categoryId ?? null;
+          const catIds = Array.isArray(meta?.categoryIds) ? [...meta.categoryIds] : (catId ? [catId] : []);
           faNode = {
             id: scopedKey,
             languageCode: 'fa',
@@ -144,13 +162,13 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
             scope: es.scope,
             ownerUserId: es.ownerUserId,
             scopeKey: es.scopeKey,
-            entryType: 'WORD',
-            grammarRole: null,
-            isNegative: false,
-            categoryId: null,
-            categoryIds: [],
-            defaultDifficulty: 'EASY',
-            priorityStage: null,
+            entryType: meta?.entryType || 'WORD',
+            grammarRole: meta?.grammarRole ?? null,
+            isNegative: Boolean(meta?.isNegative),
+            categoryId: catId,
+            categoryIds: catIds,
+            defaultDifficulty: meta?.defaultDifficulty || 'EASY',
+            priorityStage: meta?.priorityStage ?? null,
             active: es.active !== false,
           };
           faById.set(faNode.id, faNode);

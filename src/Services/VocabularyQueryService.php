@@ -307,6 +307,102 @@ final class VocabularyQueryService
     }
 
     /**
+     * Compact, paginated feed of global active Persian (`fa`) concepts that have
+     * independent educational metadata customized by administrators.
+     * Unclassified default rows (`priority_stage IS NULL`, `grammar_role IS NULL`,
+     * `primary_category_id IS NULL`, `is_negative = 0`, `default_difficulty = 'EASY'`)
+     * are omitted so Web and Android clients avoid downloading all 25k+ rows.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCustomizedPersianMetadata(int $cursor = 0, int $limit = 500): array
+    {
+        $safeCursor = max(0, $cursor);
+        $safeLimit = max(1, min(1000, $limit));
+        $latestRev = (int) ($this->pdo->query('SELECT COALESCE(MAX(revision_number), 0) FROM vocabulary_revisions')->fetchColumn() ?: 0);
+
+        if (!\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+            return [
+                'revisionNumber' => $latestRev,
+                'schemaReady' => false,
+                'items' => [],
+                'nextCursor' => null,
+                'hasMore' => false,
+            ];
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT
+                fa.id,
+                fa.public_id,
+                fa.full_text,
+                fa.entry_type,
+                fa.grammar_role,
+                fa.is_negative,
+                fa.priority_stage,
+                fa.default_difficulty,
+                cat.public_id AS primary_category_public_id,
+                fa.version,
+                fa.updated_at
+             FROM concepts fa
+             LEFT JOIN categories cat ON cat.id = fa.primary_category_id AND cat.owner_user_id IS NULL
+             WHERE fa.owner_user_id IS NULL
+               AND fa.language_code = 'fa'
+               AND fa.status = 'published'
+               AND fa.active = 1
+               AND fa.deleted_at IS NULL
+               AND fa.id > :cursor
+               AND (
+                   fa.priority_stage IS NOT NULL
+                   OR fa.grammar_role IS NOT NULL
+                   OR fa.primary_category_id IS NOT NULL
+                   OR fa.is_negative = 1
+                   OR fa.default_difficulty != 'EASY'
+               )
+             ORDER BY fa.id ASC
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':cursor', $safeCursor, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $safeLimit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $hasMore = count($rows) > $safeLimit;
+        if ($hasMore) {
+            array_pop($rows);
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            $primaryCatPub = $row['primary_category_public_id'] !== null ? (string) $row['primary_category_public_id'] : null;
+            $items[] = [
+                'id' => (string) $row['public_id'],
+                'languageCode' => 'fa',
+                'fullText' => (string) ($row['full_text'] ?? ''),
+                'entryType' => (string) ($row['entry_type'] ?? 'WORD'),
+                'grammarRole' => $row['grammar_role'] !== null ? (string) $row['grammar_role'] : null,
+                'isNegative' => ((int) ($row['is_negative'] ?? 0)) === 1,
+                'priorityStage' => $row['priority_stage'] !== null ? (int) $row['priority_stage'] : null,
+                'defaultDifficulty' => (string) ($row['default_difficulty'] ?? 'EASY'),
+                'categoryId' => $primaryCatPub,
+                'categoryIds' => $primaryCatPub !== null ? [$primaryCatPub] : [],
+                'version' => (int) ($row['version'] ?? 1),
+                'updatedAt' => str_replace(' ', 'T', (string) $row['updated_at']) . 'Z',
+            ];
+        }
+
+        $nextCursor = ($hasMore && $rows !== []) ? (string) $rows[count($rows) - 1]['id'] : null;
+
+        return [
+            'revisionNumber' => $latestRev,
+            'schemaReady' => true,
+            'items' => $items,
+            'nextCursor' => $nextCursor,
+            'hasMore' => $hasMore,
+        ];
+    }
+
+    /**
      * Incremental revision changes since a given revision number, with tombstones for deleted/obsolete concepts.
      *
      * @param array<string, mixed>|null $diagCtx Optional mutable diagnostic cursor.
@@ -343,12 +439,13 @@ final class VocabularyQueryService
              LEFT JOIN concepts c ON c.id = vc.concept_id
              WHERE vr.revision_number > :since_rev
                AND vc.id > :cursor
-               AND (c.id IS NULL OR c.owner_user_id IS NULL)
+               AND (c.id IS NULL OR (c.owner_user_id IS NULL AND c.language_code = :lang))
              ORDER BY vr.revision_number ASC, vc.id ASC
              LIMIT :limit'
         );
         $stmt->bindValue(':since_rev', $sinceRevision, PDO::PARAM_INT);
         $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+        $stmt->bindValue(':lang', $lang, PDO::PARAM_STR);
         $stmt->bindValue(':limit', $limit + 1, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -397,9 +494,22 @@ final class VocabularyQueryService
             if ($op === 'upsert') {
                 if (is_string($row['payload_json']) && $row['payload_json'] !== '') {
                     $decoded = json_decode($row['payload_json'], true);
-                    $conceptPayload = is_array($decoded) ? $decoded : null;
+                    if (is_array($decoded)) {
+                        $payloadLang = isset($decoded['languageCode']) && is_string($decoded['languageCode'])
+                            ? strtolower(trim($decoded['languageCode']))
+                            : 'es';
+                        if ($payloadLang !== $lang) {
+                            continue;
+                        }
+                        $conceptPayload = $decoded;
+                    } else {
+                        $conceptPayload = null;
+                    }
                 } else {
                     $conceptPayload = $hydratedByPublicId[$pubId] ?? null;
+                    if ($conceptPayload === null) {
+                        continue;
+                    }
                 }
             }
 
@@ -489,7 +599,7 @@ final class VocabularyQueryService
             $diagCtx['stage'] = 'hydrateConcepts:check_bilingual_schema';
             $diagCtx['relatedPublicId'] = null;
         }
-        if (\Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
+        if (strtolower(trim($languageCode)) !== 'fa' && \Yadin\Support\BilingualCatalogHelper::hasBilingualSchema($this->pdo)) {
             if (is_array($diagCtx)) {
                 $diagCtx['stage'] = 'hydrateConcepts:select_translations';
                 $diagCtx['conceptId'] = $ids[0] ?? null;

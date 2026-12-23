@@ -193,6 +193,7 @@ export class YadinSyncManager {
 
     const relSyncedRev = Number(await this.db.getMeta('global_relations_synced_rev', 0));
     const priorityStageSyncedRev = Number(await this.db.getMeta('global_priority_stage_rev', 0));
+    const faMetaSyncedRev = Number(await this.db.getMeta('global_fa_metadata_rev', 0));
 
     if (localRev === serverRev && localRev > 0) {
       // Reuse the records just read at startup. A new revision always goes through IndexedDB.
@@ -207,7 +208,14 @@ export class YadinSyncManager {
         const cachedCount = await this.db.getMeta('global_relations_synced_count', null);
         if (relSyncedRev !== serverRev || (Number.isInteger(expectedRelationsCount) && cachedCount !== expectedRelationsCount)) {
           await this._syncGlobalRelations(serverRev, onProgress);
+          await this._syncGlobalPersianMetadata(serverRev);
           return { revision: localRev, conceptCount: existing.length, updated: true };
+        }
+        if (faMetaSyncedRev !== serverRev) {
+          const faUpdated = await this._syncGlobalPersianMetadata(serverRev);
+          if (faUpdated) {
+            return { revision: localRev, conceptCount: existing.length, updated: true };
+          }
         }
         return { revision: localRev, conceptCount: existing.length, updated: false };
       }
@@ -272,6 +280,7 @@ export class YadinSyncManager {
       }
       if (cats?.items) await this.db.putGlobalCategories(cats.items);
       await this._syncGlobalRelations(serverRev, onProgress);
+      await this._syncGlobalPersianMetadata(serverRev);
       await this.db.setMeta('global_vocab_revision', serverRev);
       await this.db.setMeta('global_priority_stage_rev', serverRev);
       await this.db.setMeta('global_snapshot_progress', null);
@@ -385,7 +394,45 @@ export class YadinSyncManager {
     await this.db.setMeta('global_priority_stage_rev', serverRev);
     await this.db.setMeta('global_relations_synced_count', Number.isInteger(expectedRelationsCount) ? expectedRelationsCount : null);
     await this.db.setMeta('global_relations_synced_rev', serverRev);
+    await this._syncGlobalPersianMetadata(serverRev);
     return { revision: serverRev, conceptCount: stagedConcepts.length, updated: true };
+  }
+
+  async _syncGlobalPersianMetadata(serverRev) {
+    if (typeof this.api?.vocabularyPersianMetadata !== 'function') return false;
+    try {
+      let cursor = 0;
+      let hasMore = true;
+      const items = [];
+      while (hasMore) {
+        const requestCursor = cursor;
+        const page = await this._readWithRetry(
+          () => this.api.vocabularyPersianMetadata(requestCursor, 500),
+          { phase: 'global_fa_metadata', cursor: requestCursor }
+        );
+        if (!page || page.schemaReady === false) {
+          return false;
+        }
+        const batch = Array.isArray(page.items) ? page.items : [];
+        items.push(...batch);
+        const nextHasMore = Boolean(page.hasMore && page.nextCursor !== null && page.nextCursor !== undefined);
+        if (!nextHasMore) {
+          hasMore = false;
+          break;
+        }
+        const nextCursor = Number(page.nextCursor);
+        if (!Number.isFinite(nextCursor) || nextCursor <= requestCursor) {
+          break;
+        }
+        cursor = nextCursor;
+      }
+      await this.db.setMeta('global_fa_metadata', items);
+      await this.db.setMeta('global_fa_metadata_rev', serverRev);
+      return true;
+    } catch {
+      // Soft-fail on older servers or transient offline errors; never block ES/legacy sync.
+      return false;
+    }
   }
 
   /**

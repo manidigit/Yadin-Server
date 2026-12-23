@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import com.manidigit.yadin.domain.model.GrammarRole
 import kotlinx.coroutines.flow.Flow
 
 data class LinkedTranslationText(
@@ -232,4 +233,67 @@ interface TranslationDao {
 
     @Query("SELECT COUNT(*) FROM catalog_migration_audit")
     suspend fun getMigrationAuditCount(): Int
+
+    @Query(
+        """
+        UPDATE concepts
+        SET priorityStage = :priorityStage,
+            grammarRole = :grammarRole,
+            isNegative = :isNegative,
+            categoryId = :categoryId,
+            updatedAt = :updatedAt
+        WHERE id = :id
+          AND scope = 'global'
+          AND languageCode = 'fa'
+        """
+    )
+    suspend fun updateGlobalFaMetadataById(
+        id: String,
+        priorityStage: Int?,
+        grammarRole: GrammarRole?,
+        isNegative: Boolean,
+        categoryId: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
+
+    @Query(
+        """
+        UPDATE concepts
+        SET priorityStage = NULL,
+            grammarRole = NULL,
+            isNegative = 0,
+            categoryId = NULL
+        WHERE scope = 'global'
+          AND languageCode = 'fa'
+          AND (
+              priorityStage IS NOT NULL
+              OR grammarRole IS NOT NULL
+              OR isNegative = 1
+              OR categoryId IS NOT NULL
+          )
+        """
+    )
+    suspend fun clearCustomizedGlobalFaMetadata(): Int
+
+    @Query(
+        """
+        UPDATE concepts
+        SET priorityStage = :priorityStage,
+            grammarRole = :grammarRole,
+            isNegative = :isNegative,
+            categoryId = :categoryId,
+            updatedAt = :updatedAt
+        WHERE scope = 'global'
+          AND languageCode = 'fa'
+          AND fullText = :fullText
+        """
+    )
+    suspend fun updateGlobalFaMetadataByText(
+        fullText: String,
+        priorityStage: Int?,
+        grammarRole: GrammarRole?,
+        isNegative: Boolean,
+        categoryId: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 }
