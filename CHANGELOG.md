@@ -32,6 +32,8 @@ Completed independent Persian/Spanish learning support (v5), independent Persian
   - حفظ کامل سه سند اصلی (`README.md`، `CHANGELOG.md` و `docs/Yadin-Specification.md`) و تجمیع بایت‌به‌بایت (تأییدشده با SHA-256) تمام ۱۸ سند متنی فرعی پوشه `docs/` در فایل واحد `docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md` همراه با نمایه جامع وضعیت («انجام شده» در برابر «باقی‌مانده»، «در حال پایش»، «نیازمند تصمیم» و «اختیاری»).
   - اصلاح `BUG-06` در `docs/Yadin-Specification.md` (به‌روزرسانی نسخه طرح Room از `۱۵` به `۱۸` با حفظ اشاره تاریخی)، برچسب‌گذاری صریح وضعیت موارد ۱ تا ۵ فصل ۱۷ و هم‌راستاسازی پیوندهای `README.md`.
   - نگهداری `docs/CONFUSABLE_WORDS_ARCHITECTURE.md` (وابستگی مستقیم `scripts/confusables.py`) و تمامی فایل‌های `.json`، `.csv` و `screenshots/*.jpg` در مسیرهای اصلی برای جلوگیری از شکستن اسکریپت‌ها و آزمون‌ها.
+- **رفع خطاهای کامپایل و هم‌ترازی قراردادی تست‌های جدید اندروید (`ReviewQueueRoomIntegrationTest.kt`، `Arch01CrossPlatformParityTest.kt`، `android-reference/app/build.gradle.kts`):**
+  - جایگزینی `GrammarRole.PHRASE` با `GrammarRole.EXPRESSION` و `it.isCorrect` با بررسی `q.options[q.correctIndex].conceptId == q.conceptId`، اصلاح تست کمبود گزینه آزمون مطابق قرارداد Spec 6.6 گام ۵ (رد سؤال در کمتر از ۴ مفهوم و بررسی ۴ گزینه متمایز در ۴ مفهوم)، جایگزینی `"el / la alguacil"` با فعل قطعی مرحله ۱۸ (`"tuviera"` در `IMPERFECT_SUBJ_WORDS`)، استفاده از `GrammarRole.fromString(...)` در `Arch01CrossPlatformParityTest.kt` برای نگاشت ایمن `"PHRASE"` در fixture مشترک، و افزودن `testOptions { unitTests.isIncludeAndroidResources = true }` برای Robolectric.
 
 ## Multilingual Architecture v5 Stage 2A (Revision 3.4) - رفع نشت رابطه مختلط `112` در دامنه شخصی (`RELATION_SCOPE_PERSONAL`) و هم‌ترازی آزمون ممیزی MariaDB — 2026-12-22
 

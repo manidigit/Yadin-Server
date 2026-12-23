@@ -110,7 +110,8 @@ class Arch01CrossPlatformParityTest {
                 entryType = EntryType.valueOf(c.getString("entryType")),
                 categoryId = c.getString("categoryId"),
                 active = c.getBoolean("active"),
-                grammarRole = GrammarRole.valueOf(c.getString("grammarRole")),
+                grammarRole = GrammarRole.fromString(c.getString("grammarRole"))
+                    ?: error("Unsupported grammarRole in fixture: ${c.getString("grammarRole")}"),
                 isNegative = c.getBoolean("isNegative"),
                 scope = c.getString("scope"),
                 priorityStage = priorityStage,

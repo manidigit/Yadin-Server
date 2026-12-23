@@ -112,7 +112,7 @@ class ReviewQueueRoomIntegrationTest {
                 entryType = EntryType.PHRASE,
                 categoryId = "cat_travel",
                 active = true,
-                grammarRole = GrammarRole.PHRASE,
+                grammarRole = GrammarRole.EXPRESSION,
                 isNegative = false,
                 scope = "global",
                 priorityStage = 10,
@@ -184,18 +184,18 @@ class ReviewQueueRoomIntegrationTest {
                 languageCode = "es",
                 fullText = "rico"
             ),
-            // 9. Global card with null priorityStage -> local classifier ("el / la alguacil" -> stage 18, locked on Basic)
+            // 9. Global card with null priorityStage -> local classifier ("tuviera" in IMPERFECT_SUBJ_WORDS -> stage 18, locked on Basic)
             ConceptEntity(
                 id = "c_global_null_stage_high",
                 entryType = EntryType.WORD,
                 categoryId = "cat_travel",
                 active = true,
-                grammarRole = GrammarRole.NOUN,
+                grammarRole = GrammarRole.VERB,
                 isNegative = false,
                 scope = "global",
                 priorityStage = null,
                 languageCode = "es",
-                fullText = "el / la alguacil"
+                fullText = "tuviera"
             ),
             // 10. Inactive concept (never eligible)
             ConceptEntity(
@@ -438,7 +438,7 @@ class ReviewQueueRoomIntegrationTest {
     }
 
     @Test
-    fun `quiz generation handles option shortage gracefully on real SQLite`() = runBlocking {
+    fun `quiz generation enforces strict 4-option fallback on real SQLite`() = runBlocking {
         val conceptDao = db.conceptDao()
         val learningDao = db.learningDao()
 
@@ -460,7 +460,7 @@ class ReviewQueueRoomIntegrationTest {
             )
         )
 
-        val session = repo.createFilteredSession(
+        val shortSession = repo.createFilteredSession(
             filters = ReviewFilters(
                 reviewType = ReviewType.DAILY,
                 mode = ReviewMode.QUIZ,
@@ -469,13 +469,52 @@ class ReviewQueueRoomIntegrationTest {
             ),
             isFullAccess = true
         )
-        assertEquals(2, session.totalItems)
+        assertEquals(2, shortSession.totalItems)
 
-        val questions = repo.generateQuizQuestions(session.id)
-        assertEquals(2, questions.size)
+        // Spec 6.6 step 5 / Decision D0.2: fewer than 3 distractors strictly omits quiz questions
+        val shortQuestions = repo.generateQuizQuestions(shortSession.id)
+        assertTrue("Expected empty quiz list when fewer than 4 distinct concepts exist", shortQuestions.isEmpty())
+
+        // With 4 distinct concepts, every question must have 4 distinct options and a valid correctIndex
+        val c3 = ConceptEntity(id = "q3", scope = "personal", languageCode = "es", fullText = "tres")
+        val c4 = ConceptEntity(id = "q4", scope = "personal", languageCode = "es", fullText = "cuatro")
+        conceptDao.insertConcepts(listOf(c3, c4))
+        conceptDao.insertContents(
+            listOf(
+                ContentEntity("q3_es", "q3", "es", "tres", "tres"),
+                ContentEntity("q3_fa", "q3", "fa", "سه", "سه"),
+                ContentEntity("q4_es", "q4", "es", "cuatro", "cuatro"),
+                ContentEntity("q4_fa", "q4", "fa", "چهار", "چهار")
+            )
+        )
+        learningDao.insertLearningStates(
+            listOf(
+                LearningStateEntity("ls_q3", "q3", CardDirection.NORMAL, Stage.DAILY),
+                LearningStateEntity("ls_q4", "q4", CardDirection.NORMAL, Stage.DAILY)
+            )
+        )
+
+        val fullSession = repo.createFilteredSession(
+            filters = ReviewFilters(
+                reviewType = ReviewType.DAILY,
+                mode = ReviewMode.QUIZ,
+                direction = CardDirection.NORMAL,
+                maxCards = 10
+            ),
+            isFullAccess = true
+        )
+        assertEquals(4, fullSession.totalItems)
+
+        val questions = repo.generateQuizQuestions(fullSession.id)
+        assertEquals(4, questions.size)
         for (q in questions) {
-            assertTrue("Expected at least 2 options when only 2 concepts exist", q.options.size in 2..4)
-            assertTrue("Correct option must be present", q.options.any { it.isCorrect })
+            assertEquals("Expected exactly 4 options when 4 distinct concepts exist", 4, q.options.size)
+            assertTrue("correctIndex must be in bounds", q.correctIndex in q.options.indices)
+            assertEquals(
+                "Correct option at correctIndex must match question conceptId",
+                q.conceptId,
+                q.options[q.correctIndex].conceptId
+            )
         }
     }
 }
