@@ -29,11 +29,27 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
-      - name: Set up Python for live vocabulary seed sync
+      - name: Set up Python for version guard and live seed sync
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Enforce Android version & docs sync guard
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 -m unittest tests/test_android_version_sync.py -v
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            python3 scripts/bump_android_version.py --check-sync
+          else
+            python3 scripts/bump_android_version.py --check-git-diff "$BASE_SHA" "$HEAD_SHA"
+          fi
 
       - name: Sync fresh vocabulary seed from live Yadin server
         working-directory: .

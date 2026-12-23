@@ -2,6 +2,19 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.7 — 2026-12-23
+
+<!-- android:3.7:fa -->
+افزودن تست‌های یکپارچه Room و هم‌ترازی مشترک وب/اندروید، اصلاح پایداری همگام‌سازی مراحل کش، یکپارچه‌سازی کامل مستندات پروژه و فعال‌سازی گارد خودکار تطابق شماره نسخه اندروید.
+<!-- /android -->
+
+<!-- android:3.7:en -->
+Added in-memory Room integration and cross-platform parity tests, hardened snapshot stage cache repair, consolidated project documentation, and enabled automated Android version synchronization checks.
+<!-- /android -->
+
+- **ارتقای نسخه نمایشی به `3.7` همراه با گارد خودکار (`scripts/bump_android_version.py` و `tests/test_android_version_sync.py`):** کنترل اجباری همگامی `android-reference/version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` و توقف سریع بیلد CI در صورت تغییر کد `app/src/main/` بدون افزایش شماره نسخه.
+- **پوشش اصلاحات پس از `3.6`:** رفع خطاهای کامپایل و هم‌ترازی قراردادی در `ReviewQueueRoomIntegrationTest.kt` و `Arch01CrossPlatformParityTest.kt`، افزودن `testOptions { unitTests.isIncludeAndroidResources = true }` در `android-reference/app/build.gradle.kts`، اصلاح `BUG-01` در وب و تجمیع مستندات.
+
 ## Android 3.6 — 2026-12-23
 
 <!-- android:3.6:fa -->
