@@ -1,6 +1,6 @@
 # یادین | مشخصات مشترک اندروید، وب و سرور
 
-به‌روزرسانی ۱۴ دسامبر ۲۰۲۶ · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md)
+به‌روزرسانی ۲۳ دسامبر ۲۰۲۶ (نسخه اندروید `3.6` · Room `18`) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
 
 برای تغییر رفتار محصول، قاعده را در همان فصل اصلاح کنید. گزارش انتشار در CHANGELOG و موضوع حل‌نشده در فصل ۱۷ ثبت می‌شود. در اختلاف میان نسخه‌ها، ابتدا تنظیمات ساخت، مسیرهای API، مهاجرت و کد همان نسخه را بررسی کنید. گزارش‌های ممیزی و مثال‌های نسخه‌دار فقط وضعیت زمان بررسی را نشان می‌دهند.
 
@@ -54,7 +54,7 @@
 
 [دفتر تصمیم‌های گذشته](#s20) برای پیگیری شناسه‌هاست. شرایط فعال در فصل موضوعی ثبت می‌شوند. پیشنهادهای باز تا پیش از اجرا، شرط فعلی محصول محسوب نمی‌شوند.
 
-> **به‌روزرسانی معماری چندزبانه (`2026-12-21` — `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** هدف نهایی یادین موتور آموزش چندزبانه مستقل از زبان است که در فاز کنونی برای فارسی (`fa`) و اسپانیایی (`es`) در هر دو جهت (`es -> fa` و `fa -> es`) با استقلال کامل برنامه آموزشی، طبقه‌بندی ۲۰ مرحله‌ای، سختی پایه، دسته‌بندی و پالایش داده‌ها برای مدخل‌های فارسی تکمیل می‌شود. قوانین جایگزین در فصل‌های `4`، `6`، `15` و `17` هم‌راستا شده‌اند و وضعیت گام‌به‌گام در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md` مستند است.
+> **به‌روزرسانی معماری چندزبانه (`2026-12-23` — [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** هدف نهایی یادین موتور آموزش چندزبانه مستقل از زبان است که در فاز کنونی برای فارسی (`fa`) و اسپانیایی (`es`) در هر دو جهت (`es -> fa` و `fa -> es`) با استقلال کامل برنامه آموزشی، طبقه‌بندی ۲۰ مرحله‌ای، سختی پایه، دسته‌بندی و پالایش داده‌ها برای مدخل‌های فارسی پیاده‌سازی می‌شود. قوانین جایگزین در فصل‌های `4`، `6`، `15` و `17` هم‌راستا شده‌اند و وضعیت کامل مراحل ۱ تا ۵ (و گزارش‌های [`STAGE1`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report) تا [`STAGES3_5`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stages3-5-completion-report)) در [نمای جامع وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview) ثبت است.
 
 [فهرست فصل‌ها](#toc)
 
@@ -168,7 +168,7 @@ app/src/main/java/com/manidigit/yadin/
 
 # 4. داده‌های محلی اندروید
 
-نسخهٔ طرح Room در [YadinDatabase.kt](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt) برابر ۱۵ است. جدول‌های زیر مدل پایه را توضیح می‌دهند. هنگام ارتقا این افزوده‌ها را در نظر بگیرید.
+نسخهٔ طرح Room در [YadinDatabase.kt](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt) برابر **۱۸** است (در ویرایش پیشین این سند: ۱۵؛ مهاجرت‌های `MIGRATION_15_16`، `MIGRATION_16_17` و `MIGRATION_17_18` برای `priorityStage` و ساختار دوزبانه/چندزبانه نسخه ۵ اضافه شده‌اند). جدول‌های زیر مدل پایه را توضیح می‌دهند. هنگام ارتقا این افزوده‌ها را در نظر بگیرید.
 
 | گذار | تغییر |
 | --- | --- |
@@ -208,7 +208,7 @@ enum class ImportReviewReason { LOW_CONFIDENCE, CONFLICT, ORPHAN_SOURCE, ORPHAN_
 
 مفهوم جهت و مسیر زبانی:
 در جفت `es` به `fa`، جهت `NORMAL` معادل مسیر `(promptLanguage = es, targetLanguage = fa)` است (سؤال اسپانیایی، جواب فارسی) و جهت `REVERSE` معادل مسیر `(promptLanguage = fa, targetLanguage = es)` است (سؤال فارسی، جواب اسپانیایی).
-در قرارداد جدید چندزبانه (`docs/MULTILINGUAL_LEARNING_AUDIT.md`)، کلید وضعیت کارت روی `(user_id, prompt_entry_id, target_language)` و `(promptLanguage, targetLanguage)` تکیه دارد و `NORMAL`/`REVERSE` صرفاً در لایه سازگاری جفت `es`/`fa` استفاده می‌شوند. هر زبان سؤال (`es` و `fa`) پروفایل آموزشی مستقل خود (`priority_stage`, `default_difficulty`, دسته‌ها و فراداده‌ها) را دارد.
+در قرارداد جدید چندزبانه ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit))، کلید وضعیت کارت روی `(user_id, prompt_entry_id, target_language)` و `(promptLanguage, targetLanguage)` تکیه دارد و `NORMAL`/`REVERSE` صرفاً در لایه سازگاری جفت `es`/`fa` استفاده می‌شوند. هر زبان سؤال (`es` و `fa`) پروفایل آموزشی مستقل خود (`priority_stage`, `default_difficulty`, دسته‌ها و فراداده‌ها) را دارد.
 
 ## 4.3 جدول‌ها
 
@@ -886,7 +886,7 @@ data class ReviewFilters(
    - کارت‌های تازهٔ `stage > userStage` فقط پس از تمام شدن تازه‌های `1..userStage` و از **مرحلهٔ پیوستهٔ بعدی** وارد صف می‌شوند.
    - اگر ظرفیتی باقی بماند، به ترتیب از سررسید اولویت → تازهٔ اولویت → سررسید بالاتر → تازهٔ پیوستهٔ بعدی پر می‌شود تا کاربر دست‌خالی نماند.
 ۴. **فیلترهای فعال کاربر و حالت‌های `WEEKLY` / `MONTHLY` / `LEARNED`:** فیلترها در دیتابیس اعمال می‌شوند، سقف `userStage` برداشته می‌شود و ترتیب مرحله‌صعودی و قدیمی‌ترین معوقه حفظ می‌گردد.
-۵. **اولویت سه‌باکتی جهت مقابل (`es -> fa` و `fa -> es` مطابق `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** در هر دو جهت و بدون وابستگی مرحله `fa` به مرحله `es`، پیش از برش `maxCards` سه باکت بدون هم‌پوشانی ساخته می‌شود: (۱) **مرورهای ضروری سررسیدشدهٔ مسیر جاری** طبق سیاست فعال، (۲) **همه نامزدهای مجاز باقی‌مانده که در مسیر مقابل دست‌کم یک پاسخ واقعی ثبت‌شده (صحیح یا غلط) روی مدخل مرتبط از طریق پیوند فعال و مجاز دارند** (یکتاشده بر پایه `prompt_entry_id` و بدون سهم درصدی ثابت)، (۳) **سایر نامزدهای مجاز مسیر جاری** طبق الگوریتم معمول و نسبت `۷۰/۳۰`. این اولویت صرفاً هنگام خواندن اعمال می‌شود و هرگز تسلط، سررسید، جعبه یا سختی را در جهت مقابل تغییر نمی‌دهد. *(قواعد پیشین ۳لایه وابسته به `NORMAL` روی صف `es` در جهت `REVERSE` جایگزین شده‌اند.)*
+۵. **اولویت سه‌باکتی جهت مقابل (`es -> fa` و `fa -> es` مطابق [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** در هر دو جهت و بدون وابستگی مرحله `fa` به مرحله `es`، پیش از برش `maxCards` سه باکت بدون هم‌پوشانی ساخته می‌شود: (۱) **مرورهای ضروری سررسیدشدهٔ مسیر جاری** طبق سیاست فعال، (۲) **همه نامزدهای مجاز باقی‌مانده که در مسیر مقابل دست‌کم یک پاسخ واقعی ثبت‌شده (صحیح یا غلط) روی مدخل مرتبط از طریق پیوند فعال و مجاز دارند** (یکتاشده بر پایه `prompt_entry_id` و بدون سهم درصدی ثابت)، (۳) **سایر نامزدهای مجاز مسیر جاری** طبق الگوریتم معمول و نسبت `۷۰/۳۰`. این اولویت صرفاً هنگام خواندن اعمال می‌شود و هرگز تسلط، سررسید، جعبه یا سختی را در جهت مقابل تغییر نمی‌دهد. *(قواعد پیشین ۳لایه وابسته به `NORMAL` روی صف `es` در جهت `REVERSE` جایگزین شده‌اند.)*
 ۶. **مرور مرتبط (`relatedReview = true` در `FLASHCARD`):** واژگان مرتبط مجاز با حداکثر `+2` مرحله تلرانس (`relStage <= anchorStage + 2`) می‌توانند تا سقف `maxCards` بلافاصله پس از لنگر قرار گیرند.
 ۷. **کنترل دسترسی پایه:** سقف `maxNewPublicStage = 3` و سهمیهٔ روزانه مشترک حساب (غیرقابل آزادشدن مجدد با تعویض مسیر) برای حساب‌های پایه بدون تغییر پابرجاست.
 
@@ -3282,14 +3282,14 @@ Client Sync & Security Architecture
 
 ## Session selection
 
-- **Language-independent 20-stage progression (`2026-12-21` update via `docs/MULTILINGUAL_LEARNING_AUDIT.md`):** Both `es` and `fa` entries maintain independent educational profiles (`concepts.priority_stage` `1..20` or explicit `UNCLASSIFIED` when evidence is insufficient, `default_difficulty`, `categoryIds`, `grammarRole`, `isNegative`) evaluated in the prompt language rather than inherited across translations. Unseen `global` concepts with `NULL` stage fall back to explicit `UNCLASSIFIED` (for uncurated entries) or their language's classifier (`StageClassifier` / `PersianStageClassifier`), while `personal` concepts stay `NULL` in storage and are placed at path-scoped `userStage` during selection.
-- **70/30 priority split & backlog balance (`docs/REVIEW_SELECTION_SYSTEM.md` Sections 5, 11, 13):**
+- **Language-independent 20-stage progression (`2026-12-21` update via [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** Both `es` and `fa` entries maintain independent educational profiles (`concepts.priority_stage` `1..20` or explicit `UNCLASSIFIED` when evidence is insufficient, `default_difficulty`, `categoryIds`, `grammarRole`, `isNegative`) evaluated in the prompt language rather than inherited across translations. Unseen `global` concepts with `NULL` stage fall back to explicit `UNCLASSIFIED` (for uncurated entries) or their language's classifier (`StageClassifier` / `PersianStageClassifier`), while `personal` concepts stay `NULL` in storage and are placed at path-scoped `userStage` during selection.
+- **70/30 priority split & backlog balance ([`REVIEW_SELECTION_SYSTEM.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-review-selection-system) Sections 5, 11, 13):**
   - `userStage = min(20, max(1, totalUnlockedMedals + 1))` computed per learning path `(promptLanguage, targetLanguage)` from the 5 achievement branches (20 medals total).
   - In split-eligible automatic modes (`DAILY`, `RANDOM`, `FSRS`, `SM2` without active user filters): ~70% priority bucket (`effectiveStage <= userStage`, due oldest-overdue first then fresh) and ~30% higher practiced due bucket (`effectiveStage > userStage`). Constants (`0.70`, `0.30`, `MIN_FRESH_ON_BACKLOG = 1`) are configurable.
   - On due backlog, fresh share shrinks but never drops to zero (`MIN_FRESH_ON_BACKLOG = 1`) when eligible fresh cards exist; when due cards are scarce, fresh cards fill the remaining capacity.
   - Fresh cards from `stage > userStage` enter only after fresh cards in `1..userStage` are exhausted, taken from the next consecutive stage.
   - Active user filters and `WEEKLY` / `MONTHLY` / `LEARNED` modes remove the `userStage` cap while preserving ascending stage and overdue-first ordering.
-- **Bidirectional 3-bucket opposite-direction priority (`docs/MULTILINGUAL_LEARNING_AUDIT.md`):** In both `es -> fa` and `fa -> es`, read-time selection constructs three non-overlapping buckets before truncating to `maxCards`: (1) urgent due cards in the active path, (2) all remaining eligible candidates linked via active direct authorized `translations` to any entry with a submitted attempt (correct or wrong) in the opposite path (deduplicated by `prompt_entry_id`, with no fixed percentage cap and taking precedence over normal new/review ratios), and (3) remaining eligible candidates via the standard algorithm. Reading this priority never mutates state, mastery, difficulty, or due dates in the opposite direction. *(Supersedes the legacy ES-coupled 3-tier REVERSE rule.)*
+- **Bidirectional 3-bucket opposite-direction priority ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** In both `es -> fa` and `fa -> es`, read-time selection constructs three non-overlapping buckets before truncating to `maxCards`: (1) urgent due cards in the active path, (2) all remaining eligible candidates linked via active direct authorized `translations` to any entry with a submitted attempt (correct or wrong) in the opposite path (deduplicated by `prompt_entry_id`, with no fixed percentage cap and taking precedence over normal new/review ratios), and (3) remaining eligible candidates via the standard algorithm. Reading this priority never mutates state, mastery, difficulty, or due dates in the opposite direction. *(Supersedes the legacy ES-coupled 3-tier REVERSE rule.)*
 - **Unrestricted Review Setup counts & Basic gating:** Review Setup totals and difficulty breakdowns reflect all eligible concepts in the active filters. Basic-tier `maxNewPublicStage = 3` and daily quotas remain enforced identically in counts and session creation.
 - **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Future-scheduled cards (`nextReviewDay > today`) are never pulled out of SRS scheduling.
 - **Web asset cache busting:** `src/App.php` hashes `/web/js/domain/priorityPilot.js` and `/web/js/core/reviewEngine.js` in `__YADIN_ASSET_VER__`.
@@ -3307,7 +3307,7 @@ Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test test
 این اصول برای جلوگیری از به‌هم‌ریختگی دیتابیس در آینده و آماده‌سازی برای دسته‌بندی خودکار تعریف شده‌اند:
 
 1. **عدم وابستگی به ظرفیت عددی ثابت:** هیچ مرحله‌ای سقف یا کف عددی اجباری ندارد. تنها معیار ورود یک رکورد به یک مرحله، تطابق ویژگی‌های زبانی و کاربردی آن با معیارهای آن مرحله است.
-2. **تحلیل ۱۰۰٪ مبتنی بر زبان سؤال (Prompt Language-First):** در برنامه اسپانیایی، تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود؛ به‌موازات آن، برای مدخل‌های فارسی نیز برنامه ۲۰‌مرحله‌ای، الگوریتم طبقه‌بندی، سختی پایه و پالایش **مستقل از ترجمه اسپانیایی** بر پایه بسامد، ساخت‌واژه، ثبت و دستور فارسی اجرا می‌شود (`docs/MULTILINGUAL_LEARNING_AUDIT.md` و `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`).
+2. **تحلیل ۱۰۰٪ مبتنی بر زبان سؤال (Prompt Language-First):** در برنامه اسپانیایی، تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود؛ به‌موازات آن، برای مدخل‌های فارسی نیز برنامه ۲۰‌مرحله‌ای، الگوریتم طبقه‌بندی، سختی پایه و پالایش **مستقل از ترجمه اسپانیایی** بر پایه بسامد، ساخت‌واژه، ثبت و دستور فارسی اجرا می‌شود ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit) و [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report)).
 3. **مستقل از برچسب‌های موضوعی عام (Topic-Agnostic):** برچسب موضوعی مثل «حمل‌ونقل» یا «سلامت» به تنهایی تعیین‌کنندهٔ مرحله نیست؛ بلکه **کاربرد روزمره در مقابل تخصصی بودن** ملاک است. برای نمونه، *subir* (سوار شدن)، *coger un taxi* (تاکسی گرفتن) و *me duele la cabeza* (سرم درد می‌کند) در مراحل ۱ تا ۳ قرار می‌گیرند، اما واژگان فنی آیین‌نامهٔ رانندگی یا اصطلاحات بالینی پزشکی به مراحل پایانی منتقل می‌شوند.
 4. **ترکیب متوازن دستور زبان و واژگان در هر مرحله:** هیچ مرحله‌ای تک‌بعدی (صرفاً فعل یا صرفاً اسم) نیست. در هر مرحله، گرامر هدف در کنار واژگان، صفات، قیود و عبارات هم‌سطح خود ارائه می‌شود تا کاربر بتواند بلافاصله جمله‌سازی کند.
 5. **تفکیک هوشمندانهٔ صرف افعال:** با توجه به ذخیره شدن افعال به‌صورت «ضمیر + فعل» در دیتابیس، تنها در **زمان حال ساده (Presente)** به دلیل حجم بالای افعال پایه و پرهیز از شوک شناختی به مبتدیان، ضمایر در ۳ مرحله تفکیک شده‌اند (`yo/tú` ← `él/ella/usted` ← `ضمایر جمع`). از زمان‌های گذشته به بعد، تمام ضمایر هر زمان در یک مرحلهٔ واحد تجمیع می‌شوند.
@@ -4789,11 +4789,11 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## فهرست کارهای آینده به ترتیب اولویت
 
-- [x] **۱. ردیابی خطاهای معنایی.** در مهاجرت `017` تمام متضادهای اشتباه (مانند `asalto ↔ salto` و ۶۱ مورد مشابه)، مترادف‌های جعلی هم‌نام فارسی، و ۷ مورد رابطهٔ صرفی ثبت‌شده به‌عنوان `CONTRAST` شناسایی و اصلاح یا حذف نرم شدند.
-- [x] **۲. بررسی پوشش.** جفت‌های غایب `nueve ↔ nuevo`، `noble ↔ nube` و `mientras ↔ mentira` هم در سند مرجع و هم در مهاجرت `017` ثبت شدند و ۲۱ مدخل تکراری همراه با ۴ مدخل شبح با حفظ کلیدهای خارجی کاربران ادغام و بایگانی گردیدند.
-- [x] **۳. طراحی معیار آموزشی.** جایگزینی تک‌حرفی واکه-با-هم‌خوان (مانند `oeste/peste`) از نامزدهای خودکار `scripts/confusables.py` حذف شد و توضیح‌های فارسی رابطه‌های متمایزکننده بازنویسی شدند.
-- [x] **۴. ارزیابی پیش از انتشار.** شبیه‌سازی کامل روی اسنپ‌شات زندهٔ نسخهٔ ۱۴۰، پالایش معانی پرکاربرد فارسی، و آزمون‌های ایزولهٔ `test_confusables.py` و `yadin_m017_test` در `review138-maria.php` (اجرای دوبار روی MariaDB ۱۰٫۶) افزوده شد.
-- [ ] **۵. بررسی نمایش.** طبق [قرارداد نمایش](#s16)، اولویت گروه‌ها از رتبهٔ داخل هر گروه جدا بررسی شود. ترتیب مورد انتظار کاربر ابتدا کلمات اشتباه‌برانگیز، سپس مترادف، متضاد و بعد سایر روابط مانند مشتق‌ها، مثال‌ها و صرف فعل است. در فهرست بلند، گروه‌بندی و باز شدن مستقل کلمه بدون چرخیدن کارت در هر دو نسخه آزموده شود.
+- [x] **۱. ردیابی خطاهای معنایی.** *(وضعیت: انجام شده)* در مهاجرت `017` تمام متضادهای اشتباه (مانند `asalto ↔ salto` و ۶۱ مورد مشابه)، مترادف‌های جعلی هم‌نام فارسی، و ۷ مورد رابطهٔ صرفی ثبت‌شده به‌عنوان `CONTRAST` شناسایی و اصلاح یا حذف نرم شدند.
+- [x] **۲. بررسی پوشش.** *(وضعیت: انجام شده)* جفت‌های غایب `nueve ↔ nuevo`، `noble ↔ nube` و `mientras ↔ mentira` هم در سند مرجع و هم در مهاجرت `017` ثبت شدند و ۲۱ مدخل تکراری همراه با ۴ مدخل شبح با حفظ کلیدهای خارجی کاربران ادغام و بایگانی گردیدند.
+- [x] **۳. طراحی معیار آموزشی.** *(وضعیت: انجام شده)* جایگزینی تک‌حرفی واکه-با-هم‌خوان (مانند `oeste/peste`) از نامزدهای خودکار `scripts/confusables.py` حذف شد و توضیح‌های فارسی رابطه‌های متمایزکننده بازنویسی شدند.
+- [x] **۴. ارزیابی پیش از انتشار.** *(وضعیت: انجام شده)* شبیه‌سازی کامل روی اسنپ‌شات زندهٔ نسخهٔ ۱۴۰، پالایش معانی پرکاربرد فارسی، و آزمون‌های ایزولهٔ `test_confusables.py` و `yadin_m017_test` در `review138-maria.php` (اجرای دوبار روی MariaDB ۱۰٫۶) افزوده شد.
+- [ ] **۵. بررسی نمایش.** *(وضعیت: باقی‌مانده — نیازمند بررسی بصری در وب و اندروید)* طبق [قرارداد نمایش](#s16)، اولویت گروه‌ها از رتبهٔ داخل هر گروه جدا بررسی شود. ترتیب مورد انتظار کاربر ابتدا کلمات اشتباه‌برانگیز، سپس مترادف، متضاد و بعد سایر روابط مانند مشتق‌ها، مثال‌ها و صرف فعل است. در فهرست بلند، گروه‌بندی و باز شدن مستقل کلمه بدون چرخیدن کارت در هر دو نسخه آزموده شود.
 
 ## شرط پایان بررسی و تصمیم بعدی
 
@@ -4836,8 +4836,10 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## ممیزی و تکمیل موتور چندزبانه مستقل از زبان (۲۱ دسامبر ۲۰۲۶)
 
-- **وضعیت:** در دست اجرا طبق برنامه ۵‌مرحله‌ای (`docs/MULTILINGUAL_LEARNING_AUDIT.md` و `docs/V5_REMAINING_TASKS.md` بخش ۷).
-- **مرحله ۱ (تکمیل و گزارش‌شده در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`):** ثبت خط مبنای سبز (`62/62` وب و `42/43` پایتون)، اجرای مجموعه آزمون‌های قرمز پذیرش و اولویت (`5` موفق / `12` شکست در `tests/multilingual-priority-and-acceptance.test.mjs` و `1` موفق / `5` شکست در `tests/test_multilingual_audit.py`)، استخراج ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی و هم‌راستاسازی مشخصات.
+- **وضعیت (`2026-12-23`):** مراحل ۱ تا ۴ برنامه ۵‌مرحله‌ای در کد و آزمون‌های محلی **انجام شده** و فعال‌سازی حالت `bilingual` در `deploy.yml` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) ثبت شده است؛ مرحله ۵ (CI گیت‌هاب، بررسی `/api/v1/ready`، پایش ۱۴ تا ۳۰ روزه و تست عملی مالک محصول) **باقی‌مانده / در حال پایش** است (مرجع کامل: [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)، [`V5_REMAINING_TASKS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-remaining-tasks) و [نمای جامع وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)).
+- **مرحله ۱ (انجام شده — [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report)):** ثبت خط مبنای سبز (`62/62` وب و `42/43` پایتون)، اجرای مجموعه آزمون‌های قرمز پذیرش و اولویت (`5` موفق / `12` شکست در `tests/multilingual-priority-and-acceptance.test.mjs` و `1` موفق / `5` شکست در `tests/test_multilingual_audit.py`)، استخراج ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی و هم‌راستاسازی مشخصات.
+- **مراحل 2A، 2B، ۳ و ۴ (انجام شده — [`STAGE2A`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage2a-report)، [`STAGE2B`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-stage2b-implementation-report) و [`STAGES3_5`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stages3-5-completion-report)):** قرارداد مشترک روابط `buildRelationValidityClause()`، مهاجرت‌های `023`/`024`، کتابخانه مستقل فارسی با تمام معادل‌های اسپانیایی، تفکیک آمار حساب و جهت، اصلاح روزهای متوالی، حذف سوایپ افقی فلش‌کارت، پنل مدیریت مستقل کاتالوگ فارسی (`GET`/`PATCH /api/v1/admin/vocabulary/persian`)، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و خطای `trim(null)` در `hydrateConcepts()`.
+- **مرحله ۵ (باقی‌مانده / در حال پایش):** سبز شدن GitHub Actions پس از push، بررسی `/api/v1/ready` روی سرور زنده، پایش ۱۴ تا ۳۰ روزه با `legacyDualWrite = true`، نگهداری دوره‌ای دیتابیس، تست عملی روی مرورگر و گوشی واقعی، و دسته‌بندی تدریجی مدخل‌های `UNCLASSIFIED` فارسی همراه با ۵ جفت نیم‌فاصله و ۴۸۷ مدخل ترکیبی.
 
 ## پالایش ورودی و حفاظت از معنی مستقل
 
@@ -4901,7 +4903,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## رشد داده‌های سرور و کلاینت
 
-**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و فضای برنامهٔ اندروید (مشاهدهٔ واقعی در نسخهٔ ۲٫۹ روی گوشی: **App `26.28 MB` + Data `264 MB` + Cache `614 KB` = Total `291 MB`**) بررسی و ثبت شدند. طرح جامع اجرایی کاهش حجم در سند مستقل [`docs/DATABASE_OPTIMIZATION_PLAN.md`](DATABASE_OPTIMIZATION_PLAN.md) تدوین و ذخیره شد. برای دریافت بدون‌پرداختن به phpMyAdmin آمار دقیق زندهٔ MariaDB، ابزار گزارش‌گیری فقط‌خواندنی سرور و وب در مسیر `GET /api/v1/admin/diagnostics/storage` و بخش «نگهداری و گزارش حجم پایگاه داده» در پنل مدیریت وب اضافه شد؛ هنوز هیچ تغییر اسکیما، پاک‌سازی داده یا فشرده‌سازی اعمال نشده است.
+**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و فضای برنامهٔ اندروید (مشاهدهٔ واقعی در نسخهٔ ۲٫۹ روی گوشی: **App `26.28 MB` + Data `264 MB` + Cache `614 KB` = Total `291 MB`**) بررسی و ثبت شدند. طرح جامع اجرایی کاهش حجم در سند مستقل [`docs/DATABASE_OPTIMIZATION_PLAN.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-database-optimization-plan) تدوین و ذخیره شد. برای دریافت بدون‌پرداختن به phpMyAdmin آمار دقیق زندهٔ MariaDB، ابزار گزارش‌گیری فقط‌خواندنی سرور و وب در مسیر `GET /api/v1/admin/diagnostics/storage` و بخش «نگهداری و گزارش حجم پایگاه داده» در پنل مدیریت وب اضافه شد؛ هنوز هیچ تغییر اسکیما، پاک‌سازی داده یا فشرده‌سازی اعمال نشده است.
 
 ## گزارش مبنا (سرور — ۱۲ دسامبر ۲۰۲۶)
 
@@ -4989,7 +4991,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 | **فاز B (معماری)** | سرور + اندروید | مسدودکردن پذیرش `learning_state`/`difficulty_state` تمرین‌نشده روی سرور + مهاجرت اندروید به **ایجاد تنبل (Lazy)** وضعیت‌ها همانند وب (حذف ~۵۴ هزار ردیف پیش‌ساخته) | کوچک‌شدن بنیادی دیتابیس گوشی (~۵۰٪) و توقف نشت ردیف‌های خالی به سرور / نیازمند بازبینی کوئری‌های DAO در اندروید |
 | **فاز B (معماری)** | سرور + کلاینت | ادغام/کاهش دفعات `push` حین جلسهٔ مرور (عدم ارسال ۲۰ نسخهٔ میانی `review_session`) و سبک‌کردن یا پاک‌سازی `optionsJson` در تاریخچهٔ قدیمی | توقف رشد تصاعدی `sync_operations` و `user_review_history` |
 
-> **اجرای اصلاح ریشه‌ای (۱۵ دسامبر ۲۰۲۶):** به‌جای اکتفا به مهلت ۳۰روزه، معماری همگام‌سازی در سرور، وب و مرجع اندروید بازطراحی شد: (۱) `sync_change_log` برای موجودیت‌های تغییرپذیر با کمک ایندکس مهاجرت `014` صرفاً آخرین تصویر (`MAX(seq)`) را نگه می‌دارد؛ (۲) `sync_operations` به یک کش ۴۸ساعتهٔ خودپاک‌شونده با `result_json = NULL` در حالت `applied` تبدیل شد؛ (۳) ذخیره و همگام‌سازی `review_session_item` برای جلسات `COMPLETED`/`ABANDONED` در سرور، وب و مرجع اندروید حذف شد؛ و (۴) `DatabaseMaintenanceService::optimizeStorage()` پاک‌سازی فوری موارد تاریخی بالا به همراه حذف وضعیت‌های دست‌نخوردهٔ پیش‌فرض و `OPTIMIZE TABLE` را اجرا می‌کند. جزئیات کامل در [`docs/DATABASE_OPTIMIZATION_PLAN.md`](DATABASE_OPTIMIZATION_PLAN.md) آمده است.
+> **اجرای اصلاح ریشه‌ای (۱۵ دسامبر ۲۰۲۶):** به‌جای اکتفا به مهلت ۳۰روزه، معماری همگام‌سازی در سرور، وب و مرجع اندروید بازطراحی شد: (۱) `sync_change_log` برای موجودیت‌های تغییرپذیر با کمک ایندکس مهاجرت `014` صرفاً آخرین تصویر (`MAX(seq)`) را نگه می‌دارد؛ (۲) `sync_operations` به یک کش ۴۸ساعتهٔ خودپاک‌شونده با `result_json = NULL` در حالت `applied` تبدیل شد؛ (۳) ذخیره و همگام‌سازی `review_session_item` برای جلسات `COMPLETED`/`ABANDONED` در سرور، وب و مرجع اندروید حذف شد؛ و (۴) `DatabaseMaintenanceService::optimizeStorage()` پاک‌سازی فوری موارد تاریخی بالا به همراه حذف وضعیت‌های دست‌نخوردهٔ پیش‌فرض و `OPTIMIZE TABLE` را اجرا می‌کند. جزئیات کامل در [`docs/DATABASE_OPTIMIZATION_PLAN.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-database-optimization-plan) آمده است.
 
 ### ممیزی ضرورت ذخیره‌سازی در ۱۴ دسامبر ۲۰۲۶
 
@@ -5924,6 +5926,16 @@ node --test tests/domain-algorithms.test.mjs
 </details>
 
 ### پیوست تجدیدنظر معماری چندزبانه (`2026-12-21`)
-- **`docs/MULTILINGUAL_LEARNING_AUDIT.md`:** تصویب استقلال کامل آموزشی فارسی (مرحله، سختی، دسته، پالایش مستقل)، تغییر کلید `user_card_state` به `(user_id, prompt_entry_id, target_language)` و اجرای اولویت سه‌باکتی دوطرفه جهت مقابل بدون انتقال وضعیت؛ وضعیت مرحله ۱ در `docs/V5_MULTILINGUAL_STAGE1_REPORT.md` ثبت شده است.
+- **[`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit):** تصویب استقلال کامل آموزشی فارسی (مرحله، سختی، دسته، پالایش مستقل)، تغییر کلید `user_card_state` به `(user_id, prompt_entry_id, target_language)` و اجرای اولویت سه‌باکتی دوطرفه جهت مقابل بدون انتقال وضعیت؛ وضعیت مرحله ۱ در [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report) و مراحل 2A تا ۴ در [بخش ۳ آرشیو یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#section-3-reports) ثبت شده‌اند. *(متن کامل تمام این اسناد بدون هیچ حذف یا خلاصه‌سازی در [`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) نگهداری می‌شود.)*
+
+### پیوست تجمیع مستندات و نمایه وضعیت یکپارچه (`2026-12-23`)
+برای جلوگیری از پراکندگی اسناد، بدون حذف یا خلاصه‌سازی هیچ بخشی از سه سند اصلی (`README.md`، `CHANGELOG.md` و همین سند)، تمامی ۱۸ سند متنی فرعی پوشه `docs/` به‌صورت بایت‌به‌بایت (با کنترل SHA-256) در فایل واحد **[`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md)** تجمیع شدند.
+
+- **فایل‌های فعال نگهداری‌شده در مسیر اصلی (وابسته به اسکریپت/تست/تصاویر):** [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) (خوانده‌شده در `scripts/confusables.py`)، `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv` و `screenshots/*.jpg`.
+- **خلاصه وضعیت جاری (جزئیات کامل در بخش ۰ [`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)):**
+  - **انجام شده:** `HIST-01..04`، `BUG-02` و `BUG-03` (مرحله‌بندی اتمی و `seenConceptIds` در `web/js/core/sync.js`)، `BUG-06` (اصلاح نسخه Room به ۱۸ در همین سند)، مراحل ۱ تا ۴ معماری چندزبانه V5 (شامل پنل مدیریت مستقل فارسی، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و رفع خطای `trim(null)` در `hydrateConcepts()`) و تغییر `deploy.yml` به `bilingual` با حفظ `V5_LEGACY_DUAL_WRITE=true`.
+  - **باقی‌مانده / در حال پایش:** `BUG-01` (`existing.some(...)` در `web/js/core/sync.js`)، `BUG-05` (تست یکپارچه SQL واقعی Room)، `ARCH-01` (fixture کامل هم‌ترازی دو موتور)، `DATA-01` (بررسی فقط‌خواندنی مهاجرت‌های ۰۱۸/۰۱۹ روی هاست)، بند ۵ فصل ۱۷ (بررسی بصری ترتیب کلمات مرتبط)، عبور GitHub Actions و بررسی `/api/v1/ready` + پایش ۱۴ تا ۳۰ روزه، نگهداری دوره‌ای دیتابیس، تست عملی مالک محصول روی مرورگر و گوشی واقعی، و دسته‌بندی تدریجی محتوای مستقل فارسی (`UNCLASSIFIED`، ۵ جفت نیم‌فاصله، ۴۸۷ مدخل ترکیبی).
+  - **نیازمند تصمیم محصول:** `BUG-04` (سهم مرحله بالاتر در جلسات کوچک ۱ یا ۲ کارتی).
+  - **اختیاری:** `BUG-07`، `ARCH-02`، کوئری‌های پیش‌پرواز phpMyAdmin، تجمیع سرور-ساید `shadowComparison`، و پاک‌سازی حروف عربی قدیمی `ي/ى/ك`.
 
 [فهرست فصل‌ها](#toc)
