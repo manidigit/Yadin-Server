@@ -202,8 +202,9 @@ export class YadinSyncManager {
       // Some valid libraries have no grammar tags. Only require the legacy upgrade once.
       const verified = Number(await this.db.getMeta('global_complete_snapshot_rev', 0)) === localRev;
       const hasGrammarMetadata = verified || existing.some((c) => Boolean(c.grammarRole));
+      const activeGlobalConcepts = existing.filter((c) => c && !c.ownerUserId && c.active !== false);
       const hasPriorityStageMetadata = priorityStageSyncedRev === localRev
-        || existing.some((c) => Number.isInteger(c.priorityStage) && c.priorityStage >= 1 && c.priorityStage <= 20);
+        || activeGlobalConcepts.every((c) => Number.isInteger(c.priorityStage) && c.priorityStage >= 1 && c.priorityStage <= 20);
       if (existing.length >= expectedCount && (hasGrammarMetadata || expectedCount === 0) && (hasPriorityStageMetadata || expectedCount === 0)) {
         const cachedCount = await this.db.getMeta('global_relations_synced_count', null);
         if (relSyncedRev !== serverRev || (Number.isInteger(expectedRelationsCount) && cachedCount !== expectedRelationsCount)) {

@@ -229,3 +229,134 @@ test('syncGlobalVocabulary rejects repeated mid-download revision drift without 
   assert.deepEqual(db.snapshot().concepts, healthy);
   assert.equal(db.snapshot().meta.global_vocab_revision, 143);
 });
+
+test('BUG-01: cache with one valid priorityStage and missing stages repairs via full snapshot and does not re-download on next sync', async () => {
+  const partialCache = [
+    { id: 'c1', priorityStage: 1, grammarRole: 'NOUN', active: true, relations: [] },
+    { id: 'c2', priorityStage: null, grammarRole: 'VERB', active: true, relations: [] },
+    { id: 'c3', grammarRole: 'NOUN', active: true, relations: [] },
+  ];
+  const db = createMemoryDb(partialCache, {
+    global_vocab_revision: 145,
+    global_complete_snapshot_rev: 145,
+    global_priority_stage_rev: 0,
+    global_relations_synced_rev: 145,
+    global_relations_synced_count: 0,
+    global_fa_metadata_rev: 145,
+  });
+
+  let snapshotCalls = 0;
+  const api = {
+    async vocabularyManifest() {
+      return { revisionNumber: 145, conceptCount: 3, relationsCount: 0 };
+    },
+    async vocabularySnapshot() {
+      snapshotCalls += 1;
+      return {
+        revisionNumber: 145,
+        categories: [],
+        hasMore: false,
+        nextCursor: null,
+        items: [
+          { id: 'c1', priorityStage: 1, grammarRole: 'NOUN', active: true, relations: [] },
+          { id: 'c2', priorityStage: 4, grammarRole: 'VERB', active: true, relations: [] },
+          { id: 'c3', priorityStage: 12, grammarRole: 'NOUN', active: true, relations: [] },
+        ],
+      };
+    },
+    async vocabularyRelations() {
+      return { revisionNumber: 145, items: [], hasMore: false, nextCursor: null };
+    },
+  };
+
+  const sync = new YadinSyncManager(api, db, { maxRetries: 1, baseDelayMs: 1, sleep: async () => {} });
+  const first = await sync.syncGlobalVocabulary();
+  assert.equal(first.updated, true);
+  assert.equal(snapshotCalls, 1);
+  assert.equal(db.snapshot().meta.global_priority_stage_rev, 145);
+  assert.deepEqual(
+    db.snapshot().concepts.map((c) => c.priorityStage),
+    [1, 4, 12]
+  );
+
+  // Second run must accept the complete cache without downloading again
+  const second = await sync.syncGlobalVocabulary();
+  assert.equal(second.updated, false);
+  assert.equal(snapshotCalls, 1);
+});
+
+test('BUG-01: out-of-range priorityStage (0 or 21) in unverified cache triggers repair; empty library and verified null stages do not loop', async () => {
+  const outOfRange = [
+    { id: 'c1', priorityStage: 0, grammarRole: 'NOUN', active: true, relations: [] },
+    { id: 'c2', priorityStage: 21, grammarRole: 'NOUN', active: true, relations: [] },
+  ];
+  const db = createMemoryDb(outOfRange, {
+    global_vocab_revision: 150,
+    global_complete_snapshot_rev: 150,
+    global_priority_stage_rev: 0,
+    global_relations_synced_rev: 150,
+    global_relations_synced_count: 0,
+    global_fa_metadata_rev: 150,
+  });
+
+  let snapshotCalls = 0;
+  const api = {
+    async vocabularyManifest() {
+      return { revisionNumber: 150, conceptCount: 2, relationsCount: 0 };
+    },
+    async vocabularySnapshot() {
+      snapshotCalls += 1;
+      return {
+        revisionNumber: 150,
+        categories: [],
+        hasMore: false,
+        nextCursor: null,
+        items: [
+          { id: 'c1', priorityStage: null, grammarRole: 'NOUN', active: true, relations: [] },
+          { id: 'c2', priorityStage: 5, grammarRole: 'NOUN', active: true, relations: [] },
+        ],
+      };
+    },
+    async vocabularyRelations() {
+      return { revisionNumber: 150, items: [], hasMore: false, nextCursor: null };
+    },
+  };
+
+  const sync = new YadinSyncManager(api, db, { maxRetries: 1, baseDelayMs: 1, sleep: async () => {} });
+  const repaired = await sync.syncGlobalVocabulary();
+  assert.equal(repaired.updated, true);
+  assert.equal(snapshotCalls, 1);
+
+  // Even when a concept legitimately has null priorityStage after a verified snapshot, next sync must not loop
+  const next = await sync.syncGlobalVocabulary();
+  assert.equal(next.updated, false);
+  assert.equal(snapshotCalls, 1);
+
+  // Empty library must also short-circuit without downloading
+  const emptyDb = createMemoryDb([], {
+    global_vocab_revision: 150,
+    global_complete_snapshot_rev: 150,
+    global_priority_stage_rev: 0,
+    global_relations_synced_rev: 150,
+    global_relations_synced_count: 0,
+    global_fa_metadata_rev: 150,
+  });
+  let emptySnapshotCalls = 0;
+  const emptySync = new YadinSyncManager(
+    {
+      async vocabularyManifest() {
+        return { revisionNumber: 150, conceptCount: 0, relationsCount: 0 };
+      },
+      async vocabularySnapshot() {
+        emptySnapshotCalls += 1;
+        return { revisionNumber: 150, categories: [], hasMore: false, nextCursor: null, items: [] };
+      },
+    },
+    emptyDb,
+    { maxRetries: 1, baseDelayMs: 1, sleep: async () => {} }
+  );
+  const emptyRes = await emptySync.syncGlobalVocabulary();
+  assert.equal(emptyRes.updated, false);
+  assert.equal(emptySnapshotCalls, 0);
+});
+
