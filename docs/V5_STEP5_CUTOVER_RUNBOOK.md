@@ -85,7 +85,7 @@ SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL 
 
 1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` تا `024`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
 2. **مرحله ۱ — مقایسه سایه‌ای (`shadow` — وضعیت فعلی سرور):** در خط ۱۷۰ `.github/workflows/deploy.yml` تنظیم `V5_BILINGUAL_REVIEW_MODE=shadow` (همراه با `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true`) قرار دارد. کلاینت وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) به‌طور خودکار مقدار `/api/v1/ready` را دریافت می‌کنند.
-3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** پیش از تعویض سراسری یا برای حساب‌های آزمایشی، از عدم افزایش خطاهای `409`/`422` همگام‌سازی و نبود تکثیر تلاش‌های آفلاین اطمینان حاصل کنید؛ کلاینت‌های قدیمی اندروید (پیش از APK `3.5` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
+3. **مرحله ۲ — آزمایش محدود (`bilingual` قناری):** پیش از تعویض سراسری یا برای حساب‌های آزمایشی، از عدم افزایش خطاهای `409`/`422` همگام‌سازی و نبود تکثیر تلاش‌های آفلاین اطمینان حاصل کنید؛ کلاینت‌های قدیمی اندروید (پیش از APK `3.6` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
 4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه (تغییر دقیق هاست/CI):**
    پس از گرفتن پشتیبان کامل از MariaDB، در خط ۱۷۰ فایل `.github/workflows/deploy.yml` مقادیر را به شکل زیر تغییر دهید و دیپلوی کنید:
    - `V5_BILINGUAL_REVIEW_MODE=bilingual`

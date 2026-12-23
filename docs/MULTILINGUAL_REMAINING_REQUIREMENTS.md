@@ -133,7 +133,7 @@
 
 ## یادداشت انتشار و ارتقای نصب‌های قدیمی اندروید (مورد ۴)
 
-- **نسخه هدف APK:** `versionName = 3.5` (`android-reference/version-name.txt`)، `versionCode >= 180`، `minSdk = 26` (Android 8.0+)، `targetSdk = 34` (`android-reference/app/build.gradle.kts`).
+- **نسخه هدف APK:** `versionName = 3.6` (`android-reference/version-name.txt`)، `versionCode >= 180`، `minSdk = 26` (Android 8.0+)، `targetSdk = 34` (`android-reference/app/build.gradle.kts`).
 - **مسیر ارتقای پایگاه محلی (Room):** نسخه دیتابیس `18` (`YadinDatabase.kt`)؛ ارتقای درجا و غیرمخرب برای تمامی نسخه‌های مبدا از **Room نسخه `1` تا `17`** تعریف شده است (`MIGRATION_1_2` تا `MIGRATION_16_17` و `MIGRATION_17_18`).
   - `MIGRATION_16_17`: افزودن `languageCode`/`fullText` به `concepts` و ساخت جداول `translations` و `catalog_migration_audit`.
   - `MIGRATION_17_18`: ساخت جدول `user_card_state` و انتقال تنبل فقط برای کارت‌های تمرین‌شده/دارای وضعیت غیپیش‌فرض.

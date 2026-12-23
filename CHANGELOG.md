@@ -2,6 +2,28 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.6 — 2026-12-23
+
+<!-- android:3.6:fa -->
+تکمیل آموزش مستقل فارسی و اسپانیایی (نسخه ۵)، کتابخانه مستقل فارسی با نمایش تمام معادل‌ها، تفکیک کامل آمار کل حساب از آمار جهت فعال، اصلاح روزهای متوالی با نشان خاکستری/نارنجی، و حذف کامل ثبت پاسخ با کشیدن افقی فلش‌کارت در اندروید و وب.
+<!-- /android -->
+
+<!-- android:3.6:en -->
+Completed independent Persian/Spanish learning support (v5), independent Persian library rows showing all valid Spanish equivalents, strict separation between account-wide and active-direction statistics, unified streak tracking with inactive/active states, and full removal of horizontal flashcard swipe scoring on Android and Web.
+<!-- /android -->
+
+- **شمارش و کتابخانه مستقل جهت فعال (`VocabularyRepository.kt`، `ReviewRepository.kt`، `LibraryScreen.kt`، `WordDetailScreen.kt`، `web/js/core/reviewEngine.js`، `web/js/domain/bilingualReview.js`، `web/js/ui/views.js`):**
+  - شمارش واحد مدخل یکتای پرسش، وضعیت آماده‌سازی صریح (`catalogPreparing` / `isCatalogReadyForDirection`) به‌جای جایگزینی با عدد اسپانیایی یا صفر ساختگی، نمایش برچسب «نسخه خواندنی دوزبانه» و حفظ خواندنی بودن مدخل‌های فارسی.
+  - تجمیع یادداشت (`note`) ترجمه‌های اسپانیایی و نمایش تمام معادل‌های معتبر در آزمون و بازخورد (`combinedAnswerDisplay`).
+- **تفکیک آمار کل حساب از آمار جهت یادگیری و اصلاح روزهای متوالی (`ClockAndDayMath.kt`، `DomainModels.kt`، `AdvancedStatistics.kt`، `StatisticsViewModel.kt`، `HomeScreen.kt`، `ProgressScreen.kt`، `web/js/domain/clock.js`، `web/js/main.js`):**
+  - نگهداری روزهای متوالی، بهترین رکورد، روزهای فعال و هدف روزانه در سطح کل حساب، و جداسازی دقت، پیشرفت، ماندگاری، لایتنر و «تعداد تمرین‌ها» از «تعداد واژه‌های تمرین‌شده» در جهت فعال با نمایش صریح «بدون سابقه» یا «واژه‌ای موجود نیست».
+  - افزودن یکتاسازی تلاش‌ها با شناسه تلاش (`reviewAttemptId`)، محافظ جلوگیری از نشستن نتیجه دیررس جهت قبلی (`latestHydrateSeq` در وب)، و حالت بارگذاری و نشان خاکستری پیش از نخستین پاسخ روز.
+- **حذف کشیدن افقی فلش‌کارت و رفع خطای بیلد (`FlashcardScreen.kt`، `ProgressScreen.kt`):**
+  - حذف کامل ثبت پاسخ یا جابه‌جایی کارت با کشیدن افقی در اندروید و حفظ لمس عمدی برای برگرداندن کارت و دکمه‌های صریح ارزیابی.
+  - افزودن `import`های `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برای رفع خطای `:app:compileDebugKotlin`.
+- **ارتقای درجای پایگاه محلی و مستندات:**
+  - حفظ مسیر ارتقای غیرمخرب Room نسخه `1..18` (`MIGRATION_16_17` و `MIGRATION_17_18`)، به‌روزرسانی `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md`، `docs/V5_STEP5_CUTOVER_RUNBOOK.md`، `docs/V5_REMAINING_TASKS.md` و پیوست `docs/MULTILINGUAL_LEARNING_AUDIT.md` با دستورالعمل فعال‌سازی سرور از `shadow` به `bilingual` و بازگشت آنی.
+
 ## Multilingual Architecture v5 Stage 2A (Revision 3.4) - رفع نشت رابطه مختلط `112` در دامنه شخصی (`RELATION_SCOPE_PERSONAL`) و هم‌ترازی آزمون ممیزی MariaDB — 2026-12-22
 
 - **رفع خطای `validate-mariadb` در `tests/snapshot-relations-maria.php` (خط `220`) و سخت‌گیرانه‌سازی `buildRelationValidityClause()` (`src/Services/VocabularyQueryService.php`):**
