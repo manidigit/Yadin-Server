@@ -1,0 +1,627 @@
+{
+  "description": "ARCH-01 shared cross-platform review parity fixture for Web (reviewEngine.js) and Android (ReviewRepository + Room).",
+  "categories": [
+    { "id": "cat_a", "name": "General" },
+    { "id": "cat_b", "name": "Travel" }
+  ],
+  "concepts": [
+    {
+      "id": "p_s1_due_old",
+      "text": "pan",
+      "fa": "نان",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": true,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -4, "nextReviewDayOffset": -3, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -4, "nextReviewDayOffset": -3, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s1_due_recent",
+      "text": "agua",
+      "fa": "آب",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s2_due_today",
+      "text": "casa",
+      "fa": "خانه",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s1_fresh_1",
+      "text": "sol",
+      "fa": "خورشید",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "p_s1_fresh_2",
+      "text": "mar",
+      "fa": "دریا",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "p_s2_fresh_1",
+      "text": "tren",
+      "fa": "قطار",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_b",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "p_s2_fresh_2",
+      "text": "no ir",
+      "fa": "نرفتن",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_b",
+      "entryType": "PHRASE",
+      "grammarRole": "VERB",
+      "isNegative": true,
+      "active": true,
+      "focused": false,
+      "difficulty": "HARD",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "p_personal_fresh",
+      "text": "mi nota",
+      "fa": "یادداشت من",
+      "scope": "personal",
+      "priorityStage": null,
+      "categoryId": "cat_a",
+      "entryType": "PHRASE",
+      "grammarRole": "PHRASE",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "p_s1_due_3",
+      "text": "luz",
+      "fa": "نور",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s1_due_4",
+      "text": "flor",
+      "fa": "گل",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s2_due_2",
+      "text": "nube",
+      "fa": "ابر",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -3, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -3, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s2_due_3",
+      "text": "viento",
+      "fa": "باد",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s2_due_4",
+      "text": "piedra",
+      "fa": "سنگ",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "p_s2_due_5",
+      "text": "árbol",
+      "fa": "درخت",
+      "scope": "global",
+      "priorityStage": 2,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s5_due_1",
+      "text": "puente",
+      "fa": "پل",
+      "scope": "global",
+      "priorityStage": 5,
+      "categoryId": "cat_b",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -3, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -3, "nextReviewDayOffset": -2, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s6_due_2",
+      "text": "no ver",
+      "fa": "ندیدن",
+      "scope": "global",
+      "priorityStage": 6,
+      "categoryId": "cat_b",
+      "entryType": "PHRASE",
+      "grammarRole": "VERB",
+      "isNegative": true,
+      "active": true,
+      "focused": false,
+      "difficulty": "HARD",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s7_due_3",
+      "text": "bosque",
+      "fa": "جنگل",
+      "scope": "global",
+      "priorityStage": 7,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s8_due_4",
+      "text": "cumbre",
+      "fa": "قله",
+      "scope": "global",
+      "priorityStage": 8,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -4, "nextReviewDayOffset": -3, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -4, "nextReviewDayOffset": -3, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s9_due_5",
+      "text": "valle",
+      "fa": "دره",
+      "scope": "global",
+      "priorityStage": 9,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": -1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s10_due_6",
+      "text": "costa",
+      "fa": "ساحل",
+      "scope": "global",
+      "priorityStage": 10,
+      "categoryId": "cat_b",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 0, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "h_s14_fresh_locked",
+      "text": "brújula",
+      "fa": "قطب‌نما",
+      "scope": "global",
+      "priorityStage": 14,
+      "categoryId": "cat_b",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "HARD",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "w_s3_due",
+      "text": "viaje",
+      "fa": "سفر",
+      "scope": "global",
+      "priorityStage": 3,
+      "categoryId": "cat_b",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "MEDIUM",
+      "states": {
+        "NORMAL": { "stage": "WEEKLY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": 0, "sm2Repetitions": 2, "fsrsReps": 2 },
+        "REVERSE": { "stage": "WEEKLY", "lastReviewedDayOffset": -2, "nextReviewDayOffset": 0, "sm2Repetitions": 2, "fsrsReps": 2 }
+      }
+    },
+    {
+      "id": "l_s1_unsched",
+      "text": "hola",
+      "fa": "سلام",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "LEARNED", "lastReviewedDayOffset": -5, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "LEARNED", "lastReviewedDayOffset": -5, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    },
+    {
+      "id": "l_s1_sched_due",
+      "text": "adiós",
+      "fa": "خداحافظ",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "LEARNED", "lastReviewedDayOffset": -3, "nextReviewDayOffset": 0, "sm2Repetitions": 3, "fsrsReps": 3 },
+        "REVERSE": { "stage": "LEARNED", "lastReviewedDayOffset": -3, "nextReviewDayOffset": 0, "sm2Repetitions": 3, "fsrsReps": 3 }
+      }
+    },
+    {
+      "id": "l_s1_sched_future",
+      "text": "gracias",
+      "fa": "ممنون",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "LEARNED", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 2, "sm2Repetitions": 3, "fsrsReps": 3 },
+        "REVERSE": { "stage": "LEARNED", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 2, "sm2Repetitions": 3, "fsrsReps": 3 }
+      }
+    },
+    {
+      "id": "x_due_tomorrow",
+      "text": "mañana",
+      "fa": "فردا",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": true,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 1, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": -1, "nextReviewDayOffset": 1, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "x_reviewed_today",
+      "text": "hoy",
+      "fa": "امروز",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": true,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": 0, "nextReviewDayOffset": null, "sm2Repetitions": 1, "fsrsReps": 1 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": 0, "nextReviewDayOffset": null, "sm2Repetitions": 1, "fsrsReps": 1 }
+      }
+    },
+    {
+      "id": "x_inactive",
+      "text": "nulo",
+      "fa": "خالی",
+      "scope": "global",
+      "priorityStage": 1,
+      "categoryId": "cat_a",
+      "entryType": "WORD",
+      "grammarRole": "NOUN",
+      "isNegative": false,
+      "active": false,
+      "focused": false,
+      "difficulty": "EASY",
+      "states": {
+        "NORMAL": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 },
+        "REVERSE": { "stage": "DAILY", "lastReviewedDayOffset": null, "nextReviewDayOffset": null, "sm2Repetitions": 0, "fsrsReps": 0 }
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "daily_normal_full_split_10",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 10,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 10,
+      "expectedHigherCount": 3,
+      "expectedPriorityCount": 7,
+      "expectedMustContainIds": ["p_s1_due_old", "p_s1_due_3", "h_s5_due_1"]
+    },
+    {
+      "name": "fsrs_normal_full_split_20",
+      "reviewType": "FSRS",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 20,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 23,
+      "expectedSelectedCount": 20,
+      "expectedHigherCount": 6,
+      "expectedPriorityCount": 14,
+      "expectedMustContainIds": ["p_s1_due_old", "h_s5_due_1", "h_s9_due_5"]
+    },
+    {
+      "name": "random_reverse_basic_entitlement",
+      "reviewType": "RANDOM",
+      "direction": "REVERSE",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 50,
+      "isFullAccess": false,
+      "maxNewPublicStage": 3,
+      "expectedPreEntitlementCount": 22,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 21,
+      "expectedExcludedIds": ["h_s14_fresh_locked", "x_due_tomorrow", "x_reviewed_today", "x_inactive"]
+    },
+    {
+      "name": "weekly_normal_no_split",
+      "reviewType": "WEEKLY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 10,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 1,
+      "expectedSelectedCount": 1,
+      "expectedExactIds": ["w_s3_due"]
+    },
+    {
+      "name": "learned_normal_due_only",
+      "reviewType": "LEARNED",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 10,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 2,
+      "expectedSelectedCount": 2,
+      "expectedExactIdsSet": ["l_s1_unsched", "l_s1_sched_due"]
+    },
+    {
+      "name": "filtered_category_and_negative",
+      "reviewType": "RANDOM",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "categoryIds": ["cat_b"],
+      "onlyNegatives": true,
+      "userStage": 2,
+      "limit": 10,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 2,
+      "expectedSelectedCount": 2,
+      "expectedExactIds": ["h_s6_due_2", "p_s2_fresh_2"]
+    },
+    {
+      "name": "focused_free_practice",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "onlyFocused": true,
+      "freePracticeFocus": true,
+      "userStage": 2,
+      "limit": 10,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 2,
+      "expectedSelectedCount": 2,
+      "expectedExactIdsSet": ["p_s1_due_old", "x_due_tomorrow"]
+    },
+    {
+      "name": "sm2_practiced_only",
+      "reviewType": "SM2",
+      "direction": "NORMAL",
+      "practiceFilter": "PRACTICED",
+      "userStage": 2,
+      "limit": 20,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 17,
+      "expectedSelectedCount": 17
+    }
+  ]
+}
