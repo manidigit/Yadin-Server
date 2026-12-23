@@ -65,11 +65,13 @@ import com.manidigit.yadin.ui.components.YadinStatTile
 import com.manidigit.yadin.ui.components.getDifficultyColor
 import com.manidigit.yadin.ui.components.getDifficultyIcon
 import com.manidigit.yadin.ui.components.getReviewModeIcon
+import com.manidigit.yadin.ui.components.getReviewTypeIcon
 import com.manidigit.yadin.ui.components.getStageColor
 import com.manidigit.yadin.ui.components.getStageIcon
 import com.manidigit.yadin.ui.components.getVocabStatColor
 import com.manidigit.yadin.ui.components.getVocabStatIcon
 import com.manidigit.yadin.domain.model.ReviewMode
+import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 import com.manidigit.yadin.ui.util.formatDigits

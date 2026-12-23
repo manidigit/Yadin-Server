@@ -151,7 +151,7 @@
 | بررسی سینتکس کل فایل‌های وب (`find web/js -name '*.js' -print0 \| xargs -0 -n1 node --check`) | **موفق (`0` خطا)** | اجراشده در همین کانتینر |
 | آزمون‌های واحد و قرارداد وب (`node --test tests/*.test.mjs`) | **`90/90` موفق** | اجراشده در همین کانتینر |
 | آزمون‌های پایتون ممیزی، پذیرش و کات‌اور (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`66` موفق + `1` رد مشروط** (`67` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
-| بررسی XML منابع اندروید (`strings.xml`) و تراز کروشه/پرانتز فایل‌های کاتلین تغییریافته/اصلی | **موفق** | اجراشده در همین کانتینر |
+| بررسی XML منابع اندروید (`strings.xml`)، تراز کروشه/پرانتز و ممیزی import فایل‌های کاتلین تغییریافته/اصلی | **موفق** (خطای `Unresolved reference` برای `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برطرف شد) | اجراشده در همین کانتینر |
 | بیلد و آزمون اندروید (`./gradlew :app:testDebugUnitTest`)، آزمون PHP (`tests/run.php`) و MariaDB (`validate-mariadb`) | **در انتظار اجرای GitHub Actions CI** | به دلیل نبود Gradle/Java/PHP/MariaDB در این کانتینر، اجرای آن‌ها در CI گیت‌هاب انجام می‌شود |
 
 ---
