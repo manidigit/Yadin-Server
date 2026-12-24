@@ -546,3 +546,23 @@
    - تست‌های واحد و یکپارچه اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
    - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۴ / ۱۱۴ موفق** (شامل ۴ تست جدید `tests/batch-import-index.test.mjs`).
 6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.1` به `4.2` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۵ — Android 4.3 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله پنجم با محوریت تفکیک امن فایل‌های بزرگ (`ACT-07`)، ایمن‌سازی خروجی CSV (`۸-ف-۹۷`) و ممیزی ارجاع اسکریپت‌ها (`ACT-10`)، موارد زیر انجام و تأیید شدند:
+
+1. **استخراج مدل‌های `ReviewRepository.kt` (`ACT-07`):** کلاس‌های داده `SubmitResult`، `ReviewFilters` و `CandidateCountResult` بدون تغییر پکیج یا رفتار به فایل مستقل `ReviewRepositoryModels.kt` منتقل شدند.
+2. **استخراج و ایمن‌سازی خروجی CSV وب (`ACT-07` و `۸-ف-۹۷`):** منطق تولید CSV از `web/js/main.js` به ماژول خالص `web/js/domain/vocabularyCsv.js` منتقل شد و پیشوندهای خطرناک تزریق فرمول (`=`، `+`، `-`، `@`، `\t`، `\r`) خنثی می‌شوند.
+3. **استخراج مودال ویرایش پروفایل (`ACT-07`):** تابع `buildEditProfileModal` (حدود ۲۱۰ خط) از `web/js/ui/views.js` به `web/js/ui/profileModal.js` منتقل و با `re-export` سازگاری کامل واردکنندگان حفظ شد.
+4. **نتیجه ممیزی `scripts/` (`ACT-10` — بدون حذف ناامن):**
+   - **رده E (فعال در CI، بیلد یا تست — ۱۲ اسکریپت):** `android_startup.sh`، `audit-relations.mjs`، `bump_android_version.py`، `evaluate_persian_stage2a.py`، `export_android_notes.py`، `generate_learning_groups.mjs`، `persian_classifier_stage2a.py`، `persian_preprocessing_stage2a.py`، `run_v5_step4_shadow_trial.py`، `stage2a_migration_audit.py`، `sync_live_seed.py`، `verify_snapshot_pagination.py`.
+   - **رده C (تاریخی / مرجع تولید داده — ۴ اسکریپت):** `classify_20_stages.py`، `confusables.py`، `generate_catalog_ambiguity_report.py`، `rebuild_priority_snapshot.py`.
+   - **رده A (بلااستفاده و قابل حذف):** **۰ مورد**. پوشه `archive/` نیز در مخزن وجود ندارد.
+5. **نتایج تأییدیه خودکار (مرحله ۵):**
+   - اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق**.
+   - وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۶ / ۱۱۶ موفق** (با ۲ تست جدید `tests/vocabulary-csv.test.mjs`).
+   - پایتون (`unittest`): **۷۸ / ۷۸ موفق**.
+6. **همگام‌سازی نسخه:** ارتقای خودکار نسخه اندروید از `4.2` به `4.3` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.

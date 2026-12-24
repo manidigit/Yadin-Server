@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.3 — 2026-12-24
+
+<!-- android:4.3:fa -->
+مرحله پنجم اصلاحات ممیزی: ممیزی کامل ارجاع اسکریپت‌های پوشه scripts (صفر اسکریپت رده A، بدون حذف ناامن)، استخراج مدل‌های ReviewRepository به فایل ReviewRepositoryModels.kt، استخراج خروجی CSV ضدتزریق فرمول به vocabularyCsv.js و استخراج مودال ویرایش پروفایل به profileModal.js.
+<!-- /android -->
+
+<!-- android:4.3:en -->
+Stage 5 audit remediation: complete scripts/ reference audit (zero Category A files; no unsafe deletions), extract ReviewRepository data models to ReviewRepositoryModels.kt, extract formula-safe CSV export (8-F-97) to web/js/domain/vocabularyCsv.js, and extract profile modal to web/js/ui/profileModal.js.
+<!-- /android -->
+
+- استخراج SubmitResult، ReviewFilters و CandidateCountResult به ReviewRepositoryModels.kt.
+- استخراج خروجی CSV با محافظ تزریق فرمول (۸-ف-۹۷) به web/js/domain/vocabularyCsv.js و استخراج مودال پروفایل به web/js/ui/profileModal.js.
+- ممیزی کامل ۱۶ اسکریپت پوشه scripts (۱۲ رده E فعال، ۴ رده C تاریخی/نگهداری، ۰ رده A قابل حذف).
+
 ## Android 4.2 — 2026-12-24
 
 <!-- android:4.2:fa -->

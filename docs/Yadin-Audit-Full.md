@@ -5773,3 +5773,16 @@ web/js/core/reviewEngine.js (۱۶۵۱ خط)
 3. **موارد بررسی‌شده و سالم:** `۸-ف-۱۰۱` (حذف دسته در سرور اتصال‌ها را در تراکنش پاک می‌کند) و `۸-ف-۸۵` (هم‌خوانی `cardIsDue` و `stageBoxAvailable` میان `reviewViews.js` و `reviewEngine.js`).
 4. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۴ / ۱۱۴ موفق**.
 5. **نسخه:** ارتقای خودکار نسخه اندروید از `4.1` به `4.2` و همگام‌سازی مستندات.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۵ (Android 4.3 / ۲۰۲۶-۱۲-۲۴)
+
+1. **تفکیک امن فایل‌های بزرگ (`ACT-07`) و خروجی CSV (`۸-ف-۹۷`):**
+   - `ReviewRepositoryModels.kt`: استخراج `SubmitResult`، `ReviewFilters` و `CandidateCountResult` از `ReviewRepository.kt`.
+   - `web/js/domain/vocabularyCsv.js`: استخراج خروجی CSV از `web/js/main.js` همراه با محافظ تزریق فرمول اکسل (پوشش با ۲ تست جدید در `tests/vocabulary-csv.test.mjs`).
+   - `web/js/ui/profileModal.js`: استخراج `buildEditProfileModal` از `web/js/ui/views.js` با حفظ `re-export`.
+2. **ممیزی کامل `scripts/` (`ACT-10`):** ۱۲ اسکریپت فعال (رده E)، ۴ اسکریپت تاریخی/مرجع (رده C)، و ۰ اسکریپت رده A؛ هیچ فایلی بدون ضرورت حذف نشد.
+3. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۶ / ۱۱۶ موفق** | Python **۷۸ / ۷۸ موفق**.
+4. **نسخه:** ارتقای خودکار نسخه اندروید از `4.2` به `4.3` و همگام‌سازی مستندات.

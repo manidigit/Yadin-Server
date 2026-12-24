@@ -22,6 +22,7 @@ import {
   createHeadwordIndex,
   mergeImportConceptContents,
 } from './domain/batchImportIndex.js';
+import { buildVocabularyCsvContent } from './domain/vocabularyCsv.js';
 import {
   canonicalKey,
   deduplicatePersianTranslations,
@@ -3117,61 +3118,13 @@ const actions = {
   },
 
   exportVocabularyCsv: () => {
-    const catMap = new Map(state.categories.map((c) => [c.id, c.name]));
-    const rows = [
-      [
-        'Spanish',
-        'Persian',
-        'Note',
-        'EntryType',
-        'GrammarRole',
-        'IsNegative',
-        'Focused',
-        'Category',
-        'Scope',
-        'Difficulty_Normal',
-        'Stage_Normal',
-        'NextReview_Normal',
-        'LastReviewed_Normal',
-        'Stage_Reverse',
-      ],
-    ];
-
-    for (const c of state.allConcepts) {
-      if (c.active === false) continue;
-      const { primaryEs, combinedFa, faRows } = extractConceptTexts(c);
-      const note = faRows.find((r) => r.note)?.note || '';
-      const catName = catMap.get(c.categoryId) || '';
-      const lsN = state.learningMap.get(`${c.id}:NORMAL`);
-      const lsR = state.learningMap.get(`${c.id}:REVERSE`);
-      const dsN = state.difficultyMap.get(`${c.id}:NORMAL`);
-      rows.push([
-        primaryEs,
-        combinedFa,
-        note,
-        c.entryType || 'WORD',
-        c.grammarRole || '',
-        c.isNegative ? '1' : '0',
-        state.focusMap.has(c.id) ? '1' : '0',
-        catName,
-        c.scope || 'global',
-        dsN?.currentDifficulty || c.defaultDifficulty || 'EASY',
-        lsN?.stage || 'DAILY',
-        lsN?.nextReviewDay || '',
-        lsN?.lastReviewedDay || '',
-        lsR?.stage || 'DAILY',
-      ]);
-    }
-
-    const escapeCsv = (val) => {
-      const s = String(val ?? '').replace(/\r?\n/g, ' ');
-      if (s.includes(',') || s.includes('"') || s.includes(';')) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
-
-    const csvContent = '\uFEFF' + rows.map((r) => r.map(escapeCsv).join(',')).join('\r\n');
+    const csvContent = buildVocabularyCsvContent({
+      concepts: state.allConcepts,
+      categories: state.categories,
+      learningMap: state.learningMap,
+      difficultyMap: state.difficultyMap,
+      focusMap: state.focusMap,
+    });
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
