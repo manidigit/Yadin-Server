@@ -38,6 +38,7 @@ import {
   mergePersonalWordContents,
 } from '../domain/backupMerge.js';
 import {
+  DEFAULT_POLICY,
   STATUS_META,
   formatFaUtcDate,
   getRemainingDailyQuota,
@@ -2249,8 +2250,8 @@ export function renderSettingsView(ctx) {
   } else if (entitlement?.status === 'PAUSED') {
     subDetailText = `اشتراک شما موقتاً متوقف شده و ${formatFaNumber(entitlement.daysRemaining)} روز باقی‌مانده برایتان ذخیره است. تا زمان ادامه اشتراک، دسترسی پایه فعال است.`;
   } else if (entitlement) {
-    const capN = formatFaNumber(entitlement.entitlements?.maxDailyReviews ?? entitlement.policy?.dailyFreeCap ?? 20);
-    const stageN = formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? entitlement.policy?.maxFreeStage ?? 3);
+    const capN = formatFaNumber(entitlement.entitlements?.maxDailyReviews ?? entitlement.policy?.dailyFreeCap ?? DEFAULT_POLICY.dailyFreeCap);
+    const stageN = formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? entitlement.policy?.maxFreeStage ?? DEFAULT_POLICY.maxFreeStage);
     subDetailText = `هم‌اکنون در حالت پایه هستید: تا ${capN} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(subQuota.remaining)})، معرفی واژگان عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور واژگان تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
   }
 

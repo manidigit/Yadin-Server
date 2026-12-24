@@ -45,6 +45,13 @@ final class SyncService
     private ?bool $hasHistoryQuotaColumns = null;
     private ?bool $hasUserCardStateTable = null;
     private ?bool $hasUserCardStatePromptCols = null;
+    private bool $inPushBatch = false;
+    /** @var array<string, array{entity_type: string, entity_id: string, status: string, result_json: ?string}> */
+    private array $prefetchedOps = [];
+    /** @var array<string, ?int> */
+    private array $conceptIdCache = [];
+    /** @var array<int, ?string> */
+    private array $conceptLangCache = [];
 
     public function __construct(
         private readonly PDO $pdo,
@@ -135,160 +142,212 @@ final class SyncService
         $preSeqStmt->execute(['uid' => $userId]);
         $prePushSeq = (int) ($preSeqStmt->fetchColumn() ?: 0);
 
-        foreach ($operations as $idx => $rawOp) {
-            if (!is_array($rawOp)) {
-                $results[] = [
-                    'index' => $idx,
-                    'operationId' => null,
-                    'status' => 'rejected',
-                    'code' => 'VALIDATION_ERROR',
-                    'message' => 'Operation entry must be a JSON object.',
-                ];
-                continue;
-            }
+        $this->inPushBatch = true;
+        $this->prefetchedOps = [];
+        $this->conceptIdCache = [];
+        $this->conceptLangCache = [];
 
-            $opIdRaw = is_string($rawOp['operationId'] ?? null) ? strtolower(trim($rawOp['operationId'])) : '';
-            if (!Uuid::isValid($opIdRaw)) {
-                $results[] = [
-                    'index' => $idx,
-                    'operationId' => $opIdRaw !== '' ? $opIdRaw : null,
-                    'status' => 'rejected',
-                    'code' => 'VALIDATION_ERROR',
-                    'message' => 'operationId must be a valid UUID.',
-                ];
-                continue;
-            }
-
-            $entityType = is_string($rawOp['entityType'] ?? null) ? strtolower(trim($rawOp['entityType'])) : '';
-            $entityId = is_string($rawOp['entityId'] ?? null) ? trim($rawOp['entityId']) : '';
-            $operation = is_string($rawOp['operation'] ?? null) ? strtolower(trim($rawOp['operation'])) : 'upsert';
-            $baseVersion = array_key_exists('baseVersion', $rawOp) && $rawOp['baseVersion'] !== null
-                ? (is_int($rawOp['baseVersion']) ? $rawOp['baseVersion'] : -1)
-                : null;
-            $payload = is_array($rawOp['payload'] ?? null) ? $rawOp['payload'] : [];
-
-            // Idempotency check by (user_id, operation_id)
-            $dupStmt = $this->pdo->prepare(
-                'SELECT entity_type, entity_id, status, result_json FROM sync_operations WHERE user_id = :uid AND operation_id = :opid LIMIT 1'
-            );
-            $dupStmt->execute(['uid' => $userId, 'opid' => $opIdRaw]);
-            $existingOp = $dupStmt->fetch(PDO::FETCH_ASSOC);
-            if ($existingOp !== false) {
-                $cached = is_string($existingOp['result_json']) && $existingOp['result_json'] !== ''
-                    ? json_decode($existingOp['result_json'], true)
-                    : null;
-                if (!is_array($cached)) {
-                    $cached = [
-                        'entityType' => (string) $existingOp['entity_type'],
-                        'entityId' => (string) $existingOp['entity_id'],
-                    ];
+        try {
+            // Prefetch existing idempotency records in batches to eliminate per-op SELECT N+1 round-trips (ACT-03).
+            $validOpIds = [];
+            foreach ($operations as $rawOp) {
+                if (!is_array($rawOp)) {
+                    continue;
                 }
-                $results[] = array_merge(
-                    $cached,
-                    [
+                $candidateId = is_string($rawOp['operationId'] ?? null) ? strtolower(trim($rawOp['operationId'])) : '';
+                if (Uuid::isValid($candidateId)) {
+                    $validOpIds[$candidateId] = $candidateId;
+                }
+            }
+            if ($validOpIds !== []) {
+                foreach (array_chunk(array_values($validOpIds), 100) as $idChunk) {
+                    $placeholders = implode(', ', array_fill(0, count($idChunk), '?'));
+                    $dupStmt = $this->pdo->prepare(
+                        "SELECT operation_id, entity_type, entity_id, status, result_json
+                         FROM sync_operations
+                         WHERE user_id = ? AND operation_id IN ({$placeholders})"
+                    );
+                    $dupStmt->execute(array_merge([$userId], $idChunk));
+                    foreach ($dupStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $dupRow) {
+                        $key = strtolower((string) ($dupRow['operation_id'] ?? ''));
+                        if ($key !== '') {
+                            $this->prefetchedOps[$key] = [
+                                'entity_type' => (string) ($dupRow['entity_type'] ?? ''),
+                                'entity_id' => (string) ($dupRow['entity_id'] ?? ''),
+                                'status' => (string) ($dupRow['status'] ?? ''),
+                                'result_json' => is_string($dupRow['result_json'] ?? null) ? $dupRow['result_json'] : null,
+                            ];
+                        }
+                    }
+                }
+            }
+
+            foreach ($operations as $idx => $rawOp) {
+                if (!is_array($rawOp)) {
+                    $results[] = [
                         'index' => $idx,
-                        'operationId' => $opIdRaw,
-                        'status' => 'duplicate',
-                    ]
-                );
-                continue;
-            }
+                        'operationId' => null,
+                        'status' => 'rejected',
+                        'code' => 'VALIDATION_ERROR',
+                        'message' => 'Operation entry must be a JSON object.',
+                    ];
+                    continue;
+                }
 
-            if (in_array($entityType, self::FORBIDDEN_GLOBAL_TYPES, true)) {
-                $res = [
-                    'index' => $idx,
-                    'operationId' => $opIdRaw,
-                    'entityType' => $entityType,
-                    'entityId' => $entityId,
-                    'status' => 'rejected',
-                    'code' => 'FORBIDDEN_ENTITY_TYPE',
-                    'message' => 'Global vocabulary cannot be modified through personal sync.',
-                ];
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                $results[] = $res;
-                continue;
-            }
+                $opIdRaw = is_string($rawOp['operationId'] ?? null) ? strtolower(trim($rawOp['operationId'])) : '';
+                if (!Uuid::isValid($opIdRaw)) {
+                    $results[] = [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw !== '' ? $opIdRaw : null,
+                        'status' => 'rejected',
+                        'code' => 'VALIDATION_ERROR',
+                        'message' => 'operationId must be a valid UUID.',
+                    ];
+                    continue;
+                }
 
-            if ($entityId === '' || strlen($entityId) > 64) {
-                $res = [
-                    'index' => $idx,
-                    'operationId' => $opIdRaw,
-                    'entityType' => $entityType,
-                    'entityId' => $entityId,
-                    'status' => 'rejected',
-                    'code' => 'VALIDATION_ERROR',
-                    'message' => 'entityId must be between 1 and 64 characters.',
-                ];
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, substr($entityId, 0, 64), $operation, 'rejected', $res, $now);
-                $results[] = $res;
-                continue;
-            }
+                $entityType = is_string($rawOp['entityType'] ?? null) ? strtolower(trim($rawOp['entityType'])) : '';
+                $entityId = is_string($rawOp['entityId'] ?? null) ? trim($rawOp['entityId']) : '';
+                $operation = is_string($rawOp['operation'] ?? null) ? strtolower(trim($rawOp['operation'])) : 'upsert';
+                $baseVersion = array_key_exists('baseVersion', $rawOp) && $rawOp['baseVersion'] !== null
+                    ? (is_int($rawOp['baseVersion']) ? $rawOp['baseVersion'] : -1)
+                    : null;
+                $payload = is_array($rawOp['payload'] ?? null) ? $rawOp['payload'] : [];
 
-            if ($baseVersion !== null && $baseVersion < 0) {
-                $res = [
-                    'index' => $idx,
-                    'operationId' => $opIdRaw,
-                    'entityType' => $entityType,
-                    'entityId' => $entityId,
-                    'status' => 'rejected',
-                    'code' => 'VALIDATION_ERROR',
-                    'message' => 'baseVersion must be a non-negative integer.',
-                ];
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                $results[] = $res;
-                continue;
-            }
+                // Idempotency check by (user_id, operation_id) from batched prefetch cache
+                if (isset($this->prefetchedOps[$opIdRaw])) {
+                    $existingOp = $this->prefetchedOps[$opIdRaw];
+                    $cached = is_string($existingOp['result_json']) && $existingOp['result_json'] !== ''
+                        ? json_decode($existingOp['result_json'], true)
+                        : null;
+                    if (!is_array($cached)) {
+                        $cached = [
+                            'entityType' => (string) $existingOp['entity_type'],
+                            'entityId' => (string) $existingOp['entity_id'],
+                        ];
+                    }
+                    $results[] = array_merge(
+                        $cached,
+                        [
+                            'index' => $idx,
+                            'operationId' => $opIdRaw,
+                            'status' => 'duplicate',
+                        ]
+                    );
+                    continue;
+                }
 
-            $this->pdo->beginTransaction();
-            try {
-                $res = match ($entityType) {
-                    'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
-                    'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
-                    'focus_concept' => $this->applyFocusConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'user_card_state' => $this->applyUserCardState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now, $deviceId),
-                    'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
-                    'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
-                    'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                    default => [
+                if (in_array($entityType, self::FORBIDDEN_GLOBAL_TYPES, true)) {
+                    $res = [
                         'index' => $idx,
                         'operationId' => $opIdRaw,
                         'entityType' => $entityType,
                         'entityId' => $entityId,
                         'status' => 'rejected',
-                        'code' => 'UNSUPPORTED_ENTITY_TYPE',
-                        'message' => "Unsupported sync entityType: {$entityType}.",
-                    ],
-                };
+                        'code' => 'FORBIDDEN_ENTITY_TYPE',
+                        'message' => 'Global vocabulary cannot be modified through personal sync.',
+                    ];
+                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
+                    $results[] = $res;
+                    continue;
+                }
 
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, (string) $res['status'], $res, $now);
-                $this->pdo->commit();
-                $results[] = $res;
-            } catch (ApiException $e) {
-                if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
+                if ($entityId === '' || strlen($entityId) > 64) {
+                    $safeEntityId = substr($entityId, 0, 64);
+                    $res = [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw,
+                        'entityType' => $entityType,
+                        'entityId' => $entityId,
+                        'status' => 'rejected',
+                        'code' => 'VALIDATION_ERROR',
+                        'message' => 'entityId must be between 1 and 64 characters.',
+                    ];
+                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $safeEntityId, $operation, 'rejected', $res, $now);
+                    $this->cachePrefetchedOp($opIdRaw, $entityType, $safeEntityId, 'rejected', $res);
+                    $results[] = $res;
+                    continue;
                 }
-                $res = [
-                    'index' => $idx,
-                    'operationId' => $opIdRaw,
-                    'entityType' => $entityType,
-                    'entityId' => $entityId,
-                    'status' => 'rejected',
-                    'code' => $e->errorCode,
-                    'message' => $e->getMessage(),
-                ];
-                $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                $results[] = $res;
-            } catch (\Throwable $e) {
-                if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
+
+                if ($baseVersion !== null && $baseVersion < 0) {
+                    $res = [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw,
+                        'entityType' => $entityType,
+                        'entityId' => $entityId,
+                        'status' => 'rejected',
+                        'code' => 'VALIDATION_ERROR',
+                        'message' => 'baseVersion must be a non-negative integer.',
+                    ];
+                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
+                    $results[] = $res;
+                    continue;
                 }
-                throw $e;
+
+                $this->pdo->beginTransaction();
+                try {
+                    $res = match ($entityType) {
+                        'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
+                        'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
+                        'focus_concept' => $this->applyFocusConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'user_card_state' => $this->applyUserCardState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now, $deviceId),
+                        'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
+                        'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
+                        'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+                        default => [
+                            'index' => $idx,
+                            'operationId' => $opIdRaw,
+                            'entityType' => $entityType,
+                            'entityId' => $entityId,
+                            'status' => 'rejected',
+                            'code' => 'UNSUPPORTED_ENTITY_TYPE',
+                            'message' => "Unsupported sync entityType: {$entityType}.",
+                        ],
+                    };
+
+                    $status = (string) $res['status'];
+                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, $status, $res, $now);
+                    $this->pdo->commit();
+                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, $status, $res);
+                    if ($entityType === 'personal_concept' && $status === 'applied') {
+                        $this->conceptIdCache = [];
+                    }
+                    $results[] = $res;
+                } catch (ApiException $e) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    $res = [
+                        'index' => $idx,
+                        'operationId' => $opIdRaw,
+                        'entityType' => $entityType,
+                        'entityId' => $entityId,
+                        'status' => 'rejected',
+                        'code' => $e->errorCode,
+                        'message' => $e->getMessage(),
+                    ];
+                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
+                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
+                    $results[] = $res;
+                } catch (\Throwable $e) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    throw $e;
+                }
             }
+        } finally {
+            $this->inPushBatch = false;
+            $this->prefetchedOps = [];
+            $this->conceptIdCache = [];
+            $this->conceptLangCache = [];
         }
 
         if ($deviceId !== null) {
@@ -1275,11 +1334,18 @@ final class SyncService
 
     private function lookupConceptLanguage(int $conceptInternalId): ?string
     {
+        if ($this->inPushBatch && array_key_exists($conceptInternalId, $this->conceptLangCache)) {
+            return $this->conceptLangCache[$conceptInternalId];
+        }
         try {
             $stmt = $this->pdo->prepare('SELECT language_code FROM concepts WHERE id = :cid LIMIT 1');
             $stmt->execute(['cid' => $conceptInternalId]);
             $val = $stmt->fetchColumn();
-            return is_string($val) && trim($val) !== '' ? strtolower(trim($val)) : null;
+            $lang = is_string($val) && trim($val) !== '' ? strtolower(trim($val)) : null;
+            if ($this->inPushBatch) {
+                $this->conceptLangCache[$conceptInternalId] = $lang;
+            }
+            return $lang;
         } catch (\Throwable) {
             return null;
         }
@@ -2661,6 +2727,10 @@ final class SyncService
      */
     private function resolveAccessibleConceptId(int $userId, string $conceptPubId): ?int
     {
+        $cacheKey = $userId . ':' . strtolower($conceptPubId);
+        if ($this->inPushBatch && array_key_exists($cacheKey, $this->conceptIdCache)) {
+            return $this->conceptIdCache[$cacheKey];
+        }
         $stmt = $this->pdo->prepare(
             'SELECT id FROM concepts
              WHERE public_id = :pub AND (owner_user_id IS NULL OR owner_user_id = :uid)
@@ -2668,7 +2738,36 @@ final class SyncService
         );
         $stmt->execute(['pub' => $conceptPubId, 'uid' => $userId]);
         $id = $stmt->fetchColumn();
-        return $id === false ? null : (int) $id;
+        $resolved = $id === false ? null : (int) $id;
+        if ($this->inPushBatch) {
+            $this->conceptIdCache[$cacheKey] = $resolved;
+        }
+        return $resolved;
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function cachePrefetchedOp(
+        string $opId,
+        string $entityType,
+        string $entityId,
+        string $status,
+        array $result
+    ): void {
+        if (!$this->inPushBatch) {
+            return;
+        }
+        $allowedStatuses = ['applied', 'duplicate', 'conflict', 'rejected'];
+        $safeStatus = in_array($status, $allowedStatuses, true) ? $status : 'rejected';
+        $this->prefetchedOps[strtolower($opId)] = [
+            'entity_type' => substr($entityType, 0, 64),
+            'entity_id' => substr($entityId, 0, 64),
+            'status' => $safeStatus,
+            'result_json' => $safeStatus === 'applied'
+                ? null
+                : json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ];
     }
 
     private function purgeSessionItems(int $userId, int $sessionInternalId): void

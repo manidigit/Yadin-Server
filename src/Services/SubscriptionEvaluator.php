@@ -49,7 +49,25 @@ final class SubscriptionEvaluator
 
     public const SECONDS_PER_DAY = 86400;
 
+    /**
+     * Single server-side fallback policy (mirrors web/js/domain/subscriptionEntitlement.js DEFAULT_POLICY).
+     * Active values are loaded from subscription_policies row id=1 when schema migration 006 is present.
+     */
+    public const DEFAULT_POLICY = [
+        'policyVersion' => 1,
+        'enforcementEnabled' => true,
+        'dailyFreeCap' => 20,
+        'previousDailyFreeCap' => null,
+        'dailyCapEffectiveFromDay' => null,
+        'maxFreeStage' => 3,
+        'trialDays' => 7,
+        'expiringSoonHours' => 72,
+        'offlineLeaseDays' => 7,
+        'updatedAt' => null,
+    ];
+
     private ?bool $cachedSchemaReady = null;
+    private bool $loggedUnreadySchemaWarning = false;
 
     public function __construct(private readonly PDO $pdo) {}
 
@@ -93,11 +111,24 @@ final class SubscriptionEvaluator
             $hasUserCol = $colStmt->fetchColumn() !== false;
 
             $this->cachedSchemaReady = $hasPolicyTbl && $hasUserCol;
+            if (!$this->cachedSchemaReady) {
+                $this->logUnreadySchemaWarning();
+            }
             return $this->cachedSchemaReady;
         } catch (\Throwable) {
             $this->cachedSchemaReady = false;
+            $this->logUnreadySchemaWarning();
             return false;
         }
+    }
+
+    private function logUnreadySchemaWarning(): void
+    {
+        if ($this->loggedUnreadySchemaWarning) {
+            return;
+        }
+        $this->loggedUnreadySchemaWarning = true;
+        error_log('SubscriptionEvaluator WARNING: migration 006 schema is not ready; enforcement is disabled and fallback UNLIMITED access is active to prevent lockout.');
     }
 
     /**
@@ -116,18 +147,7 @@ final class SubscriptionEvaluator
      */
     public function getPolicy(): array
     {
-        $defaults = [
-            'policyVersion' => 1,
-            'enforcementEnabled' => true,
-            'dailyFreeCap' => 20,
-            'previousDailyFreeCap' => null,
-            'dailyCapEffectiveFromDay' => null,
-            'maxFreeStage' => 3,
-            'trialDays' => 7,
-            'expiringSoonHours' => 72,
-            'offlineLeaseDays' => 7,
-            'updatedAt' => null,
-        ];
+        $defaults = self::DEFAULT_POLICY;
 
         if (!$this->isSchemaReady()) {
             $defaults['enforcementEnabled'] = false;
@@ -142,15 +162,15 @@ final class SubscriptionEvaluator
         $updatedAtTs = self::parseUtcTimestamp(isset($row['updated_at']) ? (string) $row['updated_at'] : null);
 
         return [
-            'policyVersion' => max(1, (int) ($row['policy_version'] ?? 1)),
-            'enforcementEnabled' => ((int) ($row['enforcement_enabled'] ?? 1)) === 1,
-            'dailyFreeCap' => max(1, (int) ($row['daily_free_cap'] ?? 20)),
+            'policyVersion' => max(1, (int) ($row['policy_version'] ?? $defaults['policyVersion'])),
+            'enforcementEnabled' => ((int) ($row['enforcement_enabled'] ?? ($defaults['enforcementEnabled'] ? 1 : 0))) === 1,
+            'dailyFreeCap' => max(1, (int) ($row['daily_free_cap'] ?? $defaults['dailyFreeCap'])),
             'previousDailyFreeCap' => $row['previous_daily_free_cap'] !== null ? max(1, (int) $row['previous_daily_free_cap']) : null,
             'dailyCapEffectiveFromDay' => $row['daily_cap_effective_from_day'] !== null ? (string) $row['daily_cap_effective_from_day'] : null,
-            'maxFreeStage' => max(1, min(20, (int) ($row['max_free_stage'] ?? 3))),
-            'trialDays' => max(1, (int) ($row['trial_days'] ?? 7)),
-            'expiringSoonHours' => max(1, (int) ($row['expiring_soon_hours'] ?? 72)),
-            'offlineLeaseDays' => max(1, (int) ($row['offline_lease_days'] ?? 7)),
+            'maxFreeStage' => max(1, min(20, (int) ($row['max_free_stage'] ?? $defaults['maxFreeStage']))),
+            'trialDays' => max(1, (int) ($row['trial_days'] ?? $defaults['trialDays'])),
+            'expiringSoonHours' => max(1, (int) ($row['expiring_soon_hours'] ?? $defaults['expiringSoonHours'])),
+            'offlineLeaseDays' => max(1, (int) ($row['offline_lease_days'] ?? $defaults['offlineLeaseDays'])),
             'updatedAt' => $updatedAtTs !== null ? gmdate('Y-m-d\TH:i:s\Z', $updatedAtTs) : null,
         ];
     }

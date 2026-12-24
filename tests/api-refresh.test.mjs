@@ -142,3 +142,47 @@ test('HTTP 401 from /auth/refresh clears session and notifies onSessionExpired',
   assert.equal(expiredCalled, true);
   assert.equal(client.session, null);
 });
+
+test('clearSession removes user-scoped yadin.related preference from localStorage', () => {
+  const { client, localStorageMock } = makeClientWithSession({}, {
+    'yadin.related.u1': 'off',
+  });
+  client.clearSession();
+  assert.equal(client.session, null);
+  assert.equal(localStorageMock.getItem('yadin_web_session_v1'), null);
+  assert.equal(localStorageMock.getItem('yadin.related.u1'), null);
+});
+
+test('_loadSession rejects malformed or oversized token records', () => {
+  const { client, localStorageMock } = makeClientWithSession();
+  localStorageMock.setItem('yadin_web_session_v1', JSON.stringify({
+    accessToken: '',
+    user: { id: 'u1' },
+  }));
+  assert.equal(client._loadSession(), null);
+
+  localStorageMock.setItem('yadin_web_session_v1', JSON.stringify({
+    accessToken: 'a'.repeat(5000),
+    user: { id: 'u1' },
+  }));
+  assert.equal(client._loadSession(), null);
+
+  localStorageMock.setItem('yadin_web_session_v1', JSON.stringify({
+    accessToken: 'valid_token',
+    refreshToken: 12345,
+    user: { id: 'u1' },
+  }));
+  assert.equal(client._loadSession(), null);
+});
+
+test('_wasRememberedInLocalStorage fails safe to false when storage throws', () => {
+  globalThis.localStorage = {
+    getItem() { throw new Error('storage blocked'); },
+    setItem() {},
+    removeItem() {},
+  };
+  globalThis.sessionStorage = createStorageMock();
+  const client = new YadinApiClient();
+  assert.equal(client._wasRememberedInLocalStorage(), false);
+});
+

@@ -6,7 +6,11 @@
 import { uuidV4 } from '../domain/clock.js';
 
 const DEVICE_UUID_KEY = 'yadin_web_device_uuid_v1';
+// Security note (8-F-79): Retained in Web Storage deliberately for cross-tab refresh coordination
+// and existing stateless /api/v1/auth/refresh contract. Deferring HttpOnly cookie migration
+// avoids breaking CORS/CSRF/multi-tab flows without a coordinated backend release.
 const SESSION_KEY = 'yadin_web_session_v1';
+const MAX_TOKEN_LENGTH = 4096;
 
 export class ApiError extends Error {
   constructor(status, code, message, details = {}) {
@@ -98,8 +102,21 @@ export class YadinApiClient {
     try {
       return Boolean(localStorage.getItem(SESSION_KEY));
     } catch {
-      return true;
+      return false;
     }
+  }
+
+  _isValidStoredSession(parsed) {
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (typeof parsed.accessToken !== 'string' || parsed.accessToken.length === 0 || parsed.accessToken.length > MAX_TOKEN_LENGTH) {
+      return false;
+    }
+    if (parsed.refreshToken !== undefined && parsed.refreshToken !== null) {
+      if (typeof parsed.refreshToken !== 'string' || parsed.refreshToken.length === 0 || parsed.refreshToken.length > MAX_TOKEN_LENGTH) {
+        return false;
+      }
+    }
+    return Boolean(parsed.user && typeof parsed.user === 'object');
   }
 
   _loadSession() {
@@ -107,7 +124,7 @@ export class YadinApiClient {
       const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.accessToken && parsed.user ? parsed : null;
+      return this._isValidStoredSession(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -132,6 +149,14 @@ export class YadinApiClient {
   }
 
   clearSession() {
+    const uid = this.session?.user?.id;
+    if (uid !== undefined && uid !== null && String(uid) !== '') {
+      try {
+        localStorage.removeItem(`yadin.related.${uid}`);
+      } catch {
+        // Ignore storage cleanup failure
+      }
+    }
     this._saveSession(null);
   }
 
@@ -221,9 +246,7 @@ export class YadinApiClient {
     const refreshToken = this.session?.refreshToken;
     if (!refreshToken) return false;
 
-    const wasInLocal = (() => {
-      try { return Boolean(localStorage.getItem(SESSION_KEY)); } catch { return true; }
-    })();
+    const wasInLocal = this._wasRememberedInLocalStorage();
     const refreshAttemptId = uuidV4();
 
     this._refreshPromise = (async () => {
@@ -447,7 +470,6 @@ export class YadinApiClient {
   syncPush(operations) { return this.request('POST', '/sync/push', { body: { operations } }); }
 
   // ---- System & Admin ----
-  ready() { return this.request('GET', '/ready', { auth: false }); }
   adminSetupStatus() { return this.request('GET', '/admin/setup/status', { auth: false }); }
   adminRunSetup(bootstrapToken, payload) {
     return this.request('POST', '/admin/setup', {
