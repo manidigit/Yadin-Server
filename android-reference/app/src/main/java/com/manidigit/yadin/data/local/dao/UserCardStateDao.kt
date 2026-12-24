@@ -23,6 +23,9 @@ interface UserCardStateDao {
     @Query("SELECT * FROM user_card_state WHERE deletedAt IS NULL")
     fun observeAllActiveStates(): Flow<List<UserCardStateEntity>>
 
+    @Query("SELECT * FROM user_card_state WHERE deletedAt IS NULL")
+    suspend fun getAllActiveStates(): List<UserCardStateEntity>
+
     @Query("SELECT COUNT(*) FROM user_card_state WHERE deletedAt IS NULL")
     suspend fun getActiveStateCount(): Int
 

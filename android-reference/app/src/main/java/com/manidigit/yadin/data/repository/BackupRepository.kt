@@ -22,6 +22,7 @@ import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 import com.manidigit.yadin.domain.algorithm.PriorityPilot
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
@@ -200,6 +201,44 @@ class BackupRepository(
                 jsonWriter.name("name").value(cat.name)
                 jsonWriter.name("sortOrder").value(cat.sortOrder.toLong())
                 jsonWriter.name("isDefault").value(cat.isDefault)
+                jsonWriter.endObject()
+            }
+            jsonWriter.endArray()
+        }
+
+        if (options.includeReviewStats || options.includeDifficulty || options.includeStreakAndProgress) {
+            val userCardStates = database.userCardStateDao().getAllActiveStates()
+            jsonWriter.name("userCardStates").beginArray()
+            userCardStates.forEach { ucs ->
+                jsonWriter.beginObject()
+                jsonWriter.name("id").value(ucs.id)
+                jsonWriter.name("conceptId").value(ucs.conceptId)
+                jsonWriter.name("direction").value(ucs.direction.name)
+                jsonWriter.name("targetLanguage").value(ucs.targetLanguage)
+                jsonWriter.name("stage").value(ucs.stage.name)
+                jsonWriter.name("nextReviewDay").value(ucs.nextReviewDay)
+                jsonWriter.name("lastReviewedDay").value(ucs.lastReviewedDay)
+                jsonWriter.name("sm2Repetitions").value(ucs.sm2Repetitions.toLong())
+                jsonWriter.name("sm2EasinessFactor").value(ucs.sm2EasinessFactor)
+                jsonWriter.name("sm2IntervalDays").value(ucs.sm2IntervalDays.toLong())
+                jsonWriter.name("fsrsStability").value(ucs.fsrsStability)
+                jsonWriter.name("fsrsDifficulty").value(ucs.fsrsDifficulty)
+                jsonWriter.name("fsrsReps").value(ucs.fsrsReps.toLong())
+                jsonWriter.name("fsrsLapses").value(ucs.fsrsLapses.toLong())
+                jsonWriter.name("fsrsState").value(ucs.fsrsState.toLong())
+                jsonWriter.name("difficulty").value(ucs.difficulty.name)
+                jsonWriter.name("difficultyConsecutiveCorrect").value(ucs.difficultyConsecutiveCorrect.toLong())
+                jsonWriter.name("difficultyConsecutiveWrong").value(ucs.difficultyConsecutiveWrong.toLong())
+                jsonWriter.name("hasReachedVeryHard").value(ucs.hasReachedVeryHard)
+                jsonWriter.name("totalReviews").value(ucs.totalReviews.toLong())
+                jsonWriter.name("totalCorrect").value(ucs.totalCorrect.toLong())
+                jsonWriter.name("lapses").value(ucs.lapses.toLong())
+                jsonWriter.name("lastAttemptAt").value(ucs.lastAttemptAt)
+                jsonWriter.name("lastDeviceId").value(ucs.lastDeviceId)
+                jsonWriter.name("rev").value(ucs.rev)
+                jsonWriter.name("clientUpdatedAt").value(ucs.clientUpdatedAt)
+                jsonWriter.name("createdAt").value(ucs.createdAt)
+                jsonWriter.name("updatedAt").value(ucs.updatedAt)
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
@@ -1154,6 +1193,61 @@ class BackupRepository(
                 }
             }
 
+            // ۴.۱. وضعیت یکپارچه کارت‌های کاربر (v5 UserCardStates)
+            val ucsJson = data.optJSONArray("userCardStates")
+            val incomingUserCardStates = mutableListOf<UserCardStateEntity>()
+            if (ucsJson != null) {
+                for (i in 0 until ucsJson.length()) {
+                    val o = ucsJson.optJSONObject(i) ?: continue
+                    val cid = o.optString("conceptId", "")
+                    if (cid.isBlank()) continue
+                    val dirStr = o.optString("direction", "NORMAL")
+                    val dir = runCatching { CardDirection.valueOf(dirStr) }.getOrDefault(CardDirection.NORMAL)
+                    val targetLang = o.optString("targetLanguage", if (dir == CardDirection.REVERSE) "es" else "fa")
+                        .ifBlank { if (dir == CardDirection.REVERSE) "es" else "fa" }
+                    val stageStr = o.optString("stage", "DAILY")
+                    val stage = runCatching { Stage.valueOf(stageStr) }.getOrDefault(Stage.DAILY)
+                    val diffStr = o.optString("difficulty", "EASY")
+                    val difficulty = runCatching { VocabularyDifficulty.valueOf(diffStr) }.getOrDefault(VocabularyDifficulty.EASY)
+                    val nextDay = parseIsoDay(o.optString("nextReviewDay", ""))
+                    val lastDay = parseIsoDay(o.optString("lastReviewedDay", ""))
+                    val now = System.currentTimeMillis()
+                    incomingUserCardStates.add(
+                        UserCardStateEntity(
+                            id = o.optString("id", UUID.randomUUID().toString()).ifBlank { UUID.randomUUID().toString() },
+                            conceptId = cid,
+                            direction = dir,
+                            targetLanguage = targetLang,
+                            stage = stage,
+                            nextReviewDay = nextDay,
+                            lastReviewedDay = lastDay,
+                            sm2Repetitions = o.optInt("sm2Repetitions", 0),
+                            sm2EasinessFactor = o.optDouble("sm2EasinessFactor", 2.5).let { if (it.isNaN() || it < 1.3) 2.5 else it },
+                            sm2IntervalDays = o.optInt("sm2IntervalDays", 0),
+                            fsrsStability = o.optDouble("fsrsStability", 0.0).let { if (it.isNaN() || it < 0.0) 0.0 else it },
+                            fsrsDifficulty = o.optDouble("fsrsDifficulty", 5.0).let { if (it.isNaN() || it < 1.0 || it > 10.0) 5.0 else it },
+                            fsrsReps = o.optInt("fsrsReps", 0),
+                            fsrsLapses = o.optInt("fsrsLapses", 0),
+                            fsrsState = o.optInt("fsrsState", 0),
+                            difficulty = difficulty,
+                            difficultyConsecutiveCorrect = o.optInt("difficultyConsecutiveCorrect", 0),
+                            difficultyConsecutiveWrong = o.optInt("difficultyConsecutiveWrong", 0),
+                            hasReachedVeryHard = o.optBoolean("hasReachedVeryHard", false) || difficulty == VocabularyDifficulty.VERY_HARD,
+                            totalReviews = o.optInt("totalReviews", 0),
+                            totalCorrect = o.optInt("totalCorrect", 0),
+                            lapses = o.optInt("lapses", 0),
+                            lastAttemptAt = o.optLong("lastAttemptAt", 0L),
+                            lastDeviceId = o.optString("lastDeviceId", ""),
+                            rev = o.optLong("rev", 1L).coerceAtLeast(1L),
+                            clientUpdatedAt = o.optLong("clientUpdatedAt", 0L),
+                            createdAt = o.optLong("createdAt", now),
+                            updatedAt = o.optLong("updatedAt", now),
+                            deletedAt = null
+                        )
+                    )
+                }
+            }
+
             // ۵. تاریخچه مرورها (Review History)
             val histJson = data.optJSONArray("reviewHistory")
             val incomingHistoryList = mutableListOf<ReviewHistoryEntity>()
@@ -1334,13 +1428,13 @@ class BackupRepository(
                 }
             }
 
-            // بررسی ماهیت محتوای فایل پشتیبان
+            // بررسی ماهیت محتوای فایل پشتیبان (focusConcepts به‌تنهایی پیشرفت محسوب نمی‌شود تا بکاپ واژگان پیشرفت کاربر را پاک نکند)
             val hasVocabInData = incomingConcepts.isNotEmpty()
             val hasProgressInData = incomingLearningStates.isNotEmpty() ||
                 incomingDifficultyStates.isNotEmpty() ||
+                incomingUserCardStates.isNotEmpty() ||
                 incomingHistoryList.isNotEmpty() ||
-                incomingSessionsList.isNotEmpty() ||
-                incomingFocusList.isNotEmpty()
+                incomingSessionsList.isNotEmpty()
 
             // گام ۳: ایجاد ساختار RestoreContext و انطباق شناسه‌ها طبق الگوریتم ۶.۱۴
             onProgress(0.70f, tr("تحلیل شناسه‌ها و اتصال RestoreContext...", "Analyzing IDs and RestoreContext mapping..."))
@@ -1584,14 +1678,61 @@ class BackupRepository(
                 }
             }
 
-            // در صورتی که فایل حاوی واژگان بوده ولی رکوردهای پیشرفت نداشته، مراحل پیش‌فرض لایتنر ایجاد می‌شوند
+            // آماده‌سازی وضعیت یکپارچه کارت‌های کاربر (v5 UserCardStateEntity)
+            val userCardStateDao = database.userCardStateDao()
+            val existingUserCardStates = userCardStateDao.getAllActiveStates().associateBy { it.conceptId to it.direction }
+            val pendingUserCardStatesToInsert = mutableListOf<UserCardStateEntity>()
+            for (bUcs in incomingUserCardStates) {
+                val mappedCid = restoreContext.remapConceptId(bUcs.conceptId)
+                val pairKey = mappedCid to bUcs.direction
+                val localUcs = existingUserCardStates[pairKey]
+                if (isReplace || localUcs == null) {
+                    pendingUserCardStatesToInsert.add(bUcs.copy(conceptId = mappedCid, deletedAt = null))
+                } else {
+                    val bReps = maxOf(bUcs.fsrsReps, bUcs.sm2Repetitions)
+                    val lReps = maxOf(localUcs.fsrsReps, localUcs.sm2Repetitions)
+                    val useBackupProgress = when {
+                        localUcs.lastReviewedDay == null && bUcs.lastReviewedDay != null -> true
+                        localUcs.lastReviewedDay != null && bUcs.lastReviewedDay == null -> false
+                        localUcs.lastReviewedDay != null && bUcs.lastReviewedDay != null &&
+                            bUcs.lastReviewedDay != localUcs.lastReviewedDay ->
+                            bUcs.lastReviewedDay > localUcs.lastReviewedDay
+                        bUcs.lastAttemptAt != localUcs.lastAttemptAt -> bUcs.lastAttemptAt > localUcs.lastAttemptAt
+                        bUcs.updatedAt != localUcs.updatedAt -> bUcs.updatedAt > localUcs.updatedAt
+                        bReps != lReps -> bReps > lReps
+                        bUcs.stage.ordinal != localUcs.stage.ordinal -> bUcs.stage.ordinal > localUcs.stage.ordinal
+                        else -> bUcs.rev > localUcs.rev
+                    }
+                    val chosen = if (useBackupProgress) bUcs else localUcs
+                    val permanentVh = localUcs.hasReachedVeryHard ||
+                        bUcs.hasReachedVeryHard ||
+                        chosen.difficulty == VocabularyDifficulty.VERY_HARD
+                    pendingUserCardStatesToInsert.add(
+                        chosen.copy(
+                            id = localUcs.id,
+                            conceptId = mappedCid,
+                            hasReachedVeryHard = permanentVh,
+                            totalReviews = maxOf(localUcs.totalReviews, bUcs.totalReviews),
+                            totalCorrect = maxOf(localUcs.totalCorrect, bUcs.totalCorrect),
+                            lapses = maxOf(localUcs.lapses, bUcs.lapses),
+                            rev = maxOf(localUcs.rev, bUcs.rev),
+                            updatedAt = maxOf(localUcs.updatedAt, bUcs.updatedAt),
+                            clientUpdatedAt = maxOf(localUcs.clientUpdatedAt, bUcs.clientUpdatedAt),
+                            deletedAt = null
+                        )
+                    )
+                }
+            }
+
+            // در صورتی که فایل حاوی واژگان بوده ولی رکوردهای پیشرفت نداشته، مراحل پیش‌فرض لایتنر فقط برای واژگان جدید یا پس از پاک‌سازی پیشرفت ایجاد می‌شوند
             if (incomingLearningStates.isEmpty() && hasVocabInData) {
                 val today = ClockAndDayMath.todayDayString()
                 val now = System.currentTimeMillis()
+                val progressCleared = isReplace && hasProgressInData
                 for (cid in validConceptIds) {
                     for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
                         val pairKey = cid to dir
-                        if (isReplace || !existingLearningStates.containsKey(pairKey)) {
+                        if (progressCleared || !existingLearningStates.containsKey(pairKey)) {
                             finalLearningStatesToInsert.add(
                                 LearningStateEntity(
                                     id = UUID.randomUUID().toString(),
@@ -1699,15 +1840,21 @@ class BackupRepository(
             onProgress(0.85f, tr("در حال ثبت اتمیک اطلاعات در دیتابیس...", "Writing data atomically to database..."))
             database.withTransaction {
                 val translationDao = database.translationDao()
+                val isVocabOnlyReplace = isReplace && hasVocabInData && !hasProgressInData
                 if (isReplace) {
-                    // پاک‌سازی واژگان صرفاً در صورتی که فایل حاوی واژگان باشد
+                    // پاک‌سازی واژگان: در حالت واژگان‌محور بدون پیشرفت (isVocabOnlyReplace) از clearConcepts() استفاده نمی‌کنیم
+                    // چون ON DELETE CASCADE تمام جداول پیشرفت و تاریخچه را نابود می‌کند!
                     if (hasVocabInData) {
                         relationDao.clearAllRelations()
-                        focusDao.clearAllFocusConcepts()
+                        if (incomingFocusList.isNotEmpty() || !isVocabOnlyReplace) {
+                            focusDao.clearAllFocusConcepts()
+                        }
                         translationDao.clearAllTranslations()
                         conceptDao.clearContents()
                         conceptDao.clearConceptCategories()
-                        conceptDao.clearConcepts()
+                        if (!isVocabOnlyReplace) {
+                            conceptDao.clearConcepts()
+                        }
                         conceptDao.clearCustomCategories()
                     }
                     // رفع نقص بحرانی ISS-17: پاک‌سازی جداول پیشرفت صرفاً در صورتی مجاز است که
@@ -1715,6 +1862,7 @@ class BackupRepository(
                     if (hasProgressInData) {
                         learningDao.clearLearningStates()
                         learningDao.clearDifficultyStates()
+                        userCardStateDao.clearAll()
                         reviewSessionDao.clearHistory()
                         reviewSessionDao.clearSessions()
                         reviewSessionDao.clearSessionItems()
@@ -1722,8 +1870,13 @@ class BackupRepository(
                             focusDao.clearAllFocusConcepts()
                         }
                     } else if (hasVocabInData) {
-                        // ISS-36: در صورتی که فایل صرفاً شامل واژگان بود، پیشرفت مفاهیم حذف‌شده
-                        // باید پاکسازی شوند تا رکوردهای بی‌پناه (Orphaned) با شناسه نامعتبر باقی نمانند
+                        val incomingEsIds = finalConceptsToInsert.map { it.id }.toSet()
+                        val removedEsIds = existingConcepts.keys - incomingEsIds
+                        if (removedEsIds.isNotEmpty()) {
+                            removedEsIds.toList().chunked(500).forEach { chunk ->
+                                conceptDao.deleteConceptsPermanently(chunk)
+                            }
+                        }
                         learningDao.deleteOrphanLearningStates()
                         learningDao.deleteOrphanDifficultyStates()
                         reviewSessionDao.deleteOrphanHistory()
@@ -1749,9 +1902,17 @@ class BackupRepository(
                     )
                 }
 
-                // درج واژگان و دسته‌ها به صورت دسته‌ای (Batch 500)
+                // درج واژگان و دسته‌ها به صورت دسته‌ای (Batch 500) بدون فعال کردن ON DELETE CASCADE روی واژگان حفظ‌شده
                 categoriesList.chunked(500).forEach { conceptDao.insertCategories(it) }
-                normalizedConceptsToInsert.chunked(500).forEach { conceptDao.insertConcepts(it) }
+                if (isVocabOnlyReplace) {
+                    val existingIds = existingConcepts.keys
+                    val conceptsToUpdate = normalizedConceptsToInsert.filter { it.id in existingIds }
+                    val newConceptsToInsert = normalizedConceptsToInsert.filter { it.id !in existingIds }
+                    conceptsToUpdate.chunked(500).forEach { conceptDao.updateConcepts(it) }
+                    newConceptsToInsert.chunked(500).forEach { conceptDao.insertConceptsIgnore(it) }
+                } else {
+                    normalizedConceptsToInsert.chunked(500).forEach { conceptDao.insertConcepts(it) }
+                }
                 finalContentsToInsert.chunked(500).forEach { conceptDao.insertContents(it) }
 
                 // Dual-maintain deduplicated FA concepts and translation links for restored contents
@@ -1848,9 +2009,20 @@ class BackupRepository(
                     .chunked(500)
                     .forEach { relationDao.upsertRelations(it) }
 
-                // درج مراحل لایتنر، دشواری و مخزن کلمات مهم
+                // درج مراحل لایتنر، دشواری، وضعیت یکپارچه کارت (v5) و مخزن کلمات مهم
                 finalLearningStatesToInsert.chunked(500).forEach { learningDao.insertLearningStates(it) }
                 finalDifficultyStatesToInsert.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
+                if (pendingUserCardStatesToInsert.isNotEmpty()) {
+                    val activeFaIds = (translationDao.getFaConceptsByScope("global") +
+                        translationDao.getFaConceptsByScope("personal"))
+                        .map { it.id }
+                        .toSet()
+                    val allValidUcsConceptIds = validConceptIds + activeFaIds
+                    val finalUserCardStatesToInsert = pendingUserCardStatesToInsert.filter {
+                        it.conceptId in allValidUcsConceptIds
+                    }
+                    finalUserCardStatesToInsert.chunked(500).forEach { userCardStateDao.upsertAll(it) }
+                }
                 finalFocusToInsert.chunked(500).forEach { focusDao.upsertFocusConcepts(it) }
 
                 // درج تاریخچه و جلسات مرور (با Upsert ایمن بدون فعال کردن CASCADE)

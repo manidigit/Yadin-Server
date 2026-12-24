@@ -303,4 +303,89 @@ class VocabularyAuditServiceTest {
             autoCleanCount <= 25
         )
     }
+
+    @Test
+    fun testTransitiveMergeForDuplicatePlusFeminineAndPluralGroups() {
+        fun makeItem(
+            id: String,
+            esText: String,
+            faTexts: List<String>,
+            scope: String = "global"
+        ): VocabularyAuditService.ConceptWorkingData {
+            val cleaned = VocabularyAuditService.cleanAndExtractWord(esText)
+            val source = com.manidigit.yadin.data.local.entity.ContentEntity(
+                id = "cnt-es-$id",
+                conceptId = id,
+                languageCode = "es",
+                text = esText,
+                canonicalKey = com.manidigit.yadin.domain.text.TextUtilities.toCanonicalKey(esText),
+                note = null,
+                translationIndex = 0
+            )
+            val targets = faTexts.mapIndexed { idx, fa ->
+                com.manidigit.yadin.data.local.entity.ContentEntity(
+                    id = "cnt-fa-$id-$idx",
+                    conceptId = id,
+                    languageCode = "fa",
+                    text = fa,
+                    canonicalKey = com.manidigit.yadin.domain.text.TextUtilities.toCanonicalKey(fa),
+                    note = null,
+                    translationIndex = idx
+                )
+            }
+            return VocabularyAuditService.ConceptWorkingData(
+                concept = com.manidigit.yadin.data.local.entity.ConceptEntity(
+                    id = id,
+                    categoryId = "cat-1",
+                    entryType = com.manidigit.yadin.domain.model.EntryType.WORD,
+                    active = true,
+                    scope = scope,
+                    languageCode = "es",
+                    fullText = esText,
+                    createdAt = 100L,
+                    updatedAt = 100L
+                ),
+                sourceContent = source,
+                targetContents = targets,
+                learningState = null,
+                allLearningStates = emptyList(),
+                allDifficultyStates = emptyList(),
+                categoryIds = listOf("cat-1"),
+                cleanedResult = cleaned,
+                spanishAnalysis = com.manidigit.yadin.domain.text.TextUtilities.analyzeSpanishHeadword(cleaned.cleanSourceText)
+            )
+        }
+
+        // Case 1: (Pesado #1, pesado #2, pesada) -> 1 transitive definite group -> "Pesado / pesada"
+        val case1 = listOf(
+            makeItem("g-1", "Pesado", listOf("سنگین")),
+            makeItem("g-2", "pesado", listOf("دشوار")),
+            makeItem("g-3", "pesada", listOf("سنگین"))
+        )
+        val p1 = VocabularyAuditService.partitionDuplicateGroups(case1)
+        assertEquals(1, p1.definiteMergeGroups.size)
+        assertEquals(3, p1.definiteMergeGroups[0].size)
+        assertEquals(
+            "Pesado / pesada",
+            com.manidigit.yadin.domain.text.TextUtilities.selectPreferredSpanishHeadword(
+                p1.definiteMergeGroups[0].map { it.cleanedResult.cleanSourceText }
+            )
+        )
+
+        // Case 2: (Pesado, pesados, pesada) -> 1 transitive definite group -> "Pesado / pesada"
+        val case2 = listOf(
+            makeItem("m-1", "Pesado", listOf("سنگین")),
+            makeItem("m-2", "pesados", listOf("سنگین‌ها")),
+            makeItem("m-3", "pesada", listOf("سنگین"))
+        )
+        val p2 = VocabularyAuditService.partitionDuplicateGroups(case2)
+        assertEquals(1, p2.definiteMergeGroups.size)
+        assertEquals(3, p2.definiteMergeGroups[0].size)
+        assertEquals(
+            "Pesado / pesada",
+            com.manidigit.yadin.domain.text.TextUtilities.selectPreferredSpanishHeadword(
+                p2.definiteMergeGroups[0].map { it.cleanedResult.cleanSourceText }
+            )
+        )
+    }
 }

@@ -257,4 +257,36 @@ class QuizDistractorScoringTest {
         assertTrue("100x240 precomputed confusability scoring ($elapsed ms) must complete well under 2s", elapsed < 2000)
         assertTrue(sum > 0.0)
     }
+
+    @Test
+    fun `stemPersian is idempotent and extractContentTokens matches precomputeSemantic`() {
+        val samples = listOf(
+            "مهربانی",
+            "مهربان",
+            "مهربانان",
+            "کتاب‌ها",
+            "کتاب‌های",
+            "کتاب‌هایی",
+            "دوست",
+            "دوستان",
+            "دوستانی",
+            "بهترین",
+            "بهتر"
+        )
+        for (word in samples) {
+            val once = QuizDistractorScorer.stemPersian(word)
+            val twice = QuizDistractorScorer.stemPersian(once)
+            assertEquals("stemPersian must be idempotent for '$word'", once, twice)
+            assertEquals(
+                "extractContentTokens must match precomputeSemantic.contentTokens for '$word'",
+                QuizDistractorScorer.extractContentTokens(word),
+                QuizDistractorScorer.precomputeSemantic(word).contentTokens
+            )
+        }
+        assertEquals(QuizDistractorScorer.stemPersian("مهربانی"), QuizDistractorScorer.stemPersian("مهربان"))
+        assertEquals(QuizDistractorScorer.stemPersian("مهربانی"), QuizDistractorScorer.stemPersian("مهربانان"))
+        assertTrue(QuizDistractorScorer.areSemanticallyColliding("مهربانی", "مهربان"))
+        assertTrue(QuizDistractorScorer.areSemanticallyColliding("مهربانی", "مهربانان"))
+        assertTrue(QuizDistractorScorer.areSemanticallyColliding("دوستانی", "دوست"))
+    }
 }

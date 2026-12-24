@@ -229,11 +229,7 @@ object BilingualReviewEngine {
             candidates.add(ScoredCandidate(cand.id, text, candSem, score))
         }
 
-        val ranked = when (quizLevel) {
-            QuizLevel.BEGINNER -> candidates.sortedBy { it.score }
-            QuizLevel.NORMAL -> candidates.sortedBy { kotlin.math.abs(it.score - 0.5) }
-            QuizLevel.PROFESSIONAL -> candidates.sortedByDescending { it.score }
-        }
+        val ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, candidates, { it.score })
 
         val picked = ArrayList<ScoredCandidate>(3)
         for (cand in ranked) {

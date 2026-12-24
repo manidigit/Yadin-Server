@@ -492,3 +492,19 @@
 4. **تاب‌آوری تمدید توکن در قطعی شبکه (`TokenService.php`، `AuthController.php`، `CloudApiClient.kt`، `web/js/core/api.js`، `tests/run.php`، `tests/api-refresh.test.mjs`) — رفع‌شده:** پنجره ارفاق ۴۵ ثانیه‌ای مشروط به `refreshAttemptId` یکسان و استفاده‌نشدن توکن جایگزین در سرور افزوده شد (با حفظ کامل `REFRESH_TOKEN_REUSED` در بازپخش غیرهماهنگ)، کلاینت اندروید و وب `refreshAttemptId` ارسال می‌کنند، و وب در خطاهای شبکه/`5xx` نشست را پاک نمی‌کند و از نشست تازه‌شده بین تب‌ها پیروی می‌کند.
 5. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` به `3.9` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
 
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۲ — Android 4.0 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله دوم اصلاحات با تمرکز بر صحت آزمون، صیانت از پیشرفت کاربر در بازیابی پشتیبان و یکپارچگی ادغام واژگان میان اندروید و وب، موارد زیر پیاده‌سازی و تأیید شدند:
+
+1. **حفاظت از پیشرفت و `user_card_state` در بازیابی پشتیبان (`BackupRepository.kt`، `UserCardStateDao.kt`) — رفع‌شده:** در بازیابی واژگان‌محور با حالت جایگزینی (`isReplace = true`)، پاک‌سازی مستقیم جدول مفاهیم که از طریق `ON DELETE CASCADE` موجب حذف پیشرفت‌ها می‌شد با به‌روزرسانی هدفمند (`updateConcepts`، `insertConceptsIgnore` و حذف صرفاً شناسه‌های حذف‌شده) جایگزین شد؛ همچنین پشتیبان‌گیری/بازیابی کامل `user_card_state` نسخه ۵ اضافه شد، خطای مثبت کاذب `focusConcepts` در `hasProgressInData` و بازنشانی ناخواسته `Stage.DAILY` مهار گردید، و تست‌های یکپارچه Room در `BackupRepositoryRoomIntegrationTest.kt` افزوده شدند.
+2. **ادغام انتقالی واژگان و جلوگیری از باززایش (`VocabularyAuditService.kt`، `web/js/domain/vocabularyAudit.js`، `SeedImporter.kt`، `CloudSyncManager.kt`، `RemoteSeedUpdateRepository.kt`) — رفع‌شده:** تفکیک تکراری‌ها (`partitionDuplicateGroups`) در اندروید و وب به ساختار Union-Find بازنویسی شد تا زنجیره‌های `(تکراری + مفرد/جمع + مذکر/مؤنث)` به‌صورت انتقالی ادغام شوند؛ باگ طول ۲ در `selectPreferredSpanishHeadword` وب برای گروه‌های بزرگ‌تر اصلاح شد؛ جابه‌جایی `languageCode` در حالت معکوس `applyAuditFixes` رفع گردید؛ مهاجرت `UserCardStateEntity` در ادغام‌ها و ذخیره نگاشت `local_merged_concept_redirects` در `settings` (بدون تغییر نسخه دیتابیس Room `18`) برای جلوگیری از باززایش واژگان ادغام‌شده در بذر و همگام‌سازی اعمال شد.
+3. **تقویت گزینه‌های انحرافی آزمون و هم‌ترازی ریشه‌یابی فارسی (`QuizDistractorScorer.kt`، `web/js/domain/algorithms.js`، `BilingualReviewEngine.kt`، `ReviewRepository.kt`) — رفع‌شده:** تابع `stemPersian` در اندروید و وب به‌صورت حلقه نقطه ثابت idempotent بازنویسی شد و ریشه‌یابی/پاک‌سازی مضاعف در `extractContentTokens` و `precomputeSemantic` حذف گردید؛ رتبه‌بندی گزینه‌ها در `BilingualReviewEngine` به `QuizDistractorScorer.rankCandidatesByLevel` (هدف `0.52` هم‌تراز با وب) واگذار شد و بررسی یکتایی `Fallback 1` در `ReviewRepository.generateQuizQuestions` بر پایه کلیدهای نرمال‌شده و فشرده سخت‌گیرانه‌تر شد.
+4. **نتایج تأییدیه خودکار (مرحله ۲):**
+   - تست‌های واحد و یکپارچه اندروید (`./android-reference/gradlew -p android-reference testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۷۸ / ۷۸ موفق**.
+5. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `3.9` به `4.0` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.

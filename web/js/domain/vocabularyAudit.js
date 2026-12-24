@@ -468,15 +468,25 @@ function selectPreferredSpanishHeadword(items) {
   const nonPlural = items.filter((it) => !isPluralInGroup(it, items));
   const pool = nonPlural.length > 0 ? nonPlural : items;
 
-  // Check if this is a clean masculine + feminine pair -> format "Masc / Fem"
-  if (pool.length === 2) {
-    const [a, b] = pool;
-    if (isOrderedMascFemPair(a.spanishAnalysis, b.spanishAnalysis, a.allPersian, b.allPersian)) {
-      return `${a.cleaned.cleanSourceText} / ${b.cleaned.cleanSourceText}`;
+  // Check if pool contains a clean masculine + feminine pair -> format "Masc / Fem"
+  const hasSlash = pool.some((it) => it.spanishAnalysis.isSlashDualForm);
+  if (!hasSlash && pool.length >= 2) {
+    let bestMascFem = null;
+    for (let i = 0; i < pool.length && !bestMascFem; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const a = pool[i];
+        const b = pool[j];
+        if (isOrderedMascFemPair(a.spanishAnalysis, b.spanishAnalysis, a.allPersian, b.allPersian)) {
+          bestMascFem = `${a.cleaned.cleanSourceText} / ${b.cleaned.cleanSourceText}`;
+          break;
+        }
+        if (isOrderedMascFemPair(b.spanishAnalysis, a.spanishAnalysis, b.allPersian, a.allPersian)) {
+          bestMascFem = `${b.cleaned.cleanSourceText} / ${a.cleaned.cleanSourceText}`;
+          break;
+        }
+      }
     }
-    if (isOrderedMascFemPair(b.spanishAnalysis, a.spanishAnalysis, b.allPersian, a.allPersian)) {
-      return `${b.cleaned.cleanSourceText} / ${a.cleaned.cleanSourceText}`;
-    }
+    if (bestMascFem) return bestMascFem;
   }
 
   // Otherwise rank: slash dual form > definite article > any article > more Spanish diacritics > cleaner length
@@ -552,10 +562,63 @@ function extractConceptParts(concept) {
 }
 
 function partitionDuplicateGroups(workingList) {
-  const definiteMergeGroups = [];
-  const suspiciousGroups = [];
-  const mergedIds = new Set();
-  const suspiciousIds = new Set();
+  const n = workingList.length;
+  if (n === 0) {
+    return { definiteMergeGroups: [], suspiciousGroups: [], singleItems: [] };
+  }
+
+  const idToIndex = new Map();
+  for (let i = 0; i < n; i++) idToIndex.set(workingList[i].concept.id, i);
+
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const componentIndices = Array.from({ length: n }, (_, i) => [i]);
+  const componentReasons = new Array(n).fill(null);
+
+  const find = (x) => {
+    let r = x;
+    while (parent[r] !== r) {
+      parent[r] = parent[parent[r]];
+      r = parent[r];
+    }
+    return r;
+  };
+
+  const unionPair = (idxA, idxB, reason, checkTone = true) => {
+    const ra = find(idxA);
+    const rb = find(idxB);
+    if (ra === rb) return true;
+    if (checkTone) {
+      const combined = [
+        ...componentIndices[ra].map((i) => workingList[i]),
+        ...componentIndices[rb].map((i) => workingList[i]),
+      ];
+      if (hasToneConflict(combined)) return false;
+    }
+    if (componentIndices[ra].length >= componentIndices[rb].length) {
+      parent[rb] = ra;
+      componentIndices[ra].push(...componentIndices[rb]);
+      componentIndices[rb] = [];
+      if (!componentReasons[ra]) componentReasons[ra] = reason;
+    } else {
+      parent[ra] = rb;
+      componentIndices[rb].push(...componentIndices[ra]);
+      componentIndices[ra] = [];
+      if (!componentReasons[rb]) componentReasons[rb] = reason;
+    }
+    return true;
+  };
+
+  const unionGroup = (items, reason, checkTone = true) => {
+    if (items.length <= 1) return;
+    const firstIdx = idToIndex.get(items[0].concept.id);
+    if (firstIdx === undefined) return;
+    for (let i = 1; i < items.length; i++) {
+      const idx = idToIndex.get(items[i].concept.id);
+      if (idx !== undefined) unionPair(firstIdx, idx, reason, checkTone);
+    }
+  };
+
+  const candidateSuspiciousGroups = [];
 
   // 1. Group by dedupeKey (article-stripped, accent-sensitive)
   const byDedupeKey = new Map();
@@ -588,12 +651,10 @@ function partitionDuplicateGroups(workingList) {
     const isMultiWord = accentKey.split(/\s+/).filter(Boolean).length >= 3;
 
     if (!hasGenderConflict && !toneConflict && (hasOverlap || isMultiWord)) {
-      definiteMergeGroups.push({ items: combined, reason: 'یکسان با تفاوت آکسان/تیلده' });
-      combined.forEach((it) => mergedIds.add(it.concept.id));
+      unionGroup(combined, 'یکسان با تفاوت آکسان/تیلده', false);
       buckets.forEach((b) => processedDedupeKeys.add(b.key));
     } else if (!toneConflict && hasOverlap) {
-      suspiciousGroups.push({ items: combined, reason: 'شباهت املایی (آکسان/جنسیت) با ترجمه مشترک' });
-      combined.forEach((it) => suspiciousIds.add(it.concept.id));
+      candidateSuspiciousGroups.push({ items: combined, reason: 'شباهت املایی (آکسان/جنسیت) با ترجمه مشترک' });
     }
   }
 
@@ -615,18 +676,17 @@ function partitionDuplicateGroups(workingList) {
       && (hasGenderConflict ? hasOverlap : (onlyIndefVsBare ? hasOverlap : true));
 
     if (isDefinite) {
-      definiteMergeGroups.push({ items, reason: 'واژه تکراری (هم‌کلید / حرف تعریف El-La)' });
-      items.forEach((it) => mergedIds.add(it.concept.id));
+      unionGroup(items, 'واژه تکراری (هم‌کلید / حرف تعریف El-La)', false);
     } else if (!toneConflict && hasOverlap) {
-      suspiciousGroups.push({ items, reason: 'تضاد جنسیت حرف تعریف با ترجمه مشابه' });
-      items.forEach((it) => suspiciousIds.add(it.concept.id));
+      candidateSuspiciousGroups.push({ items, reason: 'تضاد جنسیت حرف تعریف با ترجمه مشابه' });
     }
   }
 
   // 4. Slash dual forms vs single variants
   for (const slashItem of workingList) {
     if (!slashItem.spanishAnalysis.isSlashDualForm || slashItem.spanishAnalysis.slashVariantKeys.length < 2) continue;
-    if (mergedIds.has(slashItem.concept.id)) continue;
+    const slashIdx = idToIndex.get(slashItem.concept.id);
+    if (slashIdx === undefined) continue;
     const vKeys = slashItem.spanishAnalysis.slashVariantKeys;
     if (vKeys.length === 2 && isFalseSpanishGenderPair(vKeys[0], vKeys[1])) continue;
 
@@ -634,7 +694,8 @@ function partitionDuplicateGroups(workingList) {
     const seen = new Set();
     for (const vk of vKeys) {
       for (const cand of (byDedupeKey.get(vk) || [])) {
-        if (cand.concept.id === slashItem.concept.id || mergedIds.has(cand.concept.id) || seen.has(cand.concept.id)) continue;
+        const candIdx = idToIndex.get(cand.concept.id);
+        if (candIdx === undefined || find(candIdx) === find(slashIdx) || seen.has(cand.concept.id)) continue;
         if (hasToneConflict([slashItem, cand])) continue;
         seen.add(cand.concept.id);
         matched.push(cand);
@@ -643,8 +704,7 @@ function partitionDuplicateGroups(workingList) {
     if (matched.length > 0) {
       const combined = [slashItem, ...matched];
       if (!hasToneConflict(combined) && hasGroupTranslationOverlap(combined)) {
-        definiteMergeGroups.push({ items: combined, reason: 'فرم اسلش‌دار و حالت تکی هم‌معنی' });
-        combined.forEach((it) => mergedIds.add(it.concept.id));
+        unionGroup(combined, 'فرم اسلش‌دار و حالت تکی هم‌معنی', true);
       }
     }
   }
@@ -664,17 +724,18 @@ function partitionDuplicateGroups(workingList) {
     }
   }
 
-  // 4.5 Singular / plural pairs
-  const singularToPlurals = new Map();
+  // 4.5 Singular / plural pairs (transitive via Union-Find)
   for (const pluralItem of workingList) {
-    if (mergedIds.has(pluralItem.concept.id)) continue;
+    const pluralIdx = idToIndex.get(pluralItem.concept.id);
+    if (pluralIdx === undefined) continue;
     const singKeys = spanishSingularCandidateKeys(pluralItem.spanishAnalysis);
     if (singKeys.length === 0) continue;
 
     let bestSingular = null;
     for (const sk of singKeys) {
       for (const cand of (byAccentAll.get(sk) || [])) {
-        if (cand.concept.id === pluralItem.concept.id) continue;
+        const candIdx = idToIndex.get(cand.concept.id);
+        if (candIdx === undefined || cand.concept.id === pluralItem.concept.id || find(candIdx) === find(pluralIdx)) continue;
         if (
           isSpanishPhrasePluralOf(pluralItem.spanishAnalysis, cand.spanishAnalysis, pluralItem.allPersian)
           && !hasToneConflict([cand, pluralItem])
@@ -687,55 +748,64 @@ function partitionDuplicateGroups(workingList) {
     }
 
     if (bestSingular) {
-      const existingGroup = definiteMergeGroups.find((g) => g.items.some((x) => x.concept.id === bestSingular.concept.id));
-      if (existingGroup) {
-        if (!existingGroup.items.some((x) => x.concept.id === pluralItem.concept.id)) {
-          existingGroup.items.push(pluralItem);
-          mergedIds.add(pluralItem.concept.id);
-        }
-      } else if (!mergedIds.has(bestSingular.concept.id)) {
-        if (!singularToPlurals.has(bestSingular.concept.id)) singularToPlurals.set(bestSingular.concept.id, []);
-        singularToPlurals.get(bestSingular.concept.id).push(pluralItem);
+      const singIdx = idToIndex.get(bestSingular.concept.id);
+      if (singIdx !== undefined) {
+        unionPair(singIdx, pluralIdx, 'ادغام فرم مفرد و جمع اسپانیایی', true);
       }
     }
   }
 
-  const workingById = new Map(workingList.map((w) => [w.concept.id, w]));
-  for (const [singId, plurals] of singularToPlurals.entries()) {
-    const singItem = workingById.get(singId);
-    if (!singItem || mergedIds.has(singId)) continue;
-    const validPlurals = plurals.filter((p) => !mergedIds.has(p.concept.id));
-    if (validPlurals.length > 0) {
-      const combined = [singItem, ...validPlurals];
-      definiteMergeGroups.push({ items: combined, reason: 'ادغام فرم مفرد و جمع اسپانیایی' });
-      combined.forEach((it) => mergedIds.add(it.concept.id));
-    }
-  }
-
-  // 4.6 Masculine / feminine pairs (e.g. Rojo + Roja, El director + la directora)
+  // 4.6 Masculine / feminine pairs (transitive via Union-Find, e.g. Pesado + pesado + pesados + pesada)
   for (const item of workingList) {
-    if (mergedIds.has(item.concept.id)) continue;
+    const itemIdx = idToIndex.get(item.concept.id);
+    if (itemIdx === undefined) continue;
     const partnerKeys = spanishGenderPartnerCandidateKeys(item.spanishAnalysis);
     if (partnerKeys.length === 0) continue;
 
-    const partners = [];
+    const matchedPartners = [];
     const seen = new Set();
     for (const pk of partnerKeys) {
       for (const cand of (byAccentAll.get(pk) || [])) {
-        if (cand.concept.id === item.concept.id || mergedIds.has(cand.concept.id) || seen.has(cand.concept.id)) continue;
+        const candIdx = idToIndex.get(cand.concept.id);
+        if (candIdx === undefined || cand.concept.id === item.concept.id || find(candIdx) === find(itemIdx) || seen.has(cand.concept.id)) continue;
         if (
           isSpanishMasculineFemininePair(item.spanishAnalysis, cand.spanishAnalysis, item.allPersian, cand.allPersian)
           && !hasToneConflict([item, cand])
         ) {
           seen.add(cand.concept.id);
-          partners.push(cand);
+          matchedPartners.push(cand);
         }
       }
     }
-    if (partners.length > 0) {
-      const combined = [item, ...partners];
-      definiteMergeGroups.push({ items: combined, reason: 'ادغام جفت مذکر و مؤنث اسپانیایی' });
-      combined.forEach((it) => mergedIds.add(it.concept.id));
+    for (const partner of matchedPartners) {
+      const partnerIdx = idToIndex.get(partner.concept.id);
+      if (partnerIdx !== undefined) {
+        unionPair(itemIdx, partnerIdx, 'ادغام جفت مذکر و مؤنث اسپانیایی', true);
+      }
+    }
+  }
+
+  const definiteMergeGroups = [];
+  const mergedIds = new Set();
+  for (let i = 0; i < n; i++) {
+    const comp = componentIndices[i];
+    if (comp.length >= 2) {
+      const items = comp.map((idx) => workingList[idx]);
+      items.forEach((it) => mergedIds.add(it.concept.id));
+      definiteMergeGroups.push({
+        items,
+        reason: componentReasons[i] || 'واژه تکراری (هم‌کلید / حرف تعریف El-La)',
+      });
+    }
+  }
+
+  const suspiciousGroups = [];
+  const suspiciousIds = new Set();
+  for (const grp of candidateSuspiciousGroups) {
+    const remaining = grp.items.filter((it) => !mergedIds.has(it.concept.id));
+    if (remaining.length >= 2) {
+      suspiciousGroups.push({ items: remaining, reason: grp.reason });
+      remaining.forEach((it) => suspiciousIds.add(it.concept.id));
     }
   }
 

@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.0 — 2026-12-24
+
+<!-- android:4.0:fa -->
+مرحله دوم اصلاحات ممیزی: حفاظت از پیشرفت در بازیابی پشتیبان واژگان‌محور (پشتیبانی کامل از user_card_state)، ادغام انتقالی واژگان با Union-Find و جلوگیری از باززایش واژه‌های ادغام‌شده، و هم‌ترازی کامل ریشه‌یابی فارسی و امتیازدهی گزینه‌های آزمون میان اندروید و وب.
+<!-- /android -->
+
+<!-- android:4.0:en -->
+Stage 2 audit remediation: protect progress and v5 user_card_state during vocab-only backup REPLACE restores, switch duplicate partitioning to transitive Union-Find with anti-resurrection redirects across seed/sync, and align idempotent Persian stemming and quiz distractor ranking across Android and Web.
+<!-- /android -->
+
+- محافظت از پیشرفت و user_card_state در بازیابی پشتیبان واژگان‌محور (BackupRepository و UserCardStateDao) بدون پاک‌سازی ON DELETE CASCADE.
+- ادغام انتقالی واژگان با Union-Find، اصلاح جابه‌جایی زبان در حالت معکوس و ذخیره local_merged_concept_redirects برای جلوگیری از باززایش در SeedImporter، CloudSyncManager و RemoteSeedUpdateRepository.
+- یکسان‌سازی idempotent در stemPersian، حذف پردازش تکراری در extractContentTokens/precomputeSemantic، ارجاع BilingualReviewEngine به rankCandidatesByLevel و تقویت یکتایی Fallback 1 در ReviewRepository.
+
 ## Android 3.9 — 2026-12-24
 
 <!-- android:3.9:fa -->

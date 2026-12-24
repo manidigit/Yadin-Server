@@ -77,10 +77,15 @@ object QuizDistractorScorer {
     fun stemPersian(word: String): String {
         var w = word.replace("\u200c", "").trim()
         if (w.length <= 3) return w
-        for (s in PERSIAN_NOUN_SUFFIXES) {
-            if (w.length > s.length + 2 && w.endsWith(s)) {
-                w = w.substring(0, w.length - s.length)
-                break
+        var changed = true
+        while (changed && w.length > 3) {
+            changed = false
+            for (s in PERSIAN_NOUN_SUFFIXES) {
+                if (w.length > s.length + 2 && w.endsWith(s)) {
+                    w = w.substring(0, w.length - s.length)
+                    changed = true
+                    break
+                }
             }
         }
         return w
@@ -176,7 +181,6 @@ object QuizDistractorScorer {
     fun extractContentTokens(text: String): Set<String> {
         val cleaned = cleanSegment(text)
         return cleaned.split(WHITESPACE_REGEX)
-            .map { stemPersian(it) }
             .filter { it.isNotBlank() && it !in PERSIAN_STOP_WORDS }
             .toSet()
     }

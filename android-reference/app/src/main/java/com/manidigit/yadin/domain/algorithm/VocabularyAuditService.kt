@@ -13,6 +13,7 @@ import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 import com.manidigit.yadin.domain.model.AuditActionDetail
 import com.manidigit.yadin.domain.model.AuditActionType
 import com.manidigit.yadin.domain.model.AuditReviewItem
@@ -24,6 +25,7 @@ import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.text.TextUtilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.UUID
 
 /**
@@ -88,9 +90,64 @@ class VocabularyAuditService(
 
     companion object {
         const val AUDIT_DISMISSED_SETTING_KEY = "audit_dismissed_concept_ids"
+        const val LOCAL_MERGED_REDIRECTS_KEY = "local_merged_concept_redirects"
         val REGEX_PAREN_BRACKET = Regex("""^(.*?)\s*[\(\[（]([^\)\]）]+)[\)\]）]\s*$""")
         val REGEX_NUM_PREFIX = Regex("""^\s*[0-9۰-۹٠-٩]+\s*(?:[.)-]|:|[-—])\s*""")
         val REGEX_BULLET_PREFIX = Regex("""^[-—*•#»«➜→\s]+""")
+
+        fun parseMergeRedirects(raw: String?): Map<String, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return try {
+                val obj = JSONObject(raw)
+                val out = LinkedHashMap<String, String>(obj.length())
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "")
+                    if (k.isNotBlank() && v.isNotBlank() && k != v) {
+                        out[k] = v
+                    }
+                }
+                out
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+
+        fun resolveMergeRedirect(conceptId: String, redirectMap: Map<String, String>): String {
+            if (redirectMap.isEmpty()) return conceptId
+            var current = conceptId
+            val visited = HashSet<String>(4)
+            while (visited.add(current)) {
+                val next = redirectMap[current] ?: break
+                if (next.isBlank() || next == current) break
+                current = next
+            }
+            return current
+        }
+
+        fun mergeAndSerializeRedirects(
+            existingRaw: String?,
+            repointPairs: List<Pair<List<String>, String>>
+        ): String {
+            val combined = parseMergeRedirects(existingRaw).toMutableMap()
+            for ((dupIds, primaryId) in repointPairs) {
+                if (primaryId.isBlank()) continue
+                for (dupId in dupIds) {
+                    if (dupId.isNotBlank() && dupId != primaryId) {
+                        combined[dupId] = primaryId
+                    }
+                }
+            }
+            val flattened = JSONObject()
+            for (dupId in combined.keys) {
+                val resolved = resolveMergeRedirect(dupId, combined)
+                if (resolved.isNotBlank() && resolved != dupId) {
+                    flattened.put(dupId, resolved)
+                }
+            }
+            return flattened.toString()
+        }
 
         /**
          * پالایش واژه و جداسازی کاراکترهای نامناسب، پرانتزها، جداکننده‌ها و علائم زائد
@@ -352,9 +409,57 @@ class VocabularyAuditService(
          * ۳. واژگان غیرتکراری
          */
         internal fun partitionDuplicateGroups(workingList: List<ConceptWorkingData>): DuplicatePartitionResult {
-            val definiteMergeGroups = mutableListOf<List<ConceptWorkingData>>()
-            val suspiciousGroups = mutableListOf<List<ConceptWorkingData>>()
-            val mergedConceptIds = mutableSetOf<String>()
+            val n = workingList.size
+            if (n == 0) {
+                return DuplicatePartitionResult(emptyList(), emptyList(), emptyList())
+            }
+
+            val idToIndex = HashMap<String, Int>(n * 2)
+            workingList.forEachIndexed { idx, w -> idToIndex[w.concept.id] = idx }
+
+            val parent = IntArray(n) { it }
+            val componentIndices = MutableList(n) { mutableListOf(it) }
+
+            fun find(x: Int): Int {
+                var r = x
+                while (parent[r] != r) {
+                    parent[r] = parent[parent[r]]
+                    r = parent[r]
+                }
+                return r
+            }
+
+            fun unionPair(idxA: Int, idxB: Int, checkTone: Boolean = true): Boolean {
+                val ra = find(idxA)
+                val rb = find(idxB)
+                if (ra == rb) return true
+                if (checkTone) {
+                    val combined = componentIndices[ra].map { workingList[it] } +
+                        componentIndices[rb].map { workingList[it] }
+                    if (hasToneConflict(combined)) return false
+                }
+                if (componentIndices[ra].size >= componentIndices[rb].size) {
+                    parent[rb] = ra
+                    componentIndices[ra].addAll(componentIndices[rb])
+                    componentIndices[rb].clear()
+                } else {
+                    parent[ra] = rb
+                    componentIndices[rb].addAll(componentIndices[ra])
+                    componentIndices[ra].clear()
+                }
+                return true
+            }
+
+            fun unionGroup(items: List<ConceptWorkingData>, checkTone: Boolean = true) {
+                if (items.size <= 1) return
+                val firstIdx = idToIndex[items.first().concept.id] ?: return
+                for (i in 1 until items.size) {
+                    val idx = idToIndex[items[i].concept.id] ?: continue
+                    unionPair(firstIdx, idx, checkTone = checkTone)
+                }
+            }
+
+            val candidateSuspiciousGroups = mutableListOf<List<ConceptWorkingData>>()
             val suspiciousConceptIds = mutableSetOf<String>()
 
             // ۱. گروه‌بندی بر اساس کلید اسپانیایی بدون حرف تعریف (با حفظ حساسیت به آکسان)
@@ -380,11 +485,10 @@ class VocabularyAuditService(
 
                 val isMultiWordPhrase = accentKey.split(Regex("\\s+")).filter { it.isNotBlank() }.size >= 3
                 if (!hasGenderConflict && !toneConflict && (hasOverlap || isMultiWordPhrase)) {
-                    definiteMergeGroups.add(combinedItems)
-                    combinedItems.forEach { mergedConceptIds.add(it.concept.id) }
+                    unionGroup(combinedItems, checkTone = false)
                     bucketEntries.forEach { processedDedupeKeys.add(it.key) }
                 } else if (!toneConflict && hasOverlap) {
-                    suspiciousGroups.add(combinedItems)
+                    candidateSuspiciousGroups.add(combinedItems)
                     combinedItems.forEach { suspiciousConceptIds.add(it.concept.id) }
                 }
             }
@@ -412,10 +516,9 @@ class VocabularyAuditService(
                 }
 
                 if (isDefiniteDuplicate) {
-                    definiteMergeGroups.add(items)
-                    items.forEach { mergedConceptIds.add(it.concept.id) }
+                    unionGroup(items, checkTone = false)
                 } else if (!toneConflict && hasOverlap) {
-                    suspiciousGroups.add(items)
+                    candidateSuspiciousGroups.add(items)
                     items.forEach { suspiciousConceptIds.add(it.concept.id) }
                 }
             }
@@ -423,11 +526,10 @@ class VocabularyAuditService(
             // ۴. بررسی فرم‌های اسلش‌دار (مانند Claro / clara یا el sobrino / la sobrina) در برابر فرم‌های تکی هم‌ریشه
             val slashItems = workingList.filter {
                 it.spanishAnalysis.isSlashDualForm &&
-                    it.spanishAnalysis.slashVariantKeys.size >= 2 &&
-                    it.concept.id !in mergedConceptIds
+                    it.spanishAnalysis.slashVariantKeys.size >= 2
             }
             for (slashItem in slashItems) {
-                if (slashItem.concept.id in mergedConceptIds) continue
+                val slashIdx = idToIndex[slashItem.concept.id] ?: continue
                 val vKeys = slashItem.spanishAnalysis.slashVariantKeys
                 val isProtectedHomographSlash = vKeys.size == 2 && TextUtilities.isFalseSpanishGenderPair(vKeys[0], vKeys[1])
                 if (isProtectedHomographSlash) continue
@@ -435,8 +537,8 @@ class VocabularyAuditService(
                 val matchedVariants = vKeys
                     .flatMap { variantKey -> byDedupeKey[variantKey].orEmpty() }
                     .filter { candidate ->
-                        candidate.concept.id != slashItem.concept.id &&
-                            candidate.concept.id !in mergedConceptIds &&
+                        val candIdx = idToIndex[candidate.concept.id] ?: return@filter false
+                        find(candIdx) != find(slashIdx) &&
                             !hasToneConflict(listOf(slashItem, candidate))
                     }
                     .distinctBy { it.concept.id }
@@ -444,13 +546,12 @@ class VocabularyAuditService(
                 if (matchedVariants.isNotEmpty()) {
                     val combined = listOf(slashItem) + matchedVariants
                     if (!hasToneConflict(combined) && hasGroupTranslationOverlap(combined)) {
-                        definiteMergeGroups.add(combined)
-                        combined.forEach { mergedConceptIds.add(it.concept.id) }
+                        unionGroup(combined, checkTone = true)
                     }
                 }
             }
 
-            // ۴.۵. ادغام خودکار واژگان و عبارات مفرد و جمع اسپانیایی (مانند Testigo و Testigos یا La luz de emergencia و Luces de emergencia)
+            // ۴.۵ و ۴.۶ با Union-Find: اگر واژه‌ای قبلاً به‌صورت تکراری یا مفرد/جمع ادغام شده باشد، همچنان با همتای مذکر/مؤنث خود ادغام انتقالی می‌شود
             val byAccentKeyAll = mutableMapOf<String, MutableList<ConceptWorkingData>>()
             for (wItem in workingList) {
                 val mainKey = wItem.spanishAnalysis.accentInsensitiveKey
@@ -468,17 +569,18 @@ class VocabularyAuditService(
                 }
             }
 
-            val singularIdToPlurals = mutableMapOf<String, MutableList<ConceptWorkingData>>()
-            val candidatePluralItems = workingList.filter { it.concept.id !in mergedConceptIds }
-            for (pluralItem in candidatePluralItems) {
-                if (pluralItem.concept.id in mergedConceptIds) continue
+            // ۴.۵. ادغام خودکار واژگان و عبارات مفرد و جمع اسپانیایی (مانند Testigo و Testigos)
+            for (pluralItem in workingList) {
+                val pluralIdx = idToIndex[pluralItem.concept.id] ?: continue
                 val candidateSingKeys = TextUtilities.spanishSingularCandidateKeys(pluralItem.spanishAnalysis)
                 if (candidateSingKeys.isEmpty()) continue
 
-                val matchedSingulars = candidateSingKeys
+                val bestSingular = candidateSingKeys
                     .flatMap { singKey -> byAccentKeyAll[singKey].orEmpty() }
-                    .filter { singItem ->
+                    .firstOrNull { singItem ->
+                        val singIdx = idToIndex[singItem.concept.id] ?: return@firstOrNull false
                         singItem.concept.id != pluralItem.concept.id &&
+                            find(singIdx) != find(pluralIdx) &&
                             TextUtilities.isSpanishPhrasePluralOf(
                                 pluralAnalysis = pluralItem.spanishAnalysis,
                                 singularAnalysis = singItem.spanishAnalysis,
@@ -486,49 +588,25 @@ class VocabularyAuditService(
                             ) &&
                             !hasToneConflict(listOf(singItem, pluralItem))
                     }
-                    .distinctBy { it.concept.id }
 
-                val bestSingular = matchedSingulars.firstOrNull()
                 if (bestSingular != null) {
-                    val existingGroupIdx = definiteMergeGroups.indexOfFirst { grp ->
-                        grp.any { it.concept.id == bestSingular.concept.id }
-                    }
-                    if (existingGroupIdx >= 0) {
-                        val existingGroup = definiteMergeGroups[existingGroupIdx]
-                        if (existingGroup.none { it.concept.id == pluralItem.concept.id }) {
-                            definiteMergeGroups[existingGroupIdx] = existingGroup + pluralItem
-                            mergedConceptIds.add(pluralItem.concept.id)
-                        }
-                    } else if (bestSingular.concept.id !in mergedConceptIds) {
-                        singularIdToPlurals.getOrPut(bestSingular.concept.id) { mutableListOf() }.add(pluralItem)
-                    }
+                    val singIdx = idToIndex[bestSingular.concept.id] ?: continue
+                    unionPair(singIdx, pluralIdx, checkTone = true)
                 }
             }
 
-            val workingByIdMap = workingList.associateBy { it.concept.id }
-            for ((singId, plurals) in singularIdToPlurals) {
-                val singItem = workingByIdMap[singId] ?: continue
-                if (singItem.concept.id in mergedConceptIds) continue
-                val validPlurals = plurals.filter { it.concept.id !in mergedConceptIds }.distinctBy { it.concept.id }
-                if (validPlurals.isNotEmpty()) {
-                    val combined = listOf(singItem) + validPlurals
-                    definiteMergeGroups.add(combined)
-                    combined.forEach { mergedConceptIds.add(it.concept.id) }
-                }
-            }
-
-            // ۴.۶. ادغام خودکار جفت‌واژگان مذکر و مؤنث اسپانیایی (مانند Rojo و Roja یا El director و la directora) با فرمت اسلش (/)
-            val candidateGenderItems = workingList.filter { it.concept.id !in mergedConceptIds }
-            for (item in candidateGenderItems) {
-                if (item.concept.id in mergedConceptIds) continue
+            // ۴.۶. ادغام خودکار جفت‌واژگان مذکر و مؤنث اسپانیایی (مانند Rojo و Roja یا pesado/pesados/pesada) با فرمت اسلش (/)
+            for (item in workingList) {
+                val itemIdx = idToIndex[item.concept.id] ?: continue
                 val partnerKeys = TextUtilities.spanishGenderPartnerCandidateKeys(item.spanishAnalysis)
                 if (partnerKeys.isEmpty()) continue
 
                 val matchedPartners = partnerKeys
                     .flatMap { pk -> byAccentKeyAll[pk].orEmpty() }
                     .filter { partner ->
+                        val partnerIdx = idToIndex[partner.concept.id] ?: return@filter false
                         partner.concept.id != item.concept.id &&
-                            partner.concept.id !in mergedConceptIds &&
+                            find(partnerIdx) != find(itemIdx) &&
                             TextUtilities.isSpanishMasculineFemininePair(
                                 firstAnalysis = item.spanishAnalysis,
                                 secondAnalysis = partner.spanishAnalysis,
@@ -539,10 +617,31 @@ class VocabularyAuditService(
                     }
                     .distinctBy { it.concept.id }
 
-                if (matchedPartners.isNotEmpty()) {
-                    val combined = (listOf(item) + matchedPartners).distinctBy { it.concept.id }
-                    definiteMergeGroups.add(combined)
-                    combined.forEach { mergedConceptIds.add(it.concept.id) }
+                for (partner in matchedPartners) {
+                    val partnerIdx = idToIndex[partner.concept.id] ?: continue
+                    unionPair(itemIdx, partnerIdx, checkTone = true)
+                }
+            }
+
+            val definiteMergeGroups = componentIndices
+                .asSequence()
+                .filter { it.size >= 2 }
+                .map { idxs -> idxs.map { workingList[it] } }
+                .toList()
+
+            val mergedConceptIds = definiteMergeGroups
+                .asSequence()
+                .flatten()
+                .map { it.concept.id }
+                .toHashSet()
+
+            val suspiciousGroups = mutableListOf<List<ConceptWorkingData>>()
+            val finalSuspiciousIds = mutableSetOf<String>()
+            for (grp in candidateSuspiciousGroups) {
+                val remaining = grp.filter { it.concept.id !in mergedConceptIds }
+                if (remaining.size >= 2) {
+                    suspiciousGroups.add(remaining)
+                    remaining.forEach { finalSuspiciousIds.add(it.concept.id) }
                 }
             }
 
@@ -582,10 +681,10 @@ class VocabularyAuditService(
                         }
                         if (TextUtilities.areSpanishNearSpellingVariants(keyA, keyB)) {
                             pairedNearKeys.add(pairId)
-                            if (a.concept.id !in suspiciousConceptIds || b.concept.id !in suspiciousConceptIds) {
+                            if (a.concept.id !in finalSuspiciousIds || b.concept.id !in finalSuspiciousIds) {
                                 suspiciousGroups.add(listOf(a, b))
-                                suspiciousConceptIds.add(a.concept.id)
-                                suspiciousConceptIds.add(b.concept.id)
+                                finalSuspiciousIds.add(a.concept.id)
+                                finalSuspiciousIds.add(b.concept.id)
                             }
                         }
                     }
@@ -810,7 +909,8 @@ class VocabularyAuditService(
         val actions = mutableListOf<AuditActionDetail>()
         var mergedCount = 0
         var cleanedCount = 0
-        val (sourceLang, targetLang) = direction.resolveSourceAndTarget()
+        val sourceLang = "es"
+        val targetLang = "fa"
 
         val dismissedSet = withContext(Dispatchers.IO) { loadDismissedSignatures().toMutableSet() }
         val explicitMergeTargets = mutableMapOf<String, String>() // secondaryConceptId -> primaryConceptId
@@ -988,25 +1088,60 @@ class VocabularyAuditService(
             )
         }
 
-        // ۳. گروه‌بندی و ادغام هوشمند واژگان تکراری در حافظه
+        val userCardStatesByConcept = withContext(Dispatchers.IO) {
+            database.userCardStateDao().getAllActiveStates().groupBy { it.conceptId }
+        }
+
+        // ۳. گروه‌بندی و ادغام هوشمند واژگان تکراری در حافظه (با پشتیبانی ادغام انتقالی برای ادغام‌های دستی)
         val partition = partitionDuplicateGroups(workingList)
         val workingById = workingList.associateBy { it.concept.id }
-        val alreadyInDefinite = partition.definiteMergeGroups.flatten().map { it.concept.id }.toMutableSet()
-        val extraMergeGroups = mutableListOf<List<ConceptWorkingData>>()
+        val combinedMergeGroups = partition.definiteMergeGroups.map { it.toMutableList() }.toMutableList()
+        val groupIndexByConceptId = HashMap<String, Int>()
+        combinedMergeGroups.forEachIndexed { idx, grp ->
+            grp.forEach { groupIndexByConceptId[it.concept.id] = idx }
+        }
 
         for ((secId, primId) in explicitMergeTargets) {
-            if (secId !in alreadyInDefinite && primId !in alreadyInDefinite) {
-                val secData = workingById[secId]
-                val primData = workingById[primId]
-                if (secData != null && primData != null) {
-                    extraMergeGroups.add(listOf(primData, secData))
-                    alreadyInDefinite.add(secId)
-                    alreadyInDefinite.add(primId)
+            if (secId == primId) continue
+            val secData = workingById[secId] ?: continue
+            val primData = workingById[primId] ?: continue
+            val secGroupIdx = groupIndexByConceptId[secId]
+            val primGroupIdx = groupIndexByConceptId[primId]
+            when {
+                secGroupIdx == null && primGroupIdx == null -> {
+                    val newIdx = combinedMergeGroups.size
+                    combinedMergeGroups.add(mutableListOf(primData, secData))
+                    groupIndexByConceptId[primId] = newIdx
+                    groupIndexByConceptId[secId] = newIdx
+                }
+                secGroupIdx == null && primGroupIdx != null -> {
+                    if (combinedMergeGroups[primGroupIdx].none { it.concept.id == secId }) {
+                        combinedMergeGroups[primGroupIdx].add(secData)
+                    }
+                    groupIndexByConceptId[secId] = primGroupIdx
+                }
+                secGroupIdx != null && primGroupIdx == null -> {
+                    if (combinedMergeGroups[secGroupIdx].none { it.concept.id == primId }) {
+                        combinedMergeGroups[secGroupIdx].add(primData)
+                    }
+                    groupIndexByConceptId[primId] = secGroupIdx
+                }
+                secGroupIdx != null && primGroupIdx != null && secGroupIdx != primGroupIdx -> {
+                    val targetGroup = combinedMergeGroups[primGroupIdx]
+                    val mergedFromGroup = combinedMergeGroups[secGroupIdx]
+                    for (member in mergedFromGroup) {
+                        if (targetGroup.none { it.concept.id == member.concept.id }) {
+                            targetGroup.add(member)
+                        }
+                        groupIndexByConceptId[member.concept.id] = primGroupIdx
+                    }
+                    mergedFromGroup.clear()
                 }
             }
         }
 
-        val allMergeGroups = partition.definiteMergeGroups + extraMergeGroups
+        val allMergeGroups = combinedMergeGroups.filter { it.size > 1 }
+        val alreadyInDefinite = groupIndexByConceptId.keys.toSet()
 
         val conceptsToUpdate = mutableListOf<ConceptEntity>()
         val conceptsToDeletePerm = mutableListOf<String>()
@@ -1016,6 +1151,7 @@ class VocabularyAuditService(
         val conceptCategoriesToInsertAll = mutableListOf<ConceptCategoryEntity>()
         val learningStatesToUpdate = mutableListOf<LearningStateEntity>()
         val difficultyStatesToUpdate = mutableListOf<DifficultyStateEntity>()
+        val userCardStatesToUpsert = mutableListOf<UserCardStateEntity>()
         val focusConceptsToUpsert = mutableListOf<FocusConceptEntity>()
         val duplicateIdsToRepoint = mutableListOf<Pair<List<String>, String>>()
 
@@ -1190,6 +1326,39 @@ class VocabularyAuditService(
                         )
                     )
                 }
+
+                val ucsForDir = items.flatMap { userCardStatesByConcept[it.concept.id].orEmpty() }
+                    .filter { it.direction == dir }
+                if (ucsForDir.isNotEmpty()) {
+                    val bestUcs = ucsForDir.maxWithOrNull(
+                        compareBy<UserCardStateEntity> { stageRank(it.stage) }
+                            .thenBy { it.sm2Repetitions }
+                            .thenBy { it.fsrsReps }
+                            .thenBy { it.lastAttemptAt }
+                            .thenBy { it.updatedAt }
+                    )!!
+                    val primaryExistingUcs = userCardStatesByConcept[primary.concept.id]
+                        .orEmpty()
+                        .firstOrNull { it.direction == dir }
+                    val anyUcsVeryHard = ucsForDir.any {
+                        it.hasReachedVeryHard || it.difficulty == com.manidigit.yadin.domain.model.VocabularyDifficulty.VERY_HARD
+                    }
+                    val highestDiffUcs = ucsForDir.maxBy { it.difficulty.ordinal }.difficulty
+                    userCardStatesToUpsert.add(
+                        bestUcs.copy(
+                            id = primaryExistingUcs?.id ?: bestUcs.id,
+                            conceptId = primary.concept.id,
+                            difficulty = if (bestUcs.difficulty.ordinal >= highestDiffUcs.ordinal) bestUcs.difficulty else highestDiffUcs,
+                            hasReachedVeryHard = anyUcsVeryHard,
+                            totalReviews = maxOf(primaryExistingUcs?.totalReviews ?: 0, ucsForDir.maxOf { it.totalReviews }),
+                            totalCorrect = maxOf(primaryExistingUcs?.totalCorrect ?: 0, ucsForDir.maxOf { it.totalCorrect }),
+                            lapses = maxOf(primaryExistingUcs?.lapses ?: 0, ucsForDir.maxOf { it.lapses }),
+                            rev = maxOf(primaryExistingUcs?.rev ?: 0L, ucsForDir.maxOf { it.rev }) + 1L,
+                            updatedAt = now,
+                            deletedAt = null
+                        )
+                    )
+                }
             }
 
             duplicateIdsToRepoint.add(Pair(duplicateIds, primary.concept.id))
@@ -1359,6 +1528,10 @@ class VocabularyAuditService(
                         }
                     }
                 }
+                if (userCardStatesToUpsert.isNotEmpty()) {
+                    val userCardStateDao = database.userCardStateDao()
+                    userCardStatesToUpsert.chunked(500).forEach { userCardStateDao.upsertAll(it) }
+                }
                 if (focusConceptsToUpsert.isNotEmpty()) {
                     focusConceptDao.upsertFocusConcepts(focusConceptsToUpsert)
                     if (syncOutboxRecorder != null) {
@@ -1366,6 +1539,12 @@ class VocabularyAuditService(
                             syncOutboxRecorder.recordFocusConcept(fc)
                         }
                     }
+                }
+                if (duplicateIdsToRepoint.isNotEmpty()) {
+                    val settingsDao = database.settingsDao()
+                    val existingRedirects = settingsDao.getSetting(LOCAL_MERGED_REDIRECTS_KEY)
+                    val updatedRedirects = mergeAndSerializeRedirects(existingRedirects, duplicateIdsToRepoint)
+                    settingsDao.setSetting(SettingEntity(LOCAL_MERGED_REDIRECTS_KEY, updatedRedirects))
                 }
                 if (conceptsToDeletePerm.isNotEmpty()) {
                     val toDelete = conceptsToDeletePerm.distinct()

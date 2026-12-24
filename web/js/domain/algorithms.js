@@ -550,10 +550,15 @@ export const QuizDistractorScorer = {
   stemPersian(word) {
     let w = word.replace(/\u200c/g, '').trim();
     if (w.length <= 3) return w;
-    for (const s of PERSIAN_NOUN_SUFFIXES) {
-      if (w.length > s.length + 2 && w.endsWith(s)) {
-        w = w.slice(0, w.length - s.length);
-        break;
+    let changed = true;
+    while (changed && w.length > 3) {
+      changed = false;
+      for (const s of PERSIAN_NOUN_SUFFIXES) {
+        if (w.length > s.length + 2 && w.endsWith(s)) {
+          w = w.slice(0, w.length - s.length);
+          changed = true;
+          break;
+        }
       }
     }
     return w;
@@ -601,7 +606,6 @@ export const QuizDistractorScorer = {
     const cleaned = this.cleanSegment(text);
     return new Set(
       cleaned.split(WHITESPACE_REGEX)
-        .map((tk) => this.stemPersian(tk))
         .filter((tk) => tk && !PERSIAN_STOP_WORDS.has(tk))
     );
   },
@@ -611,13 +615,17 @@ export const QuizDistractorScorer = {
     const core = this.cleanSegment(text);
     const compact = core.replace(/\u200c/g, '').replace(/ /g, '');
     const segs = this.extractSegments(text);
-    const compactSegments = new Set(segs.map((s) => this.compactString(s)).filter(Boolean));
+    const compactSegments = new Set(
+      segs.map((s) => s.replace(/\u200c/g, '').replace(/ /g, '')).filter(Boolean)
+    );
     const segmentTokenSets = segs.map((s) => new Set(
       s.split(WHITESPACE_REGEX)
-        .map((tk) => this.stemPersian(tk))
         .filter((tk) => tk && !PERSIAN_STOP_WORDS.has(tk))
     )).filter((st) => st.size > 0);
-    const contentTokens = this.extractContentTokens(text);
+    const contentTokens = new Set(
+      core.split(WHITESPACE_REGEX)
+        .filter((tk) => tk && !PERSIAN_STOP_WORDS.has(tk))
+    );
 
     return { rawText: text, normalized, core, compact, compactSegments, segmentTokenSets, contentTokens };
   },

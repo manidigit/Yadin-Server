@@ -13,6 +13,7 @@ import com.manidigit.yadin.data.remote.CloudAuthStore
 import com.manidigit.yadin.data.remote.ServerRelationDto
 import com.manidigit.yadin.data.remote.ServerVocabManifest
 import com.manidigit.yadin.data.sync.CloudSyncManager
+import com.manidigit.yadin.domain.algorithm.VocabularyAuditService
 import com.manidigit.yadin.domain.model.RelationType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -572,6 +573,9 @@ class RemoteSeedUpdateRepository(
             // ۲.۵. به‌روزرسانی روابط واژگانی سراسری (SEED/ADMIN) با حفظ کامل روابط شخصی کاربر و لیست تمرکز
             if (remoteRelations != null) {
                 db.withTransaction {
+                    val mergeRedirects = VocabularyAuditService.parseMergeRedirects(
+                        settingsDao.getSetting(VocabularyAuditService.LOCAL_MERGED_REDIRECTS_KEY)
+                    )
                     val allConceptIdSet = conceptDao.getAllConcepts().map { it.id }.toHashSet()
                     conceptRelationDao.deleteRelationsBySources(listOf("SEED", "ADMIN"))
                     val now = System.currentTimeMillis()
@@ -581,15 +585,17 @@ class RemoteSeedUpdateRepository(
                         .toHashSet()
                     val mappedRelations = remoteRelations.mapNotNull { dto ->
                         val rType = RelationType.fromString(dto.relationType) ?: return@mapNotNull null
-                        if (dto.sourceConceptId == dto.targetConceptId) return@mapNotNull null
-                        if (dto.sourceConceptId !in allConceptIdSet || dto.targetConceptId !in allConceptIdSet) {
+                        val resolvedSourceId = VocabularyAuditService.resolveMergeRedirect(dto.sourceConceptId, mergeRedirects)
+                        val resolvedTargetId = VocabularyAuditService.resolveMergeRedirect(dto.targetConceptId, mergeRedirects)
+                        if (resolvedSourceId == resolvedTargetId) return@mapNotNull null
+                        if (resolvedSourceId !in allConceptIdSet || resolvedTargetId !in allConceptIdSet) {
                             return@mapNotNull null
                         }
                         val canonical = BilingualCatalogSupport.canonicalizeRelation(
                             ConceptRelationEntity(
                                 id = dto.id,
-                                sourceConceptId = dto.sourceConceptId,
-                                targetConceptId = dto.targetConceptId,
+                                sourceConceptId = resolvedSourceId,
+                                targetConceptId = resolvedTargetId,
                                 relationType = rType,
                                 isBidirectional = dto.isBidirectional,
                                 confidence = dto.confidence.coerceIn(0.0, 1.0),

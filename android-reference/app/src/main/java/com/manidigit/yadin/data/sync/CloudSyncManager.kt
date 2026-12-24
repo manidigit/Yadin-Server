@@ -32,6 +32,7 @@ import com.manidigit.yadin.data.remote.SimpleJson.longVal
 import com.manidigit.yadin.data.remote.SimpleJson.str
 import com.manidigit.yadin.data.remote.SyncPullChange
 import com.manidigit.yadin.data.remote.SyncPushOperationPayload
+import com.manidigit.yadin.domain.algorithm.VocabularyAuditService
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -1576,6 +1577,58 @@ class CloudSyncManager(
      */
     suspend fun upsertServerConceptInTransaction(dto: ServerConceptDto, scope: String = "personal") {
         val now = System.currentTimeMillis()
+        val mergeRedirects = VocabularyAuditService.parseMergeRedirects(
+            database.settingsDao().getSetting(VocabularyAuditService.LOCAL_MERGED_REDIRECTS_KEY)
+        )
+        val redirectedPrimaryId = VocabularyAuditService.resolveMergeRedirect(dto.id, mergeRedirects)
+        if (redirectedPrimaryId != dto.id) {
+            val primaryConcept = conceptDao.getConceptById(redirectedPrimaryId)
+            if (primaryConcept != null && primaryConcept.active) {
+                // واژه تکراری قبلاً توسط کاربر با primaryConcept ادغام و حذف شده است؛ از بازگشت آن جلوگیری می‌کنیم
+                // و فقط ترجمه‌های جدید فارسی آن را بدون تخریب متن اسپانیایی ادغام‌شده اضافه می‌کنیم.
+                if (dto.active && dto.contents.isNotEmpty()) {
+                    val existingPrimaryContents = conceptDao.getContentsForConcept(redirectedPrimaryId)
+                    val existingFaKeys = existingPrimaryContents
+                        .filter { it.languageCode.equals("fa", ignoreCase = true) }
+                        .map { TextUtilities.persianDedupeKey(it.text) }
+                        .filter { it.isNotBlank() }
+                        .toMutableSet()
+                    var nextFaIdx = (existingPrimaryContents.filter { it.languageCode.equals("fa", ignoreCase = true) }
+                        .maxOfOrNull { it.translationIndex } ?: -1) + 1
+                    val newFaContents = dto.contents
+                        .filter { it.languageCode.equals("fa", ignoreCase = true) && it.text.isNotBlank() }
+                        .mapNotNull { ct ->
+                            val fk = TextUtilities.persianDedupeKey(ct.text)
+                            if (fk.isBlank() || !existingFaKeys.add(fk)) {
+                                null
+                            } else {
+                                ContentEntity(
+                                    id = UUID.randomUUID().toString(),
+                                    conceptId = redirectedPrimaryId,
+                                    languageCode = "fa",
+                                    text = ct.text,
+                                    canonicalKey = ct.canonicalKey.ifBlank { TextUtilities.toCanonicalKey(ct.text) },
+                                    note = ct.note,
+                                    translationIndex = nextFaIdx++
+                                )
+                            }
+                        }
+                    if (newFaContents.isNotEmpty()) {
+                        conceptDao.insertContents(newFaContents)
+                        BilingualCatalogSupport.syncConceptTranslations(
+                            conceptDao = conceptDao,
+                            translationDao = database.translationDao(),
+                            esConcept = primaryConcept,
+                            contents = existingPrimaryContents + newFaContents,
+                            source = if (primaryConcept.scope == "global") "SEED" else "USER",
+                            now = now
+                        )
+                    }
+                }
+                return
+            }
+        }
+
         val existingConcept = conceptDao.getConceptById(dto.id)
         val entryType = parseEnum(dto.entryType, EntryType.WORD)
 
@@ -1602,7 +1655,15 @@ class CloudSyncManager(
         val safePrimaryCategory = dto.categoryId?.takeIf { it in existingCatIds } ?: validCategoryIds.firstOrNull()
         val resolvedScope = if (scope == "global") "global" else (existingConcept?.scope ?: "personal")
 
-        val contentEntities = dto.contents.map { ct ->
+        val isMergePrimary = existingConcept != null && existingConcept.active &&
+            mergeRedirects.values.any { it == dto.id }
+        val existingContentsForPrimary = if (isMergePrimary) {
+            conceptDao.getContentsForConcept(dto.id)
+        } else {
+            emptyList()
+        }
+
+        val rawContentEntities = dto.contents.map { ct ->
             ContentEntity(
                 id = ct.id,
                 conceptId = dto.id,
@@ -1613,7 +1674,47 @@ class CloudSyncManager(
                 translationIndex = ct.translationIndex
             )
         }
-        val resolvedFullText = if (contentEntities.isNotEmpty()) {
+        val contentEntities = if (isMergePrimary && dto.active && rawContentEntities.isNotEmpty()) {
+            val mergedList = mutableListOf<ContentEntity>()
+            val existingEs = existingContentsForPrimary.firstOrNull { !it.languageCode.equals("fa", ignoreCase = true) }
+            val incomingEs = rawContentEntities.firstOrNull { !it.languageCode.equals("fa", ignoreCase = true) }
+            val keepExistingEs = existingEs != null && (
+                TextUtilities.analyzeSpanishHeadword(existingEs.text).isSlashDualForm ||
+                    existingEs.note?.contains("فرم جمع:") == true
+                )
+            if (keepExistingEs && existingEs != null) {
+                val mergedNote = TextUtilities.mergeNotesWithPluralSupport(existingEs.note, incomingEs?.note)
+                mergedList.add(existingEs.copy(note = mergedNote))
+            } else if (incomingEs != null) {
+                val mergedNote = TextUtilities.mergeNotesWithPluralSupport(existingEs?.note, incomingEs.note)
+                mergedList.add(incomingEs.copy(note = mergedNote))
+            } else if (existingEs != null) {
+                mergedList.add(existingEs)
+            }
+            val seenFaKeys = mutableSetOf<String>()
+            var faIdx = 0
+            for (faCt in (existingContentsForPrimary.filter { it.languageCode.equals("fa", ignoreCase = true) } +
+                rawContentEntities.filter { it.languageCode.equals("fa", ignoreCase = true) })) {
+                val fk = TextUtilities.persianDedupeKey(faCt.text)
+                if (fk.isNotBlank() && seenFaKeys.add(fk)) {
+                    mergedList.add(faCt.copy(translationIndex = faIdx++))
+                }
+            }
+            mergedList
+        } else {
+            rawContentEntities
+        }
+
+        val resolvedFullText = if (isMergePrimary && dto.active && !existingConcept?.fullText.isNullOrBlank()) {
+            val incomingEs = rawContentEntities.firstOrNull { !it.languageCode.equals("fa", ignoreCase = true) }?.text
+            if (TextUtilities.analyzeSpanishHeadword(existingConcept?.fullText.orEmpty()).isSlashDualForm ||
+                incomingEs == null
+            ) {
+                existingConcept?.fullText
+            } else {
+                BilingualCatalogSupport.extractEsFullText(contentEntities) ?: existingConcept?.fullText
+            }
+        } else if (contentEntities.isNotEmpty()) {
             BilingualCatalogSupport.extractEsFullText(contentEntities) ?: existingConcept?.fullText
         } else {
             existingConcept?.fullText

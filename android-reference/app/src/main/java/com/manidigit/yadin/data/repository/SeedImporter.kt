@@ -24,6 +24,8 @@ import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import com.manidigit.yadin.data.local.entity.UserCardStateEntity
+import com.manidigit.yadin.domain.algorithm.VocabularyAuditService
 import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
@@ -732,12 +734,60 @@ class SeedImporter(
             } else {
                 emptyList()
             }
+            val existingUserCardStates = if (existingConceptIds.isNotEmpty()) {
+                database.userCardStateDao().getAllActiveStates()
+            } else {
+                emptyList()
+            }
             val allExistingContents = if (existingConceptIds.isNotEmpty()) {
                 conceptDao.getAllContents()
             } else {
                 emptyList()
             }
             val existingContentsByConceptAll = allExistingContents.groupBy { it.conceptId }
+
+            // جلوگیری از بازگشت واژگان ادغام‌شده/حذف‌شده توسط کاربر در Audit هنگام بازسازی بذر
+            val localMergeRedirects = VocabularyAuditService.parseMergeRedirects(
+                database.settingsDao().getSetting(VocabularyAuditService.LOCAL_MERGED_REDIRECTS_KEY)
+            )
+            val rawSeedIdSet = concepts.map { it.id }.toSet()
+            val activeRedirectedDupToPrimary = mutableMapOf<String, String>()
+            for (c in concepts) {
+                val resolved = VocabularyAuditService.resolveMergeRedirect(c.id, localMergeRedirects)
+                if (resolved != c.id && (resolved in existingConceptIds || resolved in rawSeedIdSet)) {
+                    activeRedirectedDupToPrimary[c.id] = resolved
+                }
+            }
+            val localMergePrimaryIds = (localMergeRedirects.values.filter { it in existingConceptIds } +
+                activeRedirectedDupToPrimary.values).toSet()
+            val extraSeedFaFromRedirectedDups = mutableMapOf<String, MutableList<ContentEntity>>()
+            if (activeRedirectedDupToPrimary.isNotEmpty()) {
+                val dupIds = activeRedirectedDupToPrimary.keys
+                concepts.removeAll { it.id in dupIds }
+                val remappedCats = seedConceptCategories.map { cc ->
+                    val target = activeRedirectedDupToPrimary[cc.conceptId]
+                    if (target != null) cc.copy(conceptId = target) else cc
+                }.distinct()
+                seedConceptCategories.clear()
+                seedConceptCategories.addAll(remappedCats)
+                seedDifficultyStates.removeAll { it.conceptId in dupIds }
+
+                val remainingContents = ArrayList<ContentEntity>(contents.size)
+                for (ct in contents) {
+                    val primaryTarget = activeRedirectedDupToPrimary[ct.conceptId]
+                    if (primaryTarget != null) {
+                        if (ct.languageCode.equals("fa", ignoreCase = true) && ct.text.isNotBlank()) {
+                            extraSeedFaFromRedirectedDups.getOrPut(primaryTarget) { mutableListOf() }.add(
+                                ct.copy(conceptId = primaryTarget)
+                            )
+                        }
+                    } else {
+                        remainingContents.add(ct)
+                    }
+                }
+                contents.clear()
+                contents.addAll(remainingContents)
+            }
 
             val seedConceptIds = concepts.map { it.id }.toSet()
             val seedByCanonicalKey = mutableMapOf<String, String>()
@@ -820,6 +870,9 @@ class SeedImporter(
             val existingLearningByKey = existingLearningStates.associateBy { it.conceptId to it.direction }.toMutableMap()
             val existingDiffByKey = existingDiffStates.associateBy { it.conceptId to it.direction }.toMutableMap()
 
+            val migratedUserCardStates = mutableMapOf<Pair<String, CardDirection>, UserCardStateEntity>()
+            val existingUcsByKey = existingUserCardStates.associateBy { it.conceptId to it.direction }.toMutableMap()
+
             for ((dupId, targetSeedId) in duplicateToTargetSeedMap) {
                 if (targetSeedId == null) continue
                 for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
@@ -860,6 +913,30 @@ class SeedImporter(
                             )
                             existingDiffByKey[targetKey] = migratedDiff
                             migratedDiffStates[targetKey] = migratedDiff
+                        }
+                    }
+
+                    if (dir == CardDirection.NORMAL) {
+                        val dupUcs = existingUcsByKey[dupKey]
+                        val targetUcs = existingUcsByKey[targetKey]
+                        if (dupUcs != null) {
+                            val dupBetter = targetUcs == null ||
+                                dupUcs.stage.ordinal > targetUcs.stage.ordinal ||
+                                (dupUcs.stage == targetUcs.stage && dupUcs.lastAttemptAt > targetUcs.lastAttemptAt)
+                            val baseUcs = if (dupBetter) dupUcs else targetUcs!!
+                            val mergedUcs = baseUcs.copy(
+                                id = targetUcs?.id ?: dupUcs.id,
+                                conceptId = targetSeedId,
+                                hasReachedVeryHard = (targetUcs?.hasReachedVeryHard == true) || dupUcs.hasReachedVeryHard,
+                                totalReviews = maxOf(targetUcs?.totalReviews ?: 0, dupUcs.totalReviews),
+                                totalCorrect = maxOf(targetUcs?.totalCorrect ?: 0, dupUcs.totalCorrect),
+                                lapses = maxOf(targetUcs?.lapses ?: 0, dupUcs.lapses),
+                                rev = maxOf(targetUcs?.rev ?: 0L, dupUcs.rev) + 1L,
+                                updatedAt = maxOf(targetUcs?.updatedAt ?: 0L, dupUcs.updatedAt),
+                                deletedAt = null
+                            )
+                            existingUcsByKey[targetKey] = mergedUcs
+                            migratedUserCardStates[targetKey] = mergedUcs
                         }
                     }
                 }
@@ -914,9 +991,14 @@ class SeedImporter(
             val conceptsToUpdateCat = concepts.mapNotNull { seedConcept ->
                 val existing = existingConceptsMap[seedConcept.id]
                 if (existing != null && seedConcept.id in activeExistingConceptIds) {
+                    val preserveMergedPrimary = seedConcept.id in localMergePrimaryIds
                     val newCatId = seedConcept.categoryId ?: existing.categoryId
                     val newPriorityStage = seedConcept.priorityStage ?: existing.priorityStage
-                    val newFullText = seedEsFullTextById[seedConcept.id] ?: existing.fullText
+                    val newFullText = if (preserveMergedPrimary && !existing.fullText.isNullOrBlank()) {
+                        existing.fullText
+                    } else {
+                        seedEsFullTextById[seedConcept.id] ?: existing.fullText
+                    }
                     if (newCatId != existing.categoryId ||
                         existing.entryType != seedConcept.entryType ||
                         existing.grammarRole != seedConcept.grammarRole ||
@@ -944,36 +1026,69 @@ class SeedImporter(
                 }
             }
 
-            // ۲. حفظ یادداشت‌های شخصی معتبر کاربر و پاک‌سازی ترجمه‌های تکراری بدون دست زدن به جدول والد concepts
+            // ۲. حفظ یادداشت‌های شخصی معتبر کاربر، محتوای ادغام‌شده محلی و پاک‌سازی ترجمه‌های تکراری بدون دست زدن به جدول والد concepts
             val existingContentsByConcept = existingContentsByConceptAll
                 .filterKeys { it in activeExistingConceptIds }
 
             val legacyNoteRegex = Regex("""^[\d۰-۹\s.،؛مترادفابعادزیادماشینحجمموتور]+$""")
             val numberedArtifactRegex = Regex("""[۰-۹0-9]+\.""")
-            val mergedSeedContents = contents.map { seedContent ->
+            val mergedSeedContentsBase = contents.map { seedContent ->
+                val preserveMergedPrimary = seedContent.conceptId in localMergePrimaryIds
                 if (seedContent.languageCode != "fa") {
                     val existingSource = existingContentsByConcept[seedContent.conceptId]?.firstOrNull { it.languageCode != "fa" }
-                    val existingNote = existingSource?.note?.takeIf { it.isNotBlank() }
-                    val isCorruptedOrAutoGeneratedNote = existingNote != null && (
-                        existingNote.contains("فرم جمع:") ||
-                        existingNote.contains("توضیح جداشده") ||
-                        existingNote.contains("حرف تعریف el در مفرد") ||
-                        existingNote.contains("نقش/توضیح:") ||
-                        existingNote.trim() == "صفت" ||
-                        existingNote.trim() == "30-35" ||
-                        numberedArtifactRegex.containsMatchIn(existingNote) ||
-                        legacyNoteRegex.matches(existingNote.trim())
-                    )
-                    if (existingNote != null && !isCorruptedOrAutoGeneratedNote) {
-                        val combinedNote = TextUtilities.mergeNotesWithPluralSupport(existingNote, seedContent.note)
-                        seedContent.copy(note = combinedNote)
+                    if (preserveMergedPrimary && existingSource != null) {
+                        existingSource
                     } else {
-                        seedContent
+                        val existingNote = existingSource?.note?.takeIf { it.isNotBlank() }
+                        val isCorruptedOrAutoGeneratedNote = existingNote != null && (
+                            existingNote.contains("فرم جمع:") ||
+                            existingNote.contains("توضیح جداشده") ||
+                            existingNote.contains("حرف تعریف el در مفرد") ||
+                            existingNote.contains("نقش/توضیح:") ||
+                            existingNote.trim() == "صفت" ||
+                            existingNote.trim() == "30-35" ||
+                            numberedArtifactRegex.containsMatchIn(existingNote) ||
+                            legacyNoteRegex.matches(existingNote.trim())
+                        )
+                        if (existingNote != null && !isCorruptedOrAutoGeneratedNote) {
+                            val combinedNote = TextUtilities.mergeNotesWithPluralSupport(existingNote, seedContent.note)
+                            seedContent.copy(note = combinedNote)
+                        } else {
+                            seedContent
+                        }
                     }
                 } else {
                     seedContent
                 }
+            }.toMutableList()
+
+            if (localMergePrimaryIds.isNotEmpty() || extraSeedFaFromRedirectedDups.isNotEmpty()) {
+                val baseByConcept = mergedSeedContentsBase.groupBy { it.conceptId }.toMutableMap()
+                val preservedExtras = mutableListOf<ContentEntity>()
+                for (primaryId in (localMergePrimaryIds + extraSeedFaFromRedirectedDups.keys).distinct()) {
+                    if (primaryId !in seedConceptIds) continue
+                    val currentList = baseByConcept[primaryId]?.toMutableList() ?: continue
+                    val existingFaList = existingContentsByConcept[primaryId]
+                        .orEmpty()
+                        .filter { it.languageCode.equals("fa", ignoreCase = true) }
+                    val extraFaList = extraSeedFaFromRedirectedDups[primaryId].orEmpty()
+                    val seenFaKeys = currentList
+                        .filter { it.languageCode.equals("fa", ignoreCase = true) }
+                        .map { TextUtilities.persianDedupeKey(it.text) }
+                        .filter { it.isNotBlank() }
+                        .toMutableSet()
+                    var nextFaIdx = (currentList.filter { it.languageCode.equals("fa", ignoreCase = true) }
+                        .maxOfOrNull { it.translationIndex } ?: -1) + 1
+                    for (faItem in (existingFaList + extraFaList)) {
+                        val fk = TextUtilities.persianDedupeKey(faItem.text)
+                        if (fk.isNotBlank() && seenFaKeys.add(fk)) {
+                            preservedExtras.add(faItem.copy(conceptId = primaryId, translationIndex = nextFaIdx++))
+                        }
+                    }
+                }
+                mergedSeedContentsBase.addAll(preservedExtras)
             }
+            val mergedSeedContents: List<ContentEntity> = mergedSeedContentsBase
 
             val primaryConceptCategories = concepts.mapNotNull { concept ->
                 concept.categoryId?.let { catId ->
@@ -1161,6 +1276,10 @@ class SeedImporter(
                 try {
                     corrections.apply()
                 } catch (_: Exception) {}
+
+                if (migratedUserCardStates.isNotEmpty()) {
+                    database.userCardStateDao().upsertAll(migratedUserCardStates.values.toList())
+                }
 
                 if (obsoleteToDelete.isNotEmpty()) {
                     obsoleteToDelete.chunked(500).forEach { chunkIds ->

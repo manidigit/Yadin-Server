@@ -2217,7 +2217,15 @@ class ReviewRepository(
                 for (cand in shuffledPool) {
                     if (chosenDistractors.size >= 3) break
                     if (isCollidingWithCard(cand)) continue
-                    if (cand.text != correctAnswer && chosenDistractors.none { it.text == cand.text }) {
+                    val candNorm = cand.semantic.normalized
+                    val candCompact = cand.semantic.compact
+                    val matchesCorrect = candNorm == correctSemantic.normalized ||
+                        (candCompact.isNotEmpty() && candCompact == correctSemantic.compact)
+                    val matchesChosen = chosenDistractors.any {
+                        it.semantic.normalized == candNorm ||
+                            (candCompact.isNotEmpty() && it.semantic.compact == candCompact)
+                    }
+                    if (!matchesCorrect && !matchesChosen) {
                         chosenDistractors.add(cand)
                     }
                 }

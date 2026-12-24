@@ -370,6 +370,19 @@ test('QuizDistractorScorer: Persian semantic collision, 55/25/20 confusability, 
     QuizDistractorScorer.rankCandidatesByLevel('PROFESSIONAL', pool, (c) => c.score).map((c) => c.id),
     ['high', 'mid', 'low']
   );
+
+  // Idempotent stemPersian & extractContentTokens/precomputeSemantic parity
+  for (const w of ['مهربانی', 'مهربان', 'مهربانان', 'کتاب‌ها', 'کتاب‌های', 'کتاب‌هایی', 'دوست', 'دوستان', 'دوستانی', 'بهترین', 'بهتر']) {
+    const once = QuizDistractorScorer.stemPersian(w);
+    const twice = QuizDistractorScorer.stemPersian(once);
+    assert.equal(twice, once, `stemPersian must be idempotent for ${w}`);
+    assert.deepEqual(QuizDistractorScorer.extractContentTokens(w), QuizDistractorScorer.precomputeSemantic(w).contentTokens);
+  }
+  assert.equal(QuizDistractorScorer.stemPersian('مهربانی'), QuizDistractorScorer.stemPersian('مهربان'));
+  assert.equal(QuizDistractorScorer.stemPersian('مهربانی'), QuizDistractorScorer.stemPersian('مهربانان'));
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('مهربانی', 'مهربان'), true);
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('مهربانی', 'مهربانان'), true);
+  assert.equal(QuizDistractorScorer.areSemanticallyColliding('دوستانی', 'دوست'), true);
 });
 
 // =============================================================================
@@ -862,6 +875,42 @@ test('VocabularyAudit: smart grouping merges definite articles, singular/plural,
   assert.equal(analysis.isDefiniteArticle, true);
   assert.equal(analysis.dedupeKey, 'árbol');
   assert.equal(analysis.accentInsensitiveKey, 'arbol');
+});
+
+test('VocabularyAudit: transitive Union-Find merges (Pesado#1, pesado#2, pesados, pesada) into one group with "Pesado / pesada"', () => {
+  const mkConcept = (id, es, faList) => ({
+    id,
+    scope: 'global',
+    entryType: 'WORD',
+    defaultDifficulty: 'MEDIUM',
+    active: true,
+    categoryId: 'cat-1',
+    categoryIds: ['cat-1'],
+    contents: [
+      { languageCode: 'es', contentType: 'term', text: es, translationIndex: 0 },
+      ...faList.map((t, idx) => ({
+        languageCode: 'fa',
+        contentType: 'translation',
+        text: t,
+        note: null,
+        translationIndex: idx,
+      })),
+    ],
+  });
+
+  const concepts = [
+    mkConcept('p-1', 'Pesado', ['سنگین']),
+    mkConcept('p-2', 'pesado', ['دشوار']),
+    mkConcept('p-3', 'pesados', ['سنگین‌ها']),
+    mkConcept('p-4', 'pesada', ['سنگین']),
+  ];
+  const report = scanVocabularyForAudit(concepts);
+  assert.equal(report.mergedGroups.length, 1);
+  const grp = report.mergedGroups[0];
+  assert.equal(grp.duplicates.length, 3);
+  assert.equal(grp.preferredSourceText, 'Pesado / pesada');
+  assert.ok(grp.mergedTranslations.includes('سنگین'));
+  assert.ok(grp.mergedTranslations.includes('دشوار'));
 });
 
 // =============================================================================

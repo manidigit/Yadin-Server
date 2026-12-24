@@ -5723,3 +5723,25 @@ web/js/core/reviewEngine.js (۱۶۵۱ خط)
 
 ## ت) قاعده تأیید
 شماره خط‌ها با خواندن مستقیم روی همین Commit تأیید شده‌اند. ۸-ف-۹۴ و ۸-ف-۶۲ (و ۸-ف-۱۰۴) اولویت بالای این مرحله‌اند. ۸-ف-۱۰۱ به بررسی رفتار سرور در حذف دسته نیاز دارد.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۲ (Android 4.0 / ۲۰۲۶-۱۲-۲۴)
+
+در ادامه اجرای مرحله‌به‌مرحله اصلاحات ممیزی، **مرحله ۲** با محوریت حفظ پیشرفت در بازیابی پشتیبان، ادغام انتقالی واژگان بدون باززایش و هم‌ترازی الگوریتم گزینه‌های آزمون بین اندروید و وب تکمیل و راستی‌آزمایی شد:
+
+1. **بازیابی پشتیبان بدون از دست رفتن پیشرفت (`BackupRepository.kt`، `UserCardStateDao.kt`):**
+   - حذف اثر مخرب `ON DELETE CASCADE` در بازیابی واژگان‌محور با `isReplace = true`، پشتیبانی کامل از صادر/واردسازی `user_card_state`، رفع خطای `focusConcepts` در `hasProgressInData` و افزودن محافظ `Stage.DAILY`.
+   - پوشش با ۲ تست یکپارچه Robolectric Room (`BackupRepositoryRoomIntegrationTest.kt`).
+2. **ادغام انتقالی واژگان و ضدباززایش (`VocabularyAuditService.kt`، `web/js/domain/vocabularyAudit.js`، `SeedImporter.kt`، `CloudSyncManager.kt`، `RemoteSeedUpdateRepository.kt`):**
+   - پیاده‌سازی Union-Find در `partitionDuplicateGroups` (اندروید و وب)، اصلاح انتخاب سرمدخل مذکر/مؤنث در وب برای گروه‌های با بیش از ۲ مدخل غیرجمع، اصلاح `languageCode` حالت معکوس، ادغام انتقالی `explicitMergeTargets`، مهاجرت `UserCardStateEntity` و ذخیره `local_merged_concept_redirects` در `settings` (نسخه Room بدون تغییر روی `18`).
+   - پوشش با تست‌های جدید در `VocabularyAuditServiceTest.kt`، `VocabularyAuditServiceRoomIntegrationTest.kt` و `tests/domain-algorithms.test.mjs`.
+3. **گزینه‌های انحرافی آزمون و ریشه‌یابی فارسی (`QuizDistractorScorer.kt`، `web/js/domain/algorithms.js`، `BilingualReviewEngine.kt`، `ReviewRepository.kt`):**
+   - تبدیل `stemPersian` به حلقه نقطه ثابت idempotent در کاتلین و JS، حذف پردازش تکراری در `extractContentTokens` و `precomputeSemantic`، هم‌ترازی `BilingualReviewEngine` با `rankCandidatesByLevel` (هدف `0.52`) و سخت‌گیرانه‌کردن یکتایی `Fallback 1`.
+   - پوشش با تست‌های جدید در `QuizDistractorScoringTest.kt` و `tests/domain-algorithms.test.mjs`.
+4. **نتایج تست‌های اجراشده پس از اصلاح:**
+   - Android (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق**.
+   - Web (`node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
+   - Python (`unittest`): **۷۸ / ۷۸ موفق**.
+5. **نسخه:** ارتقای خودکار نسخه اندروید از `3.9` به `4.0` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
