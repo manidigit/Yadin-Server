@@ -9,6 +9,9 @@ import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
+import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.domain.config.BilingualReviewCutoverMode
+import com.manidigit.yadin.domain.config.V5CutoverConfig
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -18,6 +21,7 @@ import com.manidigit.yadin.domain.model.SmartPracticeFilter
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.time.ClockAndDayMath
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,6 +72,10 @@ class ReviewQueueRoomIntegrationTest {
     }
 
     private suspend fun seedRichVocabulary() {
+        // Tests legacy ES-prompt SQLite predicates across both directions explicitly.
+        db.settingsDao().setSetting(
+            SettingEntity(V5CutoverConfig.KEY_REVIEW_MODE, BilingualReviewCutoverMode.LEGACY.wireValue)
+        )
         val conceptDao = db.conceptDao()
         val learningDao = db.learningDao()
         val focusDao = db.focusConceptDao()
@@ -516,5 +524,71 @@ class ReviewQueueRoomIntegrationTest {
                 q.options[q.correctIndex].conceptId
             )
         }
+    }
+
+    @Test
+    fun `repairBilingualCatalogIfNeeded enables reverse queue, persian library, and independent statistics when reviewMode is unset`() = runBlocking {
+        // Simulate an upgraded device with legacy ES concepts + FA contents, and NO translations or settings rows.
+        val c1 = ConceptEntity(id = "es-casa", scope = "global", priorityStage = 1, languageCode = "es", fullText = null)
+        val c2 = ConceptEntity(id = "es-hogar", scope = "global", priorityStage = 1, languageCode = "es", fullText = "hogar")
+        val c3 = ConceptEntity(id = "es-libro", scope = "global", priorityStage = 1, languageCode = "es", fullText = "libro")
+        db.conceptDao().insertConcepts(listOf(c1, c2, c3))
+        db.conceptDao().insertContents(
+            listOf(
+                ContentEntity("es-casa_es", "es-casa", "es", "casa", "casa"),
+                ContentEntity("es-casa_fa", "es-casa", "fa", "خانه", "خانه"),
+                ContentEntity("es-hogar_es", "es-hogar", "es", "hogar", "hogar"),
+                ContentEntity("es-hogar_fa", "es-hogar", "fa", "خانه", "خانه"),
+                ContentEntity("es-libro_es", "es-libro", "es", "libro", "libro"),
+                ContentEntity("es-libro_fa", "es-libro", "fa", "کتاب", "کتاب")
+            )
+        )
+        // Normal direction has practiced progress; reverse direction has zero progress.
+        db.learningDao().insertLearningStates(
+            listOf(
+                LearningStateEntity("ls_n1", "es-casa", CardDirection.NORMAL, Stage.LEARNED, lastReviewedDay = yesterday),
+                LearningStateEntity("ls_n2", "es-hogar", CardDirection.NORMAL, Stage.WEEKLY, lastReviewedDay = yesterday)
+            )
+        )
+
+        val importer = SeedImporter(
+            context = ApplicationProvider.getApplicationContext(),
+            database = db,
+            conceptDao = db.conceptDao(),
+            learningDao = db.learningDao(),
+            achievementDao = db.achievementDao()
+        )
+        val repairedCount = importer.repairBilingualCatalogIfNeeded()
+        assertEquals(3, repairedCount)
+        assertEquals("casa", db.conceptDao().getConceptById("es-casa")?.fullText)
+
+        // With KEY_REVIEW_MODE completely unset, BILINGUAL must be active by default.
+        assertEquals(2, db.translationDao().getActiveFaPromptCount())
+        val reverseCount = repo.countCandidates(
+            ReviewFilters(reviewType = ReviewType.DAILY, direction = CardDirection.REVERSE, maxCards = 20),
+            isFullAccess = true
+        )
+        assertEquals(2, reverseCount)
+
+        val vocabRepo = VocabularyRepository(
+            database = db,
+            conceptDao = db.conceptDao(),
+            learningDao = db.learningDao(),
+            reviewSessionDao = db.reviewSessionDao()
+        )
+        val (reverseLibrary, _) = vocabRepo.searchFilteredPaged(direction = CardDirection.REVERSE, limit = 20)
+        assertEquals(2, reverseLibrary.size)
+        assertEquals(setOf("خانه", "کتاب"), reverseLibrary.map { it.sourceContent.text }.toSet())
+
+        val normalStats = vocabRepo.getStatisticsSummary(CardDirection.NORMAL).first()
+        val reverseStats = vocabRepo.getStatisticsSummary(CardDirection.REVERSE).first()
+        val normalProgress = vocabRepo.getProgressScoreFlow(CardDirection.NORMAL).first()
+        val reverseProgress = vocabRepo.getProgressScoreFlow(CardDirection.REVERSE).first()
+        assertEquals(3, normalStats.totalWords)
+        assertEquals(2, reverseStats.totalWords)
+        assertEquals(0, reverseStats.learnedStageCount)
+        assertEquals(2, reverseStats.dailyStageCount)
+        assertTrue(normalProgress > 0.0)
+        assertEquals(0.0, reverseProgress, 0.001)
     }
 }

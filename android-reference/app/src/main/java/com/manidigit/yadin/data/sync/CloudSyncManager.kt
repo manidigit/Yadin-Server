@@ -894,6 +894,11 @@ class CloudSyncManager(
         }
     }
 
+    suspend fun syncPublicV5ConfigSafely() = withContext(Dispatchers.IO) {
+        syncServerV5CutoverSafely()
+        syncServerPersianMetadataSafely()
+    }
+
     /**
      * همگام‌سازی دسته‌بندی‌های سراسری و شخصی کاربر از سرور پیش از اعمال واژگان (AUD-15, AUD-21).
      */

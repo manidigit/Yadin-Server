@@ -121,8 +121,12 @@ class ReviewRepository(
      */
     suspend fun resolveV5CutoverConfig(): com.manidigit.yadin.domain.config.V5CutoverConfig {
         val dao = settingsDao ?: return com.manidigit.yadin.domain.config.V5CutoverConfig()
+        val rawMode = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL.wireValue
         return com.manidigit.yadin.domain.config.V5CutoverConfig.fromRaw(
-            modeRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE),
+            modeRaw = rawMode,
             lazyCardStateReadsRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LAZY_CARD_STATE_READS),
             legacyDualWriteRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_LEGACY_DUAL_WRITE),
             nToOneRuleRaw = dao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_N_TO_ONE_RULE),

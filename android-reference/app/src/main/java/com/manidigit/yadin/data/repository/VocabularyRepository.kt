@@ -71,8 +71,12 @@ class VocabularyRepository(
         if (direction != CardDirection.REVERSE) return flowOf(false)
         return settingsDao.getSettingFlow(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
             .map { raw ->
-                com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw) ==
+                val mode = if (raw.isNullOrBlank()) {
                     com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
+                } else {
+                    com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw)
+                }
+                mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
             }
             .distinctUntilChanged()
     }
@@ -80,8 +84,12 @@ class VocabularyRepository(
     private suspend fun isBilingualReverseActive(direction: CardDirection): Boolean {
         if (direction != CardDirection.REVERSE) return false
         val raw = settingsDao.getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
-        return com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw) ==
+        val mode = if (raw.isNullOrBlank()) {
             com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
+        } else {
+            com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.fromWireValue(raw)
+        }
+        return mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL
     }
 
     fun getDueCountFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Int> {

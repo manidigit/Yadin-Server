@@ -356,6 +356,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _seedMessage.value = msg
                     }
                 }
+                seedImporter.repairBilingualCatalogIfNeeded()
+                val cutoverFixedKey = "v5CutoverReadyKeyFixed"
+                if (db.settingsDao().getSetting(cutoverFixedKey) != "true") {
+                    val existingMode = db.settingsDao().getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
+                    if (existingMode.isNullOrBlank() || existingMode.equals("legacy", ignoreCase = true)) {
+                        db.settingsDao().setSetting(
+                            com.manidigit.yadin.data.local.entity.SettingEntity(
+                                com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE,
+                                com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL.wireValue
+                            )
+                        )
+                    }
+                    db.settingsDao().setSetting(
+                        com.manidigit.yadin.data.local.entity.SettingEntity(cutoverFixedKey, "true")
+                    )
+                }
                 reviewRepo.abandonOrphanActiveSessions()
                 cloudSyncManager.cleanUpOutboxQueue()
                 val recoveredFromBackup = seedImporter.recoverMissingHistoryFromLocalBackupsIfNeeded()
@@ -377,6 +393,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             statisticsVm.refreshStatistics()
             settingsVm.refreshInstalledSeedInfo()
             loadRecentWords()
+            viewModelScope.launch {
+                cloudSyncManager.syncPublicV5ConfigSafely()
+                statisticsVm.refreshStatistics()
+                loadRecentWords()
+            }
             triggerSilentCloudSync()
             remoteAppUpdateRepo.cleanupStaleApks(BuildConfig.VERSION_CODE)
             settingsVm.checkForAppUpdate(silent = true)

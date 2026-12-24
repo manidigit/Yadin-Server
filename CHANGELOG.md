@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.8 — 2026-12-24
+
+<!-- android:3.8:fa -->
+رفع باگ خواندن کلید reviewMode در پاسخ آماده سرور (/api/v1/ready)، پیش‌فرض شدن حالت دوزبانه در جهت معکوس بدون نیاز به همگام‌سازی اولیه، ترمیم خودکار کاتالوگ فارسی و جدول translations در نصب‌های ارتقایافته، و همگام‌سازی عمومی تنظیمات دوزبانه و فراداده فارسی پیش از ورود به حساب.
+<!-- /android -->
+
+<!-- android:3.8:en -->
+Fixed /api/v1/ready reviewMode key parsing, enabled bilingual reverse mode by default offline and before sync, added automatic catalog/translation repair for upgraded devices, and enabled public V5 config & Persian metadata sync even when signed out.
+<!-- /android -->
+
+- **رفع باگ کلیدی `parseReadyCutover()` (`CloudModels.kt`):** خواندن کلید صحیح `reviewMode` از خروجی `/api/v1/ready` (با پشتیبانی بازگشتی از `bilingualReviewMode` و پیش‌فرض `bilingual`) به‌جای بازگشت اشتباه به `legacy` هنگام همگام‌سازی.
+- **پیش‌فرض دوزبانه و ترمیم ارتقای درجا (`VocabularyRepository.kt`، `ReviewRepository.kt`، `SeedImporter.kt`، `MainViewModel.kt`):** پیش‌فرض شدن `BILINGUAL` در زمان نبود تنظیم ذخیره‌شده، اصلاح یک‌باره کلید معیوب `legacy` ثبت‌شده در نسخه `3.6`/`3.7`، و بازسازی غیرمخرب جدول `translations` و مفاهیم فارسی (`repairBilingualCatalogIfNeeded`) در نصب‌هایی که `seedRevision` آن‌ها از پیش به‌روز بوده است.
+- **همگام‌سازی عمومی پیکربندی V5 و تست‌های رگرسیون (`CloudSyncManager.kt`، `V5CutoverConfigTest.kt`، `ReviewQueueRoomIntegrationTest.kt`):** اجرای `syncPublicV5ConfigSafely()` برای دریافت پیکربندی V5 و فراداده مستقل فارسی حتی پیش از ورود کاربر و افزودن آزمون‌های رگرسیون پارسر و یکپارچه Room.
+
 ## Android 3.7 — 2026-12-23
 
 <!-- android:3.7:fa -->

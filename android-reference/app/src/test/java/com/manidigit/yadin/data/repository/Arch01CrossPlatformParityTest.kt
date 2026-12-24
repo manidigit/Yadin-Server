@@ -10,6 +10,9 @@ import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
+import com.manidigit.yadin.data.local.entity.SettingEntity
+import com.manidigit.yadin.domain.config.BilingualReviewCutoverMode
+import com.manidigit.yadin.domain.config.V5CutoverConfig
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -81,6 +84,9 @@ class Arch01CrossPlatformParityTest {
     }
 
     private suspend fun seedFromFixture() {
+        db.settingsDao().setSetting(
+            SettingEntity(V5CutoverConfig.KEY_REVIEW_MODE, BilingualReviewCutoverMode.LEGACY.wireValue)
+        )
         val today = ClockAndDayMath.todayDayString()
         val catsJson = fixture.getJSONArray("categories")
         val categories = (0 until catsJson.length()).map { i ->

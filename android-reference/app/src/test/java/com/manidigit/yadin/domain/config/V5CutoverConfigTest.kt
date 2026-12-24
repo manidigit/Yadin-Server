@@ -281,11 +281,11 @@ class V5CutoverConfigTest {
 
     @Test
     fun parseReadyCutoverParsesValidPayloadAndFailsSoftWhenMalformed() {
-        val validJson = """
+        val serverPayload = """
             {
               "status": "ready",
               "v5Cutover": {
-                "bilingualReviewMode": "shadow",
+                "reviewMode": "bilingual",
                 "lazyCardStateReads": false,
                 "legacyDualWrite": true,
                 "nToOneRule": "conservative",
@@ -294,14 +294,31 @@ class V5CutoverConfigTest {
               }
             }
         """.trimIndent()
-        val parsed = com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover(validJson)
-        assertNotNull(parsed)
-        assertEquals("shadow", parsed!!.bilingualReviewMode)
-        assertFalse(parsed.lazyCardStateReads)
-        assertTrue(parsed.legacyDualWrite)
-        assertEquals("conservative", parsed.nToOneRule)
-        assertEquals(30, parsed.monitoringWindowDays)
-        assertTrue(parsed.userCardStateTableReady)
+        val parsedServer = com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover(serverPayload)
+        assertNotNull(parsedServer)
+        assertEquals("bilingual", parsedServer!!.bilingualReviewMode)
+        assertFalse(parsedServer.lazyCardStateReads)
+        assertTrue(parsedServer.legacyDualWrite)
+        assertEquals("conservative", parsedServer.nToOneRule)
+        assertEquals(30, parsedServer.monitoringWindowDays)
+        assertTrue(parsedServer.userCardStateTableReady)
+
+        val legacyKeyPayload = """
+            {
+              "status": "ready",
+              "v5Cutover": {
+                "bilingualReviewMode": "shadow"
+              }
+            }
+        """.trimIndent()
+        val parsedLegacyKey = com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover(legacyKeyPayload)
+        assertNotNull(parsedLegacyKey)
+        assertEquals("shadow", parsedLegacyKey!!.bilingualReviewMode)
+
+        val omittedModePayload = """{"status": "ready", "v5Cutover": {"userCardStateTableReady": true}}"""
+        val parsedDefault = com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover(omittedModePayload)
+        assertNotNull(parsedDefault)
+        assertEquals("bilingual", parsedDefault!!.bilingualReviewMode)
 
         assertNull(com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover("{}"))
         assertNull(com.manidigit.yadin.data.remote.CloudJsonCodec.parseReadyCutover("not-json"))

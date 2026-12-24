@@ -580,7 +580,9 @@ object CloudJsonCodec {
             val map = SimpleJson.parseObject(jsonText)
             val cutover = map.obj("v5Cutover") ?: return null
             ServerV5CutoverDto(
-                bilingualReviewMode = cutover.str("bilingualReviewMode") ?: "legacy",
+                bilingualReviewMode = cutover.str("reviewMode")
+                    ?: cutover.str("bilingualReviewMode")
+                    ?: "bilingual",
                 lazyCardStateReads = cutover.boolVal("lazyCardStateReads", false),
                 legacyDualWrite = cutover.boolVal("legacyDualWrite", true),
                 nToOneRule = cutover.str("nToOneRule") ?: "conservative",
