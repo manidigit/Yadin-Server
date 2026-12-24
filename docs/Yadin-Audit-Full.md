@@ -5745,3 +5745,17 @@ web/js/core/reviewEngine.js (۱۶۵۱ خط)
    - Web (`node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
    - Python (`unittest`): **۷۸ / ۷۸ موفق**.
 5. **نسخه:** ارتقای خودکار نسخه اندروید از `3.9` به `4.0` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۳ (Android 4.1 / ۲۰۲۶-۱۲-۲۴)
+
+در ادامه اجرای مرحله‌به‌مرحله اصلاحات ممیزی، **مرحله ۳** تکمیل و راستی‌آزمایی شد:
+
+1. **ثبات تنظیم زبان در اندروید (`YADIN-FUNC-001` / `ACT-06`):** حذف دو فراخوانی منسوخ `resources.updateConfiguration` در `MainActivity.kt` و حفظ مسیر استاندارد `createConfigurationContext` و `CompositionLocalProvider`.
+2. **پشتیبان‌گیری وب (`۸-ف-۹۰` و `۸-ف-۹۱`):** ایجاد ماژول کمکی `web/js/domain/backupMerge.js`، افزودن `userCardStates` به `exportFullJsonBackup` (نسخه `4`) و `importFullJsonBackup`، و افزودن محافظ مقایسه `rev` / `clientUpdatedAt` / `lastReviewedDay` برای جلوگیری از بازنویسی پیشرفت جدیدتر محلی هنگام بازیابی پشتیبان قدیمی.
+3. **ویرایش واژه شخصی وب (`۸-ف-۹۲` و `۸-ف-۹۴`):** حفظ دسته‌بندی‌های فرعی (`categoryIds`) و ردیف‌های محتوای غیر از `es`/`fa` در `web/js/ui/views.js` و `web/js/main.js`.
+4. **موارد بررسی‌شده و سالم:** `ACT-09` (کلید پایدار `LazyColumn`)، `ACT-05` (نشت شنونده سراسری وب) و `۸-ف-۱۰۴` (شفافیت برچسب حذف پس از ثبت در صف) روی کد فعلی بررسی و بدون تغییر اضافی تأیید شدند.
+5. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۰ / ۱۱۰ موفق** (با ۴ تست جدید در `tests/backup-merge.test.mjs`) | Python **۷۸ / ۷۸ موفق**.
+6. **نسخه:** ارتقای خودکار نسخه اندروید از `4.0` به `4.1` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.

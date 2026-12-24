@@ -508,3 +508,23 @@
    - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
    - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۷۸ / ۷۸ موفق**.
 5. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `3.9` به `4.0` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۳ — Android 4.1 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله سوم اصلاحات با تمرکز بر ثبات رابط کاربری، هم‌ترازی پشتیبان وب با اندروید و جلوگیری از حذف بی‌صدای داده‌ها هنگام ویرایش واژه شخصی، موارد زیر انجام و راستی‌آزمایی شدند:
+
+1. **`YADIN-FUNC-001` (`ACT-06`) — رفع‌شده:** در `MainActivity.kt` دو فراخوانی منسوخ `resources.updateConfiguration(...)` در `attachBaseContext` و `localizedContext` حذف شدند و اعمال زبان و چیدمان `RTL/LTR` منحصراً از طریق `createConfigurationContext(config)` و `CompositionLocalProvider` حفظ گردید.
+2. **هم‌ترازی پشتیبان وب و محافظ پیشرفت جدیدتر (`۸-ف-۹۰` و `۸-ف-۹۱`) — رفع‌شده:** ماژول خالص و قابل‌آزمون `web/js/domain/backupMerge.js` افزوده شد؛ `exportFullJsonBackup` و `importFullJsonBackup` در `web/js/main.js` اکنون `userCardStates` را (نسخه پشتیبان وب `4`) پشتیبانی می‌کنند و هنگام بازیابی `learningStates`، `difficultyStates` و `userCardStates`، رکوردهای قدیمی‌تر پشتیبان جایگزین پیشرفت جدیدتر محلی (`rev`، `clientUpdatedAt`/`updatedAt`، `lastReviewedDay`) نمی‌شوند.
+3. **حفظ دسته‌بندی‌ها و ردیف‌های غیر `es`/`fa` در ویرایش واژه شخصی (`۸-ف-۹۲` و `۸-ف-۹۴`) — رفع‌شده:** در `web/js/ui/views.js` (`buildPersonalWordModal`) و `web/js/main.js` (`savePersonalWord`) دسته‌بندی‌های فرعی و ردیف‌های محتوای غیر از `es`/`fa` در زمان ویرایش واژه شخصی حفظ می‌شوند و در ویرایش‌های بعدی نیز تکرار نمی‌شوند.
+4. **موارد تأییدشده بدون نیاز به تغییر:**
+   - `ACT-09` (کلیدهای پایدار `LazyColumn`): در `LibraryScreen.kt` (خطوط ۴۰۰ و ۱۳۴۸) و `ImportReviewScreen.kt` (خط ۱۲۳) از قبل پیاده‌سازی شده بود.
+   - `ACT-05` (نشت شنونده‌های `window`/`document`): در کد فعلی تنها سه شنونده تکی در `web/js/main.js` (`keydown`، `online`، `visibilitychange`) وجود دارد و نشت تکراری در `views.js` دیده نشد.
+   - `۸-ف-۱۰۴` (متن حذف در مودال انتقال به سراسری): برچسب فعلی `views.js:5490` صراحتاً بیان می‌کند که حذف «پس از ثبت موفق در صف انتشار» انجام می‌شود.
+5. **نتایج تأییدیه خودکار (مرحله ۳):**
+   - تست‌های واحد و یکپارچه اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۰ / ۱۱۰ موفق** (شامل ۴ تست جدید `tests/backup-merge.test.mjs`).
+   - تست‌های پایتون (`unittest`): **۷۸ / ۷۸ موفق**.
+6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.0` به `4.1` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.

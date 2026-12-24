@@ -34,6 +34,10 @@ import { extractSecondTextToNote } from '../domain/fieldValidation.js';
 import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
 import { analyzeGlobalDifficultyCalibration } from '../domain/vocabularyDifficultyAudit.js';
 import {
+  mergePersonalWordCategoryIds,
+  mergePersonalWordContents,
+} from '../domain/backupMerge.js';
+import {
   STATUS_META,
   formatFaUtcDate,
   getRemainingDailyQuota,
@@ -3288,7 +3292,7 @@ export function buildPersonalWordModal(ctx, editingConcept) {
       const catId = String(fd.get('categoryId') || '') || null;
       if (!esText || faLines.length === 0) return;
 
-      const contents = [
+      const contents = mergePersonalWordContents(editingConcept?.contents, [
         { languageCode: 'es', contentType: 'term', text: esText, translationIndex: 0 },
         ...faLines.map((line, i) => ({
           languageCode: 'fa',
@@ -3297,15 +3301,16 @@ export function buildPersonalWordModal(ctx, editingConcept) {
           note: i === 0 ? note : null,
           translationIndex: i,
         })),
-      ];
+      ]);
+      const preservedCategoryIds = mergePersonalWordCategoryIds(editingConcept, catId);
 
       await actions.savePersonalWord(editingConcept?.id || null, {
         entryType,
         grammarRole,
         isNegative,
         defaultDifficulty: diff,
-        categoryId: catId,
-        categoryIds: catId ? [catId] : [],
+        categoryId: catId || preservedCategoryIds[0] || null,
+        categoryIds: preservedCategoryIds,
         contents,
       });
     },

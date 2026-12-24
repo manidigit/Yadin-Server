@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.1 — 2026-12-24
+
+<!-- android:4.1:fa -->
+مرحله سوم اصلاحات ممیزی: حذف فراخوانی‌های منسوخ updateConfiguration در MainActivity برای پایداری زبان و چیدمان RTL/LTR در اندروید ۱۳+، هم‌ترازی پشتیبان وب با userCardStates و محافظ پیشرفت جدیدتر، و حفظ دسته‌بندی‌های فرعی و ردیف‌های غیر es/fa هنگام ویرایش واژه شخصی در وب.
+<!-- /android -->
+
+<!-- android:4.1:en -->
+Stage 3 audit remediation: remove deprecated resources.updateConfiguration calls in MainActivity for stable Android 13+ locale/RTL handling, add userCardStates and newer-progress guards to Web JSON backups, and preserve secondary categories and non-es/fa content rows when editing Web personal words.
+<!-- /android -->
+
+- حذف فراخوانی‌های منسوخ updateConfiguration در MainActivity.kt با حفظ createConfigurationContext و CompositionLocalProvider.
+- افزودن پشتیبان‌گیری و بازیابی userCardStates و محافظ جلوگیری از بازنویسی پیشرفت جدیدتر در پشتیبان وب (web/js/domain/backupMerge.js و web/js/main.js).
+- حفظ دسته‌بندی‌های فرعی و محتوای غیر از es/fa هنگام ویرایش واژه شخصی در وب (web/js/main.js و web/js/ui/views.js).
+
 ## Android 4.0 — 2026-12-24
 
 <!-- android:4.0:fa -->

@@ -88,8 +88,6 @@ class MainActivity : ComponentActivity() {
             config.setLocale(targetLocale)
         }
         config.setLayoutDirection(targetLocale)
-        @Suppress("DEPRECATION")
-        newBase.resources.updateConfiguration(config, newBase.resources.displayMetrics)
         val context = newBase.createConfigurationContext(config)
         super.attachBaseContext(context)
     }
@@ -127,8 +125,6 @@ class MainActivity : ComponentActivity() {
                     config.setLocale(targetLocale)
                 }
                 config.setLayoutDirection(targetLocale)
-                @Suppress("DEPRECATION")
-                currentContext.resources.updateConfiguration(config, currentContext.resources.displayMetrics)
                 val configContext = currentContext.createConfigurationContext(config)
                 object : android.content.ContextWrapper(this@MainActivity) {
                     override fun getResources(): android.content.res.Resources = configContext.resources

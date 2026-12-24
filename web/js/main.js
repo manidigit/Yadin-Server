@@ -13,6 +13,11 @@ import { sectionOf, deduplicateConceptRelations } from './domain/relatedReview.j
 import { uuidV4 } from './domain/clock.js';
 import { buildBilingualCatalogIndex } from './domain/bilingualReview.js';
 import {
+  mergePersonalWordContents,
+  normalizeUserCardStateBackupRecord,
+  shouldApplyBackupProgressRecord,
+} from './domain/backupMerge.js';
+import {
   canonicalKey,
   deduplicatePersianTranslations,
   parseVocabularyText,
@@ -2918,6 +2923,7 @@ const actions = {
       personalRelations,
       learningRows,
       difficultyRows,
+      userCardStateRows,
       sessionRows,
       sessionItemRows,
       historyRows,
@@ -2930,6 +2936,7 @@ const actions = {
       db.getUserRecords('personalRelations', userId),
       db.getUserRecords('learningStates', userId),
       db.getUserRecords('difficultyStates', userId),
+      db.getUserRecords('userCardStates', userId),
       db.getUserRecords('reviewSessions', userId),
       db.getUserRecords('reviewSessionItems', userId),
       db.getUserRecords('reviewHistory', userId),
@@ -2938,7 +2945,7 @@ const actions = {
     ]);
 
     const backupObj = {
-      backupVersion: 3,
+      backupVersion: 4,
       exportedAt: new Date().toISOString(),
       source: 'yadin-web',
       user: {
@@ -2951,6 +2958,7 @@ const actions = {
       personalRelations,
       learningStates: learningRows,
       difficultyStates: difficultyRows,
+      userCardStates: userCardStateRows,
       reviewSessions: sessionRows,
       reviewSessionItems: sessionItemRows,
       reviewHistory: historyRows,
@@ -2983,6 +2991,8 @@ const actions = {
       }
 
       let restoredLearning = 0;
+      let restoredUserCardStates = 0;
+      let skippedNewerProgress = 0;
       let restoredHistory = 0;
       let restoredPersonal = 0;
       let restoredFocus = 0;
@@ -3146,7 +3156,13 @@ const actions = {
           clientCreatedAt: Number(ls.createdAt || ls.clientCreatedAt || Date.now()),
           clientUpdatedAt: Number(ls.updatedAt || ls.clientUpdatedAt || Date.now()),
         };
-        await db.putUserRecord('learningStates', userId, `${rec.conceptId}:${rec.direction}`, rec);
+        const lsKey = `${rec.conceptId}:${rec.direction}`;
+        const existingLs = await db.getUserRecord('learningStates', userId, lsKey);
+        if (!shouldApplyBackupProgressRecord(existingLs, rec)) {
+          skippedNewerProgress++;
+          continue;
+        }
+        await db.putUserRecord('learningStates', userId, lsKey, rec);
         await db.enqueueSyncOp(userId, {
           operationId: uuidV4(),
           entityType: 'learning_state',
@@ -3173,8 +3189,13 @@ const actions = {
           consecutiveWrong: Number(ds.consecutiveWrong || 0),
           hasReachedVeryHard: Boolean(ds.hasReachedVeryHard),
           version: Number(ds.version || 1),
-          clientUpdatedAt: Number(ds.clientUpdatedAt || Date.now()),
+          clientUpdatedAt: Number(ds.updatedAt || ds.clientUpdatedAt || Date.now()),
         };
+        const existingDs = await db.getUserRecord('difficultyStates', userId, key);
+        if (!shouldApplyBackupProgressRecord(existingDs, rec)) {
+          skippedNewerProgress++;
+          continue;
+        }
         await db.putUserRecord('difficultyStates', userId, key, rec);
         await db.enqueueSyncOp(userId, {
           operationId: uuidV4(),
@@ -3183,6 +3204,28 @@ const actions = {
           operation: 'upsert',
           payload: rec,
         });
+      }
+
+      // 3.1 Unified v5 UserCardStates (supports both Web v4 and Android v5 backup exports)
+      const ucsList = Array.isArray(data.userCardStates) ? data.userCardStates : [];
+      for (const rawUcs of ucsList) {
+        const rec = normalizeUserCardStateBackupRecord(rawUcs, uuidV4);
+        if (!rec) continue;
+        const ucsKey = `${rec.conceptId}:${rec.direction}`;
+        const existingUcs = await db.getUserRecord('userCardStates', userId, ucsKey);
+        if (!shouldApplyBackupProgressRecord(existingUcs, rec)) {
+          skippedNewerProgress++;
+          continue;
+        }
+        await db.putUserRecord('userCardStates', userId, ucsKey, rec);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'user_card_state',
+          entityId: rec.id,
+          operation: 'upsert',
+          payload: rec,
+        });
+        restoredUserCardStates++;
       }
 
       const sessionStatusById = new Map();
@@ -3282,8 +3325,11 @@ const actions = {
       await hydrateFromLocalDb();
       await reconcileAchievementsFromLocalDb({ pushIfChanged: false });
       render();
+      const skippedNote = skippedNewerProgress > 0
+        ? `، ${formatFaNumber(skippedNewerProgress)} رکورد قدیمی‌تر نادیده گرفته شد`
+        : '';
       showToast(
-        `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری، ${formatFaNumber(restoredHistory)} تاریخچه، ${formatFaNumber(restoredFocus)} واژه مهم و ${formatFaNumber(restoredRelations)} ارتباط). در حال همگام‌سازی...`,
+        `پشتیبان بازیابی شد (${formatFaNumber(restoredPersonal)} واژه شخصی، ${formatFaNumber(restoredLearning)} وضعیت یادگیری، ${formatFaNumber(restoredUserCardStates)} کارت v5، ${formatFaNumber(restoredHistory)} تاریخچه، ${formatFaNumber(restoredFocus)} واژه مهم و ${formatFaNumber(restoredRelations)} ارتباط${skippedNote}). در حال همگام‌سازی...`,
         'success'
       );
       actions.syncNow();
@@ -3377,16 +3423,21 @@ const actions = {
       const existing = publicId ? await db.getUserRecord('personalConcepts', userId, publicId) : null;
       const conceptId = publicId || uuidV4();
       const baseVer = existing?.version ?? null;
+      const existingCatIds = Array.isArray(existing?.categoryIds)
+        ? existing.categoryIds
+        : (existing?.categoryId ? [existing.categoryId] : []);
       const catIds = Array.isArray(payload.categoryIds)
         ? payload.categoryIds
-        : (payload.categoryId ? [payload.categoryId] : []);
+        : (payload.categoryId ? [payload.categoryId] : existingCatIds);
       const catNames = catIds
         .map((cid) => state.categories.find((c) => c.id === cid)?.name)
         .filter(Boolean);
+      const mergedContents = mergePersonalWordContents(existing?.contents, payload.contents);
       const now = Date.now();
       const localRecord = {
         ...(existing || {}),
         ...payload,
+        contents: mergedContents,
         id: conceptId,
         scope: 'personal',
         categoryId: payload.categoryId || catIds[0] || null,
