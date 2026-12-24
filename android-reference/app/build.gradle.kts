@@ -43,19 +43,19 @@ val seedPkgFile = rootProject.file("seed/vocabulary_seed.json.gz")
 val seedManifestFile = rootProject.file("seed/seed_manifest.json")
 val refreshLiveSeed = (project.findProperty("refreshLiveSeed") as? String)?.toBoolean() == true
 
-if (refreshLiveSeed || !seedAssetFile.exists() || !seedMetaFile.exists() || !seedPkgFile.exists() || !seedManifestFile.exists()) {
+if (refreshLiveSeed) {
     val repoRoot = rootProject.projectDir.parentFile
     val syncScript = File(repoRoot, "scripts/sync_live_seed.py")
     if (syncScript.exists()) {
         try {
-            logger.lifecycle("Vocabulary seed artifacts missing or refresh requested; syncing live DB from yadin.manico.es...")
+            logger.lifecycle("Explicit refreshLiveSeed=true requested; syncing live DB from yadin.manico.es...")
             val proc = ProcessBuilder("python3", syncScript.absolutePath, "--root", repoRoot.absolutePath)
                 .directory(repoRoot)
                 .inheritIO()
                 .start()
             val code = proc.waitFor()
             if (code != 0) {
-                logger.warn("scripts/sync_live_seed.py exited with code $code; using fallback BuildConfig seed metadata if available.")
+                logger.warn("scripts/sync_live_seed.py exited with code $code; using bundled seed metadata.")
             }
         } catch (e: Exception) {
             logger.warn("Could not run scripts/sync_live_seed.py: ${e.message}")

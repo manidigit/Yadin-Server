@@ -18,6 +18,11 @@ import {
   shouldApplyBackupProgressRecord,
 } from './domain/backupMerge.js';
 import {
+  buildReplacedImportContents,
+  createHeadwordIndex,
+  mergeImportConceptContents,
+} from './domain/batchImportIndex.js';
+import {
   canonicalKey,
   deduplicatePersianTranslations,
   parseVocabularyText,
@@ -2116,85 +2121,15 @@ const actions = {
     );
 
     // Build 4-tier smart headword lookup index for existing global concepts + currently staged drafts
-    const byKey = new Map();
-    const byCoreKey = new Map();
-    const byAccentKey = new Map();
-    const bySingularCandKey = new Map();
-
-    const addMapList = (map, k, item) => {
-      if (!k) return;
-      if (!map.has(k)) map.set(k, []);
-      const list = map.get(k);
-      if (!list.includes(item)) list.push(item);
-    };
-
-    const indexItem = (concept, isExistingGlobal) => {
-      const { primaryEs, allFaTexts } = extractConceptTexts(concept);
-      const cKey = canonicalKey(primaryEs);
-      const an = analyzeSpanishHeadword(primaryEs);
-      if (!cKey && !an.accentInsensitiveKey) return;
-      const item = {
-        concept,
-        isExistingGlobal,
-        primaryEs,
-        analysis: an,
-        translations: allFaTexts,
-      };
-      if (cKey) byKey.set(cKey, item);
-      addMapList(byCoreKey, an.dedupeKey, item);
-      addMapList(byAccentKey, an.accentInsensitiveKey, item);
-      for (const sk of an.slashVariantKeys) addMapList(byAccentKey, sk, item);
-      for (const candSing of spanishSingularCandidateKeys(an)) {
-        addMapList(bySingularCandKey, candSing, item);
-      }
-    };
-
+    const globalIndex = createHeadwordIndex();
     for (const c of state.allConcepts) {
       if (c?.scope === 'personal' || c?.active === false) continue;
-      indexItem(c, true);
+      globalIndex.addConcept(c, { isExistingGlobal: true });
     }
     for (const d of (state.adminDrafts || [])) {
       if (d?.operation !== 'upsert' || !d.payload) continue;
-      indexItem(d.payload, Boolean(d.isExistingGlobal));
+      globalIndex.addConcept(d.payload, { isExistingGlobal: Boolean(d.isExistingGlobal) });
     }
-
-    const findGlobalMatch = (sourceText, translations) => {
-      const cKey = canonicalKey(sourceText);
-      if (cKey && byKey.has(cKey)) {
-        return { item: byKey.get(cKey), relation: 'EXACT' };
-      }
-      const an = analyzeSpanishHeadword(sourceText);
-      const coreHits = byCoreKey.get(an.dedupeKey) || [];
-      if (coreHits.length > 0) return { item: coreHits[0], relation: 'EXACT' };
-      const accHits = byAccentKey.get(an.accentInsensitiveKey) || [];
-      if (accHits.length > 0) return { item: accHits[0], relation: 'EXACT' };
-      for (const sk of an.slashVariantKeys) {
-        const sHits = byAccentKey.get(sk) || [];
-        if (sHits.length > 0) return { item: sHits[0], relation: 'EXACT' };
-      }
-      // Tier 3: Plural/Singular matching
-      for (const singKey of spanishSingularCandidateKeys(an)) {
-        for (const cand of (byAccentKey.get(singKey) || [])) {
-          if (isSpanishPhrasePluralOf(an, cand.analysis, translations)) {
-            return { item: cand, relation: 'PLURAL_OF_EXISTING' };
-          }
-        }
-      }
-      for (const cand of (bySingularCandKey.get(an.accentInsensitiveKey) || [])) {
-        if (isSpanishPhrasePluralOf(cand.analysis, an, cand.translations)) {
-          return { item: cand, relation: 'SINGULAR_OF_EXISTING' };
-        }
-      }
-      // Tier 4: Masculine/Feminine partner
-      for (const gk of spanishGenderPartnerCandidateKeys(an)) {
-        for (const cand of (byAccentKey.get(gk) || [])) {
-          if (isSpanishMasculineFemininePair(an, cand.analysis, translations, cand.translations)) {
-            return { item: cand, relation: 'GENDER_PARTNER' };
-          }
-        }
-      }
-      return null;
-    };
 
     const pendingDrafts = new Map();
     let skipped = 0;
@@ -2210,7 +2145,7 @@ const actions = {
         continue;
       }
 
-      const match = findGlobalMatch(entry.sourceText, cleanTranslations);
+      const match = globalIndex.findMatch(entry.sourceText, cleanTranslations);
 
       if (policy === 'SKIP' && match) {
         skipped++;
@@ -2226,16 +2161,12 @@ const actions = {
         if (safeCategoryId && !existingCatIds.includes(safeCategoryId)) {
           existingCatIds.push(safeCategoryId);
         }
-        const replacedContents = [
-          { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
-          ...cleanTranslations.map((t, idx) => ({
-            languageCode: 'fa',
-            contentType: 'translation',
-            text: t,
-            note: idx === 0 ? (entry.note || null) : null,
-            translationIndex: idx,
-          })),
-        ];
+        const replacedContents = buildReplacedImportContents(
+          target.contents,
+          entry.sourceText,
+          cleanTranslations,
+          entry.note,
+        );
         const conceptPayload = {
           id: target.id,
           entryType: (!entryType || entryType === 'AUTO') ? (entry.entryType || target.entryType || 'WORD') : entryType,
@@ -2246,7 +2177,7 @@ const actions = {
           categoryIds: existingCatIds,
           contents: replacedContents,
         };
-        indexItem(conceptPayload, match.item.isExistingGlobal);
+        globalIndex.addConcept(conceptPayload, { isExistingGlobal: match.item.isExistingGlobal });
         pendingDrafts.set(conceptPayload.id, {
           payload: conceptPayload,
           isNew: !match.item.isExistingGlobal,
@@ -2257,56 +2188,15 @@ const actions = {
 
       if (policy === 'MERGE' && match) {
         const target = match.item.concept;
-        const existingContents = Array.isArray(target.contents) ? target.contents : [];
-        const esRows = existingContents
-          .filter((ct) => ct.languageCode === 'es')
-          .map((ct) => ({ ...ct }));
-        const faRows = existingContents
-          .filter((ct) => ct.languageCode === 'fa')
-          .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0))
-          .map((ct) => ({ ...ct }));
-        const otherRows = existingContents
-          .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
-          .map((ct) => ({ ...ct }));
-
-        let changed = false;
-        const preferredEs = selectPreferredSpanishHeadwordFromStrings([match.item.primaryEs, entry.sourceText]);
-        if (preferredEs && preferredEs !== match.item.primaryEs) {
-          if (esRows.length > 0) esRows[0].text = preferredEs;
-          else esRows.push({ languageCode: 'es', contentType: 'term', text: preferredEs, translationIndex: 0 });
-          changed = true;
-        }
-
-        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
-        for (const tr of cleanTranslations) {
-          const trKey = canonicalKey(tr);
-          if (trKey && !existingFaKeys.has(trKey)) {
-            existingFaKeys.add(trKey);
-            faRows.push({
-              languageCode: 'fa',
-              contentType: 'translation',
-              text: tr,
-              note: null,
-              translationIndex: faRows.length,
-            });
-            changed = true;
-          }
-        }
-
-        const pluralNote = match.relation === 'PLURAL_OF_EXISTING'
-          ? formatPluralFormNote(entry.sourceText, cleanTranslations)
-          : (match.relation === 'SINGULAR_OF_EXISTING'
-            ? formatPluralFormNote(match.item.primaryEs, match.item.translations)
-            : null);
-        const combinedIncomingNote = mergeNotesWithPluralSupport(entry.note || null, pluralNote);
-        if (combinedIncomingNote && faRows.length > 0) {
-          const currentNote = String(faRows[0].note || '').trim() || null;
-          const mergedNote = mergeNotesWithPluralSupport(currentNote, combinedIncomingNote);
-          if (mergedNote && mergedNote !== currentNote) {
-            faRows[0].note = mergedNote;
-            changed = true;
-          }
-        }
+        const mergeResult = mergeImportConceptContents({
+          matchItem: match.item,
+          relation: match.relation,
+          entrySourceText: entry.sourceText,
+          cleanTranslations,
+          entryNote: entry.note || null,
+          preserveRowIds: true,
+        });
+        let changed = mergeResult.changed;
 
         const existingCatIds = (Array.isArray(target.categoryIds)
           ? [...target.categoryIds]
@@ -2322,35 +2212,6 @@ const actions = {
           continue;
         }
 
-        const finalEsRows = esRows.length > 0
-          ? esRows.map((r, idx) => ({
-              ...(r.id ? { id: r.id } : {}),
-              languageCode: 'es',
-              contentType: r.contentType || 'term',
-              text: r.text,
-              note: r.note || null,
-              translationIndex: idx,
-            }))
-          : [{ languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 }];
-
-        const normalizedFaRows = faRows.map((r, idx) => ({
-          ...(r.id ? { id: r.id } : {}),
-          languageCode: 'fa',
-          contentType: r.contentType || 'translation',
-          text: r.text,
-          note: r.note || null,
-          translationIndex: idx,
-        }));
-
-        const normalizedOtherRows = otherRows.map((r, idx) => ({
-          ...(r.id ? { id: r.id } : {}),
-          languageCode: r.languageCode,
-          contentType: r.contentType || 'note',
-          text: r.text,
-          note: r.note || null,
-          translationIndex: r.translationIndex ?? idx,
-        }));
-
         const conceptPayload = {
           id: target.id,
           entryType: target.entryType || resolvedEntryType,
@@ -2359,10 +2220,10 @@ const actions = {
           isNegative: Boolean(target.isNegative || entry.isNegative),
           categoryId: existingCatIds[0] || target.categoryId || null,
           categoryIds: existingCatIds,
-          contents: [...finalEsRows, ...normalizedFaRows, ...normalizedOtherRows],
+          contents: mergeResult.contents,
         };
 
-        indexItem(conceptPayload, match.item.isExistingGlobal);
+        globalIndex.addConcept(conceptPayload, { isExistingGlobal: match.item.isExistingGlobal });
         const existingPending = pendingDrafts.get(conceptPayload.id);
         if (existingPending) {
           existingPending.payload = conceptPayload;
@@ -2401,7 +2262,7 @@ const actions = {
       };
 
       if (policy !== 'SEPARATE') {
-        indexItem(conceptPayload, false);
+        globalIndex.addConcept(conceptPayload, { isExistingGlobal: false });
       }
       pendingDrafts.set(conceptId, {
         payload: conceptPayload,
@@ -2577,68 +2438,9 @@ const actions = {
     };
 
     // Build 4-tier smart headword lookup index for personal and combined active concepts
-    const makeIndex = () => {
-      const byKey = new Map();
-      const byCoreKey = new Map();
-      const byAccentKey = new Map();
-      const bySingularCandKey = new Map();
-      const pushList = (map, k, item) => {
-        if (!k) return;
-        if (!map.has(k)) map.set(k, []);
-        const list = map.get(k);
-        if (!list.includes(item)) list.push(item);
-      };
-      const addConcept = (c) => {
-        const { primaryEs, allFaTexts } = extractConceptTexts(c);
-        const cKey = canonicalKey(primaryEs);
-        const an = analyzeSpanishHeadword(primaryEs);
-        if (!cKey && !an.accentInsensitiveKey) return;
-        const item = { concept: c, primaryEs, analysis: an, translations: allFaTexts };
-        if (cKey) byKey.set(cKey, item);
-        pushList(byCoreKey, an.dedupeKey, item);
-        pushList(byAccentKey, an.accentInsensitiveKey, item);
-        for (const sk of an.slashVariantKeys) pushList(byAccentKey, sk, item);
-        for (const cs of spanishSingularCandidateKeys(an)) pushList(bySingularCandKey, cs, item);
-      };
-      const findMatch = (sourceText, translations) => {
-        const cKey = canonicalKey(sourceText);
-        if (cKey && byKey.has(cKey)) return { item: byKey.get(cKey), relation: 'EXACT' };
-        const an = analyzeSpanishHeadword(sourceText);
-        const coreHits = byCoreKey.get(an.dedupeKey) || [];
-        if (coreHits.length > 0) return { item: coreHits[0], relation: 'EXACT' };
-        const accHits = byAccentKey.get(an.accentInsensitiveKey) || [];
-        if (accHits.length > 0) return { item: accHits[0], relation: 'EXACT' };
-        for (const sk of an.slashVariantKeys) {
-          const sHits = byAccentKey.get(sk) || [];
-          if (sHits.length > 0) return { item: sHits[0], relation: 'EXACT' };
-        }
-        for (const singKey of spanishSingularCandidateKeys(an)) {
-          for (const cand of (byAccentKey.get(singKey) || [])) {
-            if (isSpanishPhrasePluralOf(an, cand.analysis, translations)) {
-              return { item: cand, relation: 'PLURAL_OF_EXISTING' };
-            }
-          }
-        }
-        for (const cand of (bySingularCandKey.get(an.accentInsensitiveKey) || [])) {
-          if (isSpanishPhrasePluralOf(cand.analysis, an, cand.translations)) {
-            return { item: cand, relation: 'SINGULAR_OF_EXISTING' };
-          }
-        }
-        for (const gk of spanishGenderPartnerCandidateKeys(an)) {
-          for (const cand of (byAccentKey.get(gk) || [])) {
-            if (isSpanishMasculineFemininePair(an, cand.analysis, translations, cand.translations)) {
-              return { item: cand, relation: 'GENDER_PARTNER' };
-            }
-          }
-        }
-        return null;
-      };
-      return { addConcept, findMatch };
-    };
-
     const existingPersonalRows = await db.getUserRecords('personalConcepts', userId);
-    const personalIndex = makeIndex();
-    const anyIndex = makeIndex();
+    const personalIndex = createHeadwordIndex();
+    const anyIndex = createHeadwordIndex();
 
     for (const c of state.allConcepts) {
       if (c?.active === false || c?.scope === 'personal') continue;
@@ -2682,16 +2484,12 @@ const actions = {
           : (Array.isArray(target.categoryIds) ? [...target.categoryIds] : (target.categoryId ? [target.categoryId] : []));
         const targetCatNames = targetCats.map((cid) => catById.get(cid)?.name).filter(Boolean);
         const now = Date.now();
-        const replacedContents = [
-          { languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 },
-          ...cleanTranslations.map((t, idx) => ({
-            languageCode: 'fa',
-            contentType: 'translation',
-            text: t,
-            note: idx === 0 ? (entry.note || null) : null,
-            translationIndex: idx,
-          })),
-        ];
+        const replacedContents = buildReplacedImportContents(
+          target.contents,
+          entry.sourceText,
+          cleanTranslations,
+          entry.note,
+        );
         const updatedConcept = {
           ...target,
           entryType: (!entryType || entryType === 'AUTO') ? (entry.entryType || target.entryType || 'WORD') : entryType,
@@ -2717,56 +2515,15 @@ const actions = {
 
       if (policy === 'MERGE' && personalMatch) {
         const target = personalMatch.item.concept;
-        const existingContents = Array.isArray(target.contents) ? target.contents : [];
-        const esRows = existingContents
-          .filter((ct) => ct.languageCode === 'es')
-          .map((ct) => ({ ...ct }));
-        const faRows = existingContents
-          .filter((ct) => ct.languageCode === 'fa')
-          .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0))
-          .map((ct) => ({ ...ct }));
-        const otherRows = existingContents
-          .filter((ct) => ct.languageCode !== 'es' && ct.languageCode !== 'fa')
-          .map((ct) => ({ ...ct }));
-
-        let changed = false;
-        const preferredEs = selectPreferredSpanishHeadwordFromStrings([personalMatch.item.primaryEs, entry.sourceText]);
-        if (preferredEs && preferredEs !== personalMatch.item.primaryEs) {
-          if (esRows.length > 0) esRows[0].text = preferredEs;
-          else esRows.push({ languageCode: 'es', contentType: 'term', text: preferredEs, translationIndex: 0 });
-          changed = true;
-        }
-
-        const existingFaKeys = new Set(faRows.map((r) => canonicalKey(r.text || '')));
-        for (const tr of cleanTranslations) {
-          const trKey = canonicalKey(tr);
-          if (trKey && !existingFaKeys.has(trKey)) {
-            existingFaKeys.add(trKey);
-            faRows.push({
-              languageCode: 'fa',
-              contentType: 'translation',
-              text: tr,
-              note: null,
-              translationIndex: faRows.length,
-            });
-            changed = true;
-          }
-        }
-
-        const pluralNote = personalMatch.relation === 'PLURAL_OF_EXISTING'
-          ? formatPluralFormNote(entry.sourceText, cleanTranslations)
-          : (personalMatch.relation === 'SINGULAR_OF_EXISTING'
-            ? formatPluralFormNote(personalMatch.item.primaryEs, personalMatch.item.translations)
-            : null);
-        const combinedIncomingNote = mergeNotesWithPluralSupport(entry.note || null, pluralNote);
-        if (combinedIncomingNote && faRows.length > 0) {
-          const currentNote = String(faRows[0].note || '').trim() || null;
-          const mergedNote = mergeNotesWithPluralSupport(currentNote, combinedIncomingNote);
-          if (mergedNote && mergedNote !== currentNote) {
-            faRows[0].note = mergedNote;
-            changed = true;
-          }
-        }
+        const mergeResult = mergeImportConceptContents({
+          matchItem: personalMatch.item,
+          relation: personalMatch.relation,
+          entrySourceText: entry.sourceText,
+          cleanTranslations,
+          entryNote: entry.note || null,
+          preserveRowIds: false,
+        });
+        let changed = mergeResult.changed;
 
         const existingCatIds = Array.isArray(target.categoryIds)
           ? [...target.categoryIds]
@@ -2784,11 +2541,6 @@ const actions = {
         }
 
         const normalizedCatNames = existingCatIds.map((cid) => catById.get(cid)?.name).filter(Boolean);
-        const normalizedFaRows = faRows.map((r, idx) => ({ ...r, translationIndex: idx }));
-        const finalEsRows = esRows.length > 0
-          ? esRows
-          : [{ languageCode: 'es', contentType: 'term', text: entry.sourceText, translationIndex: 0 }];
-
         const now = Date.now();
         const updatedConcept = {
           ...target,
@@ -2798,7 +2550,7 @@ const actions = {
           categoryIds: existingCatIds,
           categoryName: normalizedCatNames[0] || target.categoryName || null,
           categoryNames: normalizedCatNames,
-          contents: [...finalEsRows, ...normalizedFaRows, ...otherRows],
+          contents: mergeResult.contents,
           clientUpdatedAt: now,
         };
 
@@ -2862,21 +2614,47 @@ const actions = {
     let added = 0;
     let merged = 0;
     let done = 0;
+    let persistError = null;
     const totalWrites = pendingWrites.size;
-    for (const [conceptId, write] of pendingWrites.entries()) {
-      done++;
-      if (typeof onProgress === 'function') onProgress(done, totalWrites);
-      await db.putUserRecord('personalConcepts', userId, conceptId, write.record);
-      await db.enqueueSyncOp(userId, {
-        operationId: uuidV4(),
-        entityType: 'personal_concept',
-        entityId: conceptId,
-        operation: 'upsert',
-        baseVersion: write.baseVersion,
-        payload: write.record,
-      });
-      if (write.isNew) added++;
-      else merged++;
+    try {
+      for (const [conceptId, write] of pendingWrites.entries()) {
+        done++;
+        if (typeof onProgress === 'function') onProgress(done, totalWrites);
+        await db.putUserRecord('personalConcepts', userId, conceptId, write.record);
+        await db.enqueueSyncOp(userId, {
+          operationId: uuidV4(),
+          entityType: 'personal_concept',
+          entityId: conceptId,
+          operation: 'upsert',
+          baseVersion: write.baseVersion,
+          payload: write.record,
+        });
+        if (write.isNew) added++;
+        else merged++;
+      }
+    } catch (e) {
+      persistError = e instanceof ApiError ? e.message : (e?.message || 'خطا در ذخیره‌سازی محلی واژگان');
+    }
+
+    if (persistError) {
+      await hydrateFromLocalDb().catch(() => {});
+      const savedTotal = added + merged;
+      showToast(
+        savedTotal > 0
+          ? `${formatFaNumber(savedTotal)} واژه ذخیره شد، اما خطا رخ داد: ${persistError}`
+          : persistError,
+        'error',
+      );
+      render();
+      return {
+        ok: false,
+        added,
+        updated: merged,
+        skipped,
+        categoryName: catName || (createdCategories.length > 0 ? `${formatFaNumber(createdCategories.length)} دسته جدید` : 'بدون دسته‌بندی'),
+        difficulty: difficulty || 'MEDIUM',
+        createdCategories,
+      };
     }
 
     await hydrateFromLocalDb();

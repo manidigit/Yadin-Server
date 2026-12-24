@@ -16,6 +16,12 @@ on:
       - "scripts/android_startup.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      refresh_live_seed:
+        description: "Fetch fresh vocabulary seed from live server instead of using committed seed"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -52,6 +58,7 @@ jobs:
           fi
 
       - name: Sync fresh vocabulary seed from live Yadin server
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_live_seed == true
         working-directory: .
         run: python3 scripts/sync_live_seed.py
 

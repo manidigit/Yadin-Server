@@ -528,3 +528,21 @@
    - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۰ / ۱۱۰ موفق** (شامل ۴ تست جدید `tests/backup-merge.test.mjs`).
    - تست‌های پایتون (`unittest`): **۷۸ / ۷۸ موفق**.
 6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.0` به `4.1` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۴ — Android 4.2 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب اجرای مرحله‌به‌مرحله اصلاحات باقی‌مانده، **مرحله ۴** تکمیل و راستی‌آزمایی شد:
+
+1. **یکپارچه‌سازی و اصلاح ایمپورت گروهی وب (`۸-ف-۷۴`، `۸-ف-۸۴`، `۸-ف-۷۲`، `۸-ف-۸۲`) — رفع‌شده:** منطق تکراری `indexItem`/`makeIndex` و ادغام/جایگزینی در `web/js/main.js` به ماژول مشترک و قابل‌آزمون `web/js/domain/batchImportIndex.js` منتقل شد. بازنمایه‌سازی یک `concept.id` موجود اکنون کلیدهای قدیمی را پاک کرده و رکورد را درجا جایگزین می‌کند تا ادغام دوم در همان دسته هیچ‌گاه ادغام اول را گم نکند؛ همچنین حالت `REPLACE` در هر دو مسیر سراسری و شخصی ردیف‌های غیر از `es`/`fa` و یادداشت قبلی (در صورت خالی‌بودن یادداشت جدید) را حفظ می‌کند.
+2. **مدیریت خطای ایمپورت گروهی شخصی (`۸-ف-۸۱`) — رفع‌شده:** حلقه ذخیره‌سازی `db.putUserRecord` و `db.enqueueSyncOp` در `batchImportPersonalWords` با `try/catch` محافظت شد تا خطاهای IndexedDB پیام واضح نشان دهند و وضعیت نامعتبر ایجاد نکنند.
+3. **`YADIN-BUG-002` (`ACT-02`) — رفع‌شده:** اجرای خودکار `scripts/sync_live_seed.py` در `android-reference/app/build.gradle.kts` فقط به `-PrefreshLiveSeed=true` محدود شد و در `.github/workflows/android.yml` نیز فقط در اجرای دستی (`workflow_dispatch`) با `inputs.refresh_live_seed == true` فعال می‌شود تا بیلدهای عادی و CI کاملاً تکرارپذیر و ایمن (Hermetic) باشند.
+4. **موارد بررسی‌شده و سالم:**
+   - `۸-ف-۱۰۱` (حذف دسته شخصی): در سرور (`PersonalVocabularyService.php:707-710`) اتصال‌های `primary_category_id` و `concept_categories` در تراکنش حذف دسته پاک می‌شوند.
+   - `۸-ف-۸۵` (شمارنده‌های صفحه تنظیمات مرور): محاسبات `cardIsDue` و `stageBoxAvailable` در `web/js/ui/reviewViews.js` با `web/js/core/reviewEngine.js` هم‌خوان هستند.
+5. **نتایج تأییدیه خودکار (مرحله ۴):**
+   - تست‌های واحد و یکپارچه اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۴ / ۱۱۴ موفق** (شامل ۴ تست جدید `tests/batch-import-index.test.mjs`).
+6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.1` به `4.2` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.

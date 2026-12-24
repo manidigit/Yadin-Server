@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.2 — 2026-12-24
+
+<!-- android:4.2:fa -->
+مرحله چهارم اصلاحات ممیزی: یکپارچه‌سازی منطق نمایه و ادغام ایمپورت گروهی وب در batchImportIndex.js (رفع باگ گم‌شدن ادغام اول، حفظ محتوای غیر es/fa و یادداشت در REPLACE و افزودن try/catch)، و تکرارپذیرسازی (hermetic) بیلد اندروید و CI با محدودکردن دریافت بذر زنده به پرچم صریح.
+<!-- /android -->
+
+<!-- android:4.2:en -->
+Stage 4 audit remediation: unify Web global/personal batch import indexing and merging into batchImportIndex.js (fixing stale duplicate-merge loss, preserving non-es/fa rows and notes on REPLACE, and adding try/catch on personal writes), and make Android Gradle/CI builds hermetic by gating live seed sync behind explicit flags.
+<!-- /android -->
+
+- استخراج و اصلاح نمایه ۴سطحی و منطق ادغام ایمپورت گروهی در web/js/domain/batchImportIndex.js (۸-ف-۷۴، ۸-ف-۸۴، ۸-ف-۷۲، ۸-ف-۸۲).
+- افزودن try/catch و مدیریت خطای ذخیره‌سازی محلی در ایمپورت گروهی شخصی وب (۸-ف-۸۱).
+- محدودسازی اجرای خودکار sync_live_seed.py در build.gradle.kts و .github/workflows/android.yml به درخواست صریح (ACT-02 / YADIN-BUG-002).
+
 ## Android 4.1 — 2026-12-24
 
 <!-- android:4.1:fa -->
