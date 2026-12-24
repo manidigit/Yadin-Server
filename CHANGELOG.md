@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 3.9 — 2026-12-24
+
+<!-- android:3.9:fa -->
+رفع آستانه بازنشانی بذر در ادغام‌های محلی (SeedImporter)، حذف کامل fallbackToDestructiveMigration در Room برای صیانت از دیتابیس (D50)، افزودن پنجره ارفاق ۴۵ ثانیه‌ای تلاش مجدد رفرش توکن با refreshAttemptId در سرور، اندروید و وب، و هم‌ترازی تست کاتالوگ پایتون.
+<!-- /android -->
+
+<!-- android:3.9:en -->
+Removed the 13,300-word forced seed re-import threshold, removed destructive Room migration fallbacks (D50), added a 45s idempotent refresh-retry grace window keyed by refreshAttemptId across backend/Android/Web, and aligned the catalog Python test with live-synced seeds.
+<!-- /android -->
+
+- **حذف آستانه اجباری ۱۳۳۰۰ در `SeedImporter.kt` و `RemoteSeedUpdateTest.kt`:** بازنشانی بذر تنها در دیتابیس کاملاً خالی (`totalCount == 0`) یا تغییر نسخه/بازبینی بذر انجام می‌شود تا واژگان ادغام‌شده یا حذف‌شده محلی روی نسخه فعلی دوباره وارد نشوند.
+- **حذف `fallbackToDestructiveMigration()` و `fallbackToDestructiveMigrationOnDowngrade()` (`YadinDatabase.kt`):** هم‌ترازی کامل کد پایگاه‌داده با تصمیم D50 برای جلوگیری از پاک‌شدن بی‌صدای پیشرفت یادگیری.
+- **تاب‌آوری تمدید توکن در قطعی شبکه (`TokenService.php`، `AuthController.php`، `CloudApiClient.kt`، `web/js/core/api.js`، `tests/run.php`، `tests/api-refresh.test.mjs`):** افزودن `refreshAttemptId` و پنجره ارفاق ۴۵ ثانیه‌ای مشروط به استفاده‌نشدن توکن جایگزین در سرور، حفظ `REFRESH_TOKEN_REUSED` در بازپخش غیرهماهنگ، و جلوگیری از خروج خودکار وب در خطاهای شبکه/۵xx همراه با هم‌خوانی بین‌تب‌ها.
+- **اصلاح آزمون `tests/test_v5_step2_catalog.py`:** محدود کردن بررسی دقیق ۴۳ رابطه متقارن معکوس به اسنپ‌شات تاریخی `rev 144` و پشتیبانی ایمن از بذرهای جدید همگام‌سازی‌شده.
+
 ## Android 3.8 — 2026-12-24
 
 <!-- android:3.8:fa -->

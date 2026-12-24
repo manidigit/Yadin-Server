@@ -12,6 +12,7 @@ final class TokenService
 {
     public const ACCESS_TTL_SECONDS = 900;       // 15 minutes
     public const REFRESH_TTL_SECONDS = 2592000;  // 30 days
+    public const REFRESH_RETRY_GRACE_SECONDS = 45; // Idempotent retry window for dropped refresh responses
 
     private readonly SubscriptionEvaluator $evaluator;
 
@@ -164,11 +165,13 @@ final class TokenService
 
     /**
      * Atomically rotates a one-time-use refresh token.
-     * Reusing a previously rotated/revoked refresh token immediately revokes the device's token family.
+     * Reusing a previously rotated/revoked refresh token immediately revokes the device's token family,
+     * unless a matching refreshAttemptId retry arrives within REFRESH_RETRY_GRACE_SECONDS while the
+     * issued successor token remains completely unused.
      *
      * @return array<string, mixed>
      */
-    public function rotateRefreshToken(string $rawRefreshToken, string $ipAddress): array
+    public function rotateRefreshToken(string $rawRefreshToken, string $ipAddress, ?string $refreshAttemptId = null): array
     {
         if (strlen($rawRefreshToken) < 32) {
             throw new ApiException('INVALID_REFRESH_TOKEN', 'Invalid refresh token.', 401);
@@ -205,8 +208,27 @@ final class TokenService
             $familyId = (string) $row['family_id'];
             $tokenId = (int) $row['id'];
 
-            // Reuse detection: any already-used, replaced, or revoked refresh token triggers family revocation.
+            // Reuse detection: any already-used, replaced, or revoked refresh token triggers family revocation,
+            // except an idempotent network-dropout retry with matching refreshAttemptId while successor is unused.
             if ($row['used_at'] !== null || $row['revoked_at'] !== null || $row['replaced_by_id'] !== null) {
+                $recoveredPair = $this->tryRecoverGracefulRefreshRetry(
+                    $row,
+                    $tokenId,
+                    $userId,
+                    $deviceId,
+                    $familyId,
+                    $refreshAttemptId,
+                    $ipAddress,
+                    $now,
+                    $forUpdate
+                );
+                if ($recoveredPair !== null) {
+                    $this->pdo->prepare('UPDATE devices SET last_seen_at = :now WHERE id = :device_id')
+                        ->execute(['now' => $now, 'device_id' => $deviceId]);
+                    $this->pdo->commit();
+                    return $this->buildRefreshResponse($recoveredPair, $row, $userId);
+                }
+
                 $this->revokeFamilyTokens($familyId, $deviceId, $now);
                 $this->auditLogger->log(
                     'refresh_token_reuse_detected',
@@ -256,39 +278,27 @@ final class TokenService
                 'old_rt' => $tokenId,
             ]);
 
+            if ($refreshAttemptId !== null) {
+                $this->auditLogger->log(
+                    'refresh_rotation',
+                    $userId,
+                    $deviceId,
+                    'refresh_token',
+                    (string) $tokenId,
+                    $ipAddress,
+                    [
+                        'attemptHash' => hash('sha256', $refreshAttemptId),
+                        'replacedById' => $pair['refreshTokenId'],
+                    ]
+                );
+            }
+
             $this->pdo->prepare('UPDATE devices SET last_seen_at = :now WHERE id = :device_id')
                 ->execute(['now' => $now, 'device_id' => $deviceId]);
 
             $this->pdo->commit();
 
-            $userStmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
-            $userStmt->execute(['id' => $userId]);
-            $freshUser = $userStmt->fetch(PDO::FETCH_ASSOC);
-
-            return [
-                'accessToken' => $pair['accessToken'],
-                'refreshToken' => $pair['refreshToken'],
-                'tokenType' => $pair['tokenType'],
-                'expiresIn' => $pair['expiresIn'],
-                'refreshExpiresIn' => $pair['refreshExpiresIn'],
-                'user' => [
-                    'id' => (string) $row['user_public_id'],
-                    'username' => (string) $row['username'],
-                    'email' => $row['email'] !== null ? (string) $row['email'] : null,
-                    'displayName' => (string) $row['display_name'],
-                    'role' => (string) $row['role'],
-                    'status' => (string) $row['user_status'],
-                    'subscription' => $this->evaluator->evaluateUserRow($freshUser !== false ? $freshUser : [
-                        'id' => $userId,
-                        'public_id' => $row['user_public_id'],
-                        'role' => $row['role'],
-                        'status' => $row['user_status'],
-                    ]),
-                ],
-                'device' => [
-                    'uuid' => (string) $row['device_uuid'],
-                ],
-            ];
+            return $this->buildRefreshResponse($pair, $row, $userId);
         } catch (ApiException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -297,6 +307,156 @@ final class TokenService
             }
             throw $e;
         }
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>|null
+     */
+    private function tryRecoverGracefulRefreshRetry(
+        array $row,
+        int $tokenId,
+        int $userId,
+        int $deviceId,
+        string $familyId,
+        ?string $refreshAttemptId,
+        string $ipAddress,
+        string $now,
+        string $forUpdate
+    ): ?array {
+        if ($refreshAttemptId === null || $refreshAttemptId === '') {
+            return null;
+        }
+        if ($row['device_revoked_at'] !== null || $row['user_status'] !== 'active') {
+            return null;
+        }
+        if ($row['used_at'] === null || $row['replaced_by_id'] === null) {
+            return null;
+        }
+
+        $usedTs = strtotime((string) $row['used_at'] . ' UTC') ?: 0;
+        $expiresTs = strtotime((string) $row['expires_at'] . ' UTC') ?: 0;
+        if ($usedTs <= 0 || (time() - $usedTs) > self::REFRESH_RETRY_GRACE_SECONDS || $expiresTs <= time()) {
+            return null;
+        }
+
+        $auditStmt = $this->pdo->prepare(
+            "SELECT details_json
+             FROM audit_logs
+             WHERE event_type = 'refresh_rotation'
+               AND target_type = 'refresh_token'
+               AND target_id = :target_id
+               AND actor_user_id = :uid
+               AND device_id = :did
+             ORDER BY id DESC
+             LIMIT 1"
+        );
+        $auditStmt->execute([
+            'target_id' => (string) $tokenId,
+            'uid' => $userId,
+            'did' => $deviceId,
+        ]);
+        $detailsJson = $auditStmt->fetchColumn();
+        if (!is_string($detailsJson) || $detailsJson === '') {
+            return null;
+        }
+        $details = json_decode($detailsJson, true);
+        if (!is_array($details) || !is_string($details['attemptHash'] ?? null)) {
+            return null;
+        }
+        if (!hash_equals((string) $details['attemptHash'], hash('sha256', $refreshAttemptId))) {
+            return null;
+        }
+
+        $successorId = (int) $row['replaced_by_id'];
+        $succStmt = $this->pdo->prepare(
+            'SELECT id, used_at, revoked_at, replaced_by_id
+             FROM refresh_tokens
+             WHERE id = :id AND family_id = :family AND device_id = :did
+             LIMIT 1' . $forUpdate
+        );
+        $succStmt->execute([
+            'id' => $successorId,
+            'family' => $familyId,
+            'did' => $deviceId,
+        ]);
+        $succ = $succStmt->fetch(PDO::FETCH_ASSOC);
+        if (
+            $succ === false ||
+            $succ['used_at'] !== null ||
+            $succ['revoked_at'] !== null ||
+            $succ['replaced_by_id'] !== null
+        ) {
+            return null;
+        }
+
+        // Revoke the unacknowledged successor pair and issue a fresh pair without extending used_at.
+        $this->pdo->prepare(
+            'UPDATE refresh_tokens SET revoked_at = :now WHERE id = :id AND revoked_at IS NULL'
+        )->execute(['now' => $now, 'id' => $successorId]);
+        $this->pdo->prepare(
+            'UPDATE access_tokens SET revoked_at = :now WHERE refresh_token_id = :rt_id AND revoked_at IS NULL'
+        )->execute(['now' => $now, 'rt_id' => $successorId]);
+
+        $pair = $this->issueTokenPair($userId, $deviceId, $familyId, $tokenId);
+        $this->pdo->prepare(
+            'UPDATE refresh_tokens SET replaced_by_id = :replaced_by_id WHERE id = :id'
+        )->execute([
+            'replaced_by_id' => $pair['refreshTokenId'],
+            'id' => $tokenId,
+        ]);
+
+        $this->auditLogger->log(
+            'refresh_retry_recovered',
+            $userId,
+            $deviceId,
+            'refresh_token',
+            (string) $tokenId,
+            $ipAddress,
+            [
+                'supersededId' => $successorId,
+                'replacementId' => $pair['refreshTokenId'],
+            ]
+        );
+
+        return $pair;
+    }
+
+    /**
+     * @param array<string, mixed> $pair
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function buildRefreshResponse(array $pair, array $row, int $userId): array
+    {
+        $userStmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+        $userStmt->execute(['id' => $userId]);
+        $freshUser = $userStmt->fetch(PDO::FETCH_ASSOC);
+
+        return [
+            'accessToken' => $pair['accessToken'],
+            'refreshToken' => $pair['refreshToken'],
+            'tokenType' => $pair['tokenType'],
+            'expiresIn' => $pair['expiresIn'],
+            'refreshExpiresIn' => $pair['refreshExpiresIn'],
+            'user' => [
+                'id' => (string) $row['user_public_id'],
+                'username' => (string) $row['username'],
+                'email' => $row['email'] !== null ? (string) $row['email'] : null,
+                'displayName' => (string) $row['display_name'],
+                'role' => (string) $row['role'],
+                'status' => (string) $row['user_status'],
+                'subscription' => $this->evaluator->evaluateUserRow($freshUser !== false ? $freshUser : [
+                    'id' => $userId,
+                    'public_id' => $row['user_public_id'],
+                    'role' => $row['role'],
+                    'status' => $row['user_status'],
+                ]),
+            ],
+            'device' => [
+                'uuid' => (string) $row['device_uuid'],
+            ],
+        ];
     }
 
     public function revokeCurrentSession(int $userId, int $deviceId, int $accessTokenId): void

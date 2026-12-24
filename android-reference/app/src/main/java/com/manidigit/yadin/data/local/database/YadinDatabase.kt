@@ -1132,8 +1132,6 @@ abstract class YadinDatabase : RoomDatabase() {
                         MIGRATION_16_17,
                         MIGRATION_17_18
                     )
-                    .fallbackToDestructiveMigration()
-                    .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance
                 instance

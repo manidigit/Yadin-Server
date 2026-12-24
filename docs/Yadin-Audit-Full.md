@@ -15,6 +15,8 @@
 
 **پیشنهاد ترتیب کار:** موارد ۱، ۲، ۴ و ۶ امنیت و از دست رفتن داده هستند و باید اول انجام شوند. مورد ۳ و ۸ مستقیم به مشکل‌های دیده‌شده کاربر مربوط‌اند. موارد ۵ و ۹ پس از آن.
 
+> **به‌روزرسانی وضعیت اصلاحات (مرحله ۱ — Android 3.9 / ۲۰۲۶-۱۲-۲۴):** از فهرست بالا، **مورد ۱** (حذف `fallbackToDestructiveMigration` و `fallbackToDestructiveMigrationOnDowngrade` در `YadinDatabase.kt`)، **مورد ۴** (پنجره ارفاق ۴۵ ثانیه‌ای تلاش مجدد رفرش توکن با `refreshAttemptId` در `TokenService.php`/`AuthController.php`/`CloudApiClient.kt`/`web/js/core/api.js` با حفظ `REFRESH_TOKEN_REUSED` و هم‌خوانی بین‌تب‌ها)، و **مورد ۸** (حذف آستانه اجباری `13300` در `SeedImporter.kt` به نفع `totalCount == 0`) همراه با اصلاح تست `tests/test_v5_step2_catalog.py` اجرا و در `CHANGELOG.md` نسخه `3.9` ثبت شدند.
+
 **بخش‌های ناتمام:** StageClassifierLexicons و بخش‌های باقی‌مانده TextUtilities، خط‌به‌خط صفحه‌های بزرگ UI و وب، و Yadin-Specification و CHANGELOG.
 
 ---

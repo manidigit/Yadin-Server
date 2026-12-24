@@ -91,7 +91,11 @@ final class AuthController
 
         $body = $request->json(16384);
         $refreshToken = Validator::requiredString($body, 'refreshToken', 32, 512);
-        $result = $this->tokenService->rotateRefreshToken($refreshToken, $request->remoteIp);
+        $refreshAttemptIdRaw = Validator::optionalString($body, 'refreshAttemptId', 64);
+        $refreshAttemptId = $refreshAttemptIdRaw !== null
+            ? Validator::requiredUuid($refreshAttemptIdRaw, 'refreshAttemptId')
+            : null;
+        $result = $this->tokenService->rotateRefreshToken($refreshToken, $request->remoteIp, $refreshAttemptId);
         return Response::json($result, 200);
     }
 

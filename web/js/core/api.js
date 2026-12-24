@@ -211,20 +211,46 @@ export class YadinApiClient {
     if (this._refreshPromise) {
       return this._refreshPromise;
     }
+    const staleAccessToken = this.session?.accessToken || '';
+    const stored = this._loadSession();
+    if (stored && stored.accessToken && stored.accessToken !== staleAccessToken) {
+      this.session = stored;
+      return true;
+    }
+
     const refreshToken = this.session?.refreshToken;
     if (!refreshToken) return false;
 
     const wasInLocal = (() => {
       try { return Boolean(localStorage.getItem(SESSION_KEY)); } catch { return true; }
     })();
+    const refreshAttemptId = uuidV4();
 
     this._refreshPromise = (async () => {
       try {
-        const res = await this.request('POST', '/auth/refresh', {
-          body: { refreshToken },
-          auth: false,
-          retryOn401: false,
-        });
+        let res = null;
+        let lastErr = null;
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+          try {
+            res = await this.request('POST', '/auth/refresh', {
+              body: { refreshToken, refreshAttemptId },
+              auth: false,
+              retryOn401: false,
+            });
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            const transient = err instanceof ApiError && (err.status === 0 || err.status >= 500);
+            if (!transient || attempt === 2) {
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 350));
+          }
+        }
+        if (lastErr) {
+          throw lastErr;
+        }
         if (res && res.accessToken && res.refreshToken) {
           const nextUser = res.user || this.session.user;
           this._saveSession({
@@ -239,7 +265,11 @@ export class YadinApiClient {
           }, wasInLocal);
           return true;
         }
-      } catch {
+      } catch (err) {
+        const isAuthRejection = err instanceof ApiError && (err.status === 401 || err.status === 403);
+        if (!isAuthRejection) {
+          throw err;
+        }
         this.clearSession();
         if (typeof this._onSessionExpired === 'function') {
           this._onSessionExpired();

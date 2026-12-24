@@ -477,6 +477,50 @@ test('Auth & token security: login, hashed storage, rotation, reuse revocation, 
     assertEquals(401, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $a1New['accessToken']])->status(), 'Compromised family access token revoked');
     assertEquals(401, dispatch($router, 'POST', '/api/v1/auth/refresh', ['refreshToken' => $a1New['refreshToken']])->status(), 'Compromised family refresh token revoked');
 
+    // Network-dropout retry grace: same refreshAttemptId succeeds while successor is unused, then blocks mismatch/post-use replay
+    $aliceGraceDev = Uuid::v4();
+    $gLogin = dispatch($router, 'POST', '/api/v1/auth/login', [
+        'email' => 'alice@yadin.test',
+        'password' => 'AliceSecretPass123!',
+        'deviceUuid' => $aliceGraceDev,
+        'deviceName' => 'Alice Retry Phone',
+        'platform' => 'android',
+    ])->jsonBody();
+    $attemptId = Uuid::v4();
+    $gRot1 = dispatch($router, 'POST', '/api/v1/auth/refresh', [
+        'refreshToken' => $gLogin['refreshToken'],
+        'refreshAttemptId' => $attemptId,
+    ]);
+    assertEquals(200, $gRot1->status(), 'Initial refresh with attemptId succeeds');
+    $gTok1 = $gRot1->jsonBody();
+
+    // Retry with SAME refreshAttemptId recovers cleanly and supersedes unacknowledged gTok1
+    $gRotRetry = dispatch($router, 'POST', '/api/v1/auth/refresh', [
+        'refreshToken' => $gLogin['refreshToken'],
+        'refreshAttemptId' => $attemptId,
+    ]);
+    assertEquals(200, $gRotRetry->status(), 'Idempotent retry with matching refreshAttemptId succeeds');
+    $gTok2 = $gRotRetry->jsonBody();
+    assertTrue($gTok2['refreshToken'] !== $gTok1['refreshToken'], 'Retry issues fresh replacement token');
+    assertEquals(401, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $gTok1['accessToken']])->status(), 'Superseded unacknowledged access token revoked');
+    assertEquals(200, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $gTok2['accessToken']])->status(), 'Recovered access token works');
+
+    // Consuming recovered token gTok2 permanently closes the grace window for gLogin's token
+    $gRotNext = dispatch($router, 'POST', '/api/v1/auth/refresh', [
+        'refreshToken' => $gTok2['refreshToken'],
+        'refreshAttemptId' => Uuid::v4(),
+    ]);
+    assertEquals(200, $gRotNext->status(), 'Using recovered refresh token succeeds');
+    $gTok3 = $gRotNext->jsonBody();
+
+    $gReplayAfterUse = dispatch($router, 'POST', '/api/v1/auth/refresh', [
+        'refreshToken' => $gLogin['refreshToken'],
+        'refreshAttemptId' => $attemptId,
+    ]);
+    assertEquals(401, $gReplayAfterUse->status(), 'Replay after successor consumption is rejected');
+    assertEquals('REFRESH_TOKEN_REUSED', $gReplayAfterUse->jsonBody()['error']['code'] ?? null, 'Post-consumption replay revokes family');
+    assertEquals(401, dispatch($router, 'GET', '/api/v1/auth/me', null, ['Authorization' => 'Bearer ' . $gTok3['accessToken']])->status(), 'Post-consumption replay revokes active family access token');
+
     // Re-login Alice on dev1 and dev2 + Bob on devB
     $aLogin1b = dispatch($router, 'POST', '/api/v1/auth/login', [
         'email' => 'alice@yadin.test',

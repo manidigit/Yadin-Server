@@ -19,6 +19,7 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.util.TimeZone
+import java.util.UUID
 import javax.net.ssl.SSLException
 
 /**
@@ -336,7 +337,13 @@ class CloudApiClient(
                 return@withLock latest.accessToken
             }
 
-            val body = SimpleJson.stringify(mapOf("refreshToken" to latest.refreshToken))
+            val refreshAttemptId = UUID.randomUUID().toString()
+            val body = SimpleJson.stringify(
+                mapOf(
+                    "refreshToken" to latest.refreshToken,
+                    "refreshAttemptId" to refreshAttemptId
+                )
+            )
             val resp = executeRawRequest("POST", "/auth/refresh", body, null)
             if (resp.status !in 200..299) {
                 if (resp.status == 401 || resp.status == 403) {

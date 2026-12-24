@@ -260,8 +260,16 @@ class RemoteSeedUpdateTest {
         base.copy(consecutiveWrong = 1)
 
     @Test
-    fun `shouldReimportForSeedUpgrade triggers upgrade on older revisions without overwriting future revisions`() {
+    fun `shouldReimportForSeedUpgrade triggers upgrade on older revisions without overwriting future revisions or deduplicated catalogs`() {
         assertTrue(
+            SeedImporter.shouldReimportForSeedUpgrade(
+                totalCount = 0,
+                installedVersion = SeedImporter.CURRENT_SEED_VERSION,
+                installedRevision = SeedImporter.CURRENT_BUNDLED_SEED_REVISION
+            )
+        )
+        // Locally merged/deduplicated catalogs (< 13300 words) on current revision must NOT be re-imported
+        assertFalse(
             SeedImporter.shouldReimportForSeedUpgrade(
                 totalCount = 13200,
                 installedVersion = SeedImporter.CURRENT_SEED_VERSION,
