@@ -5798,3 +5798,10 @@ web/js/core/reviewEngine.js (۱۶۵۱ خط)
 5. **نتایج تست‌ها:** Web **۱۱۹ / ۱۱۹ موفق** (با ۳ تست جدید در `tests/api-refresh.test.mjs`) | Python **۷۸ / ۷۸ موفق** | توازن ساختاری PHP تأیید شد (`php` CLI در این محیط نصب نیست و اجرای `php -l` و `tests/run.php` روی محیط PHP/MariaDB توصیه می‌شود).
 6. **نسخه اندروید:** بدون تغییر در `android-reference/app/src/main/`؛ نسخه `4.3` ثابت ماند.
 
+---
+
+### اصلاحیه پیگیری بیلد CI روی `ACT-02` (۲۰۲۶-۱۲-۲۴)
+
+به‌دلیل قرارداشتن ۴ فایل بذر واژگان در `.gitignore` و نبود آن‌ها روی چک‌اوت تمیز گیت‌هاب‌اکشن، تست `RemoteSeedUpdateTest` در خط ۱۳۷ شکست خورد. طبق تأیید کاربر، در `.github/workflows/android.yml` اجرای `scripts/sync_live_seed.py` به‌صورت مشروط بازگردانده شد (تنها در صورت نبود/خالی‌بودن هر یک از ۴ فایل بذر یا فعال‌بودن `refresh_live_seed=true`). شرط `if (refreshLiveSeed)` در `android-reference/app/build.gradle.kts` برای بیلدهای محلی آفلاین حفظ شد. نسخه اندروید روی `4.3` ثابت ماند.
+
+

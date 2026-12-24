@@ -58,9 +58,20 @@ jobs:
           fi
 
       - name: Sync fresh vocabulary seed from live Yadin server
-        if: github.event_name == 'workflow_dispatch' && inputs.refresh_live_seed == true
         working-directory: .
-        run: python3 scripts/sync_live_seed.py
+        env:
+          FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_live_seed == true }}
+        run: |
+          if [ "$FORCE_REFRESH" = "true" ] || \
+             [ ! -s android-reference/seed/seed_manifest.json ] || \
+             [ ! -s android-reference/seed/vocabulary_seed.json.gz ] || \
+             [ ! -s android-reference/app/src/main/assets/seed/vocabulary_seed.json ] || \
+             [ ! -s android-reference/app/src/main/assets/seed/seed_meta.json ]; then
+            echo "Seed artifacts missing or refresh_live_seed=true; running scripts/sync_live_seed.py..."
+            python3 scripts/sync_live_seed.py
+          else
+            echo "Using existing vocabulary seed artifacts present in workspace."
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
