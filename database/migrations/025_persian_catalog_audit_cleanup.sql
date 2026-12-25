@@ -229,7 +229,13 @@ WHERE t.owner_scope_key = 0
       OR fa_c.full_text LIKE '%به صورت خط‌به‌خط آورده شده است%'
   );
 
-DELETE ct
+-- Collect exact PKs first, then run a plain single-table DELETE (avoids MariaDB multi-table DELETE utf8mb4 buffer underflow / DB 5 OOM)
+CREATE TEMPORARY TABLE y025_prompt_content_ids (
+    content_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO y025_prompt_content_ids (content_id)
+SELECT ct.id
 FROM contents ct
 JOIN concepts c ON c.id = ct.concept_id
 WHERE c.owner_user_id IS NULL
@@ -241,12 +247,17 @@ WHERE c.owner_user_id IS NULL
       OR ct.content_text LIKE '%به صورت خط‌به‌خط آورده شده است%'
   );
 
+DELETE FROM contents
+WHERE id IN (SELECT content_id FROM y025_prompt_content_ids);
+
+DROP TEMPORARY TABLE y025_prompt_content_ids;
+
 -- 3. Safely normalize invisible characters and Arabic letter variants on global FA contents
 CREATE TEMPORARY TABLE y025_norm_contents (
     content_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
     concept_id BIGINT UNSIGNED NOT NULL,
     concept_pub CHAR(36) NOT NULL,
-    new_text VARCHAR(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL
+    new_text TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO y025_norm_contents (content_id, concept_id, concept_pub, new_text)
@@ -308,7 +319,13 @@ WHERE n.new_text <> ''
   AND CAST(ct.content_text AS BINARY) <> CAST(n.new_text AS BINARY);
 
 -- Deduplicate duplicate FA contents rows inside the same global ES concept (keep lowest translation_index, id)
-DELETE ct_dup
+-- Collect exact PKs first, then run a plain single-table DELETE (avoids MariaDB multi-table DELETE OOM bug)
+CREATE TEMPORARY TABLE y025_dup_content_ids (
+    content_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO y025_dup_content_ids (content_id)
+SELECT ct_dup.id
 FROM contents ct_dup
 JOIN concepts c ON c.id = ct_dup.concept_id AND c.owner_user_id IS NULL AND c.language_code = 'es'
 JOIN contents ct_keep
@@ -320,6 +337,11 @@ JOIN contents ct_keep
      OR (ct_keep.translation_index = ct_dup.translation_index AND ct_keep.id < ct_dup.id)
  )
 WHERE ct_dup.language_code = 'fa';
+
+DELETE FROM contents
+WHERE id IN (SELECT content_id FROM y025_dup_content_ids);
+
+DROP TEMPORARY TABLE y025_dup_content_ids;
 
 -- Normalize active global FA concepts (build map first so collisions repoint cleanly without hash violations)
 CREATE TEMPORARY TABLE y025_norm_fa (
@@ -491,21 +513,21 @@ WHERE t_src.owner_scope_key = 0
   );
 
 -- 4. Archive global FA concepts orphaned after cleanup/merges
-UPDATE concepts fa
-SET fa.status = 'archived',
-    fa.active = 0,
-    fa.deleted_at = UTC_TIMESTAMP(),
-    fa.version = fa.version + 1,
-    fa.updated_at = UTC_TIMESTAMP()
-WHERE fa.owner_user_id IS NULL
-  AND fa.language_code = 'fa'
-  AND fa.active = 1
-  AND fa.deleted_at IS NULL
+UPDATE concepts
+SET status = 'archived',
+    active = 0,
+    deleted_at = UTC_TIMESTAMP(),
+    version = version + 1,
+    updated_at = UTC_TIMESTAMP()
+WHERE owner_user_id IS NULL
+  AND language_code = 'fa'
+  AND active = 1
+  AND deleted_at IS NULL
   AND NOT EXISTS (
       SELECT 1
       FROM translations t
       WHERE t.owner_scope_key = 0
-        AND t.fa_id = fa.id
+        AND t.fa_id = concepts.id
         AND t.deleted_at IS NULL
   );
 

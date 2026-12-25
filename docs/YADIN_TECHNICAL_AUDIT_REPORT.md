@@ -653,5 +653,6 @@
    - اندروید: `UnifiedLibraryAuditContractTest`، `PersianAuditRoomIntegrationTest`، `VocabularyAuditServiceRoomIntegrationTest` و `VocabularyAuditServiceTest` (**BUILD SUCCESSFUL — ۲۰ / ۲۰ موفق**).
    - نسخه اندروید از `4.6` به `4.7` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` (`D104`) همگام‌سازی شدند.
    - **اصلاح پس از CI سرور (`php tests/run.php` و `php tests/review138-maria.php`):** حذف alias جدول در `UPDATE concepts` متد `BilingualCatalogHelper::archiveOrphanedGlobalFaConcepts` برای سازگاری هم‌زمان با SQLite و MariaDB، و جایگزینی کلید اصلی `y025_norm_fa_unique` با `text_hash CHAR(64)` (SHA-256) برای رعایت سقف طول کلید InnoDB (`3072` بایت، خطای `1071`). راستی‌آزمایی‌شده با اجرای مستقیم کوئری روی SQLite درون‌حافظه‌ای در تست پایتون (`۸۳ / ۸۳ موفق`).
+   - **اصلاح خطای حافظه MariaDB روی سرور (`Migration step 15 failed (DB 5: Out of memory (Needed 4294967264 bytes))`):** تبدیل هر دو دستور `DELETE` چندجدولی روی `contents` (گام ۱۵ حذف متن‌های ویرایشی و گام ۲۰ حذف تکراری‌های داخلی) به الگوی جدول موقت کلید اصلی (`y025_prompt_content_ids` و `y025_dup_content_ids`) + `DELETE` تک‌جدولی روی `id`، تغییر `y025_norm_contents.new_text` به `TEXT`، و حذف alias در `UPDATE concepts` پایانی مهاجرت `025`.
 
 

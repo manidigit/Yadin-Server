@@ -140,6 +140,10 @@ class UnifiedLibraryAuditContractTest(unittest.TestCase):
         # Guard against InnoDB 1071 (3072-byte max key length) on utf8mb4 PRIMARY KEY columns in migration 025
         self.assertNotRegex(sql, r"VARCHAR\((?:[7-9]\d{2}|\d{4,})\)[^\n,]*PRIMARY KEY")
         self.assertIn("text_hash CHAR(64) NOT NULL PRIMARY KEY", sql)
+        # Guard against MariaDB multi-table DELETE utf8mb4 OOM bug (DB 5: Needed 4294967264 bytes)
+        self.assertNotRegex(sql, r"DELETE\s+[a-zA-Z_][a-zA-Z0-9_]*\s+FROM\s+contents\b")
+        self.assertIn("y025_prompt_content_ids", sql)
+        self.assertIn("y025_dup_content_ids", sql)
 
 
 if __name__ == "__main__":
