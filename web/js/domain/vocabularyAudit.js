@@ -46,6 +46,7 @@ import {
   extractSecondTextToNote,
   validateVocabularyRecord,
 } from './fieldValidation.js';
+import { formatDuplicateGroupLabel } from './persianHygiene.js';
 
 export {
   analyzeSpanishHeadword,
@@ -983,7 +984,7 @@ export function scanVocabularyForAudit(concepts, options = {}) {
     actionsPreview.push({
       type: 'MERGE',
       title: preferredSourceText,
-      subtitle: `${items.map((it) => it.parts.primaryEs).join(' + ')} ← ${preferredSourceText}`,
+      subtitle: `${formatDuplicateGroupLabel(items.map((it) => it.parts.primaryEs))} ← ${preferredSourceText}`,
       detail: `${group.reason} (${duplicates.length} مورد ادغام می‌شود)`,
     });
   }

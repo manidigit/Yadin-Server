@@ -92,10 +92,10 @@
     <string name="quiz_category_label">دسته‌بندی موضوعی:</string>
     <string name="library_title">کتابخانه کلمات</string>
     <string name="library_trash_title">سطل بازیافت (کلمات غیرفعال)</string>
-    <string name="library_loaded_words_count">%1$s واژه بارگذاری‌شده (اسکرول نامحدود)</string>
+    <string name="library_loaded_words_count">%1$s کلمه بارگذاری‌شده (اسکرول نامحدود)</string>
     <string name="library_audit_btn">پالایش و ادغام هوشمند</string>
     <string name="library_audit_btn_text">پالایش و ادغام</string>
-    <string name="library_total_count">%1$s واژه در کتابخانه</string>
+    <string name="library_total_count">%1$s کلمه در کتابخانه</string>
     <string name="word_add_title">افزودن واژه جدید</string>
     <string name="word_edit_title">ویرایش واژه</string>
     <string name="word_source_label_es">واژه یا عبارت مبدأ (اسپانیایی 🇪🇸)</string>
@@ -388,8 +388,8 @@
     <string name="audit_action_note">انتقال به یادداشت</string>
     <string name="audit_description">این عملیات تمامی کلمات کتابخانه را به طور هوشمند بررسی و یکپارچه می‌کند:
 
-• شناسایی و ادغام کلیه واژه‌های تکراری با حفظ بالاترین مرحله لایتنر و ترکیب تمام ترجمه‌ها
-• انتقال کاراکترهای اضافی، پرانتزها و توضیحات چسبیده به واژه به بخش یادداشت‌ها
+• شناسایی و ادغام کلیه کلمات تکراری با حفظ بالاترین مرحله لایتنر و ترکیب تمام ترجمه‌ها
+• انتقال کاراکترهای اضافی، پرانتزها و توضیحات چسبیده به کلمه به بخش یادداشت‌ها
 • جداسازی ترجمه‌های چسبیده با علامت‌های دوطرفه
 • حذف شماره‌گذاری‌های آغازین، نشانه‌ها و گیومه‌های زائد
 • به‌روزرسانی کامل پایگاه داده کتابخانه</string>

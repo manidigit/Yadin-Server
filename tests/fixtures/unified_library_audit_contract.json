@@ -1,0 +1,245 @@
+{
+  "schema": "yadin.unified_library_audit_contract.v1",
+  "description": "Single source of truth for Yadin Unified Library Audit (es & fa profiles), including AI-supervised semantic ZWNJ verdicts and cross-platform parity test cases.",
+  "directionLanguageMap": {
+    "NORMAL": "es",
+    "REVERSE": "fa"
+  },
+  "editorialNoiseSubstrings": [
+    "در ادامه، معانی فارسی هر یک از خطوط اسپانیایی",
+    "معانی فارسی هر یک از خطوط اسپانیایی",
+    "به صورت خط‌به‌خط آورده شده است"
+  ],
+  "semanticZwnjDecisions": [
+    {
+      "zwnjCollapsedKey": "باقیمانده",
+      "decision": "AUTO_MERGE",
+      "canonicalForm": "باقی‌مانده",
+      "rationale": "Same meaning (remainder / residue: el resto, el residuo); standard Persian ZWNJ orthography."
+    },
+    {
+      "zwnjCollapsedKey": "روبهرو",
+      "decision": "AUTO_MERGE",
+      "canonicalForm": "روبه‌رو",
+      "rationale": "Same word (facing / in front / opposite: delante, frente, opuesto, frontero); missing-ZWNJ spelling variant."
+    },
+    {
+      "zwnjCollapsedKey": "صاحبخانه",
+      "decision": "AUTO_MERGE",
+      "canonicalForm": "صاحب‌خانه",
+      "rationale": "Same meaning (landlord / homeowner: dueño, casero, propietario); standard Persian ZWNJ orthography."
+    },
+    {
+      "zwnjCollapsedKey": "گواهینامهرانندگی",
+      "decision": "AUTO_MERGE",
+      "canonicalForm": "گواهی‌نامه رانندگی",
+      "rationale": "Same meaning (driver's license: carnet, permiso de conducir); standard Persian ZWNJ orthography."
+    },
+    {
+      "zwnjCollapsedKey": "پاسخگو",
+      "decision": "KEEP_SEPARATE",
+      "distinctForms": [
+        {
+          "text": "پاسخگو",
+          "esHints": ["responsable"]
+        },
+        {
+          "text": "پاسخ‌گو",
+          "esHints": ["contestador"]
+        }
+      ],
+      "rationale": "Genuine semantic distinction: accountable/responsible person (el responsable) vs answering machine (el contestador)."
+    }
+  ],
+  "safeLatinAcronyms": [
+    "GPS", "USB", "ABS", "DGT", "TV", "ESP", "LED", "PIN", "VIP", "PDF",
+    "SMS", "Wi-Fi", "WiFi", "Bluetooth", "COVID", "ITV", "VMP", "GAP", "IVTM",
+    "MMA", "A1", "A2", "B1", "B2", "C1", "C2", "CO2", "km", "km/h", "Euro",
+    "N1", "M1", "M2", "M3", "DNA", "RNA", "PC", "DVD", "CD", "MP3", "HDMI",
+    "SIM", "ATM", "VAT", "IVA", "DNI", "NIE", "IBAN", "URL", "HTTP", "HTTPS",
+    "OK", "AM", "PM", "cm", "mm", "kg", "mg", "ml", "dB", "kW", "rpm", "Hz",
+    "UV", "IR", "IQ", "EQ", "HD", "4K", "3D", "2D", "AI", "App", "Email", "E-mail",
+    "pH", "B", "D"
+  ],
+  "hygieneCases": [
+    {
+      "id": "fa_clean_plain_word",
+      "text": "کتاب",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN",
+      "expectedHeadword": "کتاب",
+      "expectedNote": null
+    },
+    {
+      "id": "fa_clean_arabic_chars_and_diacritics",
+      "text": "كِتاب",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN",
+      "expectedHeadword": "کِتاب",
+      "expectedNormalizedKey": "کتاب"
+    },
+    {
+      "id": "fa_extract_safe_usage_tag",
+      "text": "کتاب (جمع)",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN",
+      "expectedHeadword": "کتاب",
+      "expectedNote": "جمع"
+    },
+    {
+      "id": "fa_keep_descriptive_paren_clean",
+      "text": "زبانه (کفش، قفل یا آتش)",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN",
+      "expectedHeadword": "زبانه (کفش، قفل یا آتش)",
+      "expectedNote": null
+    },
+    {
+      "id": "fa_keep_comma_sentence_clean",
+      "text": "در برخی فرهنگ‌ها، زن پس از ازدواج تصمیم می‌گیرد از نام خانوادگی شوهرش استفاده کند",
+      "entryType": "SENTENCE",
+      "expectedStatus": "CLEAN"
+    },
+    {
+      "id": "fa_keep_comma_phrase_clean",
+      "text": "می‌خواهم قد، وزن و فشار خون شما را اندازه‌گیری کنم",
+      "entryType": "PHRASE",
+      "expectedStatus": "CLEAN"
+    },
+    {
+      "id": "fa_keep_acronym_in_paren_clean",
+      "text": "کلاس تمرینی عضلات پایین‌تنه، شکم و پا (GAP)",
+      "entryType": "PHRASE",
+      "expectedStatus": "CLEAN"
+    },
+    {
+      "id": "fa_keep_spanish_idiom_note_in_paren_clean",
+      "text": "رد شدن در آزمون یا امتحان (در زبان عامیانه اسپانیا: dar/recibir calabazas)",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN"
+    },
+    {
+      "id": "fa_keep_moderate_multi_meaning_clean",
+      "text": "خانه، منزل، خاندان یا شرکت تجاری",
+      "entryType": "WORD",
+      "expectedStatus": "CLEAN"
+    },
+    {
+      "id": "fa_reject_empty_punct",
+      "text": "«» — ...",
+      "entryType": "WORD",
+      "expectedStatus": "REJECTED_NOISE",
+      "expectedReason": "EMPTY_OR_PUNCT_ONLY"
+    },
+    {
+      "id": "fa_reject_sql_fragment",
+      "text": "سلام SELECT * FROM concepts",
+      "entryType": "WORD",
+      "expectedStatus": "REJECTED_NOISE",
+      "expectedReason": "SQL_FRAGMENT"
+    },
+    {
+      "id": "fa_reject_editorial_prompt_leak",
+      "text": "در ادامه، معانی فارسی هر یک از خطوط اسپانیایی مربوط به این بخش به صورت خط‌به‌خط آورده شده است",
+      "entryType": "PHRASE",
+      "expectedStatus": "REJECTED_NOISE",
+      "expectedReason": "GRAMMAR_META_EXPLANATION"
+    },
+    {
+      "id": "fa_reject_pure_latin_prose",
+      "text": "This is purely an English sentence",
+      "entryType": "WORD",
+      "expectedStatus": "REJECTED_NOISE",
+      "expectedReason": "EMPTY_OR_PUNCT_ONLY"
+    }
+  ],
+  "zwnjPairCases": [
+    {
+      "id": "curated_merge_baghi_mandeh",
+      "a": "باقیمانده",
+      "aEs": ["el resto"],
+      "b": "باقی‌مانده",
+      "bEs": ["El residuo"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "باقی‌مانده"
+    },
+    {
+      "id": "curated_merge_rooberoo",
+      "a": "روبهرو",
+      "aEs": ["opuesto / opuesta"],
+      "b": "روبه‌رو",
+      "bEs": ["delante", "Frente"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "روبه‌رو"
+    },
+    {
+      "id": "curated_merge_saheb_khaneh",
+      "a": "صاحبخانه",
+      "aEs": ["El propietario / la propietaria"],
+      "b": "صاحب‌خانه",
+      "bEs": ["el dueño / la dueña"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "صاحب‌خانه"
+    },
+    {
+      "id": "curated_merge_govahinameh",
+      "a": "گواهینامه رانندگی",
+      "aEs": ["Carnet", "Permiso conducción"],
+      "b": "گواهی‌نامه رانندگی",
+      "bEs": ["El permiso de conducir"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "گواهی‌نامه رانندگی"
+    },
+    {
+      "id": "curated_keep_separate_pasokhgoo",
+      "a": "پاسخگو",
+      "aEs": ["el responsable / la responsable"],
+      "b": "پاسخ‌گو",
+      "bEs": ["el contestador"],
+      "expectedVerdict": "KEEP_SEPARATE"
+    },
+    {
+      "id": "affix_merge_miravam",
+      "a": "میروم",
+      "aEs": ["voy"],
+      "b": "می‌روم",
+      "bEs": ["me voy"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "می‌روم"
+    },
+    {
+      "id": "shared_es_merge_ketabkhaneh",
+      "a": "کتابخانه",
+      "aEs": ["la biblioteca"],
+      "b": "کتاب‌خانه",
+      "bEs": ["la biblioteca"],
+      "expectedVerdict": "AUTO_MERGE",
+      "expectedCanonical": "کتاب‌خانه"
+    },
+    {
+      "id": "unknown_distinct_es_manual_review",
+      "a": "نیکوکار",
+      "aEs": ["benefactor"],
+      "b": "نیکو کار",
+      "bEs": ["obra buena"],
+      "expectedVerdict": "MANUAL_REVIEW"
+    }
+  ],
+  "duplicateLabelCases": [
+    {
+      "rawTexts": ["سلام", "سلام"],
+      "expectedFa": "سلام (۲ مورد)",
+      "expectedEn": "سلام (2x)"
+    },
+    {
+      "rawTexts": ["سلام", "سلام", "سَلام"],
+      "expectedFa": "سلام (۲ مورد) + سَلام",
+      "expectedEn": "سلام (2x) + سَلام"
+    },
+    {
+      "rawTexts": ["کتاب", "كِتاب"],
+      "expectedFa": "کتاب + كِتاب",
+      "expectedEn": "کتاب + كِتاب"
+    }
+  ]
+}

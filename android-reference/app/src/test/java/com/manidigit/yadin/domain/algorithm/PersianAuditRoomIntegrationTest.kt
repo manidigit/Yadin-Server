@@ -144,46 +144,115 @@ class PersianAuditRoomIntegrationTest {
     }
 
     @Test
-    fun `zwnj variants require manual review and merge cleanly only when explicitly approved`() = runBlocking {
+    fun `three-tier zwnj resolution auto-merges affixes and curated synonyms, keeps distinct meanings separate, and queues only unknown pairs`() = runBlocking {
         val now = 1_750_000_000_000L
-        db.conceptDao().insertCategory(CategoryEntity(id = "cat-v", name = "افعال", sortOrder = 0, isDefault = true))
+        db.conceptDao().insertCategory(CategoryEntity(id = "cat-v", name = "عمومی", sortOrder = 0, isDefault = true))
 
-        val esId = "global-es-voy"
-        val faZwnj = "global-fa-miravam-zwnj"
-        val faPlain = "global-fa-miravam-plain"
+        val esVoy = "global-es-voy"
+        val esResto = "global-es-resto"
+        val esResiduo = "global-es-residuo"
+        val esResp = "global-es-responsable"
+        val esCont = "global-es-contestador"
+        val esBenef = "global-es-benefactor"
+        val esObra = "global-es-obra"
+        val esGap = "global-es-gap"
+
+        val faMiravamZwnj = "global-fa-miravam-zwnj"
+        val faMiravamPlain = "global-fa-miravam-plain"
+        val faBaghiPlain = "global-fa-baghi-plain"
+        val faBaghiZwnj = "global-fa-baghi-zwnj"
+        val faPasokhPlain = "global-fa-pasokh-plain"
+        val faPasokhZwnj = "global-fa-pasokh-zwnj"
+        val faNikooGlued = "global-fa-nikoo-glued"
+        val faNikooSpaced = "global-fa-nikoo-spaced"
+        val faGapPhrase = "global-fa-gap"
+        val faCommaSentence = "global-fa-sentence"
 
         db.conceptDao().insertConcepts(
             listOf(
-                ConceptEntity(id = esId, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "voy"),
-                ConceptEntity(id = faZwnj, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 2000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "می‌روم"),
-                ConceptEntity(id = faPlain, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 1000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "میروم")
+                ConceptEntity(id = esVoy, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "voy"),
+                ConceptEntity(id = esResto, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "el resto"),
+                ConceptEntity(id = esResiduo, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "El residuo"),
+                ConceptEntity(id = esResp, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "el responsable"),
+                ConceptEntity(id = esCont, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "el contestador"),
+                ConceptEntity(id = esBenef, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "benefactor"),
+                ConceptEntity(id = esObra, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "obra buena"),
+                ConceptEntity(id = esGap, entryType = EntryType.PHRASE, categoryId = "cat-v", active = true, createdAt = now, updatedAt = now, scope = "global", languageCode = "es", fullText = "clase de GAP"),
+
+                ConceptEntity(id = faMiravamZwnj, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 2000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "می‌روم"),
+                ConceptEntity(id = faMiravamPlain, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 1000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "میروم"),
+                ConceptEntity(id = faBaghiPlain, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 2000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "باقیمانده"),
+                ConceptEntity(id = faBaghiZwnj, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 1000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "باقی‌مانده"),
+                ConceptEntity(id = faPasokhPlain, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 2000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "پاسخگو"),
+                ConceptEntity(id = faPasokhZwnj, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 1000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "پاسخ‌گو"),
+                ConceptEntity(id = faNikooGlued, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 2000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "نیکوکار"),
+                ConceptEntity(id = faNikooSpaced, entryType = EntryType.WORD, categoryId = "cat-v", active = true, createdAt = now - 1000, updatedAt = now, scope = "global", languageCode = "fa", fullText = "نیکو کار"),
+                ConceptEntity(id = faGapPhrase, entryType = EntryType.PHRASE, categoryId = "cat-v", active = true, createdAt = now - 500, updatedAt = now, scope = "global", languageCode = "fa", fullText = "کلاس تمرینی عضلات پایین‌تنه، شکم و پا (GAP)"),
+                ConceptEntity(id = faCommaSentence, entryType = EntryType.SENTENCE, categoryId = "cat-v", active = true, createdAt = now - 400, updatedAt = now, scope = "global", languageCode = "fa", fullText = "در برخی فرهنگ‌ها، زن پس از ازدواج تصمیم می‌گیرد از نام خانوادگی شوهرش استفاده کند")
             )
         )
-        db.conceptDao().insertContents(listOf(ContentEntity("c-voy", esId, "es", "voy", "voy", null, 0)))
+        db.conceptDao().insertContents(
+            listOf(
+                ContentEntity("c-voy", esVoy, "es", "voy", "voy", null, 0),
+                ContentEntity("c-resto", esResto, "es", "el resto", "el resto", null, 0),
+                ContentEntity("c-residuo", esResiduo, "es", "El residuo", "el residuo", null, 0),
+                ContentEntity("c-resp", esResp, "es", "el responsable", "el responsable", null, 0),
+                ContentEntity("c-cont", esCont, "es", "el contestador", "el contestador", null, 0),
+                ContentEntity("c-benef", esBenef, "es", "benefactor", "benefactor", null, 0),
+                ContentEntity("c-obra", esObra, "es", "obra buena", "obra buena", null, 0),
+                ContentEntity("c-gap", esGap, "es", "clase de GAP", "clase de gap", null, 0)
+            )
+        )
         db.translationDao().upsertTranslations(
             listOf(
-                TranslationEntity(id = "tr-z", esId = esId, faId = faZwnj, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
-                TranslationEntity(id = "tr-p", esId = esId, faId = faPlain, scope = "global", esOrder = 1, createdAt = now, updatedAt = now)
+                TranslationEntity(id = "tr-mz", esId = esVoy, faId = faMiravamZwnj, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-mp", esId = esVoy, faId = faMiravamPlain, scope = "global", esOrder = 1, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-bp", esId = esResto, faId = faBaghiPlain, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-bz", esId = esResiduo, faId = faBaghiZwnj, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-pp", esId = esResp, faId = faPasokhPlain, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-pz", esId = esCont, faId = faPasokhZwnj, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-ng", esId = esBenef, faId = faNikooGlued, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-ns", esId = esObra, faId = faNikooSpaced, scope = "global", esOrder = 0, createdAt = now, updatedAt = now),
+                TranslationEntity(id = "tr-gap", esId = esGap, faId = faGapPhrase, scope = "global", esOrder = 0, createdAt = now, updatedAt = now)
             )
         )
 
+        // Direction isolation: NORMAL counts only 8 ES concepts; REVERSE counts only 10 FA concepts
+        val esScan = auditService.scanLibraryForAudit(CardDirection.NORMAL)
+        assertEquals("NORMAL scan must only scan ES concepts", 8, esScan.totalScanned)
+        assertEquals("Clean ES entries should not produce false manual review items", 0, esScan.needsReviewCount)
+
         val scan = auditService.scanLibraryForAudit(CardDirection.REVERSE)
-        val zwnjReview = scan.reviewItems.firstOrNull { it.mergeTargetConceptId != null && (it.conceptId == faPlain || it.conceptId == faZwnj) }
-        assertNotNull("ZWNJ pair should be queued for manual review rather than silently merged", zwnjReview)
+        assertEquals("REVERSE scan must only scan FA concepts", 10, scan.totalScanned)
+        assertEquals("Expected 2 automatic ZWNJ merges (می‌روم + باقی‌مانده)", 2, scan.mergedCount)
 
-        val unapprovedReport = auditService.applyAuditFixes(direction = CardDirection.REVERSE, approvedReviewItems = emptyList())
-        assertEquals(0, unapprovedReport.mergedCount)
-        assertNotNull(db.conceptDao().getConceptById(faZwnj))
-        assertNotNull(db.conceptDao().getConceptById(faPlain))
+        // Only the unknown distinct-meaning pair (نیکوکار / نیکو کار) should enter manual review
+        assertEquals("Expected only 1 manual review item (نیکوکار vs نیکو کار)", 1, scan.reviewItems.size)
+        val unknownReview = scan.reviewItems.first()
+        assertTrue(unknownReview.conceptId == faNikooGlued || unknownReview.conceptId == faNikooSpaced)
 
-        val approved = zwnjReview!!.copy(userDecision = AuditUserDecision.MERGE_WITH_TARGET)
+        // Verify duplicate label formatting avoids "سلام + سلام"
+        assertEquals("سلام (۲ مورد)", PersianHygieneEngine.formatDuplicateGroupLabel(listOf("سلام", "سلام"), english = false))
+
+        // Applying without approving unknown pair merges ONLY میروم and باقیمانده, leaving پاسخگو/پاسخ‌گو and نیکوکار/نیکو کار separate
+        val autoReport = auditService.applyAuditFixes(direction = CardDirection.REVERSE, approvedReviewItems = emptyList())
+        assertEquals(2, autoReport.mergedCount)
+        assertEquals(1, listOf(faMiravamZwnj, faMiravamPlain).count { db.conceptDao().getConceptById(it) != null })
+        assertEquals("می‌روم", listOf(faMiravamZwnj, faMiravamPlain).mapNotNull { db.conceptDao().getConceptById(it) }.first().fullText)
+        assertEquals(1, listOf(faBaghiPlain, faBaghiZwnj).count { db.conceptDao().getConceptById(it) != null })
+        assertEquals("باقی‌مانده", listOf(faBaghiPlain, faBaghiZwnj).mapNotNull { db.conceptDao().getConceptById(it) }.first().fullText)
+        assertNotNull(db.conceptDao().getConceptById(faPasokhPlain))
+        assertNotNull(db.conceptDao().getConceptById(faPasokhZwnj))
+        assertNotNull(db.conceptDao().getConceptById(faNikooGlued))
+        assertNotNull(db.conceptDao().getConceptById(faNikooSpaced))
+
+        // Approving the unknown pair merges it cleanly
         val approvedReport = auditService.applyAuditFixes(
             direction = CardDirection.REVERSE,
-            approvedReviewItems = listOf(approved)
+            approvedReviewItems = listOf(unknownReview.copy(userDecision = AuditUserDecision.MERGE_WITH_TARGET))
         )
         assertEquals(1, approvedReport.mergedCount)
-        val aliveCount = listOf(faZwnj, faPlain).count { db.conceptDao().getConceptById(it) != null }
-        assertEquals(1, aliveCount)
+        assertEquals(1, listOf(faNikooGlued, faNikooSpaced).count { db.conceptDao().getConceptById(it) != null })
     }
 
     @Test

@@ -611,3 +611,23 @@
    - تست یکپارچه Room برای شمارش، شروع نشست فلش‌کارت و تولید آزمون ۴گزینه‌ای جهت معکوس دوزبانه به `ReviewQueueRoomIntegrationTest.kt` افزوده شد.
    - اجرای بسته‌های تست `BilingualReviewEngineTest`، `V5CutoverConfigTest`، `ReviewRepositoryQueueTest`، `ReviewQueueRoomIntegrationTest`، `ViewModelsLogicTest` و کل `domain.algorithm.*` / `domain.config.*` / `Review*` با نتیجه **BUILD SUCCESSFUL** تأیید شد.
 4. **همگام‌سازی نسخه:** نسخه اندروید از `4.3` به `4.4` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` به‌روزرسانی شدند.
+
+---
+
+## پیوست یکپارچه‌سازی پالایش و ادغام سه‌لایه کلمات در اندروید و وب (Android 4.6)
+
+به دنبال گزارش خطای بحرانی در پالایش جهت معکوس فارسی به اسپانیایی (تولید **۱۶٬۵۶۳** مورد بازبینی دستی کاذب روی **۳۸٬۴۹۵** رکورد در اندروید، نبود پالایش فارسی در نسخه وب و نمایش برچسب تکراری `سلام ← سلام`)، ریشه‌های اصلی اصلاح و معماری در هر دو پلتفرم یکپارچه شد:
+
+1. **ریشه‌یابی دقیق:** در `VocabularyAuditService.kt`، متدهای `scanLibraryForAudit` و `applyAuditFixes` تمام مفاهیم فعال (`es + fa`) را بدون تفکیک زبان دریافت می‌کردند و موتور اعتبارسنجی اسپانیایی (`FieldValidationEngine`) را روی فیلد خالی `contents` حدود ۲۵٬۰۳۷ مفهوم فارسی اجرا می‌کردند. همچنین در نسخه وب، مودال پالایش فقط `state.allConcepts` اسپانیایی را اسکن می‌کرد و به `bilingualCatalog.faById` متصل نبود.
+2. **معماری یکپارچه سه‌لایه بر اساس جهت (`tests/fixtures/unified_library_audit_contract.json`):**
+   - `NORMAL -> es` (فقط مفاهیم اسپانیایی) و `REVERSE -> fa` (فقط مفاهیم فارسی) در اندروید (`VocabularyAuditService.kt`) و وب (`unifiedLibraryAudit.js`).
+   - **لایه ۱ (پالایش قطعی):** یکسان‌سازی حروف عربی (`ك`/`ي`/`ى`/`ة`)، استخراج برچسب‌های کوتاه پرانتزی، نگه‌داشتن جملات/عبارات و کوته‌نوشت‌های مجاز لاتین (`VMP`، `GAP`، `IVTM`، ...)، شناسایی پیام متنی نشت‌کرده (`در ادامه، معانی فارسی هر یک از خطوط اسپانیایی...`) و ادغام هم‌حوزه کلمات همسان.
+   - **لایه ۲ (تصمیم معنایی نیم‌فاصله با نظارت هوشمند):** ادغام خودکار جفت‌های تأییدشده (`باقیمانده` -> `باقی‌مانده`، `روبهرو` -> `روبه‌رو`، `صاحبخانه` -> `صاحب‌خانه`، `گواهینامهرانندگی` -> `گواهی‌نامه رانندگی`)، پیشوند/پسوندهای قطعی (`می‌`/`نمی‌`، `ها`/`های`/`تر`/`ترین`) و معادل اسپانیایی مشترک؛ تفکیک خاموش و بی‌خطای معانی متمایز (`پاسخگو` / `el responsable` در برابر `پاسخ‌گو` / `el contestador`).
+   - **لایه ۳ (بازبینی دستی محدود):** تنها موارد واقعاً خراب، کلمات تک‌واژه‌ای بیش‌ازحد انباشته (۴+ معنی) یا جفت‌های نیم‌فاصله ناشناخته با معانی متمایز وارد صف دستی می‌شوند (در تست روی **۴۸۷** ردیف واقعی `compoundFaRows` تنها **۲۴** مورد واقعی جدا شد: ۱ متن نشت‌کرده، ۱۷ کلمه پرمعنی انباشته و ۶ پرانتز یتیم).
+3. **هم‌ترازی کامل وب و اصلاح برچسب‌ها:** افزودن `web/js/domain/persianHygiene.js` و `web/js/domain/unifiedLibraryAudit.js`، اتصال `buildLibraryAuditModal` و `applyLibraryAuditPlan` (خروجی گزارش JSON صادقانه برای کاتالوگ عمومی فارسی و اعمال مستقیم روی `IndexedDB` برای کلمات شخصی)، نمایش شمارنده تکراری‌ها (`سلام (۲ مورد)` / `سلام (2x)`) در اندروید و وب، و جایگزینی برچسب‌های باقی‌مانده `واژه` در مسیرهای پالایش و کتابخانه با `کلمه/کلمات`.
+4. **نتایج تأییدیه:**
+   - اندروید: `UnifiedLibraryAuditContractTest`، `PersianAuditRoomIntegrationTest`، `VocabularyAuditServiceRoomIntegrationTest`، `PersianDifficultyClassifierTest` و `VocabularyAuditServiceTest` همگی **موفق (BUILD SUCCESSFUL)**.
+   - وب: `node --check` روی کل `web/js` و `node --test tests/*.test.mjs` (**۱۲۴ / ۱۲۴ موفق**).
+   - پایتون: `python3 -m unittest discover -s tests -p "test_*.py"` (**۸۲ / ۸۲ موفق**، ۱ ردشده قبلی).
+   - نسخه اندروید از `4.5` به `4.6` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+

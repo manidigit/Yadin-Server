@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.6 — 2026-12-25
+
+<!-- android:4.6:fa -->
+یکپارچه‌سازی کامل الگوریتم پالایش و ادغام سه‌لایه کلمات در اندروید و وب بر اساس جهت مطالعه (اسپانیایی/فارسی)، رفع نشت ۱۶٬۵۶۳ مورد بازبینی دستی کاذب در اندروید، اعمال تصمیم‌های معنایی نیم‌فاصله با نظارت هوشمند (ادغام باقی‌مانده، روبه‌رو، صاحب‌خانه، گواهی‌نامه رانندگی و تفکیک پاسخگو از پاسخ‌گو)، و نمایش شمارنده تکراری‌ها به‌جای «سلام ← سلام».
+<!-- /android -->
+
+<!-- android:4.6:en -->
+Unify 3-tier library audit & merge pipeline across Android and Web routed strictly by direction (NORMAL -> es, REVERSE -> fa), fix Android mixing FA concepts into ES validation (16,563 false manual reviews), apply AI-supervised semantic ZWNJ decisions from shared JSON fixture, and format duplicate counts cleanly.
+<!-- /android -->
+
+- افزودن قرارداد مشترک tests/fixtures/unified_library_audit_contract.json و آزمون‌های هم‌ترازی اندروید، وب و پایتون.
+- تفکیک دقیق VocabularyAuditService بر اساس جهت (NORMAL -> es، REVERSE -> fa)، به‌روزرسانی PersianHygieneEngine و PersianLibraryAuditHelper با قوانین سه‌لایه و جایگزینی برچسب‌های باقی‌مانده «واژه» با «کلمه».
+- افزودن web/js/domain/persianHygiene.js و web/js/domain/unifiedLibraryAudit.js و اتصال کامل مودال پالایش و ادغام وب به حالت معکوس فارسی (خروجی JSON برای عمومی و اعمال واقعی روی IndexedDB برای شخصی).
+
 ## Android 4.5 — 2026-12-25
 
 <!-- android:4.5:fa -->

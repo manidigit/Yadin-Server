@@ -31,7 +31,11 @@ import {
   spanishSingularCandidateKeys,
 } from '../domain/spanishMorphology.js';
 import { extractSecondTextToNote } from '../domain/fieldValidation.js';
-import { buildAuditExecutionPlan, scanVocabularyForAudit } from '../domain/vocabularyAudit.js';
+import {
+  buildUnifiedAuditExecutionPlan,
+  resolveAuditLanguageCode,
+  scanLibraryUnified,
+} from '../domain/unifiedLibraryAudit.js';
 import { analyzeGlobalDifficultyCalibration } from '../domain/vocabularyDifficultyAudit.js';
 import {
   mergePersonalWordCategoryIds,
@@ -4426,7 +4430,12 @@ export function buildBatchImportModal(ctx, options = {}) {
 export function buildLibraryAuditModal(ctx) {
   const { state, actions } = ctx;
   const isAdmin = state.user?.role === 'admin';
-  const personalCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false).length;
+  const activeDirection = state.settings?.defaultDirection === 'REVERSE' ? 'REVERSE' : 'NORMAL';
+  const auditLang = resolveAuditLanguageCode(activeDirection);
+  const isReverse = auditLang === 'fa';
+  const personalCount = isReverse
+    ? Array.from(state.bilingualCatalog?.faById?.values() || []).filter((c) => c && c.scope === 'personal' && c.active !== false).length
+    : state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false && String(c.languageCode || 'es').toLowerCase() !== 'fa').length;
 
   let selectedScope = isAdmin ? 'GLOBAL_QUEUE' : 'PERSONAL';
   let report = null;
@@ -4451,12 +4460,18 @@ export function buildLibraryAuditModal(ctx) {
   let liveRefs = null;
 
   function buildTargetConcepts(scope) {
+    if (isReverse) {
+      const allFa = Array.from(state.bilingualCatalog?.faById?.values() || []);
+      return scope === 'PERSONAL'
+        ? allFa.filter((fa) => fa && fa.scope === 'personal' && fa.active !== false)
+        : allFa.filter((fa) => fa && fa.scope !== 'personal' && fa.active !== false);
+    }
     if (scope === 'PERSONAL') {
-      return state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false);
+      return state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false && String(c.languageCode || 'es').toLowerCase() !== 'fa');
     }
     const globalMap = new Map();
     for (const c of state.allConcepts) {
-      if (c && c.scope !== 'personal' && c.active !== false) {
+      if (c && c.scope !== 'personal' && c.active !== false && String(c.languageCode || 'es').toLowerCase() !== 'fa') {
         globalMap.set(c.id, c);
       }
     }
@@ -4491,6 +4506,15 @@ export function buildLibraryAuditModal(ctx) {
     const totalOps = plan.updates.length + plan.deletes.length;
     const dismissedCount = plan.dismissedIds.length;
     if (isApplying) return 'در حال اعمال تغییرات...';
+    if (isReverse && selectedScope === 'GLOBAL_QUEUE') {
+      if (totalOps > 0) {
+        return `دریافت گزارش JSON (${formatFaNumber(totalOps)} مورد) و ثبت نادیده‌گرفته‌ها`;
+      }
+      if (dismissedCount > 0) {
+        return `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`;
+      }
+      return 'تغییری برای اعمال نیست';
+    }
     if (totalOps > 0) {
       return selectedScope === 'GLOBAL_QUEUE'
         ? `ارسال ${formatFaNumber(totalOps)} تغییر به صف انتظار انتشار`
@@ -4508,7 +4532,7 @@ export function buildLibraryAuditModal(ctx) {
    */
   function syncLiveCounters() {
     if (!report || !liveRefs) return;
-    const plan = buildAuditExecutionPlan(report, reviewItems);
+    const plan = buildUnifiedAuditExecutionPlan(report, reviewItems);
     const totalOps = plan.updates.length + plan.deletes.length;
     const dismissedCount = plan.dismissedIds.length;
     const pendingCount = reviewItems.filter((r) => r.userDecision === 'PENDING').length;
@@ -4567,12 +4591,12 @@ export function buildLibraryAuditModal(ctx) {
       listNode.appendChild(
         el('div', { className: 'audit-action-card' },
           el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
-            el('span', { className: 'es-text', dir: 'ltr', style: { fontWeight: 700, fontSize: '0.9rem' } }, act.title),
+            el('span', { className: isReverse ? '' : 'es-text', dir: isReverse ? 'rtl' : 'ltr', style: { fontWeight: 700, fontSize: '0.9rem' } }, act.title),
             el('span', { className: `badge ${act.type === 'MERGE' ? 'badge-warning' : 'badge-primary'}` },
               act.type === 'MERGE' ? 'ادغام' : 'پالایش'
             )
           ),
-          el('div', { className: 'muted', style: { fontSize: '0.78rem' } }, act.subtitle),
+          el('div', { className: 'muted', dir: isReverse ? 'rtl' : 'auto', style: { fontSize: '0.78rem' } }, act.subtitle),
           act.detail
             ? el('div', { style: { fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 } }, act.detail)
             : null
@@ -4596,23 +4620,23 @@ export function buildLibraryAuditModal(ctx) {
 
     const wordInput = el('input', {
       type: 'text',
-      className: 'input es-text',
-      dir: 'ltr',
+      className: isReverse ? 'input' : 'input es-text',
+      dir: isReverse ? 'rtl' : 'ltr',
       style: { padding: '7px 10px', fontSize: '0.86rem' },
       value: item.suggestedWord || '',
       disabled: isApplying,
-      placeholder: 'واژه اسپانیایی نهایی',
+      placeholder: isReverse ? 'کلمه فارسی نهایی' : 'کلمه اسپانیایی نهایی',
       onInput: (e) => { item.suggestedWord = e.target.value; },
     });
 
     const transInput = el('input', {
       type: 'text',
-      className: 'input',
-      dir: 'rtl',
+      className: isReverse ? 'input es-text' : 'input',
+      dir: isReverse ? 'ltr' : 'rtl',
       style: { padding: '7px 10px', fontSize: '0.86rem' },
       value: item.suggestedTranslation || '',
       disabled: isApplying,
-      placeholder: 'ترجمه‌های فارسی (با ویرگول جدا کنید)',
+      placeholder: isReverse ? 'معادل‌های اسپانیایی' : 'ترجمه‌های فارسی (با ویرگول جدا کنید)',
       onInput: (e) => { item.suggestedTranslation = e.target.value; },
     });
 
@@ -4712,28 +4736,28 @@ export function buildLibraryAuditModal(ctx) {
       el('div', { className: 'audit-compare-box' },
         el('div', { className: 'audit-compare-row' },
           el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, isDup ? 'کلمه اول' : 'کلمه فعلی'),
-          el('strong', { className: 'es-text', dir: 'ltr' }, item.originalWord || '—'),
+          el('strong', { className: isReverse ? '' : 'es-text', dir: isReverse ? 'rtl' : 'ltr' }, item.originalWord || '—'),
           item.originalTranslation
-            ? el('span', { className: 'muted', dir: 'rtl' }, `← ${item.originalTranslation}`)
-            : el('span', { className: 'muted' }, '(بدون ترجمه فارسی)')
+            ? el('span', { className: 'muted', dir: isReverse ? 'ltr' : 'rtl' }, `← ${item.originalTranslation}`)
+            : el('span', { className: 'muted' }, isReverse ? '(بدون معادل اسپانیایی)' : '(بدون ترجمه فارسی)')
         ),
-        isDup && item.partnerWord
+        isDup && (item.partnerWord || item.mergeTargetWord)
           ? el('div', { className: 'audit-compare-row' },
               el('span', { className: 'badge badge-muted', style: { fontSize: '0.7rem' } }, 'همتای مشکوک'),
-              el('strong', { className: 'es-text', dir: 'ltr' }, item.partnerWord),
-              item.partnerTranslation
-                ? el('span', { className: 'muted', dir: 'rtl' }, `← ${item.partnerTranslation}`)
+              el('strong', { className: isReverse ? '' : 'es-text', dir: isReverse ? 'rtl' : 'ltr' }, item.partnerWord || item.mergeTargetWord),
+              (item.partnerTranslation || item.mergeTargetTranslation)
+                ? el('span', { className: 'muted', dir: isReverse ? 'ltr' : 'rtl' }, `← ${item.partnerTranslation || item.mergeTargetTranslation}`)
                 : null
             )
           : null
       ),
       el('div', { className: 'grid-2', style: { gap: '8px' } },
         el('div', {},
-          el('span', { className: 'audit-field-label' }, 'واژه اسپانیایی نهایی'),
+          el('span', { className: 'audit-field-label' }, isReverse ? 'کلمه فارسی نهایی' : 'کلمه اسپانیایی نهایی'),
           wordInput
         ),
         el('div', {},
-          el('span', { className: 'audit-field-label' }, 'ترجمه‌های فارسی (با ویرگول جدا کنید)'),
+          el('span', { className: 'audit-field-label' }, isReverse ? 'معادل‌های اسپانیایی' : 'ترجمه‌های فارسی (با ویرگول جدا کنید)'),
           transInput
         )
       ),
@@ -4807,10 +4831,14 @@ export function buildLibraryAuditModal(ctx) {
     setTimeout(() => {
       try {
         const targets = buildTargetConcepts(selectedScope);
-        const globalForOverlap = selectedScope === 'PERSONAL'
-          ? (state.allConcepts || []).filter((c) => c.scope !== 'personal' && c.active !== false)
+        const globalForOverlap = selectedScope === 'PERSONAL' && !isReverse
+          ? (state.allConcepts || []).filter((c) => c.scope !== 'personal' && c.active !== false && String(c.languageCode || 'es').toLowerCase() !== 'fa')
           : [];
-        const scanResult = scanVocabularyForAudit(targets, {
+        const scanResult = scanLibraryUnified({
+          direction: activeDirection,
+          scope: selectedScope,
+          esConcepts: isReverse ? [] : targets,
+          bilingualCatalog: state.bilingualCatalog || null,
           learningMap: state.learningMap,
           dismissedIds: getDismissedSet(),
           globalConceptsForOverlap: globalForOverlap,
@@ -4829,7 +4857,7 @@ export function buildLibraryAuditModal(ctx) {
 
   async function applyPlan() {
     if (!report || isApplying) return;
-    const plan = buildAuditExecutionPlan(report, reviewItems);
+    const plan = buildUnifiedAuditExecutionPlan(report, reviewItems);
     const totalOps = plan.updates.length + plan.deletes.length;
     if (totalOps === 0 && plan.dismissedIds.length === 0) return;
 
@@ -4893,8 +4921,8 @@ export function buildLibraryAuditModal(ctx) {
           renderAll();
         },
       },
-        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, 'کتابخانهٔ عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
-        el('option', { value: 'PERSONAL', selected: selectedScope === 'PERSONAL' }, `کتابخانه شخصی من (${formatFaNumber(personalCount)} واژه) — اعمال مستقیم`)
+        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, isReverse ? 'کاتالوگ عمومی فارسی — اسکن یکپارچه و گزارش پالایش' : 'کتابخانهٔ عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
+        el('option', { value: 'PERSONAL', selected: selectedScope === 'PERSONAL' }, `کتابخانه شخصی من (${formatFaNumber(personalCount)} کلمه) — اعمال مستقیم`)
       );
 
       bodyHost.appendChild(
@@ -4904,14 +4932,14 @@ export function buildLibraryAuditModal(ctx) {
         )
       );
 
-      if (personalCount > 0 && !report && !isScanning) {
+      if (personalCount > 0 && !report && !isScanning && !isReverse) {
         bodyHost.appendChild(
           el('div', {
             className: 'stat-tile row-between',
             style: { padding: '8px 12px', gap: '8px', flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center' },
           },
             el('span', { className: 'muted', style: { fontSize: '0.82rem' } },
-              `شما ${formatFaNumber(personalCount)} واژه شخصی دارید که می‌توانید به‌صورت انتخابی به صف انتشار عمومی منتقل کنید.`
+              `شما ${formatFaNumber(personalCount)} کلمه شخصی دارید که می‌توانید به‌صورت انتخابی به صف انتشار عمومی منتقل کنید.`
             ),
             el('button', {
               type: 'button',
@@ -4928,7 +4956,9 @@ export function buildLibraryAuditModal(ctx) {
     if (isScanning) {
       bodyHost.appendChild(
         el('div', { className: 'empty-state', style: { padding: '32px 16px' } },
-          'در حال اسکن و تحلیل هوشمند کلمات (بررسی نگارش، نیم‌فاصله، حروف تعریف El/La، مفرد/جمع و مذکر/مؤنث)... لطفاً چند لحظه صبر کنید.'
+          isReverse
+            ? 'در حال اسکن و تحلیل هوشمند کلمات فارسی (بررسی نگارش، نیم‌فاصله هوشمند، تکراری‌ها و حذف موارد جعلی)... لطفاً چند لحظه صبر کنید.'
+            : 'در حال اسکن و تحلیل هوشمند کلمات اسپانیایی (بررسی نگارش، حروف تعریف El/La، مفرد/جمع و مذکر/مؤنث)... لطفاً چند لحظه صبر کنید.'
         )
       );
       footHost.appendChild(
@@ -4945,15 +4975,21 @@ export function buildLibraryAuditModal(ctx) {
       bodyHost.appendChild(
         el('div', { className: 'audit-action-card', style: { padding: '14px', gap: '8px' } },
           el('div', { className: 'row-between' },
-            el('strong', {}, selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن کتابخانهٔ عمومی (با لحاظ صف انتظار فعلی)' : 'آماده اسکن کتابخانه شخصی'),
-            el('span', { className: 'badge badge-primary' }, `${formatFaNumber(targetList.length)} واژه فعال`)
+            el('strong', {}, isReverse
+              ? (selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن کاتالوگ عمومی فارسی (جهت معکوس)' : 'آماده اسکن کلمات فارسی کتابخانه شخصی')
+              : (selectedScope === 'GLOBAL_QUEUE' ? 'آماده اسکن کتابخانهٔ عمومی (با لحاظ صف انتظار فعلی)' : 'آماده اسکن کتابخانه شخصی')),
+            el('span', { className: 'badge badge-primary' }, `${formatFaNumber(targetList.length)} کلمه فعال`)
           ),
           el('div', { className: 'muted', style: { fontSize: '0.84rem', lineHeight: 1.7 } },
-            'ابتدا یک اسکن امن و بدون تغییر انجام می‌شود تا گزارش کامل پالایش و ادغام را ببینید: حذف شماره‌گذاری و کاراکترهای مخفی، اصلاح علائم ¿/¡ اسپانیایی، یکسان‌سازی نگارش و نیم‌فاصله فارسی، ادغام هوشمند تکراری‌ها (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) و جداسازی موارد مشکوک برای بازبینی دستی.'
+            isReverse
+              ? 'این اسکن دقیقاً با الگوریتم یکپارچه سه لایه اندروید اجرا می‌شود: (۱) پالایش قطعی کاراکترهای عربی و ادغام کلمات همسان در همان محدوده، (۲) تشخیص هوشمند نیم‌فاصله بر اساس قوانین تأییدشده (مانند ادغام باقی‌مانده و روبه‌رو، تفکیک پاسخگو از پاسخ‌گو)، و (۳) صف بازبینی دستی فقط برای موارد واقعاً نامشخص یا متن‌های خراب.'
+              : 'ابتدا یک اسکن امن و بدون تغییر انجام می‌شود تا گزارش کامل پالایش و ادغام را ببینید: حذف شماره‌گذاری و کاراکترهای مخفی، اصلاح علائم ¿/¡ اسپانیایی، یکسان‌سازی نگارش، ادغام هوشمند تکراری‌ها (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) و جداسازی موارد مشکوک برای بازبینی دستی.'
           ),
           selectedScope === 'GLOBAL_QUEUE'
             ? el('div', { style: { fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 } },
-                'در حالت کتابخانهٔ عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
+                isReverse
+                  ? 'در نسخه وب، تغییر مستقیم متن/ادغام کاتالوگ عمومی فارسی هنوز روی سرور انجام نمی‌شود؛ می‌توانید گزارش JSON را ذخیره کنید و موارد نادیده‌گرفته‌شده را ثبت نمایید (ویرایش فراداده فارسی در پنل کاتالوگ فارسی در دسترس است).'
+                  : 'در حالت کتابخانهٔ عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
               )
             : null
         )
@@ -5030,7 +5066,7 @@ export function buildLibraryAuditModal(ctx) {
           style: { padding: '10px 12px', gap: '4px', borderColor: 'var(--primary)' },
         },
           el('strong', { style: { fontSize: '0.84rem', color: 'var(--primary)' } },
-            `هم‌پوشانی اطلاعاتی با کتابخانهٔ عمومی (${formatFaNumber(report.globalOverlaps.length)} واژه)`
+            `هم‌پوشانی اطلاعاتی با کتابخانهٔ عمومی (${formatFaNumber(report.globalOverlaps.length)} کلمه)`
           ),
           el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
             `نمونه: ${report.globalOverlaps.slice(0, 6).map((o) => o.sourceText).join('، ')}${report.globalOverlaps.length > 6 ? ' ...' : ''} — کلمات شخصی شما به‌صورت خودکار حذف نمی‌شوند.`
@@ -5065,7 +5101,7 @@ export function buildLibraryAuditModal(ctx) {
 
     if (report.actionsPreview.length === 0 && reviewItems.length === 0) {
       summaryPanel.appendChild(
-        el('div', { className: 'alert-success' }, 'عالی! هیچ واژه تکراری، خطای نگارشی یا مورد ناقصی در این محدوده یافت نشد.')
+        el('div', { className: 'alert-success' }, 'عالی! هیچ کلمه تکراری، خطای نگارشی یا مورد ناقصی در این محدوده یافت نشد.')
       );
     } else if (report.actionsPreview.length === 0) {
       summaryPanel.appendChild(
@@ -5241,9 +5277,11 @@ export function buildLibraryAuditModal(ctx) {
   return el('div', { className: 'modal-card audit-modal-card' },
     el('div', { className: 'audit-modal-head' },
       el('div', {},
-        el('h3', { style: { margin: 0 } }, 'پالایش و ادغام هوشمند کتابخانه'),
+        el('h3', { style: { margin: 0 } }, isReverse ? 'پالایش و ادغام هوشمند کلمات فارسی (معکوس)' : 'پالایش و ادغام هوشمند کتابخانه اسپانیایی'),
         el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '2px' } },
-          'اسکن امن، پالایش نگارشی و ادغام هوشمند کلمات تکراری'
+          isReverse
+            ? 'الگوریتم یکپارچه سه لایه فارسی: پاکسازی قطعی، نیم‌فاصله هوشمند و بازبینی محدود'
+            : 'اسکن امن، پالایش نگارشی و ادغام هوشمند کلمات تکراری'
         )
       ),
       closeTopBtn

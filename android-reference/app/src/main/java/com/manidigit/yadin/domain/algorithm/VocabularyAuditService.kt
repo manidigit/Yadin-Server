@@ -35,8 +35,8 @@ import java.util.UUID
  * ۱. اسکن اولیه ایمن و گزارش‌گیری بدون تغییر داده (Pre-Scan / Audit Report Mode).
  * ۲. تشخیص، تفکیک و تشکیل صف بازبینی دستی برای موارد مشکوک، چندخطی یا با اطمینان زیر ۸۰٪.
  * ۳. امکان ویرایش دستی و انتقال مطمئن توضیحات به یادداشت قبل از اعمال در پایگاه داده.
- * ۴. شناسایی و ادغام (Merge) کلیه کلمات تکراری در کتابخانه (از جمله تشخیص هوشمند حروف تعریف El/La بدون حذف آن‌ها از واژه) با حفظ فرم دارای حرف تعریف و بالاترین مرحله جعبه لایتنر کاربر.
- * ۵. استخراج پرانتزها، نقش‌های گرامری و توضیحات چسبیده به متن واژه و انتقال منظم آن‌ها به بخش یادداشت‌ها.
+ * ۴. شناسایی و ادغام (Merge) کلیه کلمات تکراری در کتابخانه (از جمله تشخیص هوشمند حروف تعریف El/La بدون حذف آن‌ها از کلمه) با حفظ فرم دارای حرف تعریف و بالاترین مرحله جعبه لایتنر کاربر.
+ * ۵. استخراج پرانتزها، نقش‌های گرامری و توضیحات چسبیده به متن کلمه و انتقال منظم آن‌ها به بخش یادداشت‌ها.
  * ۶. اصلاح نشانه‌گذاری‌های آسیب‌دیده اسپانیایی (مانند ¿...;¿).
  */
 class VocabularyAuditService(
@@ -729,21 +729,23 @@ class VocabularyAuditService(
         direction: CardDirection = CardDirection.NORMAL,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): LibraryAuditReport = withContext(Dispatchers.Default) {
-        val (sourceLang, _) = direction.resolveSourceAndTarget()
-        val allConcepts = withContext(Dispatchers.IO) { conceptDao.getAllConcepts().filter { it.active } }
-        val totalScanned = allConcepts.size
-
         val dismissedSet = withContext(Dispatchers.IO) { loadDismissedSignatures() }
-        val faScan = withContext(Dispatchers.IO) {
-            PersianLibraryAuditHelper.scanPersianConcepts(
-                database = database,
-                conceptDao = conceptDao,
-                learningDao = learningDao,
-                dismissedSet = dismissedSet
-            )
-        }
 
-        if (totalScanned == 0) {
+        // Unified direction routing:
+        // REVERSE -> pure Persian (`fa`) audit profile (never run ES validator on `fa` concepts)
+        // NORMAL  -> pure Spanish (`es`) audit profile (exclude `fa` catalog concepts)
+        if (direction == CardDirection.REVERSE) {
+            val faScan = withContext(Dispatchers.IO) {
+                PersianLibraryAuditHelper.scanPersianConcepts(
+                    database = database,
+                    conceptDao = conceptDao,
+                    learningDao = learningDao,
+                    dismissedSet = dismissedSet
+                )
+            }
+            if (faScan.totalScanned > 0) {
+                onProgress(faScan.totalScanned, faScan.totalScanned)
+            }
             return@withContext LibraryAuditReport(
                 totalScanned = faScan.totalScanned,
                 mergedCount = faScan.mergedCount,
@@ -752,6 +754,24 @@ class VocabularyAuditService(
                 actions = faScan.actions,
                 needsReviewCount = faScan.reviewItems.size,
                 reviewItems = faScan.reviewItems
+            )
+        }
+
+        val (sourceLang, _) = direction.resolveSourceAndTarget()
+        val allConcepts = withContext(Dispatchers.IO) {
+            conceptDao.getAllConcepts().filter { it.active && !it.languageCode.equals("fa", ignoreCase = true) }
+        }
+        val totalScanned = allConcepts.size
+
+        if (totalScanned == 0) {
+            return@withContext LibraryAuditReport(
+                totalScanned = 0,
+                mergedCount = 0,
+                cleanedCount = 0,
+                totalRemaining = 0,
+                actions = emptyList(),
+                needsReviewCount = 0,
+                reviewItems = emptyList()
             )
         }
 
@@ -865,7 +885,10 @@ class VocabularyAuditService(
         partition.definiteMergeGroups.forEach { items ->
             duplicateCount += (items.size - 1)
             val preferredWord = TextUtilities.selectPreferredSpanishHeadword(items.map { it.cleanedResult.cleanSourceText })
-            val originalForms = items.map { it.sourceContent?.text ?: it.cleanedResult.cleanSourceText }.distinct().joinToString(" + ")
+            val originalForms = PersianHygieneEngine.formatDuplicateGroupLabel(
+                items.map { it.sourceContent?.text ?: it.cleanedResult.cleanSourceText },
+                english = isEn
+            )
             val hasPluralItem = items.any { isPluralInGroup(it, items) }
             actions.add(
                 AuditActionDetail(
@@ -879,7 +902,7 @@ class VocabularyAuditService(
                         )
                     } else {
                         tr(
-                            "امکان ادغام ${items.size} واژه هم‌ریشه با حفظ فرم «$preferredWord» و بالاترین مرحله مرور",
+                            "امکان ادغام ${items.size} کلمه هم‌ریشه با حفظ فرم «$preferredWord» و بالاترین مرحله مرور",
                             "Can merge ${items.size} duplicate words keeping «$preferredWord» and highest review stage"
                         )
                     }
@@ -919,21 +942,16 @@ class VocabularyAuditService(
             }
         }
 
-        val combinedTotalScanned = totalScanned + faScan.totalScanned
-        val combinedMerged = duplicateCount + faScan.mergedCount
-        val combinedCleaned = autoCleanCount + faScan.cleanedCount
-        val combinedActions = actions + faScan.actions
-        val combinedReviewItems = reviewItems + faScan.reviewItems
-        val totalRemaining = combinedTotalScanned - combinedMerged
+        val totalRemaining = totalScanned - duplicateCount
 
         LibraryAuditReport(
-            totalScanned = combinedTotalScanned,
-            mergedCount = combinedMerged,
-            cleanedCount = combinedCleaned,
+            totalScanned = totalScanned,
+            mergedCount = duplicateCount,
+            cleanedCount = autoCleanCount,
             totalRemaining = totalRemaining,
-            actions = combinedActions,
-            needsReviewCount = combinedReviewItems.size,
-            reviewItems = combinedReviewItems
+            actions = actions,
+            needsReviewCount = reviewItems.size,
+            reviewItems = reviewItems
         )
     }
 
@@ -1094,11 +1112,10 @@ class VocabularyAuditService(
             .map { it.conceptId }
             .toSet()
 
-        // ۲. پیش‌فراخوانی دسته‌جمعی داده‌ها خارج از ترنزاکشن
-        val allConcepts = withContext(Dispatchers.IO) { conceptDao.getAllConcepts().filter { it.active } }
-        val totalScanned = allConcepts.size
-
-        if (totalScanned == 0) {
+        // Unified direction routing:
+        // REVERSE -> pure Persian (`fa`) fixes only (never mix or run ES rules on `fa` concepts)
+        // NORMAL  -> pure Spanish (`es`) fixes only (exclude `fa` catalog concepts)
+        if (direction == CardDirection.REVERSE) {
             val faOnlyOutcome = withContext(Dispatchers.IO) {
                 PersianLibraryAuditHelper.applyPersianAuditFixes(
                     database = database,
@@ -1109,6 +1126,9 @@ class VocabularyAuditService(
                     skippedReviewEditIds = skippedFaReviewIds
                 )
             }
+            if (faOnlyOutcome.totalScanned > 0) {
+                onProgress(faOnlyOutcome.totalScanned, faOnlyOutcome.totalScanned)
+            }
             val finalScanned = faOnlyOutcome.totalScanned
             val finalMerged = mergedCount + faOnlyOutcome.mergedCount
             val finalCleaned = cleanedCount + faOnlyOutcome.cleanedCount
@@ -1118,6 +1138,22 @@ class VocabularyAuditService(
                 cleanedCount = finalCleaned,
                 totalRemaining = finalScanned - finalMerged,
                 actions = actions + faOnlyOutcome.actions
+            )
+        }
+
+        // ۲. پیش‌فراخوانی دسته‌جمعی داده‌ها خارج از ترنزاکشن (فقط کلمات اسپانیایی)
+        val allConcepts = withContext(Dispatchers.IO) {
+            conceptDao.getAllConcepts().filter { it.active && !it.languageCode.equals("fa", ignoreCase = true) }
+        }
+        val totalScanned = allConcepts.size
+
+        if (totalScanned == 0) {
+            return@withContext LibraryAuditReport(
+                totalScanned = 0,
+                mergedCount = mergedCount,
+                cleanedCount = cleanedCount,
+                totalRemaining = 0,
+                actions = actions
             )
         }
 
@@ -1458,7 +1494,10 @@ class VocabularyAuditService(
             conceptsToDeletePerm.addAll(duplicateIds)
 
             mergedCount += duplicates.size
-            val originalForms = items.map { it.sourceContent?.text ?: it.cleanedResult.cleanSourceText }.distinct().joinToString(" + ")
+            val originalForms = PersianHygieneEngine.formatDuplicateGroupLabel(
+                items.map { it.sourceContent?.text ?: it.cleanedResult.cleanSourceText },
+                english = isEn
+            )
             actions.add(
                 AuditActionDetail(
                     originalText = originalForms,
@@ -1471,7 +1510,7 @@ class VocabularyAuditService(
                         )
                     } else {
                         tr(
-                            "ادغام ${duplicates.size + 1} واژه تکراری به «$preferredSourceText» (مرحله: $bestStage، تعداد ترجمه‌ها: ${mergedTranslations.size})",
+                            "ادغام ${duplicates.size + 1} کلمه تکراری به «$preferredSourceText» (مرحله: $bestStage، تعداد ترجمه‌ها: ${mergedTranslations.size})",
                             "Merged ${duplicates.size + 1} duplicate words into «$preferredSourceText» (stage: $bestStage, translations: ${mergedTranslations.size})"
                         )
                     }
@@ -1653,28 +1692,13 @@ class VocabularyAuditService(
             }
         }
 
-        val faFixOutcome = withContext(Dispatchers.IO) {
-            PersianLibraryAuditHelper.applyPersianAuditFixes(
-                database = database,
-                conceptDao = conceptDao,
-                learningDao = learningDao,
-                reviewSessionDao = reviewSessionDao,
-                explicitMergeTargets = faExplicitMergeTargets,
-                skippedReviewEditIds = skippedFaReviewIds
-            )
-        }
-
-        val combinedTotalScanned = totalScanned + faFixOutcome.totalScanned
-        val combinedMerged = mergedCount + faFixOutcome.mergedCount
-        val combinedCleaned = cleanedCount + faFixOutcome.cleanedCount
-        val combinedActions = actions + faFixOutcome.actions
-        val totalRemaining = combinedTotalScanned - combinedMerged
+        val totalRemaining = totalScanned - mergedCount
         LibraryAuditReport(
-            totalScanned = combinedTotalScanned,
-            mergedCount = combinedMerged,
-            cleanedCount = combinedCleaned,
+            totalScanned = totalScanned,
+            mergedCount = mergedCount,
+            cleanedCount = cleanedCount,
             totalRemaining = totalRemaining,
-            actions = combinedActions,
+            actions = actions,
             needsReviewCount = 0,
             reviewItems = emptyList()
         )

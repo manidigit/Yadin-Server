@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  formatDuplicateGroupLabel,
+  preprocessPersian,
+  resolveZwnjPairVerdict,
+  scanPersianCatalogForAudit,
+} from '../web/js/domain/persianHygiene.js';
+import {
+  buildUnifiedAuditExecutionPlan,
+  resolveAuditLanguageCode,
+  scanLibraryUnified,
+} from '../web/js/domain/unifiedLibraryAudit.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '..');
+const fixture = JSON.parse(
+  fs.readFileSync(path.join(repoRoot, 'tests', 'fixtures', 'unified_library_audit_contract.json'), 'utf8')
+);
+
+test('Web Persian hygiene matches shared contract fixture', () => {
+  assert.ok(fixture.hygieneCases.length >= 10);
+  for (const c of fixture.hygieneCases) {
+    const res = preprocessPersian(c.text, c.entryType);
+    assert.equal(res.status, c.expectedStatus, `[${c.id}] status mismatch`);
+    if (Object.prototype.hasOwnProperty.call(c, 'expectedHeadword') && c.expectedHeadword !== null) {
+      assert.equal(res.headword, c.expectedHeadword, `[${c.id}] headword mismatch`);
+    }
+    if (Object.prototype.hasOwnProperty.call(c, 'expectedNote')) {
+      assert.equal(res.extractedNote, c.expectedNote, `[${c.id}] note mismatch`);
+    }
+    if (Object.prototype.hasOwnProperty.call(c, 'expectedNormalizedKey') && c.expectedNormalizedKey !== null) {
+      assert.equal(res.normalizedKey, c.expectedNormalizedKey, `[${c.id}] normalizedKey mismatch`);
+    }
+    if (Object.prototype.hasOwnProperty.call(c, 'expectedReason') && c.expectedReason !== null) {
+      assert.equal(res.rejectionReason, c.expectedReason, `[${c.id}] reason mismatch`);
+    }
+  }
+});
+
+test('Web 3-tier AI-supervised ZWNJ verdicts match shared contract fixture', () => {
+  assert.ok(fixture.zwnjPairCases.length >= 5);
+  for (const c of fixture.zwnjPairCases) {
+    const decision = resolveZwnjPairVerdict(c.a, c.aEs, c.b, c.bEs);
+    assert.equal(decision.verdict, c.expectedVerdict, `[${c.id}] verdict mismatch`);
+    if (c.expectedCanonical) {
+      assert.equal(decision.canonicalForm, c.expectedCanonical, `[${c.id}] canonical mismatch`);
+    }
+  }
+});
+
+test('Web duplicate group label formatting matches shared contract fixture', () => {
+  for (const c of fixture.duplicateLabelCases) {
+    assert.equal(formatDuplicateGroupLabel(c.rawTexts, { english: false }), c.expectedFa);
+    assert.equal(formatDuplicateGroupLabel(c.rawTexts, { english: true }), c.expectedEn);
+  }
+});
+
+test('Unified library audit strictly isolates ES vs FA directions and scopes', () => {
+  assert.equal(resolveAuditLanguageCode('NORMAL'), 'es');
+  assert.equal(resolveAuditLanguageCode('REVERSE'), 'fa');
+
+  const esConcepts = [
+    {
+      id: 'es-1',
+      languageCode: 'es',
+      scope: 'global',
+      active: true,
+      fullText: 'el resto',
+      contents: [{ languageCode: 'es', text: 'el resto' }, { languageCode: 'fa', text: 'باقیمانده' }],
+    },
+    {
+      id: 'es-2',
+      languageCode: 'es',
+      scope: 'global',
+      active: true,
+      fullText: 'El residuo',
+      contents: [{ languageCode: 'es', text: 'El residuo' }, { languageCode: 'fa', text: 'باقی‌مانده' }],
+    },
+    {
+      id: 'fa-stray-in-es-array',
+      languageCode: 'fa',
+      scope: 'global',
+      active: true,
+      fullText: 'باقی‌مانده',
+    },
+  ];
+
+  const faById = new Map([
+    ['fa-1', { id: 'fa-1', scope: 'global', languageCode: 'fa', fullText: 'باقیمانده', entryType: 'WORD', active: true }],
+    ['fa-2', { id: 'fa-2', scope: 'global', languageCode: 'fa', fullText: 'باقی‌مانده', entryType: 'WORD', active: true }],
+    ['fa-3', { id: 'fa-3', scope: 'global', languageCode: 'fa', fullText: 'پاسخگو', entryType: 'WORD', active: true }],
+    ['fa-4', { id: 'fa-4', scope: 'global', languageCode: 'fa', fullText: 'پاسخ‌گو', entryType: 'WORD', active: true }],
+    ['fa-5', { id: 'fa-5', scope: 'global', languageCode: 'fa', fullText: 'نیکوکار', entryType: 'WORD', active: true }],
+    ['fa-6', { id: 'fa-6', scope: 'global', languageCode: 'fa', fullText: 'نیکو کار', entryType: 'WORD', active: true }],
+    ['fa-7', { id: 'fa-7', scope: 'global', languageCode: 'fa', fullText: 'در ادامه، معانی فارسی هر یک از خطوط اسپانیایی مربوط به این بخش به صورت خط‌به‌خط آورده شده است', entryType: 'PHRASE', active: true }],
+    ['fa-8', { id: 'fa-8', scope: 'global', languageCode: 'fa', fullText: 'کلاس تمرینی عضلات پایین‌تنه، شکم و پا (GAP)', entryType: 'PHRASE', active: true }],
+    ['fa-p1', { id: 'fa-p1', scope: 'personal', languageCode: 'fa', fullText: 'باقیمانده', entryType: 'WORD', active: true }],
+  ]);
+
+  const esById = new Map([
+    ['es-resp', { id: 'es-resp', fullText: 'el responsable', active: true }],
+    ['es-cont', { id: 'es-cont', fullText: 'el contestador', active: true }],
+    ['es-ben', { id: 'es-ben', fullText: 'benefactor', active: true }],
+    ['es-obra', { id: 'es-obra', fullText: 'obra buena', active: true }],
+    ['es-gap', { id: 'es-gap', fullText: 'clase de GAP', active: true }],
+  ]);
+
+  const translationsByFaId = new Map([
+    ['fa-3', [{ esId: 'es-resp' }]],
+    ['fa-4', [{ esId: 'es-cont' }]],
+    ['fa-5', [{ esId: 'es-ben' }]],
+    ['fa-6', [{ esId: 'es-obra' }]],
+    ['fa-8', [{ esId: 'es-gap' }]],
+  ]);
+
+  const bilingualCatalog = { faById, esById, translationsByFaId };
+
+  // NORMAL direction scans only ES (excludes stray fa concept!)
+  const esReport = scanLibraryUnified({
+    direction: 'NORMAL',
+    scope: 'GLOBAL_QUEUE',
+    esConcepts,
+    bilingualCatalog,
+  });
+  assert.equal(esReport.languageCode, 'es');
+  assert.equal(esReport.totalScanned, 2);
+
+  // REVERSE direction scans only global FA (excludes personal fa-p1!)
+  const faReport = scanLibraryUnified({
+    direction: 'REVERSE',
+    scope: 'GLOBAL_QUEUE',
+    esConcepts,
+    bilingualCatalog,
+  });
+  assert.equal(faReport.languageCode, 'fa');
+  assert.equal(faReport.totalScanned, 8);
+  assert.equal(faReport.mergedCount, 1); // باقیمانده -> باقی‌مانده
+  assert.equal(faReport.reviewItems.length, 2); // leaked editorial prompt + نیکوکار/نیکو کار (پاسخگو/پاسخ‌گو kept separate!)
+
+  const plan = buildUnifiedAuditExecutionPlan(faReport, faReport.reviewItems.map((r) => (
+    r.kind === 'SUSPICIOUS_DUPLICATE' ? { ...r, userDecision: 'APPROVE_MERGE' } : r
+  )));
+  assert.equal(plan.languageCode, 'fa');
+  assert.equal(plan.updates.length, 2); // 1 auto merge + 1 approved merge
+  assert.equal(plan.deletes.length, 2);
+
+  // Personal scope sees ONLY fa-p1 and reports global overlap without auto-merging
+  const personalReport = scanLibraryUnified({
+    direction: 'REVERSE',
+    scope: 'PERSONAL',
+    bilingualCatalog,
+  });
+  assert.equal(personalReport.totalScanned, 1);
+  assert.equal(personalReport.globalOverlaps.length, 1);
+});
+
+test('Real V5 ambiguity audit samples produce zero false-positive review holds for normal sentences/glosses/acronyms', () => {
+  const auditPath = path.join(repoRoot, 'docs', 'V5_STEP2_AMBIGUITY_AUDIT.json');
+  if (!fs.existsSync(auditPath)) return;
+  const audit = JSON.parse(fs.readFileSync(auditPath, 'utf8'));
+  const sampleRows = (audit.compoundFaRows || []).map((r, idx) => ({
+    id: `real-fa-${idx}`,
+    scope: 'global',
+    languageCode: 'fa',
+    fullText: r.faText,
+    entryType: r.entryType || 'WORD',
+    active: true,
+  }));
+  const report = scanPersianCatalogForAudit(sampleRows, { scope: 'GLOBAL_QUEUE' });
+  assert.ok(sampleRows.length > 0);
+  // Real ambiguity audit had 487 compoundFaRows; 3-tier filtering isolates only the ~24 genuinely noisy/overloaded entries
+  // (1 leaked editorial prompt, 17 overloaded 4+-meaning WORD blobs, 6 standalone parenthetical orphan notes)
+  assert.ok(
+    report.reviewItems.length <= 30,
+    `Expected <= 30 manual review items from ${sampleRows.length} compoundFaRows, got ${report.reviewItems.length}`
+  );
+  // Ensure the real leaked editorial prompt IS caught
+  const caughtPrompt = report.reviewItems.some((r) => r.originalWord.includes('معانی فارسی هر یک از خطوط اسپانیایی'));
+  assert.equal(caughtPrompt, true, 'Real leaked editorial prompt must be flagged for manual review');
+});

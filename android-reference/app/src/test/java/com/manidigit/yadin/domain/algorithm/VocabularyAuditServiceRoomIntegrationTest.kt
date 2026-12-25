@@ -137,8 +137,14 @@ class VocabularyAuditServiceRoomIntegrationTest {
             )
         )
 
-        // Execute audit fixes specifically with CardDirection.REVERSE to exercise the fixed languageCode guard
-        val report = auditService.applyAuditFixes(direction = CardDirection.REVERSE)
+        // REVERSE mode isolates strictly to FA concepts and must not touch ES concepts
+        val reverseIsolationReport = auditService.applyAuditFixes(direction = CardDirection.REVERSE)
+        assertEquals(0, reverseIsolationReport.totalScanned)
+        assertEquals(0, reverseIsolationReport.mergedCount)
+        assertNotNull(db.conceptDao().getConceptById(dupId))
+
+        // Execute ES audit fixes via NORMAL direction
+        val report = auditService.applyAuditFixes(direction = CardDirection.NORMAL)
         assertEquals(1, report.mergedCount)
 
         // 1. Secondary deleted, primary survived with "Pesado / pesada" and languageCode="es"/"fa"

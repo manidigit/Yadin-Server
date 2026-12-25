@@ -1722,6 +1722,125 @@ const actions = {
       return;
     }
 
+    // Persian (`fa`) unified audit execution path
+    if (plan.languageCode === 'fa') {
+      if (isGlobalQueue) {
+        try {
+          const blob = new Blob([JSON.stringify({
+            schema: 'yadin.unified_persian_audit_plan.v1',
+            exportedAt: new Date().toISOString(),
+            scope: plan.scope,
+            updates: plan.updates,
+            deletes: plan.deletes,
+          }, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `yadin-fa-audit-plan-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+          // Ignore download failures in headless browsers
+        }
+        closeModal();
+        showToast(
+          `گزارش پالایش فارسی (${formatFaNumber(totalOps)} تغییر) ذخیره شد. ادغام مستقیم متن‌های عمومی فارسی از طریق اندروید یا مهاجرت سرور انجام می‌شود.`,
+          'info'
+        );
+        render();
+        return;
+      }
+
+      // PERSONAL scope: apply Persian edits/merges cleanly onto linked personal ES concepts in IndexedDB
+      const affectedEsIds = new Set();
+      const replacementsByOldFa = new Map();
+      const notesByTargetFa = new Map();
+
+      for (const upd of updates) {
+        const newText = String(upd.newText || '').trim();
+        if (!newText) continue;
+        for (const esId of (upd.esIds || [])) affectedEsIds.add(esId);
+        if (upd.oldText && upd.oldText !== newText) {
+          replacementsByOldFa.set(upd.oldText, newText);
+        }
+        for (const mergedOld of (upd.mergedFromTexts || [])) {
+          if (mergedOld && mergedOld !== newText) {
+            replacementsByOldFa.set(mergedOld, newText);
+          }
+        }
+        if (upd.extractedNote) {
+          notesByTargetFa.set(newText, upd.extractedNote);
+        }
+      }
+
+      let doneFa = 0;
+      let updatedEsCount = 0;
+      for (const esId of affectedEsIds) {
+        doneFa += 1;
+        if (typeof onProgress === 'function') onProgress(doneFa, affectedEsIds.size);
+        const existing = await db.getUserRecord('personalConcepts', userId, esId);
+        if (!existing || !Array.isArray(existing.contents)) continue;
+        let changed = false;
+        const seenFa = new Set();
+        const nextContents = [];
+        for (const row of existing.contents) {
+          if (String(row?.languageCode || '').toLowerCase() !== 'fa') {
+            nextContents.push(row);
+            continue;
+          }
+          const curText = String(row.text || '');
+          const mappedText = replacementsByOldFa.get(curText) || curText;
+          if (mappedText !== curText) changed = true;
+          const extraNote = notesByTargetFa.get(mappedText) || null;
+          const mergedNote = extraNote ? mergeNotesWithPluralSupport(row.note || null, extraNote) : (row.note || null);
+          if (mergedNote !== (row.note || null)) changed = true;
+          if (seenFa.has(mappedText)) {
+            changed = true;
+            continue;
+          }
+          seenFa.add(mappedText);
+          nextContents.push({
+            ...row,
+            text: mappedText,
+            canonicalKey: canonicalKey(mappedText),
+            note: mergedNote,
+          });
+        }
+        if (changed) {
+          const localRecord = {
+            ...existing,
+            contents: nextContents,
+            clientUpdatedAt: Date.now(),
+          };
+          await db.putUserRecord('personalConcepts', userId, esId, localRecord);
+          await db.enqueueSyncOp(userId, {
+            operationId: uuidV4(),
+            entityType: 'personal_concept',
+            entityId: esId,
+            operation: 'upsert',
+            baseVersion: existing.version ?? null,
+            payload: localRecord,
+          });
+          updatedEsCount += 1;
+        }
+      }
+
+      state.bilingualCatalog = null;
+      state.bilingualCatalogKey = null;
+      await hydrateFromLocalDb();
+      closeModal();
+      showToast(
+        updatedEsCount > 0
+          ? `اصلاح و ادغام فارسی روی ${formatFaNumber(updatedEsCount)} کلمه شخصی اعمال شد.`
+          : 'تغییری برای اعمال روی کلمات شخصی وجود نداشت.',
+        updatedEsCount > 0 ? 'success' : 'info'
+      );
+      render();
+      return;
+    }
+
     if (isGlobalQueue) {
       const globalCatSet = new Set(
         state.categories.filter((c) => c.scope !== 'personal').map((c) => c.id)
@@ -1781,7 +1900,7 @@ const actions = {
 
       closeModal();
       const parts = [];
-      if (stagedUpdates > 0) parts.push(`${formatFaNumber(stagedUpdates)} واژه اصلاح/ادغام‌شده`);
+      if (stagedUpdates > 0) parts.push(`${formatFaNumber(stagedUpdates)} کلمه اصلاح/ادغام‌شده`);
       if (stagedDeletes > 0) parts.push(`${formatFaNumber(stagedDeletes)} تکراری جهت بایگانی`);
       showToast(`${parts.join(' و ')} به صف انتظار انتشار ارسال شد.`, 'success');
       render();

@@ -141,7 +141,7 @@ internal object PersianLibraryAuditHelper {
         val working = ArrayList<FaWorkingItem>(faConcepts.size)
         for (fa in faConcepts) {
             val raw = fa.fullText.orEmpty()
-            val prep = PersianHygieneEngine.preprocess(raw)
+            val prep = PersianHygieneEngine.preprocess(raw, fa.entryType)
             val links = activeTrByFa[fa.id].orEmpty()
             val esPreview = links.mapNotNull { esConceptsById[it.esId]?.fullText }.distinct().take(3).joinToString("، ")
 
@@ -203,7 +203,10 @@ internal object PersianLibraryAuditHelper {
             group.forEach { alreadyInDefiniteIds.add(it.concept.id) }
             val primary = selectPrimaryFa(group)
             mergedCount += (group.size - 1)
-            val originalForms = group.map { it.rawText }.distinct().joinToString(" + ")
+            val originalForms = PersianHygieneEngine.formatDuplicateGroupLabel(
+                group.map { it.rawText },
+                english = isEnglish()
+            )
             actions.add(
                 AuditActionDetail(
                     originalText = originalForms,
@@ -217,14 +220,7 @@ internal object PersianLibraryAuditHelper {
             )
         }
 
-        for ((faId, cleanDetail) in pendingCleanActions) {
-            if (faId !in alreadyInDefiniteIds) {
-                autoCleanCount++
-                actions.add(cleanDetail)
-            }
-        }
-
-        // ZWNJ / spacing orthographic variants within SAME scope -> manual review only (no silent auto-merge)
+        // ZWNJ / spacing orthographic variants within SAME scope -> 3-tier AI-supervised resolution
         val zwnjClusters = working
             .filter {
                 it.concept.id !in alreadyInDefiniteIds &&
@@ -237,34 +233,94 @@ internal object PersianLibraryAuditHelper {
                 cluster.size > 1 && cluster.map { it.prep.normalizedKey }.distinct().size > 1
             }
 
+        val autoMergedZwnjIds = HashSet<String>()
         for (cluster in zwnjClusters) {
             val primary = selectPrimaryFa(cluster)
-            val primaryWord = primary.prep.headword.ifBlank { primary.rawText }
+            val primEsTexts = primary.esLinks.mapNotNull { esConceptsById[it.esId]?.fullText }
+            val autoMergeMembers = mutableListOf<FaWorkingItem>()
+            var canonicalTargetWord: String? = null
+            var autoMergeReason = ""
+
             for (secondary in cluster) {
                 if (secondary.concept.id == primary.concept.id) continue
-                if (secondary.concept.id !in existingReviewIds &&
-                    !isSignatureDismissed(secondary.concept.id, secondary.rawText, dismissedSet)
-                ) {
-                    existingReviewIds.add(secondary.concept.id)
-                    reviewItems.add(
-                        AuditReviewItem(
-                            conceptId = secondary.concept.id,
-                            originalWord = secondary.rawText,
-                            originalTranslation = secondary.esPreview,
-                            suggestedWord = secondary.prep.headword.ifBlank { secondary.rawText },
-                            suggestedTranslation = secondary.esPreview,
-                            suggestedNote = secondary.prep.extractedNote,
-                            reason = tr(
-                                "تفاوت نگارشی یا نیم‌فاصله با «$primaryWord» (${primary.esPreview}) — می‌توانید ادغام کنید یا جدا نگه دارید",
-                                "Orthographic/ZWNJ variant of «$primaryWord» (${primary.esPreview}) — merge or keep separate"
-                            ),
-                            confidence = 0.75,
-                            mergeTargetConceptId = primary.concept.id,
-                            mergeTargetWord = primaryWord,
-                            mergeTargetTranslation = primary.esPreview
-                        )
-                    )
+                val secEsTexts = secondary.esLinks.mapNotNull { esConceptsById[it.esId]?.fullText }
+                val decision = PersianHygieneEngine.resolveZwnjPairVerdict(
+                    textA = primary.prep.headword.ifBlank { primary.rawText },
+                    esLinksA = primEsTexts,
+                    textB = secondary.prep.headword.ifBlank { secondary.rawText },
+                    esLinksB = secEsTexts
+                )
+                when (decision.verdict) {
+                    PersianHygieneEngine.ZwnjVerdict.AUTO_MERGE -> {
+                        autoMergeMembers.add(secondary)
+                        if (canonicalTargetWord == null && !decision.canonicalForm.isNullOrBlank()) {
+                            canonicalTargetWord = decision.canonicalForm
+                        }
+                        if (autoMergeReason.isEmpty()) autoMergeReason = decision.reason
+                    }
+                    PersianHygieneEngine.ZwnjVerdict.KEEP_SEPARATE -> {
+                        // AI-verified distinct meaning (e.g. پاسخگو vs پاسخ‌گو) -> keep separate silently
+                    }
+                    PersianHygieneEngine.ZwnjVerdict.MANUAL_REVIEW -> {
+                        val primaryWord = primary.prep.headword.ifBlank { primary.rawText }
+                        if (secondary.concept.id !in existingReviewIds &&
+                            !isSignatureDismissed(secondary.concept.id, secondary.rawText, dismissedSet)
+                        ) {
+                            existingReviewIds.add(secondary.concept.id)
+                            reviewItems.add(
+                                AuditReviewItem(
+                                    conceptId = secondary.concept.id,
+                                    originalWord = secondary.rawText,
+                                    originalTranslation = secondary.esPreview,
+                                    suggestedWord = secondary.prep.headword.ifBlank { secondary.rawText },
+                                    suggestedTranslation = secondary.esPreview,
+                                    suggestedNote = secondary.prep.extractedNote,
+                                    reason = tr(
+                                        "${decision.reason} — مشابه «$primaryWord» (${primary.esPreview})",
+                                        "Orthographic/ZWNJ variant of «$primaryWord» (${primary.esPreview}) — merge or keep separate"
+                                    ),
+                                    confidence = 0.75,
+                                    mergeTargetConceptId = primary.concept.id,
+                                    mergeTargetWord = primaryWord,
+                                    mergeTargetTranslation = primary.esPreview
+                                )
+                            )
+                        }
+                    }
                 }
+            }
+
+            if (autoMergeMembers.isNotEmpty()) {
+                val mergedGroup = listOf(primary) + autoMergeMembers
+                mergedGroup.forEach { autoMergedZwnjIds.add(it.concept.id) }
+                mergedCount += autoMergeMembers.size
+                val targetWord = canonicalTargetWord ?: primary.prep.headword.ifBlank { primary.rawText }
+                val originalForms = PersianHygieneEngine.formatDuplicateGroupLabel(
+                    mergedGroup.map { it.rawText },
+                    english = isEnglish()
+                )
+                actions.add(
+                    AuditActionDetail(
+                        originalText = originalForms,
+                        cleanedText = targetWord,
+                        actionType = AuditActionType.MERGED,
+                        description = if (autoMergeReason.isNotEmpty()) {
+                            tr("ادغام هوشمند نیم‌فاصله: $autoMergeReason", "Smart ZWNJ merge: $autoMergeReason")
+                        } else {
+                            tr(
+                                "ادغام هوشمند ${mergedGroup.size} صورت هم‌معنای فارسی به «$targetWord»",
+                                "Smart merge of ${mergedGroup.size} identical Persian forms into «$targetWord»"
+                            )
+                        }
+                    )
+                )
+            }
+        }
+
+        for ((faId, cleanDetail) in pendingCleanActions) {
+            if (faId !in alreadyInDefiniteIds && faId !in autoMergedZwnjIds) {
+                autoCleanCount++
+                actions.add(cleanDetail)
             }
         }
 
@@ -369,7 +425,7 @@ internal object PersianLibraryAuditHelper {
 
         val working = faConcepts.map { fa ->
             val raw = fa.fullText.orEmpty()
-            val prep = PersianHygieneEngine.preprocess(raw)
+            val prep = PersianHygieneEngine.preprocess(raw, fa.entryType)
             val links = activeTrByFa[fa.id].orEmpty()
             val esPreview = links.mapNotNull { esConceptsById[it.esId]?.fullText }.distinct().take(3).joinToString("، ")
             FaWorkingItem(
@@ -395,6 +451,66 @@ internal object PersianLibraryAuditHelper {
         val groupIdxById = HashMap<String, Int>()
         combinedGroups.forEachIndexed { idx, grp ->
             grp.forEach { groupIdxById[it.concept.id] = idx }
+        }
+
+        // Apply AI-supervised ZWNJ auto-merges identically to scanPersianConcepts
+        val autoMergeCanonicalByGroupPrimary = HashMap<String, String>()
+        val zwnjAutoCandidates = working
+            .filter { it.prep.zwnjCollapsedKey.isNotEmpty() && it.prep.status != PersianHygieneEngine.Status.REJECTED_NOISE }
+            .groupBy { it.concept.scope to it.prep.zwnjCollapsedKey }
+            .values
+            .filter { cluster ->
+                cluster.size > 1 && cluster.map { it.prep.normalizedKey }.distinct().size > 1
+            }
+
+        for (cluster in zwnjAutoCandidates) {
+            val primary = selectPrimaryFa(cluster)
+            val primEsTexts = primary.esLinks.mapNotNull { esConceptsById[it.esId]?.fullText }
+            for (secondary in cluster) {
+                if (secondary.concept.id == primary.concept.id) continue
+                val secEsTexts = secondary.esLinks.mapNotNull { esConceptsById[it.esId]?.fullText }
+                val decision = PersianHygieneEngine.resolveZwnjPairVerdict(
+                    textA = primary.prep.headword.ifBlank { primary.rawText },
+                    esLinksA = primEsTexts,
+                    textB = secondary.prep.headword.ifBlank { secondary.rawText },
+                    esLinksB = secEsTexts
+                )
+                if (decision.verdict != PersianHygieneEngine.ZwnjVerdict.AUTO_MERGE) continue
+                if (!decision.canonicalForm.isNullOrBlank()) {
+                    autoMergeCanonicalByGroupPrimary[primary.concept.id] = decision.canonicalForm
+                }
+                val secIdx = groupIdxById[secondary.concept.id]
+                val primIdx = groupIdxById[primary.concept.id]
+                when {
+                    secIdx == null && primIdx == null -> {
+                        val newIdx = combinedGroups.size
+                        combinedGroups.add(mutableListOf(primary, secondary))
+                        groupIdxById[primary.concept.id] = newIdx
+                        groupIdxById[secondary.concept.id] = newIdx
+                    }
+                    secIdx == null && primIdx != null -> {
+                        if (combinedGroups[primIdx].none { it.concept.id == secondary.concept.id }) {
+                            combinedGroups[primIdx].add(secondary)
+                        }
+                        groupIdxById[secondary.concept.id] = primIdx
+                    }
+                    secIdx != null && primIdx == null -> {
+                        if (combinedGroups[secIdx].none { it.concept.id == primary.concept.id }) {
+                            combinedGroups[secIdx].add(primary)
+                        }
+                        groupIdxById[primary.concept.id] = secIdx
+                    }
+                    secIdx != null && primIdx != null && secIdx != primIdx -> {
+                        val target = combinedGroups[primIdx]
+                        val source = combinedGroups[secIdx]
+                        for (m in source) {
+                            if (target.none { it.concept.id == m.concept.id }) target.add(m)
+                            groupIdxById[m.concept.id] = primIdx
+                        }
+                        source.clear()
+                    }
+                }
+            }
         }
 
         val explicitPrimaries = HashSet<String>()
@@ -459,7 +575,8 @@ internal object PersianLibraryAuditHelper {
             val duplicates = group.filter { it.concept.id != primary.concept.id }
             val dupIds = duplicates.map { it.concept.id }
 
-            val targetText = primary.prep.headword.ifBlank { PersianHygieneEngine.normalizePersianDisplay(primary.rawText) }
+            val targetText = (autoMergeCanonicalByGroupPrimary[primary.concept.id]
+                ?: primary.prep.headword.ifBlank { PersianHygieneEngine.normalizePersianDisplay(primary.rawText) })
                 .ifBlank { primary.rawText }.take(1024)
             val classified = PersianDifficultyClassifier.classify(
                 text = targetText,
@@ -591,7 +708,10 @@ internal object PersianLibraryAuditHelper {
             dupFaIdsToDelete.addAll(dupIds)
             mergedCount += dupIds.size
 
-            val originalForms = group.map { it.rawText }.distinct().joinToString(" + ")
+            val originalForms = PersianHygieneEngine.formatDuplicateGroupLabel(
+                group.map { it.rawText },
+                english = isEnglish()
+            )
             actions.add(
                 AuditActionDetail(
                     originalText = originalForms,
