@@ -426,16 +426,18 @@ WHERE t_src.owner_scope_key = 0
   );
 
 -- For non-colliding rows (only one source per normalized target): update full_text safely in place
+-- Key on SHA-256 CHAR(64) instead of VARCHAR(1024) utf8mb4 (4096 bytes) to respect InnoDB 3072-byte max key length
 CREATE TEMPORARY TABLE y025_norm_fa_unique (
-    new_text VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    text_hash CHAR(64) NOT NULL PRIMARY KEY,
+    new_text VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     keep_fa_id BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO y025_norm_fa_unique (new_text, keep_fa_id)
-SELECT n.new_text, MIN(n.fa_id)
+INSERT INTO y025_norm_fa_unique (text_hash, new_text, keep_fa_id)
+SELECT SHA2(CAST(n.new_text AS BINARY), 256), n.new_text, MIN(n.fa_id)
 FROM y025_norm_fa n
 WHERE n.target_fa_id IS NULL
-GROUP BY n.new_text;
+GROUP BY SHA2(CAST(n.new_text AS BINARY), 256), n.new_text;
 
 UPDATE concepts fa
 JOIN y025_norm_fa_unique u ON u.keep_fa_id = fa.id
@@ -452,7 +454,9 @@ WHERE fa.owner_user_id IS NULL
 -- (handles both active AND soft-deleted existing destination links to avoid uq_translations_scope_pair collision)
 UPDATE translations t_src
 JOIN y025_norm_fa n ON n.fa_id = t_src.fa_id AND n.target_fa_id IS NULL
-JOIN y025_norm_fa_unique u ON u.new_text = n.new_text AND u.keep_fa_id <> n.fa_id
+JOIN y025_norm_fa_unique u
+  ON u.text_hash = SHA2(CAST(n.new_text AS BINARY), 256)
+ AND u.keep_fa_id <> n.fa_id
 JOIN translations t_dst
   ON t_dst.owner_scope_key = 0
  AND t_dst.es_id = t_src.es_id
@@ -468,7 +472,9 @@ WHERE t_src.owner_scope_key = 0
 
 UPDATE translations t_src
 JOIN y025_norm_fa n ON n.fa_id = t_src.fa_id AND n.target_fa_id IS NULL
-JOIN y025_norm_fa_unique u ON u.new_text = n.new_text AND u.keep_fa_id <> n.fa_id
+JOIN y025_norm_fa_unique u
+  ON u.text_hash = SHA2(CAST(n.new_text AS BINARY), 256)
+ AND u.keep_fa_id <> n.fa_id
 JOIN concepts keep_fa ON keep_fa.id = u.keep_fa_id
 SET t_src.fa_id = keep_fa.id,
     t_src.fa_public_id = keep_fa.public_id,

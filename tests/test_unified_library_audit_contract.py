@@ -87,6 +87,59 @@ class UnifiedLibraryAuditContractTest(unittest.TestCase):
         pub_php = (REPO_ROOT / "src/Services/VocabularyPublisherService.php").read_text(encoding="utf-8")
         self.assertIn("function archiveOrphanedGlobalFaConcepts", helper_php)
         self.assertIn("archiveOrphanedGlobalFaConcepts", pub_php)
+        # Ensure archiveOrphanedGlobalFaConcepts uses alias-free ANSI UPDATE (valid on both SQLite & MariaDB)
+        fn_body = helper_php.split("function archiveOrphanedGlobalFaConcepts")[1]
+        self.assertIn("UPDATE concepts\n", fn_body)
+        self.assertNotIn("UPDATE concepts fa", fn_body)
+        self.assertNotIn("fa.status", fn_body)
+
+        import re
+        import sqlite3
+
+        sql_match = re.search(r'"(UPDATE concepts\s+SET[\s\S]+?)"\s*\);', fn_body)
+        self.assertIsNotNone(sql_match, "Could not extract archiveOrphanedGlobalFaConcepts SQL")
+        archive_sql = sql_match.group(1)
+
+        conn = sqlite3.connect(":memory:")
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE concepts (
+                    id INTEGER PRIMARY KEY,
+                    owner_user_id INTEGER NULL,
+                    language_code TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    active INTEGER NOT NULL,
+                    version INTEGER NOT NULL DEFAULT 1,
+                    deleted_at TEXT NULL,
+                    updated_at TEXT NULL
+                );
+                CREATE TABLE translations (
+                    id INTEGER PRIMARY KEY,
+                    owner_scope_key INTEGER NOT NULL DEFAULT 0,
+                    es_id INTEGER NOT NULL,
+                    fa_id INTEGER NOT NULL,
+                    deleted_at TEXT NULL
+                );
+                INSERT INTO concepts (id, owner_user_id, language_code, status, active) VALUES
+                    (1, NULL, 'es', 'published', 1),
+                    (2, NULL, 'fa', 'published', 1),
+                    (3, NULL, 'fa', 'published', 1),
+                    (4, 99, 'fa', 'published', 1);
+                INSERT INTO translations (id, owner_scope_key, es_id, fa_id, deleted_at) VALUES
+                    (1, 0, 1, 2, NULL),
+                    (2, 0, 1, 3, '2026-01-01 00:00:00');
+                """
+            )
+            conn.execute(archive_sql, {"now": "2026-12-25 00:00:00", "now2": "2026-12-25 00:00:00"})
+            rows = dict(conn.execute("SELECT id, active FROM concepts ORDER BY id").fetchall())
+            self.assertEqual(rows, {1: 1, 2: 1, 3: 0, 4: 1})
+        finally:
+            conn.close()
+
+        # Guard against InnoDB 1071 (3072-byte max key length) on utf8mb4 PRIMARY KEY columns in migration 025
+        self.assertNotRegex(sql, r"VARCHAR\((?:[7-9]\d{2}|\d{4,})\)[^\n,]*PRIMARY KEY")
+        self.assertIn("text_hash CHAR(64) NOT NULL PRIMARY KEY", sql)
 
 
 if __name__ == "__main__":

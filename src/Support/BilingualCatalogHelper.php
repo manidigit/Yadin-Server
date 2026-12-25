@@ -366,21 +366,21 @@ final class BilingualCatalogHelper
             return 0;
         }
         $stmt = $pdo->prepare(
-            "UPDATE concepts fa
-             SET fa.status = 'archived',
-                 fa.active = 0,
-                 fa.deleted_at = :now,
-                 fa.version = fa.version + 1,
-                 fa.updated_at = :now2
-             WHERE fa.owner_user_id IS NULL
-               AND fa.language_code = 'fa'
-               AND fa.active = 1
-               AND fa.deleted_at IS NULL
+            "UPDATE concepts
+             SET status = 'archived',
+                 active = 0,
+                 deleted_at = :now,
+                 version = version + 1,
+                 updated_at = :now2
+             WHERE owner_user_id IS NULL
+               AND language_code = 'fa'
+               AND active = 1
+               AND deleted_at IS NULL
                AND NOT EXISTS (
                    SELECT 1
                    FROM translations t
                    WHERE t.owner_scope_key = 0
-                     AND t.fa_id = fa.id
+                     AND t.fa_id = concepts.id
                      AND t.deleted_at IS NULL
                )"
         );
