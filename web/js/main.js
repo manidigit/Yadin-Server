@@ -1756,7 +1756,13 @@ const actions = {
         const globalConcepts = (state.allConcepts || []).filter(
           (c) => c && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa'
         );
-        const { payloads, unmatchedUpdateCount } = buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts, {
+        const {
+          payloads,
+          unmatchedUpdateCount,
+          alreadyAppliedDraftCount,
+          deletedDraftSkipCount,
+          noOpUpdateCount,
+        } = buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts, {
           existingDraftsMap: state.adminDraftsMap,
           globalCategoryIds: globalCatSet,
           canonicalKeyFn: canonicalKey,
@@ -1765,12 +1771,17 @@ const actions = {
 
         if (payloads.length === 0) {
           closeModal();
-          showToast(
-            unmatchedUpdateCount > 0
-              ? 'کلمه اسپانیایی مرتبط با تغییرات فارسی برای ارسال به صف انتشار پیدا نشد؛ می‌توانید فایل پشتیبان JSON را دریافت کنید.'
-              : 'تغییر جدیدی برای ثبت در صف انتشار وجود نداشت.',
-            'info'
-          );
+          let message = 'تغییر جدیدی برای ثبت در صف انتشار وجود نداشت.';
+          if (alreadyAppliedDraftCount > 0) {
+            message = `این تغییرات (${formatFaNumber(alreadyAppliedDraftCount)} کلمه) قبلاً در صف انتظار انتشار ثبت شده‌اند؛ برای اعمالشان به تب انتشار بروید.`;
+          } else if (noOpUpdateCount > 0 && noOpUpdateCount >= updates.length) {
+            message = 'متن یا یادداشت کلمات انتخاب‌شده تغییری نکرده بود؛ برای ثبت در صف انتشار باید متن اصلاح یا حذف شود.';
+          } else if (deletedDraftSkipCount > 0 && deletedDraftSkipCount >= updates.length) {
+            message = 'کلمات اسپانیایی مرتبط هم‌اکنون در صف حذف قرار دارند.';
+          } else if (unmatchedUpdateCount > 0) {
+            message = 'کلمه اسپانیایی مرتبط با تغییرات فارسی برای ارسال به صف انتشار پیدا نشد؛ می‌توانید فایل پشتیبان JSON را دریافت کنید.';
+          }
+          showToast(message, 'info');
           render();
           return;
         }
@@ -1808,12 +1819,21 @@ const actions = {
         return;
       }
 
-      // PERSONAL scope: apply Persian edits/merges cleanly onto linked personal ES concepts in IndexedDB
+      // PERSONAL scope: apply Persian edits/merges/removals cleanly onto linked personal ES concepts in IndexedDB
       const affectedEsIds = new Set();
       const replacementsByOldFa = new Map();
+      const removalsByOldFa = new Set();
       const notesByTargetFa = new Map();
 
       for (const upd of updates) {
+        if (upd.kind === 'FA_REMOVE') {
+          const oldRaw = String(upd.oldText || '');
+          if (oldRaw) {
+            removalsByOldFa.add(oldRaw);
+            for (const esId of (upd.esIds || [])) affectedEsIds.add(esId);
+          }
+          continue;
+        }
         const newText = String(upd.newText || '').trim();
         if (!newText) continue;
         for (const esId of (upd.esIds || [])) affectedEsIds.add(esId);
@@ -1846,6 +1866,10 @@ const actions = {
             continue;
           }
           const curText = String(row.text || '');
+          if (removalsByOldFa.has(curText)) {
+            changed = true;
+            continue;
+          }
           const mappedText = replacementsByOldFa.get(curText) || curText;
           if (mappedText !== curText) changed = true;
           const extraNote = notesByTargetFa.get(mappedText) || null;
@@ -1863,7 +1887,7 @@ const actions = {
             note: mergedNote,
           });
         }
-        if (changed) {
+        if (changed && nextContents.length > 0) {
           const localRecord = {
             ...existing,
             contents: nextContents,

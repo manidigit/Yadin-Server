@@ -806,12 +806,38 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
     if (decision === 'KEEP_ORIGINAL_DISMISS') {
       dismissedIds.push(item.conceptId);
       dismissedSignatures.push(`${item.conceptId}:${stableHashCode(normalizePersianDisplay(item.originalWord))}`);
+    } else if (decision === 'REMOVE_FA_TRANSLATION') {
+      const origText = String(item.originalWord || '');
+      if (origText) {
+        updates.push({
+          kind: 'FA_REMOVE',
+          conceptId: item.conceptId,
+          oldText: origText,
+          newText: '',
+          esIds: item.esIds || [],
+          reason: item.reason || 'حذف ترجمه فارسی نامعتبر از کلمه اسپانیایی',
+        });
+        deletes.push({
+          kind: 'FA_REMOVE_NOISE',
+          conceptId: item.conceptId,
+          mergedIntoId: null,
+          oldText: origText,
+          esIds: item.esIds || [],
+        });
+      }
+      dismissedIds.push(item.conceptId);
     } else if ((decision === 'MERGE_WITH_TARGET' || decision === 'APPROVE_MERGE') && item.mergeTargetConceptId) {
+      const editedNorm = normalizePersianDisplay(item.suggestedWord || '');
+      const origNorm = normalizePersianDisplay(item.originalWord || '');
+      const targetNorm = normalizePersianDisplay(item.mergeTargetWord || '');
+      const effectiveTarget = (editedNorm && editedNorm !== origNorm && editedNorm !== targetNorm)
+        ? editedNorm
+        : (item.mergeTargetWord || item.suggestedWord);
       updates.push({
         kind: 'FA_MERGE',
         conceptId: item.mergeTargetConceptId,
         oldText: item.mergeTargetWord || '',
-        newText: item.mergeTargetWord || item.suggestedWord,
+        newText: effectiveTarget,
         mergedFromTexts: [item.originalWord],
         mergedFromIds: [item.conceptId],
         esIds: item.esIds || [],
@@ -827,19 +853,22 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
       });
       dismissedIds.push(item.conceptId);
     } else if (decision === 'EDITED' || decision === 'MOVE_TO_NOTE') {
+      const origNorm = normalizePersianDisplay(item.originalWord || '');
       const cleanedWord = normalizePersianDisplay(item.suggestedWord || item.originalWord);
-      if (cleanedWord) {
+      const trimmedNote = item.suggestedNote != null ? String(item.suggestedNote).trim() : '';
+      const hasRealChange = Boolean(cleanedWord && (cleanedWord !== origNorm || trimmedNote !== ''));
+      if (hasRealChange) {
         updates.push({
           kind: 'FA_CLEAN',
           conceptId: item.conceptId,
           oldText: item.originalWord,
           newText: cleanedWord,
-          extractedNote: item.suggestedNote || null,
+          extractedNote: trimmedNote || null,
           esIds: item.esIds || [],
           reason: item.reason || 'اصلاح دستی کلمه فارسی',
         });
+        dismissedIds.push(item.conceptId);
       }
-      dismissedIds.push(item.conceptId);
     }
   }
 
@@ -860,6 +889,7 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
  * layers on top of already-staged upsert drafts, and deduplicates merged FA rows inside each concept.
  */
 export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts = [], {
+  conceptById: providedConceptById = null,
   existingDraftsMap = null,
   globalCategoryIds = null,
   canonicalKeyFn = (text) => buildNormalizedKey(text),
@@ -867,28 +897,45 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
 } = {}) {
   const updates = Array.isArray(plan?.updates) ? plan.updates : [];
   if (updates.length === 0) {
-    return { payloads: [], matchedUpdateCount: 0, unmatchedUpdateCount: 0 };
+    return {
+      payloads: [],
+      matchedUpdateCount: 0,
+      unmatchedUpdateCount: 0,
+      alreadyAppliedDraftCount: 0,
+      deletedDraftSkipCount: 0,
+      noOpUpdateCount: 0,
+    };
   }
 
-  const conceptById = new Map();
-  for (const c of globalConcepts || []) {
-    if (c?.id && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa') {
-      conceptById.set(c.id, c);
+  let conceptById = providedConceptById instanceof Map ? providedConceptById : null;
+  if (!conceptById) {
+    conceptById = new Map();
+    for (const c of globalConcepts || []) {
+      if (c?.id && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa') {
+        conceptById.set(c.id, c);
+      }
     }
   }
 
   const affectedEsIds = new Set();
   const exactReplacement = new Map();
   const normalizedReplacement = new Map();
+  const exactRemovals = new Set();
+  const normalizedRemovals = new Set();
   const targetTextSet = new Set();
   const notesByTargetFa = new Map();
   let matchedUpdateCount = 0;
   let unmatchedUpdateCount = 0;
+  let noOpUpdateCount = 0;
 
   for (const upd of updates) {
-    const newText = normalizePersianDisplay(upd?.newText || '');
-    if (!newText) continue;
-    targetTextSet.add(newText);
+    const isRemove = upd?.kind === 'FA_REMOVE';
+    const newText = isRemove ? '' : normalizePersianDisplay(upd?.newText || '');
+    if (!isRemove && !newText) {
+      noOpUpdateCount += 1;
+      continue;
+    }
+
     const esIds = Array.isArray(upd?.esIds) ? upd.esIds.filter(Boolean) : [];
     const hasLiveEs = esIds.some((id) => conceptById.has(id) || (existingDraftsMap?.get(id)?.operation === 'upsert'));
     if (hasLiveEs) {
@@ -896,15 +943,35 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
     } else {
       unmatchedUpdateCount += 1;
     }
-    for (const esId of esIds) affectedEsIds.add(esId);
+
+    if (isRemove) {
+      const oldRaw = String(upd?.oldText || '');
+      if (!oldRaw) {
+        noOpUpdateCount += 1;
+        continue;
+      }
+      for (const esId of esIds) affectedEsIds.add(esId);
+      exactRemovals.add(oldRaw);
+      const trimmed = oldRaw.trim();
+      if (trimmed) exactRemovals.add(trimmed);
+      const normOld = normalizePersianDisplay(oldRaw);
+      if (normOld) normalizedRemovals.add(normOld);
+      continue;
+    }
 
     const sources = [];
     if (upd.oldText != null && String(upd.oldText) !== '') sources.push(String(upd.oldText));
     for (const mergedOld of upd.mergedFromTexts || []) {
       if (mergedOld != null && String(mergedOld) !== '') sources.push(String(mergedOld));
     }
+    const extraNote = upd.extractedNote != null && String(upd.extractedNote).trim() !== ''
+      ? String(upd.extractedNote).trim()
+      : null;
+
+    let hasMutation = Boolean(extraNote);
     for (const src of sources) {
       if (src !== newText) {
+        hasMutation = true;
         exactReplacement.set(src, newText);
         const trimmed = src.trim();
         if (trimmed && trimmed !== newText) exactReplacement.set(trimmed, newText);
@@ -914,19 +981,34 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
         }
       }
     }
-    if (upd.extractedNote) {
-      notesByTargetFa.set(newText, String(upd.extractedNote).trim());
+    if (!hasMutation) {
+      noOpUpdateCount += 1;
+      continue;
+    }
+
+    targetTextSet.add(newText);
+    for (const esId of esIds) affectedEsIds.add(esId);
+    if (extraNote) {
+      const prevNote = notesByTargetFa.get(newText) || null;
+      notesByTargetFa.set(newText, prevNote ? mergeNotesFn(prevNote, extraNote) : extraNote);
     }
   }
 
+  let alreadyAppliedDraftCount = 0;
+  let deletedDraftSkipCount = 0;
   const payloads = [];
   for (const esId of affectedEsIds) {
     const draft = existingDraftsMap?.get(esId) || null;
-    if (draft?.operation === 'delete') continue;
-    const baseConcept = (draft?.operation === 'upsert' && draft.payload) ? draft.payload : conceptById.get(esId);
+    if (draft?.operation === 'delete') {
+      deletedDraftSkipCount += 1;
+      continue;
+    }
+    const isUsingUpsertDraft = Boolean(draft?.operation === 'upsert' && draft.payload);
+    const baseConcept = isUsingUpsertDraft ? draft.payload : conceptById.get(esId);
     if (!baseConcept || !Array.isArray(baseConcept.contents) || baseConcept.contents.length === 0) continue;
 
     let changed = false;
+    let pendingDropCount = 0;
     const seenFa = new Map();
     const nextContents = [];
     for (let i = 0; i < baseConcept.contents.length; i += 1) {
@@ -946,6 +1028,13 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
       const curText = String(row.text || '');
       const curTrimmed = curText.trim();
       const curNorm = normalizePersianDisplay(curText);
+
+      if (exactRemovals.has(curText) || exactRemovals.has(curTrimmed) || (curNorm && normalizedRemovals.has(curNorm))) {
+        pendingDropCount += 1;
+        changed = true;
+        continue;
+      }
+
       let mappedText = curText;
       if (exactReplacement.has(curText)) {
         mappedText = exactReplacement.get(curText);
@@ -983,7 +1072,13 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
       });
     }
 
-    if (!changed) continue;
+    if (!changed) {
+      if (isUsingUpsertDraft) alreadyAppliedDraftCount += 1;
+      continue;
+    }
+    // Safety: server requires at least one content row per concept upsert.
+    if (nextContents.length === 0 && pendingDropCount > 0) continue;
+
     const rawCatIds = Array.isArray(baseConcept.categoryIds)
       ? baseConcept.categoryIds
       : (baseConcept.categoryId ? [baseConcept.categoryId] : []);
@@ -1008,5 +1103,12 @@ export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts =
     payloads.push(payload);
   }
 
-  return { payloads, matchedUpdateCount, unmatchedUpdateCount };
+  return {
+    payloads,
+    matchedUpdateCount,
+    unmatchedUpdateCount,
+    alreadyAppliedDraftCount,
+    deletedDraftSkipCount,
+    noOpUpdateCount,
+  };
 }

@@ -32,7 +32,9 @@ import {
 } from '../domain/spanishMorphology.js';
 import { extractSecondTextToNote } from '../domain/fieldValidation.js';
 import {
+  buildGlobalEsDraftPayloadsFromPersianPlan,
   buildUnifiedAuditExecutionPlan,
+  normalizePersianDisplay,
   resolveAuditLanguageCode,
   scanLibraryUnified,
 } from '../domain/unifiedLibraryAudit.js';
@@ -4436,6 +4438,17 @@ export function buildLibraryAuditModal(ctx) {
   const personalCount = isReverse
     ? Array.from(state.bilingualCatalog?.faById?.values() || []).filter((c) => c && c.scope === 'personal' && c.active !== false).length
     : state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false && String(c.languageCode || 'es').toLowerCase() !== 'fa').length;
+  const globalEsById = new Map();
+  if (isReverse && isAdmin) {
+    for (const c of state.allConcepts || []) {
+      if (c?.id && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa') {
+        globalEsById.set(c.id, c);
+      }
+    }
+  }
+  const globalCatSet = isReverse && isAdmin
+    ? new Set((state.categories || []).filter((c) => c.scope !== 'personal').map((c) => c.id))
+    : null;
 
   let selectedScope = isAdmin ? 'GLOBAL_QUEUE' : 'PERSONAL';
   let report = null;
@@ -4503,6 +4516,15 @@ export function buildLibraryAuditModal(ctx) {
   }
 
   function computeActionCount(plan) {
+    if (isReverse && selectedScope === 'GLOBAL_QUEUE' && isAdmin) {
+      if (!Array.isArray(plan?.updates) || plan.updates.length === 0) return 0;
+      const preview = buildGlobalEsDraftPayloadsFromPersianPlan(plan, [], {
+        conceptById: globalEsById,
+        existingDraftsMap: state.adminDraftsMap,
+        globalCategoryIds: globalCatSet,
+      });
+      return preview.payloads.length;
+    }
     if (isReverse) {
       return plan.updates.length;
     }
@@ -4515,11 +4537,16 @@ export function buildLibraryAuditModal(ctx) {
     if (isApplying) return 'در حال اعمال تغییرات...';
     if (actionCount > 0) {
       return selectedScope === 'GLOBAL_QUEUE'
-        ? `ارسال ${formatFaNumber(actionCount)} تغییر به صف انتظار انتشار`
+        ? (isReverse
+            ? `ارسال ${formatFaNumber(actionCount)} کلمه به صف انتظار انتشار`
+            : `ارسال ${formatFaNumber(actionCount)} تغییر به صف انتظار انتشار`)
         : `اعمال ${formatFaNumber(actionCount)} اصلاح و ادغام روی کتابخانه شخصی`;
     }
     if (dismissedCount > 0) {
       return `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`;
+    }
+    if (isReverse && selectedScope === 'GLOBAL_QUEUE' && Array.isArray(plan?.updates) && plan.updates.length > 0) {
+      return 'تغییر واقعی برای ارسال به صف نیست';
     }
     return 'تغییری برای اعمال نیست';
   }
@@ -4649,15 +4676,38 @@ export function buildLibraryAuditModal(ctx) {
       onInput: (e) => { item.suggestedNote = e.target.value; },
     });
 
+    const inlineHint = el('div', {
+      style: { display: 'none', fontSize: '0.76rem', color: 'var(--danger)', fontWeight: 600 },
+    }, '');
+
     const primaryActionBtn = el('button', {
       type: 'button',
       className: 'btn btn-sm btn-secondary',
       disabled: isApplying,
       onClick: () => {
+        inlineHint.style.display = 'none';
         if (isDup) {
           item.userDecision = 'APPROVE_MERGE';
         } else {
-          if (!String(item.suggestedTranslation || '').trim()) {
+          if (isReverse) {
+            const origNorm = normalizePersianDisplay(item.originalWord || '');
+            const nextNorm = normalizePersianDisplay(wordInput.value || '');
+            const nextNote = String(noteInput.value || '').trim();
+            if (!nextNorm) {
+              inlineHint.textContent = 'متن فارسی خالی است؛ برای پاک کردن این مورد از دکمه «حذف این ترجمه فارسی» استفاده کنید.';
+              inlineHint.style.display = 'block';
+              wordInput.focus();
+              return;
+            }
+            if (nextNorm === origNorm && !nextNote) {
+              inlineHint.textContent = 'ابتدا متن فارسی یا یادداشت را اصلاح کنید؛ در غیر این صورت می‌توانید آن را حذف یا نادیده بگیرید.';
+              inlineHint.style.display = 'block';
+              wordInput.focus();
+              return;
+            }
+            item.suggestedWord = wordInput.value;
+            item.suggestedNote = noteInput.value;
+          } else if (!String(item.suggestedTranslation || '').trim()) {
             transInput.focus();
             return;
           }
@@ -4668,11 +4718,26 @@ export function buildLibraryAuditModal(ctx) {
       },
     }, isDup ? 'تأیید ادغام' : 'ذخیره اصلاح دستی');
 
+    const removeFaBtn = (isReverse && !isDup)
+      ? el('button', {
+          type: 'button',
+          className: 'btn btn-sm btn-ghost',
+          disabled: isApplying,
+          onClick: () => {
+            inlineHint.style.display = 'none';
+            item.userDecision = 'REMOVE_FA_TRANSLATION';
+            updateCardState();
+            syncLiveCounters();
+          },
+        }, 'حذف این ترجمه فارسی')
+      : null;
+
     const dismissBtn = el('button', {
       type: 'button',
       className: 'btn btn-sm btn-ghost',
       disabled: isApplying,
       onClick: () => {
+        inlineHint.style.display = 'none';
         item.userDecision = 'KEEP_ORIGINAL_DISMISS';
         updateCardState();
         syncLiveCounters();
@@ -4684,6 +4749,7 @@ export function buildLibraryAuditModal(ctx) {
       className: 'btn btn-ghost btn-sm',
       disabled: isApplying,
       onClick: () => {
+        inlineHint.style.display = 'none';
         item.userDecision = 'PENDING';
         updateCardState();
         syncLiveCounters();
@@ -4695,6 +4761,7 @@ export function buildLibraryAuditModal(ctx) {
       className: 'btn btn-sm btn-secondary',
       disabled: isApplying,
       onClick: () => {
+        inlineHint.style.display = 'none';
         const res = extractSecondTextToNote({
           word: wordInput.value,
           translation: transInput.value,
@@ -4709,7 +4776,11 @@ export function buildLibraryAuditModal(ctx) {
         wordInput.value = res.newWord;
         transInput.value = res.newTranslation;
         noteInput.value = res.newNote;
-        if (!isDup && String(res.newTranslation || '').trim()) {
+        if (!isDup && (
+          isReverse
+            ? (normalizePersianDisplay(res.newWord) !== normalizePersianDisplay(item.originalWord || '') || Boolean(String(res.newNote || '').trim()))
+            : String(res.newTranslation || '').trim()
+        )) {
           item.userDecision = 'MOVE_TO_NOTE';
           updateCardState();
           syncLiveCounters();
@@ -4763,9 +4834,11 @@ export function buildLibraryAuditModal(ctx) {
         el('span', { className: 'audit-field-label' }, 'یادداشت (اختیاری)'),
         noteInput
       ),
+      inlineHint,
       el('div', { className: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
         primaryActionBtn,
         moveToNoteBtn,
+        removeFaBtn,
         dismissBtn,
         resetBtn
       )
@@ -4778,6 +4851,10 @@ export function buildLibraryAuditModal(ctx) {
       if (dec === 'APPROVE_MERGE') {
         decisionBadge.textContent = 'تأیید ادغام';
         decisionBadge.className = 'badge badge-success';
+        cardNode.classList.add('is-resolved');
+      } else if (dec === 'REMOVE_FA_TRANSLATION') {
+        decisionBadge.textContent = 'حذف ترجمه فارسی ثبت شد';
+        decisionBadge.className = 'badge badge-danger';
         cardNode.classList.add('is-resolved');
       } else if (dec === 'EDITED' || dec === 'MOVE_TO_NOTE') {
         decisionBadge.textContent = dec === 'MOVE_TO_NOTE' ? 'انتقال به یادداشت ثبت شد' : 'اصلاح دستی ثبت شد';
@@ -4794,6 +4871,10 @@ export function buildLibraryAuditModal(ctx) {
 
       const primaryActive = (isDup && dec === 'APPROVE_MERGE') || (!isDup && (dec === 'EDITED' || dec === 'MOVE_TO_NOTE'));
       primaryActionBtn.className = `btn btn-sm ${primaryActive ? 'btn-primary' : 'btn-secondary'}`;
+      if (removeFaBtn) {
+        removeFaBtn.className = `btn btn-sm ${dec === 'REMOVE_FA_TRANSLATION' ? 'btn-danger' : 'btn-ghost'}`;
+        removeFaBtn.disabled = isApplying;
+      }
       dismissBtn.className = `btn btn-sm ${dec === 'KEEP_ORIGINAL_DISMISS' ? 'btn-danger' : 'btn-ghost'}`;
       resetBtn.style.display = dec !== 'PENDING' ? 'inline-flex' : 'none';
 

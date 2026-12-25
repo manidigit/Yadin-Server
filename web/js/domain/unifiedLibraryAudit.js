@@ -16,10 +16,11 @@ import {
   buildGlobalEsDraftPayloadsFromPersianPlan,
   buildPersianAuditExecutionPlan,
   formatDuplicateGroupLabel,
+  normalizePersianDisplay,
   scanPersianCatalogForAudit,
 } from './persianHygiene.js';
 
-export { buildGlobalEsDraftPayloadsFromPersianPlan, formatDuplicateGroupLabel };
+export { buildGlobalEsDraftPayloadsFromPersianPlan, formatDuplicateGroupLabel, normalizePersianDisplay };
 
 export function resolveAuditLanguageCode(direction = 'NORMAL') {
   return String(direction || 'NORMAL').toUpperCase() === 'REVERSE' ? 'fa' : 'es';

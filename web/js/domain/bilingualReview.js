@@ -139,6 +139,12 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
     }
   } else {
     // Derive deduplicated FA nodes and bidirectional translation links from legacy ES `.contents`.
+    const entryTypeRank = { WORD: 1, PHRASE: 2, SENTENCE: 3 };
+    const resolveHigherEntryType = (a, b) => {
+      const normA = String(a || 'WORD').toUpperCase();
+      const normB = String(b || 'WORD').toUpperCase();
+      return (entryTypeRank[normB] || 0) > (entryTypeRank[normA] || 0) ? normB : normA;
+    };
     const seenPairs = new Set();
     for (const es of esById.values()) {
       const contents = Array.isArray(es.contents) ? es.contents : [];
@@ -146,6 +152,7 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
         .filter((r) => String(r.languageCode || '').toLowerCase() === 'fa')
         .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0));
 
+      const esEntryType = String(es.entryType || 'WORD').toUpperCase();
       for (const row of faRows) {
         const cleanedFa = cleanCatalogText(row.text || '');
         if (!cleanedFa) continue;
@@ -155,6 +162,9 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
           const meta = es.scope === 'global' ? (faMetaByText.get(cleanedFa) || null) : null;
           const catId = meta?.categoryId ?? null;
           const catIds = Array.isArray(meta?.categoryIds) ? [...meta.categoryIds] : (catId ? [catId] : []);
+          const derivedType = meta?.entryType
+            ? resolveHigherEntryType(meta.entryType, esEntryType)
+            : esEntryType;
           faNode = {
             id: scopedKey,
             languageCode: 'fa',
@@ -162,7 +172,7 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
             scope: es.scope,
             ownerUserId: es.ownerUserId,
             scopeKey: es.scopeKey,
-            entryType: meta?.entryType || 'WORD',
+            entryType: derivedType,
             grammarRole: meta?.grammarRole ?? null,
             isNegative: Boolean(meta?.isNegative),
             categoryId: catId,
@@ -170,11 +180,17 @@ export function buildBilingualCatalogIndex(concepts, { translations = null, cata
             defaultDifficulty: meta?.defaultDifficulty || 'EASY',
             priorityStage: meta?.priorityStage ?? null,
             active: es.active !== false,
+            _derivedFromEs: true,
           };
           faById.set(faNode.id, faNode);
           faByScopeAndText.set(scopedKey, faNode);
-        } else if (es.active !== false) {
-          faNode.active = true;
+        } else {
+          if (faNode._derivedFromEs) {
+            faNode.entryType = resolveHigherEntryType(faNode.entryType, esEntryType);
+          }
+          if (es.active !== false) {
+            faNode.active = true;
+          }
         }
 
         const pairKey = `${es.scopeKey}|${es.id}|${faNode.id}`;

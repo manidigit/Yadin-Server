@@ -281,3 +281,175 @@ test('buildGlobalEsDraftPayloadsFromPersianPlan produces clean server-ready ES c
   assert.equal(p2.categoryId, 'cat-1');
   assert.deepEqual(p2.contents.filter((c) => c.languageCode === 'fa').map((c) => c.text), ['باقی‌مانده']);
 });
+
+test('buildBilingualCatalogIndex infers SENTENCE entryType from linked ES concept so valid long Persian sentences are not held', async () => {
+  const { buildBilingualCatalogIndex } = await import('../web/js/domain/bilingualReview.js');
+  const concepts = [
+    {
+      id: 'es-sent-1',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'SENTENCE',
+      active: true,
+      fullText: 'Las comidas familiares siempre terminan con largas sobremesas, llenas de recuerdos y risas',
+      contents: [
+        { id: 'c1', languageCode: 'es', text: 'Las comidas familiares siempre terminan con largas sobremesas, llenas de recuerdos y risas', translationIndex: 0 },
+        { id: 'c2', languageCode: 'fa', text: 'وعده‌های غذایی خانوادگی همیشه با نشستن طولانی سر سفره و میز، پر از خاطرات و خنده به پایان می‌رسد', translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-word-blob',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      active: true,
+      fullText: 'la casa',
+      contents: [
+        { id: 'c3', languageCode: 'es', text: 'la casa', translationIndex: 0 },
+        { id: 'c4', languageCode: 'fa', text: 'خانه، منزل، خاندان یا شرکت تجاری، مؤسسه و شرکت بزرگ، مسکن', translationIndex: 0 },
+      ],
+    },
+  ];
+  const catalog = buildBilingualCatalogIndex(concepts, { catalogRevision: 1 });
+  const report = scanLibraryUnified({ direction: 'REVERSE', scope: 'GLOBAL_QUEUE', bilingualCatalog: catalog });
+  assert.equal(report.totalScanned, 2);
+  assert.equal(report.reviewItems.length, 1);
+  assert.ok(report.reviewItems[0].originalWord.startsWith('خانه، منزل'));
+});
+
+test('Persian audit skips no-op manual edits, supports FA_REMOVE, honors edited merge targets, and reports draft skip diagnostics', async () => {
+  const { buildGlobalEsDraftPayloadsFromPersianPlan } = await import('../web/js/domain/unifiedLibraryAudit.js');
+  const noiseText = 'در ادامه، معانی فارسی هر یک از خطوط اسپانیایی مربوط به این بخش به صورت خط‌به‌خط آورده شده است';
+  const reviewItems = [
+    // Unchanged EDITED must NOT produce a phantom update
+    {
+      conceptId: 'fa-noop',
+      kind: 'HYGIENE_HOLD',
+      originalWord: 'خانه، منزل، مسکن، سرپناه',
+      suggestedWord: 'خانه، منزل، مسکن، سرپناه',
+      suggestedNote: '',
+      userDecision: 'EDITED',
+      esIds: ['es-1'],
+    },
+    // Explicit removal of leaked prompt text
+    {
+      conceptId: 'fa-noise',
+      kind: 'HYGIENE_HOLD',
+      originalWord: noiseText,
+      suggestedWord: noiseText,
+      suggestedNote: '',
+      userDecision: 'REMOVE_FA_TRANSLATION',
+      esIds: ['es-1', 'es-only-fa'],
+    },
+    // APPROVE_MERGE with explicitly edited final target
+    {
+      conceptId: 'fa-dup',
+      kind: 'SUSPICIOUS_DUPLICATE',
+      originalWord: 'نیکو کار',
+      mergeTargetConceptId: 'fa-prim',
+      mergeTargetWord: 'نیکوکار',
+      suggestedWord: 'نیکو‌کار',
+      suggestedNote: '',
+      userDecision: 'APPROVE_MERGE',
+      esIds: ['es-2'],
+    },
+  ];
+
+  const plan = buildUnifiedAuditExecutionPlan({ languageCode: 'fa', scope: 'GLOBAL_QUEUE', mergedGroups: [], cleanedSingles: [] }, reviewItems);
+  assert.equal(plan.updates.length, 2, 'No-op EDITED item must not enter plan.updates');
+  assert.equal(plan.updates[0].kind, 'FA_REMOVE');
+  assert.equal(plan.updates[1].newText, 'نیکو\u200Cکار');
+
+  const globalConcepts = [
+    {
+      id: 'es-1',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      contents: [
+        { id: 'ce1', languageCode: 'es', text: 'casa', translationIndex: 0 },
+        { id: 'cf1', languageCode: 'fa', text: noiseText, translationIndex: 0 },
+        { id: 'cf2', languageCode: 'fa', text: 'خانه', translationIndex: 1 },
+      ],
+    },
+    {
+      id: 'es-only-fa',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      contents: [
+        { id: 'cf-only', languageCode: 'fa', text: noiseText, translationIndex: 0 },
+      ],
+    },
+    {
+      id: 'es-2',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      contents: [
+        { id: 'ce2', languageCode: 'es', text: 'benefactor', translationIndex: 0 },
+        { id: 'cf3', languageCode: 'fa', text: 'نیکو کار', translationIndex: 0 },
+      ],
+    },
+  ];
+
+  const res = buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts);
+  assert.equal(res.payloads.length, 2, 'es-only-fa must be skipped so upsert never has 0 contents');
+  const p1 = res.payloads.find((p) => p.id === 'es-1');
+  assert.deepEqual(p1.contents.filter((c) => c.languageCode === 'fa').map((c) => c.text), ['خانه']);
+  const p2 = res.payloads.find((p) => p.id === 'es-2');
+  assert.deepEqual(p2.contents.filter((c) => c.languageCode === 'fa').map((c) => c.text), ['نیکو\u200Cکار']);
+
+  // Verify alreadyAppliedDraftCount & deletedDraftSkipCount & noOpUpdateCount diagnostics
+  const alreadyRes = buildGlobalEsDraftPayloadsFromPersianPlan(
+    {
+      languageCode: 'fa',
+      updates: [{ kind: 'FA_CLEAN', oldText: 'باقیمانده', newText: 'باقی‌مانده', esIds: ['es-1'] }],
+    },
+    globalConcepts,
+    {
+      existingDraftsMap: new Map([
+        ['es-1', {
+          operation: 'upsert',
+          payload: {
+            id: 'es-1',
+            entryType: 'WORD',
+            defaultDifficulty: 'EASY',
+            contents: [
+              { id: 'ce1', languageCode: 'es', text: 'el resto', translationIndex: 0 },
+              { id: 'cf1', languageCode: 'fa', text: 'باقی‌مانده', translationIndex: 0 },
+            ],
+          },
+        }],
+      ]),
+    }
+  );
+  assert.equal(alreadyRes.payloads.length, 0);
+  assert.equal(alreadyRes.alreadyAppliedDraftCount, 1);
+
+  const deletedRes = buildGlobalEsDraftPayloadsFromPersianPlan(
+    {
+      languageCode: 'fa',
+      updates: [{ kind: 'FA_CLEAN', oldText: 'باقیمانده', newText: 'باقی‌مانده', esIds: ['es-1'] }],
+    },
+    globalConcepts,
+    {
+      existingDraftsMap: new Map([['es-1', { operation: 'delete' }]]),
+    }
+  );
+  assert.equal(deletedRes.payloads.length, 0);
+  assert.equal(deletedRes.deletedDraftSkipCount, 1);
+
+  const noopRes = buildGlobalEsDraftPayloadsFromPersianPlan(
+    {
+      languageCode: 'fa',
+      updates: [{ kind: 'FA_CLEAN', oldText: 'خانه', newText: 'خانه', esIds: ['es-1'] }],
+    },
+    globalConcepts
+  );
+  assert.equal(noopRes.payloads.length, 0);
+  assert.equal(noopRes.noOpUpdateCount, 1);
+});
