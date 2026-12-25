@@ -486,8 +486,9 @@ function buildPersianReason(prep) {
 
 function isFaDismissed(conceptId, rawText, dismissedIds) {
   if (!dismissedIds || dismissedIds.size === 0) return false;
-  const sig = `${conceptId}:${stableHashCode(normalizePersianDisplay(rawText))}`;
-  return dismissedIds.has(conceptId) || dismissedIds.has(sig);
+  const hashStr = String(stableHashCode(normalizePersianDisplay(rawText)));
+  const sig = `${conceptId}:${hashStr}`;
+  return dismissedIds.has(conceptId) || dismissedIds.has(sig) || dismissedIds.has(hashStr);
 }
 
 function selectPrimaryFa(items, learningMap) {
@@ -803,9 +804,12 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
 
   for (const item of reviewItems || []) {
     const decision = item.userDecision || 'PENDING';
+    const origHash = String(stableHashCode(normalizePersianDisplay(item.originalWord)));
     if (decision === 'KEEP_ORIGINAL_DISMISS') {
       dismissedIds.push(item.conceptId);
-      dismissedSignatures.push(`${item.conceptId}:${stableHashCode(normalizePersianDisplay(item.originalWord))}`);
+      dismissedIds.push(origHash);
+      dismissedSignatures.push(`${item.conceptId}:${origHash}`);
+      dismissedSignatures.push(origHash);
     } else if (decision === 'REMOVE_FA_TRANSLATION') {
       const origText = String(item.originalWord || '');
       if (origText) {
@@ -826,6 +830,7 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
         });
       }
       dismissedIds.push(item.conceptId);
+      dismissedIds.push(origHash);
     } else if ((decision === 'MERGE_WITH_TARGET' || decision === 'APPROVE_MERGE') && item.mergeTargetConceptId) {
       const editedNorm = normalizePersianDisplay(item.suggestedWord || '');
       const origNorm = normalizePersianDisplay(item.originalWord || '');
@@ -852,6 +857,7 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
         esIds: item.esIds || [],
       });
       dismissedIds.push(item.conceptId);
+      dismissedIds.push(origHash);
     } else if (decision === 'EDITED' || decision === 'MOVE_TO_NOTE') {
       const origNorm = normalizePersianDisplay(item.originalWord || '');
       const cleanedWord = normalizePersianDisplay(item.suggestedWord || item.originalWord);
@@ -868,6 +874,7 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
           reason: item.reason || 'اصلاح دستی کلمه فارسی',
         });
         dismissedIds.push(item.conceptId);
+        dismissedIds.push(origHash);
       }
     }
   }

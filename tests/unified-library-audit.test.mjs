@@ -453,3 +453,43 @@ test('Persian audit skips no-op manual edits, supports FA_REMOVE, honors edited 
   assert.equal(noopRes.payloads.length, 0);
   assert.equal(noopRes.noOpUpdateCount, 1);
 });
+
+test('Persian review item dismissal reliably persists via text hash and clears queue on next scan', async () => {
+  const { buildBilingualCatalogIndex } = await import('../web/js/domain/bilingualReview.js');
+  const commaText = 'قطار، سبک و سطح زندگی (مثلاً tren de vida)، سیستم چرخ‌دنده یا ارابه فرود، مجموعه محور و چرخ‌های خودرو (tren delantero)';
+  const concepts = [
+    {
+      id: 'es-comma',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      active: true,
+      fullText: 'tren',
+      contents: [
+        { id: 'ce-tren', languageCode: 'es', text: 'tren', translationIndex: 0 },
+        { id: 'cf-tren', languageCode: 'fa', text: commaText, translationIndex: 0 },
+      ],
+    },
+  ];
+
+  const cat = buildBilingualCatalogIndex(concepts, { catalogRevision: 1 });
+  // Initial scan finds the item in reviewItems
+  const rep1 = scanLibraryUnified({ direction: 'REVERSE', scope: 'GLOBAL_QUEUE', bilingualCatalog: cat });
+  assert.equal(rep1.reviewItems.length, 1);
+  assert.equal(rep1.reviewItems[0].originalWord, commaText);
+
+  // User dismisses it
+  const plan = buildUnifiedAuditExecutionPlan(rep1, [{ ...rep1.reviewItems[0], userDecision: 'KEEP_ORIGINAL_DISMISS' }]);
+  assert.ok(plan.dismissedIds.length >= 2);
+  const hashEntry = plan.dismissedIds.find((id) => /^-?\d+$/.test(id));
+  assert.ok(hashEntry, 'Must include integer hash string in dismissedIds');
+
+  // Simulate settings persistence with join(',') and split(',')
+  const serialized = plan.dismissedIds.join(',');
+  const reloadedSet = new Set(serialized.split(',').map((s) => s.trim()).filter(Boolean));
+
+  // Next scan with reloadedSet MUST be completely clean (0 review items)
+  const rep2 = scanLibraryUnified({ direction: 'REVERSE', scope: 'GLOBAL_QUEUE', bilingualCatalog: cat, dismissedIds: reloadedSet });
+  assert.equal(rep2.reviewItems.length, 0, 'Dismissed item must not appear in subsequent scan');
+});
+

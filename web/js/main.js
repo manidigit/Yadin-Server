@@ -1780,6 +1780,8 @@ const actions = {
             message = 'کلمات اسپانیایی مرتبط هم‌اکنون در صف حذف قرار دارند.';
           } else if (unmatchedUpdateCount > 0) {
             message = 'کلمه اسپانیایی مرتبط با تغییرات فارسی برای ارسال به صف انتشار پیدا نشد؛ می‌توانید فایل پشتیبان JSON را دریافت کنید.';
+          } else if (dismissedIds.length > 0 || dismissedSignatures.length > 0) {
+            message = 'تصمیم‌های بازبینی دستی نادیده‌گرفته و برای آینده ذخیره شدند.';
           }
           showToast(message, 'info');
           render();

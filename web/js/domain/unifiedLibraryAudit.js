@@ -15,12 +15,19 @@ import {
 import {
   buildGlobalEsDraftPayloadsFromPersianPlan,
   buildPersianAuditExecutionPlan,
+  EDITORIAL_NOISE_SUBSTRINGS,
   formatDuplicateGroupLabel,
   normalizePersianDisplay,
   scanPersianCatalogForAudit,
 } from './persianHygiene.js';
 
-export { buildGlobalEsDraftPayloadsFromPersianPlan, formatDuplicateGroupLabel, normalizePersianDisplay };
+export {
+  buildGlobalEsDraftPayloadsFromPersianPlan,
+  buildPersianAuditExecutionPlan,
+  EDITORIAL_NOISE_SUBSTRINGS,
+  formatDuplicateGroupLabel,
+  normalizePersianDisplay,
+};
 
 export function resolveAuditLanguageCode(direction = 'NORMAL') {
   return String(direction || 'NORMAL').toUpperCase() === 'REVERSE' ? 'fa' : 'es';
