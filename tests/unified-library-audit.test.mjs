@@ -183,3 +183,101 @@ test('Real V5 ambiguity audit samples produce zero false-positive review holds f
   const caughtPrompt = report.reviewItems.some((r) => r.originalWord.includes('معانی فارسی هر یک از خطوط اسپانیایی'));
   assert.equal(caughtPrompt, true, 'Real leaked editorial prompt must be flagged for manual review');
 });
+
+test('Parenthetical vs non-parenthetical Persian entries never collide as ZWNJ manual review pairs', () => {
+  const report = scanPersianCatalogForAudit([
+    { id: 'fa-tallar', scope: 'global', languageCode: 'fa', fullText: 'تراشیدن (چوب یا سنگ)', entryType: 'WORD', active: true, esTexts: ['tallar'] },
+    { id: 'fa-dolar', scope: 'global', languageCode: 'fa', fullText: 'تراشیدن چوب یا سنگ', entryType: 'WORD', active: true, esTexts: ['dolar / el dólar'] },
+  ], { scope: 'GLOBAL_QUEUE' });
+  assert.equal(report.mergedCount, 0);
+  assert.equal(report.reviewItems.length, 0);
+});
+
+test('buildGlobalEsDraftPayloadsFromPersianPlan produces clean server-ready ES concept upserts', async () => {
+  const { buildGlobalEsDraftPayloadsFromPersianPlan } = await import('../web/js/domain/unifiedLibraryAudit.js');
+  const plan = {
+    languageCode: 'fa',
+    scope: 'GLOBAL_QUEUE',
+    updates: [
+      {
+        kind: 'FA_MERGE',
+        conceptId: 'fa-1',
+        oldText: 'باقی‌مانده',
+        newText: 'باقی‌مانده',
+        mergedFromTexts: ['باقیمانده'],
+        esIds: ['es-1', 'es-2'],
+        extractedNote: null,
+      },
+      {
+        kind: 'FA_CLEAN',
+        conceptId: 'fa-3',
+        oldText: 'به سمت\u200B',
+        newText: 'به سمت',
+        esIds: ['es-1'],
+        extractedNote: null,
+      },
+      {
+        kind: 'FA_CLEAN',
+        conceptId: 'fa-orphan',
+        oldText: 'كِتاب',
+        newText: 'کِتاب',
+        esIds: [],
+      },
+    ],
+  };
+
+  const globalConcepts = [
+    {
+      id: 'es-1',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      defaultDifficulty: 'EASY',
+      priorityStage: 2,
+      grammarRole: 'NOUN',
+      isNegative: false,
+      categoryId: 'cat-1',
+      categoryIds: ['cat-1'],
+      relations: [{ id: 'rel-1', targetConceptId: 'es-9', relationType: 'SYNONYM' }],
+      contents: [
+        { id: 'c-es-1', languageCode: 'es', contentType: 'term', text: 'el resto', translationIndex: 0 },
+        { id: 'c-fa-1a', languageCode: 'fa', contentType: 'translation', text: 'باقیمانده', translationIndex: 0 },
+        { id: 'c-fa-1b', languageCode: 'fa', contentType: 'translation', text: 'باقی‌مانده', translationIndex: 1 },
+        { id: 'c-fa-1c', languageCode: 'fa', contentType: 'translation', text: 'به سمت\u200B', translationIndex: 2 },
+      ],
+    },
+    {
+      id: 'es-2',
+      scope: 'global',
+      languageCode: 'es',
+      entryType: 'WORD',
+      defaultDifficulty: 'MEDIUM',
+      categoryId: 'cat-personal',
+      categoryIds: ['cat-1', 'cat-personal'],
+      contents: [
+        { id: 'c-es-2', languageCode: 'es', contentType: 'term', text: 'el residuo', translationIndex: 0 },
+        { id: 'c-fa-2a', languageCode: 'fa', contentType: 'translation', text: 'باقیمانده', translationIndex: 0 },
+      ],
+    },
+  ];
+
+  const { payloads, matchedUpdateCount, unmatchedUpdateCount } = buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts, {
+    globalCategoryIds: new Set(['cat-1']),
+  });
+
+  assert.equal(matchedUpdateCount, 2);
+  assert.equal(unmatchedUpdateCount, 1);
+  assert.equal(payloads.length, 2);
+
+  const p1 = payloads.find((p) => p.id === 'es-1');
+  assert.ok(p1);
+  assert.equal('relations' in p1, false, 'relations must be omitted so server preserves existing global relations');
+  const p1Fa = p1.contents.filter((c) => c.languageCode === 'fa').map((c) => c.text);
+  assert.deepEqual(p1Fa, ['باقی‌مانده', 'به سمت']);
+
+  const p2 = payloads.find((p) => p.id === 'es-2');
+  assert.ok(p2);
+  assert.deepEqual(p2.categoryIds, ['cat-1']);
+  assert.equal(p2.categoryId, 'cat-1');
+  assert.deepEqual(p2.contents.filter((c) => c.languageCode === 'fa').map((c) => c.text), ['باقی‌مانده']);
+});

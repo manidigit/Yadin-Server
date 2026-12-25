@@ -65,6 +65,29 @@ class UnifiedLibraryAuditContractTest(unittest.TestCase):
         for p in paths:
             self.assertNotIn("واژگان", p.read_text(encoding="utf-8"), f"Forbidden word found in {p}")
 
+    def test_migration_025_and_orphan_archival_contracts(self) -> None:
+        mig_path = REPO_ROOT / "database/migrations/025_persian_catalog_audit_cleanup.sql"
+        self.assertTrue(mig_path.exists(), "Migration 025 SQL file is missing")
+        sql = mig_path.read_text(encoding="utf-8")
+        self.assertNotIn("واژگان", sql)
+        self.assertIn("START TRANSACTION;", sql)
+        self.assertIn("COMMIT;", sql)
+        self.assertIn("fix_025_persian_catalog_audit", sql)
+        self.assertIn("باقی‌مانده", sql)
+        self.assertIn("روبه‌رو", sql)
+        self.assertIn("صاحب‌خانه", sql)
+        self.assertIn("گواهی‌نامه رانندگی", sql)
+        self.assertIn("uq_translations_scope_pair", sql)
+        # Ensure curated separate meaning پاسخگو / پاسخ‌گو is NEVER in the merge VALUES list
+        merge_block = sql.split("INSERT INTO y025_zwnj_merges")[1].split(";")[0]
+        self.assertNotIn("پاسخگو", merge_block)
+        self.assertNotIn("پاسخ‌گو", merge_block)
+
+        helper_php = (REPO_ROOT / "src/Support/BilingualCatalogHelper.php").read_text(encoding="utf-8")
+        pub_php = (REPO_ROOT / "src/Services/VocabularyPublisherService.php").read_text(encoding="utf-8")
+        self.assertIn("function archiveOrphanedGlobalFaConcepts", helper_php)
+        self.assertIn("archiveOrphanedGlobalFaConcepts", pub_php)
+
 
 if __name__ == "__main__":
     unittest.main()

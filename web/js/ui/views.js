@@ -886,7 +886,7 @@ export function renderHomeView(ctx) {
       className: 'btn btn-secondary desktop-only',
       style: { minHeight: '50px', borderRadius: '999px', padding: '0 20px' },
       onClick: () => actions.openPersonalWordModal(null),
-    }, svgIcon('plus', 18), 'واژه شخصی جدید')
+    }, svgIcon('plus', 18), 'کلمه شخصی جدید')
   );
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
@@ -1114,13 +1114,13 @@ export function renderLibraryView(ctx) {
             type: 'button',
             className: 'btn btn-secondary btn-sm desktop-only',
             onClick: () => actions.openGlobalWordModal(null),
-          }, svgIcon('plus', 16), 'واژه عمومی')
+          }, svgIcon('plus', 16), 'کلمه عمومی')
         : null,
       el('button', {
         type: 'button',
         className: 'btn btn-primary btn-sm desktop-only',
         onClick: () => actions.openPersonalWordModal(null),
-      }, svgIcon('plus', 16), 'واژه شخصی')
+      }, svgIcon('plus', 16), 'کلمه شخصی')
     )
   );
 
@@ -1274,7 +1274,7 @@ export function renderLibraryView(ctx) {
           className: 'chip',
           style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
           onClick: () => actions.openGlobalWordModal(null),
-        }, svgIcon('plus', 15), 'واژه عمومی')
+        }, svgIcon('plus', 15), 'کلمه عمومی')
       : null
   );
 
@@ -1286,8 +1286,8 @@ export function renderLibraryView(ctx) {
   const fab = el('button', {
     type: 'button',
     className: 'fab-add',
-    title: 'افزودن واژه شخصی جدید',
-    'aria-label': 'افزودن واژه شخصی جدید',
+    title: 'افزودن کلمه شخصی جدید',
+    'aria-label': 'افزودن کلمه شخصی جدید',
     onClick: () => actions.openPersonalWordModal(null),
   }, svgIcon('plus', 28));
 
@@ -3321,7 +3321,7 @@ export function buildPersonalWordModal(ctx, editingConcept) {
     },
   },
     el('div', { className: 'row-between' },
-      el('h3', { style: { margin: 0 } }, isEdit ? 'ویرایش واژه شخصی' : 'افزودن واژه شخصی جدید'),
+      el('h3', { style: { margin: 0 } }, isEdit ? 'ویرایش کلمه شخصی' : 'افزودن کلمه شخصی جدید'),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'انصراف')
     ),
     el('div', { className: 'field' },
@@ -3370,7 +3370,7 @@ export function buildPersonalWordModal(ctx, editingConcept) {
         )
       )
     ),
-    el('button', { type: 'submit', className: 'btn btn-primary' }, isEdit ? 'ذخیره تغییرات' : 'ثبت واژه شخصی')
+    el('button', { type: 'submit', className: 'btn btn-primary' }, isEdit ? 'ذخیره تغییرات' : 'ثبت کلمه شخصی')
   );
 
   return form;
@@ -4502,23 +4502,21 @@ export function buildLibraryAuditModal(ctx) {
     ]);
   }
 
+  function computeActionCount(plan) {
+    if (isReverse) {
+      return plan.updates.length;
+    }
+    return plan.updates.length + plan.deletes.length;
+  }
+
   function computeApplyLabel(plan) {
-    const totalOps = plan.updates.length + plan.deletes.length;
+    const actionCount = computeActionCount(plan);
     const dismissedCount = plan.dismissedIds.length;
     if (isApplying) return 'در حال اعمال تغییرات...';
-    if (isReverse && selectedScope === 'GLOBAL_QUEUE') {
-      if (totalOps > 0) {
-        return `دریافت گزارش JSON (${formatFaNumber(totalOps)} مورد) و ثبت نادیده‌گرفته‌ها`;
-      }
-      if (dismissedCount > 0) {
-        return `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`;
-      }
-      return 'تغییری برای اعمال نیست';
-    }
-    if (totalOps > 0) {
+    if (actionCount > 0) {
       return selectedScope === 'GLOBAL_QUEUE'
-        ? `ارسال ${formatFaNumber(totalOps)} تغییر به صف انتظار انتشار`
-        : `اعمال ${formatFaNumber(totalOps)} اصلاح و ادغام روی کتابخانه شخصی`;
+        ? `ارسال ${formatFaNumber(actionCount)} تغییر به صف انتظار انتشار`
+        : `اعمال ${formatFaNumber(actionCount)} اصلاح و ادغام روی کتابخانه شخصی`;
     }
     if (dismissedCount > 0) {
       return `ثبت ${formatFaNumber(dismissedCount)} مورد نادیده‌گرفته‌شده`;
@@ -4533,7 +4531,7 @@ export function buildLibraryAuditModal(ctx) {
   function syncLiveCounters() {
     if (!report || !liveRefs) return;
     const plan = buildUnifiedAuditExecutionPlan(report, reviewItems);
-    const totalOps = plan.updates.length + plan.deletes.length;
+    const actionCount = computeActionCount(plan);
     const dismissedCount = plan.dismissedIds.length;
     const pendingCount = reviewItems.filter((r) => r.userDecision === 'PENDING').length;
 
@@ -4552,7 +4550,7 @@ export function buildLibraryAuditModal(ctx) {
         : `همه ${formatFaNumber(reviewItems.length)} مورد بازبینی دستی تعیین تکلیف شدند.`;
     }
     if (liveRefs.applyBtn) {
-      liveRefs.applyBtn.disabled = isApplying || (totalOps === 0 && dismissedCount === 0);
+      liveRefs.applyBtn.disabled = isApplying || (actionCount === 0 && dismissedCount === 0);
       liveRefs.applyBtn.textContent = computeApplyLabel(plan);
     }
 
@@ -4858,14 +4856,14 @@ export function buildLibraryAuditModal(ctx) {
   async function applyPlan() {
     if (!report || isApplying) return;
     const plan = buildUnifiedAuditExecutionPlan(report, reviewItems);
-    const totalOps = plan.updates.length + plan.deletes.length;
-    if (totalOps === 0 && plan.dismissedIds.length === 0) return;
+    const actionCount = computeActionCount(plan);
+    if (actionCount === 0 && plan.dismissedIds.length === 0) return;
 
     isApplying = true;
-    progressText = totalOps > 0
+    progressText = actionCount > 0
       ? (selectedScope === 'GLOBAL_QUEUE'
-          ? `در حال ارسال تغییرات به صف انتظار انتشار (۰ از ${formatFaNumber(totalOps)})...`
-          : `در حال اعمال اصلاحات و ادغام روی کتابخانه شخصی (۰ از ${formatFaNumber(totalOps)})...`)
+          ? `در حال ارسال تغییرات به صف انتظار انتشار (۰ از ${formatFaNumber(actionCount)})...`
+          : `در حال اعمال اصلاحات و ادغام روی کتابخانه شخصی (۰ از ${formatFaNumber(actionCount)})...`)
       : 'در حال ذخیره تصمیم‌های بازبینی دستی...';
 
     closeTopBtn.disabled = true;
@@ -4921,7 +4919,7 @@ export function buildLibraryAuditModal(ctx) {
           renderAll();
         },
       },
-        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, isReverse ? 'کاتالوگ عمومی فارسی — اسکن یکپارچه و گزارش پالایش' : 'کتابخانهٔ عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
+        el('option', { value: 'GLOBAL_QUEUE', selected: selectedScope === 'GLOBAL_QUEUE' }, isReverse ? 'کاتالوگ عمومی فارسی — ارسال تغییرات به صف انتظار انتشار' : 'کتابخانهٔ عمومی — ارسال تغییرات به صف انتظار انتشار (پیش‌فرض مدیر)'),
         el('option', { value: 'PERSONAL', selected: selectedScope === 'PERSONAL' }, `کتابخانه شخصی من (${formatFaNumber(personalCount)} کلمه) — اعمال مستقیم`)
       );
 
@@ -4988,7 +4986,7 @@ export function buildLibraryAuditModal(ctx) {
           selectedScope === 'GLOBAL_QUEUE'
             ? el('div', { style: { fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 } },
                 isReverse
-                  ? 'در نسخه وب، تغییر مستقیم متن/ادغام کاتالوگ عمومی فارسی هنوز روی سرور انجام نمی‌شود؛ می‌توانید گزارش JSON را ذخیره کنید و موارد نادیده‌گرفته‌شده را ثبت نمایید (ویرایش فراداده فارسی در پنل کاتالوگ فارسی در دسترس است).'
+                  ? 'در حالت کاتالوگ عمومی فارسی، اصلاحات و ادغام‌ها مستقیماً منتشر نمی‌شوند؛ همه تغییرات روی کلمات مرتبط در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی در تب انتشار اعمال گردند.'
                   : 'در حالت کتابخانهٔ عمومی، هیچ تغییری مستقیماً منتشر نمی‌شود؛ همه اصلاحات و بایگانی تکراری‌ها در صف انتظار انتشار ثبت می‌شوند تا پس از بازبینی نهایی منتشر کنید.'
               )
             : null
@@ -5247,11 +5245,21 @@ export function buildLibraryAuditModal(ctx) {
       onClick: () => actions.closeModal(),
     }, 'بستن');
 
+    const exportJsonBtn = (isReverse && selectedScope === 'GLOBAL_QUEUE' && typeof actions.exportPersianAuditPlanJson === 'function')
+      ? el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          disabled: isApplying,
+          onClick: () => actions.exportPersianAuditPlanJson(buildUnifiedAuditExecutionPlan(report, reviewItems)),
+        }, 'دانلود پشتیبان JSON')
+      : null;
+
     footHost.appendChild(progressBanner);
     footHost.appendChild(
       el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
         applyBtn,
         rescanBtn,
+        exportJsonBtn,
         closeFootBtn
       )
     );

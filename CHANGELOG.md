@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.7 — 2026-12-25
+
+<!-- android:4.7:fa -->
+رفع برخورد کاذب پرانتز در کلید نیم‌فاصله (مانند «تراشیدن (چوب یا سنگ)» و «تراشیدن چوب یا سنگ»)، نمایش برچسب دقیق تفاوت‌های پنهان در تکراری‌ها، رفع دوبارشماری دکمه اعمال پالایش فارسی، اتصال مستقیم پالایش عمومی فارسی وب به صف انتظار انتشار سرور همراه با بایگانی خودکار گره‌های فارسی بدون لینک و افزودن مهاجرت 025.
+<!-- /android -->
+
+<!-- android:4.7:en -->
+Fix false ZWNJ collision across parenthetical vs non-parenthetical Persian entries, annotate hidden character/ZWNJ/space/Arabic differences in duplicate labels, fix double-counted Web audit apply CTA, stage global Persian audit edits directly into admin_vocabulary_drafts publish queue with orphan FA archival on publish, and add forward-only migration 025.
+<!-- /android -->
+
+- اصلاح buildZwnjCollapsedKey در اندروید و وب برای حفظ پرانتز و علائم نگارشی معنادار تا جفت‌های دارای توضیح پرانتزی با هم برخورد کاذب نکنند.
+- افزودن برچسب‌های شفاف (کاراکتر مخفی، نیم‌فاصله اضافه، فاصله اضافه، حرف عربی) در formatDuplicateGroupLabel و هم‌ترازی کامل شمارنده دکمه اعمال پالایش وب.
+- اتصال پالایش عمومی فارسی وب به صف انتظار انتشار سرور (PUT /api/v1/admin/vocabulary/drafts/batch)، افزودن archiveOrphanedGlobalFaConcepts در سرور و افزودن مهاجرت 025_persian_catalog_audit_cleanup.sql.
+
 ## Android 4.6 — 2026-12-25
 
 <!-- android:4.6:fa -->

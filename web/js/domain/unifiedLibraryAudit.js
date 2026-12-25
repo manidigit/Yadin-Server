@@ -13,12 +13,13 @@ import {
   scanVocabularyForAudit,
 } from './vocabularyAudit.js';
 import {
+  buildGlobalEsDraftPayloadsFromPersianPlan,
   buildPersianAuditExecutionPlan,
   formatDuplicateGroupLabel,
   scanPersianCatalogForAudit,
 } from './persianHygiene.js';
 
-export { formatDuplicateGroupLabel };
+export { buildGlobalEsDraftPayloadsFromPersianPlan, formatDuplicateGroupLabel };
 
 export function resolveAuditLanguageCode(direction = 'NORMAL') {
   return String(direction || 'NORMAL').toUpperCase() === 'REVERSE' ? 'fa' : 'es';

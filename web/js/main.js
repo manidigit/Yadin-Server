@@ -12,6 +12,7 @@ import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
 import { sectionOf, deduplicateConceptRelations } from './domain/relatedReview.js';
 import { uuidV4 } from './domain/clock.js';
 import { buildBilingualCatalogIndex } from './domain/bilingualReview.js';
+import { buildGlobalEsDraftPayloadsFromPersianPlan } from './domain/unifiedLibraryAudit.js';
 import {
   mergePersonalWordContents,
   normalizeUserCardStateBackupRecord,
@@ -1678,6 +1679,30 @@ const actions = {
     }
   },
 
+  exportPersianAuditPlanJson: (plan) => {
+    if (!plan) return;
+    try {
+      const blob = new Blob([JSON.stringify({
+        schema: 'yadin.unified_persian_audit_plan.v1',
+        exportedAt: new Date().toISOString(),
+        scope: plan.scope,
+        updates: plan.updates || [],
+        deletes: plan.deletes || [],
+      }, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `yadin-fa-audit-plan-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('فایل پشتیبان JSON پالایش فارسی ذخیره شد.', 'info');
+    } catch {
+      showToast('ذخیره فایل JSON ناموفق بود.', 'error');
+    }
+  },
+
   applyLibraryAuditPlan: async ({
     scope = 'PERSONAL',
     plan = null,
@@ -1725,29 +1750,59 @@ const actions = {
     // Persian (`fa`) unified audit execution path
     if (plan.languageCode === 'fa') {
       if (isGlobalQueue) {
-        try {
-          const blob = new Blob([JSON.stringify({
-            schema: 'yadin.unified_persian_audit_plan.v1',
-            exportedAt: new Date().toISOString(),
-            scope: plan.scope,
-            updates: plan.updates,
-            deletes: plan.deletes,
-          }, null, 2)], { type: 'application/json;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `yadin-fa-audit-plan-${new Date().toISOString().slice(0, 10)}.json`;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch {
-          // Ignore download failures in headless browsers
+        const globalCatSet = new Set(
+          state.categories.filter((c) => c.scope !== 'personal').map((c) => c.id)
+        );
+        const globalConcepts = (state.allConcepts || []).filter(
+          (c) => c && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa'
+        );
+        const { payloads, unmatchedUpdateCount } = buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts, {
+          existingDraftsMap: state.adminDraftsMap,
+          globalCategoryIds: globalCatSet,
+          canonicalKeyFn: canonicalKey,
+          mergeNotesFn: mergeNotesWithPluralSupport,
+        });
+
+        if (payloads.length === 0) {
+          closeModal();
+          showToast(
+            unmatchedUpdateCount > 0
+              ? 'کلمه اسپانیایی مرتبط با تغییرات فارسی برای ارسال به صف انتشار پیدا نشد؛ می‌توانید فایل پشتیبان JSON را دریافت کنید.'
+              : 'تغییر جدیدی برای ثبت در صف انتشار وجود نداشت.',
+            'info'
+          );
+          render();
+          return;
         }
+
+        const chunkSize = 400;
+        let done = 0;
+        let errorMessage = null;
+        try {
+          for (let i = 0; i < payloads.length; i += chunkSize) {
+            const chunk = payloads.slice(i, i + chunkSize);
+            await api.adminStageVocabularyDraftsBatch(chunk);
+            done += chunk.length;
+            if (typeof onProgress === 'function') onProgress(done, payloads.length);
+          }
+        } catch (e) {
+          errorMessage = e instanceof ApiError ? e.message : 'خطا در ارسال تغییرات فارسی به صف انتظار انتشار';
+        }
+
+        await actions.loadAdminDrafts(false);
+        if (errorMessage) {
+          showToast(
+            `${formatFaNumber(done)} کلمه در صف انتظار ثبت شد، اما خطا رخ داد: ${errorMessage}`,
+            'error'
+          );
+          render();
+          return;
+        }
+
         closeModal();
         showToast(
-          `گزارش پالایش فارسی (${formatFaNumber(totalOps)} تغییر) ذخیره شد. ادغام مستقیم متن‌های عمومی فارسی از طریق اندروید یا مهاجرت سرور انجام می‌شود.`,
-          'info'
+          `${formatFaNumber(updates.length)} اصلاح و ادغام فارسی روی ${formatFaNumber(done)} کلمه عمومی در صف انتظار انتشار ثبت شد.`,
+          'success'
         );
         render();
         return;

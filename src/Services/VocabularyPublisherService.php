@@ -318,6 +318,9 @@ final class VocabularyPublisherService
 
             $this->recoverLegacyChanges($revisionId, $now);
 
+            // Archive global FA concepts orphaned by updated/merged/deleted ES translations
+            BilingualCatalogHelper::archiveOrphanedGlobalFaConcepts($this->pdo, $now);
+
             // 5. Update concept_count on vocabulary_revisions (ES card concepts only)
             $publishedCount = (int) $this->pdo->query(
                 "SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND language_code = 'es' AND status = 'published' AND active = 1"

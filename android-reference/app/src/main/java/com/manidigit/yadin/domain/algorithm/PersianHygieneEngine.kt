@@ -151,9 +151,12 @@ object PersianHygieneEngine {
     private val DIACRITICS_REGEX = Regex("[\u064B-\u065F\u0670]")
     private val MULTI_ZWNJ_REGEX = Regex("$ZWNJ+")
     private val WHITESPACE_REGEX = Regex("\\s+")
-    private val COLLAPSED_PUNCT_REGEX = Regex("[؟?!.,،؛:()«»\"'—–\\-]+")
     private val AFFIX_MI_REGEX = Regex("(^|\\s)(ن?می)[\u200C\\s]?([آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,})")
     private val AFFIX_SUFFIX_REGEX = Regex("([آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,})[\u200C\\s]?(های|ها|ترین|تر)(?=\\s|$)")
+    private val INVISIBLE_CTRL_REGEX = Regex("[\u200B\u200E\u200F\uFEFF]")
+    private val MULTI_ZWNJ_OR_EDGE_ZWNJ_REGEX = Regex("(^$ZWNJ|$ZWNJ$|$ZWNJ{2,})")
+    private val EXTRA_SPACE_REGEX = Regex("(\\s{2,}|[\\r\\n\\t]|^\\s+|\\s+$)")
+    private val ARABIC_LETTER_REGEX = Regex("[\u064A\u0649\u0643\u0629]")
 
     fun normalizePersianDisplay(text: String?): String {
         val raw = text ?: ""
@@ -161,6 +164,7 @@ object PersianHygieneEngine {
             .replace(ZWSP, "")
             .replace("\u200E", "")
             .replace("\u200F", "")
+            .replace("\uFEFF", "")
             .replace('\r', ' ')
             .replace('\n', ' ')
             .replace('\t', ' ')
@@ -179,9 +183,14 @@ object PersianHygieneEngine {
         return WHITESPACE_REGEX.replace(noDiacritics, " ").trim()
     }
 
+    /**
+     * Collapses ONLY whitespace and ZWNJ after Persian char/diacritic/invisible-char normalization.
+     * Preserves parentheses `()` and meaningful punctuation so parenthetical glosses like
+     * `تراشیدن (چوب یا سنگ)` never collide falsely with `تراشیدن چوب یا سنگ`.
+     */
     fun buildZwnjCollapsedKey(text: String?): String {
-        val compact = buildNormalizedKey(text).replace(ZWNJ.toString(), "").replace(" ", "")
-        return COLLAPSED_PUNCT_REGEX.replace(compact, "")
+        val normalized = buildNormalizedKey(text)
+        return normalized.replace(ZWNJ.toString(), "").replace(" ", "")
     }
 
     /**
@@ -431,23 +440,70 @@ object PersianHygieneEngine {
         }.joinToString("")
     }
 
+    private fun visibleCanonicalForLabel(raw: String): String {
+        return INVISIBLE_CTRL_REGEX.replace(raw, "")
+            .replace('\r', ' ')
+            .replace('\n', ' ')
+            .replace('\t', ' ')
+            .replace(WHITESPACE_REGEX, " ")
+            .trim { it <= ' ' || it == ZWNJ }
+            .replace(MULTI_ZWNJ_REGEX, ZWNJ.toString())
+            .replace('\u064A', '\u06CC')
+            .replace('\u0649', '\u06CC')
+            .replace('\u0643', '\u06A9')
+            .replace('\u0629', '\u0647')
+    }
+
     /**
-     * Formats duplicate source labels without collapsing identical forms into `"سلام ← سلام"`.
-     * Example: `["سلام", "سلام"]` -> `"سلام (۲ مورد)"` (fa) / `"سلام (2x)"` (en).
+     * Formats duplicate source labels without collapsing identical forms into `"سلام ← سلام"`
+     * and annotates visually identical entries that differ only in hidden characters, extra spaces,
+     * stray/double ZWNJ, or Arabic letter variants.
      */
     fun formatDuplicateGroupLabel(rawTexts: List<String>, english: Boolean = false): String {
         val counts = LinkedHashMap<String, Int>()
         for (raw in rawTexts) {
-            val cleaned = raw.trim().ifEmpty { raw }
-            counts[cleaned] = (counts[cleaned] ?: 0) + 1
+            val cleaned = raw.ifEmpty { "" }
+            val key = cleaned.ifEmpty { raw }
+            counts[key] = (counts[key] ?: 0) + 1
         }
-        return counts.entries.joinToString(" + ") { (text, count) ->
+        val visibleBuckets = HashMap<String, Int>()
+        for (raw in counts.keys) {
+            val vis = visibleCanonicalForLabel(raw)
+            visibleBuckets[vis] = (visibleBuckets[vis] ?: 0) + 1
+        }
+        return counts.entries.joinToString(" + ") { (raw, count) ->
+            val display = INVISIBLE_CTRL_REGEX.replace(raw, "")
+                .replace('\r', ' ')
+                .replace('\n', ' ')
+                .replace('\t', ' ')
+                .replace(WHITESPACE_REGEX, " ")
+                .trim { it <= ' ' || it == ZWNJ }
+                .let { MULTI_ZWNJ_REGEX.replace(it, ZWNJ.toString()) }
+                .ifEmpty { raw }
+            val vis = visibleCanonicalForLabel(raw)
+            val hasVisualTwin = (visibleBuckets[vis] ?: 0) > 1
+            val tags = ArrayList<String>()
+            if (hasVisualTwin) {
+                if (INVISIBLE_CTRL_REGEX.containsMatchIn(raw)) {
+                    tags.add(if (english) "invisible char" else "کاراکتر مخفی")
+                }
+                if (MULTI_ZWNJ_OR_EDGE_ZWNJ_REGEX.containsMatchIn(raw.trim())) {
+                    tags.add(if (english) "extra ZWNJ" else "نیم‌فاصله اضافه")
+                }
+                if (EXTRA_SPACE_REGEX.containsMatchIn(raw)) {
+                    tags.add(if (english) "extra space" else "فاصله اضافه")
+                }
+                if (ARABIC_LETTER_REGEX.containsMatchIn(raw)) {
+                    tags.add(if (english) "Arabic letter" else "حرف عربی")
+                }
+            }
+            val tagSuffix = if (tags.isNotEmpty()) " (${tags.joinToString(if (english) ", " else "، ")})" else ""
             if (count <= 1) {
-                text
+                "$display$tagSuffix"
             } else if (english) {
-                "$text (${count}x)"
+                "$display$tagSuffix (${count}x)"
             } else {
-                "$text (${toPersianDigits(count)} مورد)"
+                "$display$tagSuffix (${toPersianDigits(count)} مورد)"
             }
         }
     }

@@ -355,4 +355,36 @@ final class BilingualCatalogHelper
             'es_id' => $esConceptId,
         ]);
     }
+
+    /**
+     * Archives active global Persian (fa) concepts that no longer have any active translation links
+     * after a publish batch updates/merges ES concept Persian texts.
+     */
+    public static function archiveOrphanedGlobalFaConcepts(PDO $pdo, string $now): int
+    {
+        if (!self::hasBilingualSchema($pdo)) {
+            return 0;
+        }
+        $stmt = $pdo->prepare(
+            "UPDATE concepts fa
+             SET fa.status = 'archived',
+                 fa.active = 0,
+                 fa.deleted_at = :now,
+                 fa.version = fa.version + 1,
+                 fa.updated_at = :now2
+             WHERE fa.owner_user_id IS NULL
+               AND fa.language_code = 'fa'
+               AND fa.active = 1
+               AND fa.deleted_at IS NULL
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM translations t
+                   WHERE t.owner_scope_key = 0
+                     AND t.fa_id = fa.id
+                     AND t.deleted_at IS NULL
+               )"
+        );
+        $stmt->execute(['now' => $now, 'now2' => $now]);
+        return $stmt->rowCount();
+    }
 }

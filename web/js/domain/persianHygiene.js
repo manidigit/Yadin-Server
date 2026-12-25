@@ -114,9 +114,12 @@ const PERSIAN_CHAR_REGEX = /[\u0600-\u06FF]/;
 const DIACRITICS_REGEX = /[\u064B-\u065F\u0670]/g;
 const MULTI_ZWNJ_REGEX = new RegExp(`${ZWNJ}+`, 'g');
 const WHITESPACE_REGEX = /\s+/g;
-const COLLAPSED_PUNCT_REGEX = /[؟?!.,،؛:()«»"'—–-]+/g;
 const AFFIX_MI_REGEX = /(^|\s)(ن?می)[\u200C\s]?([آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,})/g;
 const AFFIX_SUFFIX_REGEX = /([آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]{2,})[\u200C\s]?(های|ها|ترین|تر)(?=\s|$)/g;
+const INVISIBLE_CTRL_REGEX = /[\u200B\u200E\u200F\uFEFF]/g;
+const MULTI_ZWNJ_OR_EDGE_ZWNJ_REGEX = new RegExp(`(^${ZWNJ}|${ZWNJ}$|${ZWNJ}{2,})`);
+const EXTRA_SPACE_REGEX = /(\s{2,}|[\r\n\t]|^\s+|\s+$)/;
+const ARABIC_LETTER_REGEX = /[\u064A\u0649\u0643\u0629]/;
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
 const STAGE_RANK = { LEARNED: 4, MONTHLY: 3, WEEKLY: 2, DAILY: 1 };
@@ -140,6 +143,7 @@ export function normalizePersianDisplay(text) {
     .replaceAll(ZWSP, '')
     .replaceAll('\u200E', '')
     .replaceAll('\u200F', '')
+    .replaceAll('\uFEFF', '')
     .replaceAll('\r', ' ')
     .replaceAll('\n', ' ')
     .replaceAll('\t', ' ')
@@ -158,9 +162,14 @@ export function buildNormalizedKey(text) {
   return noDiacritics.replace(WHITESPACE_REGEX, ' ').trim();
 }
 
+/**
+ * Collapses ONLY whitespace and ZWNJ after Persian char/diacritic/invisible-char normalization.
+ * Preserves parentheses `()` and meaningful punctuation so parenthetical glosses like
+ * `تراشیدن (چوب یا سنگ)` never collide falsely with `تراشیدن چوب یا سنگ`.
+ */
 export function buildZwnjCollapsedKey(text) {
-  const compact = buildNormalizedKey(text).replaceAll(ZWNJ, '').replaceAll(' ', '');
-  return compact.replace(COLLAPSED_PUNCT_REGEX, '');
+  const normalized = buildNormalizedKey(text);
+  return normalized.replaceAll(ZWNJ, '').replaceAll(' ', '');
 }
 
 function buildAffixCanonicalForm(text) {
@@ -205,25 +214,71 @@ export function orthographyQualityScore(text) {
   return score;
 }
 
+function visibleCanonicalForLabel(raw) {
+  return String(raw)
+    .replace(INVISIBLE_CTRL_REGEX, '')
+    .replaceAll('\r', ' ')
+    .replaceAll('\n', ' ')
+    .replaceAll('\t', ' ')
+    .replace(WHITESPACE_REGEX, ' ')
+    .replace(/^[\s\u200C]+|[\s\u200C]+$/g, '')
+    .replace(MULTI_ZWNJ_REGEX, ZWNJ)
+    .replaceAll('\u064A', '\u06CC')
+    .replaceAll('\u0649', '\u06CC')
+    .replaceAll('\u0643', '\u06A9')
+    .replaceAll('\u0629', '\u0647');
+}
+
 /**
- * Formats duplicate source labels without collapsing identical forms into `"سلام ← سلام"`.
- * Example: `["سلام", "سلام"]` -> `"سلام (۲ مورد)"` (fa) / `"سلام (2x)"` (en).
+ * Formats duplicate source labels without collapsing identical forms into `"سلام ← سلام"`
+ * and annotates visually identical entries that differ only in hidden characters, extra spaces,
+ * stray/double ZWNJ, or Arabic letter variants.
  */
 export function formatDuplicateGroupLabel(rawTexts, { english = false } = {}) {
   const counts = new Map();
   for (const raw of rawTexts || []) {
     const str = raw == null ? '' : String(raw);
-    const cleaned = str.trim() || str;
-    counts.set(cleaned, (counts.get(cleaned) || 0) + 1);
+    counts.set(str, (counts.get(str) || 0) + 1);
+  }
+  const visibleBuckets = new Map();
+  for (const raw of counts.keys()) {
+    const vis = visibleCanonicalForLabel(raw);
+    visibleBuckets.set(vis, (visibleBuckets.get(vis) || 0) + 1);
   }
   const parts = [];
-  for (const [text, count] of counts.entries()) {
+  for (const [raw, count] of counts.entries()) {
+    const display = raw
+      .replace(INVISIBLE_CTRL_REGEX, '')
+      .replaceAll('\r', ' ')
+      .replaceAll('\n', ' ')
+      .replaceAll('\t', ' ')
+      .replace(WHITESPACE_REGEX, ' ')
+      .replace(/^[\s\u200C]+|[\s\u200C]+$/g, '')
+      .replace(MULTI_ZWNJ_REGEX, ZWNJ) || raw;
+    const vis = visibleCanonicalForLabel(raw);
+    const hasVisualTwin = (visibleBuckets.get(vis) || 0) > 1;
+    const tags = [];
+    if (hasVisualTwin) {
+      if (raw.replace(INVISIBLE_CTRL_REGEX, '') !== raw) {
+        tags.push(english ? 'invisible char' : 'کاراکتر مخفی');
+      }
+      if (MULTI_ZWNJ_OR_EDGE_ZWNJ_REGEX.test(raw.trim())) {
+        tags.push(english ? 'extra ZWNJ' : 'نیم‌فاصله اضافه');
+      }
+      if (EXTRA_SPACE_REGEX.test(raw)) {
+        tags.push(english ? 'extra space' : 'فاصله اضافه');
+      }
+      if (ARABIC_LETTER_REGEX.test(raw)) {
+        tags.push(english ? 'Arabic letter' : 'حرف عربی');
+      }
+    }
+    const tagSuffix = tags.length > 0 ? ` (${tags.join(english ? ', ' : '، ')})` : '';
     if (count <= 1) {
-      parts.push(text);
+      parts.push(`${display}${tagSuffix}`);
     } else if (english) {
-      parts.push(`${text} (${count}x)`);
+      parts.push(`${display}${tagSuffix} (${count}x)`);
     } else {
-      parts.push(`${text} (${toPersianDigits(count)} مورد)`);
+      parts.push(`${display}${tagSuffix} (${toPersianDigits(count)} مورد)`);
     }
   }
   return parts.join(' + ');
@@ -796,4 +851,162 @@ export function buildPersianAuditExecutionPlan(report, reviewItems = []) {
     dismissedIds: Array.from(new Set(dismissedIds)),
     dismissedSignatures: Array.from(new Set(dismissedSignatures)),
   };
+}
+
+/**
+ * Converts a Persian (`fa`) unified audit execution plan into valid global ES concept upsert
+ * payloads for `PUT /api/v1/admin/vocabulary/drafts/batch`.
+ * Preserves existing global relations (by omitting `relations`), keeps non-FA rows intact,
+ * layers on top of already-staged upsert drafts, and deduplicates merged FA rows inside each concept.
+ */
+export function buildGlobalEsDraftPayloadsFromPersianPlan(plan, globalConcepts = [], {
+  existingDraftsMap = null,
+  globalCategoryIds = null,
+  canonicalKeyFn = (text) => buildNormalizedKey(text),
+  mergeNotesFn = (a, b) => [a, b].filter(Boolean).join('؛ ') || null,
+} = {}) {
+  const updates = Array.isArray(plan?.updates) ? plan.updates : [];
+  if (updates.length === 0) {
+    return { payloads: [], matchedUpdateCount: 0, unmatchedUpdateCount: 0 };
+  }
+
+  const conceptById = new Map();
+  for (const c of globalConcepts || []) {
+    if (c?.id && c.scope !== 'personal' && String(c.languageCode || 'es').toLowerCase() !== 'fa') {
+      conceptById.set(c.id, c);
+    }
+  }
+
+  const affectedEsIds = new Set();
+  const exactReplacement = new Map();
+  const normalizedReplacement = new Map();
+  const targetTextSet = new Set();
+  const notesByTargetFa = new Map();
+  let matchedUpdateCount = 0;
+  let unmatchedUpdateCount = 0;
+
+  for (const upd of updates) {
+    const newText = normalizePersianDisplay(upd?.newText || '');
+    if (!newText) continue;
+    targetTextSet.add(newText);
+    const esIds = Array.isArray(upd?.esIds) ? upd.esIds.filter(Boolean) : [];
+    const hasLiveEs = esIds.some((id) => conceptById.has(id) || (existingDraftsMap?.get(id)?.operation === 'upsert'));
+    if (hasLiveEs) {
+      matchedUpdateCount += 1;
+    } else {
+      unmatchedUpdateCount += 1;
+    }
+    for (const esId of esIds) affectedEsIds.add(esId);
+
+    const sources = [];
+    if (upd.oldText != null && String(upd.oldText) !== '') sources.push(String(upd.oldText));
+    for (const mergedOld of upd.mergedFromTexts || []) {
+      if (mergedOld != null && String(mergedOld) !== '') sources.push(String(mergedOld));
+    }
+    for (const src of sources) {
+      if (src !== newText) {
+        exactReplacement.set(src, newText);
+        const trimmed = src.trim();
+        if (trimmed && trimmed !== newText) exactReplacement.set(trimmed, newText);
+        const normSrc = normalizePersianDisplay(src);
+        if (normSrc && normSrc !== newText) {
+          normalizedReplacement.set(normSrc, newText);
+        }
+      }
+    }
+    if (upd.extractedNote) {
+      notesByTargetFa.set(newText, String(upd.extractedNote).trim());
+    }
+  }
+
+  const payloads = [];
+  for (const esId of affectedEsIds) {
+    const draft = existingDraftsMap?.get(esId) || null;
+    if (draft?.operation === 'delete') continue;
+    const baseConcept = (draft?.operation === 'upsert' && draft.payload) ? draft.payload : conceptById.get(esId);
+    if (!baseConcept || !Array.isArray(baseConcept.contents) || baseConcept.contents.length === 0) continue;
+
+    let changed = false;
+    const seenFa = new Map();
+    const nextContents = [];
+    for (let i = 0; i < baseConcept.contents.length; i += 1) {
+      const row = baseConcept.contents[i];
+      if (!row || typeof row !== 'object') continue;
+      const lang = String(row.languageCode || '').toLowerCase();
+      if (lang !== 'fa') {
+        nextContents.push({
+          ...row,
+          languageCode: lang || 'es',
+          contentType: row.contentType || 'term',
+          translationIndex: Number.isFinite(Number(row.translationIndex)) ? Number(row.translationIndex) : i,
+        });
+        continue;
+      }
+
+      const curText = String(row.text || '');
+      const curTrimmed = curText.trim();
+      const curNorm = normalizePersianDisplay(curText);
+      let mappedText = curText;
+      if (exactReplacement.has(curText)) {
+        mappedText = exactReplacement.get(curText);
+      } else if (exactReplacement.has(curTrimmed)) {
+        mappedText = exactReplacement.get(curTrimmed);
+      } else if (normalizedReplacement.has(curNorm)) {
+        mappedText = normalizedReplacement.get(curNorm);
+      } else if (curNorm && curNorm !== curText && (exactReplacement.has(curNorm) || targetTextSet.has(curNorm))) {
+        mappedText = curNorm;
+      }
+
+      if (mappedText !== curText) changed = true;
+      const extraNote = notesByTargetFa.get(mappedText) || null;
+      const baseNote = row.note != null && String(row.note).trim() !== '' ? String(row.note).trim() : null;
+      const mergedNote = extraNote ? mergeNotesFn(baseNote, extraNote) : baseNote;
+      if (mergedNote !== baseNote) changed = true;
+
+      if (seenFa.has(mappedText)) {
+        changed = true;
+        const prevIdx = seenFa.get(mappedText);
+        if (mergedNote && nextContents[prevIdx]) {
+          nextContents[prevIdx].note = mergeNotesFn(nextContents[prevIdx].note || null, mergedNote);
+        }
+        continue;
+      }
+      seenFa.set(mappedText, nextContents.length);
+      nextContents.push({
+        id: row.id,
+        languageCode: 'fa',
+        contentType: row.contentType || 'translation',
+        text: mappedText,
+        canonicalKey: canonicalKeyFn(mappedText),
+        note: mergedNote,
+        translationIndex: Number.isFinite(Number(row.translationIndex)) ? Number(row.translationIndex) : i,
+      });
+    }
+
+    if (!changed) continue;
+    const rawCatIds = Array.isArray(baseConcept.categoryIds)
+      ? baseConcept.categoryIds
+      : (baseConcept.categoryId ? [baseConcept.categoryId] : []);
+    const safeCatIds = globalCategoryIds
+      ? rawCatIds.filter((cid) => globalCategoryIds.has(cid))
+      : rawCatIds.filter(Boolean);
+    const primaryCatId = baseConcept.categoryId && (!globalCategoryIds || globalCategoryIds.has(baseConcept.categoryId))
+      ? baseConcept.categoryId
+      : (safeCatIds[0] || null);
+
+    const payload = {
+      id: baseConcept.id || esId,
+      entryType: String(baseConcept.entryType || 'WORD').toUpperCase(),
+      defaultDifficulty: String(baseConcept.defaultDifficulty || 'EASY').toUpperCase(),
+      priorityStage: baseConcept.priorityStage ?? null,
+      grammarRole: baseConcept.grammarRole || null,
+      isNegative: Boolean(baseConcept.isNegative),
+      categoryId: primaryCatId,
+      categoryIds: safeCatIds,
+      contents: nextContents,
+    };
+    payloads.push(payload);
+  }
+
+  return { payloads, matchedUpdateCount, unmatchedUpdateCount };
 }

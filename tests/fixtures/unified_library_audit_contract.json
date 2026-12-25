@@ -223,6 +223,14 @@
       "b": "نیکو کار",
       "bEs": ["obra buena"],
       "expectedVerdict": "MANUAL_REVIEW"
+    },
+    {
+      "id": "paren_vs_no_paren_not_zwnj_collision",
+      "a": "تراشیدن (چوب یا سنگ)",
+      "aEs": ["tallar"],
+      "b": "تراشیدن چوب یا سنگ",
+      "bEs": ["dolar / el dólar"],
+      "expectedVerdict": "KEEP_SEPARATE"
     }
   ],
   "duplicateLabelCases": [
@@ -240,6 +248,26 @@
       "rawTexts": ["کتاب", "كِتاب"],
       "expectedFa": "کتاب + كِتاب",
       "expectedEn": "کتاب + كِتاب"
+    },
+    {
+      "rawTexts": ["به سمت", "به سمت\u200B"],
+      "expectedFa": "به سمت + به سمت (کاراکتر مخفی)",
+      "expectedEn": "به سمت + به سمت (invisible char)"
+    },
+    {
+      "rawTexts": ["هنگام", "هنگام\u200C"],
+      "expectedFa": "هنگام + هنگام (نیم‌فاصله اضافه)",
+      "expectedEn": "هنگام + هنگام (extra ZWNJ)"
+    },
+    {
+      "rawTexts": ["ضربه", "ضربه  "],
+      "expectedFa": "ضربه + ضربه (فاصله اضافه)",
+      "expectedEn": "ضربه + ضربه (extra space)"
+    },
+    {
+      "rawTexts": ["باني", "بانی"],
+      "expectedFa": "باني (حرف عربی) + بانی",
+      "expectedEn": "باني (Arabic letter) + بانی"
     }
   ]
 }
