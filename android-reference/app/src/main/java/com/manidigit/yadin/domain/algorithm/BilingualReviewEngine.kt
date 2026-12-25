@@ -107,34 +107,60 @@ object BilingualReviewEngine {
         val expectedPromptLang = if (isReverse) "fa" else "es"
         if (!promptConcept.languageCode.equals(expectedPromptLang, ignoreCase = true)) return null
 
+        val relevantLinks = translations.filter { tr ->
+            tr.deletedAt == null &&
+                isScopeAccessible(tr.scope, allowedPersonalScopes) &&
+                (if (isReverse) tr.faId == promptId else tr.esId == promptId)
+        }
+        return buildPromptQuestionWithRelevantLinks(
+            promptConcept = promptConcept,
+            direction = direction,
+            conceptsById = conceptsById,
+            relevantLinks = relevantLinks,
+            catalogRevision = catalogRevision,
+            allowedPersonalScopes = allowedPersonalScopes,
+            stageFilter = stageFilter,
+            maxStage = maxStage
+        )
+    }
+
+    private fun buildPromptQuestionWithRelevantLinks(
+        promptConcept: ConceptEntity,
+        direction: CardDirection,
+        conceptsById: Map<String, ConceptEntity>,
+        relevantLinks: List<TranslationEntity>,
+        catalogRevision: Int,
+        allowedPersonalScopes: Set<String>,
+        stageFilter: Int?,
+        maxStage: Int?
+    ): BilingualPromptQuestion? {
+        if (relevantLinks.isEmpty()) return null
+        val isReverse = direction == CardDirection.REVERSE
+        val expectedPromptLang = if (isReverse) "fa" else "es"
         val promptText = promptConcept.fullText?.let { TextUtilities.cleanText(it) }?.takeIf { it.isNotEmpty() }
             ?: return null
 
-        val relevantLinks = translations
-            .asSequence()
-            .filter { tr ->
-                tr.deletedAt == null &&
-                    isScopeAccessible(tr.scope, allowedPersonalScopes) &&
-                    (if (isReverse) tr.faId == promptId else tr.esId == promptId)
-            }
-            .sortedWith(
+        val sortedLinks = if (relevantLinks.size == 1) {
+            relevantLinks
+        } else {
+            relevantLinks.sortedWith(
                 compareBy(
                     { if (isReverse) it.faOrder else it.esOrder },
                     { if (isReverse) it.esOrder else it.faOrder },
                     { if (isReverse) it.esId else it.faId }
                 )
             )
-            .toList()
+        }
 
         val expectedTargetLang = if (isReverse) "es" else "fa"
         val promptStage = promptConcept.priorityStage
         val inStageFilter = (stageFilter == null || (promptStage != null && promptStage == stageFilter)) &&
             (maxStage == null || promptStage == null || promptStage <= maxStage || promptConcept.scope != "global")
 
-        val targets = ArrayList<BilingualTargetEntry>(relevantLinks.size)
-        val seenIds = HashSet<String>()
+        val targets = ArrayList<BilingualTargetEntry>(sortedLinks.size)
+        val seenIds = HashSet<String>(sortedLinks.size * 2)
 
-        for (tr in relevantLinks) {
+        for (tr in sortedLinks) {
             val targetId = if (isReverse) tr.esId else tr.faId
             if (!seenIds.add(targetId)) continue
             val target = conceptsById[targetId] ?: continue
@@ -173,8 +199,10 @@ object BilingualReviewEngine {
             primaryAnswerId = primary.id,
             primaryAnswer = primary.text,
             validTargets = targets,
-            validAnswerIds = targets.map { it.id }.toSet(),
-            validAnswerNormalized = targets.map { TextUtilities.cleanText(it.text).lowercase() }.toSet()
+            validAnswerIds = targets.mapTo(HashSet(targets.size * 2)) { it.id },
+            validAnswerNormalized = targets.mapTo(HashSet(targets.size * 2)) {
+                TextUtilities.cleanText(it.text).lowercase()
+            }
         )
     }
 
@@ -476,28 +504,37 @@ object BilingualReviewEngine {
         stageFilter: Int? = null,
         maxStage: Int? = null
     ): List<BilingualPromptQuestion> {
-        val activeFaIds = conceptsById.values
-            .asSequence()
-            .filter { it.active && it.languageCode.equals("fa", ignoreCase = true) && isScopeAccessible(it.scope, allowedPersonalScopes) }
-            .map { it.id }
-            .toList()
-        if (activeFaIds.isEmpty()) return emptyList()
-
-        return activeFaIds
-            .mapNotNull { faId ->
-                buildPromptQuestion(
-                    promptId = faId,
-                    direction = CardDirection.REVERSE,
-                    conceptsById = conceptsById,
-                    translations = translations,
-                    catalogRevision = catalogRevision,
-                    allowedPersonalScopes = allowedPersonalScopes,
-                    stageFilter = stageFilter,
-                    maxStage = maxStage
-                )
+        val linksByFaId = HashMap<String, MutableList<TranslationEntity>>()
+        for (tr in translations) {
+            if (tr.deletedAt == null && isScopeAccessible(tr.scope, allowedPersonalScopes)) {
+                linksByFaId.getOrPut(tr.faId) { ArrayList(2) }.add(tr)
             }
-            .filter { it.eligibleForPrompt && it.validTargets.isNotEmpty() }
-            .sortedWith(compareBy({ it.minPriorityStage ?: Int.MAX_VALUE }, { it.promptId }))
+        }
+        if (linksByFaId.isEmpty()) return emptyList()
+
+        val questions = ArrayList<BilingualPromptQuestion>(minOf(linksByFaId.size, conceptsById.size))
+        for (concept in conceptsById.values) {
+            if (!concept.active) continue
+            if (!concept.languageCode.equals("fa", ignoreCase = true)) continue
+            if (!isScopeAccessible(concept.scope, allowedPersonalScopes)) continue
+            val relevantLinks = linksByFaId[concept.id] ?: continue
+            val question = buildPromptQuestionWithRelevantLinks(
+                promptConcept = concept,
+                direction = CardDirection.REVERSE,
+                conceptsById = conceptsById,
+                relevantLinks = relevantLinks,
+                catalogRevision = catalogRevision,
+                allowedPersonalScopes = allowedPersonalScopes,
+                stageFilter = stageFilter,
+                maxStage = maxStage
+            ) ?: continue
+            if (question.eligibleForPrompt && question.validTargets.isNotEmpty()) {
+                questions.add(question)
+            }
+        }
+        if (questions.size <= 1) return questions
+        questions.sortWith(compareBy({ it.minPriorityStage ?: Int.MAX_VALUE }, { it.promptId }))
+        return questions
     }
 
     /**

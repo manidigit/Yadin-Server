@@ -50,6 +50,8 @@ import com.manidigit.yadin.domain.model.deduplicateByRelatedConcept
 import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -91,6 +93,48 @@ class ReviewRepository(
         )
     }
 
+    private data class BilingualCatalogSnapshot(
+        val conceptsById: Map<String, ConceptEntity>,
+        val translations: List<com.manidigit.yadin.data.local.entity.TranslationEntity>
+    )
+
+    private suspend fun loadBilingualCatalogSnapshot(
+        trDao: com.manidigit.yadin.data.local.dao.TranslationDao
+    ): BilingualCatalogSnapshot {
+        currentCoroutineContext().ensureActive()
+        val translations = trDao.getAllActiveTranslations()
+        if (translations.isEmpty()) {
+            return BilingualCatalogSnapshot(emptyMap(), emptyList())
+        }
+        currentCoroutineContext().ensureActive()
+        val esConcepts = conceptDao.getConceptsByLanguage("es")
+        currentCoroutineContext().ensureActive()
+        val faConcepts = conceptDao.getConceptsByLanguage("fa")
+        val conceptsById = HashMap<String, ConceptEntity>(esConcepts.size + faConcepts.size + 16)
+        for (concept in esConcepts) conceptsById[concept.id] = concept
+        for (concept in faConcepts) conceptsById[concept.id] = concept
+        return BilingualCatalogSnapshot(conceptsById, translations)
+    }
+
+    private suspend fun loadBilingualReverseSnapshotAndQueue(
+        trDao: com.manidigit.yadin.data.local.dao.TranslationDao,
+        stageFilter: Int? = null,
+        maxStage: Int? = null
+    ): Pair<BilingualCatalogSnapshot, List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>> {
+        val snapshot = loadBilingualCatalogSnapshot(trDao)
+        if (snapshot.translations.isEmpty()) {
+            return snapshot to emptyList()
+        }
+        currentCoroutineContext().ensureActive()
+        val queue = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.buildReversePromptQueue(
+            conceptsById = snapshot.conceptsById,
+            translations = snapshot.translations,
+            stageFilter = stageFilter,
+            maxStage = maxStage
+        )
+        return snapshot to queue
+    }
+
     /**
      * Architecture v5: loads the deduplicated Persian (`fa`) prompt queue for REVERSE sessions
      * strictly when V5CutoverConfig.mode == BILINGUAL and translations exist.
@@ -104,17 +148,7 @@ class ReviewRepository(
         if (cutover.mode != com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL) {
             return@withContext emptyList()
         }
-        val translations = trDao.getAllActiveTranslations()
-        if (translations.isEmpty()) return@withContext emptyList()
-        val conceptsById = HashMap<String, ConceptEntity>()
-        conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
-        conceptDao.getConceptsByLanguage("fa").forEach { conceptsById[it.id] = it }
-        com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.buildReversePromptQueue(
-            conceptsById = conceptsById,
-            translations = translations,
-            stageFilter = stageFilter,
-            maxStage = maxStage
-        )
+        loadBilingualReverseSnapshotAndQueue(trDao, stageFilter, maxStage).second
     }
 
     private data class FilteredBilingualReverseResult(
@@ -142,18 +176,20 @@ class ReviewRepository(
         today: String,
         isFullAccess: Boolean,
         maxNewPublicStage: Int,
-        practicedIds: Set<String>
+        practicedIds: Set<String>,
+        snapshot: BilingualCatalogSnapshot? = null
     ): FilteredBilingualReverseResult {
         val trDao = database?.translationDao()
             ?: return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
-        val translations = trDao.getAllActiveTranslations()
-        if (queue.isEmpty() || translations.isEmpty()) {
+        if (queue.isEmpty()) {
             return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
         }
-
-        val conceptsById = HashMap<String, ConceptEntity>()
-        conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }
-        conceptDao.getConceptsByLanguage("fa").forEach { conceptsById[it.id] = it }
+        val resolvedSnapshot = snapshot ?: loadBilingualCatalogSnapshot(trDao)
+        val translations = resolvedSnapshot.translations
+        if (translations.isEmpty()) {
+            return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
+        }
+        val conceptsById = resolvedSnapshot.conceptsById
 
         val expandedTypes = expandEntryTypes(filters.entryTypes).toSet()
         val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
@@ -161,23 +197,21 @@ class ReviewRepository(
         val hasTypeFilter = expandedTypes.isNotEmpty()
         val hasRoleFilter = filters.grammarRoles.isNotEmpty()
 
-        val faIds = queue.map { it.promptId }
         val learningReverseById = HashMap<String, LearningStateEntity>()
-        val difficultyReverseById = HashMap<String, DifficultyStateEntity>()
         val learningNormalById = HashMap<String, LearningStateEntity>()
-        val linkedEsIds = translations.asSequence().filter { it.deletedAt == null }.map { it.esId }.distinct().toList()
+        val difficultyReverseById = HashMap<String, DifficultyStateEntity>()
 
-        faIds.chunked(300).forEach { chunk ->
-            learningDao.getLearningStatesForConceptsByDirection(chunk, CardDirection.REVERSE).forEach {
-                learningReverseById[it.conceptId] = it
-            }
-            learningDao.getDifficultyStatesForConcepts(chunk, CardDirection.REVERSE).forEach {
-                difficultyReverseById[it.conceptId] = it
+        currentCoroutineContext().ensureActive()
+        for (ls in learningDao.getAllLearningStates()) {
+            when (ls.direction) {
+                CardDirection.REVERSE -> learningReverseById[ls.conceptId] = ls
+                CardDirection.NORMAL -> learningNormalById[ls.conceptId] = ls
             }
         }
-        linkedEsIds.chunked(300).forEach { chunk ->
-            learningDao.getLearningStatesForConceptsByDirection(chunk, CardDirection.NORMAL).forEach {
-                learningNormalById[it.conceptId] = it
+        currentCoroutineContext().ensureActive()
+        for (ds in learningDao.getAllDifficultyStates()) {
+            if (ds.direction == CardDirection.REVERSE) {
+                difficultyReverseById[ds.conceptId] = ds
             }
         }
 
@@ -458,7 +492,8 @@ class ReviewRepository(
             cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
             trDao != null
         ) {
-            if (trDao.getActiveFaPromptCount() == 0) {
+            val (snapshot, reverseQueue) = loadBilingualReverseSnapshotAndQueue(trDao)
+            if (reverseQueue.isEmpty()) {
                 return@withContext CandidateCountResult(
                     entitledCount = 0,
                     preEntitlementCount = 0,
@@ -466,14 +501,14 @@ class ReviewRepository(
                 )
             }
             val practicedIds = if (isFullAccess) emptySet() else reviewSessionDao.getPracticedConceptIds().toHashSet()
-            val reverseQueue = loadDeduplicatedReversePromptQueue()
             val evaluated = evaluateBilingualReverseQueue(
                 queue = reverseQueue,
                 filters = filters,
                 today = today,
                 isFullAccess = isFullAccess,
                 maxNewPublicStage = maxNewPublicStage,
-                practicedIds = practicedIds
+                practicedIds = practicedIds,
+                snapshot = snapshot
             )
             val difficultyMap = VocabularyDifficulty.entries.associateWith { 0 }.toMutableMap()
             for (q in evaluated.ordered) {
@@ -611,17 +646,18 @@ class ReviewRepository(
             trDao != null
 
         val bilingualReverseIds = if (isBilingualReverseActive) {
-            if (trDao!!.getActiveFaPromptCount() == 0) {
+            val (snapshot, reverseQueue) = loadBilingualReverseSnapshotAndQueue(trDao!!)
+            if (reverseQueue.isEmpty()) {
                 emptyList()
             } else {
-                val reverseQueue = loadDeduplicatedReversePromptQueue()
                 evaluateBilingualReverseQueue(
                     queue = reverseQueue,
                     filters = filters,
                     today = today,
                     isFullAccess = isFullAccess,
                     maxNewPublicStage = maxNewPublicStage,
-                    practicedIds = practicedIds
+                    practicedIds = practicedIds,
+                    snapshot = snapshot
                 ).ordered.map { it.promptId }.take(filters.maxCards)
             }
         } else {
@@ -1607,6 +1643,29 @@ class ReviewRepository(
         val baseTargetLang = LanguageConstants.DEFAULT_TARGET_LANGUAGE
 
         val trDaoForCards = database?.translationDao()
+        val faPromptIdsForBatch = if (trDaoForCards != null) {
+            items.mapNotNull { item ->
+                val concept = conceptsMap[item.conceptId]
+                if (concept != null &&
+                    item.direction == CardDirection.REVERSE &&
+                    concept.languageCode.equals(baseTargetLang, ignoreCase = true)
+                ) {
+                    concept.id
+                } else {
+                    null
+                }
+            }.distinct()
+        } else {
+            emptyList()
+        }
+        val activeEsForFaByPromptId = if (trDaoForCards != null && faPromptIdsForBatch.isNotEmpty()) {
+            faPromptIdsForBatch.chunked(900)
+                .flatMap { chunk -> trDaoForCards.getActiveEsForFaBatch(chunk) }
+                .groupBy { it.promptId }
+        } else {
+            emptyMap()
+        }
+
         for (item in items) {
             val concept = conceptsMap[item.conceptId]
             if (concept == null) {
@@ -1625,7 +1684,7 @@ class ReviewRepository(
             if (isFaPromptCard) {
                 val faPromptText = concept.fullText?.trim()?.takeIf { it.isNotEmpty() }
                     ?: contents.firstOrNull { it.languageCode == baseTargetLang }?.text?.trim()
-                val linkedEs = trDaoForCards?.getActiveEsForFa(concept.id).orEmpty()
+                val linkedEs = activeEsForFaByPromptId[concept.id].orEmpty()
                 val esAnswers = linkedEs.map { it.linkedText.trim() }
                     .filter { it.isNotEmpty() }
                     .distinct()
@@ -1791,10 +1850,20 @@ class ReviewRepository(
         val bilingualBlockedIdsByCard = HashMap<String, Set<String>>()
         val bilingualBlockedSemanticsByCard = HashMap<String, List<QuizDistractorScorer.PrecomputedSemantic>>()
         if (bilingualActive && trDao != null) {
+            val faPromptCardIds = sessionConceptIds.filter { cId ->
+                loaded.conceptsMap[cId]?.languageCode.equals("fa", ignoreCase = true)
+            }
+            val esLinksByFaPromptId = if (faPromptCardIds.isNotEmpty()) {
+                faPromptCardIds.chunked(900)
+                    .flatMap { chunk -> trDao.getActiveEsForFaBatch(chunk) }
+                    .groupBy { it.promptId }
+            } else {
+                emptyMap()
+            }
             for (cId in sessionConceptIds) {
                 val isFaPrompt = loaded.conceptsMap[cId]?.languageCode.equals("fa", ignoreCase = true)
                 if (isFaPrompt) {
-                    val esLinks = trDao.getActiveEsForFa(cId)
+                    val esLinks = esLinksByFaPromptId[cId].orEmpty()
                     if (esLinks.isEmpty()) continue
                     val eqIds = HashSet<String>()
                     val eqTexts = HashSet<String>()

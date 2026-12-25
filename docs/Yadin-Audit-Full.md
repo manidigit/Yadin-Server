@@ -5804,4 +5804,13 @@ web/js/core/reviewEngine.js (۱۶۵۱ خط)
 
 به‌دلیل قرارداشتن ۴ فایل بذر واژگان در `.gitignore` و نبود آن‌ها روی چک‌اوت تمیز گیت‌هاب‌اکشن، تست `RemoteSeedUpdateTest` در خط ۱۳۷ شکست خورد. طبق تأیید کاربر، در `.github/workflows/android.yml` اجرای `scripts/sync_live_seed.py` به‌صورت مشروط بازگردانده شد (تنها در صورت نبود/خالی‌بودن هر یک از ۴ فایل بذر یا فعال‌بودن `refresh_live_seed=true`). شرط `if (refreshLiveSeed)` در `android-reference/app/build.gradle.kts` برای بیلدهای محلی آفلاین حفظ شد. نسخه اندروید روی `4.3` ثابت ماند.
 
+---
 
+## پیوست رفع هنگ مرور دوزبانه در جهت معکوس (Android 4.4)
+
+1. **ریشه و رفع مشکل (`BilingualReviewEngine.kt` و `ReviewRepository.kt`):**
+   - حذف حلقه درجه‌دو `O(F × T)` در `BilingualReviewEngine.buildReversePromptQueue` با پیش‌نمایه‌سازی یک‌گذره ترجمه‌های فعال بر اساس `faId` (`O(F + T)`).
+   - حذف بارگذاری تکراری کامل جدول‌های `translations`، `es` و `fa` بین ساخت صف و ارزیابی فیلترها در `evaluateCandidateAvailability` و `createFilteredSession` از طریق `BilingualCatalogSnapshot`.
+   - جایگزینی حدود ۱۵۰ کوئری `chunked(300)` در `evaluateBilingualReverseQueue` با `getAllLearningStates()` و `getAllDifficultyStates()` همراه با `ensureActive()` برای لغو آنی عملیات قبلی و دسته‌ای‌سازی `getActiveEsForFaBatch` در `loadSessionCardsInternal` و `generateQuizQuestions`.
+   - منطق نمایش سطح سختی واژگان فارسی (`Req #3`) مطابق درخواست کاربر بدون تغییر حفظ شد.
+2. **تست و نسخه:** تست مقیاس بالا در `BilingualReviewEngineTest.kt` و تست یکپارچه Room در `ReviewQueueRoomIntegrationTest.kt` افزوده شد و بسته‌های تست مرتبط اندروید با موفقیت پاس شدند. نسخه اندروید از `4.3` به `4.4` ارتقا و مستندات همگام‌سازی شدند.

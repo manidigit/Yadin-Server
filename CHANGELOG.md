@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.4 — 2026-12-25
+
+<!-- android:4.4:fa -->
+رفع کامل هنگ و انتظار طولانی هنگام شروع مرور دوزبانه در جهت معکوس (فارسی به اسپانیایی) با نمایه‌سازی ترجمه‌ها، حذف بارگذاری تکراری کاتالوگ و یکپارچه‌سازی کوئری‌های وضعیت و کارت‌ها.
+<!-- /android -->
+
+<!-- android:4.4:en -->
+Fix UI hang and long loading delay when starting bilingual REVERSE (Persian-to-Spanish) review sessions by indexing translations in O(F+T), removing duplicate full-catalog SQLite loads, and batching state/translation queries.
+<!-- /android -->
+
+- BilingualReviewEngine.buildReversePromptQueue: pre-index active accessible translations by faId to eliminate O(F*T) scan.
+- ReviewRepository: reuse single BilingualCatalogSnapshot across queue build and evaluation, replace 100+ chunked queries with single state reads, and batch getActiveEsForFaBatch calls.
+- Added large-scale performance test and Room bilingual REVERSE flashcard/quiz integration test.
+
 ## Android 4.3 — 2026-12-24
 
 <!-- android:4.3:fa -->

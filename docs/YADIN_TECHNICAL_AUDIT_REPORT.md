@@ -595,4 +595,19 @@
 - در `android-reference/app/build.gradle.kts` شرط `if (refreshLiveSeed)` دست‌نخورده باقی ماند تا بیلدهای محلی گریدل همچنان آفلاین و قابل پیش‌بینی باشند.
 - **وضعیت `ACT-02`:** وابستگی مشروط (محلی: آفلاین | CI تمیز بدون فایل بذر در گیت: دریافت خودکار از سرور زنده برای جلوگیری از شکست تست و ساخت APK دارای بذر). نسخه اندروید بدون تغییر روی `4.3` باقی ماند.
 
+---
 
+## پیوست رفع هنگ مرور دوزبانه در جهت معکوس (Android 4.4)
+
+به دنبال گزارش هنگ و چرخش طولانی هنگام شروع مرور دوزبانه در جهت معکوس (فارسی به اسپانیایی)، ریشه‌های گلوگاه بررسی و برطرف شدند (بدون تغییر در جداسازی سطح سختی `Req #3` بنا بر دستور صریح کاربر برای «فقط رفع هنگ»):
+
+1. **نمایه‌سازی `O(F + T)` در `BilingualReviewEngine.buildReversePromptQueue`:** پیش‌تر برای هر مفهوم فارسی (`~۸٬۰۰۰+` ردیف)، کل جدول ترجمه‌ها (`~۱۸٬۰۰۰+` ردیف) به‌صورت خطی اسکن می‌شد (`O(F × T)` معادل بیش از ۱۴۰ میلیون پیمایش در هر شمارش یا شروع نشست). با پیش‌نمایه‌سازی ترجمه‌های فعال و دسترس‌پذیر بر اساس `faId` در یک گذر و استخراج `buildPromptQuestionWithRelevantLinks`، پیچیدگی به `O(F + T)` کاهش یافت و زمان اجرا به چند میلی‌ثانیه رسید.
+2. **حذف بارگذاری تکراری کاتالوگ و یکپارچه‌سازی کوئری‌ها در `ReviewRepository.kt`:**
+   - افزودن `loadBilingualCatalogSnapshot` و `loadBilingualReverseSnapshotAndQueue` تا در هر فراخوانی `evaluateCandidateAvailability` و `createFilteredSession` فقط **یک بار** جدول‌های `translations`، مفاهیم `es` و مفاهیم `fa` خوانده شوند (حذف بارگذاری مضاعف کامل کاتالوگ و کوئری اضافی `getActiveFaPromptCount`).
+   - جایگزینی حدود ۱۵۰ کوئری تکه‌تکه (`chunked(300)`) در `evaluateBilingualReverseQueue` با خواندن یک‌جای `getAllLearningStates()` و `getAllDifficultyStates()` به همراه بررسی لغو هم‌زمان کورتین (`ensureActive()`).
+   - دسته‌ای‌کردن واکشی معادل‌های اسپانیایی (`getActiveEsForFaBatch`) در `loadSessionCardsInternal` و `generateQuizQuestions` به جای کوئری مجزا به ازای هر کارت.
+3. **پوشش تست و نتیجه تأییدیه:**
+   - تست مقیاس بالا و هم‌ارزی `testLargeScaleReversePromptQueueCompletesQuicklyAndDeduplicates` (۲۲ هزار مفهوم / ۱۴ هزار پیوند در زیر ۲ ثانیه، معمولاً چند ده میلی‌ثانیه) به `BilingualReviewEngineTest.kt` افزوده شد.
+   - تست یکپارچه Room برای شمارش، شروع نشست فلش‌کارت و تولید آزمون ۴گزینه‌ای جهت معکوس دوزبانه به `ReviewQueueRoomIntegrationTest.kt` افزوده شد.
+   - اجرای بسته‌های تست `BilingualReviewEngineTest`، `V5CutoverConfigTest`، `ReviewRepositoryQueueTest`، `ReviewQueueRoomIntegrationTest`، `ViewModelsLogicTest` و کل `domain.algorithm.*` / `domain.config.*` / `Review*` با نتیجه **BUILD SUCCESSFUL** تأیید شد.
+4. **همگام‌سازی نسخه:** نسخه اندروید از `4.3` به `4.4` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` به‌روزرسانی شدند.

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -590,5 +591,66 @@ class ReviewQueueRoomIntegrationTest {
         assertEquals(2, reverseStats.dailyStageCount)
         assertTrue(normalProgress > 0.0)
         assertEquals(0.0, reverseProgress, 0.001)
+    }
+
+    @Test
+    fun `bilingual REVERSE availability, flashcard session, and quiz generation load all equivalents accurately`() = runBlocking {
+        val es1 = ConceptEntity(id = "es-casa", scope = "global", priorityStage = 1, languageCode = "es", fullText = "casa")
+        val es2 = ConceptEntity(id = "es-hogar", scope = "global", priorityStage = 1, languageCode = "es", fullText = "hogar")
+        val es3 = ConceptEntity(id = "es-libro", scope = "global", priorityStage = 1, languageCode = "es", fullText = "libro")
+        val es4 = ConceptEntity(id = "es-mesa", scope = "global", priorityStage = 1, languageCode = "es", fullText = "mesa")
+        val es5 = ConceptEntity(id = "es-silla", scope = "global", priorityStage = 1, languageCode = "es", fullText = "silla")
+        val fa1 = ConceptEntity(id = "fa-khane", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "خانه")
+        val fa2 = ConceptEntity(id = "fa-ketab", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "کتاب")
+        db.conceptDao().insertConcepts(listOf(es1, es2, es3, es4, es5, fa1, fa2))
+        db.conceptDao().insertContents(
+            listOf(
+                ContentEntity("c_casa", "es-casa", "es", "casa", "casa"),
+                ContentEntity("c_hogar", "es-hogar", "es", "hogar", "hogar"),
+                ContentEntity("c_libro", "es-libro", "es", "libro", "libro"),
+                ContentEntity("c_mesa", "es-mesa", "es", "mesa", "mesa"),
+                ContentEntity("c_silla", "es-silla", "es", "silla", "silla")
+            )
+        )
+        db.translationDao().upsertTranslations(
+            listOf(
+                com.manidigit.yadin.data.local.entity.TranslationEntity("tr1", "es-casa", "fa-khane", esOrder = 0, faOrder = 0, scope = "global"),
+                com.manidigit.yadin.data.local.entity.TranslationEntity("tr2", "es-hogar", "fa-khane", esOrder = 0, faOrder = 1, scope = "global"),
+                com.manidigit.yadin.data.local.entity.TranslationEntity("tr3", "es-libro", "fa-ketab", esOrder = 0, faOrder = 0, scope = "global"),
+                com.manidigit.yadin.data.local.entity.TranslationEntity("tr4", "es-mesa", "fa-ketab", esOrder = 0, faOrder = 1, scope = "global"),
+                com.manidigit.yadin.data.local.entity.TranslationEntity("tr5", "es-silla", "fa-ketab", esOrder = 0, faOrder = 2, scope = "global")
+            )
+        )
+
+        val flashcardFilters = ReviewFilters(
+            reviewType = ReviewType.FSRS,
+            mode = ReviewMode.FLASHCARD,
+            direction = CardDirection.REVERSE,
+            maxCards = 10
+        )
+        val availability = repo.evaluateCandidateAvailability(flashcardFilters, isFullAccess = true)
+        assertEquals(2, availability.entitledCount)
+
+        val flashSession = repo.createFilteredSession(flashcardFilters, isFullAccess = true)
+        assertEquals(2, flashSession.totalItems)
+        val cards = repo.fetchCardsForSession(flashSession.id)
+        assertEquals(2, cards.size)
+        val khaneCard = cards.first { it.conceptId == "fa-khane" }
+        assertEquals("خانه", khaneCard.sourceText)
+        assertEquals(listOf("casa", "hogar"), khaneCard.targetTranslations)
+
+        // With only 5 ES words where fa-ketab links to 3 of them, fa-khane has 3 non-colliding ES distractors (libro, mesa, silla)
+        val quizSession = repo.createFilteredSession(
+            flashcardFilters.copy(mode = ReviewMode.QUIZ),
+            isFullAccess = true
+        )
+        assertEquals(2, quizSession.totalItems)
+        val questions = repo.generateQuizQuestions(quizSession.id)
+        assertEquals(1, questions.size)
+        val qKhane = questions.single()
+        assertEquals("fa-khane", qKhane.conceptId)
+        assertEquals(4, qKhane.options.size)
+        assertEquals("casa", qKhane.correctAnswer)
+        assertFalse(qKhane.options.any { it.conceptId == "es-hogar" })
     }
 }

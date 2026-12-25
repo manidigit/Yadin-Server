@@ -211,4 +211,41 @@ class BilingualReviewEngineTest {
         assertFalse(eval.updatesTargets)
         assertEquals(1, eval.attemptCountDelta)
     }
+
+    @Test
+    fun testLargeScaleReversePromptQueueCompletesQuicklyAndDeduplicates() {
+        val faCount = 8_000
+        val esCount = 14_000
+        val concepts = HashMap<String, ConceptEntity>(faCount + esCount)
+        val links = ArrayList<TranslationEntity>(18_000)
+
+        for (i in 0 until esCount) {
+            val id = "es-$i"
+            concepts[id] = es(id, "palabra_$i", stage = (i % 10) + 1)
+        }
+        for (i in 0 until faCount) {
+            val id = "fa-$i"
+            concepts[id] = fa(id, "واژه_$i", stage = (i % 10) + 1)
+            links.add(tr("t-$i-0", "es-$i", id, esOrder = 0, faOrder = 0))
+            if (i < 4_000) {
+                links.add(tr("t-$i-1", "es-${i + 8_000}", id, esOrder = 0, faOrder = 1))
+            }
+            if (i < 2_000) {
+                links.add(tr("t-$i-2", "es-${i + 12_000}", id, esOrder = 0, faOrder = 2))
+            }
+        }
+
+        val startNs = System.nanoTime()
+        val queue = BilingualReviewEngine.buildReversePromptQueue(concepts, links)
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+
+        assertEquals(faCount, queue.size)
+        assertTrue("Expected indexed buildReversePromptQueue on 22k concepts / 14k links to finish under 2000ms, took ${elapsedMs}ms", elapsedMs < 2_000L)
+
+        val sample = queue.first { it.promptId == "fa-0" }
+        val single = BilingualReviewEngine.buildPromptQuestion("fa-0", CardDirection.REVERSE, concepts, links)
+        assertNotNull(single)
+        assertEquals(single!!.validAnswerIds, sample.validAnswerIds)
+        assertEquals(listOf("es-0", "es-8000", "es-12000"), sample.validTargets.map { it.id })
+    }
 }
