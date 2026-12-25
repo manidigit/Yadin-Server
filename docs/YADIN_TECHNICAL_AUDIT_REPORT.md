@@ -1,5 +1,7 @@
 # گزارش جامع ممیزی فنی، معماری و عملکرد سامانه یادین (Yadin Technical Audit Report)
 
+[نمایه و راهنمای جامع مستندات](README.md) · [مشخصات محصول](Yadin-Specification.md) · [آرشیو وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) · [ممیزی کد](DOCUMENTATION_CODE_AUDIT_2026-12-19.md)
+
 - **تاریخ ممیزی:** ۲۳ دسامبر ۲۰۲۶
 - **نسخه مبنا:** Android 3.7 / Web Parity (Rev 144)
 - **دامنه بررسی:** کلاینت اندروید (`android-reference`)، فرانت‌اند وب (`web`)، بک‌اند و API سرور (`src`)، پایگاه‌های داده (`database`)، ابزارها و اسکریپت‌ها (`scripts`)، تست‌ها (`tests`) و مستندات فنی (`docs`).

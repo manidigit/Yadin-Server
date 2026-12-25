@@ -1,5 +1,7 @@
 # گزارش ممیزی مستندات و کد یادین
 
+[نمایه و راهنمای جامع مستندات](README.md) · [مشخصات محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md) · [آرشیو وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md)
+
 ## مبنا و دامنه
 
 - شاخه بررسی‌شده: `main`
