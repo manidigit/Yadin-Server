@@ -352,7 +352,7 @@ export function renderPersianCatalogCard(ctx) {
     : null;
 
   const rowsNode = !catalog
-    ? el('p', { className: 'muted', style: { margin: 0 } }, 'برای مشاهده و ویرایش مستقل واژگان فارسی، روی «بارگذاری فهرست مستقل فارسی» بزنید.')
+    ? el('p', { className: 'muted', style: { margin: 0 } }, 'برای مشاهده و ویرایش مستقل کلمات فارسی، روی «بارگذاری فهرست مستقل فارسی» بزنید.')
     : !catalog.schemaReady
       ? el('p', { className: 'muted', style: { margin: 0, color: 'var(--danger-color, #b91c1c)' } }, 'اسکیمای دوزبانه (مهاجرت 021 به بعد) هنوز روی سرور اعمال نشده است.')
       : items.length === 0

@@ -51,7 +51,7 @@ object FieldValidationEngine {
             val otherLines = lines.drop(1)
             val otherLinesLatin = otherLines.filter { VocabularyParser.hasLatin(it) }
 
-            // اگر سطرهای بعدی خود شامل واژگان لاتین مستقل باشند (مانند Presión de los neumáticos)
+            // اگر سطرهای بعدی خود شامل کلمات لاتین مستقل باشند (مانند Presión de los neumáticos)
             // طبق قاعده: "متن ناقص است یا انتقال آن باعث حذف اطلاعات می‌شود -> بازبینی"
             if (otherLinesLatin.isNotEmpty()) {
                 val suggestedWord = firstLine
@@ -186,7 +186,7 @@ object FieldValidationEngine {
         }
 
         // ۴. بررسی پرانتزهای نقش گرامری کوتاه (فقط برچسب‌های صریح دستوری مانند correr (v.) یا apple [n.])
-        // عبارات معتبر واژگانی مانند "El chancla (Las chanclas)" یا "Press de banca (Bench press)" یا "Dominadas (Pull-ups)"
+        // عبارات و کلمات معتبر مانند "El chancla (Las chanclas)" یا "Press de banca (Bench press)" یا "Dominadas (Pull-ups)"
         // بخشی از خود اصطلاح هستند و هرگز نباید به یادداشت منتقل شوند!
         val parenMatch = REGEX_PAREN_BRACKET.find(singleLine)
         if (parenMatch != null) {

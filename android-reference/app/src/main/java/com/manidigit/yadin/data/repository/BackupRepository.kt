@@ -89,7 +89,7 @@ fun BackupOptions.resolveExcelExportFormat(): BackupExportFormat {
 }
 
 /**
- * ساختار نگاشت شناسه‌ها (RestoreContext) برای اتصال یکپارچه واژگان و پیشرفت.
+ * ساختار نگاشت شناسه‌ها (RestoreContext) برای اتصال یکپارچه کلمات و پیشرفت.
  *
  * طبق الگوریتم ۶.۱۴ سند مشخصات یادین، در حالت ادغام (MERGE):
  * هنگامی که یک مفهوم در فایل پشتیبان با یک مفهوم محلی تطبیق داده می‌شود، شناسه نسخه محلی
@@ -918,7 +918,7 @@ class BackupRepository(
      * ۱. اعتبارسنجی ساختار، نسخه (schemaVersion <= 2) و نوع داده‌های پشتیبان.
      * ۲. تجزیه حافظه‌ای کلیه رکوردهای دیتابیس پیش از باز کردن قفل تراکنش SQLite.
      * ۳. ساخت نگاشت RestoreContext برای تطبیق هوشمند شناسه‌های مفاهیم در حالت ادغام (MERGE).
-     * ۴. عدم پاک‌سازی جداول پیشرفت در حالت REPLACE چنانچه فایل صرفاً حاوی واژگان باشد (ISS-17).
+     * ۴. عدم پاک‌سازی جداول پیشرفت در حالت REPLACE چنانچه فایل صرفاً حاوی کلمات باشد (ISS-17).
      * ۵. ادغام هوشمند پیشرفت، سطوح دشواری و حفظ بالاترین رکوردهای مرور بدون رونویسی ناصحیح.
      *
      * @param jsonString رشته محتوای JSON فایل پشتیبان
@@ -1379,7 +1379,7 @@ class BackupRepository(
                 }
             }
 
-            // ۸. روابط واژگانی و مخزن کلمات مهم (v3)
+            // ۸. روابط کلمات و مخزن کلمات مهم (v3)
             val relJson = data.optJSONArray("conceptRelations")
             val incomingRelationsList = mutableListOf<ConceptRelationEntity>()
             if (relJson != null) {
@@ -1428,7 +1428,7 @@ class BackupRepository(
                 }
             }
 
-            // بررسی ماهیت محتوای فایل پشتیبان (focusConcepts به‌تنهایی پیشرفت محسوب نمی‌شود تا بکاپ واژگان پیشرفت کاربر را پاک نکند)
+            // بررسی ماهیت محتوای فایل پشتیبان (focusConcepts به‌تنهایی پیشرفت محسوب نمی‌شود تا بکاپ کلمات پیشرفت کاربر را پاک نکند)
             val hasVocabInData = incomingConcepts.isNotEmpty()
             val hasProgressInData = incomingLearningStates.isNotEmpty() ||
                 incomingDifficultyStates.isNotEmpty() ||
@@ -1560,7 +1560,7 @@ class BackupRepository(
             val finalDifficultyStatesToInsert = mutableListOf<DifficultyStateEntity>()
 
             // شناسه‌های معتبر مفاهیم (موجود یا در حال اضافه شدن) جهت جلوگیری از درج رکوردهای بی‌سرپرست
-            // ISS-36: در حالت REPLACE، اگر فایل حاوی واژگان نبود (صرفاً پیشرفت)، شناسه‌های معتبر همان مفاهیم محلی موجودند
+            // ISS-36: در حالت REPLACE، اگر فایل حاوی کلمات نبود (صرفاً پیشرفت)، شناسه‌های معتبر همان مفاهیم محلی موجودند
             val validConceptIds = if (isReplace) {
                 if (hasVocabInData) {
                     finalConceptsToInsert.map { it.id }.toSet()
@@ -1724,7 +1724,7 @@ class BackupRepository(
                 }
             }
 
-            // در صورتی که فایل حاوی واژگان بوده ولی رکوردهای پیشرفت نداشته، مراحل پیش‌فرض لایتنر فقط برای واژگان جدید یا پس از پاک‌سازی پیشرفت ایجاد می‌شوند
+            // در صورتی که فایل حاوی کلمات بوده ولی رکوردهای پیشرفت نداشته، مراحل پیش‌فرض لایتنر فقط برای کلمات جدید یا پس از پاک‌سازی پیشرفت ایجاد می‌شوند
             if (incomingLearningStates.isEmpty() && hasVocabInData) {
                 val today = ClockAndDayMath.todayDayString()
                 val now = System.currentTimeMillis()
@@ -1791,7 +1791,7 @@ class BackupRepository(
                 }
             }
 
-            // آماده‌سازی روابط واژگانی و مخزن کلمات مهم با اعمال RestoreContext
+            // آماده‌سازی روابط کلمات و مخزن کلمات مهم با اعمال RestoreContext
             val relationDao = database.conceptRelationDao()
             val focusDao = database.focusConceptDao()
 
@@ -1842,7 +1842,7 @@ class BackupRepository(
                 val translationDao = database.translationDao()
                 val isVocabOnlyReplace = isReplace && hasVocabInData && !hasProgressInData
                 if (isReplace) {
-                    // پاک‌سازی واژگان: در حالت واژگان‌محور بدون پیشرفت (isVocabOnlyReplace) از clearConcepts() استفاده نمی‌کنیم
+                    // پاک‌سازی کلمات: در حالت کلمه‌محور بدون پیشرفت (isVocabOnlyReplace) از clearConcepts() استفاده نمی‌کنیم
                     // چون ON DELETE CASCADE تمام جداول پیشرفت و تاریخچه را نابود می‌کند!
                     if (hasVocabInData) {
                         relationDao.clearAllRelations()
@@ -1902,7 +1902,7 @@ class BackupRepository(
                     )
                 }
 
-                // درج واژگان و دسته‌ها به صورت دسته‌ای (Batch 500) بدون فعال کردن ON DELETE CASCADE روی واژگان حفظ‌شده
+                // درج کلمات و دسته‌ها به صورت دسته‌ای (Batch 500) بدون فعال کردن ON DELETE CASCADE روی کلمات حفظ‌شده
                 categoriesList.chunked(500).forEach { conceptDao.insertCategories(it) }
                 if (isVocabOnlyReplace) {
                     val existingIds = existingConcepts.keys

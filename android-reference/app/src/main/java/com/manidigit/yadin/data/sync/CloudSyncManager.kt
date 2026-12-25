@@ -225,12 +225,12 @@ class CloudSyncManager(
                     syncDao.setMeta(SyncMetadataEntity(cursorKey, cursor.toString()))
                 }
 
-                // ۳. همگام‌سازی دسته‌بندی‌های سراسری و شخصی پیش از دریافت واژگان و تغییرات (AUD-15, AUD-21, AUD-28)
+                // ۳. همگام‌سازی دسته‌بندی‌های سراسری و شخصی پیش از دریافت کلمات و تغییرات (AUD-15, AUD-21, AUD-28)
                 syncCategoriesFromServer()
                 syncServerV5CutoverSafely()
                 syncServerPersianMetadataSafely()
 
-                // ۴. اگر این حساب برای اولین بار روی این دستگاه همگام می‌شود، تنظیمات و واژگان شخصی سرور را دریافت کن
+                // ۴. اگر این حساب برای اولین بار روی این دستگاه همگام می‌شود، تنظیمات و کلمات شخصی سرور را دریافت کن
                 if (isFirstSyncForAccount) {
                     totalPulled += pullInitialSettingsFromServer()
                     totalPulled += pullInitialPersonalVocabularyFromServer()
@@ -244,7 +244,7 @@ class CloudSyncManager(
                     latestServerTime = pullRes.serverTime
                 }
 
-                // ۶. اعمال خودکار اصلاحات و تفکیک واژگان بذر و ارسال فوری تغییرات جدید به سرور
+                // ۶. اعمال خودکار اصلاحات و تفکیک کلمات بذر و ارسال فوری تغییرات جدید به سرور
                 val copiedCount = try {
                     vocabularyCorrectionRepository?.apply() ?: 0
                 } catch (_: Exception) {
@@ -409,7 +409,7 @@ class CloudSyncManager(
             )
         }
 
-        // ۷. مخزن واژگان اولویت‌دار (فوکوس)
+        // ۷. مخزن کلمات اولویت‌دار (فوکوس)
         val focusList = focusConceptDao.getAllFocusConcepts().filter { it.isFocused }
         for (fc in focusList) {
             batch.add(
@@ -901,7 +901,7 @@ class CloudSyncManager(
     }
 
     /**
-     * همگام‌سازی دسته‌بندی‌های سراسری و شخصی کاربر از سرور پیش از اعمال واژگان (AUD-15, AUD-21).
+     * همگام‌سازی دسته‌بندی‌های سراسری و شخصی کاربر از سرور پیش از اعمال کلمات (AUD-15, AUD-21).
      */
     private suspend fun syncServerV5CutoverSafely() {
         try {
@@ -925,13 +925,15 @@ class CloudSyncManager(
     }
 
     /**
-     * همگام‌سازی سبک فراداده مستقل واژگان فارسی (مرحله، نقش دستوری، نفی، دسته اصلی)
+     * همگام‌سازی سبک فراداده مستقل کلمات فارسی (مرحله، نقش دستوری، نفی، دسته اصلی)
      * فقط برای ردیف‌های سفارشی‌شده توسط مدیر و بدون دست‌زدن به مدخل‌های اسپانیایی یا شخصی.
      */
     private suspend fun syncServerPersianMetadataSafely() {
         try {
             val revKey = "global_fa_metadata_rev"
+            val diffSyncKey = "global_fa_metadata_diff_v1"
             val cachedRev = syncDao.getMeta(revKey)?.toIntOrNull() ?: 0
+            val diffAlreadySynced = syncDao.getMeta(diffSyncKey) == "true"
             val collected = mutableListOf<com.manidigit.yadin.data.remote.ServerPersianMetadataDto>()
             var cursor: String? = "0"
             var serverRev = 0
@@ -943,7 +945,7 @@ class CloudSyncManager(
                 if (!page.schemaReady) return
                 schemaReady = true
                 serverRev = page.revisionNumber
-                if (requestCursor == "0" && cachedRev > 0 && cachedRev == serverRev) {
+                if (requestCursor == "0" && cachedRev > 0 && cachedRev == serverRev && diffAlreadySynced) {
                     return
                 }
                 collected.addAll(page.items)
@@ -958,6 +960,8 @@ class CloudSyncManager(
             val now = System.currentTimeMillis()
             database.withTransaction {
                 dao.clearCustomizedGlobalFaMetadata()
+                val diffToInsert = mutableListOf<DifficultyStateEntity>()
+                val diffToUpdate = mutableListOf<DifficultyStateEntity>()
                 for (dto in collected) {
                     val role = GrammarRole.fromString(dto.grammarRole)
                     val updatedById = dao.updateGlobalFaMetadataById(
@@ -968,8 +972,10 @@ class CloudSyncManager(
                         categoryId = dto.categoryId,
                         updatedAt = now
                     )
-                    if (updatedById == 0) {
-                        dao.updateGlobalFaMetadataByText(
+                    val resolvedFaId = if (updatedById > 0) {
+                        dto.id
+                    } else {
+                        val byTextCount = dao.updateGlobalFaMetadataByText(
                             fullText = dto.fullText,
                             priorityStage = dto.priorityStage,
                             grammarRole = role,
@@ -977,11 +983,64 @@ class CloudSyncManager(
                             categoryId = dto.categoryId,
                             updatedAt = now
                         )
+                        if (byTextCount > 0) dao.findGlobalFaIdByExactText(dto.fullText) else null
                     }
+                    if (resolvedFaId != null) {
+                        val targetDiff = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier
+                            .difficultyFromWireOrClassify(
+                                rawDifficulty = dto.defaultDifficulty,
+                                persianText = dto.fullText,
+                                entryType = parseEnum(dto.entryType, EntryType.WORD),
+                                grammarRole = role,
+                                isNegative = dto.isNegative
+                            )
+                        val existingLearning = learningDao.getLearningState(resolvedFaId, CardDirection.REVERSE)
+                        val isUnpracticed = existingLearning == null || (
+                            existingLearning.lastReviewedDay == null &&
+                                existingLearning.sm2Repetitions == 0 &&
+                                existingLearning.fsrsReps == 0 &&
+                                existingLearning.stage == Stage.DAILY
+                            )
+                        if (isUnpracticed) {
+                            val existingDiff = learningDao.getDifficultyState(resolvedFaId, CardDirection.REVERSE)
+                            if (existingDiff == null) {
+                                diffToInsert.add(
+                                    DifficultyStateEntity(
+                                        id = UUID.randomUUID().toString(),
+                                        conceptId = resolvedFaId,
+                                        direction = CardDirection.REVERSE,
+                                        current = targetDiff,
+                                        hasReachedVeryHard = targetDiff == VocabularyDifficulty.VERY_HARD,
+                                        updatedAt = now
+                                    )
+                                )
+                            } else if (existingDiff.consecutiveCorrect == 0 &&
+                                existingDiff.consecutiveWrong == 0 &&
+                                (!existingDiff.hasReachedVeryHard || targetDiff == VocabularyDifficulty.VERY_HARD) &&
+                                existingDiff.current != targetDiff
+                            ) {
+                                diffToUpdate.add(
+                                    existingDiff.copy(
+                                        current = targetDiff,
+                                        hasReachedVeryHard = existingDiff.hasReachedVeryHard ||
+                                            targetDiff == VocabularyDifficulty.VERY_HARD,
+                                        updatedAt = now
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                if (diffToInsert.isNotEmpty()) {
+                    diffToInsert.chunked(500).forEach { learningDao.insertDifficultyStatesIgnore(it) }
+                }
+                if (diffToUpdate.isNotEmpty()) {
+                    diffToUpdate.chunked(500).forEach { learningDao.insertDifficultyStates(it) }
                 }
                 if (serverRev > 0) {
                     syncDao.setMeta(SyncMetadataEntity(revKey, serverRev.toString()))
                 }
+                syncDao.setMeta(SyncMetadataEntity(diffSyncKey, "true"))
             }
         } catch (_: Exception) {
             // Offline or older servers without /vocabulary/persian-metadata must never block sync
@@ -1621,7 +1680,8 @@ class CloudSyncManager(
                             esConcept = primaryConcept,
                             contents = existingPrimaryContents + newFaContents,
                             source = if (primaryConcept.scope == "global") "SEED" else "USER",
-                            now = now
+                            now = now,
+                            learningDao = learningDao
                         )
                     }
                 }
@@ -1748,7 +1808,8 @@ class CloudSyncManager(
                 esConcept = conceptEntity,
                 contents = contentEntities,
                 source = if (resolvedScope == "global") "SEED" else "USER",
-                now = now
+                now = now,
+                learningDao = learningDao
             )
         } else if (!dto.active) {
             database.translationDao().softDeleteByEsId(dto.id, now)

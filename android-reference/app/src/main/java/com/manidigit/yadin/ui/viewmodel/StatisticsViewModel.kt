@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * - پایش تاریخچه مرورهای روزانه جهت رسم نمودار فعالیت (Activity Chart).
  * - ارزیابی و استخراج دستاوردهای کاربر و تعداد کل پاسخ‌های صحیح.
  *
- * @property vocabularyRepo مخزن واژگان و کوئری‌های آماری
+ * @property vocabularyRepo مخزن کلمات و کوئری‌های آماری
  * @property reviewRepo مخزن نشست‌ها و دستاوردها
  * @property externalScope دامنه کورتین اختیاری
  */

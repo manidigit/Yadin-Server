@@ -1037,7 +1037,7 @@ const actions = {
         showToast(`سقف ${capNum} پاسخ روزانه حالت پایه تکمیل شده است.`, 'error');
       } else if (s.stopReason === 'STAGE_LOCKED_NO_NEW') {
         const maxStage = formatFaNumber(entitlement?.entitlements?.maxNewPublicStage ?? 3);
-        showToast(`واژگان عمومی تازه بالای مرحله ${maxStage} نیازمند اشتراک فعال هستند.`, 'error');
+        showToast(`کلمات عمومی تازه بالای مرحله ${maxStage} نیازمند اشتراک فعال هستند.`, 'error');
       } else {
         showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
       }
@@ -1658,7 +1658,7 @@ const actions = {
 
     closeModal();
     if (added === 0 && merged === 0 && deletedPersonalCount === 0) {
-      showToast('همه واژگان انتخاب‌شده از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند.', 'info');
+      showToast('همه کلمات انتخاب‌شده از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند.', 'info');
     } else {
       const parts = [];
       if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید به صف انتظار اضافه شد`);
@@ -2286,7 +2286,7 @@ const actions = {
         };
       }
       closeModal();
-      showToast('همه واژگان ورودی از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
+      showToast('همه کلمات ورودی از قبل در کتابخانهٔ عمومی یا صف انتظار موجود بودند و تغییری اعمال نشد.', 'info');
       return { ok: true, added: 0, updated: 0, skipped, createdCategories: [] };
     }
 
@@ -2364,7 +2364,7 @@ const actions = {
     if (!state.user?.id) return { ok: false, added: 0, updated: 0, skipped: 0 };
     const entitlement = computeEntitlementFromState();
     if (entitlement && entitlement.entitlements?.canBatchImport === false) {
-      showToast('ورود گروهی واژگان نیازمند اشتراک فعال است.', 'error');
+      showToast('ورود گروهی کلمات نیازمند اشتراک فعال است.', 'error');
       return { ok: false, added: 0, updated: 0, skipped: 0 };
     }
     const userId = state.user.id;
@@ -2634,7 +2634,7 @@ const actions = {
         else merged++;
       }
     } catch (e) {
-      persistError = e instanceof ApiError ? e.message : (e?.message || 'خطا در ذخیره‌سازی محلی واژگان');
+      persistError = e instanceof ApiError ? e.message : (e?.message || 'خطا در ذخیره‌سازی محلی کلمات');
     }
 
     if (persistError) {
@@ -2662,7 +2662,7 @@ const actions = {
     if (!stayOpenForSummary) {
       closeModal();
       if (added === 0 && merged === 0) {
-        showToast('همه واژگان ورودی از قبل در کتابخانه موجود بودند و تغییری اعمال نشد.', 'info');
+        showToast('همه کلمات ورودی از قبل در کتابخانه موجود بودند و تغییری اعمال نشد.', 'info');
       } else {
         const parts = [];
         if (added > 0) parts.push(`${formatFaNumber(added)} واژه جدید افزوده شد`);
@@ -3135,7 +3135,7 @@ const actions = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast('فایل اکسل (CSV) واژگان با موفقیت آماده و دانلود شد.', 'success');
+    showToast('فایل اکسل (CSV) کلمات با موفقیت آماده و دانلود شد.', 'success');
   },
 
   savePersonalWord: async (publicId, payload) => {
@@ -3148,7 +3148,7 @@ const actions = {
     try {
       const targetInAll = publicId ? state.allConcepts?.find((c) => c.id === publicId) : null;
       if (targetInAll && (targetInAll.scope !== 'personal' || String(targetInAll.languageCode || '').toLowerCase() === 'fa')) {
-        showToast('تنها واژگان شخصی کاربر قابل ویرایش در این بخش هستند.', 'error');
+        showToast('تنها کلمات شخصی کاربر قابل ویرایش در این بخش هستند.', 'error');
         return;
       }
       const existing = publicId ? await db.getUserRecord('personalConcepts', userId, publicId) : null;
@@ -3207,7 +3207,7 @@ const actions = {
   deletePersonalWord: async (concept) => {
     if (!concept?.id || !state.user?.id) return;
     if (concept.scope !== 'personal' || String(concept.languageCode || '').toLowerCase() === 'fa') {
-      showToast('فقط واژگان شخصی قابل انتقال به سطل زباله هستند.', 'error');
+      showToast('فقط کلمات شخصی قابل انتقال به سطل زباله هستند.', 'error');
       return;
     }
     if (!window.confirm('این واژه شخصی به سطل زباله منتقل شود؟')) return;
@@ -4080,7 +4080,7 @@ const actions = {
         showToast('اسکیمای دوزبانه هنوز روی سرور آماده نیست.', 'info');
       }
     } catch (e) {
-      state.adminPersianCatalogError = e instanceof ApiError ? e.message : 'خطا در دریافت فهرست مستقل واژگان فارسی';
+      state.adminPersianCatalogError = e instanceof ApiError ? e.message : 'خطا در دریافت فهرست مستقل کلمات فارسی';
       showToast(state.adminPersianCatalogError, 'error');
     } finally {
       state.adminPersianCatalogBusy = false;
@@ -4219,7 +4219,7 @@ const actions = {
       const refreshed = await api.adminListPersianCatalog(state.adminPersianCatalogQuery || {});
       state.adminPersianCatalog = refreshed || state.adminPersianCatalog;
     } catch (e) {
-      state.adminPersianCatalogError = e instanceof ApiError ? e.message : 'خطا در ذخیره تغییرات واژگان فارسی';
+      state.adminPersianCatalogError = e instanceof ApiError ? e.message : 'خطا در ذخیره تغییرات کلمات فارسی';
       showToast(state.adminPersianCatalogError, 'error');
     } finally {
       state.adminPersianCatalogBusy = false;
@@ -4429,7 +4429,7 @@ const actions = {
       };
     } catch (e) {
       if (showErrors) {
-        showToast(e instanceof ApiError ? e.message : 'خطا در دریافت صف پیش‌نویس واژگان', 'error');
+        showToast(e instanceof ApiError ? e.message : 'خطا در دریافت صف پیش‌نویس کلمات', 'error');
       }
     } finally {
       state.adminDraftsBusy = false;
@@ -4751,7 +4751,7 @@ function getRouteTitle(route) {
     case 'review-setup': return 'تنظیم جلسه مرور';
     case 'study': return 'جلسه مرور فعال';
     case 'session-summary': return 'خلاصه جلسه';
-    case 'library': return 'کتابخانه واژگان';
+    case 'library': return 'کتابخانه کلمات';
     case 'progress': return 'آمار و دستاوردها';
     case 'settings': return 'تنظیمات و دستگاه‌ها';
     case 'admin': return 'پنل مدیریت برنامه';

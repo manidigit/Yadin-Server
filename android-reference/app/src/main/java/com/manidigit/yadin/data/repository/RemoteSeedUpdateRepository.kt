@@ -29,7 +29,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 /**
- * مشخصات نسخه آنلاین بانک واژگان (سرور رسمی یادین یا مانیفست استاتیک).
+ * مشخصات نسخه آنلاین بانک کلمات (سرور رسمی یادین یا مانیفست استاتیک).
  */
 data class RemoteSeedManifest(
     val schemaVersion: Int,
@@ -47,7 +47,7 @@ data class RemoteSeedManifest(
 )
 
 /**
- * وضعیت ماشین حالت (State Machine) فرآیند بررسی و به‌روزرسانی آنلاین بانک واژگان.
+ * وضعیت ماشین حالت (State Machine) فرآیند بررسی و به‌روزرسانی آنلاین بانک کلمات.
  */
 sealed class SeedUpdateState {
     object Idle : SeedUpdateState()
@@ -101,7 +101,7 @@ object SeedManifestParser {
     }
 
     /**
-     * پارس و اعتبارسنجی دقیق JSON مانیفست بانک واژگان.
+     * پارس و اعتبارسنجی دقیق JSON مانیفست بانک کلمات.
      */
     fun parse(jsonText: String): RemoteSeedManifest {
         val fields = parseFlatJsonObject(jsonText)
@@ -152,7 +152,7 @@ object SeedManifestParser {
 
     /**
      * تبدیل مانیفست زنده سرور یادین (`GET /api/v1/vocabulary/manifest`) به مدل واحد [RemoteSeedManifest]
-     * جهت دریافت افزایشی تغییرات واژگان بدون دانلود کل فایل حجیم.
+     * جهت دریافت افزایشی تغییرات کلمات بدون دانلود کل فایل حجیم.
      */
     fun fromServerManifest(
         server: ServerVocabManifest,
@@ -327,13 +327,13 @@ object SeedManifestParser {
 }
 
 /**
- * مخزن دریافت و اعمال به‌روزرسانی آنلاین بانک واژگان از سرور رسمی یادین (`api/v1/vocabulary`)
- * با پشتیبانی کامل از دریافت افزایشی (Incremental Delta) بدون نیاز به دانلود مجدد کل بانک واژگان.
+ * مخزن دریافت و اعمال به‌روزرسانی آنلاین بانک کلمات از سرور رسمی یادین (`api/v1/vocabulary`)
+ * با پشتیبانی کامل از دریافت افزایشی (Incremental Delta) بدون نیاز به دانلود مجدد کل بانک کلمات.
  *
  * اصول طراحی:
  * - هسته یادگیری کاملاً آفلاین باقی می‌ماند و این مخزن بدون نیاز به ورود به حساب کاربری هم کار می‌کند.
  * - پیش از اعمال هر تغییری در دیتابیس، یک پشتیبان ایمنی خودکار (Safety Backup) ایجاد می‌شود.
- * - تمام وضعیت‌های یادگیری، سختی، تاریخچه مرور و واژگان شخصی کاربر کاملاً دست‌نخورده باقی می‌مانند.
+ * - تمام وضعیت‌های یادگیری، سختی، تاریخچه مرور و کلمات شخصی کاربر کاملاً دست‌نخورده باقی می‌مانند.
  */
 class RemoteSeedUpdateRepository(
     private val context: Context,
@@ -359,7 +359,7 @@ class RemoteSeedUpdateRepository(
     }
 
     /**
-     * بررسی وجود نسخه جدیدتر بانک واژگان در سرور رسمی یادین.
+     * بررسی وجود نسخه جدیدتر بانک کلمات در سرور رسمی یادین.
      * در صورت وجود نسخه جدیدتر، شیء [RemoteSeedManifest] و در غیر این صورت `null` برمی‌گرداند.
      */
     suspend fun checkForUpdate(localRevision: Int): Result<RemoteSeedManifest?> =
@@ -383,7 +383,7 @@ class RemoteSeedUpdateRepository(
         }
 
     /**
-     * دریافت تغییرات جدید واژگان از سرور یادین (به‌صورت افزایشی) یا فایل فشرده،
+     * دریافت تغییرات جدید کلمات از سرور یادین (به‌صورت افزایشی) یا فایل فشرده،
      * تهیه پشتیبان ایمنی خودکار و اعمال بدون تخریب در دیتابیس محلی.
      */
     suspend fun downloadAndApplyUpdate(
@@ -551,7 +551,7 @@ class RemoteSeedUpdateRepository(
                 }
             }
 
-            // ۲. اعمال تغییرات واژگان در دسته‌های اتمیک بدون دست زدن به پیشرفت کاربر
+            // ۲. اعمال تغییرات کلمات در دسته‌های اتمیک بدون دست زدن به پیشرفت کاربر
             if (allChanges.isNotEmpty()) {
                 val chunks = allChanges.chunked(200)
                 chunks.forEachIndexed { idx, chunk ->
@@ -570,7 +570,7 @@ class RemoteSeedUpdateRepository(
                 }
             }
 
-            // ۲.۵. به‌روزرسانی روابط واژگانی سراسری (SEED/ADMIN) با حفظ کامل روابط شخصی کاربر و لیست تمرکز
+            // ۲.۵. به‌روزرسانی روابط کلمات سراسری (SEED/ADMIN) با حفظ کامل روابط شخصی کاربر و لیست تمرکز
             if (remoteRelations != null) {
                 db.withTransaction {
                     val mergeRedirects = VocabularyAuditService.parseMergeRedirects(

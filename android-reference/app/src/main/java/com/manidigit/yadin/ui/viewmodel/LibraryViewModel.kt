@@ -26,14 +26,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * مدیریت بانک واژگان، کتابخانه، جستجو و ورود گروهی کلمات - LibraryViewModel
+ * مدیریت بانک کلمات، کتابخانه، جستجو و ورود گروهی کلمات - LibraryViewModel
  *
  * مسئولیت‌ها (اصل تک‌مسئولیتی - SRP):
  * - مدیریت جستجو و فیلترهای دسته‌بندی و مراحل لایتنر.
- * - عملیات ویرایش، افزودن و حذف واژگان با پایداری شناسه و مدیریت کامل خطا (حل ISS-22).
+ * - عملیات ویرایش، افزودن و حذف کلمات با پایداری شناسه و مدیریت کامل خطا (حل ISS-22).
  * - پارس متن و ورود داده‌های گروهی (Import) با تضمین ریست وضعیت در بلوک finally (حل ISS-22).
  *
- * @property vocabularyRepo مخزن واژگان و دسته‌بندی‌ها
+ * @property vocabularyRepo مخزن کلمات و دسته‌بندی‌ها
  * @property externalScope دامنه کورتین اختیاری
  */
 class LibraryViewModel(
@@ -68,15 +68,15 @@ class LibraryViewModel(
     val selectedStageFilter: StateFlow<Stage?> = _selectedStageFilter.asStateFlow()
 
     private val _selectedDifficultyFilter = MutableStateFlow<com.manidigit.yadin.domain.model.VocabularyDifficulty?>(null)
-    /** فیلتر درجه سختی واژگان (آسان، متوسط، سخت، خیلی سخت) */
+    /** فیلتر درجه سختی کلمات (آسان، متوسط، سخت، خیلی سخت) */
     val selectedDifficultyFilter: StateFlow<com.manidigit.yadin.domain.model.VocabularyDifficulty?> = _selectedDifficultyFilter.asStateFlow()
 
     private val _showOnlyInactiveFilter = MutableStateFlow<Boolean>(false)
-    /** فیلتر نمایش فقط واژگان حذف‌شده/غیرفعال */
+    /** فیلتر نمایش فقط کلمات حذف‌شده/غیرفعال */
     val showOnlyInactiveFilter: StateFlow<Boolean> = _showOnlyInactiveFilter.asStateFlow()
 
     private val _selectedOnlyFocusedFilter = MutableStateFlow(false)
-    /** فیلتر نمایش فقط واژگان مخزن مهم / اولویت‌دار */
+    /** فیلتر نمایش فقط کلمات مخزن مهم / اولویت‌دار */
     val selectedOnlyFocusedFilter: StateFlow<Boolean> = _selectedOnlyFocusedFilter.asStateFlow()
 
     private val _selectedGrammarRolesFilter = MutableStateFlow<Set<GrammarRole>>(emptySet())
@@ -99,7 +99,7 @@ class LibraryViewModel(
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
 
     private val _searchResults = MutableStateFlow<List<WordDetail>>(emptyList())
-    /** نتایج جستجو و فیلتر واژگان در کتابخانه */
+    /** نتایج جستجو و فیلتر کلمات در کتابخانه */
     val searchResults: StateFlow<List<WordDetail>> = _searchResults.asStateFlow()
 
     private val _selectedWordDetail = MutableStateFlow<WordDetail?>(null)
@@ -109,7 +109,7 @@ class LibraryViewModel(
     val categories: StateFlow<List<Category>> = vocabularyRepo.getAllCategoriesFlow()
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // --- وضعیت ورود واژگان (Import) ---
+    // --- وضعیت ورود کلمات (Import) ---
     private val _parseResult = MutableStateFlow<ParseResult?>(null)
     /** نتیجه پیش‌نمایش تحلیل ورودی متنی قبل از ثبت */
     val parseResult: StateFlow<ParseResult?> = _parseResult.asStateFlow()
@@ -119,7 +119,7 @@ class LibraryViewModel(
     val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
 
     private val _importProgress = MutableStateFlow(0f)
-    /** درصد پیشرفت فرآیند ورود واژگان (از ۰ تا ۱) */
+    /** درصد پیشرفت فرآیند ورود کلمات (از ۰ تا ۱) */
     val importProgress: StateFlow<Float> = _importProgress.asStateFlow()
 
     private val _importSummary = MutableStateFlow<ImportSummary?>(null)
@@ -130,7 +130,7 @@ class LibraryViewModel(
     /** پیام خطای آخرین عملیات جهت نمایش به کاربر */
     val libraryErrorMessage: StateFlow<String?> = _libraryErrorMessage.asStateFlow()
 
-    // --- وضعیت بررسی، پالایش و ادغام واژگان (Audit & Merge) ---
+    // --- وضعیت بررسی، پالایش و ادغام کلمات (Audit & Merge) ---
     private val _isAuditing = MutableStateFlow(false)
     val isAuditing: StateFlow<Boolean> = _isAuditing.asStateFlow()
 
@@ -192,7 +192,7 @@ class LibraryViewModel(
     }
 
     /**
-     * تغییر فیلتر مخزن واژگان مهم (اولویت‌دار).
+     * تغییر فیلتر مخزن کلمات مهم (اولویت‌دار).
      */
     fun onFocusedFilterToggled(onlyFocused: Boolean, direction: CardDirection = CardDirection.NORMAL) {
         _selectedOnlyFocusedFilter.value = onlyFocused
@@ -365,7 +365,7 @@ class LibraryViewModel(
     }
 
     /**
-     * بارگذاری واژگان اخیر به صورت پیش‌فرض (بدون فیلتر).
+     * بارگذاری کلمات اخیر به صورت پیش‌فرض (بدون فیلتر).
      */
     fun loadRecentWords(direction: CardDirection = CardDirection.NORMAL) {
         performSearch("", null, null, direction)
@@ -474,7 +474,7 @@ class LibraryViewModel(
                 }
                 onComplete?.invoke()
             } catch (e: Exception) {
-                _libraryErrorMessage.value = e.message ?: "خطا در ثبت ارتباط واژگانی"
+                _libraryErrorMessage.value = e.message ?: "خطا در ثبت ارتباط کلمات"
             }
         }
     }
@@ -493,7 +493,7 @@ class LibraryViewModel(
                 }
                 onComplete?.invoke()
             } catch (e: Exception) {
-                _libraryErrorMessage.value = e.message ?: "خطا در حذف ارتباط واژگانی"
+                _libraryErrorMessage.value = e.message ?: "خطا در حذف ارتباط کلمات"
             }
         }
     }
@@ -567,7 +567,7 @@ class LibraryViewModel(
     }
 
     /**
-     * تحلیل متن ورودی و استخراج ورودی‌های واژگان.
+     * تحلیل متن ورودی و استخراج ورودی‌های کلمات.
      */
     fun parseInputText(text: String) {
         try {
@@ -664,7 +664,7 @@ class LibraryViewModel(
     ) {
         if (!canBatchImport) {
             _libraryErrorMessage.value = appContext?.getString(R.string.sub_batch_import_locked_msg)
-                ?: "ورود گروهی واژگان نیازمند اشتراک ویژه است."
+                ?: "ورود گروهی کلمات نیازمند اشتراک ویژه است."
             onComplete()
             return
         }
@@ -744,7 +744,7 @@ class LibraryViewModel(
     }
 
     /**
-     * اجرای کامل عملیات بررسی، پالایش، ادغام واژگان تکراری و رفرش پایگاه داده
+     * اجرای کامل عملیات بررسی، پالایش، ادغام کلمات تکراری و رفرش پایگاه داده
      */
     fun runLibraryAuditAndMerge(
         direction: CardDirection = CardDirection.NORMAL,

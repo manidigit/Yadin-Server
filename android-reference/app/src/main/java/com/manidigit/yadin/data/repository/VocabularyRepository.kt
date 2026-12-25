@@ -174,7 +174,7 @@ class VocabularyRepository(
         return conceptDao.getAllActiveConceptsFlow()
     }
 
-    // --- Focus / Priority Pool ("مخزن واژگان مهم") ---
+    // --- Focus / Priority Pool ("مخزن کلمات مهم") ---
 
     fun getFocusedConceptIdsFlow(): Flow<List<String>> = focusConceptDao.getFocusedConceptIdsFlow()
 
@@ -222,7 +222,7 @@ class VocabularyRepository(
         syncOutboxRecorder?.recordFocusConcept(entity)
     }
 
-    // --- Concept Relations ("روابط واژگانی") ---
+    // --- Concept Relations ("روابط کلمات") ---
 
     private suspend fun hydrateRelationsForConcepts(
         conceptIds: List<String>,
@@ -1103,7 +1103,8 @@ class VocabularyRepository(
                 esConcept = concept,
                 contents = contents,
                 source = "USER",
-                now = now
+                now = now,
+                learningDao = learningDao
             )
 
             val allCatsToInsert = (categoryIds + listOfNotNull(categoryId)).distinct()
@@ -1263,7 +1264,8 @@ class VocabularyRepository(
                 esConcept = updatedConcept,
                 contents = finalContents,
                 source = if (updatedConcept.scope == "global") "SEED" else "USER",
-                now = now
+                now = now,
+                learningDao = learningDao
             )
             syncOutboxRecorder?.recordPersonalConceptUpsert(
                 concept = updatedConcept,
@@ -1520,7 +1522,7 @@ class VocabularyRepository(
         }
         if (entry.relations.isNotEmpty()) {
             val rText = entry.relations.joinToString(sep) { "${it.relationType.toPersianLabel()}: ${it.relatedSourceText}" }
-            parts.add(if (isEn) "Lexical relations: $rText" else "روابط واژگانی: $rText")
+            parts.add(if (isEn) "Lexical relations: $rText" else "روابط کلمات: $rText")
         }
         entry.possibleCorrection?.takeIf { it.isNotBlank() }?.let {
             parts.add(if (isEn) "Suggested correction: ${it.trim()}" else "اصلاح پیشنهادی: ${it.trim()}")
@@ -1920,7 +1922,7 @@ class VocabularyRepository(
     }
 
     /**
-     * کپی مستقل و خودکار پیشرفت واژگان تفکیک‌شده بدون نیاز به اجرای بازرسی کامل کتابخانه.
+     * کپی مستقل و خودکار پیشرفت کلمات تفکیک‌شده بدون نیاز به اجرای بازرسی کامل کتابخانه.
      */
     suspend fun applyPendingVocabularyCorrections(): Int {
         return effectiveCorrections.apply()

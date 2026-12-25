@@ -116,7 +116,7 @@ class ReviewRepository(
         return BilingualCatalogSnapshot(conceptsById, translations)
     }
 
-    private suspend fun loadBilingualReverseSnapshotAndQueue(
+    private suspend fun loadDeduplicatedReversePromptQueueWithSnapshot(
         trDao: com.manidigit.yadin.data.local.dao.TranslationDao,
         stageFilter: Int? = null,
         maxStage: Int? = null
@@ -148,7 +148,7 @@ class ReviewRepository(
         if (cutover.mode != com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL) {
             return@withContext emptyList()
         }
-        loadBilingualReverseSnapshotAndQueue(trDao, stageFilter, maxStage).second
+        loadDeduplicatedReversePromptQueueWithSnapshot(trDao, stageFilter, maxStage).second
     }
 
     private data class FilteredBilingualReverseResult(
@@ -257,7 +257,12 @@ class ReviewRepository(
                 }
             }
             if (hasDiffFilter) {
-                val currentDiff = ds?.current ?: VocabularyDifficulty.EASY
+                val currentDiff = ds?.current ?: com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
+                    text = fa.fullText,
+                    entryType = fa.entryType,
+                    grammarRole = fa.grammarRole,
+                    isNegative = fa.isNegative
+                ).defaultDifficulty
                 if (currentDiff !in filters.difficulties) return@filter false
             }
             if (!filters.freePracticeFocus) {
@@ -317,7 +322,14 @@ class ReviewRepository(
 
         val diffByPrompt = HashMap<String, VocabularyDifficulty>(ordered.size)
         for (q in ordered) {
-            diffByPrompt[q.promptId] = difficultyReverseById[q.promptId]?.current ?: VocabularyDifficulty.EASY
+            val fa = conceptsById[q.promptId]
+            diffByPrompt[q.promptId] = difficultyReverseById[q.promptId]?.current
+                ?: com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
+                    text = fa?.fullText,
+                    entryType = fa?.entryType,
+                    grammarRole = fa?.grammarRole,
+                    isNegative = fa?.isNegative ?: false
+                ).defaultDifficulty
         }
 
         return FilteredBilingualReverseResult(
@@ -492,7 +504,7 @@ class ReviewRepository(
             cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
             trDao != null
         ) {
-            val (snapshot, reverseQueue) = loadBilingualReverseSnapshotAndQueue(trDao)
+            val (snapshot, reverseQueue) = loadDeduplicatedReversePromptQueueWithSnapshot(trDao)
             if (reverseQueue.isEmpty()) {
                 return@withContext CandidateCountResult(
                     entitledCount = 0,
@@ -646,7 +658,7 @@ class ReviewRepository(
             trDao != null
 
         val bilingualReverseIds = if (isBilingualReverseActive) {
-            val (snapshot, reverseQueue) = loadBilingualReverseSnapshotAndQueue(trDao!!)
+            val (snapshot, reverseQueue) = loadDeduplicatedReversePromptQueueWithSnapshot(trDao!!)
             if (reverseQueue.isEmpty()) {
                 emptyList()
             } else {
@@ -1286,16 +1298,16 @@ class ReviewRepository(
     )
 
     companion object {
-        /** حداکثر تلرانس مرحله‌ای برای افزودن واژگان مرتبط در مرور فلش‌کارت. */
+        /** حداکثر تلرانس مرحله‌ای برای افزودن کلمات مرتبط در مرور فلش‌کارت. */
         const val RELATED_STAGE_TOLERANCE = 2
 
-        /** اولویت ۱ در جهت معکوس: واژگان یادگرفته‌شده در جهت عادی (`NORMAL.stage == LEARNED`). */
+        /** اولویت ۱ در جهت معکوس: کلمات یادگرفته‌شده در جهت عادی (`NORMAL.stage == LEARNED`). */
         const val REVERSE_PRIORITY_TIER_LEARNED = 1
 
-        /** اولویت ۲ در جهت معکوس: واژگان تمرین‌شده در جهت عادی (`NORMAL.stage != LEARNED && NORMAL.lastReviewedDay != null`). */
+        /** اولویت ۲ در جهت معکوس: کلمات تمرین‌شده در جهت عادی (`NORMAL.stage != LEARNED && NORMAL.lastReviewedDay != null`). */
         const val REVERSE_PRIORITY_TIER_PRACTICED = 2
 
-        /** اولویت ۳ در جهت معکوس: سایر واژگان واجد شرایط (جدید/تمرین‌نشده در جهت عادی). */
+        /** اولویت ۳ در جهت معکوس: سایر کلمات واجد شرایط (جدید/تمرین‌نشده در جهت عادی). */
         const val REVERSE_PRIORITY_TIER_NEW = 3
 
         /** تنظیمات قابل‌پیکربندی تقسیم اولویت و تعادل انباشت مرور (هم‌راستا با وب و `REVIEW_SELECTION_SYSTEM.md`). */
@@ -2694,7 +2706,7 @@ class ReviewRepository(
             streak
         )
 
-        // ۲. دایره واژگان (VOCABULARY: 250, 1500, 5000, 10000 words practiced)
+        // ۲. دایره کلمات (VOCABULARY: 250, 1500, 5000, 10000 words practiced)
         syncTierGroup(
             listOf(
                 AchievementId.FIRST_TEN_WORDS,
@@ -2716,7 +2728,7 @@ class ReviewRepository(
             learnedCount
         )
 
-        // ۴. واژگان سخت (HARD_WORDS: 10, 50, 150, 500 words mastered)
+        // ۴. کلمات سخت (HARD_WORDS: 10, 50, 150, 500 words mastered)
         syncTierGroup(
             listOf(
                 AchievementId.HARD_MASTER,

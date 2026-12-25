@@ -14,7 +14,7 @@ import com.manidigit.yadin.domain.algorithm.CorrectionTarget
 import org.json.JSONObject
 import java.util.UUID
 
-/** خلاصهٔ اصلاحات واژگان که هنوز روی گوشی اعمال نشده‌اند. */
+/** خلاصهٔ اصلاحات کلمات که هنوز روی گوشی اعمال نشده‌اند. */
 data class CorrectionSummary(
     val pendingTargets: Int = 0,
     val waitingForSync: Int = 0

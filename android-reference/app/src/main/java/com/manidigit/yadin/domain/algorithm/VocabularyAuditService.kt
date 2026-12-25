@@ -29,13 +29,13 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * سرویس بررسی، پالایش، پاکسازی و ادغام هوشمند واژگان کتابخانه (Library Audit & Smart Merge Service)
+ * سرویس بررسی، پالایش، پاکسازی و ادغام هوشمند کلمات کتابخانه (Library Audit & Smart Merge Service)
  *
  * قابلیت‌ها:
  * ۱. اسکن اولیه ایمن و گزارش‌گیری بدون تغییر داده (Pre-Scan / Audit Report Mode).
  * ۲. تشخیص، تفکیک و تشکیل صف بازبینی دستی برای موارد مشکوک، چندخطی یا با اطمینان زیر ۸۰٪.
  * ۳. امکان ویرایش دستی و انتقال مطمئن توضیحات به یادداشت قبل از اعمال در پایگاه داده.
- * ۴. شناسایی و ادغام (Merge) کلیه واژگان تکراری در کتابخانه (از جمله تشخیص هوشمند حروف تعریف El/La بدون حذف آن‌ها از واژه) با حفظ فرم دارای حرف تعریف و بالاترین مرحله جعبه لایتنر کاربر.
+ * ۴. شناسایی و ادغام (Merge) کلیه کلمات تکراری در کتابخانه (از جمله تشخیص هوشمند حروف تعریف El/La بدون حذف آن‌ها از واژه) با حفظ فرم دارای حرف تعریف و بالاترین مرحله جعبه لایتنر کاربر.
  * ۵. استخراج پرانتزها، نقش‌های گرامری و توضیحات چسبیده به متن واژه و انتقال منظم آن‌ها به بخش یادداشت‌ها.
  * ۶. اصلاح نشانه‌گذاری‌های آسیب‌دیده اسپانیایی (مانند ¿...;¿).
  */
@@ -227,7 +227,7 @@ class VocabularyAuditService(
             }
 
             // ۵. استخراج پرانتزها و کروشه‌ها (مانند "apple (n.)" یا "correr (دویدن)")
-            // عبارات معتبر واژگانی مانند "El chancla (Las chanclas)" یا "Press de banca (Bench press)" حفظ می‌شوند.
+            // عبارات و کلمات معتبر مانند "El chancla (Las chanclas)" یا "Press de banca (Bench press)" حفظ می‌شوند.
             var keepExtracting = true
             var loopCount = 0
             while (keepExtracting && loopCount < 5) {
@@ -403,10 +403,10 @@ class VocabularyAuditService(
         }
 
         /**
-         * تفکیک هوشمند واژگان به سه گروه:
+         * تفکیک هوشمند کلمات به سه گروه:
          * ۱. تکراری‌های قطعی قابل ادغام خودکار (مثلاً El trampolín و Trampolín، فرم‌های اسلش‌دار هم‌معنی مثل Claro / clara و claro، یا تفاوت نقطه پایانی)
          * ۲. تکراری‌های مشکوک نیازمند بررسی دستی (مثلاً تضاد جنسیت El در برابر La با هم‌پوشانی معنایی، یا ترجمه فارسی کاملاً یکسان با املای نزدیک اسپانیایی)
-         * ۳. واژگان غیرتکراری
+         * ۳. کلمات غیرتکراری
          */
         internal fun partitionDuplicateGroups(workingList: List<ConceptWorkingData>): DuplicatePartitionResult {
             val n = workingList.size
@@ -569,7 +569,7 @@ class VocabularyAuditService(
                 }
             }
 
-            // ۴.۵. ادغام خودکار واژگان و عبارات مفرد و جمع اسپانیایی (مانند Testigo و Testigos)
+            // ۴.۵. ادغام خودکار کلمات و عبارات مفرد و جمع اسپانیایی (مانند Testigo و Testigos)
             for (pluralItem in workingList) {
                 val pluralIdx = idToIndex[pluralItem.concept.id] ?: continue
                 val candidateSingKeys = TextUtilities.spanishSingularCandidateKeys(pluralItem.spanishAnalysis)
@@ -595,7 +595,7 @@ class VocabularyAuditService(
                 }
             }
 
-            // ۴.۶. ادغام خودکار جفت‌واژگان مذکر و مؤنث اسپانیایی (مانند Rojo و Roja یا pesado/pesados/pesada) با فرمت اسلش (/)
+            // ۴.۶. ادغام خودکار جفت‌کلمات مذکر و مؤنث اسپانیایی (مانند Rojo و Roja یا pesado/pesados/pesada) با فرمت اسلش (/)
             for (item in workingList) {
                 val itemIdx = idToIndex[item.concept.id] ?: continue
                 val partnerKeys = TextUtilities.spanishGenderPartnerCandidateKeys(item.spanishAnalysis)
@@ -733,24 +733,40 @@ class VocabularyAuditService(
         val allConcepts = withContext(Dispatchers.IO) { conceptDao.getAllConcepts().filter { it.active } }
         val totalScanned = allConcepts.size
 
+        val dismissedSet = withContext(Dispatchers.IO) { loadDismissedSignatures() }
+        val faScan = withContext(Dispatchers.IO) {
+            PersianLibraryAuditHelper.scanPersianConcepts(
+                database = database,
+                conceptDao = conceptDao,
+                learningDao = learningDao,
+                dismissedSet = dismissedSet
+            )
+        }
+
         if (totalScanned == 0) {
             return@withContext LibraryAuditReport(
-                totalScanned = 0,
-                mergedCount = 0,
-                cleanedCount = 0,
-                totalRemaining = 0,
-                actions = emptyList(),
-                needsReviewCount = 0,
-                reviewItems = emptyList()
+                totalScanned = faScan.totalScanned,
+                mergedCount = faScan.mergedCount,
+                cleanedCount = faScan.cleanedCount,
+                totalRemaining = faScan.totalScanned - faScan.mergedCount,
+                actions = faScan.actions,
+                needsReviewCount = faScan.reviewItems.size,
+                reviewItems = faScan.reviewItems
             )
         }
 
         // ۱. پیش‌فراخوانی دسته‌جمعی داده‌ها خارج از ترنزاکشن
-        val contentsByConcept = withContext(Dispatchers.IO) { conceptDao.getAllContents().groupBy { it.conceptId } }
+        val allContents = withContext(Dispatchers.IO) { conceptDao.getAllContents() }
+        val contentsByConcept = allContents.groupBy { it.conceptId }
         val allLearningByConcept = withContext(Dispatchers.IO) { learningDao.getAllLearningStates().groupBy { it.conceptId } }
         val allDifficultyByConcept = withContext(Dispatchers.IO) { learningDao.getAllDifficultyStates().groupBy { it.conceptId } }
         val conceptCategoriesByConcept = withContext(Dispatchers.IO) { conceptDao.getAllConceptCategories().groupBy { it.conceptId } }
-        val dismissedSet = withContext(Dispatchers.IO) { loadDismissedSignatures() }
+        val faByIdForEsPreview = withContext(Dispatchers.IO) {
+            conceptDao.getConceptsByLanguage("fa").filter { it.active }.associateBy { it.id }
+        }
+        val activeTrByEsId = withContext(Dispatchers.IO) {
+            database.translationDao().getAllActiveTranslations().groupBy { it.esId }
+        }
 
         val reviewItems = mutableListOf<AuditReviewItem>()
         val actions = mutableListOf<AuditActionDetail>()
@@ -771,7 +787,23 @@ class VocabularyAuditService(
             val source = contents.firstOrNull { it.languageCode == sourceLang }
                 ?: contents.firstOrNull { it.languageCode != "fa" }
                 ?: contents.firstOrNull()
-            val targets = contents.filter { it.id != source?.id }
+            val rawTargets = contents.filter { it.id != source?.id }
+            val targets = if (rawTargets.isNotEmpty()) {
+                rawTargets
+            } else {
+                activeTrByEsId[concept.id].orEmpty().mapNotNull { tr ->
+                    val faText = faByIdForEsPreview[tr.faId]?.fullText?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    ContentEntity(
+                        id = tr.id,
+                        conceptId = concept.id,
+                        languageCode = "fa",
+                        text = faText,
+                        canonicalKey = TextUtilities.toCanonicalKey(faText),
+                        note = tr.note,
+                        translationIndex = tr.esOrder
+                    )
+                }
+            }
             val conceptLearningStates = allLearningByConcept[concept.id] ?: emptyList()
             val learning = conceptLearningStates.firstOrNull { it.direction == direction }
             val conceptDifficultyStates = allDifficultyByConcept[concept.id] ?: emptyList()
@@ -786,10 +818,10 @@ class VocabularyAuditService(
             val validation = FieldValidationEngine.validateRecord(rawSourceText, rawTransTexts, existingNote)
 
             val cleaned = cleanAndExtractWord(rawSourceText)
-            val normalizedTargetsPreview = rawTransTexts.map { tr ->
-                TextUtilities.normalizePersianTranslation(tr, cleaned.cleanSourceText).first
+            val normalizedTargetsPreview = rawTargets.map { tr ->
+                TextUtilities.normalizePersianTranslation(tr.text, cleaned.cleanSourceText).first
             }
-            val persianOrthographyChanged = normalizedTargetsPreview != rawTransTexts
+            val persianOrthographyChanged = rawTargets.isNotEmpty() && normalizedTargetsPreview != rawTargets.map { it.text }
             if (validation.action == ReviewAction.MANUAL_REVIEW || validation.confidence < 0.98) {
                 if (!isConceptDismissed(concept.id, rawSourceText, dismissedSet)) {
                     reviewItems.add(
@@ -798,7 +830,9 @@ class VocabularyAuditService(
                             originalWord = rawSourceText,
                             originalTranslation = rawTransTexts.joinToString("، "),
                             suggestedWord = validation.suggestedWord ?: rawSourceText,
-                            suggestedTranslation = validation.suggestedTranslation ?: normalizedTargetsPreview.joinToString("، "),
+                            suggestedTranslation = validation.suggestedTranslation ?: targets.map {
+                                TextUtilities.normalizePersianTranslation(it.text, cleaned.cleanSourceText).first
+                            }.joinToString("، "),
                             suggestedNote = validation.suggestedNote,
                             reason = validation.reason,
                             confidence = validation.confidence
@@ -885,16 +919,21 @@ class VocabularyAuditService(
             }
         }
 
-        val totalRemaining = totalScanned - duplicateCount
+        val combinedTotalScanned = totalScanned + faScan.totalScanned
+        val combinedMerged = duplicateCount + faScan.mergedCount
+        val combinedCleaned = autoCleanCount + faScan.cleanedCount
+        val combinedActions = actions + faScan.actions
+        val combinedReviewItems = reviewItems + faScan.reviewItems
+        val totalRemaining = combinedTotalScanned - combinedMerged
 
         LibraryAuditReport(
-            totalScanned = totalScanned,
-            mergedCount = duplicateCount,
-            cleanedCount = autoCleanCount,
+            totalScanned = combinedTotalScanned,
+            mergedCount = combinedMerged,
+            cleanedCount = combinedCleaned,
             totalRemaining = totalRemaining,
-            actions = actions,
-            needsReviewCount = reviewItems.size,
-            reviewItems = reviewItems
+            actions = combinedActions,
+            needsReviewCount = combinedReviewItems.size,
+            reviewItems = combinedReviewItems
         )
     }
 
@@ -914,6 +953,16 @@ class VocabularyAuditService(
 
         val dismissedSet = withContext(Dispatchers.IO) { loadDismissedSignatures().toMutableSet() }
         val explicitMergeTargets = mutableMapOf<String, String>() // secondaryConceptId -> primaryConceptId
+        val faExplicitMergeTargets = mutableMapOf<String, String>()
+        val conceptLanguagesById = if (approvedReviewItems.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                approvedReviewItems.map { it.conceptId }.distinct().associateWith { cid ->
+                    conceptDao.getConceptById(cid)?.languageCode ?: "es"
+                }
+            }
+        } else {
+            emptyMap()
+        }
 
         for (item in approvedReviewItems) {
             val isExplicitMerge = item.userDecision == AuditUserDecision.MERGE_WITH_TARGET ||
@@ -922,7 +971,11 @@ class VocabularyAuditService(
                     TextUtilities.cleanText(item.suggestedWord).equals(TextUtilities.cleanText(item.mergeTargetWord), ignoreCase = true))
 
             if (isExplicitMerge && !item.mergeTargetConceptId.isNullOrBlank()) {
-                explicitMergeTargets[item.conceptId] = item.mergeTargetConceptId
+                if (conceptLanguagesById[item.conceptId].equals("fa", ignoreCase = true)) {
+                    faExplicitMergeTargets[item.conceptId] = item.mergeTargetConceptId
+                } else {
+                    explicitMergeTargets[item.conceptId] = item.mergeTargetConceptId
+                }
             }
 
             // ثبت در لیست بررسی‌شده‌ها تا در اسکن‌های بعدی مجدداً به عنوان مشکوک نمایش داده نشود
@@ -937,7 +990,7 @@ class VocabularyAuditService(
             }
         }
 
-        // ۱. اعمال ویرایش‌های تأییدشده در صف بازبینی دستی توسط کاربر
+        // ۱. اعمال ویرایش‌های تأییدشده در صف بازبینی دستی توسط کاربر (تفکیک ایمن اسپانیایی و فارسی)
         val modifiedReviewItems = approvedReviewItems.filter { item ->
             item.userDecision != AuditUserDecision.KEEP_ORIGINAL_DISMISS && (
                 item.userDecision == AuditUserDecision.EDITED ||
@@ -948,11 +1001,17 @@ class VocabularyAuditService(
                     !item.suggestedNote.isNullOrBlank()
                 )
         }
-        val reviewMap = modifiedReviewItems.associateBy { it.conceptId }
-        if (modifiedReviewItems.isNotEmpty()) {
-            val approvedConceptIds = modifiedReviewItems.map { it.conceptId }
+        val modifiedEsReviewItems = modifiedReviewItems.filter {
+            !conceptLanguagesById[it.conceptId].equals("fa", ignoreCase = true)
+        }
+        val modifiedFaReviewItems = modifiedReviewItems.filter {
+            conceptLanguagesById[it.conceptId].equals("fa", ignoreCase = true)
+        }
+        val reviewMap = modifiedEsReviewItems.associateBy { it.conceptId }
+        if (modifiedEsReviewItems.isNotEmpty()) {
+            val approvedConceptIds = modifiedEsReviewItems.map { it.conceptId }
             val approvedContentsToInsert = mutableListOf<ContentEntity>()
-            for (item in modifiedReviewItems) {
+            for (item in modifiedEsReviewItems) {
                 val targetList = TextUtilities.splitTranslations(item.suggestedTranslation)
                     .ifEmpty { listOf(item.suggestedTranslation).filter { it.isNotBlank() } }
                 val newSourceContent = ContentEntity(
@@ -1009,25 +1068,56 @@ class VocabularyAuditService(
                                 esConcept = esConcept,
                                 contents = cts,
                                 source = if (esConcept.scope == "global") "SEED" else "USER",
-                                now = now
+                                now = now,
+                                learningDao = learningDao
                             )
                         }
                     }
                 }
             }
         }
+        if (modifiedFaReviewItems.isNotEmpty()) {
+            val (faManualCleaned, faManualActions) = withContext(Dispatchers.IO) {
+                PersianLibraryAuditHelper.applyModifiedFaReviewItems(
+                    database = database,
+                    conceptDao = conceptDao,
+                    learningDao = learningDao,
+                    modifiedFaItems = modifiedFaReviewItems,
+                    explicitMergeTargets = faExplicitMergeTargets
+                )
+            }
+            cleanedCount += faManualCleaned
+            actions.addAll(faManualActions)
+        }
+        val skippedFaReviewIds = approvedReviewItems
+            .filter { conceptLanguagesById[it.conceptId].equals("fa", ignoreCase = true) }
+            .map { it.conceptId }
+            .toSet()
 
         // ۲. پیش‌فراخوانی دسته‌جمعی داده‌ها خارج از ترنزاکشن
         val allConcepts = withContext(Dispatchers.IO) { conceptDao.getAllConcepts().filter { it.active } }
         val totalScanned = allConcepts.size
 
         if (totalScanned == 0) {
+            val faOnlyOutcome = withContext(Dispatchers.IO) {
+                PersianLibraryAuditHelper.applyPersianAuditFixes(
+                    database = database,
+                    conceptDao = conceptDao,
+                    learningDao = learningDao,
+                    reviewSessionDao = reviewSessionDao,
+                    explicitMergeTargets = faExplicitMergeTargets,
+                    skippedReviewEditIds = skippedFaReviewIds
+                )
+            }
+            val finalScanned = faOnlyOutcome.totalScanned
+            val finalMerged = mergedCount + faOnlyOutcome.mergedCount
+            val finalCleaned = cleanedCount + faOnlyOutcome.cleanedCount
             return@withContext LibraryAuditReport(
-                totalScanned = 0,
-                mergedCount = 0,
-                cleanedCount = 0,
-                totalRemaining = 0,
-                actions = emptyList()
+                totalScanned = finalScanned,
+                mergedCount = finalMerged,
+                cleanedCount = finalCleaned,
+                totalRemaining = finalScanned - finalMerged,
+                actions = actions + faOnlyOutcome.actions
             )
         }
 
@@ -1092,7 +1182,7 @@ class VocabularyAuditService(
             database.userCardStateDao().getAllActiveStates().groupBy { it.conceptId }
         }
 
-        // ۳. گروه‌بندی و ادغام هوشمند واژگان تکراری در حافظه (با پشتیبانی ادغام انتقالی برای ادغام‌های دستی)
+        // ۳. گروه‌بندی و ادغام هوشمند کلمات تکراری در حافظه (با پشتیبانی ادغام انتقالی برای ادغام‌های دستی)
         val partition = partitionDuplicateGroups(workingList)
         val workingById = workingList.associateBy { it.concept.id }
         val combinedMergeGroups = partition.definiteMergeGroups.map { it.toMutableList() }.toMutableList()
@@ -1389,7 +1479,7 @@ class VocabularyAuditService(
             )
         }
 
-        // بررسی اصلاحات خودکار برای واژگان غیرتکراری
+        // بررسی اصلاحات خودکار برای کلمات غیرتکراری
         partition.singleItems.forEach { single ->
             if (!reviewMap.containsKey(single.concept.id) && single.concept.id !in alreadyInDefinite) {
                 val updatedSourceText = single.cleanedResult.cleanSourceText
@@ -1495,6 +1585,7 @@ class VocabularyAuditService(
                     val insertedByConcept = contentsToInsertAll.groupBy { it.conceptId }
                     val now = System.currentTimeMillis()
                     for ((cid, cts) in insertedByConcept) {
+                        if (cts.none { it.languageCode.equals("fa", ignoreCase = true) }) continue
                         val esConcept = updatedConceptsById[cid] ?: conceptDao.getConceptById(cid) ?: continue
                         BilingualCatalogSupport.syncConceptTranslations(
                             conceptDao = conceptDao,
@@ -1502,7 +1593,8 @@ class VocabularyAuditService(
                             esConcept = esConcept,
                             contents = cts,
                             source = if (esConcept.scope == "global") "SEED" else "USER",
-                            now = now
+                            now = now,
+                            learningDao = learningDao
                         )
                     }
                 }
@@ -1561,13 +1653,28 @@ class VocabularyAuditService(
             }
         }
 
-        val totalRemaining = totalScanned - mergedCount
+        val faFixOutcome = withContext(Dispatchers.IO) {
+            PersianLibraryAuditHelper.applyPersianAuditFixes(
+                database = database,
+                conceptDao = conceptDao,
+                learningDao = learningDao,
+                reviewSessionDao = reviewSessionDao,
+                explicitMergeTargets = faExplicitMergeTargets,
+                skippedReviewEditIds = skippedFaReviewIds
+            )
+        }
+
+        val combinedTotalScanned = totalScanned + faFixOutcome.totalScanned
+        val combinedMerged = mergedCount + faFixOutcome.mergedCount
+        val combinedCleaned = cleanedCount + faFixOutcome.cleanedCount
+        val combinedActions = actions + faFixOutcome.actions
+        val totalRemaining = combinedTotalScanned - combinedMerged
         LibraryAuditReport(
-            totalScanned = totalScanned,
-            mergedCount = mergedCount,
-            cleanedCount = cleanedCount,
+            totalScanned = combinedTotalScanned,
+            mergedCount = combinedMerged,
+            cleanedCount = combinedCleaned,
             totalRemaining = totalRemaining,
-            actions = actions,
+            actions = combinedActions,
             needsReviewCount = 0,
             reviewItems = emptyList()
         )

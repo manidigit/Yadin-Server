@@ -129,7 +129,7 @@ fun getQuizLevelColor(level: QuizLevel, colors: YadinColors): Color = when (leve
 }
 
 /**
- * ۶. آمار و فیلترهای واژگان (VocabStatType)
+ * ۶. آمار و فیلترهای کلمات (VocabStatType)
  * - کل کلمات: LibraryBooks (کتابخانه / پشته‌ای از کتاب‌ها)
  * - تمرین‌شده‌ها: AssignmentTurnedIn (برگه با قلم و تیک تأیید)
  * - تمرین‌نشده: HourglassEmpty (ساعت شنی دست‌نخورده)
@@ -265,7 +265,7 @@ fun YadinSectionHeader(
 }
 
 /**
- * کاشی آماری استاندارد و یکپارچه برای نمایش آمار واژگان، خلاصه نشست و شاخص‌های کلیدی در تمام صفحات
+ * کاشی آماری استاندارد و یکپارچه برای نمایش آمار کلمات، خلاصه نشست و شاخص‌های کلیدی در تمام صفحات
  */
 @Composable
 fun YadinStatTile(

@@ -91,7 +91,7 @@ sealed class Screen {
  * به ۴ ویومدل/نماینده زیر تفویض می‌کند تا اصل مسئولیت واحد (Single Responsibility Principle)
  * و پایداری در تست‌ها حفظ شود:
  * 1. [ReviewViewModel]: چرخه حیات آزمون و فلش‌کارت، نمره‌دهی و محاسبات نشست‌ها.
- * 2. [LibraryViewModel]: جستجو، فیلترها، مدیریت واژگان (CRUD) و فرآیند ورود گروهی (Import).
+ * 2. [LibraryViewModel]: جستجو، فیلترها، مدیریت کلمات (CRUD) و فرآیند ورود گروهی (Import).
  * 3. [StatisticsViewModel]: آمار سررسید، مراحل لایتنر، دستاوردها و نمودار فعالیت روزانه.
  * 4. [SettingsViewModel]: مدیریت اولویت‌ها، تم، جهت زبان و فرآیند پشتیبان‌گیری و بازیابی.
  *
@@ -801,7 +801,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ==========================================
-    // متدهای به‌روزرسانی آنلاین بانک واژگان
+    // متدهای به‌روزرسانی آنلاین بانک کلمات
     // ==========================================
     fun checkForSeedUpdate() = settingsVm.checkForSeedUpdate()
 

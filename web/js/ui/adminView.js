@@ -149,7 +149,7 @@ export function renderAdminView(ctx) {
       )
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.88rem' } },
-      'تغییراتی که از کتابخانه (ویرایش یا بایگانی واژگان عمومی و ورود گروهی) یا از اینجا (افزودن تکی یا گروهی واژه) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
+      'تغییراتی که از کتابخانه (ویرایش یا بایگانی کلمات عمومی و ورود گروهی) یا از اینجا (افزودن تکی یا گروهی واژه) ثبت می‌کنید روی سرور ذخیره می‌شوند و بین همه دستگاه‌های مدیر مشترک هستند. تا زمانی که دکمه «انتشار نسخه جدید» را نزنید، شماره نسخه عمومی بالا نمی‌رود و برای کاربران آپدیت ارسال نمی‌شود.'
     ),
     releaseForm,
     drafts.length === 0
@@ -561,7 +561,7 @@ export function renderAdminView(ctx) {
         className: 'btn btn-secondary',
         disabled: state.adminSeedBusy,
         onClick: () => actions.adminImportSeed(),
-      }, state.adminSeedBusy ? 'در حال ورود بسته واژگان...' : 'ورود کامل فهرست رسمی'),
+      }, state.adminSeedBusy ? 'در حال ورود بسته کلمات...' : 'ورود کامل فهرست رسمی'),
       el('button', {
         type: 'button',
         className: 'btn btn-secondary',
@@ -799,7 +799,7 @@ export function renderAdminView(ctx) {
             metricBox('حجم ایندکس (Index)', `${formatFaNumber(storageSummary.totalIndexMb)} MB`),
             metricBox('فضای آزاد (DATA_FREE)', `${formatFaNumber(storageSummary.totalFreeMb)} MB`),
             metricBox('سهم همگام‌سازی', `${formatFaNumber(storageSummary.syncTablesMb)} MB (${formatFaNumber(storageSummary.syncSharePercent)}٪)`),
-            metricBox('واژگان پایه', `${formatFaNumber(storageSummary.coreVocabularyMb)} MB`)
+            metricBox('کلمات پایه', `${formatFaNumber(storageSummary.coreVocabularyMb)} MB`)
           ),
           storageAccounts
             ? el('div', { className: 'muted', style: { fontSize: '0.82rem' } },
@@ -845,7 +845,7 @@ export function renderAdminView(ctx) {
                   `تاریخچه مرور (user_review_history): ${formatFaNumber(storageBloat.reviewHistory?.totalRows || 0)} ردیف • دارای options_json: ${formatFaNumber(storageBloat.reviewHistory?.rowsWithOptions || 0)} (${formatFaNumber(storageBloat.reviewHistory?.optionsJsonMb || 0)} MB)`
                 ),
                 el('div', { style: { fontSize: '0.82rem' } },
-                  `تغییرات واژگان (vocabulary_changes): ${formatFaNumber(storageBloat.vocabularyChanges?.totalRows || 0)} ردیف • دارای payload_json: ${formatFaNumber(storageBloat.vocabularyChanges?.rowsWithPayload || 0)} (${formatFaNumber(storageBloat.vocabularyChanges?.payloadJsonMb || 0)} MB)`
+                  `تغییرات کلمات (vocabulary_changes): ${formatFaNumber(storageBloat.vocabularyChanges?.totalRows || 0)} ردیف • دارای payload_json: ${formatFaNumber(storageBloat.vocabularyChanges?.rowsWithPayload || 0)} (${formatFaNumber(storageBloat.vocabularyChanges?.payloadJsonMb || 0)} MB)`
                 ),
                 Array.isArray(storageBloat.reviewSessionsByStatus) && storageBloat.reviewSessionsByStatus.length > 0
                   ? el('div', { style: { fontSize: '0.82rem' } },

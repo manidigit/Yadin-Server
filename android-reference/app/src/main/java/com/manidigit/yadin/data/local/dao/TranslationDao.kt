@@ -296,4 +296,24 @@ interface TranslationDao {
         categoryId: String?,
         updatedAt: Long = System.currentTimeMillis()
     ): Int
+
+    @Query(
+        """
+        SELECT id FROM concepts
+        WHERE scope = 'global'
+          AND languageCode = 'fa'
+          AND fullText = :fullText
+        LIMIT 1
+        """
+    )
+    suspend fun findGlobalFaIdByExactText(fullText: String): String?
+
+    @Query("SELECT * FROM translations WHERE faId = :faId")
+    suspend fun getTranslationsByFaId(faId: String): List<TranslationEntity>
+
+    @Query("SELECT * FROM translations WHERE faId IN (:faIds)")
+    suspend fun getTranslationsByFaIds(faIds: List<String>): List<TranslationEntity>
+
+    @Query("DELETE FROM translations WHERE id IN (:ids)")
+    suspend fun deleteTranslationsByIds(ids: List<String>)
 }

@@ -300,7 +300,7 @@ export function renderReviewSetupView(ctx) {
     subscriptionNotice = el('div', { className: 'gemini-card', style: { padding: '12px 14px', fontSize: '0.83rem' } },
       el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
         el('span', {},
-          `حالت پایه: تا ${formatFaNumber(counts.quota.limit)} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(counts.quota.remaining)}) • واژه‌های عمومی تازه تا مرحله ${formatFaNumber(maxStage)} و همه واژگان تمرین‌شده قبلی.`
+          `حالت پایه: تا ${formatFaNumber(counts.quota.limit)} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(counts.quota.remaining)}) • واژه‌های عمومی تازه تا مرحله ${formatFaNumber(maxStage)} و همه کلمات تمرین‌شده قبلی.`
         ),
         el('button', {
           type: 'button',
@@ -452,7 +452,7 @@ export function renderReviewSetupView(ctx) {
         ...[
           { id: 'ALL', label: 'همه منابع' },
           { id: 'GLOBAL', label: 'بانک عمومی' },
-          { id: 'PERSONAL', label: 'واژگان شخصی' },
+          { id: 'PERSONAL', label: 'کلمات شخصی' },
         ].map((sc) =>
           el('button', {
             type: 'button',
@@ -469,7 +469,7 @@ export function renderReviewSetupView(ctx) {
       el('div', { className: 'row', style: { gap: '6px' } },
         svgIcon(setup.onlyFocused ? 'star' : 'starOutline', 18),
         el('strong', { style: { fontSize: '0.86rem' } },
-          `فقط واژگان مخزن مهم (${formatFaNumber(counts.focusedTotal)})`
+          `فقط کلمات مخزن مهم (${formatFaNumber(counts.focusedTotal)})`
         )
       ),
       el('button', {
@@ -580,9 +580,9 @@ export function renderReviewSetupView(ctx) {
     );
   } else if (counts.stopReason === 'STAGE_LOCKED_NO_NEW') {
     const maxStageNum = formatFaNumber(entitlement?.entitlements?.maxNewPublicStage ?? 3);
-    ctaLabel = `واژگان جدید بعدی نیازمند اشتراک فعال هستند`;
+    ctaLabel = `کلمات جدید بعدی نیازمند اشتراک فعال هستند`;
     emptyReasonBanner = el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } },
-      `در حالت پایه، معرفی واژگان عمومی جدید تا مرحله ${maxStageNum} مجاز است (${formatFaNumber(counts.lockedNewStageCount)} واژه در مراحل بالاتر قرار دارد). می‌توانید واژگان تمرین‌شده، مراحل ۱ تا ${maxStageNum} یا واژگان شخصی را مرور کنید.`
+      `در حالت پایه، معرفی کلمات عمومی جدید تا مرحله ${maxStageNum} مجاز است (${formatFaNumber(counts.lockedNewStageCount)} واژه در مراحل بالاتر قرار دارد). می‌توانید کلمات تمرین‌شده، مراحل ۱ تا ${maxStageNum} یا کلمات شخصی را مرور کنید.`
     );
   } else if (counts.stopReason === 'QUEUE_EMPTY' || effectiveSessionCount === 0) {
     ctaLabel = 'واژه‌ای با این فیلتر برای مرور آماده نیست';

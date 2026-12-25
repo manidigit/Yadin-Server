@@ -1,6 +1,6 @@
 # یادین | مشخصات مشترک اندروید، وب و سرور
 
-به‌روزرسانی ۲۵ دسامبر ۲۰۲۶ (نسخه اندروید `4.4` · Room `18`) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
+به‌روزرسانی ۲۵ دسامبر ۲۰۲۶ (نسخه اندروید `4.5` · Room `18`) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
 
 برای تغییر رفتار محصول، قاعده را در همان فصل اصلاح کنید. گزارش انتشار در CHANGELOG و موضوع حل‌نشده در فصل ۱۷ ثبت می‌شود. در اختلاف میان نسخه‌ها، ابتدا تنظیمات ساخت، مسیرهای API، مهاجرت و کد همان نسخه را بررسی کنید. گزارش‌های ممیزی و مثال‌های نسخه‌دار فقط وضعیت زمان بررسی را نشان می‌دهند.
 
@@ -402,10 +402,10 @@ language_pairs: (sourceLanguageCode، targetLanguageCode) کلید اصلی، ac
 
 هر بار که مفهومی ساخته می‌شود (دستی، ورود، بانک اولیه، بازیابی بدون وضعیت) باید دقیقاً این‌ها ساخته شود:
 
-۱. دو ردیف learning_states با stage برابر DAILY و nextReviewDay برابر امروز و lastReviewedDay برابر null.
-۲. دو ردیف difficulty_states با current برابر EASY و هر دو شمارنده 0 و hasReachedVeryHard برابر 0.
+۱. ردیف‌های `learning_states` با `stage` برابر `DAILY`، `nextReviewDay` برابر امروز و `lastReviewedDay` برابر `null`.
+۲. ردیف‌های `difficulty_states`: برای جهت `NORMAL` پیش‌فرض اسپانیایی (از بذر یا انتخاب کاربر) و برای کارت‌های مستقل فارسی (`fa` در جهت `REVERSE`) مقدار سطح پایه مستقلاً توسط `PersianDifficultyClassifier` (بر پایه بسامد، هم‌نوشتاری، فعل مرکب، اصطلاح و سبک نگارشی و بدون وابستگی به کلمات اسپانیایی) محاسبه و ثبت می‌شود؛ تمام شمارنده‌ها `0` و `hasReachedVeryHard = (current == VERY_HARD)`.
 
-اگر مفهومی ردیف کارت ندارد، تابع «اطمینان از وجود وضعیت‌ها» (EnsureStates، بخش 6.20) باید بسازد. هرگز هنگام ثبت پاسخ ساخته نمی‌شود؛ نبودن وضعیت در آن لحظه خطای DATA_INTEGRITY_ERROR است.
+اگر مفهومی ردیف کارت ندارد، تابع «اطمینان از وجود وضعیت‌ها» (EnsureStates، بخش 6.20) باید بسازد. هرگز هنگام ثبت پاسخ ساخته نمی‌شود؛ نبودن وضعیت در آن لحظه خطای `DATA_INTEGRITY_ERROR` است.
 
 ## 4.5 ناوردای‌های داده
 
@@ -5922,6 +5922,7 @@ node --test tests/domain-algorithms.test.mjs
 | D99 | قرارداد عملیاتی داده و API به فصل‌های ۴، ۱۲ و ۱۳ منتقل شد. | فصل موضوعی |
 | D100 | کالیبراسیون دشواری نباید پیشرفت قبلی کاربر را بازنویسی کند. | فصل موضوعی |
 | D101 | حفظ دستاوردها و سختی در دو جهت و همگام‌سازی بدون حذف سوابق. طرح کنونی در فصل ۴ است. | فصل موضوعی |
+| D102 | **سطح‌بندی مستقل دشواری کلمات فارسی (`PersianDifficultyClassifier`)، پالایش و ادغام درون‌برنامه‌ای کلمات فارسی (`PersianHygieneEngine` / `PersianLibraryAuditHelper`) و استانداردسازی اصطلاح «کلمه/کلمات» (`Android 4.5`):** ۱. محاسبه مستقل سطح سختی پایه (`EASY`/`MEDIUM`/`HARD`/`VERY_HARD`) و مرحله آموزشی کلمات فارسی برای جهت `REVERSE` بدون هیچ وابستگی به اسپانیایی، به‌همراه تکمیل یک‌باره کارت‌های فارسی تمرین‌نشده در `SeedImporter`، `CloudSyncManager`، `VocabularyRepository` و `ReviewRepository`؛ ۲. اسکن، پالایش نگارش فارسی، استخراج برچسب به یادداشت، ادغام هم‌حوزه کلمات تکراری (عمومی جدا از شخصی) با حفظ لینک‌های `translations` و پیشرفت، ارسال جفت‌های نیم‌فاصله به صف بازبینی دستی و ثبت مسیر جلوگیری از بازگشت کلمات ادغام‌شده؛ ۳. جایگزینی سراسری اصطلاح «کلمه/کلمات» در اندروید و وب. | تصمیم کارفرما / پیاده‌سازی ۴.۵ |
 
 </details>
 
@@ -5933,7 +5934,7 @@ node --test tests/domain-algorithms.test.mjs
 
 - **فایل‌های فعال نگهداری‌شده در مسیر اصلی (وابسته به اسکریپت/تست/تصاویر):** [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) (خوانده‌شده در `scripts/confusables.py`)، `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv` و `screenshots/*.jpg`.
 - **خلاصه وضعیت جاری (جزئیات کامل در بخش ۰ [`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)):**
-  - **انجام شده:** `HIST-01..04`، `BUG-02` و `BUG-03` (مرحله‌بندی اتمی و `seenConceptIds` در `web/js/core/sync.js`)، `BUG-06` (اصلاح نسخه Room به ۱۸ در همین سند)، مراحل ۱ تا ۴ معماری چندزبانه V5 (شامل پنل مدیریت مستقل فارسی، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و رفع خطای `trim(null)` در `hydrateConcepts()`) و تغییر `deploy.yml` به `bilingual` با حفظ `V5_LEGACY_DUAL_WRITE=true`.
+  - **انجام شده:** `HIST-01..04`، `BUG-02` و `BUG-03` (مرحله‌بندی اتمی و `seenConceptIds` در `web/js/core/sync.js`)، `BUG-06` (اصلاح نسخه Room به ۱۸ در همین سند)، مراحل ۱ تا ۴ معماری چندزبانه V5 (شامل پنل مدیریت مستقل فارسی، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و رفع خطای `trim(null)` در `hydrateConcepts()`)، و در **Android 4.4–4.5**: رفع کامل هنگ شروع مرور معکوس (`fa -> es`)، پیاده‌سازی طبقه‌بندی مستقل دشواری کلمات فارسی (`PersianDifficultyClassifier` / `PersianDifficultyLexicons`) همراه با تکمیل خودکار کارت‌های تمرین‌نشده، راه‌اندازی پالایش و ادغام ایمن کلمات فارسی درون‌برنامه‌ای (`PersianHygieneEngine` / `PersianLibraryAuditHelper`)، و جایگزینی سراسری اصطلاح «کلمه/کلمات» در اندروید و وب.
   - **باقی‌مانده / در حال پایش:** `BUG-01` (`existing.some(...)` در `web/js/core/sync.js`)، `BUG-05` (تست یکپارچه SQL واقعی Room)، `ARCH-01` (fixture کامل هم‌ترازی دو موتور)، `DATA-01` (بررسی فقط‌خواندنی مهاجرت‌های ۰۱۸/۰۱۹ روی هاست)، بند ۵ فصل ۱۷ (بررسی بصری ترتیب کلمات مرتبط)، عبور GitHub Actions و بررسی `/api/v1/ready` + پایش ۱۴ تا ۳۰ روزه، نگهداری دوره‌ای دیتابیس، تست عملی مالک محصول روی مرورگر و گوشی واقعی، و دسته‌بندی تدریجی محتوای مستقل فارسی (`UNCLASSIFIED`، ۵ جفت نیم‌فاصله، ۴۸۷ مدخل ترکیبی).
   - **نیازمند تصمیم محصول:** `BUG-04` (سهم مرحله بالاتر در جلسات کوچک ۱ یا ۲ کارتی).
   - **اختیاری:** `BUG-07`، `ARCH-02`، کوئری‌های پیش‌پرواز phpMyAdmin، تجمیع سرور-ساید `shadowComparison`، و پاک‌سازی حروف عربی قدیمی `ي/ى/ك`.

@@ -319,7 +319,7 @@ enum class AchievementId(
     val tier: AchievementTier,
     val threshold: Int
 ) {
-    // ۱. دایره واژگان (Vocabulary Footprint: 250, 1500, 5000, 10000)
+    // ۱. دایره کلمات (Vocabulary Footprint: 250, 1500, 5000, 10000)
     FIRST_TEN_WORDS(R.string.ach_title_first_ten, R.string.ach_desc_first_ten, "school", AchievementCategory.VOCABULARY, AchievementTier.BRONZE, 250),
     VOCABULARY_BUILDER(R.string.ach_title_builder, R.string.ach_desc_builder, "auto_stories", AchievementCategory.VOCABULARY, AchievementTier.SILVER, 1500),
     VOCABULARY_MASTER(R.string.ach_title_master, R.string.ach_desc_master, "library_books", AchievementCategory.VOCABULARY, AchievementTier.GOLD, 5000),
@@ -337,7 +337,7 @@ enum class AchievementId(
     RETENTION_GOLD(R.string.ach_title_retention_gold, R.string.ach_desc_retention_gold, "archive", AchievementCategory.RETENTION, AchievementTier.GOLD, 5000),
     RETENTION_PLATINUM(R.string.ach_title_retention_platinum, R.string.ach_desc_retention_platinum, "workspace_premium", AchievementCategory.RETENTION, AchievementTier.PLATINUM, 10000),
 
-    // ۴. واژگان سخت و چالش‌برانگیز (Hard Words Conqueror: 10, 50, 150, 500)
+    // ۴. کلمات سخت و چالش‌برانگیز (Hard Words Conqueror: 10, 50, 150, 500)
     HARD_MASTER(R.string.ach_title_hard_bronze, R.string.ach_desc_hard_bronze, "fitness_center", AchievementCategory.HARD_WORDS, AchievementTier.BRONZE, 10),
     HARD_SILVER(R.string.ach_title_hard_silver, R.string.ach_desc_hard_silver, "construction", AchievementCategory.HARD_WORDS, AchievementTier.SILVER, 50),
     HARD_GOLD(R.string.ach_title_hard_gold, R.string.ach_desc_hard_gold, "psychology", AchievementCategory.HARD_WORDS, AchievementTier.GOLD, 150),

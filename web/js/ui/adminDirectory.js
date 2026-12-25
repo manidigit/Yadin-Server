@@ -238,7 +238,7 @@ export function adminTabs(ctx, parts, options, duration) {
           stack(roles[u.role]+' • '+statuses[u.status],duration(u.subscription,parts.policy)),edit));
     }):'کاربری پیدا نشد.',
     section('policy','تنظیمات عمومی اشتراک • '+(parts.policy.enforcementEnabled?'محدودیت فعال':'محدودیت خاموش'),parts.policyCard));
-  const content=stack(section('queue','صف انتشار و ابزارهای واژگان',parts.stagingCard,true),
+  const content=stack(section('queue','صف انتشار و ابزارهای کلمات',parts.stagingCard,true),
     parts.persianCatalogCard ? section('persian','مدیریت مستقل کاتالوگ فارسی (مرحله و سختی)',parts.persianCatalogCard,true) : null,
     section('ota','انتشار اندروید',parts.otaCard),section('seed','ورود بسته رسمی',parts.seedCard),
     section('db','نگهداری و گزارش حجم پایگاه داده',stack(parts.snapshotDiagCard, parts.storageCard, parts.migration||'مهاجرت معوقی گزارش نشده است.'),true));

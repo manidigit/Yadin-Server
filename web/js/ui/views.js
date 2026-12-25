@@ -683,7 +683,7 @@ export function renderHomeView(ctx) {
       el('div', { className: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
         el('span', { className: `status-pill ${stMeta.tone}` }, stMeta.label),
         el('span', { style: { fontSize: '0.84rem' } },
-          `سهمیه پاسخ امروز: ${formatFaNumber(homeQuota.remaining)} از ${formatFaNumber(homeQuota.limit)} • واژگان تازه تا مرحله ${formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? 3)}`
+          `سهمیه پاسخ امروز: ${formatFaNumber(homeQuota.remaining)} از ${formatFaNumber(homeQuota.limit)} • کلمات تازه تا مرحله ${formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? 3)}`
         )
       ),
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.navigate('settings') }, 'وضعیت اشتراک')
@@ -930,7 +930,7 @@ export function buildLibraryFilterModal(ctx) {
       el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
     ),
     el('div', { className: 'field' },
-      el('label', {}, 'منبع واژگان'),
+      el('label', {}, 'منبع کلمات'),
       el('select', {
         className: 'select',
         value: f.scope,
@@ -938,9 +938,9 @@ export function buildLibraryFilterModal(ctx) {
       },
         el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'همه منابع (عمومی + شخصی)'),
         el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'فقط کتابخانهٔ عمومی'),
-        el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط واژگان شخصی من'),
-        el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط واژگان تمرین‌شده'),
-        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط واژگان تمرین‌نشده'),
+        el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'فقط کلمات شخصی من'),
+        el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'فقط کلمات تمرین‌شده'),
+        el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'فقط کلمات تمرین‌نشده'),
         el('option', { value: 'INACTIVE', selected: f.scope === 'INACTIVE' }, 'سطل زباله / حذف‌شده‌ها')
       )
     ),
@@ -1064,7 +1064,7 @@ export function renderLibraryView(ctx) {
         onClick: () => actions.navigate('home'),
       }, svgIcon('arrowRight', 22)),
       el('div', {},
-        el('h2', { className: 'screen-head-title' }, f.scope === 'INACTIVE' ? 'سطل زباله واژگان شخصی' : 'کتابخانه کلمات'),
+        el('h2', { className: 'screen-head-title' }, f.scope === 'INACTIVE' ? 'سطل زباله کلمات شخصی' : 'کتابخانه کلمات'),
         el('div', { className: 'screen-head-sub' },
           f.scope === 'INACTIVE'
             ? `${formatFaNumber(filtered.length)} واژه حذف‌شده از ${formatFaNumber(trashCount)}`
@@ -1150,7 +1150,7 @@ export function renderLibraryView(ctx) {
         },
           el('option', { value: 'ALL', selected: f.scope === 'ALL' }, 'کلمات فعال'),
           el('option', { value: 'GLOBAL', selected: f.scope === 'GLOBAL' }, 'کتابخانهٔ عمومی'),
-          el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'واژگان شخصی من'),
+          el('option', { value: 'PERSONAL', selected: f.scope === 'PERSONAL' }, 'کلمات شخصی من'),
           el('option', { value: 'PRACTICED', selected: f.scope === 'PRACTICED' }, 'تمرین‌شده‌ها'),
           el('option', { value: 'UNPRACTICED', selected: f.scope === 'UNPRACTICED' }, 'تمرین‌نشده‌ها'),
           el('option', { value: 'INACTIVE', selected: f.scope === 'INACTIVE' }, `سطل زباله${trashCount > 0 ? ` (${formatFaNumber(trashCount)})` : ''}`)
@@ -1319,7 +1319,7 @@ export function renderLibraryRows(ctx, slice, totalCount, page, totalPages) {
       f.scope === 'INACTIVE'
         ? 'سطل زباله خالی است؛ واژه‌های شخصی حذف‌شده اینجا نگهداری می‌شوند و قابل بازیابی هستند.'
         : (catalogPreparing
-            ? 'در حال آماده‌سازی کتابخانه فارسی… پس از تکمیل فهرست دوزبانه، واژگان نمایش داده می‌شوند.'
+            ? 'در حال آماده‌سازی کتابخانه فارسی… پس از تکمیل فهرست دوزبانه، کلمات نمایش داده می‌شوند.'
             : (activeCount === 0
                 ? 'هنوز واژه‌ای در حافظه محلی نیست. دکمه همگام‌سازی را بزنید یا یک واژه شخصی اضافه کنید.'
                 : 'هیچ واژه‌ای با این فیلتر یافت نشد.'))
@@ -1884,7 +1884,7 @@ export function renderProgressView(ctx) {
       )
     ),
     el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', paddingTop: '6px', borderTop: '1px solid var(--outline)', flexWrap: 'wrap', gap: '6px' } },
-      el('span', {}, `واژگان تمرین‌شده جهت: ${formatFaNumber(ret.practicedActive ?? (pCounts.PRACTICED || 0))} از ${formatFaNumber(ret.totalActive ?? stats.totalConcepts)} • آموخته‌شده: ${formatFaNumber(learnedCnt)}`),
+      el('span', {}, `کلمات تمرین‌شده جهت: ${formatFaNumber(ret.practicedActive ?? (pCounts.PRACTICED || 0))} از ${formatFaNumber(ret.totalActive ?? stats.totalConcepts)} • آموخته‌شده: ${formatFaNumber(learnedCnt)}`),
       el('span', {}, `جوان: ${youngText} • بالغ: ${matureText}`)
     )
   );
@@ -2252,7 +2252,7 @@ export function renderSettingsView(ctx) {
   } else if (entitlement) {
     const capN = formatFaNumber(entitlement.entitlements?.maxDailyReviews ?? entitlement.policy?.dailyFreeCap ?? DEFAULT_POLICY.dailyFreeCap);
     const stageN = formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? entitlement.policy?.maxFreeStage ?? DEFAULT_POLICY.maxFreeStage);
-    subDetailText = `هم‌اکنون در حالت پایه هستید: تا ${capN} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(subQuota.remaining)})، معرفی واژگان عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور واژگان تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
+    subDetailText = `هم‌اکنون در حالت پایه هستید: تا ${capN} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(subQuota.remaining)})، معرفی کلمات عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور کلمات تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
   }
 
   const subscriptionCard = entitlement
@@ -2588,7 +2588,7 @@ export function renderSettingsView(ctx) {
       el('span', { className: 'status-pill tone-green' }, 'سازگار با اندروید')
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
-      'پشتیبان JSON شامل تمام واژگان شخصی، پیشرفت لایتنر/FSRS، تاریخچه و تنظیمات است و با نسخه اندروید کاملاً سازگار است.'
+      'پشتیبان JSON شامل تمام کلمات شخصی، پیشرفت لایتنر/FSRS، تاریخچه و تنظیمات است و با نسخه اندروید کاملاً سازگار است.'
     ),
     fileInput,
     el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
@@ -2711,25 +2711,25 @@ export function renderSettingsView(ctx) {
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
       el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۳. کتابخانه، سطل زباله و مدیریت دسته‌بندی‌های شخصی'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'جستجو در کتابخانه بدون نیاز به اعراب اسپانیایی (آکسان/تیلده) یا نیم‌فاصله فارسی کار می‌کند. با فیلتر «سطل زباله» می‌توانید واژگان شخصی حذف‌شده را مشاهده و با یک کلیک بازیابی کنید. در پنجره «مدیریت دسته‌ها» نیز امکان ساخت، تغییر نام و حذف دسته‌های شخصی وجود دارد.'
+        'جستجو در کتابخانه بدون نیاز به اعراب اسپانیایی (آکسان/تیلده) یا نیم‌فاصله فارسی کار می‌کند. با فیلتر «سطل زباله» می‌توانید کلمات شخصی حذف‌شده را مشاهده و با یک کلیک بازیابی کنید. در پنجره «مدیریت دسته‌ها» نیز امکان ساخت، تغییر نام و حذف دسته‌های شخصی وجود دارد.'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
       el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۴. ورود گروهی هوشمند (متن و فایل‌های اکسل، CSV، JSON و TXT)'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'می‌توانید واژگان را با چسباندن متن یا آپلود فایل‌های TXT، CSV، TSV، JSON و XLSX وارد کنید؛ دسته‌های موجود در فایل به‌طور خودکار ساخته می‌شوند. پیش از ثبت نهایی، موارد مشکوک در صفحه «بازبینی دستی» (همراه با دکمه انتقال متن دوم به یادداشت) به شما نمایش داده می‌شوند و سیاست‌های ادغام، رد، جایگزینی یا ثبت جداگانه برای تکراری‌ها در دسترس است.'
+        'می‌توانید کلمات را با چسباندن متن یا آپلود فایل‌های TXT، CSV، TSV، JSON و XLSX وارد کنید؛ دسته‌های موجود در فایل به‌طور خودکار ساخته می‌شوند. پیش از ثبت نهایی، موارد مشکوک در صفحه «بازبینی دستی» (همراه با دکمه انتقال متن دوم به یادداشت) به شما نمایش داده می‌شوند و سیاست‌های ادغام، رد، جایگزینی یا ثبت جداگانه برای تکراری‌ها در دسترس است.'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
       el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۵. پالایش و ادغام هوشمند کتابخانه'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'ابزار «پالایش و ادغام» به‌صورت خودکار علائم اسپانیایی (¿/¡)، نیم‌فاصله فارسی و جفت‌های تکراری (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) را شناسایی کرده و هنگام ادغام، بالاترین پیشرفت لایتنر/SM-2/FSRS، بیشترین سطح سختی، ستاره‌های مخزن مهم و ارتباط‌های معنایی واژگان را بدون از دست رفتن اطلاعات ترکیب می‌کند.'
+        'ابزار «پالایش و ادغام» به‌صورت خودکار علائم اسپانیایی (¿/¡)، نیم‌فاصله فارسی و جفت‌های تکراری (هم‌کلید، El/La، مفرد/جمع، مذکر/مؤنث) را شناسایی کرده و هنگام ادغام، بالاترین پیشرفت لایتنر/SM-2/FSRS، بیشترین سطح سختی، ستاره‌های مخزن مهم و ارتباط‌های معنایی کلمات را بدون از دست رفتن اطلاعات ترکیب می‌کند.'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
       el('strong', { style: { display: 'block', fontSize: '0.85rem', marginBottom: '4px' } }, '۶. مخزن کلمات مهم (★)، روابط معنایی و همگام‌سازی OTA'),
       el('span', { className: 'muted', style: { fontSize: '0.78rem', lineHeight: '1.7', display: 'block' } },
-        'واژگان دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. تمام تغییرات کتابخانه، دسته‌ها، سطل زباله و پیشرفت شما بین وب و اندروید دوطرفه همگام‌سازی می‌شوند.'
+        'کلمات دشوار یا کلیدی را با ستاره (★) به مخزن کلمات مهم اضافه کنید تا هر زمان خواستید بدون دستکاری فواصل SRS تمرین آزاد انجام دهید. تمام تغییرات کتابخانه، دسته‌ها، سطل زباله و پیشرفت شما بین وب و اندروید دوطرفه همگام‌سازی می‌شوند.'
       )
     ),
     el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
@@ -2743,22 +2743,22 @@ export function renderSettingsView(ctx) {
             title: 'فاز اول: بقای زبانی، زمان حال و ارتباطات پایه (مراحل ۱ تا ۶ — سطح A1)',
             stages: [
               'مرحله ۱ (سطح ۰ تا A1 پایه): احوال‌پرسی و تعارفات ضروری، ضمایر فاعلی پایه، حروف اضافه و ربط حیاتی، اعداد ۱ تا ۲۰، رنگ‌های اصلی، اعضای درجه‌یک خانواده، نیازهای فوری روزمره و پرکاربردترین افعال فقط در حالت مصدر (بدون صرف).',
-              'مرحله ۲ (سطح A1): خوراکی‌ها و نوشیدنی‌های رایج، روزهای هفته، قیدهای زمان پایه، صفت‌های دوقطبی پرکاربرد، واژگان پایه حرکت و جهت، به همراه صرف حال ساده فقط برای اول‌شخص و دوم‌شخص مفرد و عبارات ۲ تا ۴ کلمه‌ای ضروری.',
+              'مرحله ۲ (سطح A1): خوراکی‌ها و نوشیدنی‌های رایج، روزهای هفته، قیدهای زمان پایه، صفت‌های دوقطبی پرکاربرد، کلمات پایه حرکت و جهت، به همراه صرف حال ساده فقط برای اول‌شخص و دوم‌شخص مفرد و عبارات ۲ تا ۴ کلمه‌ای ضروری.',
               'مرحله ۳ (سطح A1): مکان‌ها و حمل‌ونقل شهری، اعضای اصلی بدن و نیاز پزشکی فوری، وسایل ضروری منزل، به همراه صرف حال ساده برای سوم‌شخص مفرد و خطاب محترمانه، ساختارهای مکانی و دردی پایه، و مصدرهای رده دوم.',
               'مرحله ۴ (سطح A1 تکمیلی): درخواست‌های کوتاه خرید و رستوران، پوشاک پایه، آب‌وهوای روزمره و قیدهای مکان پایه، به همراه صرف حال ساده برای تمامی ضمایر جمع، افعال بازتابی ساده و صورت‌های امری خیلی کوتاه و پرتکرار روزمره.',
-              'مرحله ۵ (سطح A1–A2): تکمیل واژگان خانه و شغل‌های رایج، قیدهای مقدار و تکرار، جملات پرسشی و منفی روزمره با واژه‌های پرسشی، مصدر افعال سطح متوسط، صرف افعال بی‌قاعده پرتکرار در حال ساده و ساختارهای توانی و الزامی با مصدر.',
-              'مرحله ۶ (سطح A1+–A2): واژگان و عبارات متوسط آشپزی، لوازم و امور منزل، روابط خانوادگی گسترده‌تر، ترکیب‌های کوتاه «فعل و مفعول مستقیم» در موقعیت‌های روزمره و افعال بیان علاقه و احساس در سطح پایه.',
+              'مرحله ۵ (سطح A1–A2): تکمیل کلمات خانه و شغل‌های رایج، قیدهای مقدار و تکرار، جملات پرسشی و منفی روزمره با واژه‌های پرسشی، مصدر افعال سطح متوسط، صرف افعال بی‌قاعده پرتکرار در حال ساده و ساختارهای توانی و الزامی با مصدر.',
+              'مرحله ۶ (سطح A1+–A2): کلمات و عبارات متوسط آشپزی، لوازم و امور منزل، روابط خانوادگی گسترده‌تر، ترکیب‌های کوتاه «فعل و مفعول مستقیم» در موقعیت‌های روزمره و افعال بیان علاقه و احساس در سطح پایه.',
             ],
           },
           {
             title: 'فاز دوم: آینده نزدیک، استمرار و ورود به زمان‌های گذشته (مراحل ۷ تا ۱۲ — سطح A2 تا B1)',
             stages: [
-              'مرحله ۷ (سطح A2 پایه): واژگان کاربردی متوسط در سفر، تفریح و محیط کار، عبارات موقعیتی کوتاه، ساختار آینده نزدیک (قصد و برنامه‌ریزی) به عنوان پل ورود به آینده و مصدر افعال سطح متوسط.',
+              'مرحله ۷ (سطح A2 پایه): کلمات کاربردی متوسط در سفر، تفریح و محیط کار، عبارات موقعیتی کوتاه، ساختار آینده نزدیک (قصد و برنامه‌ریزی) به عنوان پل ورود به آینده و مصدر افعال سطح متوسط.',
               'مرحله ۸ (سطح A2): صفت‌های توصیفی رفتار و کیفیت اشیا، احساسات روزمره، جملات کوتاه مکالمه‌ای (تا حدود ۶ کلمه در سطح متوسط) و ساختار حال استمراری برای توصیف کارهای در حال انجام.',
               'مرحله ۹ (سطح A2 تکمیلی): قیدها و نشانه‌های گذشته نزدیک یا نامعین، ربط‌دهنده‌های پایه گفتگو، جملات مکالمه‌ای واقعی، ساختار ماضی نقلی (گذشته متصل به حال) برای تمام ضمایر و صفت‌های مفعولی بی‌قاعده پرکاربرد.',
               'مرحله ۱۰ (سطح B1 پایه): نشانه‌های زمانی گذشته قطعی و دور، تک‌واژه‌های سطح بالاتر روزمره در خوراکی‌ها و امور منزل، و صرف گذشته ساده (ماضی مطلق) برای تمام ضمایر در افعال باقاعده و بی‌قاعده اصلی.',
               'مرحله ۱۱ (سطح B1): اسم‌ها، صفت‌ها و قیدهای سطح بالاتر در مفاهیم عمومی و ویژگی‌های شخصیتی، مصدر افعال سطح بالاتر، و صرف گذشته استمراری برای تمام ضمایر جهت بیان عادت‌ها، خاطرات و توصیف پس‌زمینه.',
-              'مرحله ۱۲ (سطح B1 تکمیلی): واژگان سطح بالاتر در کسب‌وکار، سفر، ورزش و سلامت غیرعامی، ربط‌دهنده‌های روایتی، صورت‌های فعلی غیرمصدر سطح بالاتر و جملات روایتی با ترکیب هم‌زمان گذشته ساده و گذشته استمراری.',
+              'مرحله ۱۲ (سطح B1 تکمیلی): کلمات سطح بالاتر در کسب‌وکار، سفر، ورزش و سلامت غیرعامی، ربط‌دهنده‌های روایتی، صورت‌های فعلی غیرمصدر سطح بالاتر و جملات روایتی با ترکیب هم‌زمان گذشته ساده و گذشته استمراری.',
             ],
           },
           {
@@ -2771,12 +2771,12 @@ export function renderSettingsView(ctx) {
             ],
           },
           {
-            title: 'فاز چهارم: اصطلاحات بومی، زبان رسمی، ضرب‌المثل‌ها و واژگان تخصصی (مراحل ۱۷ تا ۲۰ — سطح B2+ تا C1/C2)',
+            title: 'فاز چهارم: اصطلاحات بومی، زبان رسمی، ضرب‌المثل‌ها و کلمات تخصصی (مراحل ۱۷ تا ۲۰ — سطح B2+ تا C1/C2)',
             stages: [
               'مرحله ۱۷ (سطح B2+ تا C1): اصطلاحات کنایی و غیرشفاف، تعابیر خودمانی و محاوره‌ای بومی، کاربردهای استعاری افعال و تک‌واژه‌ها و عبارات دشوار روزمره که معنای مستقیم لغوی ندارند.',
-              'مرحله ۱۸ (سطح C1): واژگان و عبارت‌های کوتاه رسمی، ادبی و انتزاعی در حوزه‌های اقتصاد، حقوق، علوم، ادبیات و مفاهیم کم‌تکرار، به همراه مصدرها و صرف‌های رسمی یا ادبی مثل التزامی گذشته.',
+              'مرحله ۱۸ (سطح C1): کلمات و عبارت‌های کوتاه رسمی، ادبی و انتزاعی در حوزه‌های اقتصاد، حقوق، علوم، ادبیات و مفاهیم کم‌تکرار، به همراه مصدرها و صرف‌های رسمی یا ادبی مثل التزامی گذشته.',
               'مرحله ۱۹ (سطح C1–C2): جملات کامل بلند و چندبخشی در روایت‌ها و متون دقیق، ضرب‌المثل‌ها و تعابیر فرهنگی، ترکیب چند بند دستوری با ضمایر موصولی پیچیده و زمان‌های مرکب گذشته، شرطی و التزامی.',
-              'مرحله ۲۰ (سطح C2 تخصصی — قله تسلط): واژگان و اصطلاحات کاملاً تخصصی و فنی دقیق (پزشکی بالینی، حقوق، فنی خودرو، مهندسی و مالی)، ساختارهای رسمی مجهول و ترکیب‌های اسمی‌شده تخصصی.',
+              'مرحله ۲۰ (سطح C2 تخصصی — قله تسلط): کلمات و اصطلاحات کاملاً تخصصی و فنی دقیق (پزشکی بالینی، حقوق، فنی خودرو، مهندسی و مالی)، ساختارهای رسمی مجهول و ترکیب‌های اسمی‌شده تخصصی.',
             ],
           },
         ];
@@ -2835,7 +2835,7 @@ export function renderSettingsView(ctx) {
       el('span', { className: 'status-pill tone-blue' }, `نسخه ${currentVerName}`)
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem', lineHeight: '1.7' } },
-      'یادین یک اپلیکیشن و برنامهٔ پیشرفته، جامع و کاربردی برای یادگیری واژگان، اصطلاحات و جملات زبان اسپانیایی است که بر پایه سه موتور علمی تکرار فاصله‌دار (لایتنر یادین، SuperMemo 2 و FSRS مدرن)، بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ واژه در مسیر آموزشی ۲۰ مرحله‌ای، شبکه روابط معنایی و ریشه‌شناسی، و همگام‌سازی ابری دوطرفه بین اندروید و وب‌اپلیکیشن طراحی شده است.'
+      'یادین یک اپلیکیشن و برنامهٔ پیشرفته، جامع و کاربردی برای یادگیری کلمات، اصطلاحات و جملات زبان اسپانیایی است که بر پایه سه موتور علمی تکرار فاصله‌دار (لایتنر یادین، SuperMemo 2 و FSRS مدرن)، بیش از ۱۳٬۰۰۰ تا ۱۴٬۰۰۰ واژه در مسیر آموزشی ۲۰ مرحله‌ای، شبکه روابط معنایی و ریشه‌شناسی، و همگام‌سازی ابری دوطرفه بین اندروید و وب‌اپلیکیشن طراحی شده است.'
     ),
     el('div', { className: 'grid-2', style: { gap: '10px' } },
       el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
@@ -2852,7 +2852,7 @@ export function renderSettingsView(ctx) {
       ),
       el('div', { className: 'surface-card', style: { padding: '12px', borderRadius: '12px', background: 'var(--surface-variant)' } },
         el('strong', { style: { display: 'block', fontSize: '0.86rem', marginBottom: '4px' } }, '⭐ مخزن کلمات مهم'),
-        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'امکان نشان‌دار کردن واژگان کلیدی برای تمرین آزاد و بدون محدودیت زمانی.')
+        el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'امکان نشان‌دار کردن کلمات کلیدی برای تمرین آزاد و بدون محدودیت زمانی.')
       )
     ),
     webGuideWrap,
@@ -3130,7 +3130,7 @@ export function buildWordDetailModal(ctx, concept) {
       el('div', { className: 'row-between' },
         el('div', { className: 'row', style: { gap: '6px' } },
           svgIcon('link', 17),
-          el('strong', { style: { fontSize: '0.9rem' } }, `واژگان مرتبط (${formatFaNumber(relations.length)})`)
+          el('strong', { style: { fontSize: '0.9rem' } }, `کلمات مرتبط (${formatFaNumber(relations.length)})`)
         ),
         el('button', {
           type: 'button',
@@ -3384,14 +3384,14 @@ const ENTRY_TYPE_LABELS = {
 const DUPLICATE_POLICY_LABELS_GLOBAL = {
   MERGE: 'ادغام معانی جدید با واژه موجود در کتابخانهٔ عمومی / صف انتظار (پیش‌فرض)',
   REPLACE: 'جایگزینی کامل با اطلاعات جدید در صف انتظار',
-  SKIP: 'رد کردن واژگان موجود در کتابخانهٔ عمومی یا صف انتظار',
+  SKIP: 'رد کردن کلمات موجود در کتابخانهٔ عمومی یا صف انتظار',
   SEPARATE: 'ثبت به‌عنوان کلمه عمومی جداگانه در صف انتظار',
 };
 
 const DUPLICATE_POLICY_LABELS_PERSONAL = {
   MERGE: 'ادغام معانی جدید با واژه شخصی موجود (پیش‌فرض)',
   REPLACE: 'جایگزینی کامل واژه شخصی موجود با ورودی جدید',
-  SKIP: 'رد کردن واژگان موجود در کتابخانه',
+  SKIP: 'رد کردن کلمات موجود در کتابخانه',
   SEPARATE: 'ثبت به‌عنوان کلمه جداگانه',
 };
 
@@ -3573,7 +3573,7 @@ export function buildCategoryManagerModal(ctx) {
                   className: 'btn btn-danger btn-sm',
                   disabled: busy,
                   onClick: async () => {
-                    if (!window.confirm(`دسته‌بندی «${cat.name}» حذف شود؟ (واژگان داخل آن حفظ می‌شوند و فقط از این دسته جدا خواهند شد)`)) {
+                    if (!window.confirm(`دسته‌بندی «${cat.name}» حذف شود؟ (کلمات داخل آن حفظ می‌شوند و فقط از این دسته جدا خواهند شد)`)) {
                       return;
                     }
                     busy = true;
@@ -3599,7 +3599,7 @@ export function buildCategoryManagerModal(ctx) {
     );
     host.appendChild(
       el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
-        'دسته‌بندی‌های شخصی شما با نسخه اندروید نیز همگام‌سازی می‌شوند. هنگام حذف یک دسته، واژگان شما حذف نخواهند شد.'
+        'دسته‌بندی‌های شخصی شما با نسخه اندروید نیز همگام‌سازی می‌شوند. هنگام حذف یک دسته، کلمات شما حذف نخواهند شد.'
       )
     );
     host.appendChild(createForm);
@@ -3721,7 +3721,7 @@ export function buildBatchImportModal(ctx, options = {}) {
     let inlineCatBusy = false;
 
     const titleEl = el('h3', { style: { margin: 0 } },
-      isGlobal ? 'ورود گروهی به صف انتظار انتشار عمومی 📋' : 'ورود گروهی واژگان شخصی 📋'
+      isGlobal ? 'ورود گروهی به صف انتظار انتشار عمومی 📋' : 'ورود گروهی کلمات شخصی 📋'
     );
 
     const fileInput = el('input', {
@@ -3858,7 +3858,7 @@ export function buildBatchImportModal(ctx, options = {}) {
       const raw = String(rawTextValue || '').trim();
       if (!raw) {
         submitBtn.disabled = false;
-        submitBtn.textContent = isGlobal ? 'ارسال به صف انتظار انتشار 📥' : 'بررسی و ثبت در واژگان شخصی 📥';
+        submitBtn.textContent = isGlobal ? 'ارسال به صف انتظار انتشار 📥' : 'بررسی و ثبت در کلمات شخصی 📥';
         return;
       }
 
@@ -3888,7 +3888,7 @@ export function buildBatchImportModal(ctx, options = {}) {
         } else {
           submitBtn.textContent = isGlobal
             ? `ارسال به صف انتظار انتشار (${formatFaNumber(validEntries.length)} واژه) 📥`
-            : `ثبت در واژگان شخصی (${formatFaNumber(validEntries.length)} واژه) 📥`;
+            : `ثبت در کلمات شخصی (${formatFaNumber(validEntries.length)} واژه) 📥`;
         }
       }
 
@@ -4075,7 +4075,7 @@ export function buildBatchImportModal(ctx, options = {}) {
       ),
       el('p', { className: 'muted', style: { margin: 0, fontSize: '0.84rem', lineHeight: 1.65 } },
         isGlobal
-          ? 'واژگان واردشده با قواعد پارسر اندروید و موتور اعتبارسنجی تحلیل شده و در «صف انتظار انتشار نسخه جدید کتابخانهٔ عمومی» ثبت می‌شوند.'
+          ? 'کلمات واردشده با قواعد پارسر اندروید و موتور اعتبارسنجی تحلیل شده و در «صف انتظار انتشار نسخه جدید کتابخانهٔ عمومی» ثبت می‌شوند.'
           : 'پشتیبانی کامل از ورود متنی (چندخطی یا تک‌خطی) و فایل‌های TXT / CSV / TSV / JSON / XLSX (مشابه نسخه اندروید).'
       ),
       isAdmin
@@ -4091,7 +4091,7 @@ export function buildBatchImportModal(ctx, options = {}) {
               },
             },
               el('option', { value: 'GLOBAL_QUEUE', selected: targetValue === 'GLOBAL_QUEUE' }, 'صف انتظار انتشار کتابخانهٔ عمومی (پیش‌فرض مدیر)'),
-              el('option', { value: 'PERSONAL', selected: targetValue === 'PERSONAL' }, 'واژگان شخصی من')
+              el('option', { value: 'PERSONAL', selected: targetValue === 'PERSONAL' }, 'کلمات شخصی من')
             )
           )
         : null,
@@ -4119,7 +4119,7 @@ export function buildBatchImportModal(ctx, options = {}) {
           : el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'یا متن فهرست را در کادر زیر بچسبانید:')
       ),
       el('div', { className: 'field', style: { marginBottom: 0 } },
-        el('label', { for: 'bi-lines' }, 'فهرست واژگان *'),
+        el('label', { for: 'bi-lines' }, 'فهرست کلمات *'),
         textarea
       ),
       el('div', { className: 'grid-2' },
@@ -4153,7 +4153,7 @@ export function buildBatchImportModal(ctx, options = {}) {
           inlineCatBox
         ),
         el('div', { className: 'field', style: { marginBottom: 0 } },
-          el('label', { for: 'bi-policy' }, 'رفتار با واژگان تکراری'),
+          el('label', { for: 'bi-policy' }, 'رفتار با کلمات تکراری'),
           policySelect
         )
       ),
@@ -4350,7 +4350,7 @@ export function buildBatchImportModal(ctx, options = {}) {
     const res = importResultSummary || {};
     rootCard.appendChild(
       el('div', { className: 'row-between' },
-        el('h3', { style: { margin: 0 } }, 'نتیجه ورود گروهی واژگان ✅'),
+        el('h3', { style: { margin: 0 } }, 'نتیجه ورود گروهی کلمات ✅'),
         el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
       )
     );
@@ -4928,7 +4928,7 @@ export function buildLibraryAuditModal(ctx) {
     if (isScanning) {
       bodyHost.appendChild(
         el('div', { className: 'empty-state', style: { padding: '32px 16px' } },
-          'در حال اسکن و تحلیل هوشمند واژگان (بررسی نگارش، نیم‌فاصله، حروف تعریف El/La، مفرد/جمع و مذکر/مؤنث)... لطفاً چند لحظه صبر کنید.'
+          'در حال اسکن و تحلیل هوشمند کلمات (بررسی نگارش، نیم‌فاصله، حروف تعریف El/La، مفرد/جمع و مذکر/مؤنث)... لطفاً چند لحظه صبر کنید.'
         )
       );
       footHost.appendChild(
@@ -5033,7 +5033,7 @@ export function buildLibraryAuditModal(ctx) {
             `هم‌پوشانی اطلاعاتی با کتابخانهٔ عمومی (${formatFaNumber(report.globalOverlaps.length)} واژه)`
           ),
           el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
-            `نمونه: ${report.globalOverlaps.slice(0, 6).map((o) => o.sourceText).join('، ')}${report.globalOverlaps.length > 6 ? ' ...' : ''} — واژگان شخصی شما به‌صورت خودکار حذف نمی‌شوند.`
+            `نمونه: ${report.globalOverlaps.slice(0, 6).map((o) => o.sourceText).join('، ')}${report.globalOverlaps.length > 6 ? ' ...' : ''} — کلمات شخصی شما به‌صورت خودکار حذف نمی‌شوند.`
           )
         )
       );
@@ -5243,7 +5243,7 @@ export function buildLibraryAuditModal(ctx) {
       el('div', {},
         el('h3', { style: { margin: 0 } }, 'پالایش و ادغام هوشمند کتابخانه'),
         el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '2px' } },
-          'اسکن امن، پالایش نگارشی و ادغام هوشمند واژگان تکراری'
+          'اسکن امن، پالایش نگارشی و ادغام هوشمند کلمات تکراری'
         )
       ),
       closeTopBtn
@@ -5403,7 +5403,7 @@ export function buildPromotePersonalToGlobalModal(ctx) {
     if (isSubmitting || selectedIds.size === 0) return;
     isSubmitting = true;
     progressBox.style.display = 'block';
-    progressBox.textContent = `در حال ارسال واژگان به صف انتشار عمومی (۰ از ${formatFaNumber(selectedIds.size)})...`;
+    progressBox.textContent = `در حال ارسال کلمات به صف انتشار عمومی (۰ از ${formatFaNumber(selectedIds.size)})...`;
     updateSummaryControls();
 
     try {
@@ -5413,7 +5413,7 @@ export function buildPromotePersonalToGlobalModal(ctx) {
         duplicatePolicy,
         deletePersonalAfter,
         onProgress: (done, total) => {
-          progressBox.textContent = `در حال ارسال واژگان به صف انتشار عمومی (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
+          progressBox.textContent = `در حال ارسال کلمات به صف انتشار عمومی (${formatFaNumber(done)} از ${formatFaNumber(total)})...`;
         },
       });
     } finally {
@@ -5432,7 +5432,7 @@ export function buildPromotePersonalToGlobalModal(ctx) {
       el('div', {},
         el('h3', { style: { margin: 0 } }, 'انتقال کتابخانه شخصی به صف انتشار عمومی'),
         el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '2px' } },
-          'واژگان انتخاب‌شده در صف انتظار انتشار ثبت می‌شوند و تا زمان انتشار دستی برای کاربران ارسال نمی‌شوند.'
+          'کلمات انتخاب‌شده در صف انتظار انتشار ثبت می‌شوند و تا زمان انتشار دستی برای کاربران ارسال نمی‌شوند.'
         )
       ),
       el('button', {
@@ -5446,7 +5446,7 @@ export function buildPromotePersonalToGlobalModal(ctx) {
         type: 'search',
         className: 'input',
         style: { flex: 1, minWidth: '180px', padding: '7px 12px', fontSize: '0.86rem' },
-        placeholder: 'جستجو در واژگان شخصی...',
+        placeholder: 'جستجو در کلمات شخصی...',
         onInput: (e) => {
           searchQuery = e.target.value;
           renderList();
@@ -5725,11 +5725,11 @@ export function buildDifficultyCalibrationModal(ctx) {
   if (audit.totalCount === 0) {
     return el('div', { className: 'modal-card stack' },
       el('div', { className: 'row-between' },
-        el('h3', { style: { margin: 0 } }, 'کالیبراسیون هوشمند سطح سختی واژگان'),
+        el('h3', { style: { margin: 0 } }, 'کالیبراسیون هوشمند سطح سختی کلمات'),
         el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => actions.closeModal() }, 'بستن')
       ),
       el('div', { className: 'stat-tile', style: { padding: '18px', textAlign: 'center', color: 'var(--success)', fontWeight: 700 } },
-        'همه واژگان عمومی موجود (و تغییرات در صف انتشار) مطابق معیارهای D62–D69 و D95 کاملاً کالیبره هستند.'
+        'همه کلمات عمومی موجود (و تغییرات در صف انتشار) مطابق معیارهای D62–D69 و D95 کاملاً کالیبره هستند.'
       ),
       el('button', { type: 'button', className: 'btn btn-primary', onClick: () => actions.closeModal() }, 'تأیید و بستن')
     );
@@ -5907,7 +5907,7 @@ export function buildDifficultyCalibrationModal(ctx) {
 
   return el('div', { className: 'modal-card stack', style: { maxWidth: '720px' } },
     el('div', { className: 'row-between' },
-      el('h3', { style: { margin: 0 } }, 'کالیبراسیون هوشمند سطح سختی واژگان'),
+      el('h3', { style: { margin: 0 } }, 'کالیبراسیون هوشمند سطح سختی کلمات'),
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
@@ -5916,7 +5916,7 @@ export function buildDifficultyCalibrationModal(ctx) {
       }, 'بستن')
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.85rem' } },
-      'واژگان جدید و کالیبره‌نشده بر اساس قوانین رسمی یادین (D62–D69 و D95: جملات بلند بالای ۵ واژه، اصطلاحات فنی آیین‌نامه DGT، شبه‌دوست‌ها، جفت‌های کمینه، صرف فعل و اصطلاحات C1/C2) سطح‌بندی شده‌اند. هیچ واژه «سخت» یا «خیلی سخت»ی تنزل سطح داده نمی‌شود و سابقه کارت‌های تمرین‌شده کاربران حفظ خواهد شد.'
+      'کلمات جدید و کالیبره‌نشده بر اساس قوانین رسمی یادین (D62–D69 و D95: جملات بلند بالای ۵ واژه، اصطلاحات فنی آیین‌نامه DGT، شبه‌دوست‌ها، جفت‌های کمینه، صرف فعل و اصطلاحات C1/C2) سطح‌بندی شده‌اند. هیچ واژه «سخت» یا «خیلی سخت»ی تنزل سطح داده نمی‌شود و سابقه کارت‌های تمرین‌شده کاربران حفظ خواهد شد.'
     ),
     filterRow,
     el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },

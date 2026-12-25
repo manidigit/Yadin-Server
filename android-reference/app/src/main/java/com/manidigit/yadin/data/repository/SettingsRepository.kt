@@ -56,7 +56,7 @@ class SettingsRepository(
         }
 
     /**
-     * جریان داده حالت پیش‌فرض مرور واژگان برنامه.
+     * جریان داده حالت پیش‌فرض مرور کلمات برنامه.
      * به صورت پیش‌فرض روی فلش‌کارت تعاملی ([com.manidigit.yadin.domain.model.ReviewMode.FLASHCARD]) تنظیم شده است.
      */
     val defaultReviewModeFlow: Flow<com.manidigit.yadin.domain.model.ReviewMode> = settingsDao.getSettingFlow("defaultReviewMode")

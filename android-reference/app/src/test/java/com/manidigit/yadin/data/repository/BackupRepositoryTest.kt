@@ -13,7 +13,7 @@ import java.io.File
  * شامل تست‌های انطباق با مستندات و بررسی رفع نقص بحرانی ISS-17:
  * - نگاشت هوشمند شناسه‌ها در RestoreContext
  * - اعتبارسنجی فرمت و schemaVersion
- * - عدم پاک‌سازی جداول پیشرفت در بازیابی فایل‌های صرفاً واژگان
+ * - عدم پاک‌سازی جداول پیشرفت در بازیابی فایل‌های صرفاً کلمات
  * - شبیه‌سازی چرخش نسخه‌های پشتیبان اضطراری (Safety Backup)
  */
 class BackupRepositoryTest {
@@ -164,7 +164,7 @@ class BackupRepositoryTest {
             }
         """.trimIndent()
 
-        // ارزیابی حضور کلیدهای واژگان در مقابل کلیدهای پیشرفت
+        // ارزیابی حضور کلیدهای کلمات در مقابل کلیدهای پیشرفت
         val hasConcepts = vocabOnlyJson.contains("\"concepts\"")
         val hasLearningStates = vocabOnlyJson.contains("\"learningStates\"")
         val hasDifficultyStates = vocabOnlyJson.contains("\"difficultyStates\"")

@@ -81,12 +81,14 @@ class SeedImporter(
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
+        const val SETTING_FA_INDEPENDENT_DIFF_VERSION = "fa_independent_difficulty_v1"
+        private const val TARGET_FA_INDEPENDENT_DIFF_VERSION = "v1"
 
         /**
          * تعیین نیاز به همگام‌سازی مجدد بذر داخلی:
          * - اگر پایگاه‌داده کاملاً خالی باشد (`totalCount == 0`) یا بازبینی نصب‌شده قدیمی‌تر از بذر داخلی باشد؛
          * - یا اگر کاربر روی بازبینی فعلی است اما `seedVersion` نامنطبق با نسخه بذر داخلی است.
-         * در بازبینی‌های بالاتر از بذر داخلی هرگز بازنویسی انجام نمی‌شود و کاهش تعداد واژگان در اثر ادغام/حذف محلی
+         * در بازبینی‌های بالاتر از بذر داخلی هرگز بازنویسی انجام نمی‌شود و کاهش تعداد کلمات در اثر ادغام/حذف محلی
          * دیگر باعث بارگذاری مجدد بذر نمی‌شود.
          */
         internal fun shouldReimportForSeedUpgrade(
@@ -110,7 +112,7 @@ class SeedImporter(
     }
 
     /**
-     * نسخه و شماره بازبینی (Revision) بانک واژگان نصب‌شده را برمی‌گرداند.
+     * نسخه و شماره بازبینی (Revision) بانک کلمات نصب‌شده را برمی‌گرداند.
      * در دستگاه‌هایی که پیش از افزودن کلید seedRevision نصب شده‌اند، در صورت تطابق نسخه بذر،
      * شماره بازبینی برابر با بذر داخلی فعلی در نظر گرفته می‌شود.
      */
@@ -151,7 +153,8 @@ class SeedImporter(
 
     private suspend fun repairMissingStatesQuickly() {
         try {
-            val allConceptIds = conceptDao.getAllConcepts().map { it.id }
+            val esConceptIds = conceptDao.getAllConcepts().map { it.id }
+            val faConcepts = conceptDao.getConceptsByLanguage("fa").filter { it.active }
             val existingLearningKeys = learningDao.getAllLearningStates()
                 .map { it.conceptId to it.direction }
                 .toSet()
@@ -164,7 +167,7 @@ class SeedImporter(
             val missingLearningBatch = mutableListOf<LearningStateEntity>()
             val missingDiffBatch = mutableListOf<DifficultyStateEntity>()
 
-            for (cid in allConceptIds) {
+            for (cid in esConceptIds) {
                 for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
                     val key = cid to dir
                     if (key !in existingLearningKeys) {
@@ -194,6 +197,42 @@ class SeedImporter(
                 }
             }
 
+            for (fa in faConcepts) {
+                val key = fa.id to CardDirection.REVERSE
+                if (key !in existingLearningKeys) {
+                    missingLearningBatch.add(
+                        LearningStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = fa.id,
+                            direction = CardDirection.REVERSE,
+                            stage = Stage.DAILY,
+                            nextReviewDay = today,
+                            lastReviewedDay = null,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                }
+                if (key !in existingDiffKeys) {
+                    val diff = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
+                        text = fa.fullText,
+                        entryType = fa.entryType,
+                        grammarRole = fa.grammarRole,
+                        isNegative = fa.isNegative
+                    ).defaultDifficulty
+                    missingDiffBatch.add(
+                        DifficultyStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = fa.id,
+                            direction = CardDirection.REVERSE,
+                            current = diff,
+                            hasReachedVeryHard = diff == VocabularyDifficulty.VERY_HARD,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+
             if (missingLearningBatch.isNotEmpty() || missingDiffBatch.isNotEmpty()) {
                 database.withTransaction {
                     missingLearningBatch.chunked(1000).forEach {
@@ -209,6 +248,130 @@ class SeedImporter(
     }
 
     /**
+     * مقداردهی و هم‌ترازسازی یک‌باره سطح دشواری مستقل کلمات فارسی برای جهت معکوس (فارسی به اسپانیایی)
+     * فقط برای ردیف‌های تمرین‌نشده، بدون دست‌زدن به سابقه مطالعه یا داده‌های اسپانیایی.
+     */
+    suspend fun backfillIndependentPersianDifficultyIfNeeded(force: Boolean = false): Int = withContext(Dispatchers.IO) {
+        try {
+            if (!force && settingsDao.getSetting(SETTING_FA_INDEPENDENT_DIFF_VERSION) == TARGET_FA_INDEPENDENT_DIFF_VERSION) {
+                return@withContext 0
+            }
+            val faConcepts = conceptDao.getConceptsByLanguage("fa").filter { it.active }
+            if (faConcepts.isEmpty()) return@withContext 0
+
+            val reverseLearningByFaId = learningDao.getAllLearningStates()
+                .asSequence()
+                .filter { it.direction == CardDirection.REVERSE }
+                .associateBy { it.conceptId }
+            val reverseDiffByFaId = learningDao.getAllDifficultyStates()
+                .asSequence()
+                .filter { it.direction == CardDirection.REVERSE }
+                .associateBy { it.conceptId }
+
+            val now = System.currentTimeMillis()
+            val today = ClockAndDayMath.todayDayString()
+            val faConceptsToUpdate = mutableListOf<ConceptEntity>()
+            val learningToInsert = mutableListOf<LearningStateEntity>()
+            val diffToInsert = mutableListOf<DifficultyStateEntity>()
+            val diffToUpdate = mutableListOf<DifficultyStateEntity>()
+
+            for (fa in faConcepts) {
+                val classified = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
+                    text = fa.fullText,
+                    entryType = fa.entryType,
+                    grammarRole = fa.grammarRole,
+                    isNegative = fa.isNegative
+                )
+                val targetEntryType = runCatching { EntryType.valueOf(classified.entryType) }
+                    .getOrDefault(fa.entryType)
+                val needsStageFill = fa.priorityStage == null && classified.priorityStage != null
+                val needsTypeFill = fa.entryType == EntryType.WORD && targetEntryType != EntryType.WORD
+                if (needsStageFill || needsTypeFill) {
+                    faConceptsToUpdate.add(
+                        fa.copy(
+                            priorityStage = fa.priorityStage ?: classified.priorityStage,
+                            entryType = if (needsTypeFill) targetEntryType else fa.entryType,
+                            updatedAt = now
+                        )
+                    )
+                }
+
+                val ls = reverseLearningByFaId[fa.id]
+                if (ls == null) {
+                    learningToInsert.add(
+                        LearningStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = fa.id,
+                            direction = CardDirection.REVERSE,
+                            stage = Stage.DAILY,
+                            nextReviewDay = today,
+                            lastReviewedDay = null,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                }
+
+                val isUnpracticed = ls == null || (
+                    ls.lastReviewedDay == null &&
+                        ls.sm2Repetitions == 0 &&
+                        ls.fsrsReps == 0 &&
+                        ls.stage == Stage.DAILY
+                    )
+                val ds = reverseDiffByFaId[fa.id]
+                val targetDiff = classified.defaultDifficulty
+                if (ds == null) {
+                    diffToInsert.add(
+                        DifficultyStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = fa.id,
+                            direction = CardDirection.REVERSE,
+                            current = targetDiff,
+                            hasReachedVeryHard = targetDiff == VocabularyDifficulty.VERY_HARD,
+                            updatedAt = now
+                        )
+                    )
+                } else if (isUnpracticed &&
+                    ds.consecutiveCorrect == 0 &&
+                    ds.consecutiveWrong == 0 &&
+                    !ds.hasReachedVeryHard &&
+                    ds.current == VocabularyDifficulty.EASY &&
+                    targetDiff != VocabularyDifficulty.EASY
+                ) {
+                    diffToUpdate.add(
+                        ds.copy(
+                            current = targetDiff,
+                            hasReachedVeryHard = targetDiff == VocabularyDifficulty.VERY_HARD,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+
+            database.withTransaction {
+                if (faConceptsToUpdate.isNotEmpty()) {
+                    faConceptsToUpdate.chunked(500).forEach { conceptDao.updateConcepts(it) }
+                }
+                if (learningToInsert.isNotEmpty()) {
+                    learningToInsert.chunked(1000).forEach { learningDao.insertLearningStatesIgnore(it) }
+                }
+                if (diffToInsert.isNotEmpty()) {
+                    diffToInsert.chunked(1000).forEach { learningDao.insertDifficultyStatesIgnore(it) }
+                }
+                if (diffToUpdate.isNotEmpty()) {
+                    diffToUpdate.chunked(1000).forEach { learningDao.insertDifficultyStates(it) }
+                }
+                settingsDao.setSetting(
+                    SettingEntity(SETTING_FA_INDEPENDENT_DIFF_VERSION, TARGET_FA_INDEPENDENT_DIFF_VERSION)
+                )
+            }
+            diffToInsert.size + diffToUpdate.size
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    /**
      * ترمیم خودکار کاتالوگ دوزبانه (مفاهیم فارسی و جدول translations) در دستگاه‌هایی که پیش‌تر
      * با نسخه قدیمی‌تر بذر نصب شده‌اند، بدون دست‌زدن به سابقه مطالعه یا داده‌های شخصی کاربر.
      */
@@ -216,6 +379,7 @@ class SeedImporter(
         try {
             val translationDao = database.translationDao()
             if (translationDao.getActiveFaPromptCount() > 0) {
+                backfillIndependentPersianDifficultyIfNeeded()
                 return@withContext 0
             }
 
@@ -261,6 +425,10 @@ class SeedImporter(
                 .sortedWith(compareBy<ContentEntity>({ it.conceptId }, { it.translationIndex }, { it.id }))
                 .toList()
 
+            val localMergeRedirects = com.manidigit.yadin.domain.algorithm.VocabularyAuditService.parseMergeRedirects(
+                database.settingsDao().getSetting(com.manidigit.yadin.domain.algorithm.VocabularyAuditService.LOCAL_MERGED_REDIRECTS_KEY)
+            )
+
             for (ct in sortedFaContents) {
                 val es = esById[ct.conceptId] ?: continue
                 val cleanedFa = TextUtilities.cleanText(ct.text).take(1024)
@@ -269,7 +437,18 @@ class SeedImporter(
                 val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
 
                 val faKey = scope to cleanedFa
-                val existingFa = existingFaByKey[faKey]
+                var candidateId = BilingualCatalogSupport.deterministicFaConceptId(scope, cleanedFa)
+                val redirectedId = com.manidigit.yadin.domain.algorithm.VocabularyAuditService.resolveMergeRedirect(
+                    candidateId,
+                    localMergeRedirects
+                )
+                val isRedirected = redirectedId != candidateId
+                val existingFa = if (isRedirected) {
+                    existingFaByKey.values.firstOrNull { it.id == redirectedId } ?: faToInsert[redirectedId]
+                } else {
+                    existingFaByKey[faKey]
+                }
+                if (isRedirected && existingFa == null) continue
                 val faId = if (existingFa != null) {
                     if (es.active && !existingFa.active && !faToReactivate.containsKey(existingFa.id)) {
                         val reactivated = existingFa.copy(active = true, updatedAt = now)
@@ -278,7 +457,6 @@ class SeedImporter(
                     }
                     existingFa.id
                 } else {
-                    var candidateId = BilingualCatalogSupport.deterministicFaConceptId(scope, cleanedFa)
                     if (!occupiedIds.add(candidateId)) {
                         val scopeSeed = BilingualCatalogSupport.scopeSeedKey(scope)
                         candidateId = BilingualCatalogSupport.deterministicUuidV5(
@@ -289,9 +467,12 @@ class SeedImporter(
                             occupiedIds.add(candidateId)
                         }
                     }
+                    val classified = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(cleanedFa)
+                    val newFaType = runCatching { EntryType.valueOf(classified.entryType) }
+                        .getOrDefault(EntryType.WORD)
                     val newFa = ConceptEntity(
                         id = candidateId,
-                        entryType = EntryType.WORD,
+                        entryType = newFaType,
                         categoryId = null,
                         active = es.active,
                         createdAt = es.createdAt,
@@ -299,7 +480,7 @@ class SeedImporter(
                         grammarRole = null,
                         isNegative = false,
                         scope = scope,
-                        priorityStage = null,
+                        priorityStage = classified.priorityStage,
                         languageCode = "fa",
                         fullText = cleanedFa
                     )
@@ -339,6 +520,7 @@ class SeedImporter(
                 faToReactivate.isEmpty() &&
                 translationsByKey.isEmpty()
             ) {
+                backfillIndependentPersianDifficultyIfNeeded()
                 return@withContext 0
             }
 
@@ -356,6 +538,7 @@ class SeedImporter(
                     translationsByKey.values.toList().chunked(500).forEach { translationDao.upsertTranslations(it) }
                 }
             }
+            backfillIndependentPersianDifficultyIfNeeded()
             translationsByKey.size
         } catch (_: Exception) {
             0
@@ -402,7 +585,7 @@ class SeedImporter(
      * همگام‌سازی ایمن و بدون تخریب پیشرفت مطالعه از هر جریان ورودی JSON بذر
      * (چه فایل داخلی assets ساخته‌شده از سرور زنده و چه به‌روزرسانی آنلاین دریافت‌شده از سرور یادین).
      *
-     * تمامی رکوردهای پیشرفت (learning_states)، تاریخچه مرور، نشست‌ها و واژگان شخصی کاربر
+     * تمامی رکوردهای پیشرفت (learning_states)، تاریخچه مرور، نشست‌ها و کلمات شخصی کاربر
      * حفظ شده و در پایان نسخه و شماره بازبینی جدید در جدول settings ثبت می‌گردد.
      */
     suspend fun importSeedFromStream(
@@ -417,7 +600,7 @@ class SeedImporter(
             val existingConceptsMap = conceptDao.getAllConcepts().associateBy { it.id }
             val existingConceptIds = existingConceptsMap.keys
 
-            // در صورتی که دیتابیس از قبل دارای واژگان بوده اما به دلیل خطای CASCADE در نسخه قبلی
+            // در صورتی که دیتابیس از قبل دارای کلمات بوده اما به دلیل خطای CASCADE در نسخه قبلی
             // رکوردهای learning_states آسیب دیده باشند، ابتدا از آخرین فایل پشتیبان داخلی (در صورت وجود) بازیابی شود
             if (existingConceptIds.isNotEmpty()) {
                 val currentLearningCount = learningDao.getLearningStateCount()
@@ -746,7 +929,7 @@ class SeedImporter(
             }
             val existingContentsByConceptAll = allExistingContents.groupBy { it.conceptId }
 
-            // جلوگیری از بازگشت واژگان ادغام‌شده/حذف‌شده توسط کاربر در Audit هنگام بازسازی بذر
+            // جلوگیری از بازگشت کلمات ادغام‌شده/حذف‌شده توسط کاربر در Audit هنگام بازسازی بذر
             val localMergeRedirects = VocabularyAuditService.parseMergeRedirects(
                 database.settingsDao().getSetting(VocabularyAuditService.LOCAL_MERGED_REDIRECTS_KEY)
             )
@@ -1115,7 +1298,7 @@ class SeedImporter(
                     }
                 }
 
-                // انتقال تاریخچه مرور، آیتم‌های جلسات و روابط واژگانی از شناسه‌های منسوخ به شناسه اصلی پیش از حذف
+                // انتقال تاریخچه مرور، آیتم‌های جلسات و روابط کلمات از شناسه‌های منسوخ به شناسه اصلی پیش از حذف
                 for ((dupId, targetSeedId) in duplicateToTargetSeedMap) {
                     if (targetSeedId != null) {
                         reviewSessionDao.repointReviewHistory(listOf(dupId), targetSeedId)
@@ -1141,7 +1324,7 @@ class SeedImporter(
                 }
 
                 if (activeExistingConceptIds.isNotEmpty()) {
-                    // به‌روزرسانی جدول محتوا و دسته‌بندی برای واژگان پایه (بدون دست زدن به جدول والد concepts)
+                    // به‌روزرسانی جدول محتوا و دسته‌بندی برای کلمات پایه (بدون دست زدن به جدول والد concepts)
                     concepts.map { it.id }.chunked(500).forEach { chunkIds ->
                         conceptDao.deleteContentsForConcepts(chunkIds)
                         conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
@@ -1162,7 +1345,9 @@ class SeedImporter(
 
                 // Dual-maintain deduplicated global FA concepts and translation edges (Step 2)
                 val translationDao = database.translationDao()
-                val existingGlobalFaByText = translationDao.getFaConceptsByScope("global")
+                val existingGlobalFaList = translationDao.getFaConceptsByScope("global")
+                val existingGlobalFaById = existingGlobalFaList.associateBy { it.id }
+                val existingGlobalFaByText = existingGlobalFaList
                     .mapNotNull { fa -> fa.fullText?.let { it to fa } }
                     .toMap()
                     .toMutableMap()
@@ -1182,7 +1367,18 @@ class SeedImporter(
                     val esCreatedAt = seedConceptCreatedById[ct.conceptId] ?: now
                     val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
 
-                    val existingFa = existingGlobalFaByText[cleanedFa]
+                    var candidateDeterministicId = BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
+                    val redirectedFaId = VocabularyAuditService.resolveMergeRedirect(candidateDeterministicId, localMergeRedirects)
+                    val isRedirected = redirectedFaId != candidateDeterministicId
+                    val redirectedFaConcept = if (isRedirected) {
+                        existingGlobalFaById[redirectedFaId] ?: faConceptsToInsert[redirectedFaId]
+                    } else {
+                        null
+                    }
+                    if (isRedirected && redirectedFaConcept == null) {
+                        continue
+                    }
+                    val existingFa = redirectedFaConcept ?: existingGlobalFaByText[cleanedFa]
                     val faId = if (existingFa != null) {
                         if (esActive && !existingFa.active && !faConceptsToReactivate.containsKey(existingFa.id)) {
                             val updatedFa = existingFa.copy(active = true, updatedAt = now)
@@ -1191,16 +1387,18 @@ class SeedImporter(
                         }
                         existingFa.id
                     } else {
-                        var candidateId = BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
-                        if (candidateId in occupiedIds) {
-                            candidateId = BilingualCatalogSupport.deterministicUuidV5(
+                        if (candidateDeterministicId in occupiedIds) {
+                            candidateDeterministicId = BilingualCatalogSupport.deterministicUuidV5(
                                 "yadin:deterministic:fa-alt:0:$cleanedFa"
                             )
                         }
-                        occupiedIds.add(candidateId)
+                        occupiedIds.add(candidateDeterministicId)
+                        val classified = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(cleanedFa)
+                        val faType = runCatching { EntryType.valueOf(classified.entryType) }
+                            .getOrDefault(EntryType.WORD)
                         val newFa = ConceptEntity(
-                            id = candidateId,
-                            entryType = EntryType.WORD,
+                            id = candidateDeterministicId,
+                            entryType = faType,
                             categoryId = null,
                             active = esActive,
                             createdAt = esCreatedAt,
@@ -1208,13 +1406,13 @@ class SeedImporter(
                             grammarRole = null,
                             isNegative = false,
                             scope = "global",
-                            priorityStage = null,
+                            priorityStage = classified.priorityStage,
                             languageCode = "fa",
                             fullText = cleanedFa
                         )
                         existingGlobalFaByText[cleanedFa] = newFa
-                        faConceptsToInsert[candidateId] = newFa
-                        candidateId
+                        faConceptsToInsert[candidateDeterministicId] = newFa
+                        candidateDeterministicId
                     }
 
                     val trKey = ct.conceptId to faId
@@ -1272,7 +1470,7 @@ class SeedImporter(
                     }
                 }
 
-                // کپی تاریخچه واژگان تفکیک‌شده به واژگان جدید بذر پیش از هرگونه پاک‌سازی شناسه‌های منسوخ
+                // کپی تاریخچه کلمات تفکیک‌شده به کلمات جدید بذر پیش از هرگونه پاک‌سازی شناسه‌های منسوخ
                 try {
                     corrections.apply()
                 } catch (_: Exception) {}
@@ -1296,9 +1494,12 @@ class SeedImporter(
 
                 onProgress(0.85f, context.getString(R.string.seed_categorizing_topics))
 
-                // ۳. تضمین وجود رکوردهای learning_states و difficulty_states برای تمام واژگان (عادی و معکوس)
+                // ۳. تضمین وجود رکوردهای learning_states و difficulty_states برای تمام کلمات (عادی و معکوس)
                 // همراه با اعمال وضعیت‌های منتقل‌شده از مفاهیم تکراری ادغام‌شده
-                val allDbConceptIds = (activeExistingConceptIds + concepts.map { it.id }).distinct()
+                val activeFaIdsForStateInit = (existingGlobalFaById.values.filter { it.active }.map { it.id } +
+                    faConceptsToInsert.values.filter { it.active }.map { it.id }).distinct()
+                val faConceptByIdForDiff = existingGlobalFaById + faConceptsToInsert
+                val allDbConceptIds = (activeExistingConceptIds + concepts.map { it.id } + activeFaIdsForStateInit).distinct()
                 val currentLearningKeys = learningDao.getAllLearningStates()
                     .map { it.conceptId to it.direction }
                     .toSet()
@@ -1311,7 +1512,13 @@ class SeedImporter(
                 val updatedDiffBatch = mutableListOf<DifficultyStateEntity>()
 
                 for (cid in allDbConceptIds) {
-                    for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
+                    val faConcept = faConceptByIdForDiff[cid]
+                    val targetDirs = if (faConcept != null) {
+                        listOf(CardDirection.REVERSE)
+                    } else {
+                        listOf(CardDirection.NORMAL, CardDirection.REVERSE)
+                    }
+                    for (dir in targetDirs) {
                         val key = cid to dir
                         if (key !in currentLearningKeys && key !in migratedLearningStates) {
                             missingLearningBatch.add(
@@ -1328,14 +1535,23 @@ class SeedImporter(
                             )
                         }
                         val existingDiff = migratedDiffStates[key] ?: currentDiffMap[key]
-                        val seedDiff = seedDiffMap[key]
+                        val seedDiff = if (faConcept != null) null else seedDiffMap[key]
                         if (existingDiff == null) {
+                            val defaultFaDiff = faConcept?.let {
+                                com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
+                                    text = it.fullText,
+                                    entryType = it.entryType,
+                                    grammarRole = it.grammarRole,
+                                    isNegative = it.isNegative
+                                ).defaultDifficulty
+                            }
                             missingDiffBatch.add(
                                 seedDiff ?: DifficultyStateEntity(
                                     id = UUID.randomUUID().toString(),
                                     conceptId = cid,
                                     direction = dir,
-                                    current = VocabularyDifficulty.EASY
+                                    current = defaultFaDiff ?: VocabularyDifficulty.EASY,
+                                    hasReachedVeryHard = defaultFaDiff == VocabularyDifficulty.VERY_HARD
                                 )
                             )
                         } else if (seedDiff != null) {
@@ -1427,6 +1643,7 @@ class SeedImporter(
                 settingsDao.setSetting(SettingEntity(SETTING_SEED_IMPORTED, "true"))
                 settingsDao.setSetting(SettingEntity(SETTING_SEED_VERSION, targetSeedVersion))
                 settingsDao.setSetting(SettingEntity(SETTING_SEED_REVISION, targetSeedRevision.toString()))
+                settingsDao.setSetting(SettingEntity(SETTING_FA_INDEPENDENT_DIFF_VERSION, TARGET_FA_INDEPENDENT_DIFF_VERSION))
             }
 
             onProgress(1.0f, context.getString(R.string.seed_import_completed))

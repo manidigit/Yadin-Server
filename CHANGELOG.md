@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.5 — 2026-12-25
+
+<!-- android:4.5:fa -->
+سطح‌بندی مستقل دشواری کلمات فارسی بدون وابستگی به اسپانیایی، راه‌اندازی پالایش و ادغام ایمن کلمات فارسی داخل برنامه (عمومی و شخصی با تفکیک حوزه و صف بازبینی نیم‌فاصله)، و جایگزینی سراسری «کلمه/کلمات» در اندروید و وب.
+<!-- /android -->
+
+<!-- android:4.5:en -->
+Add independent Persian difficulty classification (zero Spanish dependency) with unpracticed REVERSE backfill, in-app Persian library hygiene & scope-isolated deduplication audit (ZWNJ manual review & anti-resurrection), and global کلمه/کلمات terminology update across Android and Web.
+<!-- /android -->
+
+- PersianDifficultyClassifier و PersianDifficultyLexicons: سطح‌بندی مستقل دشواری و مرحله کلمات فارسی بدون وابستگی به کلمات اسپانیایی، به‌همراه تکمیل کلمات فارسی تمرین‌نشده در SeedImporter، CloudSyncManager، VocabularyRepository و ReviewRepository.
+- PersianHygieneEngine و PersianLibraryAuditHelper: پالایش نگارش فارسی، انتقال برچسب‌های توضیحی به یادداشت، ادغام هم‌حوزه کلمات تکراری عمومی/شخصی، حفظ لینک‌های TranslationEntity و بازبینی دستی جفت‌های نیم‌فاصله در VocabularyAuditService.
+- جایگزینی سراسری «کلمه/کلمات» در اندروید و وب، رفع خطای تست چندزبانه CI و افزودن آزمون‌های واحد و یکپارچه Room برای طبقه‌بندی و پالایش فارسی.
+
 ## Android 4.4 — 2026-12-25
 
 <!-- android:4.4:fa -->

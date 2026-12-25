@@ -1,17 +1,25 @@
 package com.manidigit.yadin.data.local.database
 
 import com.manidigit.yadin.data.local.dao.ConceptDao
+import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.TranslationDao
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
+import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier
+import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.RelationType
+import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
 import com.manidigit.yadin.domain.text.TextUtilities
+import com.manidigit.yadin.domain.time.ClockAndDayMath
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Shared v5 bilingual catalog utilities for deterministic FA concept IDs, translation edge IDs,
@@ -92,7 +100,8 @@ object BilingualCatalogSupport {
         esConcept: ConceptEntity,
         contents: List<ContentEntity>,
         source: String = if (esConcept.scope == "global") "SEED" else "USER",
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        learningDao: LearningDao? = null
     ) {
         val scope = if (esConcept.scope == "global") "global" else "personal"
         val resolvedEsText = extractEsFullText(contents) ?: esConcept.fullText
@@ -149,11 +158,14 @@ object BilingualCatalogSupport {
                     }
                     byId.id
                 } else {
-                    val safeId = if (byId == null) deterministicId else java.util.UUID.randomUUID().toString()
+                    val safeId = if (byId == null) deterministicId else UUID.randomUUID().toString()
+                    val faClassification = PersianDifficultyClassifier.classify(faText)
+                    val newFaType = runCatching { EntryType.valueOf(faClassification.entryType) }
+                        .getOrDefault(EntryType.WORD)
                     faConceptsToInsert.add(
                         ConceptEntity(
                             id = safeId,
-                            entryType = EntryType.WORD,
+                            entryType = newFaType,
                             categoryId = null,
                             active = esConcept.active,
                             createdAt = esConcept.createdAt,
@@ -161,7 +173,7 @@ object BilingualCatalogSupport {
                             grammarRole = null,
                             isNegative = false,
                             scope = scope,
-                            priorityStage = null,
+                            priorityStage = faClassification.priorityStage,
                             languageCode = "fa",
                             fullText = faText
                         )
@@ -194,6 +206,43 @@ object BilingualCatalogSupport {
 
         if (faConceptsToInsert.isNotEmpty()) {
             conceptDao.insertConceptsIgnore(faConceptsToInsert)
+            if (learningDao != null) {
+                val today = ClockAndDayMath.todayDayString()
+                val newLearningStates = ArrayList<LearningStateEntity>(faConceptsToInsert.size)
+                val newDiffStates = ArrayList<DifficultyStateEntity>(faConceptsToInsert.size)
+                for (faConcept in faConceptsToInsert) {
+                    val diff = PersianDifficultyClassifier.classify(
+                        text = faConcept.fullText,
+                        entryType = faConcept.entryType,
+                        grammarRole = faConcept.grammarRole,
+                        isNegative = faConcept.isNegative
+                    ).defaultDifficulty
+                    newLearningStates.add(
+                        LearningStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = faConcept.id,
+                            direction = CardDirection.REVERSE,
+                            stage = Stage.DAILY,
+                            nextReviewDay = today,
+                            lastReviewedDay = null,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                    newDiffStates.add(
+                        DifficultyStateEntity(
+                            id = UUID.randomUUID().toString(),
+                            conceptId = faConcept.id,
+                            direction = CardDirection.REVERSE,
+                            current = diff,
+                            hasReachedVeryHard = diff == com.manidigit.yadin.domain.model.VocabularyDifficulty.VERY_HARD,
+                            updatedAt = now
+                        )
+                    )
+                }
+                learningDao.insertLearningStatesIgnore(newLearningStates)
+                learningDao.insertDifficultyStatesIgnore(newDiffStates)
+            }
         }
         if (faConceptsToReactivate.isNotEmpty()) {
             conceptDao.updateConcepts(faConceptsToReactivate)

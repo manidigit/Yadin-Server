@@ -438,7 +438,7 @@ abstract class YadinDatabase : RoomDatabase() {
         /**
          * مهاجرت کاملاً غیرمخرب از نسخه ۱۱ به ۱۲:
          * صرفاً دو جدول کمکی همگام‌سازی ابری (`sync_outbox` و `sync_metadata`) را اضافه می‌کند
-         * و کوچک‌ترین تغییری در جداول واژگان، پیشرفت یادگیری، تاریخچه مرور و تنظیمات کاربر ایجاد نمی‌کند.
+         * و کوچک‌ترین تغییری در جداول کلمات، پیشرفت یادگیری، تاریخچه مرور و تنظیمات کاربر ایجاد نمی‌کند.
          */
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
