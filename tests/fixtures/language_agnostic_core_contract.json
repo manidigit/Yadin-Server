@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "description": "Language-agnostic and direction-agnostic parity contract shared across Web (JS), Android (Kotlin), and future languages.",
+  "languageProfiles": [
+    {
+      "code": "es",
+      "script": "LATIN",
+      "rtl": false,
+      "normalizeInput": "  ¡Hóla   Múndo!  ",
+      "expectedFolded": "¡hola mundo!",
+      "expectedLowerTrimmed": "¡hóla múndo!"
+    },
+    {
+      "code": "fa",
+      "script": "PERSIAN",
+      "rtl": true,
+      "normalizeInput": "  كِتاب\u200cهاي   من  ",
+      "expectedFolded": "کتاب های من",
+      "expectedLowerTrimmed": "کتاب\u200cهای من"
+    },
+    {
+      "code": "fr",
+      "script": "LATIN",
+      "rtl": false,
+      "normalizeInput": "  Élève   à  Paris  ",
+      "expectedFolded": "eleve a paris",
+      "expectedLowerTrimmed": "élève à paris"
+    }
+  ],
+  "directionPairs": [
+    { "mode": "NORMAL", "primaryLang": "es", "secondaryLang": "fa", "expectedPromptLang": "es", "expectedAnswerLang": "fa" },
+    { "mode": "REVERSE", "primaryLang": "es", "secondaryLang": "fa", "expectedPromptLang": "fa", "expectedAnswerLang": "es" },
+    { "mode": "NORMAL", "primaryLang": "fr", "secondaryLang": "fa", "expectedPromptLang": "fr", "expectedAnswerLang": "fa" },
+    { "mode": "REVERSE", "primaryLang": "fr", "secondaryLang": "fa", "expectedPromptLang": "fa", "expectedAnswerLang": "fr" }
+  ],
+  "learningTransitions": [
+    { "stage": "DAILY", "isCorrect": true, "today": "2026-12-26", "expectedStage": "WEEKLY", "expectedNextReviewDay": "2027-01-02" },
+    { "stage": "DAILY", "isCorrect": false, "today": "2026-12-26", "expectedStage": "DAILY", "expectedNextReviewDay": "2026-12-27" },
+    { "stage": "WEEKLY", "isCorrect": true, "today": "2026-12-26", "expectedStage": "MONTHLY", "expectedNextReviewDay": "2027-01-25" },
+    { "stage": "WEEKLY", "isCorrect": false, "today": "2026-12-26", "expectedStage": "DAILY", "expectedNextReviewDay": "2026-12-27" },
+    { "stage": "MONTHLY", "isCorrect": true, "today": "2026-12-26", "expectedStage": "LEARNED", "expectedNextReviewDay": null },
+    { "stage": "LEARNED", "isCorrect": false, "today": "2026-12-26", "expectedStage": "DAILY", "expectedNextReviewDay": "2026-12-27" }
+  ],
+  "difficultyTransitions": [
+    { "current": "EASY", "correct": 0, "wrong": 2, "hasReachedVeryHard": false, "isCorrect": false, "threshold": 3, "expectedDifficulty": "MEDIUM", "expectedCorrect": 0, "expectedWrong": 0, "expectedHasReachedVeryHard": false },
+    { "current": "HARD", "correct": 0, "wrong": 2, "hasReachedVeryHard": false, "isCorrect": false, "threshold": 3, "expectedDifficulty": "VERY_HARD", "expectedCorrect": 0, "expectedWrong": 0, "expectedHasReachedVeryHard": true },
+    { "current": "VERY_HARD", "correct": 2, "wrong": 0, "hasReachedVeryHard": true, "isCorrect": true, "threshold": 3, "expectedDifficulty": "HARD", "expectedCorrect": 0, "expectedWrong": 0, "expectedHasReachedVeryHard": true },
+    { "current": "EASY", "correct": 2, "wrong": 0, "hasReachedVeryHard": false, "isCorrect": true, "threshold": 3, "expectedDifficulty": "EASY", "expectedCorrect": 0, "expectedWrong": 0, "expectedHasReachedVeryHard": false }
+  ],
+  "wordEditMergeRules": [
+    {
+      "name": "preserve_other_language_and_existing_note_when_new_note_blank",
+      "targetLang": "es",
+      "existing": [
+        { "languageCode": "es", "text": "vivir", "note": "فعل مهم", "translationIndex": 0 },
+        { "languageCode": "fa", "text": "زندگی کردن", "note": "معنی اصلی", "translationIndex": 0 },
+        { "languageCode": "en", "text": "to live", "note": "kept", "translationIndex": 0 }
+      ],
+      "incoming": [
+        { "languageCode": "es", "text": "vivir", "note": "", "translationIndex": 0 },
+        { "languageCode": "fa", "text": "زندگی کردن", "note": "یادداشت جدید", "translationIndex": 0 }
+      ],
+      "expectedCount": 3,
+      "expectedPreservedLangs": ["es", "fa", "en"],
+      "expectedEsNote": "فعل مهم",
+      "expectedFaNote": "یادداشت جدید"
+    }
+  ],
+  "sm2Transitions": [
+    { "easinessFactor": 2.5, "repetitions": 0, "intervalDays": 0, "quality": "GOOD", "today": "2026-12-26", "expectedReps": 1, "expectedInterval": 2, "expectedStage": "DAILY", "expectedNextReviewDay": "2026-12-28" },
+    { "easinessFactor": 2.5, "repetitions": 0, "intervalDays": 0, "quality": "EASY", "today": "2026-12-26", "expectedReps": 1, "expectedInterval": 4, "expectedStage": "WEEKLY", "expectedNextReviewDay": "2026-12-30" },
+    { "easinessFactor": 2.5, "repetitions": 1, "intervalDays": 2, "quality": "GOOD", "today": "2026-12-26", "expectedReps": 2, "expectedInterval": 6, "expectedStage": "WEEKLY", "expectedNextReviewDay": "2027-01-01" },
+    { "easinessFactor": 2.5, "repetitions": 2, "intervalDays": 6, "quality": "AGAIN", "today": "2026-12-26", "expectedReps": 0, "expectedInterval": 1, "expectedStage": "DAILY", "expectedNextReviewDay": "2026-12-27" }
+  ]
+}

@@ -1,0 +1,99 @@
+# معماری ماژولار و مستقل از زبان/جهت یادین (Language-Agnostic Modular Architecture Blueprint)
+
+تاریخ تدوین: ۲۶ دسامبر ۲۰۲۶ (هم‌راستا با ارتقای نسخهٔ اندروید `5.0`)  
+این سند نقشهٔ جامع تفکیک فایل‌های بزرگ (۸۴ فایل بالای ۵۰۰ خط) و استانداردسازی الگوریتم‌ها و عملیات مشترک یادین را ثبت می‌کند تا هیچ منطق تکراری یا وابسته به `es`/`fa` در چند جا کپی نشود.
+
+---
+
+## ۱. اصل بنیادین: یک الگوریتم عمومی، بدون وابستگی به زبان یا جهت
+
+تمام عملیات و الگوریتم‌های هستهٔ یادین باید **یک‌بار** به‌صورت مستقل از زبان و جهت نوشته شوند و از طریق یک **پروفایل زبان (`LanguageProfile`)** و **جفت جهت (`DirectionPair`)** فراخوانی گردند:
+
+- `LanguageProfile`: تعریف ویژگی‌های یک زبان (`code`, `script`, `rtl`, `normalizeLowerTrimmed`, `foldForComparison`, `stemToken`, `stopWords`, `grammarClarifiers`).
+- `LanguageRegistry`: رجیستری مرکزی برای `es`، `fa` و هر زبان جدیدی که در آینده اضافه شود (مثل `fr`, `de`, `en`) بدون نیاز به ویرایش هستهٔ الگوریتم‌های مرور، آزمون، پالایش، اولویت‌بندی یا پشتیبان‌گیری.
+- `DirectionPair`: حل قطعی `promptLanguage` و `answerLanguage` از روی `(mode: NORMAL | REVERSE, primaryLang, secondaryLang)`.
+- **قرارداد مشترک بین‌پلتفرمی (`tests/fixtures/`):** به دلیل متفاوت بودن زبان اجرایی وب (`JavaScript`)، اندروید (`Kotlin`) و سرور (`PHP`)، منبع واحد حقیقت هر قانون مشترک یک فایل JSON در `tests/fixtures/` است که هم‌زمان توسط تست‌های Node، JUnit و Python راستی‌آزمایی می‌شود:
+  1. `tests/fixtures/arch01_review_parity_fixture.json` (صف مرور و هم‌ترازی بین‌پلتفرمی)
+  2. `tests/fixtures/unified_library_audit_contract.json` (پالایش و ادغام سه‌لایه کلمات)
+  3. `tests/fixtures/language_agnostic_core_contract.json` (**جدید** — پروفایل‌های زبان، جفت جهت، انتقال‌های `Leitner`/`SM2`، `DifficultyCalculator` و قواعد ادغام محتوا هنگام ویرایش کلمه)
+
+---
+
+## ۲. وضعیت تفکیک و نقشهٔ کامل ۸۴ فایل بالای ۵۰۰ خط
+
+### الف) فرانت‌اند وب (`web/js/`)
+
+| فایل | خطوط پیش از بازساختاری | مسئولیت / هدف تفکیک | وضعیت |
+|---|---:|---|---|
+| `web/js/domain/algorithms.js` | ۸۳۷ | تفکیک به ۷ ماژول مستقل: `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js` (+ نگهداشت `algorithms.js` به‌عنوان barrel) | **انجام‌شده در این مرحله** |
+| `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
+| `web/js/ui/views.js` | ۶٬۱۴۰ | تفکیک مودال‌های مستقل (`libraryAuditModal.js`، `batchImportModal.js`، `wordModals.js`، `categoryManagerModal.js`، `difficultyCalibrationModal.js`) و ادامهٔ تفکیک نماها (`homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `loginView.js`) | **در حال اجرا (موج اول انجام‌شده)** |
+| `web/js/main.js` | ۵٬۲۸۷ | تفکیک هندلرهای اکشن به ماژول‌های `actions/reviewActions.js`، `actions/wordActions.js`، `actions/auditActions.js`، `actions/syncActions.js`، `actions/settingsActions.js` | برنامه‌ریزی‌شده |
+| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ | تفکیک انتخاب صف، امتیازدهی کوییز، ساخت گزینه و آمار نشست | برنامه‌ریزی‌شده |
+| `web/js/ui/adminView.js` | ۱٬۶۶۸ | تفکیک تب‌های مدیریت و صف پیش‌نویس | برنامه‌ریزی‌شده |
+| `web/js/core/sync.js` | ۱٬۴۰۲ | تفکیک دانلود snapshot، پول/پوش عملیات و نگاشت صف آفلاین | برنامه‌ریزی‌شده |
+| `web/js/domain/vocabularyAudit.js` | ۱٬۳۷۶ | عمومی‌سازی پایپ‌لاین ممیزی بر پایهٔ `LanguageProfile` و تفکیک از قوانین خاص زبان | برنامه‌ریزی‌شده |
+| `web/js/domain/vocabularyParser.js` | ۱٬۲۸۴ | تفکیک توکنایزر، تشخیص نوع مدخل و نرمال‌ساز بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
+| `web/js/domain/persianHygiene.js` | ۱٬۱۴۲ | تبدیل به آداپتور پروفایل `fa` با تفکیک قوانین نگارشی و داده‌های لغوی | برنامه‌ریزی‌شده |
+| `web/js/ui/reviewViews.js` | ۱٬۰۳۳ | تفکیک نمای فلش‌کارت، کوییز و خلاصهٔ نشست | برنامه‌ریزی‌شده |
+| `web/js/domain/stageClassifier.js` | ۹۷۳ | تفکیک هستهٔ طبقه‌بندی عمومی از جداول زبانی (`es` و افزودن `persianDifficultyClassifier.js` هم‌تراز اندروید) | برنامه‌ریزی‌شده |
+| `web/js/domain/bilingualReview.js` | ۷۰۳ | عمومی‌سازی بر پایهٔ `DirectionPair(primaryLang, secondaryLang)` | برنامه‌ریزی‌شده |
+| `web/js/domain/fileReaders.js` | ۶۸۸ | تفکیک خوانندهٔ هر فرمت (`txt`, `csv`, `xlsx`, `json`) | برنامه‌ریزی‌شده |
+| `web/js/domain/spanishMorphology.js` | ۶۳۵ | آداپتور صرفی زبان `es` متصل به `LanguageRegistry` | برنامه‌ریزی‌شده |
+| `web/js/domain/subscriptionEntitlement.js` | ۶۱۲ | تفکیک قوانین محاسبه از نمایش متن و تاریخ | برنامه‌ریزی‌شده |
+| `web/js/core/api.js` | ۵۶۶ | تفکیک کلاینت توکن/رفرش از متدهای endpoint | برنامه‌ریزی‌شده |
+| `web/js/ui/adminPersianCatalogCard.js` | ۵۵۷ | تعمیم کارت مدیریت کاتالوگ مستقل زبان | برنامه‌ریزی‌شده |
+
+### ب) اپلیکیشن اندروید (`android-reference/app/src/main/`)
+
+| فایل | خطوط | مسئولیت / هدف تفکیک | وضعیت |
+|---|---:|---|---|
+| `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
+| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ | تفکیک ساخت صف، ثبت پاسخ، کوییز، آمار و مرور معکوس (مدل‌ها قبلاً در `ReviewRepositoryModels.kt` جدا شده‌اند) | برنامه‌ریزی‌شده |
+| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ | تفکیک CRUD عمومی/شخصی، ویرایش مدیر، ایمپورت گروهی و آمار کتابخانه | برنامه‌ریزی‌شده |
+| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ | تفکیک صادرکنندهٔ JSON، صادرکنندهٔ CSV، بازیابی/بازنگاشت `RestoreContext` و بکاپ اضطراری | برنامه‌ریزی‌شده |
+| `data/repository/SeedImporter.kt` | ۲٬۱۵۴ | تفکیک خوانندهٔ بذر، اعمال اصلاحات مهاجرتی و به‌روزرسانی متادیتا | برنامه‌ریزی‌شده |
+| `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ | تفکیک دیالوگ پالایش، فیلتر و ردیف‌های کتابخانه | برنامه‌ریزی‌شده |
+| `data/sync/CloudSyncManager.kt` | ۱٬۹۱۴ | تفکیک pull، push/outbox، همگام‌سازی متادیتای فارسی و کالیبراسیون دشواری | برنامه‌ریزی‌شده |
+| `domain/text/TextUtilities.kt` | ۱٬۸۱۹ | تفکیک ابزار عمومی متن، آداپتور `es` و آداپتور `fa` | برنامه‌ریزی‌شده |
+| `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۶ | تفکیک اسکنر عمومی و اعمال‌کنندهٔ طرح ادغام بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
+| `ui/screens/FlashcardScreen.kt` | ۱٬۵۴۳ | تفکیک کارت، کنترل صوت و دکمه‌های امتیازدهی | برنامه‌ریزی‌شده |
+| `ui/screens/SettingsScreen.kt` | ۱٬۳۶۰ | تفکیک بخش‌های تنظیمات مطالعه، الگوریتم، صوت و پوسته | برنامه‌ریزی‌شده |
+| `ui/viewmodel/SettingsViewModel.kt` | ۱٬۲۲۱ | تفکیک مدیریت پشتیبان، آپدیت و تنظیمات کاربر | برنامه‌ریزی‌شده |
+| `data/local/database/YadinDatabase.kt` | ۱٬۱۴۱ | تفکیک مهاجرت‌های Room به فایل‌های مجزا (`migrations/MigrationXX.kt`) | برنامه‌ریزی‌شده |
+| سایر فایل‌های ۵۰۰–۱٬۱۰۰ خطی اندروید | ۲۶ فایل | `CategoryDropdown.kt`، `ReviewSetupScreen.kt`، `BackupScreen.kt`، `MainActivity.kt`، `WordDetailScreen.kt`، `PersianLibraryAuditHelper.kt`، `MainViewModel.kt`، `LearningDao.kt`، `ProgressScreen.kt`، `VocabularyParser.kt`، `LibraryViewModel.kt`، `CommonComponents.kt`، `ImportScreen.kt`، `AboutScreen.kt`، `CloudSyncSection.kt`، `AppUpdateComponents.kt`، `RemoteSeedUpdateRepository.kt`، `QuizScreen.kt`، `ReviewViewModel.kt`، `CloudModels.kt`، `StageClassifier.kt`، `LearningEligibilityQueryBuilder.kt`، `SubscriptionEntitlement.kt`، `BilingualReviewEngine.kt`، `HelpScreen.kt`، `YadinIcons.kt`، `StageClassifierLexicons.kt`، `TtsManager.kt`، `HomeScreen.kt`، `FileReaders.kt`، `PersianHygieneEngine.kt`، `ConceptDao.kt`، `DailyReviewChart.kt` | برنامه‌ریزی‌شده |
+
+### ج) سرور PHP (`src/`) — *نیازمند محیط دارای `php` برای اجرای `php -l` و `tests/run.php` پیش از ویرایش*
+
+| فایل | خطوط | طرح تفکیک امن |
+|---|---:|---|
+| `src/Services/SyncService.php` | ۳٬۰۳۳ | استخراج هندلرهای مستقل زیر `src/Services/Sync/` (`LearningStateSyncHandler`, `DifficultyStateSyncHandler`, `ReviewSessionSyncHandler`, `UserCardStateSyncHandler`, `PersonalVocabularySyncHandler`, `FocusAndRelationSyncHandler`, `SyncFormatter`) |
+| `src/Services/VocabularyQueryService.php` | ۱٬۳۷۵ | تفکیک `SnapshotQuery`, `ChangesQuery`, `RelationsQuery`, `IntegrityAudit` |
+| `src/Services/PersonalVocabularyService.php` | ۱٬۰۵۶ | تفکیک اعتبارسنجی payload و مدیریت دسته‌بندی‌ها |
+| سایر فایل‌های ۵۵۰–۸۹۰ خطی PHP | ۱۱ فایل | `AppVersionService.php`، `DualIdIntegrityAuditService.php`، `AuthService.php`، `SeedImportService.php`، `VocabularyPublisherService.php`، `PersianCatalogAdminService.php`، `SubscriptionAdminService.php`، `AdminVocabularyDraftService.php`، `VocabularyController.php`، `TokenService.php`، `StorageDiagnosticsService.php` |
+
+### د) اسکریپت‌های پایتون (`scripts/`)
+
+| فایل | خطوط | طرح تفکیک |
+|---|---:|---|
+| `scripts/classify_20_stages.py` | ۱٬۰۸۶ | جداسازی جداول واژه‌ای از موتور امتیازدهی عمومی |
+| `scripts/stage2a_migration_audit.py` | ۸۲۶ | تفکیک گزارش‌ساز از قواعد ممیزی |
+| `scripts/persian_classifier_stage2a.py` | ۶۹۴ | جداسازی لغت‌نامهٔ قوانین `fa` از موتور امتیازدهی |
+| `scripts/run_v5_step4_shadow_trial.py` | ۶۶۸ | تفکیک بارگذاری داده و متریک‌ها |
+| `scripts/verify_snapshot_pagination.py` | ۵۷۹ | تفکیک کلاینت HTTP از بررسی‌های اعتبارسنجی |
+| `scripts/evaluate_persian_stage2a.py` | ۵۱۳ | تفکیک ارزیاب از قالب خروجی |
+
+---
+
+## ۳. قانون نگهداری و افزودن زبان جدید
+
+برای افزودن هر زبان جدید (مثلاً `fr` یا `de`) به یادین، توسعه‌دهنده نباید هیچ‌کدام از الگوریتم‌های هسته را کپی یا ویرایش کند؛ کافی است:
+1. پروفایل زبان جدید را در `LanguageRegistry` (وب و اندروید) ثبت کند.
+2. ورودی زبان جدید را به `tests/fixtures/language_agnostic_core_contract.json` اضافه کند.
+3. آزمون‌های هم‌ترازی وب، اندروید و سرور را اجرا کند تا سازگاری کامل تأیید شود.
+
+---
+
+## ۴. هشدار اجرایی کش‌باستینگ وب
+
+هر ماژول جاوااسکریپتی که به `web/js/` اضافه می‌شود باید هم‌زمان در فهرست هش `__YADIN_ASSET_VER__` داخل `src/App.php` ثبت شود و ارجاعات کهنه/مفقود (نظیر `/web/js/domain/quizAndAchievements.js`) از آن حذف گردند.

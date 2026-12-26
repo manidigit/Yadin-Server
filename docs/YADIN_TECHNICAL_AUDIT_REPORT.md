@@ -709,3 +709,18 @@
       - در تست `bilingual backup schema includes explicit persianConcepts and translations links` (که در محیط JVM خالص بدون Robolectric اجرا می‌شود)، فراخوانی `org.json.JSONObject` (که در `android.jar` تست واحد بدون شبیه‌ساز استاب می‌شود و خطای `Method getJSONObject in org.json.JSONObject not mocked` می‌داد) با پارسر خالص کاتلین `SimpleJson.parseObject` و متدهای کمکی `obj`/`arr`/`str`/`intVal` جایگزین شد.
       - نسخه اندروید از طریق `scripts/bump_android_version.py --auto` به **`4.9`** ارتقا یافت و در `android-reference/version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شد تا نگهبان نسخهٔ CI (`--check-git-diff`) برای اصلاح `AddEditWordScreen.kt` خطا ندهد.
       - نتایج راستی‌آزمایی مستقیم روی Gradle و تست‌ها: `:app:compileDebugKotlin`، `:app:compileReleaseKotlin` و `:app:compileDebugUnitTestKotlin` با **۰ خطا** بیلد شدند؛ از ۲۲۹ تست واحد در `testDebugUnitTest` تعداد ۲۲۸ تست (از جمله تمام تست‌های `BackupRepositoryTest`) پاس شدند و تنها مورد `RemoteSeedUpdateTest` خط ۱۳۷ در کانتینر محلی به دلیل نبود فایل‌های `.gitignore`شدهٔ `seed/` منتظر اجرای گام `scripts/sync_live_seed.py` در GitHub Actions است؛ آزمون‌های `tests/test_android_version_sync.py` (۵ / ۵ موفق) و `bump_android_version.py --check-sync` (موفق) نیز تأیید شدند.
+
+---
+
+## پیوست بازساختاری ماژولار و مستقل از زبان/جهت (Android `5.0` — ۲۰۲۶-۱۲-۲۶)
+
+به دنبال جمع‌بندی ممیزی‌های پوشه `docs/` و درخواست صریح مالک محصول برای جلوگیری از کپی‌کاری قوانین و الگوریتم‌ها بین جهت‌های زبانی (`es -> fa` / `fa -> es` / زبان‌های آینده) و پلتفرم‌ها (وب / اندروید / سرور)، موج نخست استانداردسازی ماژولار اجرا شد:
+
+1. **نقشهٔ جامع معماری (`docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`):** ثبت کامل تمام **۸۴ فایل بالای ۵۰۰ خط** در وب، اندروید، سرور PHP و پایتون همراه با نقشهٔ تفکیک ایمن و قراردادهای مرجع مشترک (`tests/fixtures/`). برای سرور PHP به دلیل نبود باینری `php` در این کانتینر، هیچ ویرایش کور بدون `php -l` انجام نشد و طرح تفکیک دقیق `SyncService.php` و سایر سرویس‌ها مستند شد.
+2. **قرارداد مرجع و رجیستری مستقل از زبان/جهت:**
+   - افزودن `tests/fixtures/language_agnostic_core_contract.json` شامل آزمون‌های `es`، `fa` و زبان فرضی `fr`، حل جهت (`NORMAL`/`REVERSE`)، انتقال‌های `Leitner`/`SM2`/`DifficultyCalculator` و ادغام عمومی محتوای کلمه هنگام ویرایش (حفظ زبان‌های دیگر و حفظ یادداشت قبلی در صورت خالی‌بودن یادداشت جدید).
+   - افزودن `web/js/domain/languageProfile.js` و `android-reference/app/src/main/java/com/manidigit/yadin/domain/language/LanguageProfile.kt` به‌همراه تست‌های هم‌ترازی `tests/language-agnostic-core-contract.test.mjs` و `LanguageAgnosticCoreContractTest.kt`.
+3. **تفکیک `web/js/domain/algorithms.js` (۸۳۷ خط → barrel سازگار ۲۵ خطی):** استخراج به ۷ ماژول تک‌مسئولیتی `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js` (متصل به `LanguageProfile`) و `achievements.js`.
+4. **تفکیک ۶ مودال بزرگ از `web/js/ui/views.js` (۶٬۱۳۹ خط → ۲٬۸۸۰ خط، کاهش بیش از ۵۲٪):** استخراج به `viewConstants.js`، `wordDetailModal.js`، `personalWordModal.js`، `categoryManagerModal.js`، `batchImportModal.js`، `libraryAuditModal.js` و `globalWordModals.js` همراه با `re-export` کامل از `views.js`.
+5. **به‌روزرسانی فهرست کش‌باستینگ `src/App.php`:** حذف ارجاع ناموجود `/web/js/domain/quizAndAchievements.js` و ثبت تمام ماژول‌های فعلی و جدید (**۵۱ / ۵۱ فایل موجود، ۰ مفقود**).
+6. **همگام‌سازی نسخه:** ارتقای نسخهٔ اندروید به **`5.0`** از طریق `scripts/bump_android_version.py --auto` و ثبت هم‌زمان در `version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.

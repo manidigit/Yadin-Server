@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.0 — 2026-12-26
+
+<!-- android:5.0:fa -->
+آغاز بازساختاری ماژولار و مستقل از زبان/جهت یادین: افزودن LanguageProfile و DirectionPair مشترک در وب و اندروید، قرارداد هم‌ترازی language_agnostic_core_contract.json، تفکیک algorithms.js به ماژول‌های تک‌مسئولیتی، تفکیک ۶ مودال بزرگ از views.js و همگام‌سازی کامل فهرست کش‌باستینگ App.php.
+<!-- /android -->
+
+<!-- android:5.0:en -->
+Start language-agnostic modular refactoring: add shared LanguageProfile/DirectionPair registries in Web and Android, canonical language_agnostic_core_contract.json fixture with parity tests, split algorithms.js into focused modules, extract 6 large modals out of views.js (6139 -> 2880 lines), and sync src/App.php asset cache-busting list.
+<!-- /android -->
+
+- افزودن LanguageProfile و LanguageRegistry مشترک و تست هم‌ترازی وب و اندروید روی es، fa و زبان فرضی fr.
+- تفکیک algorithms.js به ۷ ماژول مستقل و نگهداشت barrel سازگار با کدهای فعلی.
+- تفکیک مودال‌های کتابخانه، ایمپورت گروهی، پالایش و مدیریت کلمات عمومی از views.js و کاهش حجم آن از ۶٬۱۳۹ به ۲٬۸۸۰ خط.
+- ثبت کامل ماژول‌های جدید و حذف ارجاع کهنه quizAndAchievements.js در src/App.php.
+
 ## Android 4.9 — 2026-12-26
 
 <!-- android:4.9:fa -->
