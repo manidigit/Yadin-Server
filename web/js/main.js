@@ -963,7 +963,7 @@ Object.assign(
     openModal,
     closeModal,
     refreshStatsForCutoverChange,
-  })
+  }),
   createReviewActions({
     db,
     syncManager,
