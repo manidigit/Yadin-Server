@@ -2,6 +2,19 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.9 — 2026-12-26
+
+<!-- android:4.9:fa -->
+رفع خطای کامپایل برچسب نقش گرامری در صفحه افزودن و ویرایش کلمه، اصلاح پارس JSON در تست واحد پشتیبان با SimpleJson برای اجرای پایدار تست‌های JVM در CI، و همگام‌سازی نسخه جدید.
+<!-- /android -->
+
+<!-- android:4.9:en -->
+Fix GrammarRole label resolution in AddEditWordScreen, replace Android org.json stub calls with pure-Kotlin SimpleJson in BackupRepositoryTest for reliable JVM CI runs, and bump synced Android version to 4.9.
+<!-- /android -->
+
+- اصلاح فراخوانی stringResource(role.toStringRes()) در AddEditWordScreen.kt برای رفع خطای compileDebugKotlin.
+- جایگزینی org.json.JSONObject با SimpleJson.parseObject در تست دوزبانه BackupRepositoryTest.kt برای رفع خطای not mocked در testDebugUnitTest.
+
 ## Android 4.8 — 2026-12-26
 
 <!-- android:4.8:fa -->

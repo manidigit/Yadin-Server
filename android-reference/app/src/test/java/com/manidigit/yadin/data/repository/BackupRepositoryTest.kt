@@ -1,5 +1,10 @@
 package com.manidigit.yadin.data.repository
 
+import com.manidigit.yadin.data.remote.SimpleJson
+import com.manidigit.yadin.data.remote.SimpleJson.arr
+import com.manidigit.yadin.data.remote.SimpleJson.intVal
+import com.manidigit.yadin.data.remote.SimpleJson.obj
+import com.manidigit.yadin.data.remote.SimpleJson.str
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -419,19 +424,21 @@ class BackupRepositoryTest {
             }
         """.trimIndent()
 
-        val root = org.json.JSONObject(bilingualJson)
-        val data = root.getJSONObject("data")
-        assertTrue(data.has("persianConcepts"))
-        assertTrue(data.has("translations"))
-        val faObj = data.getJSONArray("persianConcepts").getJSONObject(0)
-        assertEquals("fa", faObj.getString("languageCode"))
-        assertEquals("زندگی کردن", faObj.getString("fullText"))
-        assertEquals(4, faObj.getInt("priorityStage"))
-        val trObj = data.getJSONArray("translations").getJSONObject(0)
-        assertEquals("es-1", trObj.getString("esId"))
-        assertEquals("fa-1", trObj.getString("faId"))
-        assertEquals(1, trObj.getInt("faOrder"))
-        assertEquals("Quiero vivir en paz", trObj.getString("example"))
+        val root = SimpleJson.parseObject(bilingualJson)
+        val data = root.obj("data")!!
+        assertTrue(data.containsKey("persianConcepts"))
+        assertTrue(data.containsKey("translations"))
+        @Suppress("UNCHECKED_CAST")
+        val faObj = data.arr("persianConcepts").first() as Map<String, Any?>
+        assertEquals("fa", faObj.str("languageCode"))
+        assertEquals("زندگی کردن", faObj.str("fullText"))
+        assertEquals(4, faObj.intVal("priorityStage"))
+        @Suppress("UNCHECKED_CAST")
+        val trObj = data.arr("translations").first() as Map<String, Any?>
+        assertEquals("es-1", trObj.str("esId"))
+        assertEquals("fa-1", trObj.str("faId"))
+        assertEquals(1, trObj.intVal("faOrder"))
+        assertEquals("Quiero vivir en paz", trObj.str("example"))
     }
 
     @Test
