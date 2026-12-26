@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.3 — 2026-12-26
+
+<!-- android:5.3:fa -->
+ماژولارسازی موج چهارم: تفکیک کامل اکشن‌های main.js، صادرکننده JSON و فضای پشتیبان اضطراری و انتخاب اولویت مرور
+<!-- /android -->
+
+<!-- android:5.3:en -->
+Wave 4 modularization: split main.js action modules, BackupJsonExporter/BackupFileStorage, and ReviewPrioritySelection
+<!-- /android -->
+
+- استخراج reviewActions.js، auditActions.js، wordActions.js و settingsActions.js از web/js/main.js (کاهش از ۵٬۲۸۷ به ۱٬۵۱۵ خط)
+- استخراج BackupJsonExporter.kt و BackupFileStorage.kt از BackupRepository.kt (کاهش از ۲٬۳۶۲ به ۱٬۶۳۸ خط)
+- استخراج ReviewPrioritySelection.kt از ReviewRepository.kt با حفظ کامل سازگاری امضاها و رفتار
+
 ## Android 5.2 — 2026-12-26
 
 <!-- android:5.2:fa -->

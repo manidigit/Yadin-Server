@@ -29,7 +29,7 @@
 | `web/js/domain/algorithms.js` | ۸۳۷ | تفکیک به ۷ ماژول مستقل: `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js` (+ نگهداشت `algorithms.js` به‌عنوان barrel) | **انجام‌شده در این مرحله** |
 | `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
 | `web/js/ui/views.js` | ۶٬۱۴۰ → ۳۲ | تفکیک کامل تمام مودال‌ها و نماها به ماژول‌های مستقل (`loginView.js`, `homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `viewConstants.js`, `wordDetailModal.js`, `personalWordModal.js`, `categoryManagerModal.js`, `batchImportModal.js`, `libraryAuditModal.js`, `globalWordModals.js`) + نگه‌داشت `views.js` به‌عنوان barrel ۳۲ خطی | **انجام‌شده (موج ۱ و ۲)** |
-| `web/js/main.js` | ۵٬۲۸۷ → ۳٬۲۸۹ | استخراج `actions/batchImportActions.js` (۶۵۲ خط)، `actions/backupActions.js` (۴۷۰ خط)، `actions/adminActions.js` (۸۶۳ خط)، `core/mainUtils.js` (۴۴ خط) و `core/relationsIndex.js` (۱۰۷ خط)؛ گام بعدی: تفکیک `reviewActions.js` و `wordActions.js` | **بخش عمده انجام‌شده (موج ۳)** |
+| `web/js/main.js` | ۵٬۲۸۷ → ۱٬۵۱۵ | تفکیک کامل به ۹ ماژول: `actions/adminActions.js` (۸۶۳)، `actions/auditActions.js` (۹۹۶)، `actions/backupActions.js` (۴۷۰)، `actions/batchImportActions.js` (۶۵۲)، `actions/reviewActions.js` (۲۹۱)، `actions/settingsActions.js` (۱۳۸)، `actions/wordActions.js` (۵۱۰)، `core/mainUtils.js` (۴۴) و `core/relationsIndex.js` (۱۰۷) — کاهش ۷۱٪ | **انجام‌شده (موج ۳ و ۴)** |
 | `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۱٬۶۴۵ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) با حفظ کامل `re-export`ها | **بخش اول انجام‌شده (موج ۲)** |
 | `web/js/ui/adminView.js` | ۱٬۶۶۸ | تفکیک تب‌های مدیریت و صف پیش‌نویس | برنامه‌ریزی‌شده |
 | `web/js/core/sync.js` | ۱٬۴۰۲ | تفکیک دانلود snapshot، پول/پوش عملیات و نگاشت صف آفلاین | برنامه‌ریزی‌شده |
@@ -51,9 +51,9 @@
 | فایل | خطوط | مسئولیت / هدف تفکیک | وضعیت |
 |---|---:|---|---|
 | `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
-| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ | تفکیک ساخت صف، ثبت پاسخ، کوییز، آمار و مرور معکوس (مدل‌ها قبلاً در `ReviewRepositoryModels.kt` جدا شده‌اند) | برنامه‌ریزی‌شده |
+| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۲٬۶۴۴ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — انتخاب اولویت‌محور و درهم‌چینی متنوع؛ مدل‌ها قبلاً در `ReviewRepositoryModels.kt` جدا شده‌اند) با تفویض کامل در `companion object` | **بخش اول انجام‌شده (موج ۴)** |
 | `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ | تفکیک CRUD عمومی/شخصی، ویرایش مدیر، ایمپورت گروهی و آمار کتابخانه | برنامه‌ریزی‌شده |
-| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۲٬۰۴۰ | استخراج `BackupModels.kt` (۷۵ خط) و `BackupCsvExporter.kt` (۳۴۰ خط) با حفظ کامل سازگاری API؛ گام بعدی: تفکیک بازیابی و `RestoreContext` | **بخش اول انجام‌شده (موج ۳)** |
+| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۱٬۶۳۸ | استخراج `BackupModels.kt` (۷۵ خط)، `BackupCsvExporter.kt` (۳۴۰ خط)، `BackupJsonExporter.kt` (۴۰۵ خط) و `BackupFileStorage.kt` (۷۳ خط) با حفظ کامل سازگاری API | **بخش عمده انجام‌شده (موج ۳ و ۴)** |
 | `data/repository/SeedImporter.kt` | ۲٬۱۵۴ | تفکیک خوانندهٔ بذر، اعمال اصلاحات مهاجرتی و به‌روزرسانی متادیتا | برنامه‌ریزی‌شده |
 | `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ | تفکیک دیالوگ پالایش، فیلتر و ردیف‌های کتابخانه | برنامه‌ریزی‌شده |
 | `data/sync/CloudSyncManager.kt` | ۱٬۹۱۴ | تفکیک pull، push/outbox، همگام‌سازی متادیتای فارسی و کالیبراسیون دشواری | برنامه‌ریزی‌شده |

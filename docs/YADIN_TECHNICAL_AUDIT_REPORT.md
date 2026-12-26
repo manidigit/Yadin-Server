@@ -756,3 +756,24 @@
    - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.1 → 5.2`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
    - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
 
+---
+
+## پیوست موج چهارم بازساختاری ماژولار (`Android 5.3` — ۲۰۲۶-۱۲-۲۶)
+
+1. **ادامه و تکمیل تفکیک اکشن‌های `web/js/main.js` (۳٬۲۸۹ → ۱٬۵۱۵ خط، کاهش مجموعاً ۷۱٪ نسبت به ۵٬۲۸۷ خط اولیه):**
+   - استخراج ۴ ماژول جدید زیر `web/js/actions/`: `reviewActions.js` (۲۹۱ خط)، `auditActions.js` (۹۹۶ خط)، `wordActions.js` (۵۱۰ خط) و `settingsActions.js` (۱۳۸ خط) با حفظ کامل امضاهای `actions.*` و افزودن تابع زمان‌بند `scheduleQuizAutoAdvance`.
+   - هم‌ترازسازی تست ایستای `tests/test_v5_step5_cutover.py` با `web/js/actions/reviewActions.js`.
+2. **تکمیل تفکیک صادرکننده‌ها و ذخیره‌سازی `BackupRepository.kt` (۲٬۰۴۰ → ۱٬۶۳۸ خط):**
+   - استخراج `BackupJsonExporter.kt` (۴۰۵ خط — سریالایزر جریانی JSON و طرح دوزبانه `persianConcepts`/`translations`).
+   - استخراج `BackupFileStorage.kt` (۷۳ خط — مدیریت پوشه `backups` و چرخش ۳ نسخه `safety_backups`).
+3. **آغاز تفکیک هستهٔ خالص `ReviewRepository.kt` (۲٬۸۱۷ → ۲٬۶۴۴ خط):**
+   - استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — محاسبه `userStage`، فیلتر فعال، تقسیم اولویت ۷۰/۳۰ و درهم‌چینی متنوع `interleaveCandidateItems`) با تفویض مستقیم در `companion object` برای سازگاری ۱۰۰٪ با فراخوانی‌ها و تست‌ها.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۴ ماژول جدید وب (**۶۸ / ۶۸ فایل موجود، ۰ مفقود**).
+5. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و ۶ مجموعه تست واحد و Room: `BackupRepositoryTest`: ۱۷/۱۷، `BackupRepositoryRoomIntegrationTest`: ۵/۵، `ReviewRepositoryQueueTest`: ۳/۳، `ReviewQueueRoomIntegrationTest`: ۶/۶، `PersianDifficultyContractTest`: ۳/۳، `LanguageAgnosticCoreContractTest`: ۴/۴): **۳۸ / ۳۸ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.2 → 5.3`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های ایجادشده و ویرایش‌شده: **۰ مورد**.
+
+

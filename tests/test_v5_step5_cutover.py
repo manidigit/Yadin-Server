@@ -65,10 +65,11 @@ class TestV5Step5Cutover(unittest.TestCase):
 
     def test_web_and_android_ui_session_layers_wire_cutover_flags(self):
         main_js = (ROOT / "web/js/main.js").read_text(encoding="utf-8")
+        review_actions_js = (ROOT / "web/js/actions/reviewActions.js").read_text(encoding="utf-8")
         self.assertIn("buildBilingualCatalogIndex(", main_js)
-        self.assertIn("v5CutoverMode: v5Mode", main_js)
-        self.assertIn("bilingualCatalog: activeBilingualCatalog", main_js)
-        self.assertIn("userCardStateMap.set(key, res.userCardState)", main_js)
+        self.assertIn("v5CutoverMode: v5Mode", review_actions_js)
+        self.assertIn("bilingualCatalog: activeBilingualCatalog", review_actions_js)
+        self.assertIn("userCardStateMap.set(key, res.userCardState)", review_actions_js)
 
         views_js = (ROOT / "web/js/ui/reviewViews.js").read_text(encoding="utf-8")
         self.assertIn("actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
