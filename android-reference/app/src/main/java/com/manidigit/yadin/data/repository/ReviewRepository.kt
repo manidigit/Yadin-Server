@@ -1062,177 +1062,34 @@ class ReviewRepository(
         maxNewPublicStage: Int = 3,
         practicedIds: Set<String> = emptySet(),
         fetchEligibleInIds: suspend (List<String>) -> List<String>
-    ): List<String> {
-        if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || baseSelected.isEmpty() || maxCards <= 0) {
-            return baseSelected
-        }
-        val resolvedStages = stageMap.toMutableMap()
-        val missingBaseIds = baseSelected.filter { it !in resolvedStages }
-        if (missingBaseIds.isNotEmpty()) {
-            resolvedStages.putAll(resolveDynamicStageMap(missingBaseIds))
-        }
-        fun stageOf(id: String): Int? = resolvedStages[id]
-
-        val stagedAnchors = baseSelected.filter { stageOf(it) != null }
-        if (stagedAnchors.isEmpty()) return baseSelected
-
-        val scoresByAnchor = mutableMapOf<String, MutableMap<String, Double>>()
-        val blockedByAnchor = mutableMapOf<String, MutableSet<String>>()
-        fun addScore(from: String, to: String, score: Double) {
-            if (from == to || score <= 0.0) return
-            val map = scoresByAnchor.getOrPut(from) { mutableMapOf() }
-            map[to] = maxOf(map[to] ?: 0.0, score)
-        }
-        fun block(from: String, to: String) {
-            blockedByAnchor.getOrPut(from) { mutableSetOf() }.add(to)
-        }
-
-        val relations = database?.conceptRelationDao()?.let { dao ->
-            stagedAnchors.chunked(300).flatMap { dao.getRelationsInvolvingConcepts(it) }
-        }.orEmpty()
-        for (relation in relations) {
-            val score = RelatedReview.relationScore(relation.relationType.name, relation.confidence)
-            if (score == 0.0) {
-                block(relation.sourceConceptId, relation.targetConceptId)
-                block(relation.targetConceptId, relation.sourceConceptId)
-            } else {
-                addScore(relation.sourceConceptId, relation.targetConceptId, score)
-                addScore(relation.targetConceptId, relation.sourceConceptId, score)
-            }
-        }
-        for (anchorId in stagedAnchors) {
-            for (group in LearningGroups.forConcept(anchorId)) {
-                for (member in group.members) {
-                    if (group.requiresSpacing) block(anchorId, member.conceptId)
-                    else addScore(anchorId, member.conceptId, group.educationalValue)
-                }
-            }
-        }
-        for ((anchorId, blocked) in blockedByAnchor) {
-            scoresByAnchor[anchorId]?.keys?.removeAll(blocked)
-        }
-
-        val missingRelIds = scoresByAnchor.values
-            .asSequence()
-            .flatMap { it.keys.asSequence() }
-            .filter { it !in resolvedStages }
-            .distinct()
-            .toList()
-        if (missingRelIds.isNotEmpty()) {
-            resolvedStages.putAll(resolveDynamicStageMap(missingRelIds))
-        }
-
-        val baseSet = baseSelected.toHashSet()
-        val candidateIds = LinkedHashSet<String>()
-        for (anchorId in stagedAnchors) {
-            val anchorStage = stageOf(anchorId) ?: continue
-            val map = scoresByAnchor[anchorId] ?: continue
-            for ((relId, score) in map) {
-                if (score <= 0.0 || relId in baseSet) continue
-                val relStage = stageOf(relId) ?: continue
-                if (relStage <= anchorStage + RELATED_STAGE_TOLERANCE) {
-                    candidateIds.add(relId)
-                }
-            }
-        }
-        val entitledCandidateIds = filterIdsByEntitlement(
-            conceptIds = candidateIds.toList(),
-            isFullAccess = isFullAccess,
-            maxNewPublicStage = maxNewPublicStage,
-            practicedIds = practicedIds,
-            stageMap = resolvedStages
-        )
-        if (entitledCandidateIds.isEmpty()) return baseSelected
-
-        val eligibleSet = entitledCandidateIds.chunked(250)
-            .flatMap { fetchEligibleInIds(it) }
-            .toHashSet()
-        if (eligibleSet.isEmpty()) return baseSelected
-
-        val result = ArrayList<String>(maxCards)
-        val used = HashSet<String>(maxCards)
-        for (anchorId in baseSelected) {
-            if (result.size >= maxCards) break
-            if (used.add(anchorId)) result.add(anchorId)
-            if (result.size >= maxCards) break
-
-            val anchorStage = stageOf(anchorId) ?: continue
-            val map = scoresByAnchor[anchorId] ?: continue
-            val promotable = map.entries
-                .asSequence()
-                .filter { (relId, score) ->
-                    if (score <= 0.0 || relId in used || relId !in eligibleSet) return@filter false
-                    val relStage = stageOf(relId) ?: return@filter false
-                    relStage <= anchorStage + RELATED_STAGE_TOLERANCE
-                }
-                .sortedWith(
-                    compareByDescending<Map.Entry<String, Double>> { it.value }
-                        .thenBy { stageOf(it.key) ?: Int.MAX_VALUE }
-                )
-                .take(minOf(3, maxCards - result.size))
-                .map { it.key }
-                .toList()
-
-            for (relId in promotable) {
-                if (result.size >= maxCards) break
-                if (used.add(relId)) result.add(relId)
-            }
-        }
-        return result
-    }
+    ): List<String> = ReviewRelatedOrdering.promoteRelatedWithTolerance(
+        database = database,
+        baseSelected = baseSelected,
+        maxCards = maxCards,
+        filters = filters,
+        stageMap = stageMap,
+        isFullAccess = isFullAccess,
+        maxNewPublicStage = maxNewPublicStage,
+        practicedIds = practicedIds,
+        stageTolerance = RELATED_STAGE_TOLERANCE,
+        resolveDynamicStageMap = { ids -> resolveDynamicStageMap(ids) },
+        filterIdsByEntitlement = { ids, full, maxStage, practiced, stages ->
+            filterIdsByEntitlement(ids, full, maxStage, practiced, stages)
+        },
+        fetchEligibleInIds = fetchEligibleInIds
+    )
 
     private suspend fun orderFlashcards(
         ids: List<String>,
         filters: ReviewFilters,
         today: String
-    ): List<String> {
-        if (!filters.relatedReview || filters.mode != ReviewMode.FLASHCARD || ids.size < 2) return ids
-        val eligible = ids.toSet()
-        val scores = mutableMapOf<String, MutableMap<String, Double>>()
-        fun addScore(from: String, to: String, score: Double) {
-            if (from == to || from !in eligible || to !in eligible || score <= 0) return
-            val neighbors = scores.getOrPut(from) { mutableMapOf() }
-            neighbors[to] = maxOf(neighbors[to] ?: 0.0, score)
-        }
-
-        val relations = database?.conceptRelationDao()?.let { dao ->
-            ids.chunked(300).flatMap { dao.getRelationsInvolvingConcepts(it) }
-        }.orEmpty()
-        val blocked = mutableMapOf<String, MutableSet<String>>()
-        fun block(from: String, to: String) {
-            blocked.getOrPut(from) { mutableSetOf() }.add(to)
-        }
-        for (relation in relations) {
-            val score = RelatedReview.relationScore(relation.relationType.name, relation.confidence)
-            if (score == 0.0) {
-                block(relation.sourceConceptId, relation.targetConceptId)
-                block(relation.targetConceptId, relation.sourceConceptId)
-            } else {
-                addScore(relation.sourceConceptId, relation.targetConceptId, score)
-                addScore(relation.targetConceptId, relation.sourceConceptId, score)
-            }
-        }
-        for (id in ids) {
-            for (group in LearningGroups.forConcept(id)) {
-                for (member in group.members) {
-                    if (group.requiresSpacing) block(id, member.conceptId)
-                    else addScore(id, member.conceptId, group.educationalValue)
-                }
-            }
-        }
-        for ((id, excluded) in blocked) scores[id]?.keys?.removeAll(excluded)
-        if (scores.values.all { it.isEmpty() }) return ids
-
-        val states = ids.chunked(300)
-            .flatMap { learningDao.getLearningStatesForConceptsByDirection(it, filters.direction) }
-            .associateBy { it.conceptId }
-        return RelatedReview.order(ids, scores, priority = { id ->
-            val state = states[id]
-            val practiced = state != null && (state.lastReviewedDay != null || state.stage != Stage.DAILY ||
-                state.sm2Repetitions > 0 || state.fsrsReps > 0)
-            if (practiced) RelatedReview.priority(state?.nextReviewDay, today) else 3
-        })
-    }
+    ): List<String> = ReviewRelatedOrdering.orderFlashcards(
+        database = database,
+        learningDao = learningDao,
+        ids = ids,
+        filters = filters,
+        today = today
+    )
 
     private suspend fun selectAndInterleaveByCategory(
         rawPoolIds: List<String>,
@@ -1674,19 +1531,8 @@ class ReviewRepository(
         return loadSessionCardsInternal(sessionId, includeLearningGroups = true).cards
     }
 
-    private fun sampleDistinctIndices(size: Int, count: Int, rng: kotlin.random.Random): List<Int> {
-        if (size <= 0 || count <= 0) return emptyList()
-        if (size <= count) return (0 until size).toList()
-        val picked = HashSet<Int>(count * 2)
-        val result = ArrayList<Int>(count)
-        while (result.size < count) {
-            val idx = rng.nextInt(size)
-            if (picked.add(idx)) {
-                result.add(idx)
-            }
-        }
-        return result
-    }
+    private fun sampleDistinctIndices(size: Int, count: Int, rng: kotlin.random.Random): List<Int> =
+        ReviewQuizQuestionBuilder.sampleDistinctIndices(size, count, rng)
 
     suspend fun generateQuizQuestions(sessionId: String): List<QuizQuestion> = withContext(Dispatchers.Default) {
         val session = reviewSessionDao.getSessionById(sessionId)
@@ -1914,16 +1760,6 @@ class ReviewRepository(
             }
         }
 
-        data class DistractorPoolItem(
-            val conceptId: String,
-            val text: String,
-            val categoryId: String?,
-            val categoryIds: Set<String>,
-            val entryType: EntryType,
-            val difficulty: VocabularyDifficulty,
-            val semantic: QuizDistractorScorer.PrecomputedSemantic
-        )
-
         // Precompute semantics ONCE for all unique concept translation entries in pool,
         // prioritizing candidates from session categories before deduplicating by compact key
         val pool = allContents.groupBy { it.conceptId }.mapNotNull { (cId, contentsList) ->
@@ -1931,7 +1767,7 @@ class ReviewRepository(
             if (combinedText.isBlank()) null else {
                 val semantic = QuizDistractorScorer.precomputeSemantic(combinedText)
                 val catSet = multiCategoryMap[cId] ?: emptySet()
-                DistractorPoolItem(
+                ReviewQuizQuestionBuilder.DistractorPoolItem(
                     conceptId = cId,
                     text = combinedText,
                     categoryId = categoryMap[cId],
@@ -1947,8 +1783,8 @@ class ReviewRepository(
 
         // Shuffle and bucket pool ONCE before the 100-card loop (eliminates 400+ list shuffles & full-pool filters)
         val shuffledPool = pool.shuffled(poolRng)
-        val poolByCategory = HashMap<String, MutableList<DistractorPoolItem>>()
-        val poolByEntryType = HashMap<EntryType, MutableList<DistractorPoolItem>>()
+        val poolByCategory = HashMap<String, MutableList<ReviewQuizQuestionBuilder.DistractorPoolItem>>()
+        val poolByEntryType = HashMap<EntryType, MutableList<ReviewQuizQuestionBuilder.DistractorPoolItem>>()
         for (item in shuffledPool) {
             for (catId in item.categoryIds) {
                 poolByCategory.getOrPut(catId) { mutableListOf() }.add(item)
@@ -1982,7 +1818,7 @@ class ReviewRepository(
             val bilingualBlockedIds = if (enforceBilingualBlocks) bilingualBlockedIdsByCard[card.conceptId].orEmpty() else emptySet()
             val bilingualBlockedSems = if (enforceBilingualBlocks) bilingualBlockedSemanticsByCard[card.conceptId].orEmpty() else emptyList()
 
-            fun isCollidingWithCard(item: DistractorPoolItem): Boolean {
+            fun isCollidingWithCard(item: ReviewQuizQuestionBuilder.DistractorPoolItem): Boolean {
                 if (item.conceptId == card.conceptId) return true
                 if (item.conceptId in bilingualBlockedIds) return true
                 if (QuizDistractorScorer.arePrecomputedColliding(item.semantic, correctSemantic)) return true
@@ -1995,128 +1831,20 @@ class ReviewRepository(
                 return false
             }
 
-            fun sharesCardCategory(item: DistractorPoolItem): Boolean {
-                if (cardCategories.isEmpty()) return false
-                for (cat in item.categoryIds) {
-                    if (cat in cardCategories) return true
-                }
-                return false
-            }
-
-            val candidatesToScore = ArrayList<DistractorPoolItem>(240)
-            val seenCandidateIds = HashSet<String>(320)
-
-            fun collectFromList(
-                source: List<DistractorPoolItem>,
-                quota: Int,
-                predicate: (DistractorPoolItem) -> Boolean
-            ) {
-                if (source.isEmpty() || quota <= 0 || candidatesToScore.size >= 240) return
-                var added = 0
-                val n = source.size
-                val startOffset = poolRng.nextInt(n)
-                for (k in 0 until n) {
-                    val item = source[(startOffset + k) % n]
-                    if (item.conceptId in seenCandidateIds) continue
-                    if (!predicate(item)) continue
-                    if (isCollidingWithCard(item)) continue
-                    seenCandidateIds.add(item.conceptId)
-                    candidatesToScore.add(item)
-                    added++
-                    if (added >= quota || candidatesToScore.size >= 240) break
-                }
-            }
-
-            // Prioritize same-category & same-entryType candidates using O(1) bucket lookups with rotating offset
-            if (cardCategories.isNotEmpty()) {
-                val categoryBucket = if (cardCategories.size == 1) {
-                    poolByCategory[cardCategories.first()].orEmpty()
-                } else {
-                    cardCategories.flatMap { poolByCategory[it].orEmpty() }
-                }
-                collectFromList(categoryBucket, 100) { it.entryType == cardEntryType }
-                collectFromList(categoryBucket, 40) { true }
-            }
-            collectFromList(poolByEntryType[cardEntryType].orEmpty(), 60) { true }
-            collectFromList(shuffledPool, 240 - candidatesToScore.size) { item ->
-                cardCategories.isEmpty() || !sharesCardCategory(item)
-            }
-            if (candidatesToScore.size < 240) {
-                collectFromList(shuffledPool, 240 - candidatesToScore.size) { true }
-            }
-
-            data class ScoredCandidate(
-                val poolItem: DistractorPoolItem,
-                val confusabilityScore: Double
-            )
-
-            val scoredCandidates = candidatesToScore.map { cand ->
-                val sharesCategory = sharesCardCategory(cand)
-                val confusability = QuizDistractorScorer.calculateConfusability(
-                    correctSemantic = correctSemantic,
-                    candidateSemantic = cand.semantic,
-                    correctCategory = cardPrimaryCategory,
-                    candidateCategory = cand.categoryId,
-                    correctDifficulty = card.difficulty,
-                    candidateDifficulty = cand.difficulty,
-                    correctEntryType = cardEntryType,
-                    candidateEntryType = cand.entryType,
-                    sameCategoryOverride = sharesCategory
-                )
-                ScoredCandidate(cand, confusability)
-            }
-
-            val sortedCandidates = QuizDistractorScorer.rankCandidatesByLevel(
+            val chosenDistractors = ReviewQuizQuestionBuilder.selectDistractorsForCard(
+                card = card,
                 quizLevel = quizLevel,
-                candidates = scoredCandidates,
-                scoreSelector = { it.confusabilityScore },
-                repeatPenaltySelector = { (usedDistractorCounts[it.poolItem.conceptId] ?: 0) * 0.18 }
+                correctSemantic = correctSemantic,
+                cardCategories = cardCategories,
+                cardEntryType = cardEntryType,
+                cardPrimaryCategory = cardPrimaryCategory,
+                shuffledPool = shuffledPool,
+                poolByCategory = poolByCategory,
+                poolByEntryType = poolByEntryType,
+                usedDistractorCounts = usedDistractorCounts,
+                rng = poolRng,
+                isCollidingWithCard = ::isCollidingWithCard
             )
-
-            val chosenDistractors = ArrayList<DistractorPoolItem>(3)
-            for (cand in sortedCandidates) {
-                if (chosenDistractors.size >= 3) break
-                val collidesWithChosen = chosenDistractors.any { chosen ->
-                    QuizDistractorScorer.arePrecomputedColliding(cand.poolItem.semantic, chosen.semantic)
-                }
-                if (!collidesWithChosen) {
-                    chosenDistractors.add(cand.poolItem)
-                }
-            }
-
-            // Lazy fallback scan on shuffledPool only if scored subset yielded fewer than 3 distractors
-            if (chosenDistractors.size < 3) {
-                for (cand in shuffledPool) {
-                    if (chosenDistractors.size >= 3) break
-                    if (cand.conceptId in seenCandidateIds && chosenDistractors.any { it.conceptId == cand.conceptId }) continue
-                    if (isCollidingWithCard(cand)) continue
-                    val collidesWithChosen = chosenDistractors.any { chosen ->
-                        QuizDistractorScorer.arePrecomputedColliding(cand.semantic, chosen.semantic)
-                    }
-                    if (!collidesWithChosen) {
-                        chosenDistractors.add(cand)
-                    }
-                }
-            }
-
-            // Fallback 1: Relax collision check among chosen distractors if candidate does not collide with correct answer
-            if (chosenDistractors.size < 3) {
-                for (cand in shuffledPool) {
-                    if (chosenDistractors.size >= 3) break
-                    if (isCollidingWithCard(cand)) continue
-                    val candNorm = cand.semantic.normalized
-                    val candCompact = cand.semantic.compact
-                    val matchesCorrect = candNorm == correctSemantic.normalized ||
-                        (candCompact.isNotEmpty() && candCompact == correctSemantic.compact)
-                    val matchesChosen = chosenDistractors.any {
-                        it.semantic.normalized == candNorm ||
-                            (candCompact.isNotEmpty() && it.semantic.compact == candCompact)
-                    }
-                    if (!matchesCorrect && !matchesChosen) {
-                        chosenDistractors.add(cand)
-                    }
-                }
-            }
 
             // If after checking pool we have fewer than 3 distractors,
             // according to Spec 6.6 step 5 and Decision D0.2, random filling is prohibited:

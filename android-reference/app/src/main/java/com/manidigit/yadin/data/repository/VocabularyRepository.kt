@@ -67,6 +67,15 @@ class VocabularyRepository(
     private val conceptRelationDao by lazy { database.conceptRelationDao() }
     private val translationDao by lazy { database.translationDao() }
     private val settingsDao by lazy { database.settingsDao() }
+    private val analyticsRepository by lazy {
+        VocabularyAnalyticsRepository(
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            reviewSessionDao = reviewSessionDao,
+            translationDao = translationDao,
+            isBilingualReverseActive = { dir -> isBilingualReverseActive(dir) }
+        )
+    }
 
     private fun isBilingualReverseFlow(direction: CardDirection): Flow<Boolean> {
         if (direction != CardDirection.REVERSE) return flowOf(false)
@@ -1779,33 +1788,8 @@ class VocabularyRepository(
         return ClockAndDayMath.calculateStreakDays(days, today)
     }
 
-    private fun formatEnrichedNote(entry: ParsedEntry): String? {
-        val isEn = java.util.Locale.getDefault().language == "en"
-        val sep = if (isEn) ", " else "، "
-        val parts = mutableListOf<String>()
-        entry.note?.takeIf { it.isNotBlank() }?.let { parts.add(it.trim()) }
-        entry.grammarNotes?.takeIf { it.isNotBlank() }?.let {
-            parts.add(if (isEn) "Grammar notes: ${it.trim()}" else "نکات گرامری: ${it.trim()}")
-        }
-        if (entry.variants.isNotEmpty()) {
-            val vText = entry.variants.joinToString(sep) {
-                if (it.translationText.isNullOrBlank()) it.sourceText else "${it.sourceText} (${it.translationText})"
-            }
-            parts.add(if (isEn) "Forms & variants: $vText" else "اشکال و گونه‌ها: $vText")
-        }
-        if (entry.breakdowns.isNotEmpty()) {
-            val bText = entry.breakdowns.joinToString(" + ") { "${it.sourcePart}: ${it.translationPart}" }
-            parts.add(if (isEn) "Component breakdown: $bText" else "تحلیل اجزاء: $bText")
-        }
-        if (entry.relations.isNotEmpty()) {
-            val rText = entry.relations.joinToString(sep) { "${it.relationType.toPersianLabel()}: ${it.relatedSourceText}" }
-            parts.add(if (isEn) "Lexical relations: $rText" else "روابط کلمات: $rText")
-        }
-        entry.possibleCorrection?.takeIf { it.isNotBlank() }?.let {
-            parts.add(if (isEn) "Suggested correction: ${it.trim()}" else "اصلاح پیشنهادی: ${it.trim()}")
-        }
-        return parts.joinToString("\n").ifBlank { null }
-    }
+    private fun formatEnrichedNote(entry: ParsedEntry): String? =
+        VocabularyNoteFormatter.formatEnrichedNote(entry)
 
     private suspend fun updateConceptDifficulty(conceptId: String, difficulty: VocabularyDifficulty) {
         val now = System.currentTimeMillis()
@@ -2205,181 +2189,15 @@ class VocabularyRepository(
         return effectiveCorrections.apply()
     }
 
-    suspend fun getRetentionMetrics(direction: CardDirection): com.manidigit.yadin.domain.model.RetentionMetrics {
-        val bilingualReverse = isBilingualReverseActive(direction)
-        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
-            return com.manidigit.yadin.domain.model.RetentionMetrics(
-                retentionScore = 0,
-                totalWords = 0,
-                practicedWords = 0,
-                learnedWords = 0,
-                monthlyWords = 0,
-                weeklyWords = 0,
-                dailyWords = 0,
-                unreviewedWords = 0,
-                hasSamples = false,
-                isCatalogEmpty = true,
-                youngRetentionScore = null,
-                matureRetentionScore = null
-            )
-        }
-        val promptLang = if (bilingualReverse) "fa" else "es"
-        val requireEsLink = if (bilingualReverse) 1 else 0
-        val totalActive = conceptDao.getActiveConceptCountForPrompt(promptLang, requireEsLink)
-        if (totalActive <= 0) {
-            return com.manidigit.yadin.domain.model.RetentionMetrics(
-                retentionScore = 0,
-                totalWords = 0,
-                practicedWords = 0,
-                learnedWords = 0,
-                monthlyWords = 0,
-                weeklyWords = 0,
-                dailyWords = 0,
-                unreviewedWords = 0,
-                hasSamples = false,
-                isCatalogEmpty = true,
-                youngRetentionScore = null,
-                matureRetentionScore = null
-            )
-        }
-        val learned = learningDao.getCountByStageForPrompt(direction, Stage.LEARNED, promptLang, requireEsLink)
-        val monthly = learningDao.getCountByStageForPrompt(direction, Stage.MONTHLY, promptLang, requireEsLink)
-        val weekly = learningDao.getCountByStageForPrompt(direction, Stage.WEEKLY, promptLang, requireEsLink)
-        val practicedDaily = learningDao.getPracticedCountByStageForPrompt(direction, Stage.DAILY, promptLang, requireEsLink)
-        val practiced = learned + monthly + weekly + practicedDaily
-        val unreviewed = (totalActive - practiced).coerceAtLeast(0)
+    suspend fun getRetentionMetrics(direction: CardDirection): com.manidigit.yadin.domain.model.RetentionMetrics =
+        analyticsRepository.getRetentionMetrics(direction)
 
-        val weightedScore = if (practiced > 0) {
-            val raw = (learned * 100.0 + monthly * 80.0 + weekly * 60.0 + practicedDaily * 35.0) / totalActive
-            raw.roundToInt().coerceIn(0, 100)
-        } else 0
-        val youngCount = weekly + practicedDaily
-        val youngScore = if (youngCount > 0) {
-            ((weekly * 60.0 + practicedDaily * 35.0) / youngCount).roundToInt().coerceIn(0, 100)
-        } else null
-        val matureCount = learned + monthly
-        val matureScore = if (matureCount > 0) {
-            ((learned * 100.0 + monthly * 80.0) / matureCount).roundToInt().coerceIn(0, 100)
-        } else null
+    suspend fun getUpcomingDueForecast(direction: CardDirection): List<com.manidigit.yadin.domain.model.ReviewForecastItem> =
+        analyticsRepository.getUpcomingDueForecast(direction)
 
-        return com.manidigit.yadin.domain.model.RetentionMetrics(
-            retentionScore = weightedScore,
-            totalWords = totalActive,
-            practicedWords = practiced,
-            learnedWords = learned,
-            monthlyWords = monthly,
-            weeklyWords = weekly,
-            dailyWords = practicedDaily,
-            unreviewedWords = unreviewed,
-            hasSamples = practiced > 0,
-            isCatalogEmpty = false,
-            youngRetentionScore = youngScore,
-            matureRetentionScore = matureScore
-        )
-    }
+    suspend fun getStudyHourBuckets(direction: CardDirection? = null): List<com.manidigit.yadin.domain.model.StudyHourBucket> =
+        analyticsRepository.getStudyHourBuckets(direction)
 
-    suspend fun getUpcomingDueForecast(direction: CardDirection): List<com.manidigit.yadin.domain.model.ReviewForecastItem> {
-        val today = ClockAndDayMath.todayDayString()
-        val day1 = ClockAndDayMath.addDays(today, 1)
-        val day3 = ClockAndDayMath.addDays(today, 3)
-        val day7 = ClockAndDayMath.addDays(today, 7)
-
-        val bilingualReverse = isBilingualReverseActive(direction)
-        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
-            return listOf(
-                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 1, dayString = day1, dueCount = 0),
-                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 3, dayString = day3, dueCount = 0),
-                com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 7, dayString = day7, dueCount = 0)
-            )
-        }
-        val promptLang = if (bilingualReverse) "fa" else "es"
-        val requireEsLink = if (bilingualReverse) 1 else 0
-
-        val overdueCount = learningDao.getOverduePracticedCountForPrompt(direction, today, promptLang, requireEsLink)
-        val scheduledList = learningDao.getScheduledReviewsByDayForPrompt(direction, day1, day7, promptLang, requireEsLink)
-        val scheduledMap = scheduledList.associateBy { it.nextReviewDay }
-
-        val tomorrowCount = overdueCount + (scheduledMap[day1]?.count ?: 0)
-
-        var next3DaysCount = overdueCount
-        for (i in 1..3) {
-            val d = ClockAndDayMath.addDays(today, i)
-            next3DaysCount += scheduledMap[d]?.count ?: 0
-        }
-
-        var next7DaysCount = overdueCount
-        for (i in 1..7) {
-            val d = ClockAndDayMath.addDays(today, i)
-            next7DaysCount += scheduledMap[d]?.count ?: 0
-        }
-
-        return listOf(
-            com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 1, dayString = day1, dueCount = tomorrowCount),
-            com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 3, dayString = day3, dueCount = next3DaysCount),
-            com.manidigit.yadin.domain.model.ReviewForecastItem(dayOffset = 7, dayString = day7, dueCount = next7DaysCount)
-        )
-    }
-
-    suspend fun getStudyHourBuckets(direction: CardDirection? = null): List<com.manidigit.yadin.domain.model.StudyHourBucket> {
-        val history = if (direction != null) {
-            reviewSessionDao.getRecentReviewTimestamps(2000, direction)
-        } else {
-            reviewSessionDao.getRecentReviewTimestamps(2000)
-        }
-        val zone = java.time.ZoneId.systemDefault()
-
-        val buckets = com.manidigit.yadin.domain.model.StudyHourSlot.entries.associateWith {
-            mutableListOf<Boolean>()
-        }
-
-        for (item in history) {
-            val hour = try {
-                java.time.Instant.ofEpochMilli(item.reviewedAt).atZone(zone).hour
-            } catch (_: Exception) {
-                12
-            }
-            val slot = when (hour) {
-                in 6..11 -> com.manidigit.yadin.domain.model.StudyHourSlot.MORNING
-                in 12..16 -> com.manidigit.yadin.domain.model.StudyHourSlot.AFTERNOON
-                in 17..20 -> com.manidigit.yadin.domain.model.StudyHourSlot.EVENING
-                else -> com.manidigit.yadin.domain.model.StudyHourSlot.NIGHT
-            }
-            buckets[slot]?.add(item.isCorrect)
-        }
-
-        return com.manidigit.yadin.domain.model.StudyHourSlot.entries.map { slot ->
-            val list = buckets[slot] ?: emptyList()
-            val total = list.size
-            val correct = list.count { it }
-            val acc = if (total > 0) ((correct.toFloat() / total) * 100).toInt() else 0
-            com.manidigit.yadin.domain.model.StudyHourBucket(
-                slot = slot,
-                reviewCount = total,
-                correctCount = correct,
-                accuracyPercent = acc
-            )
-        }
-    }
-
-    suspend fun getCategoryMasteryBreakdown(direction: CardDirection): List<com.manidigit.yadin.domain.model.CategoryMasteryItem> {
-        val bilingualReverse = isBilingualReverseActive(direction)
-        if (bilingualReverse && translationDao.getActiveFaPromptCount() == 0) {
-            return emptyList()
-        }
-        val raw = conceptDao.getCategoryMasteryRawForPrompt(
-            direction = direction,
-            promptLanguage = if (bilingualReverse) "fa" else "es",
-            requireEsLink = if (bilingualReverse) 1 else 0
-        )
-        return raw.map { r ->
-            val pct = if (r.totalWords > 0) ((r.learnedWords.toFloat() / r.totalWords) * 100).toInt() else 0
-            com.manidigit.yadin.domain.model.CategoryMasteryItem(
-                categoryId = r.categoryId,
-                categoryName = r.categoryName,
-                totalWords = r.totalWords,
-                learnedWords = r.learnedWords,
-                masteryPercent = pct
-            )
-        }
-    }
+    suspend fun getCategoryMasteryBreakdown(direction: CardDirection): List<com.manidigit.yadin.domain.model.CategoryMasteryItem> =
+        analyticsRepository.getCategoryMasteryBreakdown(direction)
 }

@@ -1,6 +1,6 @@
 # یادین | نمایه یکپارچه و راهنمای جامع مستندات (Master Documentation Index)
 
-به‌روزرسانی ۲۶ دسامبر ۲۰۲۶ (نسخه اندروید `5.3` · دیتابیس Room `18` · سرور و وب Rev 144)  
+به‌روزرسانی ۲۶ دسامبر ۲۰۲۶ (نسخه اندروید `5.4` · دیتابیس Room `18` · سرور و وب Rev 144)  
 [معرفی کلی برنامه](../README.md) · [تاریخچهٔ تغییرات و انتشارات](../CHANGELOG.md) · [مشخصات کامل محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md)
 
 ---
@@ -32,8 +32,8 @@
 
 | نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
 |---|---|---|---|---|
-| **`YADIN_TECHNICAL_AUDIT_REPORT.md`** | بیش از ۷۷۵ خط (۱۲۳+ کیلوبایت) | **گزارش جامع ممیزی فنی و معماری سامانه در ۳۸ فصل:** تحلیل بدهی فنی، فایل‌های بزرگ، ریسک‌های داده و پیوست‌های تکمیلی: رفع هنگ مرور معکوس (Android 4.4)، پالایش سه‌لایه کلمات (Android 4.6)، رفع کمبود حافظه MariaDB در مهاجرت 025 و حلقه بازبینی وب (Android 4.7)، اصلاحات Android 4.8 (ویرایش مدیر، دشواری افعال فارسی، مهاجرت 026، صوت فارسی و پشتیبان صریح `persianConcepts`/`translations`)، بازساختاری ماژولار مستقل از زبان/جهت موج اول (Android 5.0)، موج دوم (Android 5.1)، موج سوم (طبقه‌بند مستقل فارسی در وب با تست قرارداد مشترک، تفکیک اولیه `web/js/main.js` و استخراج `BackupModels.kt`/`BackupCsvExporter.kt` در Android 5.2) و موج چهارم: تکمیل تفکیک اکشن‌های `web/js/main.js` تا ۱٬۵۱۵ خط، استخراج `BackupJsonExporter.kt`/`BackupFileStorage.kt` و `ReviewPrioritySelection.kt` (Android 5.3). | **مصوب و فعال** | [مشاهده سند](YADIN_TECHNICAL_AUDIT_REPORT.md) |
-| **`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`** | زنده | **نقشهٔ معماری ماژولار و مستقل از زبان/جهت:** فهرست کامل ۸۴ فایل بالای ۵۰۰ خط، قراردادهای مرجع مشترک (`tests/fixtures/` از جمله `persian_difficulty_contract.json`) و وضعیت تکمیل موج‌های ۱ تا ۴ در وب، اندروید، سرور PHP و پایتون. | **زنده و فعال** | [مشاهده سند](MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md) |
+| **`YADIN_TECHNICAL_AUDIT_REPORT.md`** | بیش از ۷۷۵ خط (۱۲۳+ کیلوبایت) | **گزارش جامع ممیزی فنی و معماری سامانه در ۳۸ فصل:** تحلیل بدهی فنی، فایل‌های بزرگ، ریسک‌های داده و پیوست‌های تکمیلی: رفع هنگ مرور معکوس (Android 4.4)، پالایش سه‌لایه کلمات (Android 4.6)، رفع کمبود حافظه MariaDB در مهاجرت 025 و حلقه بازبینی وب (Android 4.7)، اصلاحات Android 4.8 (ویرایش مدیر، دشواری افعال فارسی، مهاجرت 026، صوت فارسی و پشتیبان صریح `persianConcepts`/`translations`)، بازساختاری ماژولار مستقل از زبان/جهت موج اول (Android 5.0)، موج دوم (Android 5.1)، موج سوم (طبقه‌بند مستقل فارسی در وب با تست قرارداد مشترک، تفکیک اولیه `web/js/main.js` و استخراج `BackupModels.kt`/`BackupCsvExporter.kt` در Android 5.2)، موج چهارم: تکمیل تفکیک اکشن‌های `web/js/main.js` تا ۱٬۵۱۵ خط، استخراج `BackupJsonExporter.kt`/`BackupFileStorage.kt` و `ReviewPrioritySelection.kt` (Android 5.3) و موج پنجم: تفکیک `adminView.js` (۱٬۶۶۸ → ۹۰۱)، `reviewEngine.js` (۱٬۶۴۵ → ۱٬۲۹۹)، `sync.js` (۱٬۴۰۲ → ۱٬۳۶۰)، استخراج `VocabularyAnalyticsRepository.kt`/`VocabularyNoteFormatter.kt` و حذف تکرار گراف روابط با `ReviewRelatedOrdering.kt`/`ReviewQuizQuestionBuilder.kt` (Android 5.4). | **مصوب و فعال** | [مشاهده سند](YADIN_TECHNICAL_AUDIT_REPORT.md) |
+| **`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`** | زنده | **نقشهٔ معماری ماژولار و مستقل از زبان/جهت:** فهرست کامل ۸۴ فایل بالای ۵۰۰ خط، قراردادهای مرجع مشترک (`tests/fixtures/` از جمله `persian_difficulty_contract.json`) و وضعیت تکمیل موج‌های ۱ تا ۵ در وب، اندروید، سرور PHP و پایتون. | **زنده و فعال** | [مشاهده سند](MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md) |
 
 ### دسته ۳: ممیزی‌های عمیق سورس‌کد و باگ‌ها (Deep Code Audits & Bug Trackers)
 

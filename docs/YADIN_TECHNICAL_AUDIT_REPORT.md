@@ -777,3 +777,23 @@
    - بررسی واژهٔ ممنوعه در تمام فایل‌های ایجادشده و ویرایش‌شده: **۰ مورد**.
 
 
+
+
+---
+
+## پیوست موج پنجم بازساختاری ماژولار (`Android 5.4` — ۲۰۲۶-۱۲-۲۶)
+
+1. **تفکیک ماژول‌های فرانت‌اند وب (`web/js/`) با حفظ کامل `re-export`ها:**
+   - `web/js/ui/adminView.js` (**۱٬۶۶۸ → ۹۰۱ خط**، کاهش ۴۶٪): استخراج `adminSubscriptionModal.js` (۴۵۴ خط — مودال مدیریت اشتراک، برچسب‌ها، خلاصه مدت و دیالوگ تأیید کاهش) و `adminStorageAndOtaCards.js` (۳۴۹ خط — کارت‌های ورود بذر رسمی، نسخه اندروید OTA و تشخیص حجم دیتابیس).
+   - `web/js/core/reviewEngine.js` (**۱٬۶۴۵ → ۱٬۲۹۹ خط**؛ کاهش نسبت به ۲٬۰۹۸ خط اولیه: ۳۸٪): استخراج `reviewSelection.js` (۳۰۵ خط — محاسبه `userStage`، تقسیم اولویت ۷۰/۳۰ و ارتقای کلمات مرتبط مستقل از زبان/جهت) و `reviewAchievements.js` (۸۶ خط — شمارش آزمون‌های کامل، ارزیابی نشان‌ها و گروه‌بندی سطحی).
+   - `web/js/core/sync.js` (**۱٬۴۰۲ → ۱٬۳۶۰ خط**): استخراج `syncRetry.js` (۴۹ خط — ابزار مستقل تشخیص خطای گذرای شبکه/سرور و بازتلاش خواندن HTTP).
+2. **تفکیک هسته‌های مستقل مخازن اندروید (`data/repository/`) بدون تغییر API عمومی یا رفتار Room:**
+   - `ReviewRepository.kt` (**۲٬۶۴۴ → ۲٬۳۷۲ خط**؛ کاهش از ۲٬۸۱۷ خط اولیه: ۴۴۵ خط): استخراج `ReviewRelatedOrdering.kt` (۱۸۵ خط — اشتراک‌گذاری سازندهٔ گراف روابط `buildRelationScoreGraph` و حذف تکرار بین `promoteRelatedWithTolerance` و `orderFlashcards`) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — نمونه‌برداری، امتیازدهی سردرگمی و انتخاب گزینه‌های آزمون مستقل از زبان).
+   - `VocabularyRepository.kt` (**۲٬۳۸۵ → ۲٬۲۰۳ خط**): استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط — آمار ماندگاری، پیش‌بینی مرور، بازه‌های ساعتی و تسلط دسته‌ها) و `VocabularyNoteFormatter.kt` (۳۸ خط — قالب‌بندی خالص یادداشت‌های غنی‌شده).
+3. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۵ ماژول جدید وب (**۷۲ / ۷۲ فایل موجود، ۰ مفقود**).
+4. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و ۴ مجموعه تست واحد و Room: `ReviewQueueRoomIntegrationTest`: ۶/۶، `ReviewRepositoryQueueTest`: ۳/۳، `PersianDifficultyContractTest`: ۳/۳، `LanguageAgnosticCoreContractTest`: ۴/۴): **۱۶ / ۱۶ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.3 → 5.4`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های ایجادشده و ویرایش‌شده: **۰ مورد**.

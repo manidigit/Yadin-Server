@@ -30,9 +30,9 @@
 | `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
 | `web/js/ui/views.js` | ۶٬۱۴۰ → ۳۲ | تفکیک کامل تمام مودال‌ها و نماها به ماژول‌های مستقل (`loginView.js`, `homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `viewConstants.js`, `wordDetailModal.js`, `personalWordModal.js`, `categoryManagerModal.js`, `batchImportModal.js`, `libraryAuditModal.js`, `globalWordModals.js`) + نگه‌داشت `views.js` به‌عنوان barrel ۳۲ خطی | **انجام‌شده (موج ۱ و ۲)** |
 | `web/js/main.js` | ۵٬۲۸۷ → ۱٬۵۱۵ | تفکیک کامل به ۹ ماژول: `actions/adminActions.js` (۸۶۳)، `actions/auditActions.js` (۹۹۶)، `actions/backupActions.js` (۴۷۰)، `actions/batchImportActions.js` (۶۵۲)، `actions/reviewActions.js` (۲۹۱)، `actions/settingsActions.js` (۱۳۸)، `actions/wordActions.js` (۵۱۰)، `core/mainUtils.js` (۴۴) و `core/relationsIndex.js` (۱۰۷) — کاهش ۷۱٪ | **انجام‌شده (موج ۳ و ۴)** |
-| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۱٬۶۴۵ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) با حفظ کامل `re-export`ها | **بخش اول انجام‌شده (موج ۲)** |
-| `web/js/ui/adminView.js` | ۱٬۶۶۸ | تفکیک تب‌های مدیریت و صف پیش‌نویس | برنامه‌ریزی‌شده |
-| `web/js/core/sync.js` | ۱٬۴۰۲ | تفکیک دانلود snapshot، پول/پوش عملیات و نگاشت صف آفلاین | برنامه‌ریزی‌شده |
+| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۱٬۲۹۹ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) در موج ۲ و استخراج `reviewSelection.js` (۳۰۵ خط) و `reviewAchievements.js` (۸۶ خط) در موج ۵ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۲ و ۵)** |
+| `web/js/ui/adminView.js` | ۱٬۶۶۸ → ۹۰۱ | استخراج `adminSubscriptionModal.js` (۴۵۴ خط) و `adminStorageAndOtaCards.js` (۳۴۹ خط) با حفظ `re-export`های عمومی — کاهش ۴۶٪ | **بخش عمده انجام‌شده (موج ۵)** |
+| `web/js/core/sync.js` | ۱٬۴۰۲ → ۱٬۳۶۰ | استخراج ابزار خالص بازتلاش خواندن HTTP (`syncRetry.js` — ۴۹ خط) با حفظ `re-export`ها و کل قراردادهای همگام‌سازی | **بخش اول انجام‌شده (موج ۵)** |
 | `web/js/domain/vocabularyAudit.js` | ۱٬۳۷۶ | عمومی‌سازی پایپ‌لاین ممیزی بر پایهٔ `LanguageProfile` و تفکیک از قوانین خاص زبان | برنامه‌ریزی‌شده |
 | `web/js/domain/vocabularyParser.js` | ۱٬۲۸۴ | تفکیک توکنایزر، تشخیص نوع مدخل و نرمال‌ساز بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
 | `web/js/domain/persianHygiene.js` | ۱٬۱۴۲ | تبدیل به آداپتور پروفایل `fa` با تفکیک قوانین نگارشی و داده‌های لغوی | برنامه‌ریزی‌شده |
@@ -51,8 +51,8 @@
 | فایل | خطوط | مسئولیت / هدف تفکیک | وضعیت |
 |---|---:|---|---|
 | `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
-| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۲٬۶۴۴ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — انتخاب اولویت‌محور و درهم‌چینی متنوع؛ مدل‌ها قبلاً در `ReviewRepositoryModels.kt` جدا شده‌اند) با تفویض کامل در `companion object` | **بخش اول انجام‌شده (موج ۴)** |
-| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ | تفکیک CRUD عمومی/شخصی، ویرایش مدیر، ایمپورت گروهی و آمار کتابخانه | برنامه‌ریزی‌شده |
+| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۲٬۳۷۲ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — موج ۴) و در موج ۵ استخراج `ReviewRelatedOrdering.kt` (۱۸۵ خط — حذف تکرار ساخت گراف روابط بین `promoteRelatedWithTolerance` و `orderFlashcards`) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — نمونه‌برداری و امتیازدهی مستقل از زبان گزینه‌های آزمون) با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۴ و ۵)** |
+| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ → ۲٬۲۰۳ | استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط — آمار ماندگاری، پیش‌بینی مرور، بازه‌های ساعتی و تسلط دسته‌ها) و `VocabularyNoteFormatter.kt` (۳۸ خط — قالب‌بندی خالص یادداشت غنی‌شده) در موج ۵ | **بخش اول انجام‌شده (موج ۵)** |
 | `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۱٬۶۳۸ | استخراج `BackupModels.kt` (۷۵ خط)، `BackupCsvExporter.kt` (۳۴۰ خط)، `BackupJsonExporter.kt` (۴۰۵ خط) و `BackupFileStorage.kt` (۷۳ خط) با حفظ کامل سازگاری API | **بخش عمده انجام‌شده (موج ۳ و ۴)** |
 | `data/repository/SeedImporter.kt` | ۲٬۱۵۴ | تفکیک خوانندهٔ بذر، اعمال اصلاحات مهاجرتی و به‌روزرسانی متادیتا | برنامه‌ریزی‌شده |
 | `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ | تفکیک دیالوگ پالایش، فیلتر و ردیف‌های کتابخانه | برنامه‌ریزی‌شده |

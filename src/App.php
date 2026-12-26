@@ -398,9 +398,12 @@ final class App
             '/web/js/core/mainUtils.js',
             '/web/js/core/quizBuilder.js',
             '/web/js/core/relationsIndex.js',
+            '/web/js/core/reviewAchievements.js',
             '/web/js/core/reviewEngine.js',
+            '/web/js/core/reviewSelection.js',
             '/web/js/core/reviewSettings.js',
             '/web/js/core/sync.js',
+            '/web/js/core/syncRetry.js',
             '/web/js/domain/achievements.js',
             '/web/js/domain/algorithms.js',
             '/web/js/domain/backupMerge.js',
@@ -450,6 +453,8 @@ final class App
             '/web/js/ui/adminView.js',
             '/web/js/ui/adminDirectory.js',
             '/web/js/ui/adminPersianCatalogCard.js',
+            '/web/js/ui/adminStorageAndOtaCards.js',
+            '/web/js/ui/adminSubscriptionModal.js',
             '/web/js/ui/profileModal.js',
         ] as $relAsset) {
             $assetFile = $root . $relAsset;

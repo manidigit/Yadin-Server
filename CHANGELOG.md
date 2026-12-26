@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.4 — 2026-12-26
+
+<!-- android:5.4:fa -->
+موج پنجم ماژولارسازی: جداسازی تحلیل‌های آمار، قالب‌بندی یادداشت‌ها، گراف روابط مرور، سازنده گزینه‌های آزمون و ماژول‌های مستقل وب بدون تغییر رفتار.
+<!-- /android -->
+
+<!-- android:5.4:en -->
+Wave 5 modularization: extracted vocabulary analytics, note formatter, shared related-review graph builder, quiz distractor builder, and standalone web modules with zero behavior changes.
+<!-- /android -->
+
 ## Android 5.3 — 2026-12-26
 
 <!-- android:5.3:fa -->
