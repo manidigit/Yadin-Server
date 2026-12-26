@@ -1,3 +1,5 @@
+import { el, svgIcon } from '../core/dom.js';
+
 /**
  * Shared UI label/badge constants and small formatters used across Yadin Web views and modals.
  */
@@ -70,3 +72,17 @@ export function formatWebDueText(ls) {
   if (ls.nextReviewDay) return ls.nextReviewDay;
   return 'سررسید امروز';
 }
+
+export function geminiSectionHead(title, iconName, toneClass, rightExtra = null, subtitle = null) {
+  return el('div', { className: 'section-head' },
+    el('div', { className: 'section-head-main' },
+      el('span', { className: `section-icon-circle ${toneClass}` }, svgIcon(iconName, 20)),
+      el('div', {},
+        el('h3', { className: 'section-title' }, title),
+        subtitle ? el('div', { className: 'section-sub' }, subtitle) : null
+      )
+    ),
+    rightExtra
+  );
+}
+

@@ -34,273 +34,41 @@ import {
 } from '../domain/algorithms.js';
 import { buildBilingualQuizQuestion, buildReverseFaPromptPool, collectOppositePracticedPromptIds } from '../domain/bilingualReview.js';
 
-export const GRAMMAR_ROLE_LABELS = {
-  VERB: 'فعل',
-  NOUN: 'اسم',
-  ADJECTIVE: 'صفت',
-  ADVERB: 'قید',
-  EXPRESSION: 'عبارت / اصطلاح',
-  OTHER: 'سایر',
+import {
+  BIDIRECTIONAL_RELATION_TYPES,
+  DEFAULT_SETTINGS,
+  GRAMMAR_ROLE_LABELS,
+  RELATION_TYPE_LABELS,
+  extractConceptTexts,
+  getPromptAndAnswer,
+  mergeSettings,
+  resolveActivePromptPool,
+  resolveEffectiveAlgorithm,
+  resolveEffectiveV5CutoverMode,
+  resolveReviewCutoverMode,
+} from './reviewSettings.js';
+import { buildQuizQuestion, shuffleInPlace } from './quizBuilder.js';
+
+export {
+  BIDIRECTIONAL_RELATION_TYPES,
+  DEFAULT_SETTINGS,
+  GRAMMAR_ROLE_LABELS,
+  RELATION_TYPE_LABELS,
+  buildQuizQuestion,
+  extractConceptTexts,
+  getPromptAndAnswer,
+  mergeSettings,
+  resolveActivePromptPool,
+  resolveEffectiveAlgorithm,
+  resolveEffectiveV5CutoverMode,
+  resolveReviewCutoverMode,
+  shuffleInPlace,
 };
-
-export const RELATION_TYPE_LABELS = {
-  SYNONYM: 'مترادف',
-  ANTONYM: 'متضاد',
-  USED_IN: 'به‌کاررفته در',
-  INFLECTED_FORM: 'شکل صرف‌شده',
-  CONTRAST: 'متمایز با',
-  EXAMPLE_OF: 'نمونه‌ای از',
-  RELATED_TO: 'مرتبط با',
-  DERIVED_FROM: 'مشتق از',
-  NEGATIVE_FORM: 'شکل منفی',
-};
-
-export const BIDIRECTIONAL_RELATION_TYPES = new Set([
-  'SYNONYM',
-  'ANTONYM',
-  'CONTRAST',
-  'RELATED_TO',
-]);
-
-export const DEFAULT_SETTINGS = {
-  // Core scheduling & review settings (synchronized bidirectionally with Android SettingsRepository)
-  reviewAlgorithm: 'FSRS',
-  desiredRetention: 0.90,
-  fsrsDesiredRetention: 0.90,
-  dailyGoal: 20,
-  defaultDirection: 'NORMAL',
-  appLanguageDirection: 'NORMAL',
-  defaultMode: 'FLASHCARD',
-  defaultReviewMode: 'FLASHCARD',
-  defaultQuizLevel: 'BEGINNER',
-  difficultyThreshold: 2,
-  // Appearance & UI settings (Android parity)
-  themeId: 'gemini',
-  isDark: true,
-  themeMode: 'DARK',
-  uiLanguage: 'fa',
-  // Audio & Review UX settings (Android parity)
-  showCategoryInReview: false,
-  ttsEnabled: true,
-  ttsAutoPlay: true,
-  ttsSpeechRate: 1.0,
-  quizAutoAdvanceSeconds: 5,
-  // Architecture v5 Step 5 reversible cutover settings (rollback-safe defaults)
-  v5BilingualReviewMode: 'legacy',
-  v5LazyCardStateReads: false,
-  v5LegacyDualWrite: true,
-  v5NToOneRule: 'conservative',
-  v5MonitoringWindowDays: 30,
-};
-
-export function resolveReviewCutoverMode(settings) {
-  const raw = String(settings?.v5BilingualReviewMode || 'legacy').trim().toLowerCase();
-  if (raw === 'shadow' || raw === 'bilingual') return raw;
-  return 'legacy';
-}
-
-export function resolveEffectiveV5CutoverMode(settings, serverCutover = null) {
-  const localMode = resolveReviewCutoverMode(settings);
-  if (localMode !== 'legacy') return localMode;
-  const serverRaw = String(serverCutover?.reviewMode || '').trim().toLowerCase();
-  if (serverRaw === 'shadow' || serverRaw === 'bilingual') return serverRaw;
-  return 'legacy';
-}
-
-/**
- * Shared prompt-pool selector across Dashboard stats, Review Setup counts, Library view,
- * and Review Session builder so REVERSE deduplicated Persian counts stay strictly consistent.
- */
-export function resolveActivePromptPool({
-  concepts = [],
-  direction = 'NORMAL',
-  settings = null,
-  v5CutoverMode = null,
-  serverCutover = null,
-  bilingualCatalog = null,
-  currentUserId = null,
-} = {}) {
-  const activeDir = String(direction || settings?.defaultDirection || settings?.appLanguageDirection || 'NORMAL').toUpperCase() === 'REVERSE'
-    ? 'REVERSE'
-    : 'NORMAL';
-  const effectiveMode = v5CutoverMode
-    ? resolveReviewCutoverMode({ v5BilingualReviewMode: v5CutoverMode })
-    : resolveEffectiveV5CutoverMode(settings || {}, serverCutover);
-  if (activeDir === 'REVERSE' && effectiveMode === 'bilingual') {
-    if (!bilingualCatalog?.faById?.size) {
-      return {
-        pool: [],
-        isReverseFaPool: true,
-        catalogPreparing: true,
-        effectiveMode,
-        activeDir,
-      };
-    }
-    return {
-      pool: buildReverseFaPromptPool(bilingualCatalog, { currentUserId }),
-      isReverseFaPool: true,
-      catalogPreparing: false,
-      effectiveMode,
-      activeDir,
-    };
-  }
-  return {
-    pool: Array.isArray(concepts) ? concepts : [],
-    isReverseFaPool: false,
-    catalogPreparing: false,
-    effectiveMode,
-    activeDir,
-  };
-}
-
-function parseBoolSetting(val, fallback) {
-  if (typeof val === 'boolean') return val;
-  if (val === 'true' || val === '1' || val === 1) return true;
-  if (val === 'false' || val === '0' || val === 0) return false;
-  return fallback;
-}
-
-/**
- * Extracts ordered Spanish and Persian content lists from a concept object.
- */
-export function extractConceptTexts(concept) {
-  const contents = Array.isArray(concept?.contents) ? concept.contents : [];
-  const esRows = contents
-    .filter((c) => c.languageCode === 'es')
-    .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0));
-  const faRows = contents
-    .filter((c) => c.languageCode === 'fa')
-    .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0));
-
-  const primaryEs = esRows[0]?.text || contents[0]?.text || '';
-  const primaryFa = faRows[0]?.text || '';
-  const allFaTexts = faRows.map((r) => r.text).filter(Boolean);
-  const allEsTexts = esRows.map((r) => r.text).filter(Boolean);
-
-  return {
-    esRows,
-    faRows,
-    primaryEs,
-    primaryFa,
-    allFaTexts,
-    allEsTexts,
-    combinedFa: allFaTexts.join('، '),
-  };
-}
-
-export function getPromptAndAnswer(concept, direction) {
-  const texts = extractConceptTexts(concept);
-  if (direction === 'REVERSE') {
-    return {
-      prompt: texts.primaryFa || texts.primaryEs,
-      promptDir: 'rtl',
-      answer: texts.primaryEs,
-      answerDir: 'ltr',
-      answerList: texts.esRows,
-      promptList: texts.faRows,
-      spanishText: texts.primaryEs,
-    };
-  }
-  return {
-    prompt: texts.primaryEs,
-    promptDir: 'ltr',
-    answer: texts.primaryFa,
-    answerDir: 'rtl',
-    answerList: texts.faRows,
-    promptList: texts.esRows,
-    spanishText: texts.primaryEs,
-  };
-}
-
-export function mergeSettings(dbRows) {
-  const raw = {};
-  for (const row of dbRows || []) {
-    if (row && row.key && row.value !== undefined && row.value !== null) {
-      raw[row.key] = row.value;
-    }
-  }
-
-  const merged = { ...DEFAULT_SETTINGS, ...raw };
-
-  // Synchronize Android <-> Web alias keys seamlessly
-  const dir = String(raw.appLanguageDirection || raw.defaultDirection || DEFAULT_SETTINGS.defaultDirection).toUpperCase();
-  merged.defaultDirection = dir === 'REVERSE' ? 'REVERSE' : 'NORMAL';
-  merged.appLanguageDirection = merged.defaultDirection;
-
-  const mode = String(raw.defaultReviewMode || raw.defaultMode || DEFAULT_SETTINGS.defaultMode).toUpperCase();
-  merged.defaultMode = mode === 'QUIZ' ? 'QUIZ' : 'FLASHCARD';
-  merged.defaultReviewMode = merged.defaultMode;
-
-  const ret = Number(raw.fsrsDesiredRetention ?? raw.desiredRetention ?? DEFAULT_SETTINGS.desiredRetention);
-  const validRet = Number.isFinite(ret) && ret >= 0.75 && ret <= 0.97 ? ret : DEFAULT_SETTINGS.desiredRetention;
-  merged.desiredRetention = validRet;
-  merged.fsrsDesiredRetention = validRet;
-
-  const algo = String(raw.reviewAlgorithm || DEFAULT_SETTINGS.reviewAlgorithm).toUpperCase();
-  merged.reviewAlgorithm = ['FSRS', 'SM2', 'YADIN'].includes(algo) ? algo : 'FSRS';
-
-  const qLevel = String(raw.defaultQuizLevel || DEFAULT_SETTINGS.defaultQuizLevel).toUpperCase();
-  merged.defaultQuizLevel = ['BEGINNER', 'NORMAL', 'PROFESSIONAL'].includes(qLevel) ? qLevel : DEFAULT_SETTINGS.defaultQuizLevel;
-
-  const threshold = Number(raw.difficultyThreshold ?? DEFAULT_SETTINGS.difficultyThreshold);
-  merged.difficultyThreshold = Number.isFinite(threshold) ? Math.max(1, Math.min(5, Math.round(threshold))) : DEFAULT_SETTINGS.difficultyThreshold;
-
-  const goal = Number(raw.dailyGoal ?? DEFAULT_SETTINGS.dailyGoal);
-  merged.dailyGoal = Number.isFinite(goal) ? Math.max(5, Math.min(500, Math.round(goal))) : DEFAULT_SETTINGS.dailyGoal;
-
-  merged.themeId = String(raw.themeId || DEFAULT_SETTINGS.themeId).toLowerCase();
-  if (raw.isDark !== undefined) {
-    merged.isDark = parseBoolSetting(raw.isDark, DEFAULT_SETTINGS.isDark);
-    merged.themeMode = merged.isDark ? 'DARK' : 'LIGHT';
-  } else if (raw.themeMode) {
-    const tm = String(raw.themeMode).toUpperCase();
-    merged.themeMode = tm;
-    merged.isDark = tm === 'DARK';
-  }
-
-  merged.showCategoryInReview = parseBoolSetting(raw.showCategoryInReview, DEFAULT_SETTINGS.showCategoryInReview);
-  merged.ttsEnabled = parseBoolSetting(raw.ttsEnabled, DEFAULT_SETTINGS.ttsEnabled);
-  merged.ttsAutoPlay = parseBoolSetting(raw.ttsAutoPlay, DEFAULT_SETTINGS.ttsAutoPlay);
-
-  const rate = Number(raw.ttsSpeechRate ?? DEFAULT_SETTINGS.ttsSpeechRate);
-  merged.ttsSpeechRate = Number.isFinite(rate) && rate >= 0.5 && rate <= 2.0 ? rate : DEFAULT_SETTINGS.ttsSpeechRate;
-
-  const autoAdv = Number(raw.quizAutoAdvanceSeconds ?? DEFAULT_SETTINGS.quizAutoAdvanceSeconds);
-  merged.quizAutoAdvanceSeconds = Number.isFinite(autoAdv) && autoAdv >= 0 && autoAdv <= 10 ? Math.round(autoAdv) : DEFAULT_SETTINGS.quizAutoAdvanceSeconds;
-
-  merged.v5BilingualReviewMode = resolveReviewCutoverMode(raw);
-  merged.v5LazyCardStateReads = parseBoolSetting(raw.v5LazyCardStateReads, DEFAULT_SETTINGS.v5LazyCardStateReads);
-  merged.v5LegacyDualWrite = raw.v5LegacyDualWrite === undefined
-    ? DEFAULT_SETTINGS.v5LegacyDualWrite
-    : parseBoolSetting(raw.v5LegacyDualWrite, true);
-  merged.v5NToOneRule = String(raw.v5NToOneRule || DEFAULT_SETTINGS.v5NToOneRule).trim().toLowerCase() || 'conservative';
-  const monDays = Number(raw.v5MonitoringWindowDays ?? DEFAULT_SETTINGS.v5MonitoringWindowDays);
-  merged.v5MonitoringWindowDays = Number.isFinite(monDays)
-    ? Math.max(14, Math.min(365, Math.round(monDays)))
-    : DEFAULT_SETTINGS.v5MonitoringWindowDays;
-
-  return merged;
-}
 
 function formatLocalDayOffset(offsetDays) {
   const dt = new Date();
   dt.setDate(dt.getDate() + offsetDays);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
-
-export function resolveEffectiveAlgorithm(sessionOrReviewType, settings) {
-  const rt = String(
-    typeof sessionOrReviewType === 'string'
-      ? sessionOrReviewType
-      : (sessionOrReviewType?.reviewType || '')
-  ).toUpperCase();
-  if (rt === 'FSRS') return 'FSRS';
-  if (rt === 'SM2') return 'SM2';
-  if (rt === 'YADIN' || rt === 'LEITNER' || ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED', 'RANDOM'].includes(rt)) {
-    return 'YADIN';
-  }
-  const fallback = String(settings?.reviewAlgorithm || 'FSRS').toUpperCase();
-  return ['FSRS', 'SM2', 'YADIN'].includes(fallback) ? fallback : 'FSRS';
 }
 
 export function computeDashboardStats({
@@ -1471,219 +1239,7 @@ export function buildReviewSession({
   };
 }
 
-function getConceptCategorySet(concept) {
-  const s = new Set();
-  if (concept?.categoryId) s.add(concept.categoryId);
-  if (Array.isArray(concept?.categoryIds)) {
-    for (const cid of concept.categoryIds) {
-      if (cid) s.add(cid);
-    }
-  }
-  return s;
-}
 
-/**
- * Generates 4 multiple-choice options using Android's exact QuizDistractorScorer (returns null if < 3 valid distractors per D44).
- */
-export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'BEGINNER', usedDistractorCounts = null, buildOptions = null) {
-  const cutoverMode = resolveReviewCutoverMode({ v5BilingualReviewMode: buildOptions?.v5CutoverMode || 'legacy' });
-  const bilingualCatalog = buildOptions?.bilingualCatalog || null;
-  const resolvePromptId = () => {
-    const rawId = buildOptions?.promptId || targetConcept?.id || null;
-    if (!rawId || !bilingualCatalog) return rawId;
-    if (direction === 'REVERSE' && !bilingualCatalog.faById?.has(rawId)) {
-      const links = bilingualCatalog.translationsByEsId?.get(rawId) || [];
-      const firstActive = links.find((tr) => tr && !tr.deletedAt && tr.faId && bilingualCatalog.faById?.has(tr.faId));
-      return firstActive ? firstActive.faId : null;
-    }
-    return rawId;
-  };
-  if (cutoverMode === 'bilingual' && bilingualCatalog && targetConcept?.id) {
-    const promptId = resolvePromptId();
-    const v5Res = promptId ? buildBilingualQuizQuestion(bilingualCatalog, promptId, direction, {
-      quizLevel,
-      currentUserId: buildOptions?.currentUserId ?? null,
-      stageFilter: buildOptions?.stageFilter ?? null,
-      maxStage: buildOptions?.maxStage ?? null,
-      usedDistractorCounts,
-      shuffle: typeof buildOptions?.shuffle === 'function' ? buildOptions.shuffle : ((arr) => shuffleInPlace([...arr])),
-    }) : null;
-    if (v5Res) {
-      if (v5Res.mode === 'FLASHCARD' || !v5Res.quizQuestion) {
-        return null;
-      }
-      const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
-      const validTexts = Array.isArray(v5Res.quizQuestion.validAnswerTexts) ? v5Res.quizQuestion.validAnswerTexts : [];
-      return {
-        prompt: v5Res.quizQuestion.prompt || prompt,
-        promptDir: direction === 'REVERSE' ? 'rtl' : promptDir,
-        answer: v5Res.quizQuestion.answer || answer,
-        answerDir: direction === 'REVERSE' ? 'ltr' : answerDir,
-        spanishText: direction === 'REVERSE' ? (v5Res.quizQuestion.answer || spanishText) : (v5Res.quizQuestion.prompt || spanishText),
-        options: v5Res.quizQuestion.options,
-        correctIndex: v5Res.quizQuestion.correctIndex,
-        optionIds: v5Res.quizQuestion.optionIds,
-        validAnswerTexts: validTexts,
-        combinedAnswerDisplay: v5Res.quizQuestion.combinedAnswerDisplay || validTexts.join('، '),
-        cutoverEngine: 'bilingual-v5',
-      };
-    }
-  }
-
-  const { prompt, promptDir, answer, answerDir, answerList, spanishText } = getPromptAndAnswer(targetConcept, direction);
-  if (!prompt || !answer) return null;
-
-  const extraValidAnswers = Array.isArray(buildOptions?.extraValidAnswers) ? buildOptions.extraValidAnswers : [];
-  const allValidTexts = [
-    answer,
-    ...(Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : []),
-    ...extraValidAnswers.filter((t) => typeof t === 'string' && t.trim().length > 0),
-  ];
-  const validSemList = [];
-  const seenValidCompact = new Set();
-  for (const vt of allValidTexts) {
-    const sem = QuizDistractorScorer.precomputeSemantic(vt);
-    if (sem.compact && !seenValidCompact.has(sem.compact)) {
-      seenValidCompact.add(sem.compact);
-      validSemList.push(sem);
-    }
-  }
-  const targetCatSet = getConceptCategorySet(targetConcept);
-
-  const pickDistractorsFromPool = (candidatesPool) => {
-    const seenCompact = new Set();
-    const scoredCandidates = [];
-    for (const cand of candidatesPool) {
-      if (!cand || cand.id === targetConcept.id || cand.active === false) continue;
-      const { answer: candAnswer } = getPromptAndAnswer(cand, direction);
-      if (!candAnswer) continue;
-      const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
-      if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
-      seenCompact.add(candSem.compact);
-      if (validSemList.some((vs) => QuizDistractorScorer.arePrecomputedColliding(vs, candSem))) {
-        continue;
-      }
-      const candCatSet = getConceptCategorySet(cand);
-      let sameCat = false;
-      if (targetCatSet.size > 0 && candCatSet.size > 0) {
-        for (const cid of targetCatSet) {
-          if (candCatSet.has(cid)) {
-            sameCat = true;
-            break;
-          }
-        }
-      }
-      const score = QuizDistractorScorer.calculateConfusability({
-        correctAnswer: answer,
-        candidateText: candAnswer,
-        correctCategory: targetConcept.categoryId || null,
-        candidateCategory: cand.categoryId || null,
-        correctEntryType: targetConcept.entryType || 'WORD',
-        candidateEntryType: cand.entryType || 'WORD',
-        sameCategoryOverride: sameCat,
-      });
-      scoredCandidates.push({
-        key: candSem.compact,
-        text: candAnswer,
-        sem: candSem,
-        score,
-      });
-    }
-
-    const repeatPenalty = (c) => (usedDistractorCounts ? (usedDistractorCounts.get(c.key) || 0) * 0.18 : 0.0);
-    const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, scoredCandidates, (x) => x.score, repeatPenalty);
-    const picked = [];
-    for (const cand of ranked) {
-      if (picked.length >= 3) break;
-      let collides = false;
-      for (const chosen of picked) {
-        if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
-          collides = true;
-          break;
-        }
-      }
-      if (!collides) picked.push(cand);
-    }
-    return picked;
-  };
-
-  // Sample up to 350 candidates quickly for O(1) latency on large banks; fall back to full scan if < 3 distractors
-  const maxSample = 350;
-  const total = allConcepts.length;
-  let distractors;
-  if (total <= maxSample) {
-    distractors = pickDistractorsFromPool(allConcepts);
-  } else {
-    const sampled = [];
-    const pickedIdx = new Set();
-    let attempts = 0;
-    while (sampled.length < maxSample && attempts < maxSample * 3) {
-      attempts++;
-      const idx = Math.floor(Math.random() * total);
-      if (pickedIdx.has(idx)) continue;
-      pickedIdx.add(idx);
-      const c = allConcepts[idx];
-      if (c && c.id !== targetConcept.id && c.active !== false) sampled.push(c);
-    }
-    distractors = pickDistractorsFromPool(sampled);
-    if (distractors.length < 3) {
-      distractors = pickDistractorsFromPool(allConcepts);
-    }
-  }
-
-  if (distractors.length < 3) {
-    return null;
-  }
-
-  if (usedDistractorCounts) {
-    for (const d of distractors) {
-      usedDistractorCounts.set(d.key, (usedDistractorCounts.get(d.key) || 0) + 1);
-    }
-  }
-
-  const options = [
-    { text: answer, isCorrect: true },
-    ...distractors.map((d) => ({ text: d.text, isCorrect: false })),
-  ];
-  shuffleInPlace(options);
-  const correctIndex = options.findIndex((o) => o.isCorrect);
-
-  const legacyValidTexts = Array.from(new Set(
-    (Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
-      .concat(answer ? [answer] : [])
-  ));
-  const legacyResult = {
-    prompt,
-    promptDir,
-    answer,
-    answerDir,
-    spanishText,
-    options: options.map((o) => o.text),
-    correctIndex,
-    validAnswerTexts: legacyValidTexts,
-    combinedAnswerDisplay: legacyValidTexts.join('، ') || answer,
-  };
-  if (cutoverMode === 'shadow' && bilingualCatalog && targetConcept?.id) {
-    const promptId = resolvePromptId();
-    const v5Shadow = promptId ? buildBilingualQuizQuestion(bilingualCatalog, promptId, direction, {
-      quizLevel,
-      currentUserId: buildOptions?.currentUserId ?? null,
-      stageFilter: buildOptions?.stageFilter ?? null,
-      maxStage: buildOptions?.maxStage ?? null,
-      shuffle: typeof buildOptions?.shuffle === 'function' ? buildOptions.shuffle : ((arr) => shuffleInPlace([...arr])),
-    }) : null;
-    const isFallback = Boolean(v5Shadow && (v5Shadow.mode === 'FLASHCARD' || !v5Shadow.quizQuestion));
-    legacyResult.shadowComparison = {
-      mode: 'shadow',
-      v5Available: Boolean(v5Shadow),
-      v5FallbackFlashcard: isFallback,
-      v5FallbackReason: v5Shadow?.fallbackReason || null,
-      v5ValidAnswerCount: v5Shadow?.question?.validTargets?.length || 0,
-      v5OptionCount: v5Shadow?.quizQuestion?.options?.length || 0,
-    };
-  }
-  return legacyResult;
-}
 
 /**
  * Returns live interval previews for Flashcard rating buttons (FSRS or SM-2).
@@ -2087,12 +1643,3 @@ export function getTieredAchievementGroups(records) {
   return AchievementTierEvaluator.getTieredGroups(records);
 }
 
-function shuffleInPlace(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  return arr;
-}

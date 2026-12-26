@@ -724,3 +724,35 @@
 4. **تفکیک ۶ مودال بزرگ از `web/js/ui/views.js` (۶٬۱۳۹ خط → ۲٬۸۸۰ خط، کاهش بیش از ۵۲٪):** استخراج به `viewConstants.js`، `wordDetailModal.js`، `personalWordModal.js`، `categoryManagerModal.js`، `batchImportModal.js`، `libraryAuditModal.js` و `globalWordModals.js` همراه با `re-export` کامل از `views.js`.
 5. **به‌روزرسانی فهرست کش‌باستینگ `src/App.php`:** حذف ارجاع ناموجود `/web/js/domain/quizAndAchievements.js` و ثبت تمام ماژول‌های فعلی و جدید (**۵۱ / ۵۱ فایل موجود، ۰ مفقود**).
 6. **همگام‌سازی نسخه:** ارتقای نسخهٔ اندروید به **`5.0`** از طریق `scripts/bump_android_version.py --auto` و ثبت هم‌زمان در `version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+---
+
+## پیوست موج دوم بازساختاری ماژولار (`Android 5.1` — ۲۰۲۶-۱۲-۲۶)
+
+1. **تکمیل تفکیک `web/js/ui/views.js` (از ۶٬۱۳۹ خط اولیه به barrel ۳۲ خطی):** استخراج ۵ نمای باقی‌مانده به `loginView.js` (۴۹۷ خط)، `homeView.js` (۳۲۴ خط)، `libraryView.js` (۶۴۷ خط)، `progressView.js` (۶۰۱ خط) و `settingsView.js` (۷۶۰ خط)، و انتقال `geminiSectionHead` به `viewConstants.js`.
+2. **تفکیک `web/js/core/reviewEngine.js` (۲٬۰۹۹ → ۱٬۶۴۵ خط):** استخراج `web/js/core/reviewSettings.js` (۲۷۶ خط — برچسب‌ها، تنظیمات، حل جهت و `resolveActivePromptPool`) و `web/js/core/quizBuilder.js` (۲۳۵ خط — ساخت سؤال چهارگزینه‌ای و `shuffleInPlace`) با حفظ کامل `re-export`ها در `reviewEngine.js`.
+3. **هم‌ترازی ساختاری `TextUtilities.kt` با وب:** استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط — تحلیل سرواژه، تطبیق جمع/مفرد، جفت مذکر/مؤنث و انتخاب عنوان ترجیحی اسپانیایی هم‌تراز با `web/js/domain/spanishMorphology.js`) و کاهش `TextUtilities.kt` از ۱٬۸۲۰ به ۹۰۷ خط با حفظ کامل سازگاری تمامی فراخوانی‌ها.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php` و تست‌های ممیزی ایستا:** افزودن هر ۷ ماژول جدید وب به `src/App.php` (**۵۸ / ۵۸ فایل موجود، ۰ مفقود**) و هم‌ترازسازی `tests/test_multilingual_audit.py` با ماژول‌های جدید `progressView.js` و `libraryView.js`.
+5. **همگام‌سازی نسخه:** ارتقای نسخهٔ اندروید به **`5.1`** و تأیید همگام‌سازی با `scripts/bump_android_version.py --check-sync`.
+
+---
+
+## پیوست موج سوم بازساختاری ماژولار (`Android 5.2` — ۲۰۲۶-۱۲-۲۶)
+
+1. **بستن شکاف هم‌ترازی طبقه‌بند مستقل فارسی (وب و اندروید):**
+   - افزودن `web/js/domain/persianDifficultyLexicons.js` (۳۰۲ خط) و `web/js/domain/persianDifficultyClassifier.js` (۳۵۶ خط) به‌عنوان آینهٔ دقیق `PersianDifficultyLexicons.kt` و `PersianDifficultyClassifier.kt` بدون هیچ وابستگی به زبان اسپانیایی.
+   - ایجاد قرارداد مشترک `tests/fixtures/persian_difficulty_contract.json` همراه با تست‌های هم‌ترازی `tests/persian-difficulty-contract.test.mjs` (۳ / ۳ موفق) و `PersianDifficultyContractTest.kt` (۳ / ۳ موفق با `SimpleJson`).
+2. **تفکیک بزرگ‌ترین فایل باقی‌ماندهٔ مخزن (`web/js/main.js`: ۵٬۲۸۷ → ۳٬۲۸۹ خط):**
+   - استخراج ماژول‌های `web/js/core/mainUtils.js` (۴۴ خط)، `web/js/core/relationsIndex.js` (۱۰۷ خط)، `web/js/actions/batchImportActions.js` (۶۵۲ خط)، `web/js/actions/backupActions.js` (۴۷۰ خط) و `web/js/actions/adminActions.js` (۸۶۳ خط) با حفظ کامل امضاها و رفتار اکشن‌ها.
+   - هم‌ترازسازی تست‌های ایستای `tests/test_persian_catalog_admin.py` و `tests/test_stage2a_multilingual_audit.py` با ماژول جدید `adminActions.js`.
+3. **تفکیک `BackupRepository.kt` (۲٬۳۶۲ → ۲٬۰۴۰ خط):**
+   - استخراج مدل‌های خالص (`BackupType`, `BackupOptions`, `BackupExportFormat`, `resolveExcelExportFormat`, `RestoreContext`) به `BackupModels.kt` (۷۵ خط).
+   - استخراج صادرکنندهٔ CSV سازگار با اکسل و خنثی‌سازی فرمول‌ها (`escapeCsv`) به `BackupCsvExporter.kt` (۳۴۰ خط) همراه با تفویض مستقیم از متدهای عمومی `BackupRepository`.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۷ ماژول جدید وب (**۶۴ / ۶۴ فایل موجود، ۰ مفقود**).
+5. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و تست‌های `PersianDifficultyContractTest`: ۳/۳، `BackupRepositoryTest`: ۱۷/۱۷، `LanguageAgnosticCoreContractTest`: ۴/۴، `TextUtilitiesTest`: ۱۴/۱۴): **۳۸ / ۳۸ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.1 → 5.2`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+

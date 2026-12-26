@@ -193,7 +193,7 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         stats_vm_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/viewmodel/StatisticsViewModel.kt")
         progress_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/ProgressScreen.kt")
         review_engine_js = read_text("web/js/core/reviewEngine.js")
-        views_js = read_text("web/js/ui/views.js")
+        progress_view_js = read_text("web/js/ui/progressView.js")
 
         # Android keeps account-wide daily stats (direction = null) alongside direction-scoped stats
         self.assertIn("getRecentDailyStatsFlow(null)", stats_vm_kt)
@@ -205,16 +205,16 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         # Web keeps account object + direction-scoped fields + distinct Persian section titles
         self.assertIn("bestStreakDays", review_engine_js)
         self.assertIn("hasDirectionHistory", review_engine_js)
-        self.assertIn("کل حساب — همه جهت‌ها", views_js)
-        self.assertIn("آمار جهت فعال", views_js)
-        self.assertIn("بدون سابقه", views_js)
+        self.assertIn("کل حساب — همه جهت‌ها", progress_view_js)
+        self.assertIn("آمار جهت فعال", progress_view_js)
+        self.assertIn("بدون سابقه", progress_view_js)
 
     def test_remaining_requirements_android_and_web_independent_fa_library_read_only_and_preparing_guard(self):
         library_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/LibraryScreen.kt")
         word_detail_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/WordDetailScreen.kt")
         vocab_repo_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
         main_activity_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/MainActivity.kt")
-        views_js = read_text("web/js/ui/views.js")
+        library_view_js = read_text("web/js/ui/libraryView.js")
         main_js = read_text("web/js/main.js")
 
         self.assertIn("isFaConcept", library_kt)
@@ -223,7 +223,7 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         self.assertIn("isCatalogReadyForDirection", main_activity_kt)
         self.assertIn("isReadOnlyConcept", word_detail_kt)
         self.assertIn("word_readonly_bilingual_badge", word_detail_kt)
-        self.assertIn("catalogPreparing", views_js)
+        self.assertIn("catalogPreparing", library_view_js)
         self.assertIn("latestHydrateSeq", main_js)
 
 

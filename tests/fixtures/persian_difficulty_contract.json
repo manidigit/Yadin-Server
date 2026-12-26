@@ -1,0 +1,163 @@
+{
+  "description": "Shared cross-platform contract fixture for independent Persian difficulty classification (Web JS + Android Kotlin parity).",
+  "normalizeCases": [
+    {
+      "input": "  كِتابِ \u200Eمدرسة  ",
+      "expectedNormalized": "کتاب مدرسه",
+      "expectedMatchKey": "کتاب مدرسه"
+    },
+    {
+      "input": "می\u200cروم، لطفاً!",
+      "expectedNormalized": "می\u200cروم، لطفا!",
+      "expectedMatchKey": "می روم لطفا"
+    }
+  ],
+  "cases": [
+    {
+      "id": "empty_input",
+      "text": "   ",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "WORD",
+      "expectedIsClassified": false,
+      "expectedPriorityStage": null,
+      "expectedDifficulty": "EASY",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "basic_greeting",
+      "text": "سلام",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "WORD",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 1,
+      "expectedDifficulty": "EASY",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "spoken_everyday",
+      "text": "آره",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "WORD",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 1,
+      "expectedDifficulty": "EASY",
+      "expectedRegister": "SPOKEN_EVERYDAY",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "future_transparent_compound_verb",
+      "text": "تو درس خواهی داد",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "PHRASE",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 4,
+      "expectedDifficulty": "MEDIUM",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": true,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "unvowelled_homograph_shir",
+      "text": "شیر",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "WORD",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 1,
+      "expectedDifficulty": "HARD",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": true,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "formal_written_connector",
+      "text": "علی\u200cرغم",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "WORD",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 17,
+      "expectedDifficulty": "HARD",
+      "expectedRegister": "WRITTEN_FORMAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "specialized_medical_phrase",
+      "text": "فشار خون",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "PHRASE",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 13,
+      "expectedDifficulty": "HARD",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "idiom_stage_18",
+      "text": "از کاه کوه ساختن",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "PHRASE",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 18,
+      "expectedDifficulty": "VERY_HARD",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "proverb_stage_20",
+      "text": "با یک گل بهار نمی\u200cشود",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "PHRASE",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 20,
+      "expectedDifficulty": "VERY_HARD",
+      "expectedRegister": "LITERARY_ARCHAIC",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": false
+    },
+    {
+      "id": "compound_delimiter_phrase",
+      "text": "آب، نان",
+      "entryType": null,
+      "isNegative": false,
+      "expectedEntryType": "PHRASE",
+      "expectedIsClassified": true,
+      "expectedPriorityStage": 1,
+      "expectedDifficulty": "EASY",
+      "expectedRegister": "NEUTRAL",
+      "expectedIsCompoundVerb": false,
+      "expectedIsHomograph": false,
+      "expectedHasCompoundDelimiter": true
+    }
+  ],
+  "wireDifficultyCases": [
+    { "raw": "HARD", "text": "سلام", "expected": "HARD" },
+    { "raw": "  easy  ", "text": "از کاه کوه ساختن", "expected": "EASY" },
+    { "raw": "INVALID", "text": "تو درس خواهی داد", "expected": "MEDIUM" },
+    { "raw": null, "text": "شیر", "expected": "HARD" }
+  ]
+}

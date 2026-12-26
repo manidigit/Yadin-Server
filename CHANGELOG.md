@@ -2,6 +2,34 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.2 — 2026-12-26
+
+<!-- android:5.2:fa -->
+ماژولارسازی موج سوم: طبقه‌بند مستقل فارسی روی وب همراه با تست قرارداد مشترک و تفکیک BackupRepository.kt
+<!-- /android -->
+
+<!-- android:5.2:en -->
+Wave 3 modularization: independent Web Persian classifier with shared contract tests and BackupRepository.kt split
+<!-- /android -->
+
+- افزودن persianDifficultyClassifier.js و persianDifficultyLexicons.js هم‌تراز با اندروید و قرارداد tests/fixtures/persian_difficulty_contract.json
+- تفکیک web/js/main.js به ماژول‌های adminActions.js، backupActions.js، batchImportActions.js، core/mainUtils.js و core/relationsIndex.js
+- استخراج BackupModels.kt و BackupCsvExporter.kt از BackupRepository.kt با حفظ کامل سازگاری API
+
+## Android 5.1 — 2026-12-26
+
+<!-- android:5.1:fa -->
+موج دوم بازساختاری ماژولار یادین: تکمیل تفکیک views.js به ماژول‌های مستقل (۶٬۱۳۹ → ۳۲ خط)، تفکیک reviewSettings.js و quizBuilder.js از reviewEngine.js، استخراج SpanishMorphology.kt از TextUtilities.kt برای هم‌ترازی ساختاری با وب، و همگام‌سازی کامل فهرست کش‌باستینگ App.php و تست‌ها.
+<!-- /android -->
+
+<!-- android:5.1:en -->
+Wave 2 modular refactoring: finish splitting views.js into focused view modules (6139 -> 32 line barrel), extract reviewSettings.js and quizBuilder.js from reviewEngine.js, extract SpanishMorphology.kt from TextUtilities.kt for 1-to-1 structural parity with Web spanishMorphology.js, sync src/App.php cache-busting list (58/58 assets), and align static audit tests.
+<!-- /android -->
+
+- تکمیل تفکیک loginView، homeView، libraryView، progressView و settingsView و تبدیل views.js به barrel.
+- استخراج reviewSettings.js و quizBuilder.js از reviewEngine.js.
+- استخراج SpanishMorphology.kt از TextUtilities.kt با حفظ سازگاری کامل فراخوانی‌ها.
+
 ## Android 5.0 — 2026-12-26
 
 <!-- android:5.0:fa -->

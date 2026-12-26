@@ -50,7 +50,7 @@ class TestPersianCatalogAdmin(unittest.TestCase):
 
     def test_web_admin_client_and_ui_wire_safely_without_inner_html(self) -> None:
         api_js = (ROOT / "web/js/core/api.js").read_text(encoding="utf-8")
-        main_js = (ROOT / "web/js/main.js").read_text(encoding="utf-8")
+        admin_actions_js = (ROOT / "web/js/actions/adminActions.js").read_text(encoding="utf-8")
         card_js = (ROOT / "web/js/ui/adminPersianCatalogCard.js").read_text(encoding="utf-8")
         admin_view = (ROOT / "web/js/ui/adminView.js").read_text(encoding="utf-8")
         admin_dir = (ROOT / "web/js/ui/adminDirectory.js").read_text(encoding="utf-8")
@@ -59,11 +59,11 @@ class TestPersianCatalogAdmin(unittest.TestCase):
         self.assertIn("adminUpdatePersianCatalog", api_js)
         self.assertIn("'/admin/vocabulary/persian'", api_js)
 
-        self.assertIn("loadAdminPersianCatalog", main_js)
-        self.assertIn("setAdminPersianCatalogEdit", main_js)
-        self.assertIn("previewAdminPersianCatalogEdits", main_js)
-        self.assertIn("saveAdminPersianCatalogEdits", main_js)
-        self.assertIn("state.user?.role !== 'admin'", main_js)
+        self.assertIn("loadAdminPersianCatalog", admin_actions_js)
+        self.assertIn("setAdminPersianCatalogEdit", admin_actions_js)
+        self.assertIn("previewAdminPersianCatalogEdits", admin_actions_js)
+        self.assertIn("saveAdminPersianCatalogEdits", admin_actions_js)
+        self.assertIn("state.user?.role !== 'admin'", admin_actions_js)
 
         # Safe DOM construction only
         self.assertNotIn("innerHTML", card_js)

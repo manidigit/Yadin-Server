@@ -15,7 +15,8 @@
 - **قرارداد مشترک بین‌پلتفرمی (`tests/fixtures/`):** به دلیل متفاوت بودن زبان اجرایی وب (`JavaScript`)، اندروید (`Kotlin`) و سرور (`PHP`)، منبع واحد حقیقت هر قانون مشترک یک فایل JSON در `tests/fixtures/` است که هم‌زمان توسط تست‌های Node، JUnit و Python راستی‌آزمایی می‌شود:
   1. `tests/fixtures/arch01_review_parity_fixture.json` (صف مرور و هم‌ترازی بین‌پلتفرمی)
   2. `tests/fixtures/unified_library_audit_contract.json` (پالایش و ادغام سه‌لایه کلمات)
-  3. `tests/fixtures/language_agnostic_core_contract.json` (**جدید** — پروفایل‌های زبان، جفت جهت، انتقال‌های `Leitner`/`SM2`، `DifficultyCalculator` و قواعد ادغام محتوا هنگام ویرایش کلمه)
+  3. `tests/fixtures/language_agnostic_core_contract.json` (پروفایل‌های زبان، جفت جهت، انتقال‌های `Leitner`/`SM2`، `DifficultyCalculator` و قواعد ادغام محتوا هنگام ویرایش کلمه)
+  4. `tests/fixtures/persian_difficulty_contract.json` (**جدید در موج ۳** — قرارداد مشترک طبقه‌بندی مستقل دشواری، سبک گفتار/نوشتار، افعال مرکب، هم‌نویسه‌ها، اصطلاحات و ضرب‌المثل‌های فارسی بین وب و اندروید)
 
 ---
 
@@ -27,16 +28,17 @@
 |---|---:|---|---|
 | `web/js/domain/algorithms.js` | ۸۳۷ | تفکیک به ۷ ماژول مستقل: `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js` (+ نگهداشت `algorithms.js` به‌عنوان barrel) | **انجام‌شده در این مرحله** |
 | `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
-| `web/js/ui/views.js` | ۶٬۱۴۰ | تفکیک مودال‌های مستقل (`libraryAuditModal.js`، `batchImportModal.js`، `wordModals.js`، `categoryManagerModal.js`، `difficultyCalibrationModal.js`) و ادامهٔ تفکیک نماها (`homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `loginView.js`) | **در حال اجرا (موج اول انجام‌شده)** |
-| `web/js/main.js` | ۵٬۲۸۷ | تفکیک هندلرهای اکشن به ماژول‌های `actions/reviewActions.js`، `actions/wordActions.js`، `actions/auditActions.js`، `actions/syncActions.js`، `actions/settingsActions.js` | برنامه‌ریزی‌شده |
-| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ | تفکیک انتخاب صف، امتیازدهی کوییز، ساخت گزینه و آمار نشست | برنامه‌ریزی‌شده |
+| `web/js/ui/views.js` | ۶٬۱۴۰ → ۳۲ | تفکیک کامل تمام مودال‌ها و نماها به ماژول‌های مستقل (`loginView.js`, `homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `viewConstants.js`, `wordDetailModal.js`, `personalWordModal.js`, `categoryManagerModal.js`, `batchImportModal.js`, `libraryAuditModal.js`, `globalWordModals.js`) + نگه‌داشت `views.js` به‌عنوان barrel ۳۲ خطی | **انجام‌شده (موج ۱ و ۲)** |
+| `web/js/main.js` | ۵٬۲۸۷ → ۳٬۲۸۹ | استخراج `actions/batchImportActions.js` (۶۵۲ خط)، `actions/backupActions.js` (۴۷۰ خط)، `actions/adminActions.js` (۸۶۳ خط)، `core/mainUtils.js` (۴۴ خط) و `core/relationsIndex.js` (۱۰۷ خط)؛ گام بعدی: تفکیک `reviewActions.js` و `wordActions.js` | **بخش عمده انجام‌شده (موج ۳)** |
+| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۱٬۶۴۵ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) با حفظ کامل `re-export`ها | **بخش اول انجام‌شده (موج ۲)** |
 | `web/js/ui/adminView.js` | ۱٬۶۶۸ | تفکیک تب‌های مدیریت و صف پیش‌نویس | برنامه‌ریزی‌شده |
 | `web/js/core/sync.js` | ۱٬۴۰۲ | تفکیک دانلود snapshot، پول/پوش عملیات و نگاشت صف آفلاین | برنامه‌ریزی‌شده |
 | `web/js/domain/vocabularyAudit.js` | ۱٬۳۷۶ | عمومی‌سازی پایپ‌لاین ممیزی بر پایهٔ `LanguageProfile` و تفکیک از قوانین خاص زبان | برنامه‌ریزی‌شده |
 | `web/js/domain/vocabularyParser.js` | ۱٬۲۸۴ | تفکیک توکنایزر، تشخیص نوع مدخل و نرمال‌ساز بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
 | `web/js/domain/persianHygiene.js` | ۱٬۱۴۲ | تبدیل به آداپتور پروفایل `fa` با تفکیک قوانین نگارشی و داده‌های لغوی | برنامه‌ریزی‌شده |
 | `web/js/ui/reviewViews.js` | ۱٬۰۳۳ | تفکیک نمای فلش‌کارت، کوییز و خلاصهٔ نشست | برنامه‌ریزی‌شده |
-| `web/js/domain/stageClassifier.js` | ۹۷۳ | تفکیک هستهٔ طبقه‌بندی عمومی از جداول زبانی (`es` و افزودن `persianDifficultyClassifier.js` هم‌تراز اندروید) | برنامه‌ریزی‌شده |
+| `web/js/domain/persianDifficultyClassifier.js` + `persianDifficultyLexicons.js` | جدید (۳۵۶ + ۳۰۲) | آینهٔ مستقل و بدون وابستگی اسپانیایی از `PersianDifficultyClassifier.kt` و `PersianDifficultyLexicons.kt` همراه با تست قرارداد مشترک `tests/persian-difficulty-contract.test.mjs` | **انجام‌شده (موج ۳)** |
+| `web/js/domain/stageClassifier.js` | ۹۷۳ | تفکیک هستهٔ طبقه‌بندی عمومی از جداول زبانی (`es`) | برنامه‌ریزی‌شده |
 | `web/js/domain/bilingualReview.js` | ۷۰۳ | عمومی‌سازی بر پایهٔ `DirectionPair(primaryLang, secondaryLang)` | برنامه‌ریزی‌شده |
 | `web/js/domain/fileReaders.js` | ۶۸۸ | تفکیک خوانندهٔ هر فرمت (`txt`, `csv`, `xlsx`, `json`) | برنامه‌ریزی‌شده |
 | `web/js/domain/spanishMorphology.js` | ۶۳۵ | آداپتور صرفی زبان `es` متصل به `LanguageRegistry` | برنامه‌ریزی‌شده |
@@ -51,11 +53,11 @@
 | `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
 | `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ | تفکیک ساخت صف، ثبت پاسخ، کوییز، آمار و مرور معکوس (مدل‌ها قبلاً در `ReviewRepositoryModels.kt` جدا شده‌اند) | برنامه‌ریزی‌شده |
 | `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ | تفکیک CRUD عمومی/شخصی، ویرایش مدیر، ایمپورت گروهی و آمار کتابخانه | برنامه‌ریزی‌شده |
-| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ | تفکیک صادرکنندهٔ JSON، صادرکنندهٔ CSV، بازیابی/بازنگاشت `RestoreContext` و بکاپ اضطراری | برنامه‌ریزی‌شده |
+| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۲٬۰۴۰ | استخراج `BackupModels.kt` (۷۵ خط) و `BackupCsvExporter.kt` (۳۴۰ خط) با حفظ کامل سازگاری API؛ گام بعدی: تفکیک بازیابی و `RestoreContext` | **بخش اول انجام‌شده (موج ۳)** |
 | `data/repository/SeedImporter.kt` | ۲٬۱۵۴ | تفکیک خوانندهٔ بذر، اعمال اصلاحات مهاجرتی و به‌روزرسانی متادیتا | برنامه‌ریزی‌شده |
 | `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ | تفکیک دیالوگ پالایش، فیلتر و ردیف‌های کتابخانه | برنامه‌ریزی‌شده |
 | `data/sync/CloudSyncManager.kt` | ۱٬۹۱۴ | تفکیک pull، push/outbox، همگام‌سازی متادیتای فارسی و کالیبراسیون دشواری | برنامه‌ریزی‌شده |
-| `domain/text/TextUtilities.kt` | ۱٬۸۱۹ | تفکیک ابزار عمومی متن، آداپتور `es` و آداپتور `fa` | برنامه‌ریزی‌شده |
+| `domain/text/TextUtilities.kt` | ۱٬۸۱۹ → ۹۰۷ | استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط، هم‌تراز با `web/js/domain/spanishMorphology.js`) با حفظ سازگاری کامل تمام متدها | **بخش اول انجام‌شده (موج ۲)** |
 | `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۶ | تفکیک اسکنر عمومی و اعمال‌کنندهٔ طرح ادغام بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
 | `ui/screens/FlashcardScreen.kt` | ۱٬۵۴۳ | تفکیک کارت، کنترل صوت و دکمه‌های امتیازدهی | برنامه‌ریزی‌شده |
 | `ui/screens/SettingsScreen.kt` | ۱٬۳۶۰ | تفکیک بخش‌های تنظیمات مطالعه، الگوریتم، صوت و پوسته | برنامه‌ریزی‌شده |
