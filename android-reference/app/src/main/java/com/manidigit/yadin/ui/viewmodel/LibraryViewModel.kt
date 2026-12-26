@@ -566,6 +566,84 @@ class LibraryViewModel(
         }
     }
 
+    fun saveAdminGlobalEsWord(
+        conceptId: String,
+        sourceText: String,
+        translations: List<String>,
+        categoryId: String?,
+        note: String?,
+        direction: CardDirection = CardDirection.NORMAL,
+        categoryIds: List<String> = emptyList(),
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false,
+        defaultDifficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty? = null,
+        priorityStage: Int? = null,
+        clearPriorityStage: Boolean = false,
+        onError: ((String) -> Unit)? = null,
+        onSuccess: () -> Unit
+    ) {
+        scope.launch {
+            _libraryErrorMessage.value = null
+            val result = vocabularyRepo.saveAdminGlobalEsWord(
+                conceptId = conceptId,
+                sourceText = sourceText,
+                translations = translations,
+                categoryId = categoryId,
+                note = note,
+                categoryIds = categoryIds,
+                grammarRole = grammarRole,
+                isNegative = isNegative,
+                defaultDifficulty = defaultDifficulty,
+                priorityStage = priorityStage,
+                clearPriorityStage = clearPriorityStage
+            )
+            if (result.isSuccess) {
+                _selectedWordDetail.value = vocabularyRepo.getWordDetail(conceptId)
+                performSearch(_searchQuery.value, _selectedCategoryFilter.value, _selectedStageFilter.value, direction)
+                onSuccess()
+            } else {
+                val msg = result.exceptionOrNull()?.message
+                    ?: (appContext?.getString(R.string.err_library_save_word) ?: "خطا در ذخیره پیش‌نویس مدیر")
+                _libraryErrorMessage.value = msg
+                onError?.invoke(msg)
+            }
+        }
+    }
+
+    fun saveAdminGlobalFaMetadata(
+        faConceptId: String,
+        defaultDifficulty: com.manidigit.yadin.domain.model.VocabularyDifficulty,
+        priorityStage: Int?,
+        grammarRole: GrammarRole?,
+        isNegative: Boolean,
+        primaryCategoryId: String?,
+        direction: CardDirection = CardDirection.REVERSE,
+        onError: ((String) -> Unit)? = null,
+        onSuccess: () -> Unit
+    ) {
+        scope.launch {
+            _libraryErrorMessage.value = null
+            val result = vocabularyRepo.saveAdminGlobalFaMetadata(
+                faConceptId = faConceptId,
+                defaultDifficulty = defaultDifficulty,
+                priorityStage = priorityStage,
+                grammarRole = grammarRole,
+                isNegative = isNegative,
+                primaryCategoryId = primaryCategoryId
+            )
+            if (result.isSuccess) {
+                _selectedWordDetail.value = vocabularyRepo.getWordDetail(faConceptId)
+                performSearch(_searchQuery.value, _selectedCategoryFilter.value, _selectedStageFilter.value, direction)
+                onSuccess()
+            } else {
+                val msg = result.exceptionOrNull()?.message
+                    ?: (appContext?.getString(R.string.err_library_save_word) ?: "خطا در به‌روزرسانی مدخل فارسی")
+                _libraryErrorMessage.value = msg
+                onError?.invoke(msg)
+            }
+        }
+    }
+
     /**
      * تحلیل متن ورودی و استخراج ورودی‌های کلمات.
      */

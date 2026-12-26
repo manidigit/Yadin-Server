@@ -117,7 +117,7 @@ fun QuizScreen(
         hintRevealCount = 0
         if (ttsEnabled && ttsAutoPlay) {
             val promptLang = if (q.direction == CardDirection.NORMAL) "es" else "fa"
-            com.manidigit.yadin.ui.util.TtsManager.speak(context, q.promptText, promptLang)
+            com.manidigit.yadin.ui.util.TtsManager.speak(context, q.promptText, promptLang, isAutoPlay = true)
         }
     }
 

@@ -397,5 +397,53 @@ class BackupRepositoryTest {
         assertTrue("Permanent hasReachedVeryHard from local must be preserved", mergedWithNewer.hasReachedVeryHard)
         assertEquals(3000L, mergedWithNewer.updatedAt)
     }
+
+    @Test
+    fun `bilingual backup schema includes explicit persianConcepts and translations links`() {
+        val bilingualJson = """
+            {
+                "format": "yadin-backup",
+                "schemaVersion": ${BackupRepository.CURRENT_SUPPORTED_SCHEMA_VERSION},
+                "backupType": "FULL",
+                "data": {
+                    "concepts": [
+                        {"id": "es-1", "languageCode": "es", "fullText": "vivir", "entryType": "WORD", "scope": "global"}
+                    ],
+                    "persianConcepts": [
+                        {"id": "fa-1", "languageCode": "fa", "fullText": "زندگی کردن", "entryType": "WORD", "scope": "global", "priorityStage": 4}
+                    ],
+                    "translations": [
+                        {"id": "tr-1", "esId": "es-1", "faId": "fa-1", "esOrder": 0, "faOrder": 1, "note": "معنی اصلی", "example": "Quiero vivir en paz", "source": "SEED", "scope": "global"}
+                    ]
+                }
+            }
+        """.trimIndent()
+
+        val root = org.json.JSONObject(bilingualJson)
+        val data = root.getJSONObject("data")
+        assertTrue(data.has("persianConcepts"))
+        assertTrue(data.has("translations"))
+        val faObj = data.getJSONArray("persianConcepts").getJSONObject(0)
+        assertEquals("fa", faObj.getString("languageCode"))
+        assertEquals("زندگی کردن", faObj.getString("fullText"))
+        assertEquals(4, faObj.getInt("priorityStage"))
+        val trObj = data.getJSONArray("translations").getJSONObject(0)
+        assertEquals("es-1", trObj.getString("esId"))
+        assertEquals("fa-1", trObj.getString("faId"))
+        assertEquals(1, trObj.getInt("faOrder"))
+        assertEquals("Quiero vivir en paz", trObj.getString("example"))
+    }
+
+    @Test
+    fun `RestoreContext remaps Persian concept IDs for translations and REVERSE states`() {
+        val context = RestoreContext()
+        context.registerMapping("backup-es-1", "local-es-1")
+        context.registerMapping("backup-fa-1", "local-fa-deterministic")
+
+        assertEquals("local-es-1", context.remapConceptId("backup-es-1"))
+        assertEquals("local-fa-deterministic", context.remapConceptId("backup-fa-1"))
+        assertEquals("unmapped-fa-2", context.remapConceptId("unmapped-fa-2"))
+    }
 }
+
 

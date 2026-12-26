@@ -9,7 +9,8 @@ data class Concept(
     val updatedAt: Long,
     val grammarRole: GrammarRole? = null,
     val isNegative: Boolean = false,
-    val scope: String = "personal"
+    val scope: String = "personal",
+    val priorityStage: Int? = null
 )
 
 data class Content(
@@ -145,7 +146,8 @@ data class ReviewCard(
     val isNegative: Boolean = false,
     val relations: List<VocabularyRelationEntry> = emptyList(),
     val learningGroups: List<ReviewLearningGroup> = emptyList(),
-    val displayLinks: List<VocabularyRelationEntry> = relations
+    val displayLinks: List<VocabularyRelationEntry> = relations,
+    val targetTranslationNotes: Map<String, String> = emptyMap()
 )
 
 data class QuizQuestion(
@@ -386,7 +388,8 @@ data class AuditReviewItem(
     val mergeTargetConceptId: String? = null,
     val mergeTargetWord: String? = null,
     val mergeTargetTranslation: String? = null,
-    val userDecision: AuditUserDecision = AuditUserDecision.PENDING
+    val userDecision: AuditUserDecision = AuditUserDecision.PENDING,
+    val isPersian: Boolean = false
 )
 
 data class LibraryAuditReport(

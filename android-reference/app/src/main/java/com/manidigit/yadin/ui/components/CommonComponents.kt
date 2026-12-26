@@ -238,7 +238,7 @@ fun YadinSectionHeader(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
@@ -581,6 +581,7 @@ fun SpeakButton(
     text: String,
     languageCode: String? = null,
     enabled: Boolean = true,
+    isAutoPlay: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (!enabled) return
@@ -589,9 +590,9 @@ fun SpeakButton(
 
     IconButton(
         onClick = {
-            TtsManager.speak(context, text, languageCode)
+            TtsManager.speak(context, text, languageCode, isAutoPlay = isAutoPlay)
         },
-        modifier = modifier.size(36.dp)
+        modifier = modifier
     ) {
         Icon(
             imageVector = YadinIcons.speakAudio,

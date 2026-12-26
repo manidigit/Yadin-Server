@@ -280,7 +280,7 @@ fun FlashcardScreen(
     LaunchedEffect(card.conceptId, currentIndex, ttsEnabled, ttsAutoPlay) {
         if (ttsEnabled && ttsAutoPlay) {
             val frontLang = if (card.direction == CardDirection.NORMAL) "es" else "fa"
-            com.manidigit.yadin.ui.util.TtsManager.speak(context, card.sourceText, frontLang)
+            com.manidigit.yadin.ui.util.TtsManager.speak(context, card.sourceText, frontLang, isAutoPlay = true)
         }
     }
 
@@ -1398,25 +1398,42 @@ private fun FlashcardBackFace(
                         MaterialTheme.typography.titleLarge
                     }
                     val isTransLtr = (card.direction == CardDirection.REVERSE) || !TextUtilities.isRtlText(trans)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    val transNote = card.targetTranslationNotes[trans]?.trim()?.takeIf { it.isNotEmpty() }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceVariant)
-                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            CompositionLocalProvider(LocalLayoutDirection provides (if (isTransLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
-                                Text(
-                                    text = trans,
-                                    style = translationStyle.copy(textDirection = if (isTransLtr) TextDirection.Ltr else TextDirection.Rtl),
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surfaceVariant)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                CompositionLocalProvider(LocalLayoutDirection provides (if (isTransLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
+                                    Text(
+                                        text = trans,
+                                        style = translationStyle.copy(textDirection = if (isTransLtr) TextDirection.Ltr else TextDirection.Rtl),
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
+                        }
+                        if (transNote != null) {
+                            val isNoteLtr = !TextUtilities.isRtlText(transNote)
+                            Text(
+                                text = transNote,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDirection = if (isNoteLtr) TextDirection.Ltr else TextDirection.Rtl
+                                ),
+                                color = colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }

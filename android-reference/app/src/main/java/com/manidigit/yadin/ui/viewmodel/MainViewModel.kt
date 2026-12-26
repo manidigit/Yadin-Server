@@ -136,7 +136,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reviewSessionDao = db.reviewSessionDao(),
         syncOutboxRecorder = syncOutboxRecorder,
         corrections = vocabularyCorrections,
-        correctionBundleLoader = correctionBundleLoader
+        correctionBundleLoader = correctionBundleLoader,
+        cloudApiClient = cloudApiClient
     )
     val reviewRepo = ReviewRepository(
         conceptDao = db.conceptDao(),
@@ -726,6 +727,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             onError = onError,
             onSuccess = {
                 triggerSilentCloudSync()
+                onSuccess()
+            }
+        )
+    }
+
+    fun saveAdminGlobalEsWord(
+        conceptId: String,
+        sourceText: String,
+        translations: List<String>,
+        categoryId: String?,
+        note: String?,
+        categoryIds: List<String> = emptyList(),
+        grammarRole: GrammarRole? = null,
+        isNegative: Boolean = false,
+        defaultDifficulty: VocabularyDifficulty? = null,
+        priorityStage: Int? = null,
+        clearPriorityStage: Boolean = false,
+        onError: ((String) -> Unit)? = null,
+        onSuccess: () -> Unit
+    ) {
+        libraryVm.saveAdminGlobalEsWord(
+            conceptId = conceptId,
+            sourceText = sourceText,
+            translations = translations,
+            categoryId = categoryId,
+            note = note,
+            direction = appLanguageDirection.value,
+            categoryIds = categoryIds,
+            grammarRole = grammarRole,
+            isNegative = isNegative,
+            defaultDifficulty = defaultDifficulty,
+            priorityStage = priorityStage,
+            clearPriorityStage = clearPriorityStage,
+            onError = onError,
+            onSuccess = {
+                statisticsVm.refreshStatistics()
+                onSuccess()
+            }
+        )
+    }
+
+    fun saveAdminGlobalFaMetadata(
+        faConceptId: String,
+        defaultDifficulty: VocabularyDifficulty,
+        priorityStage: Int?,
+        grammarRole: GrammarRole?,
+        isNegative: Boolean,
+        primaryCategoryId: String?,
+        onError: ((String) -> Unit)? = null,
+        onSuccess: () -> Unit
+    ) {
+        libraryVm.saveAdminGlobalFaMetadata(
+            faConceptId = faConceptId,
+            defaultDifficulty = defaultDifficulty,
+            priorityStage = priorityStage,
+            grammarRole = grammarRole,
+            isNegative = isNegative,
+            primaryCategoryId = primaryCategoryId,
+            direction = appLanguageDirection.value,
+            onError = onError,
+            onSuccess = {
+                statisticsVm.refreshStatistics()
                 onSuccess()
             }
         )

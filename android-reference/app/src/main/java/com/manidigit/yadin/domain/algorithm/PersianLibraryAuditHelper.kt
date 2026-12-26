@@ -159,7 +159,8 @@ internal object PersianLibraryAuditHelper {
                             suggestedTranslation = esPreview,
                             suggestedNote = prep.extractedNote,
                             reason = buildReason(prep),
-                            confidence = if (prep.status == PersianHygieneEngine.Status.REJECTED_NOISE) 0.45 else 0.72
+                            confidence = if (prep.status == PersianHygieneEngine.Status.REJECTED_NOISE) 0.45 else 0.72,
+                            isPersian = true
                         )
                     )
                 }
@@ -282,7 +283,8 @@ internal object PersianLibraryAuditHelper {
                                     confidence = 0.75,
                                     mergeTargetConceptId = primary.concept.id,
                                     mergeTargetWord = primaryWord,
-                                    mergeTargetTranslation = primary.esPreview
+                                    mergeTargetTranslation = primary.esPreview,
+                                    isPersian = true
                                 )
                             )
                         }

@@ -283,6 +283,11 @@ class Stage2ARev3PersianPreprocessingAndValidationTest(unittest.TestCase):
         self.assertEqual(homograph.priority_stage, 1)
         self.assertEqual(homograph.default_difficulty, "HARD")
 
+        future_everyday = pc.classify_persian_entry("تو درس خواهی داد")
+        self.assertEqual(future_everyday.default_difficulty, "MEDIUM")
+        self.assertLessEqual(future_everyday.priority_stage or 99, 6)
+        self.assertEqual(future_everyday.compound_verb_kind, "TRANSPARENT_EVERYDAY")
+
     def test_v3_holdout_disjoint_from_lexicon_and_v2_and_reports_granular_metrics(self) -> None:
         cal_keys = set(pc.WORD_TO_CORPUS_STAGE.keys())
         prev_v2_keys = {pc.match_key(t) for t in ep.PREVIOUS_V2_HOLDOUT_ITEMS}

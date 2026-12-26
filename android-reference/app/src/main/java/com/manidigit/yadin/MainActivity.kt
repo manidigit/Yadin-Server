@@ -313,6 +313,9 @@ fun AppNavigator(
     val pendingLeaveFsrsAlgorithm by viewModel.pendingLeaveFsrsAlgorithm.collectAsStateWithLifecycle()
     val setupPreEntitlementCount by viewModel.setupPreEntitlementCount.collectAsStateWithLifecycle()
     val sessionStopReason by viewModel.sessionStopReason.collectAsStateWithLifecycle()
+    val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
+    val isAdmin = cloudAccount?.user?.role.equals("admin", ignoreCase = true)
+    val navContext = LocalContext.current
 
     // BackHandler for sub-screens (جلسات مرور و آزمون دارای دیالوگ تأیید خروج اختصاصی درون‌صفحه‌ای هستند)
     if (screen !is Screen.Home && screen !is Screen.Splash && screen !is Screen.Flashcard && screen !is Screen.Quiz) {
@@ -485,6 +488,7 @@ fun AppNavigator(
                             onBack = pop,
                             onEdit = {}, onDelete = {},
                             studyPreview = true,
+                            isAdmin = isAdmin,
                             onToggleFocus = { viewModel.toggleFocus(it) },
                             onSelectRelatedWord = { detailPath.add(it) }
                         )
@@ -624,7 +628,8 @@ fun AppNavigator(
                 },
                 onDeleteRelation = { relId ->
                     viewModel.deleteRelation(relId, screen.conceptId)
-                }
+                },
+                isAdmin = isAdmin
             )
         }
 
@@ -638,6 +643,7 @@ fun AppNavigator(
                 initialWord = targetWord,
                 categories = categories,
                 languageDirection = appLanguageDirection,
+                isAdmin = isAdmin,
                 onSave = { src, trans, cat, note, catIds, grammarRole, isNegative, onError ->
                     viewModel.saveWord(
                         conceptId = screen.conceptId,
@@ -652,6 +658,47 @@ fun AppNavigator(
                         onError = onError
                     ) {
                         if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.Library)
+                    }
+                },
+                onSaveAdminGlobalEsWord = { conceptId, src, trans, cat, note, catIds, grammarRole, isNegative, diff, stage, clearStage, onError ->
+                    viewModel.saveAdminGlobalEsWord(
+                        conceptId = conceptId,
+                        sourceText = src,
+                        translations = trans,
+                        categoryId = cat,
+                        note = note,
+                        categoryIds = catIds,
+                        grammarRole = grammarRole,
+                        isNegative = isNegative,
+                        defaultDifficulty = diff,
+                        priorityStage = stage,
+                        clearPriorityStage = clearStage,
+                        onError = onError
+                    ) {
+                        android.widget.Toast.makeText(
+                            navContext,
+                            navContext.getString(R.string.word_admin_save_es_success),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.WordDetailScreen(conceptId))
+                    }
+                },
+                onSaveAdminGlobalFaMetadata = { faId, diff, stage, grammarRole, isNegative, primaryCatId, onError ->
+                    viewModel.saveAdminGlobalFaMetadata(
+                        faConceptId = faId,
+                        defaultDifficulty = diff,
+                        priorityStage = stage,
+                        grammarRole = grammarRole,
+                        isNegative = isNegative,
+                        primaryCategoryId = primaryCatId,
+                        onError = onError
+                    ) {
+                        android.widget.Toast.makeText(
+                            navContext,
+                            navContext.getString(R.string.word_admin_save_fa_success),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        if (!viewModel.navigateBack()) viewModel.navigateTo(Screen.WordDetailScreen(faId))
                     }
                 },
                 onBack = {

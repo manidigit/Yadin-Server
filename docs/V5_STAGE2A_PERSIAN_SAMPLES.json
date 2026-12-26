@@ -14,15 +14,15 @@
     "schema": "yadin.v5.stage2a.persian_preprocessing",
     "autoSemanticMergePerformed": false,
     "autoSemanticSplitPerformed": false,
-    "totalInputRecords": 1560,
-    "acceptedCount": 644,
-    "cleanStandaloneCount": 189,
-    "ambiguousCompoundHoldCount": 455,
-    "rejectedNoiseCount": 868,
-    "exactDuplicatesSkippedCount": 48,
+    "totalInputRecords": 1627,
+    "acceptedCount": 656,
+    "cleanStandaloneCount": 200,
+    "ambiguousCompoundHoldCount": 456,
+    "rejectedNoiseCount": 874,
+    "exactDuplicatesSkippedCount": 97,
     "rejectionBreakdown": {
       "GRAMMAR_META_EXPLANATION": 12,
-      "SPANISH_PROSE_OR_LATIN": 831,
+      "SPANISH_PROSE_OR_LATIN": 837,
       "SQL_FRAGMENT": 25
     },
     "orthographicVariantClusterCount": 6
@@ -72,7 +72,8 @@
       "zwnjCollapsedKey": "گواهینامهرانندگی",
       "forms": [
         "گواهینامه رانندگی",
-        "گواهی‌نامه رانندگی"
+        "گواهی‌نامه رانندگی",
+        "گواهینامهرانندگی"
       ],
       "policy": "MANUAL_REVIEW_NO_AUTO_MERGE"
     }
@@ -556,38 +557,38 @@
   ],
   "outOfLexiconRepoEvaluation": {
     "strictlyDisjointFromCalibrationLexicon": true,
-    "excludedInLexiconRepoMatches": 16,
-    "totalOutOfLexiconEvaluated": 628,
-    "classifiedCount": 48,
-    "unclassifiedCount": 580,
+    "excludedInLexiconRepoMatches": 17,
+    "totalOutOfLexiconEvaluated": 639,
+    "classifiedCount": 58,
+    "unclassifiedCount": 581,
     "stageCounts": {
       "1": 1,
       "2": 2,
       "3": 1,
-      "4": 1,
+      "4": 8,
       "5": 5,
       "6": 0,
-      "7": 0,
+      "7": 1,
       "8": 1,
       "9": 16,
-      "10": 1,
+      "10": 2,
       "11": 1,
       "12": 0,
       "13": 3,
-      "14": 5,
+      "14": 6,
       "15": 0,
       "16": 0,
       "17": 11,
       "18": 0,
       "19": 0,
       "20": 0,
-      "UNCLASSIFIED": 580
+      "UNCLASSIFIED": 581
     },
     "difficultyCounts": {
-      "EASY": 52,
-      "MEDIUM": 229,
+      "EASY": 56,
+      "MEDIUM": 237,
       "HARD": 237,
-      "VERY_HARD": 110
+      "VERY_HARD": 109
     },
     "stageByDifficultyMatrix": {
       "1": {
@@ -610,9 +611,9 @@
       },
       "4": {
         "EASY": 0,
-        "MEDIUM": 1,
-        "HARD": 0,
-        "VERY_HARD": 0
+        "MEDIUM": 3,
+        "HARD": 4,
+        "VERY_HARD": 1
       },
       "5": {
         "EASY": 0,
@@ -629,7 +630,7 @@
       "7": {
         "EASY": 0,
         "MEDIUM": 0,
-        "HARD": 0,
+        "HARD": 1,
         "VERY_HARD": 0
       },
       "8": {
@@ -641,14 +642,14 @@
       "9": {
         "EASY": 0,
         "MEDIUM": 8,
-        "HARD": 0,
-        "VERY_HARD": 8
+        "HARD": 2,
+        "VERY_HARD": 6
       },
       "10": {
         "EASY": 0,
         "MEDIUM": 0,
         "HARD": 0,
-        "VERY_HARD": 1
+        "VERY_HARD": 2
       },
       "11": {
         "EASY": 0,
@@ -671,7 +672,7 @@
       "14": {
         "EASY": 0,
         "MEDIUM": 2,
-        "HARD": 0,
+        "HARD": 1,
         "VERY_HARD": 3
       },
       "15": {
@@ -711,28 +712,28 @@
         "VERY_HARD": 0
       },
       "UNCLASSIFIED": {
-        "EASY": 49,
-        "MEDIUM": 210,
-        "HARD": 236,
-        "VERY_HARD": 85
+        "EASY": 53,
+        "MEDIUM": 216,
+        "HARD": 228,
+        "VERY_HARD": 84
       }
     },
     "heuristicRuleScoreBands": {
-      "<0.55_UNCLASSIFIED": 580,
-      "0.70_to_0.84_heuristic": 44,
+      "<0.55_UNCLASSIFIED": 581,
+      "0.70_to_0.84_heuristic": 54,
       "0.85_to_1.00_heuristic": 4
     },
     "unclassifiedReasons": {
-      "oov_single_word_missing_corpus_frequency": 50,
-      "insufficient_verified_persian_corpus_evidence": 138,
-      "ambiguous_compound_low_corpus_coverage": 390,
+      "oov_single_word_missing_corpus_frequency": 54,
+      "insufficient_verified_persian_corpus_evidence": 141,
+      "ambiguous_compound_low_corpus_coverage": 384,
       "unknown": 2
     },
     "publicationReadyStandalone": {
-      "totalEvaluated": 173,
-      "classifiedCount": 17,
-      "unclassifiedCount": 156,
-      "coveragePct": 9.83,
+      "totalEvaluated": 183,
+      "classifiedCount": 20,
+      "unclassifiedCount": 163,
+      "coveragePct": 10.93,
       "stageByDifficultyMatrix": {
         "1": {
           "EASY": 0,
@@ -754,7 +755,7 @@
         },
         "4": {
           "EASY": 0,
-          "MEDIUM": 1,
+          "MEDIUM": 3,
           "HARD": 0,
           "VERY_HARD": 0
         },
@@ -785,8 +786,8 @@
         "9": {
           "EASY": 0,
           "MEDIUM": 8,
-          "HARD": 0,
-          "VERY_HARD": 2
+          "HARD": 2,
+          "VERY_HARD": 0
         },
         "10": {
           "EASY": 0,
@@ -815,7 +816,7 @@
         "14": {
           "EASY": 0,
           "MEDIUM": 2,
-          "HARD": 0,
+          "HARD": 1,
           "VERY_HARD": 0
         },
         "15": {
@@ -855,15 +856,15 @@
           "VERY_HARD": 0
         },
         "UNCLASSIFIED": {
-          "EASY": 47,
-          "MEDIUM": 90,
-          "HARD": 15,
-          "VERY_HARD": 4
+          "EASY": 51,
+          "MEDIUM": 96,
+          "HARD": 13,
+          "VERY_HARD": 3
         }
       },
       "unclassifiedReasons": {
-        "oov_single_word_missing_corpus_frequency": 48,
-        "insufficient_verified_persian_corpus_evidence": 106,
+        "oov_single_word_missing_corpus_frequency": 52,
+        "insufficient_verified_persian_corpus_evidence": 109,
         "unknown": 2
       },
       "samples": [
@@ -1993,19 +1994,19 @@
           "text": "معنی مشترک: به یاد آوردن",
           "normalized_text": "معنی مشترک: به یاد آوردن",
           "entry_type": "PHRASE",
-          "classification_status": "UNCLASSIFIED",
-          "priority_stage": null,
-          "default_difficulty": "VERY_HARD",
-          "rule_score": 0.3,
-          "confidence": 0.3,
+          "classification_status": "CLASSIFIED",
+          "priority_stage": 4,
+          "default_difficulty": "MEDIUM",
+          "rule_score": 0.82,
+          "confidence": 0.82,
           "calibrated_probability": null,
           "score_is_calibrated_probability": false,
           "register": "NEUTRAL",
           "has_compound_delimiter": false,
           "is_compound_verb": true,
-          "compound_verb_kind": "SEMI_OPAQUE",
+          "compound_verb_kind": "TRANSPARENT_EVERYDAY",
           "is_homograph": false,
-          "unclassified_reason": "insufficient_verified_persian_corpus_evidence",
+          "unclassified_reason": null,
           "factors": {
             "tokenCount": 5,
             "corpusExactStage": null,
@@ -2019,28 +2020,25 @@
             },
             "compoundVerb": {
               "isCompoundVerb": true,
-              "kind": "SEMI_OPAQUE"
+              "kind": "TRANSPARENT_EVERYDAY"
             },
             "grammaticalComplexity": {
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 4,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
             "homographTokens": [],
             "specializedDomainStage": null,
             "isIdiomOrProverb": false,
-            "difficultyScore": 3.4,
-            "difficultyReasons": [
-              "semi_opaque_compound_verb",
-              "nested_ezafe_chain"
-            ]
+            "difficultyScore": 1.5,
+            "difficultyReasons": []
           },
           "rule_trace": [
-            "compound_verb:semi_opaque",
-            "unclassified:insufficient_verified_persian_corpus_evidence"
+            "compound_verb:transparent",
+            "rule:compound_verb_TRANSPARENT_EVERYDAY"
           ],
           "source": "repo_migrations_fa",
           "conceptId": null,
@@ -2484,7 +2482,7 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 5,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
@@ -2493,10 +2491,8 @@
             ],
             "specializedDomainStage": null,
             "isIdiomOrProverb": false,
-            "difficultyScore": 1.5,
-            "difficultyReasons": [
-              "nested_ezafe_chain"
-            ]
+            "difficultyScore": 0.6,
+            "difficultyReasons": []
           },
           "rule_trace": [
             "unclassified:insufficient_verified_persian_corpus_evidence"
@@ -2948,17 +2944,15 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 4,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
             "homographTokens": [],
             "specializedDomainStage": null,
             "isIdiomOrProverb": false,
-            "difficultyScore": 1.5,
-            "difficultyReasons": [
-              "nested_ezafe_chain"
-            ]
+            "difficultyScore": 0.6,
+            "difficultyReasons": []
           },
           "rule_trace": [
             "unclassified:insufficient_verified_persian_corpus_evidence"
@@ -3180,17 +3174,16 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 13,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
             "homographTokens": [],
             "specializedDomainStage": null,
             "isIdiomOrProverb": false,
-            "difficultyScore": 5.3,
+            "difficultyScore": 4.4,
             "difficultyReasons": [
               "semi_opaque_compound_verb",
-              "nested_ezafe_chain",
               "abstract_morphology",
               "long_multi_clause_sentence"
             ]
@@ -3438,7 +3431,7 @@
           "entry_type": "SENTENCE",
           "classification_status": "UNCLASSIFIED",
           "priority_stage": null,
-          "default_difficulty": "HARD",
+          "default_difficulty": "MEDIUM",
           "rule_score": 0.18,
           "confidence": 0.18,
           "calibrated_probability": null,
@@ -3468,16 +3461,15 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 8,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
             "homographTokens": [],
             "specializedDomainStage": null,
             "isIdiomOrProverb": false,
-            "difficultyScore": 2.2,
+            "difficultyScore": 1.3,
             "difficultyReasons": [
-              "nested_ezafe_chain",
               "long_multi_clause_sentence"
             ]
           },
@@ -3731,14 +3723,14 @@
           "classification_status": "UNCLASSIFIED",
           "priority_stage": null,
           "default_difficulty": "VERY_HARD",
-          "rule_score": 0.21,
-          "confidence": 0.21,
+          "rule_score": 0.28,
+          "confidence": 0.28,
           "calibrated_probability": null,
           "score_is_calibrated_probability": false,
           "register": "NEUTRAL",
           "has_compound_delimiter": false,
-          "is_compound_verb": false,
-          "compound_verb_kind": null,
+          "is_compound_verb": true,
+          "compound_verb_kind": "SEMI_OPAQUE",
           "is_homograph": false,
           "unclassified_reason": "insufficient_verified_persian_corpus_evidence",
           "factors": {
@@ -3753,28 +3745,29 @@
               "abstractSuffixTokens": []
             },
             "compoundVerb": {
-              "isCompoundVerb": false,
-              "kind": null
+              "isCompoundVerb": true,
+              "kind": "SEMI_OPAQUE"
             },
             "grammaticalComplexity": {
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 7,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
             "homographTokens": [],
             "specializedDomainStage": 14,
             "isIdiomOrProverb": false,
-            "difficultyScore": 4.2,
+            "difficultyScore": 5.2,
             "difficultyReasons": [
               "specialized_domain_terminology",
-              "nested_ezafe_chain",
+              "semi_opaque_compound_verb",
               "long_multi_clause_sentence"
             ]
           },
           "rule_trace": [
+            "compound_verb:semi_opaque",
             "domain_marker:stage_14",
             "unclassified:insufficient_verified_persian_corpus_evidence"
           ],
@@ -5200,7 +5193,7 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 2,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
@@ -5259,7 +5252,7 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 2,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
@@ -5377,7 +5370,7 @@
               "hasSubjunctiveOrConditional": false,
               "hasPassive": false,
               "hasNegation": false,
-              "ezafeChainEstimate": 2,
+              "ezafeChainEstimate": 0,
               "grammarRoleHint": null
             },
             "register": "NEUTRAL",
@@ -5460,9 +5453,9 @@
     },
     "ambiguousCompoundHold": {
       "excludedFromPublicationReadyMetrics": true,
-      "totalHeld": 455,
-      "classifiedBeforeSplitCount": 31,
-      "unclassifiedCount": 424,
+      "totalHeld": 456,
+      "classifiedBeforeSplitCount": 38,
+      "unclassifiedCount": 418,
       "samples": [
         {
           "text": "هندی (اهل کشور هند)",
@@ -11652,15 +11645,15 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "HARD",
-        "rule_score": 0.24,
-        "confidence": 0.24,
+        "default_difficulty": "VERY_HARD",
+        "rule_score": 0.3,
+        "confidence": 0.3,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "SEMI_OPAQUE",
         "is_homograph": false,
         "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
         "factors": {
@@ -11675,8 +11668,8 @@
             "abstractSuffixTokens": []
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "SEMI_OPAQUE"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -11691,13 +11684,15 @@
           ],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.1,
+          "difficultyScore": 4.0,
           "difficultyReasons": [
+            "semi_opaque_compound_verb",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
+          "compound_verb:semi_opaque",
           "unclassified:ambiguous_compound_low_corpus_coverage"
         ],
         "source": "repo_ambiguity_audit",
@@ -12008,15 +12003,15 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "HARD",
-        "rule_score": 0.22,
-        "confidence": 0.22,
+        "default_difficulty": "VERY_HARD",
+        "rule_score": 0.28,
+        "confidence": 0.28,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "SEMI_OPAQUE",
         "is_homograph": false,
         "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
         "factors": {
@@ -12031,8 +12026,8 @@
             "abstractSuffixTokens": []
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "SEMI_OPAQUE"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -12045,13 +12040,15 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.1,
+          "difficultyScore": 4.0,
           "difficultyReasons": [
+            "semi_opaque_compound_verb",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
+          "compound_verb:semi_opaque",
           "unclassified:ambiguous_compound_low_corpus_coverage"
         ],
         "source": "repo_ambiguity_audit",
@@ -12068,14 +12065,14 @@
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
         "default_difficulty": "VERY_HARD",
-        "rule_score": 0.18,
-        "confidence": 0.18,
+        "rule_score": 0.24,
+        "confidence": 0.24,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "SEMI_OPAQUE",
         "is_homograph": false,
         "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
         "factors": {
@@ -12092,8 +12089,8 @@
             ]
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "SEMI_OPAQUE"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -12106,14 +12103,16 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 3.3,
+          "difficultyScore": 5.2,
           "difficultyReasons": [
+            "semi_opaque_compound_verb",
             "abstract_morphology",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
+          "compound_verb:semi_opaque",
           "unclassified:ambiguous_compound_low_corpus_coverage"
         ],
         "source": "repo_ambiguity_audit",
@@ -12305,19 +12304,19 @@
         "text": "اگر تلاش کنی، همه چیز درست خواهد شد",
         "normalized_text": "اگر تلاش کنی، همه چیز درست خواهد شد",
         "entry_type": "SENTENCE",
-        "classification_status": "UNCLASSIFIED",
-        "priority_stage": null,
+        "classification_status": "CLASSIFIED",
+        "priority_stage": 4,
         "default_difficulty": "VERY_HARD",
-        "rule_score": 0.31,
-        "confidence": 0.31,
+        "rule_score": 0.82,
+        "confidence": 0.82,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
         "is_compound_verb": true,
-        "compound_verb_kind": "SEMI_OPAQUE",
+        "compound_verb_kind": "TRANSPARENT_EVERYDAY",
         "is_homograph": false,
-        "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
+        "unclassified_reason": null,
         "factors": {
           "tokenCount": 8,
           "corpusExactStage": null,
@@ -12331,7 +12330,7 @@
           },
           "compoundVerb": {
             "isCompoundVerb": true,
-            "kind": "SEMI_OPAQUE"
+            "kind": "TRANSPARENT_EVERYDAY"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": true,
@@ -12344,17 +12343,16 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 5.2,
+          "difficultyScore": 4.2,
           "difficultyReasons": [
-            "semi_opaque_compound_verb",
             "subjunctive_or_passive_syntax",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
-          "compound_verb:semi_opaque",
-          "unclassified:ambiguous_compound_low_corpus_coverage"
+          "compound_verb:transparent",
+          "rule:compound_verb_TRANSPARENT_EVERYDAY"
         ],
         "source": "repo_ambiguity_audit",
         "conceptId": "f5efd931-1f11-51fe-842c-cbacaff5aa6c",
@@ -12789,19 +12787,19 @@
         "text": "احساس خوبی ندارم؛ سه روز است دچار تب بالا، سرفه‌های خشک و سردرد شدید شده‌ام",
         "normalized_text": "احساس خوبی ندارم؛ سه روز است دچار تب بالا، سرفه‌های خشک و سردرد شدید شده‌ام",
         "entry_type": "SENTENCE",
-        "classification_status": "UNCLASSIFIED",
-        "priority_stage": null,
-        "default_difficulty": "HARD",
-        "rule_score": 0.33,
-        "confidence": 0.33,
+        "classification_status": "CLASSIFIED",
+        "priority_stage": 10,
+        "default_difficulty": "VERY_HARD",
+        "rule_score": 0.74,
+        "confidence": 0.74,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "SEMI_OPAQUE",
         "is_homograph": false,
-        "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
+        "unclassified_reason": null,
         "factors": {
           "tokenCount": 15,
           "corpusExactStage": null,
@@ -12814,8 +12812,8 @@
             "abstractSuffixTokens": []
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "SEMI_OPAQUE"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -12828,14 +12826,16 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.1,
+          "difficultyScore": 4.0,
           "difficultyReasons": [
+            "semi_opaque_compound_verb",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
-          "unclassified:ambiguous_compound_low_corpus_coverage"
+          "compound_verb:semi_opaque",
+          "rule:compound_verb_SEMI_OPAQUE"
         ],
         "source": "repo_ambiguity_audit",
         "conceptId": "2746d411-04b2-5347-bf11-b1d85739cdfe",
@@ -13329,19 +13329,19 @@
         "text": "وقتی پزشک با چراغ‌قوه تست نور را انجام داد، چشم‌هایم را به‌آرامی باز کردم",
         "normalized_text": "وقتی پزشک با چراغ‌قوه تست نور را انجام داد، چشم‌هایم را به‌آرامی باز کردم",
         "entry_type": "SENTENCE",
-        "classification_status": "UNCLASSIFIED",
-        "priority_stage": null,
-        "default_difficulty": "VERY_HARD",
-        "rule_score": 0.28,
-        "confidence": 0.28,
+        "classification_status": "CLASSIFIED",
+        "priority_stage": 4,
+        "default_difficulty": "HARD",
+        "rule_score": 0.82,
+        "confidence": 0.82,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
         "is_compound_verb": true,
-        "compound_verb_kind": "SEMI_OPAQUE",
+        "compound_verb_kind": "TRANSPARENT_EVERYDAY",
         "is_homograph": false,
-        "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
+        "unclassified_reason": null,
         "factors": {
           "tokenCount": 14,
           "corpusExactStage": null,
@@ -13355,7 +13355,7 @@
           },
           "compoundVerb": {
             "isCompoundVerb": true,
-            "kind": "SEMI_OPAQUE"
+            "kind": "TRANSPARENT_EVERYDAY"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -13368,16 +13368,15 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.0,
+          "difficultyScore": 3.0,
           "difficultyReasons": [
-            "semi_opaque_compound_verb",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
-          "compound_verb:semi_opaque",
-          "unclassified:ambiguous_compound_low_corpus_coverage"
+          "compound_verb:transparent",
+          "rule:compound_verb_TRANSPARENT_EVERYDAY"
         ],
         "source": "repo_ambiguity_audit",
         "conceptId": "b03359a1-3f96-5f02-8b63-13f0c6e736a0",
@@ -13697,15 +13696,15 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "HARD",
-        "rule_score": 0.2,
-        "confidence": 0.2,
+        "default_difficulty": "VERY_HARD",
+        "rule_score": 0.26,
+        "confidence": 0.26,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "SEMI_OPAQUE",
         "is_homograph": false,
         "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
         "factors": {
@@ -13720,8 +13719,8 @@
             "abstractSuffixTokens": []
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "SEMI_OPAQUE"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -13737,13 +13736,15 @@
           ],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.1,
+          "difficultyScore": 4.0,
           "difficultyReasons": [
+            "semi_opaque_compound_verb",
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
+          "compound_verb:semi_opaque",
           "unclassified:ambiguous_compound_low_corpus_coverage"
         ],
         "source": "repo_ambiguity_audit",
@@ -14108,19 +14109,19 @@
         "text": "در نهایت، یک تابلوی جاده‌ای پیدا کردیم",
         "normalized_text": "در نهایت، یک تابلوی جاده‌ای پیدا کردیم",
         "entry_type": "SENTENCE",
-        "classification_status": "UNCLASSIFIED",
-        "priority_stage": null,
+        "classification_status": "CLASSIFIED",
+        "priority_stage": 4,
         "default_difficulty": "HARD",
-        "rule_score": 0.26,
-        "confidence": 0.26,
+        "rule_score": 0.82,
+        "confidence": 0.82,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": true,
-        "is_compound_verb": false,
-        "compound_verb_kind": null,
+        "is_compound_verb": true,
+        "compound_verb_kind": "TRANSPARENT_EVERYDAY",
         "is_homograph": false,
-        "unclassified_reason": "ambiguous_compound_low_corpus_coverage",
+        "unclassified_reason": null,
         "factors": {
           "tokenCount": 7,
           "corpusExactStage": null,
@@ -14133,8 +14134,8 @@
             "abstractSuffixTokens": []
           },
           "compoundVerb": {
-            "isCompoundVerb": false,
-            "kind": null
+            "isCompoundVerb": true,
+            "kind": "TRANSPARENT_EVERYDAY"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
@@ -14147,14 +14148,15 @@
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.1,
+          "difficultyScore": 3.0,
           "difficultyReasons": [
             "long_multi_clause_sentence",
             "compound_delimiter_entry"
           ]
         },
         "rule_trace": [
-          "unclassified:ambiguous_compound_low_corpus_coverage"
+          "compound_verb:transparent",
+          "rule:compound_verb_TRANSPARENT_EVERYDAY"
         ],
         "source": "repo_ambiguity_audit",
         "conceptId": "36a1b8a1-0302-5f04-ab0b-933a614a87ab",
@@ -14970,11 +14972,11 @@
         "oovSpecificityPct": 100.0,
         "exactStageCorrect": 0,
         "exactStageAccuracyOnClassifiedPct": 0.0,
-        "withinOneStageCorrect": 3,
-        "withinOneStageAccuracyOnClassifiedPct": 25.0,
-        "inRangeStageCorrect": 7,
+        "withinOneStageCorrect": 2,
+        "withinOneStageAccuracyOnClassifiedPct": 16.67,
+        "inRangeStageCorrect": 6,
         "stageCheckedCount": 12,
-        "stageInExpectedRangeOnClassifiedPct": 58.33
+        "stageInExpectedRangeOnClassifiedPct": 50.0
       },
       {
         "threshold": 0.45,
@@ -14993,11 +14995,11 @@
         "oovSpecificityPct": 100.0,
         "exactStageCorrect": 0,
         "exactStageAccuracyOnClassifiedPct": 0.0,
-        "withinOneStageCorrect": 3,
-        "withinOneStageAccuracyOnClassifiedPct": 25.0,
-        "inRangeStageCorrect": 7,
+        "withinOneStageCorrect": 2,
+        "withinOneStageAccuracyOnClassifiedPct": 16.67,
+        "inRangeStageCorrect": 6,
         "stageCheckedCount": 12,
-        "stageInExpectedRangeOnClassifiedPct": 58.33
+        "stageInExpectedRangeOnClassifiedPct": 50.0
       },
       {
         "threshold": 0.55,
@@ -15016,11 +15018,11 @@
         "oovSpecificityPct": 100.0,
         "exactStageCorrect": 0,
         "exactStageAccuracyOnClassifiedPct": 0.0,
-        "withinOneStageCorrect": 3,
-        "withinOneStageAccuracyOnClassifiedPct": 25.0,
-        "inRangeStageCorrect": 7,
+        "withinOneStageCorrect": 2,
+        "withinOneStageAccuracyOnClassifiedPct": 16.67,
+        "inRangeStageCorrect": 6,
         "stageCheckedCount": 12,
-        "stageInExpectedRangeOnClassifiedPct": 58.33
+        "stageInExpectedRangeOnClassifiedPct": 50.0
       },
       {
         "threshold": 0.65,
@@ -15039,34 +15041,34 @@
         "oovSpecificityPct": 100.0,
         "exactStageCorrect": 0,
         "exactStageAccuracyOnClassifiedPct": 0.0,
-        "withinOneStageCorrect": 3,
-        "withinOneStageAccuracyOnClassifiedPct": 25.0,
-        "inRangeStageCorrect": 7,
+        "withinOneStageCorrect": 2,
+        "withinOneStageAccuracyOnClassifiedPct": 16.67,
+        "inRangeStageCorrect": 6,
         "stageCheckedCount": 12,
-        "stageInExpectedRangeOnClassifiedPct": 58.33
+        "stageInExpectedRangeOnClassifiedPct": 50.0
       },
       {
         "threshold": 0.75,
         "experimental": true,
         "totalHoldoutItems": 48,
-        "predictedClassified": 10,
-        "predictedUnclassified": 38,
-        "coveragePct": 20.83,
-        "unclassifiedRatePct": 79.17,
-        "tpClassifiable": 10,
+        "predictedClassified": 11,
+        "predictedUnclassified": 37,
+        "coveragePct": 22.92,
+        "unclassifiedRatePct": 77.08,
+        "tpClassifiable": 11,
         "fpOverclassifiedOov": 0,
-        "fnMissedClassifiable": 20,
+        "fnMissedClassifiable": 19,
         "tnCorrectlyUnclassified": 18,
         "statusPrecisionPct": 100.0,
-        "classifiableRecallPct": 33.33,
+        "classifiableRecallPct": 36.67,
         "oovSpecificityPct": 100.0,
         "exactStageCorrect": 0,
         "exactStageAccuracyOnClassifiedPct": 0.0,
         "withinOneStageCorrect": 2,
-        "withinOneStageAccuracyOnClassifiedPct": 20.0,
+        "withinOneStageAccuracyOnClassifiedPct": 18.18,
         "inRangeStageCorrect": 6,
-        "stageCheckedCount": 10,
-        "stageInExpectedRangeOnClassifiedPct": 60.0
+        "stageCheckedCount": 11,
+        "stageInExpectedRangeOnClassifiedPct": 54.55
       }
     ],
     "itemsAtThreshold055": [
@@ -15348,7 +15350,7 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 2,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
@@ -15588,17 +15590,15 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 4,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 1.5,
-          "difficultyReasons": [
-            "nested_ezafe_chain"
-          ]
+          "difficultyScore": 0.6,
+          "difficultyReasons": []
         },
         "rule_trace": [
           "unclassified:insufficient_verified_persian_corpus_evidence"
@@ -15649,18 +15649,17 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": true,
             "hasNegation": false,
-            "ezafeChainEstimate": 4,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.6,
+          "difficultyScore": 3.7,
           "difficultyReasons": [
             "semi_opaque_compound_verb",
-            "subjunctive_or_passive_syntax",
-            "nested_ezafe_chain"
+            "subjunctive_or_passive_syntax"
           ]
         },
         "rule_trace": [
@@ -15713,17 +15712,15 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 4,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 1.5,
-          "difficultyReasons": [
-            "nested_ezafe_chain"
-          ]
+          "difficultyScore": 0.6,
+          "difficultyReasons": []
         },
         "rule_trace": [
           "unclassified:insufficient_verified_persian_corpus_evidence"
@@ -15744,7 +15741,7 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "HARD",
+        "default_difficulty": "MEDIUM",
         "rule_score": 0.32,
         "confidence": 0.32,
         "calibrated_probability": null,
@@ -15774,17 +15771,16 @@
             "hasSubjunctiveOrConditional": true,
             "hasPassive": false,
             "hasNegation": true,
-            "ezafeChainEstimate": 3,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.7,
+          "difficultyScore": 1.8,
           "difficultyReasons": [
-            "subjunctive_or_passive_syntax",
-            "nested_ezafe_chain"
+            "subjunctive_or_passive_syntax"
           ]
         },
         "rule_trace": [
@@ -15806,7 +15802,7 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "HARD",
+        "default_difficulty": "MEDIUM",
         "rule_score": 0.25,
         "confidence": 0.25,
         "calibrated_probability": null,
@@ -15836,17 +15832,16 @@
             "hasSubjunctiveOrConditional": true,
             "hasPassive": false,
             "hasNegation": true,
-            "ezafeChainEstimate": 3,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 2.7,
+          "difficultyScore": 1.8,
           "difficultyReasons": [
-            "subjunctive_or_passive_syntax",
-            "nested_ezafe_chain"
+            "subjunctive_or_passive_syntax"
           ]
         },
         "rule_trace": [
@@ -15867,16 +15862,16 @@
         "normalized_text": "گزارش مالی هفته گذشته آماده شد",
         "entry_type": "SENTENCE",
         "classification_status": "CLASSIFIED",
-        "priority_stage": 9,
-        "default_difficulty": "VERY_HARD",
-        "rule_score": 0.74,
-        "confidence": 0.74,
+        "priority_stage": 7,
+        "default_difficulty": "MEDIUM",
+        "rule_score": 0.82,
+        "confidence": 0.82,
         "calibrated_probability": null,
         "score_is_calibrated_probability": false,
         "register": "NEUTRAL",
         "has_compound_delimiter": false,
         "is_compound_verb": true,
-        "compound_verb_kind": "SEMI_OPAQUE",
+        "compound_verb_kind": "TRANSPARENT_EVERYDAY",
         "is_homograph": false,
         "unclassified_reason": null,
         "factors": {
@@ -15892,28 +15887,25 @@
           },
           "compoundVerb": {
             "isCompoundVerb": true,
-            "kind": "SEMI_OPAQUE"
+            "kind": "TRANSPARENT_EVERYDAY"
           },
           "grammaticalComplexity": {
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 5,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 3.4,
-          "difficultyReasons": [
-            "semi_opaque_compound_verb",
-            "nested_ezafe_chain"
-          ]
+          "difficultyScore": 1.5,
+          "difficultyReasons": []
         },
         "rule_trace": [
-          "compound_verb:semi_opaque",
-          "rule:compound_verb_SEMI_OPAQUE"
+          "compound_verb:transparent",
+          "rule:compound_verb_TRANSPARENT_EVERYDAY"
         ],
         "goldStatus": "CLASSIFIED",
         "goldTargetStage": 10,
@@ -15961,18 +15953,17 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 5,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": 13,
           "isIdiomOrProverb": false,
-          "difficultyScore": 5.4,
+          "difficultyScore": 4.5,
           "difficultyReasons": [
             "specialized_domain_terminology",
-            "semi_opaque_compound_verb",
-            "nested_ezafe_chain"
+            "semi_opaque_compound_verb"
           ]
         },
         "rule_trace": [
@@ -16026,17 +16017,15 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 4,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 1.5,
-          "difficultyReasons": [
-            "nested_ezafe_chain"
-          ]
+          "difficultyScore": 0.6,
+          "difficultyReasons": []
         },
         "rule_trace": [
           "unclassified:insufficient_verified_persian_corpus_evidence"
@@ -16087,18 +16076,17 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 3,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": 14,
           "isIdiomOrProverb": false,
-          "difficultyScore": 5.4,
+          "difficultyScore": 4.5,
           "difficultyReasons": [
             "specialized_domain_terminology",
-            "semi_opaque_compound_verb",
-            "nested_ezafe_chain"
+            "semi_opaque_compound_verb"
           ]
         },
         "rule_trace": [
@@ -16213,17 +16201,16 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 6,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.1,
+          "difficultyScore": 3.2,
           "difficultyReasons": [
             "semi_opaque_compound_verb",
-            "nested_ezafe_chain",
             "long_multi_clause_sentence"
           ]
         },
@@ -16279,18 +16266,17 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 5,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": 15,
           "isIdiomOrProverb": false,
-          "difficultyScore": 6.6,
+          "difficultyScore": 5.7,
           "difficultyReasons": [
             "specialized_domain_terminology",
             "semi_opaque_compound_verb",
-            "nested_ezafe_chain",
             "abstract_morphology"
           ]
         },
@@ -16472,17 +16458,16 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 6,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "WRITTEN_FORMAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.4,
+          "difficultyScore": 3.5,
           "difficultyReasons": [
             "formal_or_literary_register",
-            "nested_ezafe_chain",
             "long_multi_clause_sentence"
           ]
         },
@@ -16720,17 +16705,16 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 6,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.1,
+          "difficultyScore": 3.2,
           "difficultyReasons": [
             "semi_opaque_compound_verb",
-            "nested_ezafe_chain",
             "long_multi_clause_sentence"
           ]
         },
@@ -16784,18 +16768,17 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": true,
             "hasNegation": false,
-            "ezafeChainEstimate": 5,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 4.6,
+          "difficultyScore": 3.7,
           "difficultyReasons": [
             "semi_opaque_compound_verb",
-            "subjunctive_or_passive_syntax",
-            "nested_ezafe_chain"
+            "subjunctive_or_passive_syntax"
           ]
         },
         "rule_trace": [
@@ -16818,7 +16801,7 @@
         "entry_type": "SENTENCE",
         "classification_status": "UNCLASSIFIED",
         "priority_stage": null,
-        "default_difficulty": "VERY_HARD",
+        "default_difficulty": "HARD",
         "rule_score": 0.33,
         "confidence": 0.33,
         "calibrated_probability": null,
@@ -16848,17 +16831,16 @@
             "hasSubjunctiveOrConditional": false,
             "hasPassive": false,
             "hasNegation": false,
-            "ezafeChainEstimate": 5,
+            "ezafeChainEstimate": 0,
             "grammarRoleHint": null
           },
           "register": "NEUTRAL",
           "homographTokens": [],
           "specializedDomainStage": null,
           "isIdiomOrProverb": false,
-          "difficultyScore": 3.4,
+          "difficultyScore": 2.5,
           "difficultyReasons": [
-            "semi_opaque_compound_verb",
-            "nested_ezafe_chain"
+            "semi_opaque_compound_verb"
           ]
         },
         "rule_trace": [

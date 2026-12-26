@@ -151,6 +151,13 @@
       "entryType": "WORD",
       "expectedStatus": "REJECTED_NOISE",
       "expectedReason": "EMPTY_OR_PUNCT_ONLY"
+    },
+    {
+      "id": "fa_reject_whole_string_paren_latin_grammar",
+      "text": "(caminar وجه وصفی حال از فعل)",
+      "entryType": "WORD",
+      "expectedStatus": "REJECTED_NOISE",
+      "expectedReason": "SPANISH_PROSE_OR_LATIN"
     }
   ],
   "zwnjPairCases": [

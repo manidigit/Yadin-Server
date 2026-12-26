@@ -1475,7 +1475,7 @@ private fun extractSecondTextToNote(
         }
     }
 
-    // ۷. بررسی پرانتز یا بخش دوم در فیلد ترجمه (فارسی)
+    // ۷. بررسی پرانتز یا بخش دوم در فیلد ترجمه (مقصد)
     val trParen = parenRegex.find(tr)
     if (trParen != null) {
         val mainTr = trParen.groupValues[1].trim()
@@ -1485,6 +1485,22 @@ private fun extractSecondTextToNote(
                 newWord = w,
                 newTranslation = mainTr,
                 newNote = appendToNote(currentNote, insideTr)
+            )
+        }
+    }
+
+    // برای مدخل‌های فارسی: استخراج توضیح دستوری/لاتین داخل پرانتز بدون حذف عبارت اسپانیایی از فیلد ترجمه
+    if (item.isPersian) {
+        val fullParenOnly = Regex("""^\s*[\(\[（«]\s*(.+?)\s*[\)\]）»]\s*$""").find(w)
+        if (fullParenOnly != null) {
+            val inside = fullParenOnly.groupValues[1].trim()
+            val cleanFa = inside.replace(Regex("""[A-Za-zÀ-ÿ0-9]+"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim(' ', '-', ':', '،', ',')
+            return NoteExtractionOutcome(
+                newWord = cleanFa.ifBlank { w },
+                newTranslation = tr,
+                newNote = appendToNote(currentNote, inside)
             )
         }
     }
@@ -1521,8 +1537,8 @@ private fun extractSecondTextToNote(
         )
     }
 
-    // ۹. حالت پیش‌فرض: انتقال متن ترجمه یا واژه اصلی به یادداشت
-    val fallbackExtra = tr.ifBlank { origW }
+    // ۹. حالت پیش‌فرض: انتقال متن اضافه به یادداشت با حفظ ترجمه اسپانیایی در مدخل فارسی
+    val fallbackExtra = if (item.isPersian) origW else tr.ifBlank { origW }
     return NoteExtractionOutcome(
         newWord = w,
         newTranslation = tr,
@@ -1586,21 +1602,26 @@ private fun AuditReviewItemCard(
             }
 
             // Original Word
+            val originalDirection = if (item.isPersian) TextDirection.Rtl else TextDirection.Ltr
+            val originalLayout = if (item.isPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
+            val wordFieldDirection = if (item.isPersian) TextDirection.Rtl else TextDirection.Ltr
+            val translationFieldDirection = if (item.isPersian) TextDirection.Ltr else TextDirection.Rtl
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.audit_original_word),
+                    text = stringResource(if (item.isPersian) R.string.audit_original_word_fa else R.string.audit_original_word),
                     fontSize = 11.sp,
                     color = colors.onSurfaceVariant
                 )
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CompositionLocalProvider(LocalLayoutDirection provides originalLayout) {
                     Text(
                         text = item.originalWord,
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant,
-                        style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
+                        style = androidx.compose.ui.text.TextStyle(textDirection = originalDirection)
                     )
                 }
             }
@@ -1618,10 +1639,15 @@ private fun AuditReviewItemCard(
                         )
                     )
                 },
-                label = { Text(stringResource(R.string.audit_field_word), fontSize = 11.sp) },
+                label = {
+                    Text(
+                        text = stringResource(if (item.isPersian) R.string.audit_field_word_fa else R.string.audit_field_word),
+                        fontSize = 11.sp
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
-                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                singleLine = true
+                textStyle = LocalTextStyle.current.copy(textDirection = wordFieldDirection),
+                maxLines = 4
             )
 
             OutlinedTextField(
@@ -1637,10 +1663,15 @@ private fun AuditReviewItemCard(
                         )
                     )
                 },
-                label = { Text(stringResource(R.string.audit_field_translation), fontSize = 11.sp) },
+                label = {
+                    Text(
+                        text = stringResource(if (item.isPersian) R.string.audit_field_translation_es else R.string.audit_field_translation),
+                        fontSize = 11.sp
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
-                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Rtl),
-                singleLine = true
+                textStyle = LocalTextStyle.current.copy(textDirection = translationFieldDirection),
+                maxLines = 4
             )
 
             OutlinedTextField(

@@ -165,6 +165,8 @@ object PersianDifficultyClassifier {
 
         // 2. Morphology & abstractness
         val hasMiPrefix = tokens.any { it.startsWith("می$ZWNJ") || it.startsWith("نمی$ZWNJ") }
+        val hasFutureAux = tokens.any { it in PersianDifficultyLexicons.FUTURE_MODAL_AUX_TOKENS } ||
+            cleanTokens.any { it in PersianDifficultyLexicons.FUTURE_MODAL_AUX_TOKENS }
         val hasHaPlural = tokens.any { it.endsWith("${ZWNJ}ها") }
         val hasComparative = tokens.any {
             (it.endsWith("تر") || it.endsWith("ترین") || it.endsWith("${ZWNJ}تر") || it.endsWith("${ZWNJ}ترین")) && it.length > 4
@@ -172,9 +174,8 @@ object PersianDifficultyClassifier {
         val abstractHits = tokens.filter { tok ->
             PersianDifficultyLexicons.ABSTRACT_SUFFIXES.any { sfx -> tok.endsWith(sfx) && tok.length > sfx.length + 2 }
         }
-        val ezafeEstimate = if (tokCount >= 3 && !hasDelim) maxOf(0, tokCount - 1) else 0
 
-        // 3. Compound verbs
+        // 3. Compound verbs (handles subject pronouns + future/modal auxiliaries like "تو درس خواهی داد")
         var isCompoundVerb = false
         var compoundVerbKind: String? = null
         if (tokCount >= 2) {
@@ -184,9 +185,18 @@ object PersianDifficultyClassifier {
             }
             if (endsWithLight) {
                 isCompoundVerb = true
+                val lvOffsetFromEnd = if (PersianDifficultyLexicons.LIGHT_VERBS.any { lv -> cleanTokens.last() == lv || cleanTokens.last().endsWith(lv) }) 1 else 2
+                val prefixBeforeLv = cleanTokens.dropLast(lvOffsetFromEnd)
+                val nonAuxPrefix = prefixBeforeLv.filter {
+                    it !in PersianDifficultyLexicons.FUTURE_MODAL_AUX_TOKENS &&
+                        it !in PersianDifficultyLexicons.SUBJECT_PRONOUN_TOKENS
+                }
+                val corePreverb = nonAuxPrefix.lastOrNull()
+                val firstPreverb = cleanTokens.firstOrNull()
+                val isTransparent = (firstPreverb in PersianDifficultyLexicons.TRANSPARENT_LIGHT_PREVERBS) ||
+                    (corePreverb != null && corePreverb in PersianDifficultyLexicons.TRANSPARENT_LIGHT_PREVERBS)
                 compoundVerbKind = when {
-                    cleanTokens.isNotEmpty() && cleanTokens[0] in PersianDifficultyLexicons.TRANSPARENT_LIGHT_PREVERBS ->
-                        "TRANSPARENT_EVERYDAY"
+                    isTransparent -> "TRANSPARENT_EVERYDAY"
                     PersianDifficultyLexicons.IDIOM_PATTERN_MARKERS.any { it in mkey } ||
                         mkey in PersianDifficultyLexicons.STAGE_18_IDIOM_KEYS ->
                         "IDIOMATIC_FIGURATIVE"
@@ -194,6 +204,9 @@ object PersianDifficultyClassifier {
                 }
             }
         }
+
+        val isFiniteVerbClause = isCompoundVerb || hasMiPrefix || hasFutureAux
+        val ezafeEstimate = if (tokCount >= 3 && !hasDelim && !isFiniteVerbClause) maxOf(0, tokCount - 1) else 0
 
         // 4. Grammatical complexity
         val hasSubjCond = PersianDifficultyLexicons.SUBJUNCTIVE_CONDITIONAL_MARKERS.any { it in mkey }

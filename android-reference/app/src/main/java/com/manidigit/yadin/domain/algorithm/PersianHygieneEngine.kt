@@ -249,6 +249,32 @@ object PersianHygieneEngine {
         val openGuillemets = cleaned.count { it == '«' }
         val closeGuillemets = cleaned.count { it == '»' }
         val outsideParens = PAREN_BLOCK_REGEX.replace(cleaned, " ")
+        val isWholeStringParenthetical = outsideParens.isBlank()
+
+        if (isWholeStringParenthetical) {
+            val innerLatinNonAcronyms = LATIN_TOKEN_REGEX.findAll(cleaned)
+                .map { it.value }
+                .filter { it.lowercase() !in SAFE_LATIN_ACRONYMS }
+                .toList()
+            val reason = if (innerLatinNonAcronyms.isNotEmpty()) {
+                RejectionReason.SPANISH_PROSE_OR_LATIN
+            } else {
+                RejectionReason.GRAMMAR_META_EXPLANATION
+            }
+            return PreprocessedPersian(
+                rawText = rawText,
+                cleanedText = cleaned,
+                headword = "",
+                extractedNote = null,
+                normalizedKey = normKey,
+                zwnjCollapsedKey = zwnjKey,
+                status = Status.REJECTED_NOISE,
+                rejectionReason = reason,
+                hasCompoundDelimiter = false,
+                isModified = cleaned != rawText
+            )
+        }
+
         if (SQL_NOISE_PATTERNS.any { it.containsMatchIn(outsideParens) } || openGuillemets != closeGuillemets) {
             return PreprocessedPersian(
                 rawText = rawText,

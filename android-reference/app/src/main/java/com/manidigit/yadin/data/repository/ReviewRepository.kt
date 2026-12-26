@@ -1692,6 +1692,7 @@ class ReviewRepository(
             val prompt: String
             val answers: List<String>
             val cardNote: String?
+            val targetNotesMap = LinkedHashMap<String, String>()
 
             if (isFaPromptCard) {
                 val faPromptText = concept.fullText?.trim()?.takeIf { it.isNotEmpty() }
@@ -1706,7 +1707,14 @@ class ReviewRepository(
                 }
                 prompt = faPromptText
                 answers = esAnswers
-                cardNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
+                for (tr in linkedEs) {
+                    val key = tr.linkedText.trim()
+                    val trNote = tr.note?.trim()?.takeIf { it.isNotEmpty() }
+                    if (key.isNotEmpty() && trNote != null && !targetNotesMap.containsKey(key)) {
+                        targetNotesMap[key] = trNote
+                    }
+                }
+                cardNote = null
             } else {
                 val sourceContents = contents.filter { it.languageCode != baseTargetLang }
                 val targetContents = contents.filter { it.languageCode == baseTargetLang }
@@ -1735,8 +1743,21 @@ class ReviewRepository(
                 } else {
                     sourceVariants
                 }
-                cardNote = primarySource.note
-                    ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note
+                val primaryNote = primarySource.note?.trim()?.takeIf { it.isNotEmpty() }
+                if (item.direction == CardDirection.NORMAL) {
+                    for (tc in targetContents) {
+                        val key = tc.text.trim()
+                        val tcNote = tc.note?.trim()?.takeIf { it.isNotEmpty() }
+                        if (key.isNotEmpty() && tcNote != null && tcNote != primaryNote && !targetNotesMap.containsKey(key)) {
+                            targetNotesMap[key] = tcNote
+                        }
+                    }
+                    cardNote = primaryNote ?: if (targetNotesMap.isEmpty()) {
+                        targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                    } else null
+                } else {
+                    cardNote = primaryNote ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                }
             }
 
             val learning = learningMap[item.conceptId to item.direction]
@@ -1775,6 +1796,7 @@ class ReviewRepository(
                     isNegative = concept.isNegative,
                     relations = cardRelations,
                     displayLinks = relationsByConcept[item.conceptId].orEmpty(),
+                    targetTranslationNotes = targetNotesMap,
                     learningGroups = groupsById[item.conceptId].orEmpty().mapNotNull { group ->
                         val links = group.members.mapNotNull memberLink@{ member ->
                             val id = member.conceptId

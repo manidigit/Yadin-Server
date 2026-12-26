@@ -990,6 +990,24 @@ libro: book</string>
     <string name="related_queue_hint">When related words are due, they can appear next to each other.</string>
     <string name="related_less">Show less</string>
     <string name="related_more">Show %1$s more</string>
+    <string name="word_readonly_bilingual_badge">Global Catalog Entry (Read-only)</string>
+    <string name="audit_original_word_fa">Original Entry (Persian):</string>
+    <string name="audit_field_word_fa">Entry Field (Persian):</string>
+    <string name="audit_field_translation_es">Equivalent Field (Spanish):</string>
+    <string name="word_target_translations_header_es">Spanish Equivalents:</string>
+    <string name="word_readonly_admin_global_hint">Global Catalog Entry (Editable by Admin)</string>
+    <string name="word_btn_edit_admin_draft">Edit Global Entry (Stage Draft on Server)</string>
+    <string name="word_edit_admin_es_title">Edit Global Word (Spanish)</string>
+    <string name="word_edit_admin_fa_title">Edit Persian Entry Metadata</string>
+    <string name="word_admin_fa_readonly_text_hint">Persian text and links are managed via the Spanish card or Audit.</string>
+    <string name="word_admin_stage_label">Priority Stage (1-20, optional):</string>
+    <string name="word_admin_stage_placeholder">Empty = Auto / Unclassified</string>
+    <string name="word_admin_difficulty_label">Default Difficulty:</string>
+    <string name="word_admin_grammar_role_label">Grammar Role:</string>
+    <string name="word_admin_is_negative_label">Negative structure</string>
+    <string name="word_admin_save_es_success">Global edit staged as draft on server and updated locally.</string>
+    <string name="word_admin_save_fa_success">Persian entry metadata saved on server and locally.</string>
+    <string name="tts_fa_offline_hint">Connect to the internet once or install system Persian voice data to play Persian audio.</string>
     <string-array name="study_sections">
         <item>Words to tell apart</item>
         <item>Synonyms</item>

@@ -1010,6 +1010,23 @@ libro: کتاب</string>
     <string name="retention_no_samples_desc">هنوز تمرینی در این جهت ثبت نشده است.</string>
     <string name="retention_empty_catalog_desc">در این جهت هنوز واژه فعالی آماده نیست.</string>
     <string name="word_readonly_bilingual_badge">مدخل عمومی مستقل (فقط خواندنی)</string>
+    <string name="audit_original_word_fa">مدخل اصلی (فارسی):</string>
+    <string name="audit_field_word_fa">فیلد مدخل فارسی:</string>
+    <string name="audit_field_translation_es">فیلد معادل اسپانیایی:</string>
+    <string name="word_target_translations_header_es">معادل‌های اسپانیایی:</string>
+    <string name="word_readonly_admin_global_hint">مدخل عمومی کاتالوگ (قابل ویرایش برای مدیر)</string>
+    <string name="word_btn_edit_admin_draft">ویرایش عمومی (ثبت پیش‌نویس در سرور)</string>
+    <string name="word_edit_admin_es_title">ویرایش کلمه عمومی (اسپانیایی)</string>
+    <string name="word_edit_admin_fa_title">ویرایش تنظیمات مدخل فارسی</string>
+    <string name="word_admin_fa_readonly_text_hint">عنوان فارسی و ارتباط با معادل‌های اسپانیایی از طریق کلمه اسپانیایی یا بخش پالایش مدیریت می‌شود.</string>
+    <string name="word_admin_stage_label">مرحله اولویت آموزشی (۱ تا ۲۰، اختیاری):</string>
+    <string name="word_admin_stage_placeholder">خالی = خودکار / طبقه‌بندی‌نشده</string>
+    <string name="word_admin_difficulty_label">سطح دشواری پایه:</string>
+    <string name="word_admin_grammar_role_label">نقش دستوری:</string>
+    <string name="word_admin_is_negative_label">ساختار منفی</string>
+    <string name="word_admin_save_es_success">تغییر کلمه عمومی در پیش‌نویس سرور ثبت و به‌صورت محلی اعمال شد.</string>
+    <string name="word_admin_save_fa_success">تغییر تنظیمات مدخل فارسی در سرور و برنامه ذخیره شد.</string>
+    <string name="tts_fa_offline_hint">برای پخش صوت فارسی روی این دستگاه، ابتدا یک‌بار به اینترنت متصل شوید یا صوت فارسی سیستم را نصب کنید.</string>
     <string-array name="study_sections">
         <item>با این کلمات اشتباه نگیر</item>
         <item>مترادف‌ها</item>

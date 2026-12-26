@@ -615,3 +615,36 @@ data class ServerV5CutoverDto(
     val monitoringWindowDays: Int,
     val userCardStateTableReady: Boolean
 )
+
+data class AdminDraftSaveResult(
+    val conceptId: String,
+    val operation: String,
+    val totalDraftCount: Int,
+    val updatedAt: String
+)
+
+data class AdminPersianUpdateResult(
+    val ok: Boolean,
+    val updatedCount: Int,
+    val revisionNumber: Int
+)
+
+fun CloudJsonCodec.parseAdminDraftSaveResult(jsonText: String): AdminDraftSaveResult {
+    val map = SimpleJson.parseObject(jsonText)
+    val draft = map.obj("draft") ?: emptyMap()
+    return AdminDraftSaveResult(
+        conceptId = draft.str("conceptId").orEmpty(),
+        operation = draft.str("operation").orEmpty().ifBlank { "upsert" },
+        totalDraftCount = map.intVal("totalCount", 0),
+        updatedAt = draft.str("updatedAt").orEmpty()
+    )
+}
+
+fun CloudJsonCodec.parseAdminPersianUpdateResult(jsonText: String): AdminPersianUpdateResult {
+    val map = SimpleJson.parseObject(jsonText)
+    return AdminPersianUpdateResult(
+        ok = map.boolVal("ok", true),
+        updatedCount = map.intVal("updatedCount", 0),
+        revisionNumber = map.intVal("revisionNumber", 0)
+    )
+}

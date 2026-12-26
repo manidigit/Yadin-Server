@@ -13,7 +13,9 @@ import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
+import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.data.local.entity.UserCardStateEntity
+import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.ReviewMode
@@ -384,4 +386,279 @@ class BackupRepositoryRoomIntegrationTest {
         assertEquals(Stage.MONTHLY, restoredReverse?.stage)
         assertEquals(6, restoredReverse?.totalReviews)
     }
+
+    @Test
+    fun `export and REPLACE round-trip preserves explicit persianConcepts and translations metadata`() = runBlocking {
+        val now = 1_760_000_000_000L
+        val cat = CategoryEntity(id = "cat-bilingual", name = "افعال", sortOrder = 1, isDefault = false)
+        db.conceptDao().insertCategory(cat)
+
+        val esConcept = ConceptEntity(
+            id = "es-morir",
+            entryType = EntryType.WORD,
+            categoryId = cat.id,
+            active = true,
+            createdAt = now,
+            updatedAt = now,
+            grammarRole = GrammarRole.VERB,
+            scope = "global",
+            priorityStage = 5,
+            languageCode = "es",
+            fullText = "murió"
+        )
+        val faConcept = ConceptEntity(
+            id = "fa-mord",
+            entryType = EntryType.WORD,
+            categoryId = cat.id,
+            active = true,
+            createdAt = now,
+            updatedAt = now,
+            grammarRole = GrammarRole.VERB,
+            scope = "global",
+            priorityStage = 5,
+            languageCode = "fa",
+            fullText = "مُرد"
+        )
+        db.conceptDao().insertConcepts(listOf(esConcept, faConcept))
+        db.conceptDao().insertContents(
+            listOf(
+                ContentEntity("cnt-es", esConcept.id, "es", "murió", "murio", null, 0),
+                ContentEntity("cnt-fa", esConcept.id, "fa", "مُرد", "مرد", null, 0)
+            )
+        )
+        db.translationDao().upsertTranslation(
+            TranslationEntity(
+                id = "tr-explicit-1",
+                esId = esConcept.id,
+                faId = faConcept.id,
+                esOrder = 0,
+                faOrder = 2,
+                note = "شخص سوم مفرد گذشته ساده",
+                example = "El gato murió ayer.",
+                source = "CATALOG_FIX",
+                scope = "global",
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        val exportedJson = backupRepo.createBackupJson(BackupType.FULL) { _, _ -> }
+        val dataObj = org.json.JSONObject(exportedJson).getJSONObject("data")
+        assertTrue("Export must include explicit persianConcepts array", dataObj.has("persianConcepts"))
+        assertTrue("Export must include explicit translations array", dataObj.has("translations"))
+        assertEquals(1, dataObj.getJSONArray("persianConcepts").length())
+        assertEquals(1, dataObj.getJSONArray("translations").length())
+
+        // Wipe DB and restore in REPLACE mode
+        db.translationDao().clearAllTranslations()
+        db.conceptDao().clearConcepts()
+
+        val restoreResult = backupRepo.restoreFromJson(exportedJson, isReplace = true) { _, _ -> }
+        assertTrue("Restore should succeed: ${restoreResult.exceptionOrNull()}", restoreResult.isSuccess)
+
+        val restoredFa = db.conceptDao().getConceptById("fa-mord")
+        assertNotNull(restoredFa)
+        assertEquals("fa", restoredFa?.languageCode)
+        assertEquals("مُرد", restoredFa?.fullText)
+        assertEquals(5, restoredFa?.priorityStage)
+        assertEquals(GrammarRole.VERB, restoredFa?.grammarRole)
+
+        val restoredTr = db.translationDao().findByEndpoints("global", "es-morir", "fa-mord")
+        assertNotNull(restoredTr)
+        assertEquals("tr-explicit-1", restoredTr?.id)
+        assertEquals(2, restoredTr?.faOrder)
+        assertEquals("شخص سوم مفرد گذشته ساده", restoredTr?.note)
+        assertEquals("El gato murió ayer.", restoredTr?.example)
+        assertEquals("CATALOG_FIX", restoredTr?.source)
+    }
+
+    @Test
+    fun `MERGE restore remaps explicit persianConcepts translations and REVERSE progress by text`() = runBlocking {
+        val now = 1_760_100_000_000L
+        val localFaId = BilingualCatalogSupport.deterministicFaConceptId("personal", "درخت")
+        db.conceptDao().insertConcepts(
+            listOf(
+                ConceptEntity(
+                    id = "local-es-arbol",
+                    entryType = EntryType.WORD,
+                    active = true,
+                    createdAt = now,
+                    updatedAt = now,
+                    scope = "personal",
+                    languageCode = "es",
+                    fullText = "el árbol"
+                ),
+                ConceptEntity(
+                    id = localFaId,
+                    entryType = EntryType.WORD,
+                    active = true,
+                    createdAt = now,
+                    updatedAt = now,
+                    scope = "personal",
+                    languageCode = "fa",
+                    fullText = "درخت"
+                )
+            )
+        )
+        db.conceptDao().insertContents(
+            listOf(
+                ContentEntity("local-cnt-es", "local-es-arbol", "es", "el árbol", "el arbol", null, 0)
+            )
+        )
+        db.translationDao().upsertTranslation(
+            TranslationEntity(
+                id = "local-tr-1",
+                esId = "local-es-arbol",
+                faId = localFaId,
+                esOrder = 0,
+                faOrder = 0,
+                note = null,
+                example = null,
+                source = "USER",
+                scope = "personal",
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        val backupJson = """
+            {
+                "format": "yadin-backup",
+                "schemaVersion": 3,
+                "backupType": "FULL",
+                "data": {
+                    "concepts": [
+                        {
+                            "id": "backup-es-arbol",
+                            "languageCode": "es",
+                            "fullText": "el árbol",
+                            "entryType": "WORD",
+                            "active": true,
+                            "scope": "personal",
+                            "createdAt": ${now + 5000},
+                            "updatedAt": ${now + 5000}
+                        }
+                    ],
+                    "contents": [
+                        {
+                            "id": "backup-cnt-es",
+                            "conceptId": "backup-es-arbol",
+                            "languageCode": "es",
+                            "text": "el árbol",
+                            "canonicalKey": "el arbol",
+                            "translationIndex": 0
+                        }
+                    ],
+                    "persianConcepts": [
+                        {
+                            "id": "backup-fa-custom-uuid",
+                            "languageCode": "fa",
+                            "fullText": "درخت",
+                            "entryType": "WORD",
+                            "active": true,
+                            "scope": "personal",
+                            "createdAt": ${now + 5000},
+                            "updatedAt": ${now + 5000}
+                        }
+                    ],
+                    "translations": [
+                        {
+                            "id": "backup-tr-uuid",
+                            "esId": "backup-es-arbol",
+                            "faId": "backup-fa-custom-uuid",
+                            "esOrder": 0,
+                            "faOrder": 1,
+                            "note": "اسم مذکر",
+                            "example": "El árbol es alto.",
+                            "source": "USER",
+                            "scope": "personal",
+                            "createdAt": ${now + 5000},
+                            "updatedAt": ${now + 5000},
+                            "deletedAt": null
+                        }
+                    ],
+                    "userCardStates": [
+                        {
+                            "id": "backup-ucs-rev",
+                            "conceptId": "backup-fa-custom-uuid",
+                            "direction": "REVERSE",
+                            "targetLanguage": "es",
+                            "stage": "MONTHLY",
+                            "nextReviewDay": "2027-02-01",
+                            "lastReviewedDay": "2027-01-01",
+                            "difficulty": "MEDIUM",
+                            "totalReviews": 7,
+                            "totalCorrect": 6,
+                            "rev": 3
+                        }
+                    ]
+                }
+            }
+        """.trimIndent()
+
+        val result = backupRepo.restoreFromJson(backupJson, isReplace = false) { _, _ -> }
+        assertTrue("MERGE restore should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+
+        val mergedTr = db.translationDao().findByEndpoints("personal", "local-es-arbol", localFaId)
+        assertNotNull(mergedTr)
+        assertEquals("اسم مذکر", mergedTr?.note)
+        assertEquals("El árbol es alto.", mergedTr?.example)
+
+        val mergedReverse = db.userCardStateDao().getState(localFaId, CardDirection.REVERSE)
+        assertNotNull("REVERSE progress must remap to localFaId", mergedReverse)
+        assertEquals(Stage.MONTHLY, mergedReverse?.stage)
+        assertEquals(7, mergedReverse?.totalReviews)
+    }
+
+    @Test
+    fun `legacy backup without persianConcepts or translations reconstructs bilingual rows from contents`() = runBlocking {
+        val now = 1_760_200_000_000L
+        val legacyJson = """
+            {
+                "format": "yadin-backup",
+                "schemaVersion": 2,
+                "backupType": "FULL",
+                "data": {
+                    "concepts": [
+                        {
+                            "id": "legacy-es-1",
+                            "entryType": "WORD",
+                            "active": true,
+                            "scope": "personal",
+                            "createdAt": $now,
+                            "updatedAt": $now
+                        }
+                    ],
+                    "contents": [
+                        {
+                            "id": "legacy-cnt-es",
+                            "conceptId": "legacy-es-1",
+                            "languageCode": "es",
+                            "text": "fuego",
+                            "canonicalKey": "fuego",
+                            "translationIndex": 0
+                        },
+                        {
+                            "id": "legacy-cnt-fa",
+                            "conceptId": "legacy-es-1",
+                            "languageCode": "fa",
+                            "text": "آتش",
+                            "canonicalKey": "آتش",
+                            "note": "مذکر",
+                            "translationIndex": 0
+                        }
+                    ]
+                }
+            }
+        """.trimIndent()
+
+        val result = backupRepo.restoreFromJson(legacyJson, isReplace = true) { _, _ -> }
+        assertTrue("Legacy restore should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+
+        val faLinks = db.translationDao().getActiveFaForEs("legacy-es-1")
+        assertEquals(1, faLinks.size)
+        assertEquals("آتش", faLinks.first().linkedText)
+        assertEquals("مذکر", faLinks.first().note)
+    }
 }
+

@@ -26,10 +26,13 @@ class PersianDifficultyClassifierTest {
     fun `intermediate Persian words and compound verbs classify as MEDIUM`() {
         val building = PersianDifficultyClassifier.classify("ساختمان", EntryType.WORD)
         val planning = PersianDifficultyClassifier.classify("برنامه‌ریزی کردن", EntryType.PHRASE)
+        val futureLesson = PersianDifficultyClassifier.classify("تو درس خواهی داد", EntryType.PHRASE)
 
         assertEquals(VocabularyDifficulty.MEDIUM, building.defaultDifficulty)
         assertEquals(VocabularyDifficulty.MEDIUM, planning.defaultDifficulty)
+        assertEquals(VocabularyDifficulty.MEDIUM, futureLesson.defaultDifficulty)
         assertTrue((building.priorityStage ?: 0) in 6..12)
+        assertTrue((futureLesson.priorityStage ?: 99) <= 6)
     }
 
     @Test

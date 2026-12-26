@@ -302,6 +302,34 @@ class CloudApiClient(
         CloudJsonCodec.parsePersianMetadataPage(resp.body)
     }
 
+    // --- Admin vocabulary editing endpoints (requires role == admin) ---
+
+    suspend fun stageAdminDraftUpsert(conceptPayload: Map<String, Any?>): AdminDraftSaveResult =
+        withContext(Dispatchers.IO) {
+            val payload = SimpleJson.stringify(
+                linkedMapOf<String, Any?>(
+                    "operation" to "upsert",
+                    "concept" to conceptPayload
+                )
+            )
+            val body = executeAuthenticated("PUT", "/admin/vocabulary/drafts", payload)
+            CloudJsonCodec.parseAdminDraftSaveResult(body)
+        }
+
+    suspend fun updateAdminPersianCatalog(
+        items: List<Map<String, Any?>>,
+        note: String = "android-admin-edit"
+    ): AdminPersianUpdateResult = withContext(Dispatchers.IO) {
+        val payload = SimpleJson.stringify(
+            linkedMapOf<String, Any?>(
+                "items" to items,
+                "note" to note
+            )
+        )
+        val body = executeAuthenticated("PATCH", "/admin/vocabulary/persian", payload)
+        CloudJsonCodec.parseAdminPersianUpdateResult(body)
+    }
+
     // --- Authenticated request pipeline with single-flight refresh ---
 
     private suspend fun executeAuthenticated(method: String, path: String, jsonBody: String?): String {

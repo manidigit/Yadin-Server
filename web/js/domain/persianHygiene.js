@@ -309,6 +309,27 @@ export function preprocessPersian(rawText, entryType = 'WORD') {
   const openGuillemets = (cleaned.match(/«/g) || []).length;
   const closeGuillemets = (cleaned.match(/»/g) || []).length;
   const outsideParens = cleaned.replace(PAREN_BLOCK_REGEX, ' ');
+  const isWholeStringParenthetical = !outsideParens.trim();
+
+  if (isWholeStringParenthetical) {
+    const innerLatinNonAcronyms = (cleaned.match(LATIN_TOKEN_REGEX) || [])
+      .filter((tok) => !SAFE_LATIN_ACRONYMS.has(tok.toLowerCase()));
+    const reason = innerLatinNonAcronyms.length > 0
+      ? PersianRejectionReason.SPANISH_PROSE_OR_LATIN
+      : PersianRejectionReason.GRAMMAR_META_EXPLANATION;
+    return {
+      rawText: raw,
+      cleanedText: cleaned,
+      headword: '',
+      extractedNote: null,
+      normalizedKey: normKey,
+      zwnjCollapsedKey: zwnjKey,
+      status: PersianStatus.REJECTED_NOISE,
+      rejectionReason: reason,
+      hasCompoundDelimiter: false,
+      isModified: cleaned !== raw,
+    };
+  }
 
   if (SQL_NOISE_PATTERNS.some((re) => re.test(outsideParens)) || openGuillemets !== closeGuillemets) {
     return {

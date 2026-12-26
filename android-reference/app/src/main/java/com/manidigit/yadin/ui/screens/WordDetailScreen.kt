@@ -84,7 +84,8 @@ fun WordDetailScreen(
     onSearchRelationCandidates: suspend (String, String) -> List<WordDetail> = { _, _ -> emptyList() },
     onAddUserRelation: (String, RelationType, Boolean, String?) -> Unit = { _, _, _, _ -> },
     onDeleteRelation: (String) -> Unit = {},
-    studyPreview: Boolean = false
+    studyPreview: Boolean = false,
+    isAdmin: Boolean = false
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -138,9 +139,11 @@ fun WordDetailScreen(
         )
     }
 
-    val isReadOnlyConcept = word.concept.scope.equals("global", ignoreCase = true) ||
-        word.sourceContent.languageCode.equals("fa", ignoreCase = true)
-    val isEditableWord = !studyPreview && !isReadOnlyConcept
+    val isFaSourceConcept = word.sourceContent.languageCode.equals("fa", ignoreCase = true)
+    val isGlobalOrFaConcept = word.concept.scope.equals("global", ignoreCase = true) || isFaSourceConcept
+    val isReadOnlyConcept = isGlobalOrFaConcept && !isAdmin
+    val isEditableWord = !studyPreview && (!isGlobalOrFaConcept || isAdmin)
+    val isDeletableWord = !studyPreview && !isGlobalOrFaConcept
 
     Column(
         modifier = Modifier
@@ -178,10 +181,10 @@ fun WordDetailScreen(
                         onToggle = { onToggleFocus(word.concept.id) },
                         modifier = Modifier.testTag("word_detail_focus_button")
                     )
-                    if (isEditableWord) IconButton(
+                    if (isDeletableWord) IconButton(
                         onClick = { showDeleteDialog = true },
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(colors.error.copy(alpha = 0.12f))
                             .border(1.dp, colors.error.copy(alpha = 0.3f), CircleShape)
@@ -280,15 +283,21 @@ fun WordDetailScreen(
                         }
                     }
 
-                    if (!studyPreview && isReadOnlyConcept) {
+                    if (!studyPreview && isGlobalOrFaConcept) {
                         Text(
-                            text = stringResource(R.string.word_readonly_bilingual_badge),
+                            text = stringResource(
+                                if (isReadOnlyConcept) R.string.word_readonly_bilingual_badge
+                                else R.string.word_readonly_admin_global_hint
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = colors.onSurfaceVariant,
+                            color = if (isReadOnlyConcept) colors.onSurfaceVariant else colors.primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surfaceVariant.copy(alpha = 0.5f))
+                                .background(
+                                    if (isReadOnlyConcept) colors.surfaceVariant.copy(alpha = 0.5f)
+                                    else colors.primary.copy(alpha = 0.12f)
+                                )
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -361,45 +370,65 @@ fun WordDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     YadinSectionHeader(
-                        title = stringResource(R.string.word_target_translations_header),
+                        title = stringResource(
+                            if (isFaSourceConcept) R.string.word_target_translations_header_es
+                            else R.string.word_target_translations_header
+                        ),
                         icon = YadinIcons.languageDirection,
                         iconTint = colors.primary
                     )
                     word.targetContents.forEach { content ->
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.primary)
-                                )
-                                val isTargetLtr = (content.languageCode != "fa") && !TextUtilities.isRtlText(content.text)
-                                CompositionLocalProvider(LocalLayoutDirection provides (if (isTargetLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
-                                    Text(
-                                        text = content.text,
-                                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isTargetLtr) TextDirection.Ltr else TextDirection.Rtl),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.onSurface
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.primary)
                                     )
+                                    val isTargetLtr = (content.languageCode != "fa") && !TextUtilities.isRtlText(content.text)
+                                    CompositionLocalProvider(LocalLayoutDirection provides (if (isTargetLtr) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
+                                        Text(
+                                            text = content.text,
+                                            style = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isTargetLtr) TextDirection.Ltr else TextDirection.Rtl),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                    }
                                 }
+                                SpeakButton(
+                                    text = content.text,
+                                    languageCode = content.languageCode.ifBlank { "fa" }
+                                )
                             }
-                            SpeakButton(
-                                text = content.text,
-                                languageCode = content.languageCode.ifBlank { "fa" }
-                            )
+                            val perItemNote = content.note?.trim()?.takeIf { it.isNotEmpty() }
+                            if (perItemNote != null && (isFaSourceConcept || perItemNote != word.sourceContent.note?.trim())) {
+                                val isNoteLtr = !TextUtilities.isRtlText(perItemNote)
+                                Text(
+                                    text = perItemNote,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        textDirection = if (isNoteLtr) TextDirection.Ltr else TextDirection.Rtl
+                                    ),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 14.dp)
+                                )
+                            }
                         }
                     }
 
-                    if (!word.sourceContent.note.isNullOrBlank()) {
+                    if (!isFaSourceConcept && !word.sourceContent.note.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.word_notes_header),
@@ -473,8 +502,8 @@ fun WordDetailScreen(
                 }
             }
 
-            // Learning State (Normal Direction: es -> fa)
-            YadinCard(
+            // Learning State (Normal Direction: es -> fa) — hidden for standalone FA prompts
+            if (!isFaSourceConcept) YadinCard(
                 modifier = Modifier.fillMaxWidth(),
                 backgroundColor = colors.surface
             ) {
@@ -620,12 +649,13 @@ fun WordDetailScreen(
             }
         }
 
-        // Edit Button (only for editable personal words)
+        // Edit Button (for personal words or admin editing global catalog entries)
         if (isEditableWord) Button(
             onClick = onEdit,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(52.dp)
+                .testTag("word_detail_edit_button"),
             shape = RoundedCornerShape(dimensions.cornerMedium),
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.primary,
@@ -634,7 +664,13 @@ fun WordDetailScreen(
         ) {
             Icon(YadinIcons.edit, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.word_btn_edit), fontWeight = FontWeight.Bold)
+            Text(
+                text = stringResource(
+                    if (isGlobalOrFaConcept && isAdmin) R.string.word_btn_edit_admin_draft
+                    else R.string.word_btn_edit
+                ),
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

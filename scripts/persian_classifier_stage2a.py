@@ -292,15 +292,15 @@ PERSIAN_HOMOGRAPHS = {
 }
 
 LIGHT_VERBS = (
-    "کردن", "می‌کند", "می‌کنم", "می‌کنی", "کرد", "کردم", "بکن", "بکند",
-    "شدن", "می‌شود", "شد", "بشود", "شده",
-    "دادن", "می‌دهد", "داد", "بدهد", "داده",
-    "گرفتن", "می‌گیرد", "گرفت", "بگیرد", "گرفته",
-    "زدن", "می‌زند", "زد", "بزند", "زده",
-    "داشتن", "دارد", "دارم", "داشت", "داشته",
-    "آوردن", "آورد", "می‌آورد", "بیاورد",
-    "بردن", "برد", "می‌برد", "ببرد",
-    "خوردن", "خورد", "می‌خورد", "بخورد",
+    "کردن", "می‌کند", "می‌کنم", "می‌کنی", "کرد", "کردم", "کردی", "کردند", "کردیم", "کردید", "بکن", "بکند",
+    "شدن", "می‌شود", "شد", "شدم", "شدی", "شدند", "شدیم", "شدید", "بشود", "شده",
+    "دادن", "می‌دهد", "داد", "دادم", "دادی", "دادند", "دادیم", "دادید", "بدهد", "داده",
+    "گرفتن", "می‌گیرد", "گرفت", "گرفتم", "گرفتی", "گرفتند", "بگیرد", "گرفته",
+    "زدن", "می‌زند", "زد", "زدم", "زدی", "بزند", "زده",
+    "داشتن", "دارد", "دارم", "داری", "داشت", "داشتم", "داشتی", "داشته",
+    "آوردن", "آورد", "آوردم", "آوردی", "می‌آورد", "بیاورد",
+    "بردن", "برد", "بردم", "بردی", "می‌برد", "ببرد",
+    "خوردن", "خورد", "خوردم", "خوردی", "می‌خورد", "بخورد",
     "افتادن", "افتاد", "می‌افتد", "بیفتد",
     "کشیدن", "کشید", "می‌کشد", "بکشد",
     "گذاشتن", "گذاشت", "می‌گذارد", "بگذارد",
@@ -308,9 +308,18 @@ LIGHT_VERBS = (
 )
 
 TRANSPARENT_LIGHT_PREVERBS = {
-    "کار", "کمک", "شروع", "تمام", "تکرار", "توضیح", "صبر", "فکر", "خرید",
+    "کار", "کمک", "شروع", "تمام", "تکرار", "توضیح", "صبر", "فکر", "خرید", "درس",
     "نگاه", "گوش", "صحبت", "تماس", "پیدا", "درست", "آماده", "تمیز", "باز",
-    "غذا", "سفر", "تلفن", "پیام", "سفارش", "انتخاب", "لغو", "پرداخت", "تغییر",
+    "غذا", "سفر", "تلفن", "پیام", "سفارش", "انتخاب", "لغو", "پرداخت", "تغییر", "یاد",
+}
+
+SUBJECT_PRONOUN_TOKENS = {"من", "تو", "او", "ما", "شما", "آنها", "آن‌ها", "ایشان"}
+
+FUTURE_MODAL_AUX_TOKENS = {
+    "خواهم", "خواهی", "خواهد", "خواهیم", "خواهید", "خواهند",
+    "می‌خواهم", "می‌خواهی", "می‌خواهد", "می‌خواهیم", "می‌خواهید", "می‌خواهند",
+    "بتوانم", "بتوانی", "بتواند", "بتوانیم", "بتوانید", "بتوانند",
+    "باید", "نباید", "شاید",
 }
 
 SUBJUNCTIVE_CONDITIONAL_MARKERS = (
@@ -428,17 +437,27 @@ def classify_persian_entry(
     # --- 2. Morphology & ZWNJ / Abstractness ---
     has_zwnj = ZWNJ in norm
     has_mi_prefix = any(t.startswith(("می" + ZWNJ, "نمی" + ZWNJ)) for t in tokens)
+    has_future_aux = any(t in FUTURE_MODAL_AUX_TOKENS for t in tokens) or any(t in FUTURE_MODAL_AUX_TOKENS for t in clean_tokens)
     has_ha_plural = any(t.endswith(ZWNJ + "ها") for t in tokens)
     has_comparative = any(t.endswith(("تر", "ترین", ZWNJ + "تر", ZWNJ + "ترین")) and len(t) > 4 for t in tokens)
     abstract_hits = [t for t in tokens if any(t.endswith(sfx) and len(t) > len(sfx) + 2 for sfx in ABSTRACT_SUFFIXES)]
-    ezafe_estimate = max(0, tok_count - 1) if tok_count >= 3 and not has_delim else 0
 
-    # --- 3. Compound Verb Analysis ---
+    # --- 3. Compound Verb Analysis (handles subject pronouns & future/modal auxiliaries) ---
     is_compound_verb = False
     compound_verb_kind: str | None = None
     if tok_count >= 2 and any(t == lv or t.endswith(lv) for t in clean_tokens[-2:] for lv in LIGHT_VERBS):
         is_compound_verb = True
-        if clean_tokens and clean_tokens[0] in TRANSPARENT_LIGHT_PREVERBS:
+        lv_offset = 1 if any(clean_tokens[-1] == lv or clean_tokens[-1].endswith(lv) for lv in LIGHT_VERBS) else 2
+        prefix_before_lv = clean_tokens[:-lv_offset]
+        non_aux_prefix = [
+            t for t in prefix_before_lv
+            if t not in FUTURE_MODAL_AUX_TOKENS and t not in SUBJECT_PRONOUN_TOKENS
+        ]
+        core_preverb = non_aux_prefix[-1] if non_aux_prefix else None
+        is_transparent = (clean_tokens and clean_tokens[0] in TRANSPARENT_LIGHT_PREVERBS) or (
+            core_preverb is not None and core_preverb in TRANSPARENT_LIGHT_PREVERBS
+        )
+        if is_transparent:
             compound_verb_kind = "TRANSPARENT_EVERYDAY"
             rule_trace.append("compound_verb:transparent")
         elif any(im in mkey for im in IDIOM_PATTERN_MARKERS) or mkey in STAGE_LEXICONS[18]:
@@ -447,6 +466,9 @@ def classify_persian_entry(
         else:
             compound_verb_kind = "SEMI_OPAQUE"
             rule_trace.append("compound_verb:semi_opaque")
+
+    is_finite_verb_clause = is_compound_verb or has_mi_prefix or has_future_aux
+    ezafe_estimate = max(0, tok_count - 1) if (tok_count >= 3 and not has_delim and not is_finite_verb_clause) else 0
 
     # --- 4. Grammatical Complexity (Subjunctive, Conditional, Passive, Negation) ---
     has_subj_cond = any(m in mkey for m in SUBJUNCTIVE_CONDITIONAL_MARKERS)

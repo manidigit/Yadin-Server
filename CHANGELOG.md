@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 4.8 — 2026-12-26
+
+<!-- android:4.8:fa -->
+رفع خطای درج برچسب فارسی/اسپانیایی و جابه‌جایی یادداشت در بازبینی پالایش، فعال‌سازی ویرایش عمومی کلمات صرفاً برای مدیر (ارسال به صف انتشار سرور و فراداده مستقل فارسی)، تصحیح دشواری «تو درس خواهی داد» و هم‌نویسه‌های «مُرد/مرد» و «(caminar وجه وصفی...)» همراه با مهاجرت 026، ارتقای صوت فارسی بومی همراه با فال‌بک شبکه‌ای کش‌شده و پشتیبانی صریح آرایه‌های persianConcepts و translations در فایل پشتیبان.
+<!-- /android -->
+
+<!-- android:4.8:en -->
+Fix reversed audit field labels and broken note extraction, enable admin-only global catalog editing (ES draft queue + FA metadata), recalibrate Persian verb clause difficulty (تو درس خواهی داد) and whole-string parenthetical noise detection, add forward-only migration 026 separating مُرد from مرد and fixing mi móvil ha muerto sense, add native-first Persian TTS with disk-cached neural MP3 fallback, and export/restore explicit persianConcepts and translations arrays in JSON backups.
+<!-- /android -->
+
+- **اصلاح مودال پالایش، برچسب‌ها و یادداشت ترجمه‌ها:** اصلاح عنوان فیلد اسپانیایی/فارسی در بازبینی کلمات، استخراج تمیز یادداشت هر ترجمه در WordDetailScreen و FlashcardScreen و اصلاح کپی بدون پرانتز خراب در PersianLibraryAuditHelper.
+- **ویرایش عمومی کلمات صرفاً برای مدیر (role == admin):** فعال‌سازی دکمه ویرایش کلمات عمومی در کتابخانه اندروید فقط برای مدیر (ارسال پیش‌نویس اسپانیایی به صف انتشار سرور و ثبت/به‌روزرسانی فراداده مستقل فارسی بدون امکان حذف سراسری).
+- **اصلاح دشواری جملات فعلی فارسی، تشخیص پرانتز کامل خراب و مهاجرت 026:** جلوگیری از برچسب کاذب VERY_HARD برای «تو درس خواهی داد»، شناسایی پرانتز کامل شامل متن لاتین/گرامر، و افزودن database/migrations/026_persian_homograph_and_sense_cleanup.sql برای تفکیک «مُرد» (murió) از «مرد»، اصلاح «mi móvil ha muerto» به «گوشی‌ام خراب شد» و تصحیح «در حال راه رفتن».
+- **صوت فارسی کم‌خطا و معماری صریح پشتیبان دوزبانه:** بررسی بومی فارسی با فال‌بک صوتی شبکه‌ای کش‌شده در TtsManager (بی‌صدا بودن خطا در پخش خودکار) و افزودن آرایه‌های persianConcepts و translations در BackupRepository با سازگاری کامل نسخه‌های قبلی.
+
 ## Android 4.7 — 2026-12-25
 
 <!-- android:4.7:fa -->
