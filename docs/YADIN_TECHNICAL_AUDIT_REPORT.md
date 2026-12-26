@@ -704,3 +704,4 @@
    - ارزیابی مستقل طبقه‌بند فارسی (`python3 scripts/evaluate_persian_stage2a.py`): **موفق** (`636` ردیف خارج از واژه‌نامه).
    - بررسی یکنواختی اصطلاح «کلمه/کلمات»: صفر مورد استفاده از واژه ممنوعه در فایل‌های ایجادشده و ویرایش‌شده.
    - *توضیح محیط بیلد:* به دلیل نبود ابزارهای اجرای Android SDK / بیلد گریدل برای این پروژه در کانتینر کنونی، کامپایل و اجرای آزمون‌های JVM/Robolectric اندروید (`BackupRepositoryTest`، `BackupRepositoryRoomIntegrationTest`، `PersianDifficultyClassifierTest`) پس از انتقال به محیط بیلد اندروید باید اجرا شوند.
+   - **اصلاح خطای کامپایل CI پس از اجرای `./gradlew testDebugUnitTest` (`AddEditWordScreen.kt` خط ۳۳۱):** جایگزینی فراخوانی نامعتبر `role.toPersianLabel()` روی `GrammarRole` با `stringResource(role.toStringRes())` و تصحیح ایمپورت `com.manidigit.yadin.domain.model.toStringRes` هم‌راستا با سایر صفحات رابط کاربری؛ همراه با بررسی ایستای نبود خطای مشابه در کل فایل‌های کاتلین و تست‌های نسخه `4.8`.

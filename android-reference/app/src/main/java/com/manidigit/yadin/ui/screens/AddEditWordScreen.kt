@@ -49,7 +49,7 @@ import com.manidigit.yadin.domain.model.Category
 import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.WordDetail
-import com.manidigit.yadin.domain.model.toPersianLabel
+import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.components.YadinScreenHeader
@@ -328,7 +328,7 @@ fun AddEditWordScreen(
                     ) {
                         GrammarRole.entries.forEach { role ->
                             YadinSelectableChip(
-                                text = role.toPersianLabel(),
+                                text = stringResource(role.toStringRes()),
                                 isSelected = selectedGrammarRole == role,
                                 accentColor = colors.accentPurple,
                                 preserveAccentWhenUnselected = true,
