@@ -67,6 +67,14 @@ class VocabularyRepository(
     private val conceptRelationDao by lazy { database.conceptRelationDao() }
     private val translationDao by lazy { database.translationDao() }
     private val settingsDao by lazy { database.settingsDao() }
+    // ISS-23: Dynamic current date ticker flow so day transition across midnight updates due and streak queries reactively
+    private val currentDateFlow: Flow<String> = flow {
+        while (true) {
+            emit(ClockAndDayMath.todayDayString())
+            delay(30_000)
+        }
+    }.distinctUntilChanged()
+
     private val analyticsRepository by lazy {
         VocabularyAnalyticsRepository(
             conceptDao = conceptDao,
@@ -74,6 +82,54 @@ class VocabularyRepository(
             reviewSessionDao = reviewSessionDao,
             translationDao = translationDao,
             isBilingualReverseActive = { dir -> isBilingualReverseActive(dir) }
+        )
+    }
+
+    private val relationsRepository by lazy {
+        VocabularyRelationsRepository(
+            database = database,
+            conceptDao = conceptDao,
+            syncOutboxRecorder = syncOutboxRecorder,
+            batchLoadWordDetails = ::batchLoadWordDetails
+        )
+    }
+
+    private val statisticsRepository by lazy {
+        VocabularyStatisticsRepository(
+            learningDao = learningDao,
+            reviewSessionDao = reviewSessionDao,
+            translationDao = translationDao,
+            currentDateFlow = currentDateFlow,
+            isBilingualReverseFlow = ::isBilingualReverseFlow
+        )
+    }
+
+    private val batchImporter by lazy {
+        VocabularyBatchImporter(
+            database = database,
+            conceptDao = conceptDao,
+            addWord = { sourceText, translations, categoryId, note, entryType, initialDifficulty ->
+                addWord(
+                    sourceText = sourceText,
+                    translations = translations,
+                    categoryId = categoryId,
+                    note = note,
+                    entryType = entryType,
+                    initialDifficulty = initialDifficulty
+                )
+            },
+            updateWord = { conceptId, sourceText, translations, categoryId, note, direction, entryType ->
+                updateWord(
+                    conceptId = conceptId,
+                    sourceText = sourceText,
+                    translations = translations,
+                    categoryId = categoryId,
+                    note = note,
+                    direction = direction,
+                    entryType = entryType
+                )
+            },
+            updateConceptDifficulty = ::updateConceptDifficulty
         )
     }
 
@@ -234,102 +290,18 @@ class VocabularyRepository(
 
     // --- Concept Relations ("روابط کلمات") ---
 
-    private suspend fun hydrateRelationsForConcepts(
-        conceptIds: List<String>,
-        rawRelations: List<ConceptRelationEntity>
-    ): Map<String, List<VocabularyRelationEntry>> {
-        if (conceptIds.isEmpty() || rawRelations.isEmpty()) return emptyMap()
-        val relatedConceptIds = rawRelations
-            .flatMap { listOf(it.sourceConceptId, it.targetConceptId) }
-            .distinct()
+    suspend fun getRelationsForConcept(conceptId: String): List<VocabularyRelationEntry> =
+        relationsRepository.getRelationsForConcept(conceptId)
 
-        val conceptsMap = relatedConceptIds.chunked(300)
-            .flatMap { conceptDao.getConceptsByIds(it) }
-            .associateBy { it.id }
-
-        val contentsMap = relatedConceptIds.chunked(300)
-            .flatMap { conceptDao.getContentsForConcepts(it) }
-            .groupBy { it.conceptId }
-
-        val targetSet = conceptIds.toHashSet()
-        val result = HashMap<String, MutableList<VocabularyRelationEntry>>(conceptIds.size)
-
-        for (rel in rawRelations) {
-            if (rel.sourceConceptId == rel.targetConceptId) continue
-            val endpoints = buildList {
-                if (rel.sourceConceptId in targetSet) add(rel.sourceConceptId to false)
-                if (rel.targetConceptId in targetSet) add(rel.targetConceptId to true)
-            }
-            for ((ownerId, isIncoming) in endpoints) {
-                val otherId = if (isIncoming) rel.sourceConceptId else rel.targetConceptId
-                val otherConcept = conceptsMap[otherId] ?: continue
-                if (!otherConcept.active) continue
-                val otherContents = contentsMap[otherId].orEmpty()
-                val otherSourceText = otherContents
-                    .firstOrNull { it.languageCode != LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text
-                    ?: otherContents.firstOrNull()?.text
-                    ?: continue
-                if (otherSourceText.isBlank()) continue
-                val otherTransPreview = otherContents
-                    .filter { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }
-                    .map { it.text.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                    .take(2)
-                    .joinToString("، ")
-                    .ifBlank { null }
-
-                result.getOrPut(ownerId) { mutableListOf() }.add(
-                    VocabularyRelationEntry(
-                        relatedSourceText = otherSourceText,
-                        relationType = rel.relationType,
-                        confidence = rel.confidence,
-                        id = rel.id,
-                        sourceConceptId = rel.sourceConceptId,
-                        targetConceptId = rel.targetConceptId,
-                        relatedTranslationPreview = otherTransPreview,
-                        isIncoming = isIncoming,
-                        isBidirectional = rel.isBidirectional,
-                        source = rel.source,
-                        note = rel.note,
-                        targetGrammarRole = otherConcept.grammarRole,
-                        targetIsNegative = otherConcept.isNegative
-                    )
-                )
-            }
-        }
-
-        return result.mapValues { (_, list) ->
-            list.deduplicateByRelatedConcept()
-        }
-    }
-
-    suspend fun getRelationsForConcept(conceptId: String): List<VocabularyRelationEntry> {
-        val raw = conceptRelationDao.getRelationsInvolvingConcept(conceptId)
-        if (raw.isEmpty()) return emptyList()
-        return hydrateRelationsForConcepts(listOf(conceptId), raw)[conceptId].orEmpty()
-    }
-
-    fun getRelationsForConceptFlow(conceptId: String): Flow<List<VocabularyRelationEntry>> {
-        return conceptRelationDao.getRelationsInvolvingConceptFlow(conceptId).map { raw ->
-            if (raw.isEmpty()) emptyList()
-            else hydrateRelationsForConcepts(listOf(conceptId), raw)[conceptId].orEmpty()
-        }
-    }
+    fun getRelationsForConceptFlow(conceptId: String): Flow<List<VocabularyRelationEntry>> =
+        relationsRepository.getRelationsForConceptFlow(conceptId)
 
     suspend fun searchRelationCandidates(
         query: String,
         excludeConceptId: String,
         limit: Int = 20
-    ): List<WordDetail> {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        val searchKey = TextUtilities.searchKey(trimmed)
-        val entities = conceptDao.searchConcepts(query = trimmed, searchKey = searchKey, limit = limit + 5)
-            .filter { it.id != excludeConceptId }
-            .take(limit)
-        return batchLoadWordDetails(entities)
-    }
+    ): List<WordDetail> =
+        relationsRepository.searchRelationCandidates(query, excludeConceptId, limit)
 
     suspend fun addUserRelation(
         sourceConceptId: String,
@@ -337,68 +309,11 @@ class VocabularyRepository(
         relationType: RelationType,
         isBidirectional: Boolean = relationType.isTypicallyBidirectional(),
         note: String? = null
-    ): Result<String> {
-        val isEn = java.util.Locale.getDefault().language == "en"
-        if (sourceConceptId == targetConceptId) {
-            return Result.failure(
-                IllegalArgumentException(
-                    if (isEn) "A word cannot be linked to itself." else "یک واژه نمی‌تواند به خودش متصل شود."
-                )
-            )
-        }
-        return database.withTransaction {
-            val sourceExists = conceptDao.getConceptById(sourceConceptId)?.active == true
-            val targetExists = conceptDao.getConceptById(targetConceptId)?.active == true
-            if (!sourceExists || !targetExists) {
-                return@withTransaction Result.failure(
-                    IllegalArgumentException(
-                        if (isEn) "Selected word not found." else "واژه انتخاب‌شده یافت نشد."
-                    )
-                )
-            }
-            val now = System.currentTimeMillis()
-            val candidate = BilingualCatalogSupport.canonicalizeRelation(
-                ConceptRelationEntity(
-                    id = UUID.randomUUID().toString(),
-                    sourceConceptId = sourceConceptId,
-                    targetConceptId = targetConceptId,
-                    relationType = relationType,
-                    isBidirectional = isBidirectional,
-                    confidence = 1.0,
-                    source = "USER",
-                    note = note?.trim()?.ifEmpty { null },
-                    createdAt = now,
-                    updatedAt = now
-                )
-            )
-            val existing = conceptRelationDao.getRelationsInvolvingConcept(candidate.sourceConceptId)
-                .firstOrNull {
-                    it.sourceConceptId == candidate.sourceConceptId &&
-                        it.targetConceptId == candidate.targetConceptId &&
-                        it.relationType == candidate.relationType
-                }
-            val relationId = existing?.id ?: candidate.id
-            val entity = candidate.copy(
-                id = relationId,
-                createdAt = existing?.createdAt ?: now
-            )
-            conceptRelationDao.upsertRelation(entity)
-            syncOutboxRecorder?.recordPersonalRelationUpsert(entity)
-            Result.success(relationId)
-        }
-    }
+    ): Result<String> =
+        relationsRepository.addUserRelation(sourceConceptId, targetConceptId, relationType, isBidirectional, note)
 
-    suspend fun deleteRelation(relationId: String): Result<Unit> {
-        return database.withTransaction {
-            val existing = conceptRelationDao.getRelationById(relationId)
-                ?: return@withTransaction Result.success(Unit)
-            conceptRelationDao.deleteRelationById(relationId)
-            if (existing.source == "USER") {
-                syncOutboxRecorder?.recordPersonalRelationDelete(relationId)
-            }
-            Result.success(Unit)
-        }
-    }
+    suspend fun deleteRelation(relationId: String): Result<Unit> =
+        relationsRepository.deleteRelation(relationId)
 
     suspend fun getWordDetail(conceptId: String): WordDetail? {
         val conceptEntity = conceptDao.getConceptById(conceptId) ?: return null
@@ -1576,220 +1491,17 @@ class VocabularyRepository(
         }
     }
 
-    fun getTotalCorrectReviewsCountFlow(direction: CardDirection? = null): Flow<Int> {
-        return if (direction != null) {
-            reviewSessionDao.getTotalCorrectReviewsCountFlow(direction)
-        } else {
-            reviewSessionDao.getTotalCorrectReviewsCountFlow()
-        }
-    }
+    fun getTotalCorrectReviewsCountFlow(direction: CardDirection? = null): Flow<Int> =
+        statisticsRepository.getTotalCorrectReviewsCountFlow(direction)
 
-    suspend fun getRecentDailyStats(days: Int = 14, direction: CardDirection? = null): List<DayCountRaw> {
-        return if (direction != null) {
-            reviewSessionDao.getRecentDailyStats(days, direction)
-        } else {
-            reviewSessionDao.getRecentDailyStats(days)
-        }
-    }
+    suspend fun getRecentDailyStats(days: Int = 14, direction: CardDirection? = null): List<DayCountRaw> =
+        statisticsRepository.getRecentDailyStats(days, direction)
 
-    fun getDifficultyBreakdownFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Map<VocabularyDifficulty, Int>> {
-        return combine(
-            isBilingualReverseFlow(direction),
-            translationDao.getActiveFaPromptCountFlow()
-        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
-            .flatMapLatest { (bilingualReverse, faCount) ->
-                if (bilingualReverse && faCount == 0) {
-                    flowOf(VocabularyDifficulty.entries.associateWith { 0 })
-                } else {
-                    learningDao.getDifficultyBreakdownForPromptFlow(
-                        direction = direction,
-                        promptLanguage = if (bilingualReverse) "fa" else "es",
-                        requireEsLink = if (bilingualReverse) 1 else 0
-                    ).map { list ->
-                        val map = list.associate { it.current to it.count }.toMutableMap()
-                        VocabularyDifficulty.values().forEach { diff ->
-                            if (!map.containsKey(diff)) map[diff] = 0
-                        }
-                        map
-                    }
-                }
-            }
-    }
+    fun getDifficultyBreakdownFlow(direction: CardDirection = CardDirection.NORMAL): Flow<Map<VocabularyDifficulty, Int>> =
+        statisticsRepository.getDifficultyBreakdownFlow(direction)
 
-    // ISS-23: Dynamic current date ticker flow so day transition across midnight updates due and streak queries reactively
-    private val currentDateFlow: Flow<String> = flow {
-        while (true) {
-            emit(ClockAndDayMath.todayDayString())
-            delay(30_000)
-        }
-    }.distinctUntilChanged()
-
-    fun getStatisticsSummary(direction: CardDirection = CardDirection.NORMAL): Flow<StatisticsSummary> {
-        return combine(
-            currentDateFlow,
-            isBilingualReverseFlow(direction),
-            translationDao.getActiveFaPromptCountFlow()
-        ) { today, bilingualReverse, faCount ->
-            Triple(today, bilingualReverse, faCount)
-        }.flatMapLatest { (today, bilingualReverse, faCount) ->
-            data class AccountStatsHolder(
-                val reviewedToday: Int,
-                val totalReviews: Int,
-                val currentStreak: Int,
-                val bestStreak: Int,
-                val activeDays: Int
-            )
-            // Account-wide stats (invariant to direction toggle, deduped by unique reviewAttemptId, independent of active concepts)
-            val accountFlow: Flow<AccountStatsHolder> = combine(
-                reviewSessionDao.getReviewCountForDayFlow(today),
-                reviewSessionDao.getTotalReviewsCountFlow()
-            ) { accountReviewedToday, accountTotalReviews ->
-                val distinctDays = reviewSessionDao.getDistinctReviewedDays()
-                AccountStatsHolder(
-                    reviewedToday = accountReviewedToday,
-                    totalReviews = accountTotalReviews,
-                    currentStreak = ClockAndDayMath.calculateStreakDays(distinctDays, today),
-                    bestStreak = ClockAndDayMath.calculateBestStreakDays(distinctDays, today),
-                    activeDays = ClockAndDayMath.countDistinctActiveDays(distinctDays, today)
-                )
-            }
-
-            if (bilingualReverse && faCount == 0) {
-                return@flatMapLatest accountFlow.map { account ->
-                    StatisticsSummary(
-                        totalWords = 0,
-                        activeWords = 0,
-                        dailyStageCount = 0,
-                        weeklyStageCount = 0,
-                        monthlyStageCount = 0,
-                        learnedStageCount = 0,
-                        dueTodayCount = 0,
-                        reviewedTodayCount = 0,
-                        currentStreakDays = account.currentStreak,
-                        totalReviewsCount = 0,
-                        easyCount = 0,
-                        mediumCount = 0,
-                        hardCount = 0,
-                        veryHardCount = 0,
-                        dueDailyCount = 0,
-                        dueWeeklyCount = 0,
-                        dueMonthlyCount = 0,
-                        availableLearnedCount = 0,
-                        unpracticedCount = 0,
-                        duePracticedCount = 0,
-                        accountReviewedTodayCount = account.reviewedToday,
-                        accountTotalReviewsCount = account.totalReviews,
-                        bestStreakDays = account.bestStreak,
-                        activeDaysCount = account.activeDays,
-                        hasDirectionHistory = false,
-                        isLoaded = true,
-                        isCatalogReadyForDirection = false
-                    )
-                }
-            }
-
-            val promptLang = if (bilingualReverse) "fa" else "es"
-            val requireEsLinkInt = if (bilingualReverse) 1 else 0
-
-            data class StageCountsHolder(val daily: Int, val weekly: Int, val monthly: Int, val learned: Int)
-            val stageCountsFlow: Flow<StageCountsHolder> = combine(
-                learningDao.getCountByStageForPromptFlow(direction, Stage.DAILY, promptLang, requireEsLinkInt),
-                learningDao.getCountByStageForPromptFlow(direction, Stage.WEEKLY, promptLang, requireEsLinkInt),
-                learningDao.getCountByStageForPromptFlow(direction, Stage.MONTHLY, promptLang, requireEsLinkInt),
-                learningDao.getCountByStageForPromptFlow(direction, Stage.LEARNED, promptLang, requireEsLinkInt)
-            ) { daily, weekly, monthly, learned ->
-                StageCountsHolder(daily, weekly, monthly, learned)
-            }
-
-            data class StageDuesHolder(val dueDaily: Int, val dueWeekly: Int, val dueMonthly: Int, val availLearned: Int)
-            val stageDueFlow: Flow<StageDuesHolder> = combine(
-                learningDao.getDueCountByStageFlow(direction, Stage.DAILY, today, promptLang, bilingualReverse),
-                learningDao.getDueCountByStageFlow(direction, Stage.WEEKLY, today, promptLang, bilingualReverse),
-                learningDao.getDueCountByStageFlow(direction, Stage.MONTHLY, today, promptLang, bilingualReverse),
-                learningDao.getLearnedAvailableCountFlow(direction, today, promptLang, bilingualReverse)
-            ) { dueDaily, dueWeekly, dueMonthly, availLearned ->
-                StageDuesHolder(dueDaily, dueWeekly, dueMonthly, availLearned)
-            }
-
-            data class ReviewsHolder(
-                val dueToday: Int,
-                val duePracticed: Int,
-                val reviewedToday: Int,
-                val totalReviews: Int
-            )
-            val reviewsFlow: Flow<ReviewsHolder> = combine(
-                learningDao.getDueCountFlow(direction, today, promptLang, bilingualReverse),
-                learningDao.getPracticedDueCountFlow(direction, today, promptLang, bilingualReverse),
-                reviewSessionDao.getReviewCountForDayFlow(today, direction),
-                reviewSessionDao.getTotalReviewsCountFlow(direction)
-            ) { dueToday, duePracticed, reviewedToday, totalReviews ->
-                ReviewsHolder(dueToday, duePracticed, reviewedToday, totalReviews)
-            }
-
-            data class DirectionBundle(
-                val stageCounts: StageCountsHolder,
-                val stageDues: StageDuesHolder,
-                val reviews: ReviewsHolder,
-                val diffList: List<com.manidigit.yadin.data.local.dao.DifficultyCount>,
-                val unstarted: Int
-            )
-            val directionFlow: Flow<DirectionBundle> = combine(
-                stageCountsFlow,
-                stageDueFlow,
-                reviewsFlow,
-                learningDao.getDifficultyBreakdownForPromptFlow(direction, promptLang, requireEsLinkInt),
-                learningDao.getUnstartedCountForPromptFlow(direction, promptLang, requireEsLinkInt)
-            ) { stageCounts, stageDues, reviews, diffList, unstarted ->
-                DirectionBundle(stageCounts, stageDues, reviews, diffList, unstarted)
-            }
-
-            combine(accountFlow, directionFlow) { account, dir ->
-                val daily = dir.stageCounts.daily
-                val weekly = dir.stageCounts.weekly
-                val monthly = dir.stageCounts.monthly
-                val learned = dir.stageCounts.learned
-                val totalWords = daily + weekly + monthly + learned
-                val diffBreakdown = dir.diffList.associate { it.current to it.count }
-
-                StatisticsSummary(
-                    totalWords = totalWords,
-                    activeWords = totalWords,
-                    dailyStageCount = daily,
-                    weeklyStageCount = weekly,
-                    monthlyStageCount = monthly,
-                    learnedStageCount = learned,
-                    dueTodayCount = dir.reviews.dueToday,
-                    reviewedTodayCount = dir.reviews.reviewedToday,
-                    currentStreakDays = account.currentStreak,
-                    totalReviewsCount = dir.reviews.totalReviews,
-                    easyCount = diffBreakdown[VocabularyDifficulty.EASY] ?: 0,
-                    mediumCount = diffBreakdown[VocabularyDifficulty.MEDIUM] ?: 0,
-                    hardCount = diffBreakdown[VocabularyDifficulty.HARD] ?: 0,
-                    veryHardCount = diffBreakdown[VocabularyDifficulty.VERY_HARD] ?: 0,
-                    dueDailyCount = dir.stageDues.dueDaily,
-                    dueWeeklyCount = dir.stageDues.dueWeekly,
-                    dueMonthlyCount = dir.stageDues.dueMonthly,
-                    availableLearnedCount = dir.stageDues.availLearned,
-                    unpracticedCount = dir.unstarted,
-                    duePracticedCount = dir.reviews.duePracticed,
-                    accountReviewedTodayCount = account.reviewedToday,
-                    accountTotalReviewsCount = account.totalReviews,
-                    bestStreakDays = account.bestStreak,
-                    activeDaysCount = account.activeDays,
-                    hasDirectionHistory = dir.reviews.totalReviews > 0,
-                    isLoaded = true,
-                    isCatalogReadyForDirection = true
-                )
-            }
-        }
-    }
-
-    private fun calculateStreakDays(days: List<String>, today: String): Int {
-        return ClockAndDayMath.calculateStreakDays(days, today)
-    }
-
-    private fun formatEnrichedNote(entry: ParsedEntry): String? =
-        VocabularyNoteFormatter.formatEnrichedNote(entry)
+    fun getStatisticsSummary(direction: CardDirection = CardDirection.NORMAL): Flow<StatisticsSummary> =
+        statisticsRepository.getStatisticsSummary(direction)
 
     private suspend fun updateConceptDifficulty(conceptId: String, difficulty: VocabularyDifficulty) {
         val now = System.currentTimeMillis()
@@ -1822,323 +1534,24 @@ class VocabularyRepository(
         direction: CardDirection = CardDirection.NORMAL,
         targetDifficulty: VocabularyDifficulty = VocabularyDifficulty.EASY,
         onProgress: (Int, Int) -> Unit
-    ): com.manidigit.yadin.domain.model.ImportSummary {
-        val total = entries.size
-        var addedCount = 0
-        var updatedCount = 0
-        var skippedCount = 0
-
-        database.withTransaction {
-            val (sourceLang, targetLang) = direction.resolveSourceAndTarget()
-            val allCategories = conceptDao.getAllCategories().toMutableList()
-
-            val activeConceptIds = conceptDao.getAllConcepts().filter { it.active }.map { it.id }.toSet()
-            val activeSourceContents = conceptDao.getAllContents()
-                .filter { it.languageCode == sourceLang && it.conceptId in activeConceptIds }
-            val byAccentKey = mutableMapOf<String, MutableList<Pair<ContentEntity, TextUtilities.SpanishHeadwordAnalysis>>>()
-            for (sc in activeSourceContents) {
-                val analysis = TextUtilities.analyzeSpanishHeadword(sc.text)
-                if (analysis.accentInsensitiveKey.isNotBlank()) {
-                    byAccentKey.getOrPut(analysis.accentInsensitiveKey) { mutableListOf() }.add(sc to analysis)
-                }
-            }
-
-            fun registerSourceContentInIndex(conceptId: String, text: String, note: String?) {
-                val entity = ContentEntity(
-                    id = UUID.randomUUID().toString(),
-                    conceptId = conceptId,
-                    languageCode = sourceLang,
-                    text = text,
-                    canonicalKey = TextUtilities.toCanonicalKey(text),
-                    note = note,
-                    translationIndex = 0
-                )
-                val analysis = TextUtilities.analyzeSpanishHeadword(text)
-                if (analysis.accentInsensitiveKey.isNotBlank()) {
-                    val list = byAccentKey.getOrPut(analysis.accentInsensitiveKey) { mutableListOf() }
-                    list.removeAll { it.first.conceptId == conceptId }
-                    list.add(entity to analysis)
-                }
-            }
-
-            entries.forEachIndexed { index, entry ->
-                val cleanSource = entry.sourceText.trim()
-                val canonical = TextUtilities.toCanonicalKey(cleanSource)
-                val entryAnalysis = TextUtilities.analyzeSpanishHeadword(cleanSource)
-
-                var existingContent = conceptDao.findActiveContentByCanonicalKey(sourceLang, canonical)
-                if (existingContent == null && sourceLang == "es" && policy != DuplicatePolicy.KEEP_SEPARATE) {
-                    // ۱. تطبیق بر اساس کلید بدون حرف تعریف (مانند El testigo و Testigo)
-                    existingContent = byAccentKey[entryAnalysis.accentInsensitiveKey]
-                        ?.firstOrNull()
-                        ?.first
-
-                    // ۲. اگر ورودی جدید فرم جمع است، جستجوی فرم مفرد موجود در دیتابیس
-                    if (existingContent == null) {
-                        val candidateSingKeys = TextUtilities.spanishSingularCandidateKeys(entryAnalysis)
-                        existingContent = candidateSingKeys
-                            .flatMap { key -> byAccentKey[key].orEmpty() }
-                            .firstOrNull { (_, existingAnalysis) ->
-                                TextUtilities.isSpanishPhrasePluralOf(
-                                    pluralAnalysis = entryAnalysis,
-                                    singularAnalysis = existingAnalysis,
-                                    pluralPersianTranslations = entry.translations
-                                )
-                            }?.first
-                    }
-
-                    // ۳. اگر ورودی جدید فرم مفرد است، بررسی اینکه آیا فرم جمع آن قبلاً در دیتابیس ثبت شده است
-                    if (existingContent == null && entryAnalysis.accentInsensitiveKey.isNotBlank()) {
-                        existingContent = byAccentKey.values
-                            .asSequence()
-                            .flatten()
-                            .firstOrNull { (_, existingAnalysis) ->
-                                TextUtilities.isSpanishPhrasePluralOf(
-                                    pluralAnalysis = existingAnalysis,
-                                    singularAnalysis = entryAnalysis
-                                )
-                            }?.first
-                    }
-
-                    // ۴. اگر ورودی جدید فرم مذکر یا مؤنث واژه‌ای است که فرم جفت آن در دیتابیس وجود دارد، ادغام با فرمت اسلش (/)
-                    if (existingContent == null) {
-                        val partnerKeys = TextUtilities.spanishGenderPartnerCandidateKeys(entryAnalysis)
-                        existingContent = partnerKeys
-                            .flatMap { key -> byAccentKey[key].orEmpty() }
-                            .firstOrNull { (_, existingAnalysis) ->
-                                TextUtilities.isSpanishMasculineFemininePair(
-                                    firstAnalysis = entryAnalysis,
-                                    secondAnalysis = existingAnalysis,
-                                    firstTranslations = entry.translations
-                                )
-                            }?.first
-                    }
-                }
-
-                val enrichedNote = formatEnrichedNote(entry)
-
-                // ISS-49: Resolve categories from entry or fallback to targetCategoryId
-                val entryCategoryIds = mutableListOf<String>()
-                entry.categoryNames.forEach { catName ->
-                    val clean = catName.trim()
-                    if (clean.isNotBlank()) {
-                        val matched = allCategories.find { it.name.equals(clean, ignoreCase = true) }
-                        val catId = matched?.id ?: run {
-                            val newCatId = UUID.randomUUID().toString()
-                            val newCat = CategoryEntity(id = newCatId, name = clean, sortOrder = allCategories.size, isDefault = false)
-                            conceptDao.insertCategory(newCat)
-                            allCategories.add(newCat)
-                            newCatId
-                        }
-                        entryCategoryIds.add(catId)
-                    }
-                }
-                val primaryCatId = entryCategoryIds.firstOrNull() ?: targetCategoryId
-
-                if (existingContent != null) {
-                    val existingConcept = conceptDao.getConceptById(existingContent.conceptId)
-                    val effectiveCat = primaryCatId ?: existingConcept?.categoryId
-                    when (policy) {
-                        DuplicatePolicy.SKIP -> {
-                            skippedCount++
-                        }
-                        DuplicatePolicy.REPLACE -> {
-                            val res = updateWord(
-                                conceptId = existingContent.conceptId,
-                                sourceText = cleanSource,
-                                translations = entry.translations,
-                                categoryId = effectiveCat,
-                                note = enrichedNote,
-                                direction = direction,
-                                entryType = entry.entryType
-                            )
-                            if (res.isSuccess) {
-                                updatedCount++
-                                updateConceptDifficulty(existingContent.conceptId, targetDifficulty)
-                                registerSourceContentInIndex(existingContent.conceptId, cleanSource, enrichedNote)
-                                if (entryCategoryIds.size > 1) {
-                                    entryCategoryIds.drop(1).forEach { extraCat ->
-                                        conceptDao.insertConceptCategory(ConceptCategoryEntity(existingContent.conceptId, extraCat))
-                                    }
-                                }
-                            } else skippedCount++
-                        }
-                        DuplicatePolicy.MERGE -> {
-                            val currentContents = conceptDao.getContentsForConcept(existingContent.conceptId)
-                            val existingTranslations = currentContents.filter { it.languageCode == targetLang }.map { it.text }
-                            val currentSourceContent = currentContents.firstOrNull { it.languageCode == sourceLang }
-                            val existingSourceText = currentSourceContent?.text ?: existingContent.text
-                            val existingAnalysis = TextUtilities.analyzeSpanishHeadword(existingSourceText)
-
-                            val incomingIsPluralOfExisting = sourceLang == "es" && TextUtilities.isSpanishPhrasePluralOf(
-                                pluralAnalysis = entryAnalysis,
-                                singularAnalysis = existingAnalysis,
-                                pluralPersianTranslations = entry.translations
-                            )
-                            val existingIsPluralOfIncoming = sourceLang == "es" && TextUtilities.isSpanishPhrasePluralOf(
-                                pluralAnalysis = existingAnalysis,
-                                singularAnalysis = entryAnalysis,
-                                pluralPersianTranslations = existingTranslations
-                            )
-
-                            val finalSourceText = if (sourceLang == "es") {
-                                TextUtilities.selectPreferredSpanishHeadword(listOf(existingSourceText, cleanSource))
-                                    .ifBlank { existingSourceText }
-                            } else {
-                                cleanSource
-                            }
-
-                            val mergedTranslations = when {
-                                incomingIsPluralOfExisting -> {
-                                    existingTranslations.ifEmpty { entry.translations }
-                                }
-                                existingIsPluralOfIncoming -> {
-                                    entry.translations.ifEmpty { existingTranslations }
-                                }
-                                else -> {
-                                    TextUtilities.deduplicatePersianTranslations(existingTranslations + entry.translations)
-                                        .ifEmpty { (existingTranslations + entry.translations).distinct() }
-                                }
-                            }
-
-                            var mergedNote = TextUtilities.mergeNotesWithPluralSupport(currentSourceContent?.note, enrichedNote)
-                            if (incomingIsPluralOfExisting) {
-                                val pluralNote = TextUtilities.formatPluralFormNote(cleanSource, entry.translations)
-                                mergedNote = TextUtilities.mergeNotesWithPluralSupport(mergedNote, pluralNote)
-                            } else if (existingIsPluralOfIncoming) {
-                                val pluralNote = TextUtilities.formatPluralFormNote(existingSourceText, existingTranslations)
-                                mergedNote = TextUtilities.mergeNotesWithPluralSupport(mergedNote, pluralNote)
-                            }
-
-                            val res = updateWord(
-                                conceptId = existingContent.conceptId,
-                                sourceText = finalSourceText,
-                                translations = mergedTranslations,
-                                categoryId = effectiveCat,
-                                note = mergedNote,
-                                direction = direction,
-                                entryType = entry.entryType
-                            )
-                            if (res.isSuccess) {
-                                updatedCount++
-                                if (targetDifficulty != VocabularyDifficulty.EASY) {
-                                    updateConceptDifficulty(existingContent.conceptId, targetDifficulty)
-                                }
-                                registerSourceContentInIndex(existingContent.conceptId, finalSourceText, mergedNote)
-                                if (entryCategoryIds.size > 1) {
-                                    entryCategoryIds.drop(1).forEach { extraCat ->
-                                        conceptDao.insertConceptCategory(ConceptCategoryEntity(existingContent.conceptId, extraCat))
-                                    }
-                                }
-                            } else skippedCount++
-                        }
-                        DuplicatePolicy.KEEP_SEPARATE -> {
-                            val res = addWord(
-                                sourceText = cleanSource,
-                                translations = entry.translations,
-                                categoryId = primaryCatId,
-                                note = enrichedNote,
-                                entryType = entry.entryType,
-                                initialDifficulty = targetDifficulty
-                            )
-                            if (res.isSuccess) {
-                                addedCount++
-                                res.getOrNull()?.let { newConceptId ->
-                                    registerSourceContentInIndex(newConceptId, cleanSource, enrichedNote)
-                                    if (entryCategoryIds.size > 1) {
-                                        entryCategoryIds.drop(1).forEach { extraCat ->
-                                            conceptDao.insertConceptCategory(ConceptCategoryEntity(newConceptId, extraCat))
-                                        }
-                                    }
-                                }
-                            } else skippedCount++
-                        }
-                    }
-                } else {
-                    val res = addWord(
-                        sourceText = cleanSource,
-                        translations = entry.translations,
-                        categoryId = primaryCatId,
-                        note = enrichedNote,
-                        entryType = entry.entryType,
-                        initialDifficulty = targetDifficulty
-                    )
-                    if (res.isSuccess) {
-                        addedCount++
-                        res.getOrNull()?.let { newConceptId ->
-                            registerSourceContentInIndex(newConceptId, cleanSource, enrichedNote)
-                            if (entryCategoryIds.size > 1) {
-                                entryCategoryIds.drop(1).forEach { extraCat ->
-                                    conceptDao.insertConceptCategory(ConceptCategoryEntity(newConceptId, extraCat))
-                                }
-                            }
-                        }
-                    } else skippedCount++
-                }
-                onProgress(index + 1, total)
-            }
-        }
-        val catName = targetCategoryId?.let { conceptDao.getCategoryById(it)?.name }
-        return com.manidigit.yadin.domain.model.ImportSummary(
-            totalProcessed = total,
-            addedCount = addedCount,
-            updatedCount = updatedCount,
-            skippedCount = skippedCount,
-            categoryName = catName,
-            difficulty = targetDifficulty
+    ): com.manidigit.yadin.domain.model.ImportSummary =
+        batchImporter.importParsedEntries(
+            entries = entries,
+            policy = policy,
+            targetCategoryId = targetCategoryId,
+            direction = direction,
+            targetDifficulty = targetDifficulty,
+            onProgress = onProgress
         )
-    }
 
-    fun getProgressScoreFlow(direction: CardDirection): Flow<Double> {
-        return combine(
-            isBilingualReverseFlow(direction),
-            translationDao.getActiveFaPromptCountFlow()
-        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
-            .flatMapLatest { (bilingualReverse, faCount) ->
-                if (bilingualReverse && faCount == 0) {
-                    flowOf(0.0)
-                } else {
-                    learningDao.getProgressScoreForPromptFlow(
-                        direction = direction,
-                        promptLanguage = if (bilingualReverse) "fa" else "es",
-                        requireEsLink = if (bilingualReverse) 1 else 0
-                    ).map { raw ->
-                        if (raw.totalActive <= 0 || raw.totalScore == null) {
-                            0.0
-                        } else {
-                            val score = raw.totalScore / raw.totalActive.toDouble()
-                            Math.round(score * 10.0) / 10.0
-                        }
-                    }
-                }
-            }
-    }
+    fun getProgressScoreFlow(direction: CardDirection): Flow<Double> =
+        statisticsRepository.getProgressScoreFlow(direction)
 
-    fun getRecentDailyStatsFlow(direction: CardDirection? = null): Flow<List<DayCountRaw>> {
-        return if (direction != null) {
-            reviewSessionDao.getRecentDailyStatsFlow(90, direction)
-        } else {
-            reviewSessionDao.getRecentDailyStatsFlow(90)
-        }
-    }
+    fun getRecentDailyStatsFlow(direction: CardDirection? = null): Flow<List<DayCountRaw>> =
+        statisticsRepository.getRecentDailyStatsFlow(direction)
 
-    fun getPracticedWordsCountFlow(direction: CardDirection): Flow<Int> {
-        return combine(
-            isBilingualReverseFlow(direction),
-            translationDao.getActiveFaPromptCountFlow()
-        ) { bilingualReverse, faCount -> bilingualReverse to faCount }
-            .flatMapLatest { (bilingualReverse, faCount) ->
-                if (bilingualReverse && faCount == 0) {
-                    flowOf(0)
-                } else {
-                    learningDao.getPracticedWordsCountForPromptFlow(
-                        direction = direction,
-                        promptLanguage = if (bilingualReverse) "fa" else "es",
-                        requireEsLink = if (bilingualReverse) 1 else 0
-                    )
-                }
-            }
-    }
+    fun getPracticedWordsCountFlow(direction: CardDirection): Flow<Int> =
+        statisticsRepository.getPracticedWordsCountFlow(direction)
 
     private val auditService by lazy {
         com.manidigit.yadin.domain.algorithm.VocabularyAuditService(

@@ -2,6 +2,32 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.9 — 2026-12-27
+
+<!-- android:5.9:fa -->
+موج نهم ماژولارسازی: تفکیک پوسته وب، مخزن کلمات و دیالوگ‌های کتابخانه اندروید
+<!-- /android -->
+
+<!-- android:5.9:en -->
+Wave 9 modularization: extract Web app shell chrome, Android vocabulary sub-repositories, and library dialogs
+<!-- /android -->
+
+- وب: استخراج ابزارهای پوسته، ناوبری و کنترل مودال از main.js به web/js/ui/appShellChrome.js
+- اندروید: استخراج VocabularyRelationsRepository.kt، VocabularyStatisticsRepository.kt و VocabularyBatchImporter.kt از VocabularyRepository.kt، و تفکیک دیالوگ‌های LibraryScreen.kt به LibraryAuditDialogs.kt و LibraryWordCardComponents.kt
+
+## Android 5.8 — 2026-12-27
+
+<!-- android:5.8:fa -->
+موج هشتم ماژولارسازی: استخراج آمار داشبورد وب و ماژول‌های تولید آزمون و بررسی دستاوردها در اندروید
+<!-- /android -->
+
+<!-- android:5.8:en -->
+Wave 8 modularization: extract Web dashboard stats and Android quiz generator & achievement evaluator
+<!-- /android -->
+
+- وب: استخراج computeDashboardStats از reviewEngine.js به ماژول مستقل dashboardStats.js با بازصدور کامل
+- اندروید: استخراج ReviewQuizGenerator.kt و ReviewAchievementEvaluator.kt، انتقال LoadedSessionCards به ReviewRepositoryModels.kt و حذف ارجاع بی‌مصرف sampleDistinctIndices از ReviewRepository.kt
+
 ## Android 5.7 — 2026-12-27
 
 <!-- android:5.7:fa -->
@@ -15,6 +41,7 @@ Distinguished genuine empty review queue, filter-excluded results, and session e
 - افزودن وضعیت `FILTER_EXCLUDED_ALL` در وب (موبایل و دسکتاپ) و اندروید و اتصال مستقیم پیام خطای ساخت جلسه (`reviewErrorMessage`) به `ReviewSetupScreen.kt` و toast خطای `reviewActions.js` بدون گزارش کاذب صف خالی.
 - هم‌ترازی الگوی پاک‌سازی جداکننده‌های انتهایی شامل اسلش ترکیبی (`Tienda / ;`) و حفظ اسلش داخلی و URL، به‌همراه حذف ستاره بولت میانی (`Pasa — * عبور می‌کند`) در `textPrimitives.js` و `TextUtilities.kt`.
 - به‌روزرسانی بخش ۴ `docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md` مطابق کشف پویا و کش‌باستینگ `importmap` در `src/App.php` و همگام‌سازی نسخه Room `19` در اسناد.
+- **موج هفتم وب (گزینه ب — منبع واحد بدون تغییر رفتار اندروید):** حذف تعاریف تکراری `formatLocalDayOffset`، `persianDedupeKey` (هم‌ترازی کامل نرمال‌سازی حروف عربی در `vocabularyAuditCleaners.js`)، `isStrictGrammarPosTag` و `countDiacritics`، استخراج `computeReviewSetupCounts` به ماژول خالص `web/js/core/reviewSetupCounts.js`، افزودن `buildAddPersonalWordButton` در `viewConstants.js`، حذف CSS یتیم `.desktop-only-filters` و افزودن آزمون‌های محافظ تک‌منبعی در `tests/web-shell-parity.test.mjs`.
 
 ## Android 5.6 — 2026-12-27
 

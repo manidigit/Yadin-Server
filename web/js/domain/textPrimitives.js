@@ -166,7 +166,7 @@ export function splitOutsideParens(input, delimiters) {
   return result;
 }
 
-function persianDedupeKey(text) {
+export function persianDedupeKey(text) {
   if (!text) return '';
   const s = cleanText(text)
     .toLowerCase()

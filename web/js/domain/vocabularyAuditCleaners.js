@@ -9,15 +9,20 @@ import {
   hasLatin,
   hasPersian,
   normalizeSpanishPunctuation,
+  persianDedupeKey,
   splitPairDetailed,
   splitTranslations,
 } from './textPrimitives.js';
 import {
+  countDiacritics,
   isFalseSpanishGenderPair,
   isOrderedMascFemPair,
   isSpanishPhrasePluralOf,
 } from './spanishMorphology.js';
+import { isStrictGrammarPosTag } from './fieldValidation.js';
 import { getLanguageProfile } from './languageProfile.js';
+
+export { isStrictGrammarPosTag, persianDedupeKey };
 
 const REGEX_PAREN_BRACKET = /^(.*?)\s*[(\[（]([^)\]）]+)[)\]）]\s*$/;
 const REGEX_NUM_PREFIX = /^\s*[0-9۰-۹٠-٩]+\s*(?:[.)\-]|:|[-—])\s*/;
@@ -25,17 +30,6 @@ const REGEX_BULLET_PREFIX = /^[-—*•#»«➜→\s]+/;
 const REGEX_WHITESPACE = /\s+/g;
 const REGEX_PAREN_BLOCK = /[(\[（«][^)\]）»]*[)\]）»]/g;
 const REGEX_PERSIAN_NON_ALNUM = /[\u200C\u200F\u200E\s\-_،,.;؛:!؟?()[\]«»"'/\\]+/g;
-const REGEX_ARABIC_DIACRITICS = /[\u064B-\u065F\u0670]/g;
-const REGEX_EZAFE_HEH_YEH = /ه[\u200C\s]*ی(?=\s|$)/g;
-const REGEX_DIACRITICS = /[\u0300-\u036f]/g;
-
-const STRICT_POS_TAGS = new Set([
-  'n', 'n.', 'noun', 'v', 'v.', 'verb', 'vt', 'vi', 'vr', 'v.t.', 'v.i.',
-  'adj', 'adj.', 'adv', 'adv.', 'prep', 'prep.', 'conj', 'conj.', 'pron', 'pron.',
-  'interj', 'interj.', 'art', 'art.', 'm', 'm.', 'f', 'f.', 'm/f', 'm./f.', 'pl', 'pl.',
-  'sg', 'sg.', 'inf', 'inf.', 'masc', 'masc.', 'fem', 'fem.', 'sust', 'sust.',
-  'اسم', 'فعل', 'صفت', 'قید', 'حرف اضافه', 'حرف ربط', 'ضمیر',
-]);
 
 export const SUBJECT_PRONOUN_PREFIXES = new Set([
   'yo', 'tu', 'el', 'ella', 'usted',
@@ -76,22 +70,6 @@ export function isAuditItemDismissed(conceptId, word, dismissedSet) {
   if (dismissedSet.has(conceptId)) return true;
   if (dismissedSet.has(conceptAuditSignature(conceptId, word))) return true;
   return false;
-}
-
-export function persianDedupeKey(text) {
-  return cleanText(text)
-    .replace(REGEX_ARABIC_DIACRITICS, '')
-    .replace(REGEX_EZAFE_HEH_YEH, 'ه')
-    .replace(REGEX_PERSIAN_NON_ALNUM, '')
-    .toLowerCase();
-}
-
-export function isStrictGrammarPosTag(inside) {
-  const norm = cleanText(inside).toLowerCase();
-  if (!norm || norm.length > 24) return false;
-  if (STRICT_POS_TAGS.has(norm)) return true;
-  const parts = norm.split(/[/،,\s]+/).filter(Boolean);
-  return parts.length > 0 && parts.length <= 3 && parts.every((p) => STRICT_POS_TAGS.has(p));
 }
 
 export function stripNumberingAndBullets(s) {
@@ -351,10 +329,6 @@ export function isPluralInGroup(candidate, group) {
 export function isSubjectPronounVerbDrill(item) {
   const words = item.spanishAnalysis.accentInsensitiveKey.split(/\s+/).filter(Boolean);
   return words.length >= 2 && SUBJECT_PRONOUN_PREFIXES.has(words[0]);
-}
-
-function countDiacritics(s) {
-  return (String(s || '').normalize('NFD').match(REGEX_DIACRITICS) || []).length;
 }
 
 export function selectPreferredSpanishHeadword(items) {

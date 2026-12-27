@@ -29,8 +29,8 @@
 | `web/js/domain/algorithms.js` | ۸۳۷ | تفکیک به ۷ ماژول مستقل: `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js` (+ نگهداشت `algorithms.js` به‌عنوان barrel) | **انجام‌شده در این مرحله** |
 | `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
 | `web/js/ui/views.js` | ۶٬۱۴۰ → ۳۲ | تفکیک کامل تمام مودال‌ها و نماها به ماژول‌های مستقل (`loginView.js`, `homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `viewConstants.js`, `wordDetailModal.js`, `personalWordModal.js`, `categoryManagerModal.js`, `batchImportModal.js`, `libraryAuditModal.js`, `globalWordModals.js`) + نگه‌داشت `views.js` به‌عنوان barrel ۳۲ خطی | **انجام‌شده (موج ۱ و ۲)** |
-| `web/js/main.js` | ۵٬۲۸۷ → ۱٬۵۱۵ | تفکیک کامل به ۹ ماژول: `actions/adminActions.js` (۸۶۳)، `actions/auditActions.js` (۹۹۶)، `actions/backupActions.js` (۴۷۰)، `actions/batchImportActions.js` (۶۵۲)، `actions/reviewActions.js` (۲۹۱)، `actions/settingsActions.js` (۱۳۸)، `actions/wordActions.js` (۵۱۰)، `core/mainUtils.js` (۴۴) و `core/relationsIndex.js` (۱۰۷) — کاهش ۷۱٪ | **انجام‌شده (موج ۳ و ۴)** |
-| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۱٬۲۹۹ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) در موج ۲ و استخراج `reviewSelection.js` (۳۰۵ خط) و `reviewAchievements.js` (۸۶ خط) در موج ۵ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۲ و ۵)** |
+| `web/js/main.js` | ۵٬۲۸۷ → ۱٬۳۹۵ | تفکیک کامل به ۱۰ ماژول: `actions/adminActions.js` (۸۶۳)، `actions/auditActions.js` (۹۹۶)، `actions/backupActions.js` (۴۷۰)، `actions/batchImportActions.js` (۶۵۲)، `actions/reviewActions.js` (۲۹۱)، `actions/settingsActions.js` (۱۳۸)، `actions/wordActions.js` (۵۱۰)، `core/mainUtils.js` (۴۴)، `core/relationsIndex.js` (۱۰۷) و در موج ۹ `ui/appShellChrome.js` (۱۶۴ خط — پوسته، ناوبری، کنترل مودال و خطای بحرانی) — کاهش ۷۴٪ | **انجام‌شده (موج ۳، ۴ و ۹)** |
+| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۸۲۷ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) در موج ۲، `reviewSelection.js` (۳۰۵ خط) و `reviewAchievements.js` (۸۶ خط) در موج ۵، و `dashboardStats.js` (۵۳۳ خط — محاسبهٔ آمار داشبورد) در موج ۸ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۲، ۵ و ۸)** |
 | `web/js/ui/adminView.js` | ۱٬۶۶۸ → ۹۰۱ | استخراج `adminSubscriptionModal.js` (۴۵۴ خط) و `adminStorageAndOtaCards.js` (۳۴۹ خط) با حفظ `re-export`های عمومی — کاهش ۴۶٪ | **بخش عمده انجام‌شده (موج ۵)** |
 | `web/js/core/sync.js` | ۱٬۴۰۲ → ۳۸۰ | تفکیک کامل به `syncRetry.js` (۴۹ خط — موج ۵)، `syncGlobalHelpers.js` (۳۴۵ خط — کاتالوگ عمومی، روابط و فراداده فارسی) و `syncPushPullHelpers.js` (۶۶۶ خط — push/pull، اولویت صف و اعمال تغییرات) در موج ۶ با حفظ ۱۰۰٪ متدها و `re-export`ها (کاهش ۷۳٪) | **انجام‌شده (موج ۵ و ۶)** |
 | `web/js/domain/vocabularyAudit.js` | ۱٬۳۷۶ → ۸۹۱ | استخراج پالایشگرها، نرمال‌سازهای مقایسه فارسی و گره‌انتخاب‌گرهای هسته به `vocabularyAuditCleaners.js` (۴۵۷ خط، متصل به `LanguageRegistry`) در موج ۶ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۶)** |
@@ -51,11 +51,11 @@
 | فایل | خطوط | مسئولیت / هدف تفکیک | وضعیت |
 |---|---:|---|---|
 | `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
-| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۲٬۳۷۲ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — موج ۴) و در موج ۵ استخراج `ReviewRelatedOrdering.kt` (۱۸۵ خط — حذف تکرار ساخت گراف روابط بین `promoteRelatedWithTolerance` و `orderFlashcards`) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — نمونه‌برداری و امتیازدهی مستقل از زبان گزینه‌های آزمون) با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۴ و ۵)** |
-| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ → ۲٬۲۰۳ | استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط — آمار ماندگاری، پیش‌بینی مرور، بازه‌های ساعتی و تسلط دسته‌ها) و `VocabularyNoteFormatter.kt` (۳۸ خط — قالب‌بندی خالص یادداشت غنی‌شده) در موج ۵ | **بخش اول انجام‌شده (موج ۵)** |
+| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۱٬۹۵۱ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — موج ۴)، `ReviewRelatedOrdering.kt` (۱۸۵ خط) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — موج ۵)، و در موج ۸ استخراج `ReviewQuizGenerator.kt` (۴۱۸ خط) و `ReviewAchievementEvaluator.kt` (۱۱۶ خط)، انتقال `LoadedSessionCards` به `ReviewRepositoryModels.kt` (۷۵ خط) و حذف ارجاع بی‌مصرف `sampleDistinctIndices` با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۴، ۵ و ۸)** |
+| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ → ۱٬۶۱۶ | استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط) و `VocabularyNoteFormatter.kt` (۳۸ خط) در موج ۵، و در موج ۹ استخراج `VocabularyRelationsRepository.kt` (۱۹۴ خط)، `VocabularyStatisticsRepository.kt` (۲۷۶ خط) و `VocabularyBatchImporter.kt` (۳۱۳ خط) با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۵ و ۹)** |
 | `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۲۴۲ | استخراج صادرکننده‌ها و ذخیره‌سازی (`BackupModels.kt`، `BackupCsvExporter.kt`، `BackupJsonExporter.kt`، `BackupFileStorage.kt` در موج ۳–۴) و هستهٔ تجزیه و بازیابی تراکنشی JSON به `BackupJsonParser.kt` (۶۸۹ خط)، `BackupJsonRestorer.kt` (۶۵۹ خط) و `BackupDualCatalogRestorer.kt` (۲۵۹ خط) در موج ۶ با حفظ ۱۰۰٪ API عمومی (کاهش ۹۰٪) | **انجام‌شده (موج ۳، ۴ و ۶)** |
 | `data/repository/SeedImporter.kt` | ۲٬۱۵۴ | تفکیک خوانندهٔ بذر، اعمال اصلاحات مهاجرتی و به‌روزرسانی متادیتا | برنامه‌ریزی‌شده |
-| `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ | تفکیک دیالوگ پالایش، فیلتر و ردیف‌های کتابخانه | برنامه‌ریزی‌شده |
+| `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ → ۸۰۶ | استخراج `LibraryAuditDialogs.kt` (۱٬۰۰۸ خط — دیالوگ‌های پالایش و بازبینی دستی) و `LibraryWordCardComponents.kt` (۲۰۴ خط — `AddWordChoiceDialog`) در موج ۹ — کاهش ۵۸٪ | **بخش عمده انجام‌شده (موج ۹)** |
 | `data/sync/CloudSyncManager.kt` | ۱٬۹۱۴ | تفکیک pull، push/outbox، همگام‌سازی متادیتای فارسی و کالیبراسیون دشواری | برنامه‌ریزی‌شده |
 | `domain/text/TextUtilities.kt` | ۱٬۸۱۹ → ۹۰۷ | استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط، هم‌تراز با `web/js/domain/spanishMorphology.js`) با حفظ سازگاری کامل تمام متدها | **بخش اول انجام‌شده (موج ۲)** |
 | `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۶ | تفکیک اسکنر عمومی و اعمال‌کنندهٔ طرح ادغام بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
@@ -99,3 +99,28 @@
 ## ۴. سازوکار خودکار کش‌باستینگ ماژول‌های وب
 
 در نسخهٔ فعلی، `src/App.php` تمامی فایل‌های `.js` و `.css` داخل `web/` را به‌صورت پویا اسکن می‌کند، هش یکتای `__YADIN_ASSET_VER__` را از محتوای همهٔ آن‌ها می‌سازد و برای تک‌تک ماژول‌های جاوااسکریپت یک `<script type="importmap">` با `?v=` هم‌تراز با `'sha256-'` در CSP تولید می‌کند؛ بنابراین هنگام افزودن یا جابه‌جایی ماژول در `web/js/` دیگر نیازی به ثبت دستی نام فایل در `src/App.php` نیست (فقط باید آزمون‌های `tests/web-shell-parity.test.mjs` و `tests/web-modules-esm-syntax.test.mjs` سبز بمانند).
+
+---
+
+## ۵. موج هفتم — استانداردسازی منبع واحد (Single Source of Truth) در وب
+
+- توابع مشترک وب از نسخه‌های تکراری پاک‌سازی و به یک منبع واحد منتقل شدند: `formatLocalDayOffset` در `web/js/core/reviewSettings.js`، `persianDedupeKey` (با نرمال‌سازی کامل حروف عربی هم‌تراز با اندروید) در `web/js/domain/textPrimitives.js`، `isStrictGrammarPosTag` (با مجموعهٔ کامل برچسب‌های دستوری) در `web/js/domain/fieldValidation.js` و `countDiacritics` در `web/js/domain/spanishMorphology.js`؛ ماژول `vocabularyAuditCleaners.js` و `reviewEngine.js` فقط از همین منابع واحد استفاده می‌کنند.
+- منطق خالص شمارش صفحهٔ تنظیم مرور (`computeReviewSetupCounts`، `getActiveDiffSet` و `toggleDifficultyFilter`) بدون وابستگی به DOM به `web/js/core/reviewSetupCounts.js` استخراج شد و در `reviewViews.js` بازصادر می‌شود.
+- قانون CSS یتیم `.desktop-only-filters` از `web/css/app.css` حذف شد، دکمهٔ افزودن کلمهٔ شخصی به `buildAddPersonalWordButton` در `web/js/ui/viewConstants.js` منتقل شد و نوار چیپ‌های موبایل کتابخانه با `data-lib-toolbar="mobile-chips"` برچسب‌گذاری شد.
+- آزمون‌های محافظ در `tests/web-shell-parity.test.mjs` از بازگشت تعاریف تکراری و واگرایی بین موبایل و دسکتاپ وب جلوگیری می‌کنند.
+
+---
+
+## ۶. موج هشتم — تفکیک آمار داشبورد وب و ماژول‌های آزمون و دستاورد اندروید (`Android 5.8`)
+
+- **وب (`web/js/core/dashboardStats.js`):** تابع `computeDashboardStats` (۵۳۳ خط) با وابستگی صرف به `../domain/clock.js` و `./reviewSettings.js` از `reviewEngine.js` استخراج و از آن بازصادر شد (`reviewEngine.js` به ۸۲۷ خط کاهش یافت).
+- **اندروید (`ReviewQuizGenerator.kt` و `ReviewAchievementEvaluator.kt`):** منطق تولید سؤالات آزمون (`generateQuizQuestions` — ۴۱۸ خط) و بررسی دستاوردها (`checkAchievements` — ۱۱۶ خط) در `android-reference/app/src/main/java/com/manidigit/yadin/data/repository/` جدا شدند؛ `LoadedSessionCards` به‌صورت `internal data class` به `ReviewRepositoryModels.kt` منتقل شد و ارجاع بی‌مصرف `sampleDistinctIndices` از `ReviewRepository.kt` حذف گردید (`ReviewRepository.kt` به ۱٬۹۵۱ خط کاهش یافت).
+
+---
+
+## ۷. موج نهم — تفکیک پوسته وب، مخزن کلمات و دیالوگ‌های کتابخانه اندروید (`Android 5.9`)
+
+- **وب (`web/js/ui/appShellChrome.js`):** ابزارهای اعلان (`createToastNotifier`)، پوسته (`applyTheme`)، کنترل مودال (`createModalController`)، فهرست و آیکون‌های ناوبری (`NAV_ITEMS`، `NAV_SVG_PATHS`، `createNavIcon`، `getDesktopNavList`، `getRouteTitle`)، نمایش خطای بحرانی (`renderFatalErrorFallback`) و همگام‌سازی ARIA ریسپانسیو (`syncResponsiveNavAria`) از `web/js/main.js` استخراج شدند (`main.js` به ۱٬۳۹۵ خط کاهش یافت).
+- **اندروید — لایه داده (`VocabularyRepository.kt` → ۱٬۶۱۶ خط):** مسئولیت‌های روابط کلمات (`VocabularyRelationsRepository.kt` — ۱۹۴ خط)، آمار و روند مطالعه (`VocabularyStatisticsRepository.kt` — ۲۷۶ خط) و ورود دسته‌ای (`VocabularyBatchImporter.kt` — ۳۱۳ خط) به ماژول‌های داخلی هم‌خانواده منتقل و از متدهای عمومی `VocabularyRepository.kt` بدون تغییر امضا فراخوانی شدند.
+- **اندروید — لایه نمایش (`LibraryScreen.kt` → ۸۰۶ خط):** دیالوگ‌های پالایش و بازبینی دستی (`LibraryAuditDialogs.kt` — ۱٬۰۰۸ خط) و دیالوگ انتخاب افزودن کلمه (`LibraryWordCardComponents.kt` — ۲۰۴ خط) در همان پکیج جدا شدند.
+

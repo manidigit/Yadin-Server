@@ -80,8 +80,13 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("V5_LAZY_CARD_STATE_READS=true", deploy_yml)
         self.assertIn("V5_LEGACY_DUAL_WRITE=true", deploy_yml)
 
-        repo_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt").read_text(encoding="utf-8")
-        self.assertIn("val cutoverConfig = resolveV5CutoverConfig()", repo_kt)
+        repo_kt = (
+            (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewQuizGenerator.kt").read_text(encoding="utf-8")
+        )
+        self.assertIn("resolveCutoverConfig = ::resolveV5CutoverConfig", repo_kt)
+        self.assertIn("val cutoverConfig = resolveCutoverConfig()", repo_kt)
         self.assertIn("database?.translationDao()", repo_kt)
         self.assertIn("trDao.getActiveEsForFa(", repo_kt)
         self.assertIn("if (item.conceptId in bilingualBlockedIds) return true", repo_kt)

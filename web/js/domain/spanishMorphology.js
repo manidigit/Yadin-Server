@@ -564,7 +564,7 @@ export function mergeNotesWithPluralSupport(existingNote, newNote) {
   return lines.length > 0 ? lines.join('\n') : null;
 }
 
-function countDiacritics(s) {
+export function countDiacritics(s) {
   return (String(s || '').normalize('NFD').match(REGEX_DIACRITICS) || []).length;
 }
 

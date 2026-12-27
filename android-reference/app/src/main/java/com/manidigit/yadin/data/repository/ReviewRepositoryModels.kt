@@ -66,3 +66,10 @@ data class CandidateCountResult(
     val difficultyCounts: Map<VocabularyDifficulty, Int>,
     val overallDueCount: Int = entitledCount
 )
+
+internal data class LoadedSessionCards(
+    val cards: List<com.manidigit.yadin.domain.model.ReviewCard>,
+    val conceptsMap: Map<String, com.manidigit.yadin.data.local.entity.ConceptEntity>,
+    val itemIdsByConceptId: Map<String, String>
+)
+

@@ -189,10 +189,18 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
             self.assertNotIn(forbidden_js, review_views_js.lower())
 
     def test_remaining_requirements_account_vs_direction_stats_separation_android_and_web(self):
-        vocab_repo_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+        vocab_repo_kt = (
+            read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+            + "\n"
+            + read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyStatisticsRepository.kt")
+        )
         stats_vm_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/viewmodel/StatisticsViewModel.kt")
         progress_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/ProgressScreen.kt")
-        review_engine_js = read_text("web/js/core/reviewEngine.js")
+        review_engine_js = (
+            read_text("web/js/core/reviewEngine.js")
+            + "\n"
+            + read_text("web/js/core/dashboardStats.js")
+        )
         progress_view_js = read_text("web/js/ui/progressView.js")
 
         # Android keeps account-wide daily stats (direction = null) alongside direction-scoped stats
@@ -212,7 +220,11 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
     def test_remaining_requirements_android_and_web_independent_fa_library_read_only_and_preparing_guard(self):
         library_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/LibraryScreen.kt")
         word_detail_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/WordDetailScreen.kt")
-        vocab_repo_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+        vocab_repo_kt = (
+            read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyRepository.kt")
+            + "\n"
+            + read_text("android-reference/app/src/main/java/com/manidigit/yadin/data/repository/VocabularyStatisticsRepository.kt")
+        )
         main_activity_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/MainActivity.kt")
         library_view_js = read_text("web/js/ui/libraryView.js")
         main_js = read_text("web/js/main.js")

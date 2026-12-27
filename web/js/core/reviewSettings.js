@@ -255,7 +255,7 @@ export function mergeSettings(dbRows) {
   return merged;
 }
 
-function formatLocalDayOffset(offsetDays) {
+export function formatLocalDayOffset(offsetDays) {
   const dt = new Date();
   dt.setDate(dt.getDate() + offsetDays);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;

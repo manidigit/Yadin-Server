@@ -381,7 +381,11 @@ export function renderLibraryView(ctx) {
   );
 
   // Mobile-only quick tools row rendered from the same toolbarSpecs source
-  const mobileQuickTools = el('div', { className: 'row mobile-only', style: { gap: '8px', flexWrap: 'wrap' } },
+  const mobileQuickTools = el('div', {
+    className: 'row mobile-only',
+    'data-lib-toolbar': 'mobile-chips',
+    style: { gap: '8px', flexWrap: 'wrap' },
+  },
     ...toolbarSpecs
       .filter((spec) => spec.showOnMobileChip)
       .map((spec) => renderLibraryToolbarAction(spec, 'mobile-chip'))

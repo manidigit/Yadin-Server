@@ -115,4 +115,18 @@ export function buildAdminPanelButton(ctx, { iconOnly = false, extraClass = 'mob
   }, svgIcon('shield', 16), 'پنل مدیریت');
 }
 
+export function buildAddPersonalWordButton(
+  actions,
+  { label = 'کلمه شخصی جدید', variant = 'secondary', extraClass = '', style = null } = {}
+) {
+  const attrs = {
+    type: 'button',
+    className: `btn btn-${variant} ${extraClass}`.trim(),
+    'data-action': 'add-personal-word',
+    onClick: () => actions.openPersonalWordModal(null),
+  };
+  if (style) attrs.style = style;
+  return el('button', attrs, svgIcon('plus', 18), label);
+}
+
 

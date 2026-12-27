@@ -54,3 +54,53 @@ test('web shell uses recursive importmap cache-busting with sha256 CSP and Index
   assert.match(dbJs, /onversionchange/);
   assert.match(dbJs, /this\._dbPromise\s*=\s*null/);
 });
+
+test('shared Web helpers have a single canonical definition with no duplicated logic', async () => {
+  const jsFiles = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.js')) jsFiles.push(full);
+    }
+  };
+  walk(path.resolve('web/js'));
+
+  const helpers = ['formatLocalDayOffset', 'persianDedupeKey', 'isStrictGrammarPosTag', 'countDiacritics'];
+  for (const name of helpers) {
+    const defRe = new RegExp(`^\\s*(?:export\\s+)?function\\s+${name}\\b`, 'gm');
+    const hits = [];
+    for (const file of jsFiles) {
+      const src = fs.readFileSync(file, 'utf-8');
+      const matches = src.match(defRe);
+      if (matches) hits.push(`${path.relative(process.cwd(), file)} (${matches.length})`);
+    }
+    assert.equal(hits.length, 1, `Expected single definition of ${name}, found: ${hits.join(', ')}`);
+  }
+
+  const textPrim = await import('../web/js/domain/textPrimitives.js');
+  const cleaners = await import('../web/js/domain/vocabularyAuditCleaners.js');
+  const fieldVal = await import('../web/js/domain/fieldValidation.js');
+  assert.equal(cleaners.persianDedupeKey, textPrim.persianDedupeKey);
+  assert.equal(cleaners.isStrictGrammarPosTag, fieldVal.isStrictGrammarPosTag);
+  assert.equal(cleaners.persianDedupeKey('الآن'), cleaners.persianDedupeKey('الان'));
+  assert.equal(cleaners.persianDedupeKey('إرسال'), cleaners.persianDedupeKey('ارسال'));
+  assert.equal(cleaners.persianDedupeKey('مدرسة'), cleaners.persianDedupeKey('مدرسه'));
+});
+
+test('computeReviewSetupCounts lives in pure core module and mobile/desktop controls stay clean', async () => {
+  const coreMod = await import('../web/js/core/reviewSetupCounts.js');
+  const viewMod = await import('../web/js/ui/reviewViews.js');
+  assert.equal(viewMod.computeReviewSetupCounts, coreMod.computeReviewSetupCounts);
+
+  const css = fs.readFileSync(path.resolve('web/css/app.css'), 'utf-8');
+  assert.equal(css.includes('.desktop-only-filters'), false);
+
+  const homeJs = fs.readFileSync(path.resolve('web/js/ui/homeView.js'), 'utf-8');
+  assert.match(homeJs, /buildAddPersonalWordButton\(/);
+  assert.match(homeJs, /buildAdminPanelButton\(/);
+
+  const libJs = fs.readFileSync(path.resolve('web/js/ui/libraryView.js'), 'utf-8');
+  assert.match(libJs, /'data-lib-toolbar':\s*'mobile-chips'/);
+});
+

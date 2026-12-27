@@ -619,7 +619,6 @@ button, input, select, textarea {
   .sidebar { display: none; }
   .mobile-only { display: inline-flex !important; }
   .desktop-only { display: none !important; }
-  .desktop-only-filters { display: none !important; }
   .main-area {
     margin-right: 0;
     padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);

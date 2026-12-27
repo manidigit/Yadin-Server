@@ -4,7 +4,7 @@
 
 import { el, formatFaNumber, svgIcon } from '../core/dom.js';
 import { STATUS_META, formatFaUtcDate, getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
-import { buildAdminPanelButton, DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
+import { buildAddPersonalWordButton, buildAdminPanelButton, DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
 
 // =============================================================================
 // 2. Home Dashboard View (Android GeminiTheme HomeScreen Parity)
@@ -285,12 +285,10 @@ export function renderHomeView(ctx) {
         ? 'در حال آماده‌سازی فهرست فارسی…'
         : `شروع مرور سریع (${formatFaNumber(stats.dueCounts?.[dir] || 0)} سررسید امروز)`
     ),
-    el('button', {
-      type: 'button',
-      className: 'btn btn-secondary desktop-only',
+    buildAddPersonalWordButton(actions, {
+      extraClass: 'desktop-only',
       style: { minHeight: '50px', borderRadius: '999px', padding: '0 20px' },
-      onClick: () => actions.openPersonalWordModal(null),
-    }, svgIcon('plus', 18), 'کلمه شخصی جدید')
+    })
   );
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
