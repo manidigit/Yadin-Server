@@ -22,6 +22,7 @@ import {
   resolveActivePromptPool,
   resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
+import { hasActiveUserFilters } from '../core/reviewSelection.js';
 import { buildMobileBackButton } from './viewConstants.js';
 
 const ENTRY_TYPE_OPTIONS = [
@@ -110,6 +111,7 @@ export function computeReviewSetupCounts(state, entitlement = null) {
   };
   let eligibleTotal = 0;
   let preEntitlementEligibleTotal = 0;
+  let overallReadyCount = 0;
   let focusedTotal = 0;
   let lockedNewStageCount = 0;
   const ignoreSchedulingLocks = Boolean(setup.onlyFocused && setup.freePracticeFocus);
@@ -125,24 +127,13 @@ export function computeReviewSetupCounts(state, entitlement = null) {
 
   for (const c of setupConcepts) {
     if (c.active === false) continue;
-    if (setup.scope === 'GLOBAL' && c.scope !== 'global') continue;
-    if (setup.scope === 'PERSONAL' && c.scope !== 'personal') continue;
-    if (setup.categoryId && setup.categoryId !== 'ALL') {
-      const cids = Array.isArray(c.categoryIds) ? c.categoryIds : [];
-      if (c.categoryId !== setup.categoryId && !cids.includes(setup.categoryId)) continue;
-    }
-    if (setup.entryTypeFilter && setup.entryTypeFilter !== 'ALL') {
-      if ((c.entryType || 'WORD') !== setup.entryTypeFilter) continue;
-    }
     const { primaryEs, primaryFa } = extractConceptTexts(c);
     if (!primaryEs || !primaryFa) continue;
 
     const isFocused = Boolean(state.focusMap?.has(c.id));
     if (isFocused) focusedTotal++;
-    if (setup.onlyFocused && !isFocused) continue;
 
     const entitled = isConceptEntitled(c, entitlement, practicedSet, pilotStage, categoryMap);
-
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
     const reviewedToday = !ignoreSchedulingLocks && ls?.lastReviewedDay === today;
@@ -163,6 +154,26 @@ export function computeReviewSetupCounts(state, entitlement = null) {
     const stageEligible = ignoreSchedulingLocks || (!reviewedToday && (stage === 'LEARNED'
       ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
       : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today))));
+
+    const reviewTypeReady = isAdaptive
+      ? cardIsDue
+      : isLeitner
+        ? (stage === reviewType && stageEligible)
+        : (reviewType === 'RANDOM' && !ignoreSchedulingLocks ? (stage !== 'LEARNED' && stageEligible) : true);
+    if (entitled && reviewTypeReady) {
+      overallReadyCount++;
+    }
+
+    if (setup.scope === 'GLOBAL' && c.scope !== 'global') continue;
+    if (setup.scope === 'PERSONAL' && c.scope !== 'personal') continue;
+    if (setup.categoryId && setup.categoryId !== 'ALL') {
+      const cids = Array.isArray(c.categoryIds) ? c.categoryIds : [];
+      if (c.categoryId !== setup.categoryId && !cids.includes(setup.categoryId)) continue;
+    }
+    if (setup.entryTypeFilter && setup.entryTypeFilter !== 'ALL') {
+      if ((c.entryType || 'WORD') !== setup.entryTypeFilter) continue;
+    }
+    if (setup.onlyFocused && !isFocused) continue;
 
     // Check if card matches current source/stage filter for difficulty & total eligible count
     let matchesSource = true;
@@ -215,6 +226,18 @@ export function computeReviewSetupCounts(state, entitlement = null) {
     }
   }
 
+  const filtersActive = hasActiveUserFilters({
+    onlyFocused: Boolean(setup.onlyFocused),
+    freePracticeFocus: Boolean(setup.freePracticeFocus),
+    grammarRoleFilter: setup.grammarRoleFilter || 'ALL',
+    onlyNegatives: Boolean(setup.onlyNegatives),
+    scope: setup.scope || 'ALL',
+    categoryId: setup.categoryId || 'ALL',
+    entryTypeFilter: setup.entryTypeFilter || 'ALL',
+    diffSet: activeDiffs.size < ALL_DIFFS.length ? activeDiffs : null,
+    practiceFilter,
+  });
+
   const isQuotaExhausted = Boolean(
     entitlement && entitlement.isFullAccess === false && Number.isFinite(quota.remaining) && quota.remaining <= 0
   );
@@ -224,10 +247,23 @@ export function computeReviewSetupCounts(state, entitlement = null) {
         remainingQuota: quota.remaining,
         entitledPoolLength: eligibleTotal,
         preEntitlementPoolLength: preEntitlementEligibleTotal,
+        filtersActive,
+        overallDueCount: overallReadyCount,
       })
     : null;
 
-  return { byDiff, practice, stages, eligibleTotal, focusedTotal, quota, stopReason, lockedNewStageCount, catalogPreparing };
+  return {
+    byDiff,
+    practice,
+    stages,
+    eligibleTotal,
+    overallReadyCount,
+    focusedTotal,
+    quota,
+    stopReason,
+    lockedNewStageCount,
+    catalogPreparing,
+  };
 }
 
 function resolveCategoryName(categories, concept) {
@@ -580,8 +616,17 @@ export function renderReviewSetupView(ctx) {
     emptyReasonBanner = el('div', { className: 'alert-warning', style: { fontSize: '0.84rem' } },
       `در حالت پایه، معرفی کلمات عمومی جدید تا مرحله ${maxStageNum} مجاز است (${formatFaNumber(counts.lockedNewStageCount)} واژه در مراحل بالاتر قرار دارد). می‌توانید کلمات تمرین‌شده، مراحل ۱ تا ${maxStageNum} یا کلمات شخصی را مرور کنید.`
     );
+  } else if (counts.stopReason === 'FILTER_EXCLUDED_ALL') {
+    const overallNum = formatFaNumber(counts.overallReadyCount ?? 0);
+    ctaLabel = 'با این فیلتر کلمه‌ای آماده نیست';
+    emptyReasonBanner = el('div', { className: 'alert-warning', role: 'status', style: { fontSize: '0.84rem' } },
+      `در حال حاضر ${overallNum} کلمه در این روش مرور آماده است، اما فیلترهای فعال (دسته، سطح سختی، نوع یا تمرکز) همه را کنار گذاشته‌اند.`
+    );
   } else if (counts.stopReason === 'QUEUE_EMPTY' || effectiveSessionCount === 0) {
-    ctaLabel = 'واژه‌ای با این فیلتر برای مرور آماده نیست';
+    ctaLabel = 'کلمه‌ای برای مرور آماده نیست';
+    emptyReasonBanner = el('div', { className: 'gemini-card muted', role: 'status', style: { fontSize: '0.84rem', padding: '12px 16px' } },
+      'در حال حاضر هیچ کلمه‌ای در این روش مرور آماده یا سررسید نشده است.'
+    );
   }
 
   // Full-width Rounded Pill Start CTA

@@ -981,6 +981,13 @@ libro: کتاب</string>
     <string name="sub_stop_quota_desc">شما امروز سقف مجاز مرورها (%1$s مرور) را انجام داده‌اید. مرورهای شما ذخیره شدند و فردا سهمیه جدید فعال می‌شود. کلمات شخصی بدون محدودیت در دسترس هستند.</string>
     <string name="sub_stop_stage_title">کلمات مراحل بالاتر نیازمند اشتراک است</string>
     <string name="sub_stop_stage_desc">کلمات جدید این جلسه در مراحل بالاتر از سطح %1$s قرار دارند. برای باز شدن تمام ۲۰ مرحله آموزشی، اشتراک خود را ارتقا دهید.</string>
+    <string name="review_setup_filter_excluded">با این فیلتر کلمه‌ای آماده نیست</string>
+    <string name="review_setup_filter_excluded_desc">در حال حاضر %1$s کلمه در این روش مرور آماده است، اما فیلترهای فعال (دسته، سطح سختی، نوع یا تمرکز) همه را کنار گذاشته‌اند.</string>
+    <string name="review_setup_queue_empty_desc">در حال حاضر هیچ کلمه‌ای در این روش مرور آماده یا سررسید نشده است.</string>
+    <string name="review_stop_filter_title">فیلترها همه کلمات آماده را کنار گذاشتند</string>
+    <string name="review_stop_filter_desc">در حال حاضر %1$s کلمه در این روش مرور آماده است، اما ترکیب فیلترهای فعلی همه را کنار گذاشت. می‌توانید فیلترها را بازتر کنید.</string>
+    <string name="review_stop_empty_title">کلمه‌ای برای مرور آماده نیست</string>
+    <string name="review_stop_empty_desc">در حال حاضر هیچ کلمه‌ای در این روش مرور آماده یا سررسید نشده است.</string>
     <string name="sub_fsrs_locked_badge">ویژه اشتراک فعال</string>
     <string name="sub_fsrs_leave_confirm_title">هشدار تغییر الگوریتم FSRS</string>
     <string name="sub_fsrs_leave_confirm_msg">شما در حال حاضر از الگوریتم پیشرفته FSRS استفاده می‌کنید. با تغییر به الگوریتم دیگر، فعال‌سازی مجدد FSRS در نسخه رایگان ممکن نخواهد بود مگر با اشتراک فعال. آیا مطمئن هستید؟</string>

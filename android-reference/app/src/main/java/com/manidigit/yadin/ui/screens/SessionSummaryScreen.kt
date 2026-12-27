@@ -45,6 +45,7 @@ fun SessionSummaryScreen(
     correctCount: Int,
     wrongCount: Int,
     stopReason: com.manidigit.yadin.domain.subscription.ReviewStopReason? = null,
+    overallDueCount: Int = 0,
     subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     onBackHome: () -> Unit,
     onReviewAgain: () -> Unit
@@ -71,14 +72,19 @@ fun SessionSummaryScreen(
         ) {
             val isQuotaStop = subscriptionUiState?.isQuotaExhausted == true && stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.DAILY_QUOTA_REACHED
             val isStageStop = stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW
+            val isFilterStop = total == 0 && stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.FILTER_EXCLUDED_ALL
+            val isEmptyStop = total == 0 && stopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.QUEUE_EMPTY
 
             val headerIcon = when {
                 isQuotaStop -> YadinIcons.statusWarning
+                isFilterStop -> YadinIcons.filter
+                isEmptyStop -> YadinIcons.aboutInfo
                 isStageStop -> YadinIcons.brandSparkle
                 else -> YadinIcons.achievementTrophy
             }
             val headerGradient = when {
                 isQuotaStop -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.warning, colors.error))
+                isFilterStop -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.warning, colors.primary))
                 isStageStop -> colors.heroGradient
                 else -> colors.heroGradient
             }
@@ -101,6 +107,8 @@ fun SessionSummaryScreen(
             val titleText = when {
                 isQuotaStop -> stringResource(R.string.sub_stop_quota_title)
                 isStageStop -> stringResource(R.string.sub_stop_stage_title)
+                isFilterStop -> stringResource(R.string.review_stop_filter_title)
+                isEmptyStop -> stringResource(R.string.review_stop_empty_title)
                 else -> stringResource(R.string.summary_title)
             }
 
@@ -113,6 +121,11 @@ fun SessionSummaryScreen(
                     R.string.sub_stop_stage_desc,
                     (subscriptionUiState?.maxFreeStage ?: 3).toString().formatDigits()
                 )
+                isFilterStop -> stringResource(
+                    R.string.review_stop_filter_desc,
+                    overallDueCount.formatDigits()
+                )
+                isEmptyStop -> stringResource(R.string.review_stop_empty_desc)
                 accuracy >= 80 -> stringResource(R.string.summary_congrats_high)
                 else -> stringResource(R.string.summary_congrats_low)
             }

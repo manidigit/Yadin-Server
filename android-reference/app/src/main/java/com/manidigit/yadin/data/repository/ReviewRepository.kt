@@ -522,15 +522,38 @@ class ReviewRepository(
                 practicedIds = practicedIds,
                 snapshot = snapshot
             )
-            val difficultyMap = VocabularyDifficulty.entries.associateWith { 0 }.toMutableMap()
+            val diffCounts = VocabularyDifficulty.entries.associateWith { 0 }.toMutableMap()
             for (q in evaluated.ordered) {
                 val diff = evaluated.difficultyByPromptId[q.promptId] ?: VocabularyDifficulty.EASY
-                difficultyMap[diff] = (difficultyMap[diff] ?: 0) + 1
+                diffCounts[diff] = (diffCounts[diff] ?: 0) + 1
+            }
+            val overallDueCount = if (evaluated.ordered.isEmpty() && filters.hasActiveNarrowingFilters()) {
+                evaluateBilingualReverseQueue(
+                    queue = reverseQueue,
+                    filters = filters.copy(
+                        difficulties = emptySet(),
+                        categoryIds = emptySet(),
+                        entryTypes = emptySet(),
+                        practiceFilter = com.manidigit.yadin.domain.model.SmartPracticeFilter.ALL,
+                        onlyFocused = false,
+                        freePracticeFocus = false,
+                        grammarRoles = emptySet(),
+                        onlyNegatives = false
+                    ),
+                    today = today,
+                    isFullAccess = isFullAccess,
+                    maxNewPublicStage = maxNewPublicStage,
+                    practicedIds = practicedIds,
+                    snapshot = snapshot
+                ).ordered.size
+            } else {
+                evaluated.ordered.size
             }
             return@withContext CandidateCountResult(
                 entitledCount = evaluated.ordered.size,
                 preEntitlementCount = evaluated.preEntitlementCount,
-                difficultyCounts = difficultyMap
+                difficultyCounts = diffCounts,
+                overallDueCount = overallDueCount
             )
         }
 
@@ -601,10 +624,30 @@ class ReviewRepository(
             difficultyMap[meta.current] = (difficultyMap[meta.current] ?: 0) + 1
         }
 
+        val overallDueCount = if (entitledCount == 0 && filters.hasActiveNarrowingFilters()) {
+            evaluateCandidateAvailability(
+                filters = filters.copy(
+                    difficulties = emptySet(),
+                    categoryIds = emptySet(),
+                    entryTypes = emptySet(),
+                    practiceFilter = com.manidigit.yadin.domain.model.SmartPracticeFilter.ALL,
+                    onlyFocused = false,
+                    freePracticeFocus = false,
+                    grammarRoles = emptySet(),
+                    onlyNegatives = false
+                ),
+                isFullAccess = isFullAccess,
+                maxNewPublicStage = maxNewPublicStage
+            ).entitledCount
+        } else {
+            entitledCount
+        }
+
         CandidateCountResult(
             entitledCount = entitledCount,
             preEntitlementCount = preCount,
-            difficultyCounts = difficultyMap
+            difficultyCounts = difficultyMap,
+            overallDueCount = overallDueCount
         )
     }
 

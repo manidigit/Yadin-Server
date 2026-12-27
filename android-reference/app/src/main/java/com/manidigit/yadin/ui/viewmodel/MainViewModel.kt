@@ -308,6 +308,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ==========================================
     val setupCandidateCount: StateFlow<Int> get() = reviewVm.setupCandidateCount
     val setupPreEntitlementCount: StateFlow<Int> get() = reviewVm.setupPreEntitlementCount
+    val setupOverallDueCount: StateFlow<Int> get() = reviewVm.setupOverallDueCount
     val sessionStopReason: StateFlow<com.manidigit.yadin.domain.subscription.ReviewStopReason?> get() = reviewVm.sessionStopReason
     val setupDifficultyCounts: StateFlow<Map<VocabularyDifficulty, Int>> get() = reviewVm.setupDifficultyCounts
     val activeSession: StateFlow<ReviewSession?> get() = reviewVm.activeSession

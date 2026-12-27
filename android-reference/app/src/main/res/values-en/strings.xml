@@ -981,6 +981,13 @@ libro: book</string>
     <string name="sub_stop_quota_desc">You have completed your daily quota of %1$s reviews today. Your progress has been saved, and quota refreshes tomorrow.</string>
     <string name="sub_stop_stage_title">Advanced Stages Require Subscription</string>
     <string name="sub_stop_stage_desc">New words in this session belong to stages above stage %1$s. Upgrade your subscription to unlock all 20 progressive learning stages.</string>
+    <string name="review_setup_filter_excluded">No words ready with this filter</string>
+    <string name="review_setup_filter_excluded_desc">Currently %1$s words are ready in this review mode, but active filters exclude all of them.</string>
+    <string name="review_setup_queue_empty_desc">No words are currently due or ready in this review mode.</string>
+    <string name="review_stop_filter_title">Active Filters Excluded All Ready Words</string>
+    <string name="review_stop_filter_desc">Currently %1$s words are ready in this review mode, but your active filters excluded all of them. Try broadening your filters.</string>
+    <string name="review_stop_empty_title">No Words Ready for Review</string>
+    <string name="review_stop_empty_desc">No words are currently due or ready in this review mode.</string>
     <string name="sub_fsrs_locked_badge">Subscription Required</string>
     <string name="sub_fsrs_leave_confirm_title">Change FSRS Algorithm Warning</string>
     <string name="sub_fsrs_leave_confirm_msg">You are currently using the advanced FSRS algorithm. If you switch to another algorithm, re-enabling FSRS will require an active subscription. Are you sure you want to switch?</string>

@@ -59,7 +59,8 @@ const PERSIAN_ZWNJ_COMPOUND_REPLACEMENTS = [
 const REGEX_TRAILING_INVERTED_Q = /[;,؛،\s]+¿\s*$/;
 const REGEX_TRAILING_INVERTED_E = /[;,؛،\s]+¡\s*$/;
 const REGEX_TRAILING_SEMI_COMMA = /[;,؛،\s]+$/;
-const REGEX_TRAILING_DANGLING = /[;,؛،:\-—]+\s*$/;
+const REGEX_TRAILING_DANGLING = /(?:\s*[;,؛،:\-—/])+\s*$/;
+const REGEX_URL_OR_PATH = /^(?:https?:\/\/|\/\S+\/\S+)/i;
 
 export function cleanText(text) {
   if (!text) return '';
@@ -371,10 +372,10 @@ export function splitTranslations(text) {
 
 function cleanFieldEdges(value) {
   const original = value.trim();
-  if (/^(?:https?:\/\/|\/\S+\/\S+)/i.test(original)) return original;
+  if (REGEX_URL_OR_PATH.test(original)) return original;
   const cleaned = original.replace(/^(?:[•-]\s+|[\/*]+\s*|_{2,}\s*)+/u, '')
     .replace(/[\/\s*]+$|_{2,}$/u, '').trim();
-  return /[\p{L}]/u.test(cleaned) ? cleaned : original;
+  return /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : original;
 }
 
 export function normalizeSpanishPunctuation(input) {
@@ -437,9 +438,9 @@ export function normalizeSpanishPunctuation(input) {
       ? `${text.slice(0, dotIdx + 2)}¡${text.slice(dotIdx + 2).trimStart()}`
       : `¡${text}`;
   }
-  if (REGEX_TRAILING_DANGLING.test(text)) {
+  if (!REGEX_URL_OR_PATH.test(text) && REGEX_TRAILING_DANGLING.test(text)) {
     const cleaned = text.replace(REGEX_TRAILING_DANGLING, '').trim();
-    if (cleaned) text = cleaned;
+    if (cleaned && /[\p{L}\p{N}]/u.test(cleaned)) text = cleaned;
   }
   return text;
 }

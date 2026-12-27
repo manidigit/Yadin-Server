@@ -16,7 +16,8 @@ object TextUtilities {
     private val SPACE_BEFORE_QUESTION_REGEX = Regex("""\s+\?$""")
     private val TRAILING_SEMI_OR_COMMA_REGEX = Regex("""[;,؛،\s]+$""")
     private val SPANISH_QUESTION_STARTER_SPLIT_REGEX = Regex("""\s+""")
-    private val TRAILING_DANGLING_DELIMITERS_REGEX = Regex("""[;,؛،:\-—]+\s*$""")
+    private val TRAILING_DANGLING_DELIMITERS_REGEX = Regex("""(?:\s*[;,؛،:\-—/])+\s*$""")
+    private val URL_OR_PATH_REGEX = Regex("""^(?:https?://|/\S+/\S+)""", RegexOption.IGNORE_CASE)
     private val MULTI_ZWNJ_REGEX = Regex("\u200C+")
 
     /**
@@ -428,10 +429,10 @@ object TextUtilities {
      * 7. Strips trailing stray delimiters like stray semicolons or colons
      */
     private fun cleanFieldEdges(value: String, modifications: MutableList<String>): String {
-        if (Regex("""^(?:https?://|/\S+/\S+)""", RegexOption.IGNORE_CASE).containsMatchIn(value)) return value
+        if (URL_OR_PATH_REGEX.containsMatchIn(value)) return value
         val cleaned = value.replace(Regex("""^(?:[•-]\s+|[/*]+\s*|_{2,}\s*)+"""), "")
             .replace(Regex("""[/\s*]+$|_{2,}$"""), "").trim()
-        if (cleaned == value || cleaned.none { it.isLetter() }) return value
+        if (cleaned == value || cleaned.none { it.isLetterOrDigit() }) return value
         modifications.add("حذف نشانهٔ اضافی ابتدا یا انتهای متن")
         return cleaned
     }
@@ -544,10 +545,10 @@ object TextUtilities {
             modifications.add("افزودن علامت تعجب معکوس آغازین (¡) برای عبارت تعجبی اسپانیایی")
         }
 
-        // 8. Strip trailing stray delimiters like ";" or "؛" or ":" or stray comma/hyphen
-        if (TRAILING_DANGLING_DELIMITERS_REGEX.containsMatchIn(text)) {
+        // 8. Strip trailing stray delimiters like ";" or "؛" or ":" or stray comma/hyphen/slash
+        if (!URL_OR_PATH_REGEX.containsMatchIn(text) && TRAILING_DANGLING_DELIMITERS_REGEX.containsMatchIn(text)) {
             val cleaned = TRAILING_DANGLING_DELIMITERS_REGEX.replace(text, "").trim()
-            if (cleaned.isNotBlank()) {
+            if (cleaned.any { it.isLetterOrDigit() }) {
                 text = cleaned
                 modifications.add("حذف علامت یا جداکننده زائد از انتهای متن")
             }

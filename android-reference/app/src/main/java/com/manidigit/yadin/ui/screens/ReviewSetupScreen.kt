@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.manidigit.yadin.ui.theme.YadinIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +102,10 @@ fun ReviewSetupScreen(
     difficultyCounts: Map<VocabularyDifficulty, Int>,
     candidateCount: Int,
     setupPreEntitlementCount: Int = candidateCount,
+    setupOverallDueCount: Int = candidateCount,
     sessionStopReason: com.manidigit.yadin.domain.subscription.ReviewStopReason? = null,
+    errorMessage: String? = null,
+    onDismissError: () -> Unit = {},
     subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     focusedCount: Int = 0,
     statistics: com.manidigit.yadin.domain.model.StatisticsSummary? = null,
@@ -719,14 +723,46 @@ fun ReviewSetupScreen(
         }
 
         // Bottom CTA Bar
-        val isCatalogReady = statistics?.isCatalogReadyForDirection ?: true
+        val isCatalogReady = statistics?.isLoaded != true || statistics.isCatalogReadyForDirection
         val showCatalogPreparing = statistics?.isLoaded == true && !isCatalogReady
         val isQuotaExhausted = subscriptionUiState?.isQuotaExhausted == true
         val isStageLocked = isCatalogReady && !isQuotaExhausted && candidateCount == 0 && setupPreEntitlementCount > 0 &&
             (sessionStopReason == com.manidigit.yadin.domain.subscription.ReviewStopReason.STAGE_LOCKED_NO_NEW ||
              (subscriptionUiState?.isBasic == true))
+        val activeFilters = buildFilters()
+        val isFilterExcludedAll = isCatalogReady && !isQuotaExhausted && !isStageLocked &&
+            candidateCount == 0 && activeFilters.hasActiveNarrowingFilters() && setupOverallDueCount > 0
+        val isGenuinelyEmpty = isCatalogReady && !isQuotaExhausted && !isStageLocked &&
+            !isFilterExcludedAll && candidateCount == 0
 
-        if (showCatalogPreparing) {
+        if (!errorMessage.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.error.copy(alpha = 0.12f))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismissError) {
+                    Icon(
+                        imageVector = YadinIcons.close,
+                        contentDescription = stringResource(R.string.action_close),
+                        tint = colors.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else if (showCatalogPreparing) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -789,6 +825,40 @@ fun ReviewSetupScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        } else if (isFilterExcludedAll) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.warning.copy(alpha = 0.12f))
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.review_setup_filter_excluded_desc,
+                        setupOverallDueCount.formatDigits()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warning,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else if (isGenuinelyEmpty) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.surfaceVariant.copy(alpha = 0.45f))
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.review_setup_queue_empty_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
         }
 
         val isReady = isCatalogReady && candidateCount > 0 && !isQuotaExhausted
@@ -803,6 +873,8 @@ fun ReviewSetupScreen(
             }
         } else if (isQuotaExhausted) {
             stringResource(R.string.sub_stop_quota_title)
+        } else if (isFilterExcludedAll) {
+            stringResource(R.string.review_setup_filter_excluded)
         } else {
             stringResource(R.string.review_setup_no_cards)
         }

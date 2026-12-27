@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.7 — 2026-12-27
+
+<!-- android:5.7:fa -->
+تفکیک دقیق صف خالی واقعی، نبود کلمه با فیلتر فعال و نمایش خطای ساخت جلسه در وب و اندروید؛ هم‌ترازی پاک‌سازی اسلش پایانی و ستاره اضافی، و به‌روزرسانی مستندات معماری.
+<!-- /android -->
+
+<!-- android:5.7:en -->
+Distinguished genuine empty review queue, filter-excluded results, and session errors across Web and Android; aligned trailing slash and inline bullet cleanup with shared tests, and updated architecture docs.
+<!-- /android -->
+
+- افزودن وضعیت `FILTER_EXCLUDED_ALL` در وب (موبایل و دسکتاپ) و اندروید و اتصال مستقیم پیام خطای ساخت جلسه (`reviewErrorMessage`) به `ReviewSetupScreen.kt` و toast خطای `reviewActions.js` بدون گزارش کاذب صف خالی.
+- هم‌ترازی الگوی پاک‌سازی جداکننده‌های انتهایی شامل اسلش ترکیبی (`Tienda / ;`) و حفظ اسلش داخلی و URL، به‌همراه حذف ستاره بولت میانی (`Pasa — * عبور می‌کند`) در `textPrimitives.js` و `TextUtilities.kt`.
+- به‌روزرسانی بخش ۴ `docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md` مطابق کشف پویا و کش‌باستینگ `importmap` در `src/App.php` و همگام‌سازی نسخه Room `19` در اسناد.
+
 ## Android 5.6 — 2026-12-27
 
 <!-- android:5.6:fa -->

@@ -74,8 +74,12 @@ class ReviewViewModel(
     /** تعداد کل کارت‌های منطبق بر فیلترها پیش از اعمال محدودیت اشتراک */
     val setupPreEntitlementCount: StateFlow<Int> = _setupPreEntitlementCount.asStateFlow()
 
+    private val _setupOverallDueCount = MutableStateFlow(0)
+    /** تعداد کل کارت‌های آماده در روش مرور جاری بدون فیلترهای محدودکننده */
+    val setupOverallDueCount: StateFlow<Int> = _setupOverallDueCount.asStateFlow()
+
     private val _sessionStopReason = MutableStateFlow<ReviewStopReason?>(null)
-    /** علت توقف یا عدم امکان شروع نشست (سقف روزانه، مرحله قفل، یا خالی بودن صف) */
+    /** علت توقف یا عدم امکان شروع نشست (سقف روزانه، مرحله قفل، فیلتر محدودکننده، یا خالی بودن صف) */
     val sessionStopReason: StateFlow<ReviewStopReason?> = _sessionStopReason.asStateFlow()
 
     private val cardEntitlementSnapshots = mutableMapOf<Int, Pair<String, EntitlementTier>>()
@@ -176,8 +180,10 @@ class ReviewViewModel(
                     isFullAccess = isFull,
                     maxNewPublicStage = maxPublic
                 )
+                _reviewErrorMessage.value = null
                 _setupCandidateCount.value = avail.entitledCount
                 _setupPreEntitlementCount.value = avail.preEntitlementCount
+                _setupOverallDueCount.value = avail.overallDueCount
                 _setupDifficultyCounts.value = avail.difficultyCounts
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Ignore cancellation
@@ -246,11 +252,14 @@ class ReviewViewModel(
 
                 if (session.totalItems == 0) {
                     val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                    _setupOverallDueCount.value = avail.overallDueCount
                     _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
                         isFullAccess = isFull,
                         remainingQuota = remaining,
                         entitledPoolCount = avail.entitledCount,
-                        preEntitlementPoolCount = avail.preEntitlementCount
+                        preEntitlementPoolCount = avail.preEntitlementCount,
+                        filtersActive = filters.hasActiveNarrowingFilters(),
+                        overallDueCount = avail.overallDueCount
                     )
                     onSessionStopped?.invoke()
                     return@launch
@@ -260,11 +269,14 @@ class ReviewViewModel(
                     val cards = reviewRepo.fetchCardsForSession(session.id)
                     if (cards.isEmpty()) {
                         val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                        _setupOverallDueCount.value = avail.overallDueCount
                         _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
                             isFullAccess = isFull,
                             remainingQuota = remaining,
                             entitledPoolCount = avail.entitledCount,
-                            preEntitlementPoolCount = avail.preEntitlementCount
+                            preEntitlementPoolCount = avail.preEntitlementCount,
+                            filtersActive = filters.hasActiveNarrowingFilters(),
+                            overallDueCount = avail.overallDueCount
                         )
                         onSessionStopped?.invoke()
                         return@launch
@@ -281,11 +293,14 @@ class ReviewViewModel(
                         val cards = reviewRepo.fetchCardsForSession(session.id)
                         if (cards.isEmpty()) {
                             val avail = reviewRepo.evaluateCandidateAvailability(filters, isFull, maxPublic)
+                            _setupOverallDueCount.value = avail.overallDueCount
                             _sessionStopReason.value = SubscriptionEntitlement.classifyReviewStopReason(
                                 isFullAccess = isFull,
                                 remainingQuota = remaining,
                                 entitledPoolCount = avail.entitledCount,
-                                preEntitlementPoolCount = avail.preEntitlementCount
+                                preEntitlementPoolCount = avail.preEntitlementCount,
+                                filtersActive = filters.hasActiveNarrowingFilters(),
+                                overallDueCount = avail.overallDueCount
                             )
                             onSessionStopped?.invoke()
                             return@launch

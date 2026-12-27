@@ -48,10 +48,21 @@ data class ReviewFilters(
     val grammarRoles: Set<GrammarRole> = emptySet(),
     val onlyNegatives: Boolean = false,
     val relatedReview: Boolean = false
-)
+) {
+    fun hasActiveNarrowingFilters(): Boolean =
+        (difficulties.isNotEmpty() && difficulties.size < VocabularyDifficulty.entries.size) ||
+            categoryIds.isNotEmpty() ||
+            entryTypes.isNotEmpty() ||
+            practiceFilter != SmartPracticeFilter.ALL ||
+            onlyFocused ||
+            freePracticeFocus ||
+            grammarRoles.isNotEmpty() ||
+            onlyNegatives
+}
 
 data class CandidateCountResult(
     val entitledCount: Int,
     val preEntitlementCount: Int,
-    val difficultyCounts: Map<VocabularyDifficulty, Int>
+    val difficultyCounts: Map<VocabularyDifficulty, Int>,
+    val overallDueCount: Int = entitledCount
 )

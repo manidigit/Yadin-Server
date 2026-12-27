@@ -79,7 +79,7 @@ export function hasActiveUserFilters({
     || (scope && scope !== 'ALL')
     || (categoryId && categoryId !== 'ALL')
     || (entryTypeFilter && entryTypeFilter !== 'ALL')
-    || (diffSet && diffSet.size > 0 && !diffSet.has('ALL'))
+    || (diffSet && diffSet.size > 0 && diffSet.size < 4 && !diffSet.has('ALL'))
     || (practiceFilter && practiceFilter !== 'ALL')
   );
 }

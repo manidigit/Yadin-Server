@@ -63,22 +63,28 @@ export function createReviewActions({
   startSession: () => {
     const entitlement = computeEntitlementFromState();
     const v5Mode = resolveEffectiveV5CutoverMode(state.settings, state.serverCutover);
-    const activeBilingualCatalog = ensureBilingualCatalog(v5Mode);
-    const s = buildReviewSession({
-      concepts: state.allConcepts,
-      learningMap: state.learningMap,
-      difficultyMap: state.difficultyMap,
-      focusMap: state.focusMap,
-      ...state.reviewSetup,
-      categories: state.categories,
-      achievements: state.achievements,
-      relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
-      entitlement,
-      historyRows: state.historyRows,
-      v5CutoverMode: v5Mode,
-      bilingualCatalog: activeBilingualCatalog,
-      currentUserId: state.user?.id ?? null,
-    });
+    let s;
+    try {
+      const activeBilingualCatalog = ensureBilingualCatalog(v5Mode);
+      s = buildReviewSession({
+        concepts: state.allConcepts,
+        learningMap: state.learningMap,
+        difficultyMap: state.difficultyMap,
+        focusMap: state.focusMap,
+        ...state.reviewSetup,
+        categories: state.categories,
+        achievements: state.achievements,
+        relatedScores: (id) => relatedScores(id, state.relationsByConcept, state.learningGroupsByConcept),
+        entitlement,
+        historyRows: state.historyRows,
+        v5CutoverMode: v5Mode,
+        bilingualCatalog: activeBilingualCatalog,
+        currentUserId: state.user?.id ?? null,
+      });
+    } catch (err) {
+      showToast(`خطا در ساخت جلسه مرور: ${err?.message || 'خطای نامشخص'}`, 'error');
+      return;
+    }
     if (v5Mode === 'shadow' && Array.isArray(s.items)) {
       for (const sessionItem of s.items) {
         if (sessionItem?.quizQuestion?.shadowComparison) {
@@ -93,8 +99,11 @@ export function createReviewActions({
       } else if (s.stopReason === 'STAGE_LOCKED_NO_NEW') {
         const maxStage = formatFaNumber(entitlement?.entitlements?.maxNewPublicStage ?? 3);
         showToast(`کلمات عمومی تازه بالای مرحله ${maxStage} نیازمند اشتراک فعال هستند.`, 'error');
+      } else if (s.stopReason === 'FILTER_EXCLUDED_ALL') {
+        const overallNum = formatFaNumber(s.overallDueCount ?? 0);
+        showToast(`در حال حاضر ${overallNum} کلمه آماده مرور است، اما فیلترهای فعال همه را کنار گذاشته است.`, 'warning');
       } else {
-        showToast('واژه‌ای مطابق این فیلتر برای مرور وجود ندارد.', 'error');
+        showToast('در حال حاضر کلمه‌ای برای مرور آماده نیست.', 'info');
       }
       return;
     }

@@ -930,12 +930,66 @@ export function buildReviewSession({
     }
   }
 
+  const countOverallDueCandidates = () => {
+    let total = 0;
+    for (const c of candidateSource) {
+      if (!c || c.active === false) continue;
+      if (isBilingualCutover && direction === 'NORMAL' && bilingualCatalog?.translationsByEsId) {
+        const links = bilingualCatalog.translationsByEsId.get(c.id) || [];
+        const hasAccessibleFa = links.some((tr) => {
+          if (!tr || tr.deletedAt) return false;
+          const linkOk = tr.scope !== 'personal' || (currentUserId != null && String(tr.ownerUserId) === String(currentUserId));
+          if (!linkOk) return false;
+          const fa = bilingualCatalog.faById?.get(tr.faId);
+          if (!fa || fa.active === false || !fa.fullText) return false;
+          return fa.scope !== 'personal' || (currentUserId != null && String(fa.ownerUserId) === String(currentUserId));
+        });
+        if (!((c.fullText || extractConceptTexts(c).primaryEs) && hasAccessibleFa)) continue;
+      } else {
+        const { primaryEs, primaryFa } = extractConceptTexts(c);
+        if (!primaryEs || !primaryFa) continue;
+      }
+      if (entitlement && entitlement.isFullAccess === false
+        && !isConceptEntitled(c, entitlement, practicedSet, pilotStage, categoryNameMap)) {
+        continue;
+      }
+      const ls = learningMap.get(`${c.id}:${direction}`);
+      if (ls?.lastReviewedDay === today) continue;
+      const stage = ls?.stage || 'DAILY';
+      if (reviewType === 'FSRS' || reviewType === 'SM2') {
+        const practiced = Boolean(
+          ls && (ls.lastReviewedDay || stage !== 'DAILY' || (ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0)
+        );
+        const due = !practiced || (
+          (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today)))
+          || (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+        );
+        if (due) total++;
+      } else if (reviewType === 'DAILY' || reviewType === 'WEEKLY' || reviewType === 'MONTHLY' || reviewType === 'LEARNED') {
+        if (stage !== reviewType) continue;
+        const due = reviewType === 'LEARNED'
+          ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
+          : (!ls?.nextReviewDay || isDue(ls.nextReviewDay, today));
+        if (due) total++;
+      } else {
+        if (stage !== 'LEARNED' && (!ls?.nextReviewDay || isDue(ls.nextReviewDay, today))) total++;
+      }
+    }
+    return total;
+  };
+
+  const overallDueCount = (selectedEntries.length === 0 && entitledPoolLength === 0 && filtersActive)
+    ? countOverallDueCandidates()
+    : entitledPoolLength;
+
   const stopReason = selectedEntries.length === 0
     ? classifyReviewStopReason({
         entitlement,
         remainingQuota: quotaInfo.remaining,
         entitledPoolLength,
         preEntitlementPoolLength,
+        filtersActive,
+        overallDueCount,
       })
     : null;
 
@@ -950,6 +1004,7 @@ export function buildReviewSession({
     quizFallback,
     ...(useDeduplicatedReversePool ? { promptLanguage: 'fa', deduplicatedReverseQueue: true } : {}),
     stopReason,
+    overallDueCount,
     entitlementTier: entitlement ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL') : null,
     quotaDay: entitlement?.quotaDay || today,
     quotaRemainingAtStart: Number.isFinite(quotaInfo.remaining) ? quotaInfo.remaining : null,

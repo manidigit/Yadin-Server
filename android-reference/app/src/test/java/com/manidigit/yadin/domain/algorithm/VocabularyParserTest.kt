@@ -8,9 +8,15 @@ class VocabularyParserTest {
     @Test fun cleanupEdges() {
         val utils = com.manidigit.yadin.domain.text.TextUtilities
         assertEquals("Tienda", utils.normalizeSpanishPunctuation("Tienda /").first)
+        assertEquals("Tienda", utils.normalizeSpanishPunctuation("Tienda / ;").first)
+        assertEquals("Bueno / Buena", utils.normalizeSpanishPunctuation("Bueno / Buena /").first)
         assertEquals("El / La estudiante", utils.normalizeSpanishPunctuation("El / La estudiante").first)
+        assertEquals("A/B", utils.normalizeSpanishPunctuation("A/B").first)
+        assertEquals("https://example.com/", utils.normalizeSpanishPunctuation("https://example.com/").first)
         assertEquals("کشمش", utils.normalizePersianTranslation("* کشمش").first)
+        assertEquals("کشمش (اسم - انگور خشک‌شده)", utils.normalizePersianTranslation("* کشمش (اسم - انگور خشک‌شده)").first)
         assertEquals("۲ * ۳", utils.normalizePersianTranslation("۲ * ۳").first)
+        assertEquals(listOf("عبور می‌کند"), VocabularyParser.parse("Pasa — * عبور می‌کند").entries.first().translations)
     }
 
 

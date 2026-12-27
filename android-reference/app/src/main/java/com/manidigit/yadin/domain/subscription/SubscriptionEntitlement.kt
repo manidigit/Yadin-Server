@@ -47,6 +47,7 @@ enum class SubscriptionStatus {
 enum class ReviewStopReason {
     DAILY_QUOTA_REACHED,
     STAGE_LOCKED_NO_NEW,
+    FILTER_EXCLUDED_ALL,
     QUEUE_EMPTY
 }
 
@@ -601,13 +602,18 @@ object SubscriptionEntitlement {
         isFullAccess: Boolean,
         remainingQuota: Int?,
         entitledPoolCount: Int,
-        preEntitlementPoolCount: Int
+        preEntitlementPoolCount: Int,
+        filtersActive: Boolean = false,
+        overallDueCount: Int = 0
     ): ReviewStopReason {
         if (!isFullAccess && remainingQuota != null && remainingQuota <= 0) {
             return ReviewStopReason.DAILY_QUOTA_REACHED
         }
         if (entitledPoolCount == 0 && preEntitlementPoolCount > 0) {
             return ReviewStopReason.STAGE_LOCKED_NO_NEW
+        }
+        if (entitledPoolCount == 0 && filtersActive && overallDueCount > 0) {
+            return ReviewStopReason.FILTER_EXCLUDED_ALL
         }
         return ReviewStopReason.QUEUE_EMPTY
     }

@@ -579,12 +579,17 @@ export function classifyReviewStopReason({
   remainingQuota,
   entitledPoolLength,
   preEntitlementPoolLength,
+  filtersActive = false,
+  overallDueCount = 0,
 }) {
   if (entitlement && entitlement.isFullAccess === false && Number.isFinite(remainingQuota) && remainingQuota <= 0) {
     return 'DAILY_QUOTA_REACHED';
   }
   if (entitledPoolLength === 0 && preEntitlementPoolLength > 0) {
     return 'STAGE_LOCKED_NO_NEW';
+  }
+  if (entitledPoolLength === 0 && filtersActive && overallDueCount > 0) {
+    return 'FILTER_EXCLUDED_ALL';
   }
   return 'QUEUE_EMPTY';
 }

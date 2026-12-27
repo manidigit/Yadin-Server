@@ -58,4 +58,40 @@ class ReviewQuotaRegressionTest {
         assertTrue(SubscriptionUiState(eval, 7).isQuotaExhausted)
         assertFalse(SubscriptionUiState.unrestrictedDefault().isQuotaExhausted)
     }
+
+    @Test fun classifyStopReasonDistinguishesFilterFromEmptyQueue() {
+        assertEquals(
+            ReviewStopReason.FILTER_EXCLUDED_ALL,
+            SubscriptionEntitlement.classifyReviewStopReason(
+                isFullAccess = true,
+                remainingQuota = null,
+                entitledPoolCount = 0,
+                preEntitlementPoolCount = 0,
+                filtersActive = true,
+                overallDueCount = 5
+            )
+        )
+        assertEquals(
+            ReviewStopReason.QUEUE_EMPTY,
+            SubscriptionEntitlement.classifyReviewStopReason(
+                isFullAccess = true,
+                remainingQuota = null,
+                entitledPoolCount = 0,
+                preEntitlementPoolCount = 0,
+                filtersActive = true,
+                overallDueCount = 0
+            )
+        )
+        assertEquals(
+            ReviewStopReason.STAGE_LOCKED_NO_NEW,
+            SubscriptionEntitlement.classifyReviewStopReason(
+                isFullAccess = false,
+                remainingQuota = 10,
+                entitledPoolCount = 0,
+                preEntitlementPoolCount = 3,
+                filtersActive = true,
+                overallDueCount = 5
+            )
+        )
+    }
 }

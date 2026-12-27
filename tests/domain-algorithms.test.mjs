@@ -3013,14 +3013,44 @@ test('SubscriptionEntitlement: review session gates new stages, keeps practiced 
     classifyReviewStopReason({ entitlement: basicEntitlement, remainingQuota: 5, entitledPoolLength: 0, preEntitlementPoolLength: 0 }),
     'QUEUE_EMPTY'
   );
+  assert.equal(
+    classifyReviewStopReason({
+      entitlement: basicEntitlement,
+      remainingQuota: 5,
+      entitledPoolLength: 0,
+      preEntitlementPoolLength: 0,
+      filtersActive: true,
+      overallDueCount: 4,
+    }),
+    'FILTER_EXCLUDED_ALL'
+  );
+
+  const stoppedByFilter = buildReviewSession({
+    concepts: [mkConcept('s1-ready', 'uno', 'یک', 'global', 'EASY', 1)],
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    difficultyFilter: ['HARD'],
+    limit: 20,
+    achievements: [],
+    entitlement: basicEntitlement,
+    usedBasicToday: 0,
+  });
+  assert.equal(stoppedByFilter.items.length, 0);
+  assert.equal(stoppedByFilter.stopReason, 'FILTER_EXCLUDED_ALL');
+  assert.equal(stoppedByFilter.overallDueCount, 1);
 });
 
 test('Clean only field edges after language separation', () => {
   assert.deepEqual(parseVocabularyText('Pasa — رد می‌شود، * اتفاق می‌افتد').entries[0].translations, ['رد می‌شود','اتفاق می‌افتد']);
+  assert.deepEqual(parseVocabularyText('Pasa — * عبور می‌کند').entries[0].translations, ['عبور می‌کند']);
   assert.equal(parseVocabularyText('casa / خانه').entries[0].sourceText,'casa');
-  for (const word of ['Tienda /','Tienda/','/ Tienda','Tienda //']) assert.equal(normalizeSpanishPunctuation(word), 'Tienda');
-  for (const word of ['el / la estudiante','A/B','***','/']) assert.equal(normalizeSpanishPunctuation(word), word);
+  for (const word of ['Tienda /','Tienda/','/ Tienda','Tienda //','Tienda / ;']) assert.equal(normalizeSpanishPunctuation(word), 'Tienda');
+  assert.equal(normalizeSpanishPunctuation('Bueno / Buena /'), 'Bueno / Buena');
+  assert.equal(normalizeSpanishPunctuation('Bueno / Buena / ;'), 'Bueno / Buena');
+  for (const word of ['el / la estudiante','A/B','https://example.com/','***','/']) assert.equal(normalizeSpanishPunctuation(word), word);
   for (const tr of ['* کشمش','**کشمش**','• کشمش','- کشمش','کشمش /']) assert.equal(normalizePersianTranslation(tr), 'کشمش');
+  assert.equal(normalizePersianTranslation('* کشمش (اسم - انگور خشک‌شده)'), 'کشمش (اسم - انگور خشک‌شده)');
   for (const tr of ['۲ * ۳','۱/۲','کشمش (اسم - انگور خشک‌شده)']) assert.equal(normalizePersianTranslation(tr), tr);
 });
 
@@ -3124,7 +3154,13 @@ test('computeReviewSetupCounts sets stopReason=null when cards and quota are ava
 
   const emptyFilterCounts = computeReviewSetupCounts(makeState({ entryTypeFilter: 'SENTENCE' }), fullEntitlement);
   assert.equal(emptyFilterCounts.eligibleTotal, 0);
-  assert.equal(emptyFilterCounts.stopReason, 'QUEUE_EMPTY');
+  assert.equal(emptyFilterCounts.overallReadyCount, 2);
+  assert.equal(emptyFilterCounts.stopReason, 'FILTER_EXCLUDED_ALL');
+
+  const genuineEmptyCounts = computeReviewSetupCounts({ ...makeState(), allConcepts: [] }, fullEntitlement);
+  assert.equal(genuineEmptyCounts.eligibleTotal, 0);
+  assert.equal(genuineEmptyCounts.overallReadyCount, 0);
+  assert.equal(genuineEmptyCounts.stopReason, 'QUEUE_EMPTY');
 
   const basicEntitlement = { isFullAccess: false, quotaDay: '2026-12-13', entitlements: { maxDailyReviews: 2, maxNewPublicStage: 3 } };
   const quotaExhaustedState = makeState();

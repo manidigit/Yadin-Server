@@ -312,7 +312,9 @@ fun AppNavigator(
     val subscriptionUiState by viewModel.subscriptionUiState.collectAsStateWithLifecycle()
     val pendingLeaveFsrsAlgorithm by viewModel.pendingLeaveFsrsAlgorithm.collectAsStateWithLifecycle()
     val setupPreEntitlementCount by viewModel.setupPreEntitlementCount.collectAsStateWithLifecycle()
+    val setupOverallDueCount by viewModel.setupOverallDueCount.collectAsStateWithLifecycle()
     val sessionStopReason by viewModel.sessionStopReason.collectAsStateWithLifecycle()
+    val reviewErrorMessage by viewModel.reviewErrorMessage.collectAsStateWithLifecycle()
     val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
     val isAdmin = cloudAccount?.user?.role.equals("admin", ignoreCase = true)
     val navContext = LocalContext.current
@@ -402,7 +404,10 @@ fun AppNavigator(
                 difficultyCounts = difficultyCounts,
                 candidateCount = candidateCount,
                 setupPreEntitlementCount = setupPreEntitlementCount,
+                setupOverallDueCount = setupOverallDueCount,
                 sessionStopReason = sessionStopReason,
+                errorMessage = reviewErrorMessage,
+                onDismissError = { viewModel.clearReviewErrorMessage() },
                 subscriptionUiState = subscriptionUiState,
                 focusedCount = focusedCount,
                 statistics = statistics,
@@ -533,6 +538,7 @@ fun AppNavigator(
                 correctCount = correct,
                 wrongCount = wrong,
                 stopReason = sessionStopReason,
+                overallDueCount = setupOverallDueCount,
                 subscriptionUiState = subscriptionUiState,
                 onBackHome = { viewModel.navigateTo(Screen.Home) },
                 onReviewAgain = { viewModel.navigateTo(Screen.ReviewSetup()) }
