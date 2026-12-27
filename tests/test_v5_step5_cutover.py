@@ -110,7 +110,11 @@ class TestV5Step5Cutover(unittest.TestCase):
         outbox_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncOutboxRecorder.kt").read_text(encoding="utf-8")
         self.assertIn("fun recordUserCardState(", outbox_kt)
 
-        csm_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/CloudSyncManager.kt").read_text(encoding="utf-8")
+        csm_kt = (
+            (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/CloudSyncManager.kt").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/CloudSyncChangeApplier.kt").read_text(encoding="utf-8")
+        )
         self.assertIn("SyncPayloadBuilder.ENTITY_USER_CARD_STATE ->", csm_kt)
 
         tr_dao = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/TranslationDao.kt").read_text(encoding="utf-8")

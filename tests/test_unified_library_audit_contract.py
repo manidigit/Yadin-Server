@@ -40,7 +40,13 @@ class UnifiedLibraryAuditContractTest(unittest.TestCase):
             REPO_ROOT
             / "android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/PersianHygieneEngine.kt"
         ).read_text(encoding="utf-8")
-        js_text = (REPO_ROOT / "web/js/domain/persianHygiene.js").read_text(encoding="utf-8")
+        js_text = (
+            (REPO_ROOT / "web/js/domain/persianHygiene.js").read_text(encoding="utf-8")
+            + "\n"
+            + (REPO_ROOT / "web/js/domain/persianHygieneRules.js").read_text(encoding="utf-8")
+            + "\n"
+            + (REPO_ROOT / "web/js/domain/persianAuditPlanner.js").read_text(encoding="utf-8")
+        )
 
         for rule in self.fixture["semanticZwnjDecisions"]:
             key = rule["zwnjCollapsedKey"]
@@ -60,6 +66,8 @@ class UnifiedLibraryAuditContractTest(unittest.TestCase):
             REPO_ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/PersianLibraryAuditHelper.kt",
             REPO_ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/VocabularyAuditService.kt",
             REPO_ROOT / "web/js/domain/persianHygiene.js",
+            REPO_ROOT / "web/js/domain/persianHygieneRules.js",
+            REPO_ROOT / "web/js/domain/persianAuditPlanner.js",
             REPO_ROOT / "web/js/domain/unifiedLibraryAudit.js",
         ]
         for p in paths:

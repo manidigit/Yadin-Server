@@ -2,6 +2,19 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.0 — 2026-12-27
+
+<!-- android:6.0:fa -->
+موج دهم ماژولارسازی: تفکیک موتور پالایش فارسی وب، واردکننده بذر و موتور همگام‌سازی ابری اندروید
+<!-- /android -->
+
+<!-- android:6.0:en -->
+Wave 10 modularization: split Web Persian hygiene, Android seed importer, and cloud sync manager
+<!-- /android -->
+
+- وب: استخراج persianHygieneRules.js و persianAuditPlanner.js از persianHygiene.js با حفظ کامل API عمومی
+- اندروید: تفکیک SeedImporter.kt به SeedCatalogRepairer.kt و SeedBackupRecovery.kt و تفکیک CloudSyncManager.kt به CloudSyncOutboxRecovery.kt و CloudSyncChangeApplier.kt
+
 ## Android 5.9 — 2026-12-27
 
 <!-- android:5.9:fa -->
