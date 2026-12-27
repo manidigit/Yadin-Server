@@ -38,7 +38,7 @@
 | `web/js/domain/persianHygiene.js` | ۱٬۱۴۲ → ۵۵۵ | استخراج قوانین، ثوابت و نرمال‌سازهای نگارشی به `persianHygieneRules.js` (۲۸۶ خط) و سازندهٔ برنامهٔ اجرا و پیش‌نویس‌های اسپانیایی به `persianAuditPlanner.js` (۳۷۲ خط) با بازصادر کامل API عمومی — کاهش ۵۱٪ | **انجام‌شده (موج ۱۰)** |
 | `web/js/ui/reviewViews.js` | ۱٬۰۳۳ | تفکیک نمای فلش‌کارت، کوییز و خلاصهٔ نشست | برنامه‌ریزی‌شده |
 | `web/js/domain/persianDifficultyClassifier.js` + `persianDifficultyLexicons.js` | جدید (۳۵۶ + ۳۰۲) | آینهٔ مستقل و بدون وابستگی اسپانیایی از `PersianDifficultyClassifier.kt` و `PersianDifficultyLexicons.kt` همراه با تست قرارداد مشترک `tests/persian-difficulty-contract.test.mjs` | **انجام‌شده (موج ۳)** |
-| `web/js/domain/stageClassifier.js` | ۹۷۳ | تفکیک هستهٔ طبقه‌بندی عمومی از جداول زبانی (`es`) | برنامه‌ریزی‌شده |
+| `web/js/domain/stageClassifier.js` | ۹۷۴ → ۵۲۸ | جداسازی فرهنگ‌ها و فهرست‌های ثابت اسپانیایی به `stageClassifierLexicons.js` (۴۸۱ خط — دادهٔ خالص) با حفظ کامل `re-export`ها و منطق طبقه‌بندی — کاهش ۴۶٪ | **انجام‌شده (موج ۱۱)** |
 | `web/js/domain/bilingualReview.js` | ۷۰۳ | عمومی‌سازی بر پایهٔ `DirectionPair(primaryLang, secondaryLang)` | برنامه‌ریزی‌شده |
 | `web/js/domain/fileReaders.js` | ۶۸۸ | تفکیک خوانندهٔ هر فرمت (`txt`, `csv`, `xlsx`, `json`) | برنامه‌ریزی‌شده |
 | `web/js/domain/spanishMorphology.js` | ۶۳۵ | آداپتور صرفی زبان `es` متصل به `LanguageRegistry` | برنامه‌ریزی‌شده |
@@ -58,9 +58,9 @@
 | `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ → ۸۰۶ | استخراج `LibraryAuditDialogs.kt` (۱٬۰۰۸ خط — دیالوگ‌های پالایش و بازبینی دستی) و `LibraryWordCardComponents.kt` (۲۰۴ خط — `AddWordChoiceDialog`) در موج ۹ — کاهش ۵۸٪ | **بخش عمده انجام‌شده (موج ۹)** |
 | `data/sync/CloudSyncManager.kt` | ۱٬۹۴۹ → ۸۱۳ | استخراج اسنپ‌شات آفلاین و بازیابی صف ارسال به `CloudSyncOutboxRecovery.kt` (۴۷۵ خط) و اعمال تراکنشی تغییرات و درج مفاهیم سرور به `CloudSyncChangeApplier.kt` (۸۱۵ خط) با حفظ ۱۰۰٪ API عمومی — کاهش ۵۸٪ | **انجام‌شده (موج ۱۰)** |
 | `domain/text/TextUtilities.kt` | ۱٬۸۱۹ → ۹۰۷ | استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط، هم‌تراز با `web/js/domain/spanishMorphology.js`) با حفظ سازگاری کامل تمام متدها | **بخش اول انجام‌شده (موج ۲)** |
-| `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۶ | تفکیک اسکنر عمومی و اعمال‌کنندهٔ طرح ادغام بر پایهٔ `LanguageProfile` | برنامه‌ریزی‌شده |
-| `ui/screens/FlashcardScreen.kt` | ۱٬۵۴۳ | تفکیک کارت، کنترل صوت و دکمه‌های امتیازدهی | برنامه‌ریزی‌شده |
-| `ui/screens/SettingsScreen.kt` | ۱٬۳۶۰ | تفکیک بخش‌های تنظیمات مطالعه، الگوریتم، صوت و پوسته | برنامه‌ریزی‌شده |
+| `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۷ → ۶۲۵ | تفکیک منطق شناسایی و گروه‌بندی تکراری‌ها به `VocabularyAuditPartitioner.kt` (۳۸۷ خط) و اعمال تراکنشی اصلاحات به `VocabularyAuditFixApplier.kt` (۷۹۷ خط) با حفظ کامل امضاهای عمومی و داخلی — کاهش ۶۴٪ | **انجام‌شده (موج ۱۱)** |
+| `ui/screens/FlashcardScreen.kt` | ۱٬۵۴۴ → ۱٬۰۹۱ | استخراج دکمه کیفیت SM-2، نمای رو و پشت فلش‌کارت و فهرست کلمات مرتبط به `FlashcardFaces.kt` (۵۶۴ خط) بدون هیچ هندلر سوایپ — کاهش ۲۹٪ | **انجام‌شده (موج ۱۱)** |
+| `ui/screens/SettingsScreen.kt` | ۱٬۳۶۱ → ۱٬۱۱۳ | استخراج `LanguageDirectionPill` و `SubscriptionStatusCard` به `SettingsScreenCards.kt` (۲۸۶ خط) با حفظ کامل API عمومی — کاهش ۱۸٪ | **انجام‌شده (موج ۱۱)** |
 | `ui/viewmodel/SettingsViewModel.kt` | ۱٬۲۲۱ | تفکیک مدیریت پشتیبان، آپدیت و تنظیمات کاربر | برنامه‌ریزی‌شده |
 | `data/local/database/YadinDatabase.kt` | ۱٬۱۴۲ → ۱۱۸ | استخراج کامل تمام ۲۳ مهاجرت Room به پکیج `migrations/` (`YadinMigrationsV1ToV11.kt`، `YadinMigrationsV11ToV16.kt`، `YadinMigration16To17.kt`، `YadinMigration17To18.kt`، `YadinMigration18To19.kt` و `YadinDatabaseMigrations.kt`) با حفظ خواص هم‌نام در `YadinDatabase.Companion` (کاهش ۹۰٪) | **انجام‌شده (موج ۶ + Android 5.6)** |
 | سایر فایل‌های ۵۰۰–۱٬۱۰۰ خطی اندروید | ۲۶ فایل | `CategoryDropdown.kt`، `ReviewSetupScreen.kt`، `BackupScreen.kt`، `MainActivity.kt`، `WordDetailScreen.kt`، `PersianLibraryAuditHelper.kt`، `MainViewModel.kt`، `LearningDao.kt`، `ProgressScreen.kt`، `VocabularyParser.kt`، `LibraryViewModel.kt`، `CommonComponents.kt`، `ImportScreen.kt`، `AboutScreen.kt`، `CloudSyncSection.kt`، `AppUpdateComponents.kt`، `RemoteSeedUpdateRepository.kt`، `QuizScreen.kt`، `ReviewViewModel.kt`، `CloudModels.kt`، `StageClassifier.kt`، `LearningEligibilityQueryBuilder.kt`، `SubscriptionEntitlement.kt`، `BilingualReviewEngine.kt`، `HelpScreen.kt`، `YadinIcons.kt`، `StageClassifierLexicons.kt`، `TtsManager.kt`، `HomeScreen.kt`، `FileReaders.kt`، `PersianHygieneEngine.kt`، `ConceptDao.kt`، `DailyReviewChart.kt` | برنامه‌ریزی‌شده |
@@ -131,3 +131,13 @@
 - **وب (`web/js/domain/persianHygiene.js` → ۵۵۵ خط):** ثوابت، قواعد معنایی نیم‌فاصله، نرمال‌سازهای متنی و قالب‌بندی برچسب تکراری‌ها به `persianHygieneRules.js` (۲۸۶ خط) و توابع `buildPersianAuditExecutionPlan` و `buildGlobalEsDraftPayloadsFromPersianPlan` به `persianAuditPlanner.js` (۳۷۲ خط) استخراج و از `persianHygiene.js` بازصادر شدند.
 - **اندروید — واردکنندهٔ بذر (`SeedImporter.kt` → ۱٬۲۹۹ خط):** ترمیم سریع وضعیت‌ها، مقداردهی مستقل دشواری کلمات فارسی و بازسازی جدول `translations` به `SeedCatalogRepairer.kt` (۴۳۳ خط) و بازیابی پیشرفت و تاریخچه مرور از پشتیبان‌های محلی به `SeedBackupRecovery.kt` (۵۳۱ خط) منتقل شدند و از طریق واگذاری شفاف بدون تغییر API عمومی فراخوانی می‌شوند.
 - **اندروید — همگام‌سازی ابری (`CloudSyncManager.kt` → ۸۱۳ خط):** افزودن اسنپ‌شات آفلاین، پاک‌سازی صف ارسال و بازیابی تاریخچه مرور از صف و وضعیت‌های تمرین‌شده به `CloudSyncOutboxRecovery.kt` (۴۷۵ خط) و اعمال تراکنشی تغییرات سرور همراه با درج/به‌روزرسانی ایمن مفاهیم به `CloudSyncChangeApplier.kt` (۸۱۵ خط) منتقل شدند؛ همچنین `parseEnum` به‌صورت تابع کمکی داخلی در سطح پکیج به اشتراک گذاشته شد.
+
+---
+
+## ۹. موج یازدهم — تفکیک طبقه‌بندی سطح وب، سرویس بررسی کتابخانه، فلش‌کارت و تنظیمات اندروید (`Android 6.1`)
+
+- **وب (`web/js/domain/stageClassifier.js` → ۵۲۸ خط):** تمام مجموعه‌ها، نقشه‌ها و فهرست‌های ثابت اسپانیایی (`FUNCTION_WORDS_S1` تا `IMPERF_SUBJ_NOUN_EXCL`) به ماژول دادهٔ خالص `stageClassifierLexicons.js` (۴۸۱ خط) استخراج شدند و منطق طبقه‌بندی و ساخت `WORD_STAGE_LEXICON` با بازصادر کامل API در `stageClassifier.js` باقی ماند.
+- **اندروید — سرویس بررسی کتابخانه (`VocabularyAuditService.kt` → ۶۲۵ خط):** منطق شناسایی و تفکیک گروه‌های تکراری/مشکوک به `VocabularyAuditPartitioner.kt` (۳۸۷ خط) و اجرای تراکنشی اصلاحات و ادغام‌ها به `VocabularyAuditFixApplier.kt` (۷۹۷ خط) منتقل شد؛ امضاهای عمومی و متدهای کمکی `Companion` حفظ شدند و `loadDismissedSignatures`، `saveDismissedSignatures` و `conceptSignature` در سطح داخلی به اشتراک گذاشته شدند.
+- **اندروید — صفحه فلش‌کارت (`FlashcardScreen.kt` → ۱٬۰۹۱ خط):** `Sm2QualityButton`، `FlashcardFrontFace`، `FlashcardBackFace`، `StudyLink`، `studyRank` و `RelatedStudyList` به `FlashcardFaces.kt` (۵۶۴ خط) منتقل شدند و نبود هرگونه هندلر سوایپ در هر دو فایل توسط آزمون `tests/test_multilingual_audit.py` محافظت می‌شود.
+- **اندروید — صفحه تنظیمات (`SettingsScreen.kt` → ۱٬۱۱۳ خط):** `LanguageDirectionPill` (`internal`) و `SubscriptionStatusCard` (عمومی) به `SettingsScreenCards.kt` (۲۸۶ خط) منتقل شدند.
+

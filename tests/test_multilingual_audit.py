@@ -177,13 +177,17 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
         self.assertEqual(len(classified["AMBIGUOUS_UNRESOLVED"]), 1)
 
     def test_remaining_requirements_flashcard_swipe_removed_on_android_and_web(self):
-        flashcard_kt = read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/FlashcardScreen.kt")
+        flashcard_kt = (
+            read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/FlashcardScreen.kt")
+            + "\n"
+            + read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/FlashcardFaces.kt")
+        )
         review_views_js = read_text("web/js/ui/reviewViews.js")
         for forbidden in ["detectHorizontalDragGestures", "pointerInput", "offsetX", "SwipeDirection"]:
             self.assertNotIn(
                 forbidden,
                 flashcard_kt,
-                f"FlashcardScreen.kt must not contain swipe gesture handler `{forbidden}`.",
+                f"FlashcardScreen.kt/FlashcardFaces.kt must not contain swipe gesture handler `{forbidden}`.",
             )
         for forbidden_js in ["touchstart", "touchmove", "touchend", "pointermove"]:
             self.assertNotIn(forbidden_js, review_views_js.lower())

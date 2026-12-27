@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.1 — 2026-12-27
+
+<!-- android:6.1:fa -->
+ماژولارسازی موج یازدهم در بخش طبقه‌بندی سطح، بررسی کتابخانه، فلش‌کارت و تنظیمات
+<!-- /android -->
+
+<!-- android:6.1:en -->
+Wave 11 modularization across stage classifier, library audit, flashcard, and settings
+<!-- /android -->
+
+- جداسازی فرهنگ‌های ثابت stageClassifier.js به stageClassifierLexicons.js
+- تفکیک VocabularyAuditService.kt به VocabularyAuditPartitioner.kt و VocabularyAuditFixApplier.kt
+- انتقال نماهای رو و پشت کارت، دکمه کیفیت و لیست کلمات مرتبط به FlashcardFaces.kt
+- انتقال LanguageDirectionPill و SubscriptionStatusCard به SettingsScreenCards.kt
+
 ## Android 6.0 — 2026-12-27
 
 <!-- android:6.0:fa -->
