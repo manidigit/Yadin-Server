@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { buildReviewSession } from '../web/js/core/reviewEngine.js';
+import { buildReviewSession, selectWithPrioritySplit } from '../web/js/core/reviewEngine.js';
 import { indexLearningGroups, relatedScores } from '../web/js/domain/learningGroups.js';
 import { LEARNING_GROUPS } from '../web/js/domain/learningGroupCatalog.js';
 import {
@@ -2586,6 +2586,82 @@ test('ReviewSelectionSystem: 70/30 split, backlog minFresh=1, overdue-first, con
     achievements: [],
   });
   assert.deepEqual(filteredSess.items.map((i) => i.conceptId), ['fc-due-1', 'fc-due-5']);
+
+  // 5. BUG-04 boundary capacities: 0, 1, 2, 3, 5, 20 and capacity=1 fallback when priority is empty
+  const cap0 = selectWithPrioritySplit(concepts, {
+    learningMap,
+    direction: 'NORMAL',
+    userStage: 1,
+    limit: 0,
+  });
+  assert.equal(cap0.length, 0);
+
+  const cap1 = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 1,
+    achievements: [],
+  });
+  assert.deepEqual(cap1.items.map((i) => i.conceptId), ['p-due-7'], 'Capacity 1 puts oldest overdue priority card first instead of forcing higher stage');
+
+  const cap2 = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 2,
+    achievements: [],
+  });
+  const cap2Ids = cap2.items.map((i) => i.conceptId);
+  assert.equal(cap2Ids.filter((id) => id.startsWith('p-due-')).length, 1);
+  assert.equal(cap2Ids.filter((id) => id.startsWith('h-due-')).length, 1);
+
+  const cap3 = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 3,
+    achievements: [],
+  });
+  const cap3Ids = cap3.items.map((i) => i.conceptId);
+  assert.equal(cap3Ids.filter((id) => id.startsWith('p-')).length, 2);
+  assert.equal(cap3Ids.filter((id) => id.startsWith('p-fresh-')).length, 1);
+  assert.equal(cap3Ids.filter((id) => id.startsWith('h-due-')).length, 1);
+
+  const cap5 = buildReviewSession({
+    concepts,
+    learningMap,
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 5,
+    achievements: [],
+  });
+  const cap5Ids = cap5.items.map((i) => i.conceptId);
+  assert.equal(cap5Ids.filter((id) => id.startsWith('p-')).length, 3);
+  assert.equal(cap5Ids.filter((id) => id.startsWith('h-due-')).length, 2);
+
+  const cap1HigherFallback = buildReviewSession({
+    concepts: [mk('h-only-due', 'alto', 'بالا', 5)],
+    learningMap: new Map([due('h-only-due', 'WEEKLY', '2026-01-01')]),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    mode: 'FLASHCARD',
+    direction: 'NORMAL',
+    limit: 1,
+    achievements: [],
+  });
+  assert.deepEqual(cap1HigherFallback.items.map((i) => i.conceptId), ['h-only-due'], 'Capacity 1 falls back to higherDue when priority bucket is empty');
 });
 
 // =============================================================================

@@ -305,6 +305,36 @@ class ReviewQueueLogicTest {
             random = Random(9L)
         )
         assertEquals(listOf("s2_due", "s5_old", "s5_new", "s9_fresh"), filterSelected)
+
+        // 6. BUG-04 capacity boundaries: 0, 1, 2, 3, 5, 20 and fallback when priority empty
+        assertEquals(
+            emptyList<String>(),
+            ReviewRepository.selectCandidatesWithPrioritySplit(backlogCandidates, maxCards = 0, userStage = 1, applyUserStageSplit = true, random = Random(11L))
+        )
+        val cap1 = ReviewRepository.selectCandidatesWithPrioritySplit(backlogCandidates, maxCards = 1, userStage = 1, applyUserStageSplit = true, random = Random(11L))
+        assertEquals(listOf("pd_1"), cap1)
+
+        val cap2 = ReviewRepository.selectCandidatesWithPrioritySplit(backlogCandidates, maxCards = 2, userStage = 1, applyUserStageSplit = true, random = Random(11L))
+        assertEquals(1, cap2.count { it.startsWith("pd_") })
+        assertEquals(1, cap2.count { it.startsWith("hd_") })
+
+        val cap3 = ReviewRepository.selectCandidatesWithPrioritySplit(backlogCandidates, maxCards = 3, userStage = 1, applyUserStageSplit = true, random = Random(11L))
+        assertEquals(1, cap3.count { it.startsWith("pd_") })
+        assertEquals(1, cap3.count { it.startsWith("pf_") })
+        assertEquals(1, cap3.count { it.startsWith("hd_") })
+
+        val cap5 = ReviewRepository.selectCandidatesWithPrioritySplit(backlogCandidates, maxCards = 5, userStage = 1, applyUserStageSplit = true, random = Random(11L))
+        assertEquals(3, cap5.count { it.startsWith("p") })
+        assertEquals(2, cap5.count { it.startsWith("hd_") })
+
+        val cap1HigherFallback = ReviewRepository.selectCandidatesWithPrioritySplit(
+            candidates = listOf(ReviewRepository.SelectionCandidate("hd_only", "global", 5, true, "2026-12-01")),
+            maxCards = 1,
+            userStage = 1,
+            applyUserStageSplit = true,
+            random = Random(11L)
+        )
+        assertEquals(listOf("hd_only"), cap1HigherFallback)
     }
 
     @Test

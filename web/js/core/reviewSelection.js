@@ -152,14 +152,19 @@ export function selectWithPrioritySplit(items, {
     return added;
   };
 
-  // Compute target priority (~70%) and higher (~30%) quotas when both buckets have candidates
+  // Compute target priority (~70%) and higher (~30%) quotas without forcing higher cards into a 1-card session
   const hasHigher = higherDue.length > 0;
-  const targetHigher = hasHigher ? Math.min(higherDue.length, Math.max(1, Math.round(limit * config.higherShare))) : 0;
+  const rawPriorityShare = Number.isFinite(config.priorityShare) ? Math.max(0, Math.min(1, config.priorityShare)) : 0.7;
+  const rawHigherShare = Number.isFinite(config.higherShare) ? Math.max(0, Math.min(1, config.higherShare)) : 0.3;
+  const shareSum = rawPriorityShare + rawHigherShare || 1;
+  const effectiveHigherRatio = rawHigherShare / shareSum;
+  const targetHigher = hasHigher ? Math.min(higherDue.length, Math.round(limit * effectiveHigherRatio)) : 0;
   const targetPriority = Math.max(0, limit - targetHigher);
 
-  // Reserve minimum fresh slots on backlog so fresh introductions never drop to zero when eligible
-  const minFresh = (priorityFresh.length > 0 && targetPriority > 0)
-    ? Math.min(config.minFreshOnBacklog, priorityFresh.length, targetPriority)
+  // Reserve minimum fresh slots on backlog when at least 1 priority due slot can still be served first
+  const dueFloor = priorityDue.length > 0 ? 1 : 0;
+  const minFresh = (priorityFresh.length > 0 && targetPriority > dueFloor)
+    ? Math.min(Math.max(0, config.minFreshOnBacklog ?? 1), priorityFresh.length, targetPriority - dueFloor)
     : 0;
   const dueAllowance = Math.max(0, targetPriority - minFresh);
 

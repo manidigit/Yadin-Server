@@ -38,11 +38,12 @@ class TestStep3BilingualReviewAndCardState(unittest.TestCase):
 
     def test_android_v18_schema_and_migration_static_parity(self):
         db_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt").read_text(encoding="utf-8")
+        m18_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/migrations/YadinMigration17To18.kt").read_text(encoding="utf-8")
         self.assertIn("version = 18", db_kt)
         self.assertIn("UserCardStateEntity::class", db_kt)
         self.assertIn("abstract fun userCardStateDao(): UserCardStateDao", db_kt)
-        self.assertIn("val MIGRATION_17_18 = object : Migration(17, 18)", db_kt)
         self.assertIn("MIGRATION_17_18", db_kt)
+        self.assertIn("val MIGRATION_17_18 = object : Migration(17, 18)", m18_kt)
         entity_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/entity/UserCardStateEntity.kt").read_text(encoding="utf-8")
         entity_code = "\n".join(line for line in entity_kt.splitlines() if not line.strip().startswith("*"))
         self.assertNotIn("monthlyWrongCount", entity_code)

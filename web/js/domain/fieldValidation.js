@@ -11,7 +11,7 @@ import {
   splitPairDetailed,
   splitTranslations,
   stripNumbering,
-} from './vocabularyParser.js';
+} from './textPrimitives.js';
 
 export const ReviewAction = Object.freeze({
   KEEP: 'KEEP',

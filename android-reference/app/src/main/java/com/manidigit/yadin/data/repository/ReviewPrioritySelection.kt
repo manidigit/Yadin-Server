@@ -118,14 +118,15 @@ internal object ReviewPrioritySelection {
         val effectiveHigherRatio = normalizedHigherShare / shareSum
 
         val targetHigher = if (hasHigher) {
-            minOf(higherDue.size, maxOf(1, Math.round(maxCards * effectiveHigherRatio).toInt()))
+            minOf(higherDue.size, Math.round(maxCards * effectiveHigherRatio).toInt())
         } else {
             0
         }
         val targetPriority = maxOf(0, maxCards - targetHigher)
 
-        val minFresh = if (priorityFresh.isNotEmpty() && targetPriority > 0) {
-            minOf(minFreshOnBacklog.coerceAtLeast(0), priorityFresh.size, targetPriority)
+        val dueFloor = if (priorityDue.isNotEmpty()) 1 else 0
+        val minFresh = if (priorityFresh.isNotEmpty() && targetPriority > dueFloor) {
+            minOf(minFreshOnBacklog.coerceAtLeast(0), priorityFresh.size, targetPriority - dueFloor)
         } else {
             0
         }

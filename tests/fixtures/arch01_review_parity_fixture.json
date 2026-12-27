@@ -622,6 +622,66 @@
       "maxNewPublicStage": 3,
       "expectedEligibleCount": 17,
       "expectedSelectedCount": 17
+    },
+    {
+      "name": "bug04_daily_normal_split_1",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 1,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 1,
+      "expectedHigherCount": 0,
+      "expectedPriorityCount": 1,
+      "expectedExactIds": ["p_s1_due_old"]
+    },
+    {
+      "name": "bug04_daily_normal_split_2",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 2,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 2,
+      "expectedHigherCount": 1,
+      "expectedPriorityCount": 1,
+      "expectedExactIds": ["p_s1_due_old", "h_s5_due_1"]
+    },
+    {
+      "name": "bug04_daily_normal_split_3",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 3,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 3,
+      "expectedHigherCount": 1,
+      "expectedPriorityCount": 2,
+      "expectedMustContainIds": ["p_s1_due_old", "h_s5_due_1"]
+    },
+    {
+      "name": "bug04_daily_normal_split_5",
+      "reviewType": "DAILY",
+      "direction": "NORMAL",
+      "practiceFilter": "ALL",
+      "userStage": 2,
+      "limit": 5,
+      "isFullAccess": true,
+      "maxNewPublicStage": 3,
+      "expectedEligibleCount": 21,
+      "expectedSelectedCount": 5,
+      "expectedHigherCount": 2,
+      "expectedPriorityCount": 3,
+      "expectedMustContainIds": ["p_s1_due_old", "p_s1_due_3", "h_s5_due_1"]
     }
   ]
 }

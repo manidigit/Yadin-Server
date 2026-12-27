@@ -1,6 +1,6 @@
 # یادین | نمایه یکپارچه و راهنمای جامع مستندات (Master Documentation Index)
 
-به‌روزرسانی ۲۶ دسامبر ۲۰۲۶ (نسخه اندروید `5.4` · دیتابیس Room `18` · سرور و وب Rev 144)  
+به‌روزرسانی ۲۷ دسامبر ۲۰۲۶ (نسخه اندروید `5.5` · دیتابیس Room `18` · سرور و وب Rev 144)  
 [معرفی کلی برنامه](../README.md) · [تاریخچهٔ تغییرات و انتشارات](../CHANGELOG.md) · [مشخصات کامل محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md)
 
 ---
@@ -32,8 +32,8 @@
 
 | نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
 |---|---|---|---|---|
-| **`YADIN_TECHNICAL_AUDIT_REPORT.md`** | بیش از ۷۷۵ خط (۱۲۳+ کیلوبایت) | **گزارش جامع ممیزی فنی و معماری سامانه در ۳۸ فصل:** تحلیل بدهی فنی، فایل‌های بزرگ، ریسک‌های داده و پیوست‌های تکمیلی: رفع هنگ مرور معکوس (Android 4.4)، پالایش سه‌لایه کلمات (Android 4.6)، رفع کمبود حافظه MariaDB در مهاجرت 025 و حلقه بازبینی وب (Android 4.7)، اصلاحات Android 4.8 (ویرایش مدیر، دشواری افعال فارسی، مهاجرت 026، صوت فارسی و پشتیبان صریح `persianConcepts`/`translations`)، بازساختاری ماژولار مستقل از زبان/جهت موج اول (Android 5.0)، موج دوم (Android 5.1)، موج سوم (طبقه‌بند مستقل فارسی در وب با تست قرارداد مشترک، تفکیک اولیه `web/js/main.js` و استخراج `BackupModels.kt`/`BackupCsvExporter.kt` در Android 5.2)، موج چهارم: تکمیل تفکیک اکشن‌های `web/js/main.js` تا ۱٬۵۱۵ خط، استخراج `BackupJsonExporter.kt`/`BackupFileStorage.kt` و `ReviewPrioritySelection.kt` (Android 5.3) و موج پنجم: تفکیک `adminView.js` (۱٬۶۶۸ → ۹۰۱)، `reviewEngine.js` (۱٬۶۴۵ → ۱٬۲۹۹)، `sync.js` (۱٬۴۰۲ → ۱٬۳۶۰)، استخراج `VocabularyAnalyticsRepository.kt`/`VocabularyNoteFormatter.kt`، رفع خطای نحو `main.js` و افزودن تست خودکار سلامت نحو همه ماژول‌های وب با `ReviewRelatedOrdering.kt`/`ReviewQuizQuestionBuilder.kt` (Android 5.4). | **مصوب و فعال** | [مشاهده سند](YADIN_TECHNICAL_AUDIT_REPORT.md) |
-| **`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`** | زنده | **نقشهٔ معماری ماژولار و مستقل از زبان/جهت:** فهرست کامل ۸۴ فایل بالای ۵۰۰ خط، قراردادهای مرجع مشترک (`tests/fixtures/` از جمله `persian_difficulty_contract.json`) و وضعیت تکمیل موج‌های ۱ تا ۵ در وب، اندروید، سرور PHP و پایتون. | **زنده و فعال** | [مشاهده سند](MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md) |
+| **`YADIN_TECHNICAL_AUDIT_REPORT.md`** | بیش از ۸۳۰ خط (۱۳۰+ کیلوبایت) | **گزارش جامع ممیزی فنی و معماری سامانه در ۳۸ فصل:** تحلیل بدهی فنی، فایل‌های بزرگ، ریسک‌های داده و پیوست‌های تکمیلی: رفع هنگ مرور معکوس (Android 4.4)، پالایش سه‌لایه کلمات (Android 4.6)، رفع کمبود حافظه MariaDB در مهاجرت 025 و حلقه بازبینی وب (Android 4.7)، اصلاحات Android 4.8، موج‌های بازساختاری ۱ تا ۵ (Android 5.0–5.4)، و **موج ششم + رفع BUG-04 (Android 5.5)**: حذف رزرو اجباری مرحله بالاتر در جلسات تک‌کارتی با تست‌های مرزی (`0,1,2,3,5,10,20`) و parity مشترک، حذف چرخه ایمپورت وب (`textPrimitives.js`)، تفکیک `sync.js`/`vocabularyAudit.js` و استخراج مهاجرت‌های Room و هسته بازیابی JSON از `YadinDatabase.kt`/`BackupRepository.kt`. | **مصوب و فعال** | [مشاهده سند](YADIN_TECHNICAL_AUDIT_REPORT.md) |
+| **`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`** | زنده | **نقشهٔ معماری ماژولار و مستقل از زبان/جهت:** فهرست کامل ۸۴ فایل بالای ۵۰۰ خط، قراردادهای مرجع مشترک (`tests/fixtures/` از جمله `persian_difficulty_contract.json`) و وضعیت تکمیل موج‌های ۱ تا ۶ در وب، اندروید، سرور PHP و پایتون. | **زنده و فعال** | [مشاهده سند](MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md) |
 
 ### دسته ۳: ممیزی‌های عمیق سورس‌کد و باگ‌ها (Deep Code Audits & Bug Trackers)
 
@@ -122,7 +122,7 @@
 | **هنگ مرور معکوس دوزبانه در اندروید** | گزارش عملکرد کاربر | بالا (هنگ کامل اپ) | **انجام شده** | بهینه‌سازی الگوریتم از پیچیدگی `O(F × T)` به `O(F + T)`، بارگذاری دسته‌ای در `ReviewRepository.kt` و کاهش زمان شروع نشست به چند میلی‌ثانیه در نسخه ۴.۴. |
 | **اولویت ۵ / AUD-SUB-01 تا 03 (سهمیه و اشتراک)** | `Yadin-Audit-Full.md` و ممیزی ۱۹ دسامبر | بالا | **انجام شده** | اعمال کنترل‌های یکپارچه در `SubscriptionEvaluator.php` و تفکیک دقیق سهمیه روزانه و سطوح دسترسی کلاینت و سرور. |
 | **ARCH-01 (هم‌ترازی مرورگر وب و اندروید)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | کیفیت معماری | **انجام شده** | ایجاد آزمون‌های هم‌ترازی با fixture مشترک `tests/fixtures/arch01_review_parity_fixture.json` در وب و اندروید. |
-| **BUG-04 (سهم کارت بالاتر در جلسه ۱ یا ۲ کارتی)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | طراحی محصول | **نیازمند تصمیم** | نیاز به تصمیم نهایی مالک محصول درباره حداقل رزرو کارت‌های تمرین‌شده در جلسات بسیار کوتاه. |
+| **BUG-04 (سهم کارت بالاتر در جلسه ۱ یا ۲ کارتی)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | طراحی محصول | **انجام شده** | حذف `max(1, round(...))` و حفظ اولویت کارت موعددار مرحله فعلی در ظرفیت ۱ و ۲ روی `reviewSelection.js` و `ReviewPrioritySelection.kt` به‌همراه آزمون‌های مرزی `0,1,2,3,5,10,20` و parity مشترک (Android 5.5). |
 
 ### حوزه ۶: بیلد، مهندسی استقرار و زنجیره تأمین (Build & Supply Chain)
 

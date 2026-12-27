@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.5 — 2026-12-27
+
+<!-- android:5.5:fa -->
+رفع خطای سهمیه مرور تک‌کارتی (BUG-04) با هم‌ترازی بین‌پلتفرمی و اجرای موج ششم ماژولارسازی: حذف وابستگی چرخه‌ای وب، تفکیک ماژول‌های همگام‌سازی و ممیزی کلمات و جداسازی مهاجرت‌های دیتابیس و هسته بازیابی پشتیبان در اندروید.
+<!-- /android -->
+
+<!-- android:5.5:en -->
+Fixed single-card priority split starvation (BUG-04) with cross-platform parity and shipped Wave 6 modularization: eliminated Web circular ESM dependency, split sync/audit helpers, and extracted Room migrations and backup JSON restore core on Android.
+<!-- /android -->
+
+- رفع BUG-04 در web/js/core/reviewSelection.js و ReviewPrioritySelection.kt به‌همراه تست‌های مرزی ظرفیت‌های ۰ تا ۲۰ و هم‌ترازی مشترک JSON.
+- شکستن چرخه import در وب با textPrimitives.js و تفکیک sync.js و vocabularyAudit.js همراه با ثبت در src/App.php.
+- استخراج مهاجرت‌های دیتابیس به migrations/*.kt در YadinDatabase.kt و هسته بازیابی پشتیبان به BackupJsonParser.kt، BackupJsonRestorer.kt و BackupDualCatalogRestorer.kt.
+
 ## Android 5.4 — 2026-12-26
 
 <!-- android:5.4:fa -->

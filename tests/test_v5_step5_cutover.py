@@ -92,8 +92,11 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("'userCardStates',", db_js)
 
         sync_js = (ROOT / "web/js/core/sync.js").read_text(encoding="utf-8")
-        self.assertIn("user_card_state: 8,", sync_js)
-        self.assertIn("case 'user_card_state':", sync_js)
+        sync_pp_js = (ROOT / "web/js/core/syncPushPullHelpers.js").read_text(encoding="utf-8")
+        self.assertIn("pushPendingOperationsFlow", sync_js)
+        self.assertIn("applyPulledChange", sync_js)
+        self.assertIn("user_card_state: 8,", sync_pp_js)
+        self.assertIn("case 'user_card_state':", sync_pp_js)
 
         spb_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/sync/SyncPayloadBuilder.kt").read_text(encoding="utf-8")
         self.assertIn('const val ENTITY_USER_CARD_STATE = "user_card_state"', spb_kt)

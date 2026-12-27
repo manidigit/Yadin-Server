@@ -102,6 +102,7 @@ class TestPersianCatalogAdmin(unittest.TestCase):
     def test_web_and_android_sync_independent_persian_metadata(self) -> None:
         api_js = (ROOT / "web/js/core/api.js").read_text(encoding="utf-8")
         sync_js = (ROOT / "web/js/core/sync.js").read_text(encoding="utf-8")
+        sync_global_helpers_js = (ROOT / "web/js/core/syncGlobalHelpers.js").read_text(encoding="utf-8")
         bilingual_js = (ROOT / "web/js/domain/bilingualReview.js").read_text(encoding="utf-8")
         main_js = (ROOT / "web/js/main.js").read_text(encoding="utf-8")
         models_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/remote/CloudModels.kt").read_text(encoding="utf-8")
@@ -112,7 +113,8 @@ class TestPersianCatalogAdmin(unittest.TestCase):
         self.assertIn("vocabularyPersianMetadata", api_js)
         self.assertIn("'/vocabulary/persian-metadata'", api_js)
         self.assertIn("_syncGlobalPersianMetadata", sync_js)
-        self.assertIn("global_fa_metadata", sync_js)
+        self.assertIn("syncGlobalPersianMetadataFlow", sync_js)
+        self.assertIn("global_fa_metadata", sync_global_helpers_js)
         self.assertIn("faMetadata = null", bilingual_js)
         self.assertIn("faMetadata: faMetaList", main_js)
 

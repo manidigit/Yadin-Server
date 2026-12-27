@@ -814,3 +814,27 @@
    - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
    - همگام‌سازی نسخه اندروید: `5.4` هماهنگ و بدون تغییر.
    - بررسی واژهٔ ممنوعه در تمام فایل‌های اصلاح‌شده: **۰ مورد**.
+
+---
+
+## پیوست رفع BUG-04 و موج ششم بازساختاری ماژولار (`Android 5.5` — ۲۰۲۶-۱۲-۲۷)
+
+1. **رفع کامل `BUG-04` (سهمیه مرور در جلسات کوچک بدون قحطی مرحله اولویت‌دار):**
+   - حذف رزرو اجباری `max(1, round(...))` در `web/js/core/reviewSelection.js` (`selectWithPrioritySplit`) و `ReviewPrioritySelection.kt` (`selectCandidatesWithPrioritySplit`) و جایگزینی با محاسبه متناسب `round(limit * effectiveHigherRatio)` همراه با شرط `dueFloor` برای `minFresh`.
+   - **رفتار تأییدشده روی ظرفیت‌های مرزی:** `0 -> 0`، `1 -> ۱ کارت مرحله اولویت‌دار (یا فال‌بک بالاتر در صورت خالی بودن)`، `2 -> ۱ اولویت + ۱ بالاتر`، `3 -> ۲ اولویت + ۱ بالاتر`، `5 -> ۳ اولویت + ۲ بالاتر`، `10 -> ۷+۳`، `20 -> ۱۴+۶` (حفظ کامل ۷۰/۳۰).
+   - **پوشش آزمون بین‌پلتفرمی:** افزودن ۴ سناریوی مرزی به `tests/fixtures/arch01_review_parity_fixture.json` (`bug04_daily_normal_split_1/2/3/5`)، گسترش `tests/domain-algorithms.test.mjs` و `ReviewQueueLogicTest.kt` و افزودن `re-export` صریح `selectWithPrioritySplit` در `reviewEngine.js`.
+2. **موج ششم ماژولارسازی فرانت‌اند وب (`web/js/`) و حذف کامل وابستگی‌های چرخه‌ای:**
+   - **شکستن چرخه `fieldValidation.js <-> vocabularyParser.js`:** استخراج توابع پایهٔ متنی و تفکیک به ماژول بدون‌وابستگی `web/js/domain/textPrimitives.js` (۶۵۳ خط؛ `vocabularyParser.js` کاهش از ۱٬۲۸۴ به ۶۴۹ خط با حفظ کامل `re-export`ها). بررسی گراف ایمپورت تمام **۷۶ ماژول وب** **۰ چرخه** نشان داد.
+   - **`web/js/core/sync.js` (۱٬۳۶۰ → ۳۸۰ خط، کاهش ۷۳٪ نسبت به ۱٬۴۰۲ خط اولیه):** استخراج `syncGlobalHelpers.js` (۳۴۵ خط) و `syncPushPullHelpers.js` (۶۶۶ خط) با حفظ ۱۰۰٪ متدهای هماهنگ‌ساز و تست‌های `_`-دار.
+   - **`web/js/domain/vocabularyAudit.js` (۱٬۳۷۶ → ۸۹۱ خط):** استخراج پالایشگرها و انتخاب‌گرهای متصل به `LanguageRegistry` به `vocabularyAuditCleaners.js` (۴۵۷ خط) با حفظ تمام `re-export`ها.
+   - **کش‌باستینگ `src/App.php`:** ثبت هر ۴ ماژول جدید در `__YADIN_ASSET_VER__` (**۷۷ / ۷۷ فایل ثبت‌شده، ۰ فایل مفقود و ۰ فایل ثبت‌نشده**).
+3. **موج ششم ماژولارسازی اندروید (`android-reference/app/src/main/`) بدون تغییر API عمومی یا طرح Room:**
+   - **`YadinDatabase.kt` (۱٬۱۴۲ → ۱۱۷ خط، کاهش ۹۰٪):** استخراج تمام ۲۲ مهاجرت Room (`1 -> 18`) به پکیج `data/local/database/migrations/` (`YadinMigrationsV1ToV11.kt`، `YadinMigrationsV11ToV16.kt`، `YadinMigration16To17.kt`، `YadinMigration17To18.kt` و `YadinDatabaseMigrations.kt`) با حفظ ارجاعات هم‌نام روی `YadinDatabase.Companion`.
+   - **`BackupRepository.kt` (۱٬۶۳۹ → ۲۴۲ خط، کاهش ۹۰٪ نسبت به ۲٬۳۶۲ خط اولیه):** استخراج کامل تجزیه‌گر JSON، برنامه‌ریز بازیابی/ادغام تراکنشی و همگام‌ساز کاتالوگ دوزبانه به `BackupJsonParser.kt` (۶۸۹ خط)، `BackupJsonRestorer.kt` (۶۵۹ خط) و `BackupDualCatalogRestorer.kt` (۲۵۹ خط) با حفظ کامل `restoreFromJson` و `ISS-17`.
+4. **نتایج راستی‌آزمایی نهایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۴۳ / ۱۴۳ موفق** (شامل بررسی نحوی ESM همه ۷۶ فایل `web/js/**/*.js`).
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی، همراه با به‌روزرسانی آزمون‌های ایستای هم‌تراز با فایل‌های استخراج‌شده).
+   - اندروید (`testDebugUnitTest` روی ۸ کلاس مرجع شامل `MigrationTest`، `BackupRepositoryTest`، `BackupRepositoryRoomIntegrationTest`، `ReviewQueueLogicTest`، `Arch01CrossPlatformParityTest`، `ReviewQueueRoomIntegrationTest`، `ReviewRepositoryQueueTest`، `LanguageAgnosticCoreContractTest` + بیلد مستقل `compileReleaseKotlin`): **۵۰ / ۵۰ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخه اندروید: ارتقای خودکار **`5.4 → 5.5`** و تأیید با `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+
