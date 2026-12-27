@@ -4,20 +4,15 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
 import androidx.core.content.FileProvider
-import androidx.credentials.ClearCredentialStateRequest
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.manidigit.yadin.data.remote.CloudAccountSession
 import com.manidigit.yadin.data.remote.CloudApiClient
-import com.manidigit.yadin.data.remote.CloudApiException
 import com.manidigit.yadin.data.remote.CloudAuthStore
 import com.manidigit.yadin.data.remote.CloudSyncState
 import com.manidigit.yadin.data.repository.AppUpdateState
-import com.manidigit.yadin.data.repository.AppVersionParser
 import com.manidigit.yadin.data.repository.BackupExportFormat
 import com.manidigit.yadin.data.repository.BackupOptions
 import com.manidigit.yadin.data.repository.BackupRepository
@@ -29,25 +24,17 @@ import com.manidigit.yadin.data.repository.SeedUpdateState
 import com.manidigit.yadin.data.repository.SettingsRepository
 import com.manidigit.yadin.data.sync.CloudSyncManager
 import com.manidigit.yadin.domain.model.CardDirection
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 
 /**
  * مدیریت تنظیمات برنامه، تم، جهت مطالعه و پشتیبان‌گیری/بازیابی - SettingsViewModel
@@ -162,16 +149,25 @@ class SettingsViewModel(
     val internalBackups: StateFlow<List<File>> = _internalBackups.asStateFlow()
 
     // --- وضعیت به‌روزرسانی آنلاین دیتابیس کلمات از سرور زنده یادین ---
-    private val _installedSeedVersion = MutableStateFlow(SeedImporter.CURRENT_SEED_VERSION)
-    val installedSeedVersion: StateFlow<String> = _installedSeedVersion.asStateFlow()
-
-    private val _installedSeedRevision = MutableStateFlow(SeedImporter.CURRENT_BUNDLED_SEED_REVISION)
-    val installedSeedRevision: StateFlow<Int> = _installedSeedRevision.asStateFlow()
-
-    private val _seedUpdateState = MutableStateFlow<SeedUpdateState>(SeedUpdateState.Idle)
-    val seedUpdateState: StateFlow<SeedUpdateState> = _seedUpdateState.asStateFlow()
+    private val seedUpdateController = SettingsSeedUpdateController(
+        application = application,
+        scopeProvider = { scope },
+        seedImporter = seedImporter,
+        remoteSeedUpdateRepo = remoteSeedUpdateRepo,
+        onAfterUpdateSuccess = ::loadInternalBackups
+    )
+    val installedSeedVersion: StateFlow<String> = seedUpdateController.installedSeedVersion
+    val installedSeedRevision: StateFlow<Int> = seedUpdateController.installedSeedRevision
+    val seedUpdateState: StateFlow<SeedUpdateState> = seedUpdateController.seedUpdateState
 
     // --- وضعیت حساب کاربری و همگام‌سازی ابری ---
+    private val cloudSyncController = SettingsCloudSyncController(
+        application = application,
+        scopeProvider = { scope },
+        cloudAuthStore = cloudAuthStore,
+        cloudApiClient = cloudApiClient,
+        cloudSyncManager = cloudSyncManager
+    )
     val cloudAccount: StateFlow<CloudAccountSession?> =
         (cloudAuthStore?.sessionFlow ?: emptyFlow())
             .stateIn(scope, SharingStarted.Eagerly, cloudAuthStore?.currentSession)
@@ -184,20 +180,17 @@ class SettingsViewModel(
         (cloudSyncManager?.lastSyncedAtFlow ?: emptyFlow())
             .stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val _cloudSyncState = MutableStateFlow<CloudSyncState>(CloudSyncState.Idle)
-    val cloudSyncState: StateFlow<CloudSyncState> = _cloudSyncState.asStateFlow()
-
-    private val _googleClientId = MutableStateFlow<String?>(null)
-    val googleClientId: StateFlow<String?> = _googleClientId.asStateFlow()
+    val cloudSyncState: StateFlow<CloudSyncState> = cloudSyncController.cloudSyncState
+    val googleClientId: StateFlow<String?> = cloudSyncController.googleClientId
 
     // --- وضعیت به‌روزرسانی خودکار نسخه اندروید (Self-Hosted OTA) ---
-    private val _appUpdateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
-    val appUpdateState: StateFlow<AppUpdateState> = _appUpdateState.asStateFlow()
-
-    private val _showAppUpdateSheet = MutableStateFlow(false)
-    val showAppUpdateSheet: StateFlow<Boolean> = _showAppUpdateSheet.asStateFlow()
-
-    private var appDownloadJob: Job? = null
+    private val appUpdateController = SettingsAppUpdateController(
+        application = application,
+        scopeProvider = { scope },
+        remoteAppUpdateRepo = remoteAppUpdateRepo
+    )
+    val appUpdateState: StateFlow<AppUpdateState> = appUpdateController.appUpdateState
+    val showAppUpdateSheet: StateFlow<Boolean> = appUpdateController.showAppUpdateSheet
 
     init {
         loadInternalBackups()
@@ -686,537 +679,72 @@ class SettingsViewModel(
     // به‌روزرسانی آنلاین دیتابیس کلمات از سرور زنده یادین
     // ==========================================
 
-    fun refreshInstalledSeedInfo() {
-        val importer = seedImporter ?: return
-        scope.launch {
-            try {
-                val (version, revision) = importer.getInstalledSeedInfo()
-                _installedSeedVersion.value = version
-                _installedSeedRevision.value = revision
-            } catch (_: Exception) {
-            }
-        }
-    }
+    fun refreshInstalledSeedInfo() = seedUpdateController.refreshInstalledSeedInfo()
 
-    fun checkForSeedUpdate() {
-        val repo = remoteSeedUpdateRepo ?: return
-        val importer = seedImporter ?: return
-        val currentState = _seedUpdateState.value
-        if (currentState is SeedUpdateState.Checking ||
-            currentState is SeedUpdateState.Downloading ||
-            currentState is SeedUpdateState.Applying
-        ) {
-            return
-        }
-        val context = getApplication<Application>()
-        scope.launch {
-            _seedUpdateState.value = SeedUpdateState.Checking
-            try {
-                val (localVersion, localRevision) = importer.getInstalledSeedInfo()
-                _installedSeedVersion.value = localVersion
-                _installedSeedRevision.value = localRevision
+    fun checkForSeedUpdate() = seedUpdateController.checkForSeedUpdate()
 
-                val result = repo.checkForUpdate(localRevision)
-                result.fold(
-                    onSuccess = { manifest ->
-                        if (manifest != null) {
-                            _seedUpdateState.value = SeedUpdateState.Available(manifest)
-                        } else {
-                            _seedUpdateState.value = SeedUpdateState.UpToDate(localVersion, localRevision)
-                        }
-                    },
-                    onFailure = { error ->
-                        _seedUpdateState.value = SeedUpdateState.Error(mapSeedUpdateError(context, error))
-                    }
-                )
-            } catch (e: Exception) {
-                _seedUpdateState.value = SeedUpdateState.Error(mapSeedUpdateError(context, e))
-            }
-        }
-    }
+    fun applyAvailableSeedUpdate(onUpdateCompleted: (() -> Unit)? = null) =
+        seedUpdateController.applyAvailableSeedUpdate(onUpdateCompleted)
 
-    fun applyAvailableSeedUpdate(onUpdateCompleted: (() -> Unit)? = null) {
-        val repo = remoteSeedUpdateRepo ?: return
-        val available = _seedUpdateState.value as? SeedUpdateState.Available ?: return
-        val manifest = available.manifest
-        val context = getApplication<Application>()
-
-        scope.launch {
-            _seedUpdateState.value = SeedUpdateState.Downloading(
-                progress = 0.02f,
-                message = context.getString(R.string.seed_update_downloading)
-            )
-            try {
-                val result = repo.downloadAndApplyUpdate(
-                    manifest = manifest,
-                    localRevision = _installedSeedRevision.value,
-                    onDownloading = { p, msg ->
-                        _seedUpdateState.value = SeedUpdateState.Downloading(p, msg)
-                    },
-                    onApplying = { p, msg ->
-                        _seedUpdateState.value = SeedUpdateState.Applying(p, msg)
-                    }
-                )
-                result.fold(
-                    onSuccess = { syncedCount ->
-                        _installedSeedVersion.value = manifest.seedVersion
-                        _installedSeedRevision.value = manifest.seedRevision
-                        _seedUpdateState.value = SeedUpdateState.Success(
-                            newVersion = manifest.seedVersion,
-                            newRevision = manifest.seedRevision,
-                            conceptCount = syncedCount
-                        )
-                        loadInternalBackups()
-                        onUpdateCompleted?.invoke()
-                    },
-                    onFailure = { error ->
-                        _seedUpdateState.value = SeedUpdateState.Error(mapSeedUpdateError(context, error))
-                    }
-                )
-            } catch (e: Exception) {
-                _seedUpdateState.value = SeedUpdateState.Error(mapSeedUpdateError(context, e))
-            }
-        }
-    }
-
-    fun dismissSeedUpdateState() {
-        val current = _seedUpdateState.value
-        if (current !is SeedUpdateState.Downloading && current !is SeedUpdateState.Applying) {
-            _seedUpdateState.value = SeedUpdateState.Idle
-        }
-    }
-
-    private fun mapSeedUpdateError(context: Context, error: Throwable): String {
-        return when (error) {
-            is UnknownHostException, is SocketTimeoutException ->
-                context.getString(R.string.seed_update_err_offline)
-            is SecurityException ->
-                error.message ?: context.getString(R.string.seed_update_err_checksum)
-            else ->
-                context.getString(R.string.seed_update_err_network_fmt, error.message ?: "Unknown")
-        }
-    }
+    fun dismissSeedUpdateState() = seedUpdateController.dismissSeedUpdateState()
 
     // ==========================================
     // حساب کاربری و همگام‌سازی ابری دوطرفه
     // ==========================================
 
-    fun loadCloudAuthConfig() {
-        val api = cloudApiClient ?: return
-        scope.launch {
-            runCatching { api.fetchAuthConfig() }
-                .onSuccess { cfg ->
-                    _googleClientId.value = if (cfg.googleEnabled) cfg.googleClientId else null
-                }
-        }
-    }
+    fun loadCloudAuthConfig() = cloudSyncController.loadCloudAuthConfig()
 
-    suspend fun resolveGoogleClientIdForSignIn(): Result<String?> {
-        val cached = _googleClientId.value?.takeIf { it.isNotBlank() }
-        if (cached != null) {
-            return Result.success(cached)
-        }
-        val api = cloudApiClient ?: return Result.success(null)
-        return runCatching {
-            val cfg = api.fetchAuthConfig()
-            val resolved = if (cfg.googleEnabled) cfg.googleClientId else null
-            _googleClientId.value = resolved
-            resolved
-        }
-    }
+    suspend fun resolveGoogleClientIdForSignIn(): Result<String?> =
+        cloudSyncController.resolveGoogleClientIdForSignIn()
 
     fun loginToCloud(
         identifier: String,
         password: String,
         onSyncDataChanged: (() -> Unit)? = null
-    ) {
-        val api = cloudApiClient ?: return
-        authenticateAndSync(onSyncDataChanged) {
-            api.login(identifier, password)
-        }
-    }
+    ) = cloudSyncController.loginToCloud(identifier, password, onSyncDataChanged)
 
     fun loginToCloudWithGoogle(
         idToken: String,
         onSyncDataChanged: (() -> Unit)? = null
-    ) {
-        val api = cloudApiClient ?: return
-        authenticateAndSync(onSyncDataChanged) {
-            api.loginWithGoogle(idToken)
-        }
-    }
+    ) = cloudSyncController.loginToCloudWithGoogle(idToken, onSyncDataChanged)
 
-    fun reportCloudAuthError(message: String) {
-        val current = _cloudSyncState.value
-        if (current !is CloudSyncState.Authenticating && current !is CloudSyncState.Syncing) {
-            _cloudSyncState.value = CloudSyncState.Error(message = message)
-        }
-    }
+    fun reportCloudAuthError(message: String) = cloudSyncController.reportCloudAuthError(message)
 
-    private fun authenticateAndSync(
-        onSyncDataChanged: (() -> Unit)?,
-        authenticate: suspend () -> Unit
-    ) {
-        val syncManager = cloudSyncManager
-        val current = _cloudSyncState.value
-        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
-
-        val context = getApplication<Application>()
-        scope.launch {
-            _cloudSyncState.value = CloudSyncState.Authenticating
-            try {
-                authenticate()
-                if (syncManager != null) {
-                    _cloudSyncState.value = CloudSyncState.Syncing()
-                    val syncResult = syncManager.syncNow()
-                    syncResult.fold(
-                        onSuccess = { summary ->
-                            _cloudSyncState.value = CloudSyncState.Success(
-                                pushedCount = summary.pushedCount,
-                                pulledCount = summary.pulledCount,
-                                syncedAtIso = summary.syncedAtIso,
-                                remainingPendingCount = summary.remainingPendingCount
-                            )
-                            onSyncDataChanged?.invoke()
-                        },
-                        onFailure = { err ->
-                            _cloudSyncState.value = CloudSyncState.Error(
-                                message = mapCloudSyncError(context, err),
-                                isAuthExpired = (err as? CloudApiException)?.httpStatus == 401
-                            )
-                        }
-                    )
-                } else {
-                    _cloudSyncState.value = CloudSyncState.Success(0, 0)
-                    onSyncDataChanged?.invoke()
-                }
-            } catch (e: Exception) {
-                _cloudSyncState.value = CloudSyncState.Error(
-                    message = mapCloudSyncError(context, e),
-                    isAuthExpired = (e as? CloudApiException)?.httpStatus == 401
-                )
-            }
-        }
-    }
-
-    fun syncCloudNow(onSyncDataChanged: (() -> Unit)? = null) {
-        val syncManager = cloudSyncManager ?: return
-        if (cloudAuthStore?.currentSession == null) return
-        val current = _cloudSyncState.value
-        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
-
-        val context = getApplication<Application>()
-        scope.launch {
-            _cloudSyncState.value = CloudSyncState.Syncing()
-            val result = syncManager.syncNow(forceFullProgressEnqueue = false)
-            result.fold(
-                onSuccess = { summary ->
-                    _cloudSyncState.value = CloudSyncState.Success(
-                        pushedCount = summary.pushedCount,
-                        pulledCount = summary.pulledCount,
-                        syncedAtIso = summary.syncedAtIso,
-                        remainingPendingCount = summary.remainingPendingCount
-                    )
-                    onSyncDataChanged?.invoke()
-                },
-                onFailure = { err ->
-                    _cloudSyncState.value = CloudSyncState.Error(
-                        message = mapCloudSyncError(context, err),
-                        isAuthExpired = (err as? CloudApiException)?.httpStatus == 401
-                    )
-                }
-            )
-        }
-    }
+    fun syncCloudNow(onSyncDataChanged: (() -> Unit)? = null) =
+        cloudSyncController.syncCloudNow(onSyncDataChanged)
 
     /**
      * همگام‌سازی بی‌صدا در پس‌زمینه (بدون نمایش خطای آفلاین به کاربر).
      */
-    fun syncCloudSilently(onSyncDataChanged: (() -> Unit)? = null) {
-        val syncManager = cloudSyncManager ?: return
-        if (cloudAuthStore?.currentSession == null) return
-        val current = _cloudSyncState.value
-        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+    fun syncCloudSilently(onSyncDataChanged: (() -> Unit)? = null) =
+        cloudSyncController.syncCloudSilently(onSyncDataChanged)
 
-        scope.launch {
-            val result = syncManager.syncNow(forceFullProgressEnqueue = false)
-            result.onSuccess {
-                onSyncDataChanged?.invoke()
-            }
-        }
-    }
+    fun syncCloudAfterRestore(onSyncDataChanged: (() -> Unit)? = null) =
+        cloudSyncController.syncCloudAfterRestore(onSyncDataChanged)
 
-    fun syncCloudAfterRestore(onSyncDataChanged: (() -> Unit)? = null) {
-        val syncManager = cloudSyncManager ?: return
-        if (cloudAuthStore?.currentSession == null) return
-        val current = _cloudSyncState.value
-        if (current is CloudSyncState.Authenticating || current is CloudSyncState.Syncing) return
+    fun logoutFromCloud() = cloudSyncController.logoutFromCloud()
 
-        scope.launch {
-            val result = syncManager.syncNow(forceFullProgressEnqueue = true)
-            result.onSuccess {
-                onSyncDataChanged?.invoke()
-            }
-        }
-    }
-
-    fun logoutFromCloud() {
-        val api = cloudApiClient ?: return
-        scope.launch {
-            cloudSyncManager?.onLogout()
-            api.logout()
-            runCatching {
-                CredentialManager.create(getApplication()).clearCredentialState(ClearCredentialStateRequest())
-            }
-            _cloudSyncState.value = CloudSyncState.Idle
-        }
-    }
-
-    fun dismissCloudSyncState() {
-        val current = _cloudSyncState.value
-        if (current !is CloudSyncState.Authenticating && current !is CloudSyncState.Syncing) {
-            _cloudSyncState.value = CloudSyncState.Idle
-        }
-    }
-
-    private fun mapCloudSyncError(context: Context, error: Throwable): String {
-        return when (error) {
-            is UnknownHostException, is SocketTimeoutException, is SocketException, is IOException ->
-                context.getString(R.string.cloud_sync_err_offline)
-            is CloudApiException -> when {
-                error.errorCode.equals("INVALID_CREDENTIALS", ignoreCase = true) ->
-                    context.getString(R.string.cloud_sync_err_invalid_credentials)
-                error.errorCode.equals("ACCOUNT_DISABLED", ignoreCase = true) ->
-                    context.getString(R.string.cloud_sync_err_account_disabled)
-                error.errorCode.equals("GOOGLE_ACCOUNT_CONFLICT", ignoreCase = true) ->
-                    context.getString(R.string.cloud_google_err_conflict)
-                error.errorCode.equals("INVALID_GOOGLE_TOKEN", ignoreCase = true) ->
-                    context.getString(R.string.cloud_google_err_invalid_token)
-                error.errorCode.equals("GOOGLE_AUTH_DISABLED", ignoreCase = true) ||
-                    error.errorCode.equals("MIGRATION_REQUIRED", ignoreCase = true) ->
-                    context.getString(R.string.cloud_google_err_disabled)
-                error.httpStatus == 401 ->
-                    context.getString(R.string.cloud_sync_err_session_expired)
-                error.httpStatus == 429 ->
-                    context.getString(R.string.cloud_sync_err_rate_limited)
-                else ->
-                    context.getString(R.string.cloud_sync_err_generic_fmt, error.message.ifBlank { error.errorCode })
-            }
-            else ->
-                context.getString(R.string.cloud_sync_err_generic_fmt, error.message ?: "Unknown")
-        }
-    }
+    fun dismissCloudSyncState() = cloudSyncController.dismissCloudSyncState()
 
     // ==========================================
     // به‌روزرسانی خودکار نسخه اندروید (Self-Hosted OTA)
     // ==========================================
 
-    fun checkForAppUpdate(silent: Boolean = false) {
-        val repo = remoteAppUpdateRepo ?: return
-        val current = _appUpdateState.value
-        if (current is AppUpdateState.Downloading || current is AppUpdateState.Verifying) {
-            if (!silent) _showAppUpdateSheet.value = true
-            return
-        }
-        if (current is AppUpdateState.Checking) return
+    fun checkForAppUpdate(silent: Boolean = false) = appUpdateController.checkForAppUpdate(silent)
 
-        val context = getApplication<Application>()
-        scope.launch {
-            if (!silent) {
-                _appUpdateState.value = AppUpdateState.Checking
-            }
-            val result = repo.checkForUpdate(BuildConfig.VERSION_CODE)
-            result.fold(
-                onSuccess = { info ->
-                    if (info == null) {
-                        if (!silent) {
-                            _appUpdateState.value = AppUpdateState.UpToDate(
-                                currentVersionName = BuildConfig.VERSION_NAME,
-                                currentVersionCode = BuildConfig.VERSION_CODE
-                            )
-                        }
-                    } else {
-                        val cachedApk = repo.getCachedApkIfValid(info)
-                        val isMandatory = AppVersionParser.isMandatoryUpdate(info, BuildConfig.VERSION_CODE)
-                        _appUpdateState.value = if (cachedApk != null) {
-                            AppUpdateState.ReadyToInstall(info, cachedApk)
-                        } else {
-                            AppUpdateState.Available(info, isMandatory)
-                        }
-                        if (!silent || isMandatory || !repo.hasDismissedVersion(info.versionCode)) {
-                            _showAppUpdateSheet.value = true
-                        }
-                    }
-                },
-                onFailure = { error ->
-                    if (!silent) {
-                        _appUpdateState.value = AppUpdateState.Error(mapAppUpdateError(context, error))
-                    }
-                }
-            )
-        }
-    }
+    fun openAppUpdateSheet() = appUpdateController.openAppUpdateSheet()
 
-    fun openAppUpdateSheet() {
-        when (val current = _appUpdateState.value) {
-            is AppUpdateState.Available,
-            is AppUpdateState.Downloading,
-            is AppUpdateState.Verifying,
-            is AppUpdateState.ReadyToInstall,
-            is AppUpdateState.PermissionRequired -> {
-                _showAppUpdateSheet.value = true
-            }
-            is AppUpdateState.Error -> {
-                if (current.info != null) {
-                    _showAppUpdateSheet.value = true
-                } else {
-                    checkForAppUpdate(silent = false)
-                }
-            }
-            else -> checkForAppUpdate(silent = false)
-        }
-    }
+    fun dismissAppUpdateSheet() = appUpdateController.dismissAppUpdateSheet()
 
-    fun dismissAppUpdateSheet() {
-        val current = _appUpdateState.value
-        val info = when (current) {
-            is AppUpdateState.Available -> current.info
-            is AppUpdateState.Downloading -> current.info
-            is AppUpdateState.Verifying -> current.info
-            is AppUpdateState.ReadyToInstall -> current.info
-            is AppUpdateState.PermissionRequired -> current.info
-            is AppUpdateState.Error -> current.info
-            else -> null
-        }
-        val isMandatory = info != null && AppVersionParser.isMandatoryUpdate(info, BuildConfig.VERSION_CODE)
-        if (isMandatory) return
-        if (info != null && current is AppUpdateState.Available) {
-            remoteAppUpdateRepo?.markVersionDismissed(info.versionCode)
-        }
-        _showAppUpdateSheet.value = false
-    }
+    fun startOrInstallAppUpdate(onLaunchIntent: (Intent) -> Unit) =
+        appUpdateController.startOrInstallAppUpdate(onLaunchIntent)
 
-    fun startOrInstallAppUpdate(onLaunchIntent: (Intent) -> Unit) {
-        val repo = remoteAppUpdateRepo ?: return
-        val context = getApplication<Application>()
-        val current = _appUpdateState.value
+    fun cancelAppDownload() = appUpdateController.cancelAppDownload()
 
-        if (current is AppUpdateState.ReadyToInstall && current.apkFile.exists()) {
-            if (repo.canInstallApk()) {
-                onLaunchIntent(repo.buildInstallApkIntent(current.apkFile))
-            } else {
-                _appUpdateState.value = AppUpdateState.PermissionRequired(current.info, current.apkFile)
-            }
-            return
-        }
+    fun openUnknownSourcesSettings(onLaunchIntent: (Intent) -> Unit) =
+        appUpdateController.openUnknownSourcesSettings(onLaunchIntent)
 
-        if (current is AppUpdateState.PermissionRequired) {
-            if (current.apkFile.exists() && repo.canInstallApk()) {
-                _appUpdateState.value = AppUpdateState.ReadyToInstall(current.info, current.apkFile)
-                onLaunchIntent(repo.buildInstallApkIntent(current.apkFile))
-            } else if (current.apkFile.exists()) {
-                onLaunchIntent(repo.buildUnknownSourcesSettingsIntent())
-            } else {
-                _appUpdateState.value = AppUpdateState.Available(
-                    current.info,
-                    AppVersionParser.isMandatoryUpdate(current.info, BuildConfig.VERSION_CODE)
-                )
-            }
-            return
-        }
-
-        val targetInfo = when (current) {
-            is AppUpdateState.Available -> current.info
-            is AppUpdateState.ReadyToInstall -> current.info
-            is AppUpdateState.Error -> current.info
-            else -> null
-        } ?: return
-
-        if (appDownloadJob?.isActive == true) return
-        _showAppUpdateSheet.value = true
-
-        appDownloadJob = scope.launch {
-            _appUpdateState.value = AppUpdateState.Downloading(
-                info = targetInfo,
-                progress = 0f,
-                downloadedBytes = 0L,
-                totalBytes = targetInfo.sizeBytes
-            )
-            val result = repo.downloadAndVerifyApk(
-                info = targetInfo,
-                isCancelled = { !isActive },
-                onProgress = { progress, downloaded, total ->
-                    _appUpdateState.value = AppUpdateState.Downloading(
-                        info = targetInfo,
-                        progress = progress,
-                        downloadedBytes = downloaded,
-                        totalBytes = total
-                    )
-                },
-                onVerifying = {
-                    _appUpdateState.value = AppUpdateState.Verifying(targetInfo)
-                }
-            )
-            result.fold(
-                onSuccess = { apkFile ->
-                    if (repo.canInstallApk()) {
-                        _appUpdateState.value = AppUpdateState.ReadyToInstall(targetInfo, apkFile)
-                        onLaunchIntent(repo.buildInstallApkIntent(apkFile))
-                    } else {
-                        _appUpdateState.value = AppUpdateState.PermissionRequired(targetInfo, apkFile)
-                    }
-                },
-                onFailure = { error ->
-                    if (error is CancellationException || error is InterruptedException) {
-                        _appUpdateState.value = AppUpdateState.Available(
-                            targetInfo,
-                            AppVersionParser.isMandatoryUpdate(targetInfo, BuildConfig.VERSION_CODE)
-                        )
-                    } else {
-                        _appUpdateState.value = AppUpdateState.Error(
-                            message = mapAppUpdateError(context, error),
-                            info = targetInfo
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun cancelAppDownload() {
-        val current = _appUpdateState.value
-        appDownloadJob?.cancel()
-        appDownloadJob = null
-        if (current is AppUpdateState.Downloading) {
-            _appUpdateState.value = AppUpdateState.Available(
-                info = current.info,
-                isMandatoryEffective = AppVersionParser.isMandatoryUpdate(current.info, BuildConfig.VERSION_CODE)
-            )
-        }
-    }
-
-    fun openUnknownSourcesSettings(onLaunchIntent: (Intent) -> Unit) {
-        val repo = remoteAppUpdateRepo ?: return
-        onLaunchIntent(repo.buildUnknownSourcesSettingsIntent())
-    }
-
-    fun onAppResumed(onLaunchIntent: (Intent) -> Unit) {
-        val repo = remoteAppUpdateRepo ?: return
-        val current = _appUpdateState.value
-        if (current is AppUpdateState.PermissionRequired && current.apkFile.exists() && repo.canInstallApk()) {
-            _appUpdateState.value = AppUpdateState.ReadyToInstall(current.info, current.apkFile)
-            onLaunchIntent(repo.buildInstallApkIntent(current.apkFile))
-        }
-    }
-
-    private fun mapAppUpdateError(context: Context, error: Throwable): String {
-        return when (error) {
-            is UnknownHostException, is SocketTimeoutException, is ConnectException ->
-                context.getString(R.string.app_update_err_offline)
-            is SecurityException ->
-                context.getString(R.string.app_update_err_security)
-            else ->
-                context.getString(R.string.app_update_err_generic_fmt, error.message ?: "Unknown")
-        }
-    }
+    fun onAppResumed(onLaunchIntent: (Intent) -> Unit) =
+        appUpdateController.onAppResumed(onLaunchIntent)
 }
+

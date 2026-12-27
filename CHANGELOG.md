@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.2 — 2026-12-27
+
+<!-- android:6.2:fa -->
+موج ۱۲ ماژولارسازی: تفکیک نمایش جلسه مرور وب، کنترلرهای SettingsViewModel، منوهای کشویی دسته‌بندی و نوع مدخل، و کامپوننت‌های صفحه تنظیم مرور با حفظ کامل رفتار و رابط‌های عمومی.
+<!-- /android -->
+
+<!-- android:6.2:en -->
+Modularization Wave 12: split web reviewViews session rendering, SettingsViewModel update/sync controllers, category/entry dropdowns, and ReviewSetupScreen components with full API and behavioral parity.
+<!-- /android -->
+
 ## Android 6.1 — 2026-12-27
 
 <!-- android:6.1:fa -->

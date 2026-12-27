@@ -182,7 +182,11 @@ class MultilingualAuditRedBaselineTest(unittest.TestCase):
             + "\n"
             + read_text("android-reference/app/src/main/java/com/manidigit/yadin/ui/screens/FlashcardFaces.kt")
         )
-        review_views_js = read_text("web/js/ui/reviewViews.js")
+        review_views_js = (
+            read_text("web/js/ui/reviewViews.js")
+            + "\n"
+            + read_text("web/js/ui/reviewSessionViews.js")
+        )
         for forbidden in ["detectHorizontalDragGestures", "pointerInput", "offsetX", "SwipeDirection"]:
             self.assertNotIn(
                 forbidden,

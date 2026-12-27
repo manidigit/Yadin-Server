@@ -71,7 +71,11 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("bilingualCatalog: activeBilingualCatalog", review_actions_js)
         self.assertIn("userCardStateMap.set(key, res.userCardState)", review_actions_js)
 
-        views_js = (ROOT / "web/js/ui/reviewViews.js").read_text(encoding="utf-8")
+        views_js = (
+            (ROOT / "web/js/ui/reviewViews.js").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "web/js/ui/reviewSessionViews.js").read_text(encoding="utf-8")
+        )
         self.assertIn("actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
         self.assertIn("bilingualCatalog: state.bilingualCatalog || null", views_js)
 

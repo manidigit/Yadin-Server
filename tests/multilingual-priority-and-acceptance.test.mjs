@@ -1068,8 +1068,11 @@ test('Remaining Requirements Parity: FA pool preserves notes, ReviewSetup expose
   });
   assert.equal(setupPreparing.catalogPreparing, true);
 
-  // Verify Web reviewViews.js does not register touch/pointer swipe handlers on flashcards
-  const reviewViewsSource = fs.readFileSync(path.resolve('web/js/ui/reviewViews.js'), 'utf8');
+  // Verify Web reviewViews.js and reviewSessionViews.js do not register touch/pointer swipe handlers on flashcards
+  const reviewViewsSource =
+    fs.readFileSync(path.resolve('web/js/ui/reviewViews.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('web/js/ui/reviewSessionViews.js'), 'utf8');
   assert.equal(/ontouchstart|ontouchmove|ontouchend|onpointermove|pointerdown/i.test(reviewViewsSource), false);
 });
 
