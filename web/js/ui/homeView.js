@@ -4,7 +4,7 @@
 
 import { el, formatFaNumber, svgIcon } from '../core/dom.js';
 import { STATUS_META, formatFaUtcDate, getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
-import { DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
+import { buildAdminPanelButton, DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
 
 // =============================================================================
 // 2. Home Dashboard View (Android GeminiTheme HomeScreen Parity)
@@ -42,15 +42,7 @@ export function renderHomeView(ctx) {
       )
     ),
     el('div', { className: 'row', style: { gap: '8px' } },
-      user?.role === 'admin'
-        ? el('button', {
-            type: 'button',
-            className: 'circle-icon-btn mobile-only',
-            title: 'پنل مدیریت',
-            'aria-label': 'پنل مدیریت',
-            onClick: () => actions.navigate('admin'),
-          }, svgIcon('shield', 20))
-        : null,
+      buildAdminPanelButton(ctx, { iconOnly: true, extraClass: 'mobile-only' }),
       el('button', {
         type: 'button',
         className: streakClassName,

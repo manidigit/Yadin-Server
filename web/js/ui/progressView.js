@@ -5,7 +5,7 @@
 import { el, formatFaNumber, formatFaWeekday, svgIcon } from '../core/dom.js';
 import { getTieredAchievementGroups } from '../core/reviewEngine.js';
 import { TIER_META } from '../domain/achievements.js';
-import { DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
+import { buildMobileBackButton, DIFF_META_MAP, STAGE_META, geminiSectionHead } from './viewConstants.js';
 
 // =============================================================================
 // 4. Progress & Achievements View (Android GeminiTheme ProgressScreen Parity)
@@ -120,12 +120,7 @@ export function renderProgressView(ctx) {
   // Screen Header
   const screenHeader = el('div', { className: 'screen-head' },
     el('div', { className: 'screen-head-right' },
-      el('button', {
-        type: 'button',
-        className: 'circle-icon-btn mobile-only',
-        'aria-label': 'بازگشت به خانه',
-        onClick: () => actions.navigate('home'),
-      }, svgIcon('arrowRight', 22)),
+      buildMobileBackButton(actions),
       el('div', {},
         el('h2', { className: 'screen-head-title' }, 'آمار و پیشرفت')
       )

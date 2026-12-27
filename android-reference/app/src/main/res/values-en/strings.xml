@@ -832,6 +832,7 @@ libro: book</string>
     <string name="settings_cloud_syncing">Syncing...</string>
     <string name="settings_cloud_logout_btn">Sign Out</string>
     <string name="settings_cloud_sync_success_fmt">Sync completed (%1$s pushed, %2$s pulled).</string>
+    <string name="settings_cloud_sync_partial_fmt">Sync partially completed (%1$s pushed, %2$s pulled, %3$s pending).</string>
     <string name="settings_cloud_logout_confirm_title">Sign out of your account?</string>
     <string name="settings_cloud_logout_confirm_msg">Your cloud session on this device will be closed, while all offline vocabulary and progress saved on your phone will stay intact.</string>
     <string name="settings_cloud_login_dialog_title">Sign in to Yadin</string>

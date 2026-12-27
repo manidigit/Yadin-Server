@@ -474,15 +474,19 @@ fun CloudSyncSection(
                             tint = bannerColor,
                             modifier = Modifier.size(18.dp)
                         )
-                        val baseMsg = stringResource(
-                            R.string.settings_cloud_sync_success_fmt,
-                            cloudSyncState.pushedCount.formatDigits(),
-                            cloudSyncState.pulledCount.formatDigits()
-                        )
                         val fullMsg = if (hasRemaining) {
-                            "$baseMsg (${stringResource(R.string.settings_cloud_pending_count_fmt, cloudSyncState.remainingPendingCount.formatDigits())})"
+                            stringResource(
+                                R.string.settings_cloud_sync_partial_fmt,
+                                cloudSyncState.pushedCount.formatDigits(),
+                                cloudSyncState.pulledCount.formatDigits(),
+                                cloudSyncState.remainingPendingCount.formatDigits()
+                            )
                         } else {
-                            baseMsg
+                            stringResource(
+                                R.string.settings_cloud_sync_success_fmt,
+                                cloudSyncState.pushedCount.formatDigits(),
+                                cloudSyncState.pulledCount.formatDigits()
+                            )
                         }
                         Text(
                             text = fullMsg,

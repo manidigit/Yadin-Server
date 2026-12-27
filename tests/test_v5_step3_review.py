@@ -39,7 +39,7 @@ class TestStep3BilingualReviewAndCardState(unittest.TestCase):
     def test_android_v18_schema_and_migration_static_parity(self):
         db_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt").read_text(encoding="utf-8")
         m18_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/migrations/YadinMigration17To18.kt").read_text(encoding="utf-8")
-        self.assertIn("version = 18", db_kt)
+        self.assertRegex(db_kt, r"version\s*=\s*(1[89]|[2-9]\d)")
         self.assertIn("UserCardStateEntity::class", db_kt)
         self.assertIn("abstract fun userCardStateDao(): UserCardStateDao", db_kt)
         self.assertIn("MIGRATION_17_18", db_kt)

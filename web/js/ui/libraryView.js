@@ -5,7 +5,7 @@
 import { el, formatFaNumber, speakSpanish, svgIcon } from '../core/dom.js';
 import { extractConceptTexts, resolveActivePromptPool } from '../core/reviewEngine.js';
 import { normalizeForSearch } from '../domain/spanishMorphology.js';
-import { DIFF_LABELS, DIFF_META_MAP, STAGE_META } from './viewConstants.js';
+import { buildMobileBackButton, DIFF_LABELS, DIFF_META_MAP, STAGE_META } from './viewConstants.js';
 
 // =============================================================================
 // 3. Library View (Search, 2x2 Filters, Batch Import, Smart Audit, Personal/Global CRUD)
@@ -131,6 +131,76 @@ export function buildLibraryFilterModal(ctx) {
   );
 }
 
+export function getLibraryToolbarActionSpecs(ctx, { personalActiveCount = 0 } = {}) {
+  const { state, actions } = ctx;
+  const isAdmin = state?.user?.role === 'admin';
+  const specs = [
+    {
+      id: 'batch_import',
+      label: 'ورود گروهی',
+      icon: 'importList',
+      desktopClass: 'btn btn-secondary btn-sm desktop-only',
+      showOnMobileChip: true,
+      onClick: () => actions.openBatchImportModal(),
+    },
+    {
+      id: 'category_manager',
+      label: 'مدیریت دسته‌ها',
+      icon: 'category',
+      desktopClass: 'btn btn-secondary btn-sm desktop-only',
+      showOnMobileChip: true,
+      onClick: () => actions.openCategoryManagerModal(),
+    },
+  ];
+  if (isAdmin) {
+    specs.push(
+      {
+        id: 'promote_personal',
+        label: personalActiveCount > 0 ? `انتقال شخصی به عمومی (${formatFaNumber(personalActiveCount)})` : 'انتقال شخصی به عمومی',
+        icon: 'upload',
+        desktopClass: 'btn btn-secondary btn-sm desktop-only',
+        showOnMobileChip: true,
+        onClick: () => actions.openPromotePersonalToGlobalModal(),
+      },
+      {
+        id: 'add_global_word',
+        label: 'کلمه عمومی',
+        icon: 'plus',
+        desktopClass: 'btn btn-secondary btn-sm desktop-only',
+        showOnMobileChip: true,
+        onClick: () => actions.openGlobalWordModal(null),
+      }
+    );
+  }
+  specs.push({
+    id: 'add_personal_word',
+    label: 'کلمه شخصی',
+    icon: 'plus',
+    desktopClass: 'btn btn-primary btn-sm desktop-only',
+    showOnMobileChip: false, // Mobile uses the floating '+' FAB so the chip bar stays uncluttered
+    onClick: () => actions.openPersonalWordModal(null),
+  });
+  return specs;
+}
+
+export function renderLibraryToolbarAction(spec, variant = 'desktop') {
+  if (variant === 'mobile-chip') {
+    return el('button', {
+      type: 'button',
+      className: 'chip',
+      style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+      'data-lib-action': spec.id,
+      onClick: spec.onClick,
+    }, svgIcon(spec.icon, 15), spec.label);
+  }
+  return el('button', {
+    type: 'button',
+    className: spec.desktopClass,
+    'data-lib-action': spec.id,
+    onClick: spec.onClick,
+  }, svgIcon(spec.icon, 16), spec.label);
+}
+
 export function renderLibraryView(ctx) {
   const { state, actions } = ctx;
   const f = state.libraryFilter;
@@ -154,16 +224,12 @@ export function renderLibraryView(ctx) {
   const totalActiveCount = activePool.filter((c) => c.active !== false).length;
   const personalActiveCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active !== false).length;
   const trashCount = state.allConcepts.filter((c) => c.scope === 'personal' && c.active === false).length;
+  const toolbarSpecs = getLibraryToolbarActionSpecs(ctx, { personalActiveCount });
 
   // Header matching Android LibraryScreen
   const header = el('div', { className: 'screen-head' },
     el('div', { className: 'screen-head-right' },
-      el('button', {
-        type: 'button',
-        className: 'circle-icon-btn mobile-only',
-        'aria-label': 'بازگشت به خانه',
-        onClick: () => actions.navigate('home'),
-      }, svgIcon('arrowRight', 22)),
+      buildMobileBackButton(actions),
       el('div', {},
         el('h2', { className: 'screen-head-title' }, f.scope === 'INACTIVE' ? 'سطل زباله کلمات شخصی' : 'کتابخانه کلمات'),
         el('div', { className: 'screen-head-sub' },
@@ -188,36 +254,7 @@ export function renderLibraryView(ctx) {
         'aria-label': 'ابزارهای بیشتر کتابخانه',
         onClick: () => actions.openLibraryFilterModal(),
       }, svgIcon('filter', 20)),
-      // Desktop toolbar actions stay clean and immediately accessible
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm desktop-only',
-        onClick: () => actions.openBatchImportModal(),
-      }, svgIcon('importList', 16), 'ورود گروهی'),
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm desktop-only',
-        onClick: () => actions.openCategoryManagerModal(),
-      }, svgIcon('category', 16), 'مدیریت دسته‌ها'),
-      state.user?.role === 'admin'
-        ? el('button', {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm desktop-only',
-            onClick: () => actions.openPromotePersonalToGlobalModal(),
-          }, svgIcon('upload', 16), personalActiveCount > 0 ? `انتقال شخصی به عمومی (${formatFaNumber(personalActiveCount)})` : 'انتقال شخصی به عمومی')
-        : null,
-      state.user?.role === 'admin'
-        ? el('button', {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm desktop-only',
-            onClick: () => actions.openGlobalWordModal(null),
-          }, svgIcon('plus', 16), 'کلمه عمومی')
-        : null,
-      el('button', {
-        type: 'button',
-        className: 'btn btn-primary btn-sm desktop-only',
-        onClick: () => actions.openPersonalWordModal(null),
-      }, svgIcon('plus', 16), 'کلمه شخصی')
+      ...toolbarSpecs.map((spec) => renderLibraryToolbarAction(spec, 'desktop'))
     )
   );
 
@@ -343,36 +380,11 @@ export function renderLibraryView(ctx) {
       : null
   );
 
-  // Mobile-only quick tools row (Batch import / Category manager / Admin draft)
+  // Mobile-only quick tools row rendered from the same toolbarSpecs source
   const mobileQuickTools = el('div', { className: 'row mobile-only', style: { gap: '8px', flexWrap: 'wrap' } },
-    el('button', {
-      type: 'button',
-      className: 'chip',
-      style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-      onClick: () => actions.openBatchImportModal(),
-    }, svgIcon('importList', 15), 'ورود گروهی'),
-    el('button', {
-      type: 'button',
-      className: 'chip',
-      style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-      onClick: () => actions.openCategoryManagerModal(),
-    }, svgIcon('category', 15), 'مدیریت دسته‌ها'),
-    state.user?.role === 'admin'
-      ? el('button', {
-          type: 'button',
-          className: 'chip',
-          style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-          onClick: () => actions.openPromotePersonalToGlobalModal(),
-        }, svgIcon('upload', 15), personalActiveCount > 0 ? `انتقال شخصی به عمومی (${formatFaNumber(personalActiveCount)})` : 'انتقال شخصی به عمومی')
-      : null,
-    state.user?.role === 'admin'
-      ? el('button', {
-          type: 'button',
-          className: 'chip',
-          style: { minHeight: '34px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-          onClick: () => actions.openGlobalWordModal(null),
-        }, svgIcon('plus', 15), 'کلمه عمومی')
-      : null
+    ...toolbarSpecs
+      .filter((spec) => spec.showOnMobileChip)
+      .map((spec) => renderLibraryToolbarAction(spec, 'mobile-chip'))
   );
 
   const listWrap = el('div', { id: 'library-results-card' },

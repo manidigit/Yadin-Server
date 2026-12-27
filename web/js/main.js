@@ -78,6 +78,7 @@ import {
   renderStudySessionView,
 } from './ui/reviewViews.js';
 import { buildAdminSubscriptionModal, renderAdminView } from './ui/adminView.js';
+import { buildAdminPanelButton } from './ui/viewConstants.js';
 import {
   evaluateWebEntitlement,
   getRemainingDailyQuota,
@@ -1295,13 +1296,7 @@ function render() {
     const topbar = el('header', { className: 'topbar' },
       el('h1', { className: 'topbar-title' }, getRouteTitle(state.route)),
       el('div', { className: 'topbar-actions' },
-        state.user?.role === 'admin'
-          ? el('button', {
-              type: 'button',
-              className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm mobile-only`,
-              onClick: () => actions.navigate('admin'),
-            }, svgIcon('shield', 16), 'پنل مدیریت')
-          : null,
+        buildAdminPanelButton(ctx),
         state.user?.role === 'admin' && state.adminDrafts.length > 0
           ? el('button', {
               type: 'button',
@@ -1496,12 +1491,29 @@ async function boot() {
   }
 }
 
+function syncResponsiveNavAria(isMobile) {
+  if (typeof document === 'undefined') return;
+  const sidebar = document.querySelector('.sidebar');
+  const bottomNav = document.querySelector('.bottom-nav');
+  if (sidebar) sidebar.setAttribute('aria-hidden', isMobile ? 'true' : 'false');
+  if (bottomNav) bottomNav.setAttribute('aria-hidden', isMobile ? 'false' : 'true');
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     if (api.isAuthenticated() && state.user?.id) {
       actions.refreshSubscriptionStatus({ silent: true });
     }
   });
+  if (typeof window.matchMedia === 'function') {
+    const mobileMq = window.matchMedia('(max-width: 860px)');
+    const onMqChange = (ev) => syncResponsiveNavAria(Boolean(ev.matches));
+    if (typeof mobileMq.addEventListener === 'function') {
+      mobileMq.addEventListener('change', onMqChange);
+    } else if (typeof mobileMq.addListener === 'function') {
+      mobileMq.addListener(onMqChange);
+    }
+  }
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {

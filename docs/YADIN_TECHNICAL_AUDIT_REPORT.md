@@ -838,3 +838,25 @@
    - همگام‌سازی نسخه اندروید: ارتقای خودکار **`5.4 → 5.5`** و تأیید با `--check-sync`.
    - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
 
+---
+
+## پیوست پایداری وب/موبایل، ایزوله‌سازی صف ارسال اندروید و قفل آخرین مدیر فعال (`Android 5.6` — ۲۰۲۶-۱۲-۲۷)
+
+1. **حل ریشه‌ای کش کهنه زیرماژول‌ها و گیرکردن لودینگ وب (`src/App.php`، `web/index.html`، `web/js/core/db.js`):**
+   - اکنون `App::renderWebShell()` با `RecursiveDirectoryIterator` تمام فایل‌های `web/js/**/*.js` را کشف و `<script type="importmap">` نسخه‌دار تولید می‌کند و هش دقیق آن (`'sha256-...'`) را وارد هدر `Content-Security-Policy` می‌نماید (`script-src 'self' 'sha256-...'`).
+   - در `web/js/core/db.js`، هندل کردن `req.onblocked`، `onversionchange` و تایم‌اوت ۸ ثانیه‌ای با پاک‌سازی `_dbPromise` افزوده شد تا بوت اولیه روی «در حال بارگذاری یادین...» قفل نشود.
+2. **یکپارچه‌سازی کنترل‌های موبایل و دسکتاپ وب (`viewConstants.js`، `libraryView.js`، `main.js` و نماهای وب):**
+   - تعریف مشترک `buildMobileBackButton()` و `buildAdminPanelButton()` در `viewConstants.js` و یکپارچه‌سازی دکمه‌های نوار ابزار دسکتاپ و چیپ‌های موبایل کتابخانه در `getLibraryToolbarActionSpecs()` (`libraryView.js`) همراه با شنونده پویا `matchMedia('(max-width: 860px)')` در `main.js`.
+3. **ایزوله‌سازی صف همگام‌سازی اندروید با `userId` (`Room v18 → v19`) و گزارش دقیق همگام‌سازی ناقص (`AUD-23..29`):**
+   - افزودن فیلد و اندیس‌های ترکیبی `userId` در `SyncOutboxEntity.kt`، مهاجرت غیرمخرب `YadinMigration18To19.kt` (`ALTER TABLE sync_outbox` + بک‌فیل مالک فعلی)، اتصال `userIdProvider` در `SyncOutboxRecorder.kt` و `MainViewModel.kt`، و ایزوله‌سازی تمام کوئری‌ها و متدهای `SyncDao.kt` و `CloudSyncManager.kt` (همراه با `claimGuestOutboxItems`، `clearOutboxForOtherUsers` و `pendingOutboxCountFlow`).
+   - اصلاح `drainOutboxToServer()` با یک بار تلاش مجدد در `IOException` پیش از شکست جزیی، ارسال `remainingPendingCount` در `SettingsViewModel.authenticateAndSync` و نمایش پیام صریح `settings_cloud_sync_partial_fmt` در `CloudSyncSection.kt` هنگام باقی‌ماندن تغییر در صف.
+4. **سخت‌سازی قفل اتمیک آخرین مدیر فعال (`src/Services/UserService.php` و `tests/run.php`):**
+   - اجرای `UserService::updateUser()` داخل تراکنش قفل‌دار (`FOR UPDATE` در MariaDB/MySQL) هنگامی که بیرون از `adminTransaction` فراخوانی شود، همراه با تست‌های HTTP برای کد `409` و `LAST_ADMIN_PROTECTED` در تغییر نقش یا غیرفعال‌سازی آخرین مدیر.
+5. **راستی‌آزمایی نهایی:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۴۵ / ۱۴۵ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - تست‌های یکپارچه Room/Sync اندروید و `compileReleaseKotlin`: **موفق (`BUILD SUCCESSFUL`)**.
+   - همگام‌سازی نسخه و مستندات: **`5.5 → 5.6`** (`python3 scripts/bump_android_version.py --check-sync`).
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+
+

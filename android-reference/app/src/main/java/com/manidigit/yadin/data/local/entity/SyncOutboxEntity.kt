@@ -13,11 +13,14 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["operationId"], unique = true),
         Index(value = ["entityType", "entityId"]),
-        Index(value = ["createdAt"])
+        Index(value = ["createdAt"]),
+        Index(value = ["userId", "id"]),
+        Index(value = ["userId", "entityType", "entityId"])
     ]
 )
 data class SyncOutboxEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val userId: String = "",
     val operationId: String,
     val entityType: String,
     val entityId: String,

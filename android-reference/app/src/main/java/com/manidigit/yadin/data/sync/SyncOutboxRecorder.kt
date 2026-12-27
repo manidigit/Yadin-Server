@@ -24,8 +24,14 @@ import java.util.UUID
  * - کلیدهای مختص دستگاه (`seedImported`, `seedVersion`, `seedRevision`) را هرگز وارد صف نمی‌کند.
  */
 class SyncOutboxRecorder(
-    private val syncDao: SyncDao
+    private val syncDao: SyncDao,
+    private val userIdProvider: () -> String = { "" }
 ) {
+    private fun currentUserId(): String = try {
+        userIdProvider().trim()
+    } catch (_: Exception) {
+        ""
+    }
 
     suspend fun recordSetting(key: String, rawValue: String) {
         if (!SyncPayloadBuilder.isSyncableSettingKey(key)) return
@@ -85,8 +91,10 @@ class SyncOutboxRecorder(
     suspend fun recordReviewSessionItems(items: List<ReviewSessionItemEntity>) {
         if (items.isEmpty()) return
         val now = System.currentTimeMillis()
+        val ownerId = currentUserId()
         val entries = items.map { item ->
             SyncOutboxEntity(
+                userId = ownerId,
                 operationId = UUID.randomUUID().toString(),
                 entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION_ITEM,
                 entityId = item.id,
@@ -102,6 +110,7 @@ class SyncOutboxRecorder(
         // Strictly append-only: never coalesce or overwrite existing history attempts
         syncDao.insertOutboxItem(
             SyncOutboxEntity(
+                userId = currentUserId(),
                 operationId = UUID.randomUUID().toString(),
                 entityType = SyncPayloadBuilder.ENTITY_REVIEW_HISTORY,
                 entityId = entity.id,
@@ -208,6 +217,7 @@ class SyncOutboxRecorder(
                 entityType = entityType,
                 entityId = entityId,
                 item = SyncOutboxEntity(
+                    userId = currentUserId(),
                     operationId = UUID.randomUUID().toString(),
                     entityType = entityType,
                     entityId = entityId,

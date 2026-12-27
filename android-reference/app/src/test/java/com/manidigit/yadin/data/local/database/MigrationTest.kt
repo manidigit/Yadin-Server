@@ -29,6 +29,8 @@ class MigrationTest {
         assertEquals(17, YadinDatabase.MIGRATION_16_17.endVersion)
         assertEquals(17, YadinDatabase.MIGRATION_17_18.startVersion)
         assertEquals(18, YadinDatabase.MIGRATION_17_18.endVersion)
+        assertEquals(18, YadinDatabase.MIGRATION_18_19.startVersion)
+        assertEquals(19, YadinDatabase.MIGRATION_18_19.endVersion)
     }
 
     @Test
@@ -109,6 +111,13 @@ class MigrationTest {
         assertTrue(executedSql.any { it.contains("CREATE INDEX IF NOT EXISTS `index_user_card_state_rev` ON `user_card_state` (`rev`)") })
         assertTrue(executedSql.any { it.contains("INSERT OR IGNORE INTO `user_card_state`") && it.contains("ls.`lastReviewedDay` IS NOT NULL") })
         assertFalse(executedSql.any { it.contains("monthlyWrongCount") || it.contains("hasPathFailure") })
+
+        executedSql.clear()
+        YadinDatabase.MIGRATION_18_19.migrate(dummyDb)
+        assertTrue(executedSql.any { it.contains("ALTER TABLE `sync_outbox` ADD COLUMN `userId` TEXT NOT NULL DEFAULT ''") })
+        assertTrue(executedSql.any { it.contains("CREATE INDEX IF NOT EXISTS `index_sync_outbox_userId_id` ON `sync_outbox` (`userId`, `id`)") })
+        assertTrue(executedSql.any { it.contains("CREATE INDEX IF NOT EXISTS `index_sync_outbox_userId_entityType_entityId` ON `sync_outbox` (`userId`, `entityType`, `entityId`)") })
+        assertTrue(executedSql.any { it.contains("UPDATE `sync_outbox`") && it.contains("cloud_outbox_owner_user_id") })
     }
 
     @Test

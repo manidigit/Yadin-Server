@@ -832,6 +832,7 @@ libro: کتاب</string>
     <string name="settings_cloud_syncing">در حال همگام‌سازی...</string>
     <string name="settings_cloud_logout_btn">خروج</string>
     <string name="settings_cloud_sync_success_fmt">همگام‌سازی با موفقیت انجام شد (%1$s مورد ارسال و %2$s مورد دریافت شد).</string>
+    <string name="settings_cloud_sync_partial_fmt">همگام‌سازی ناقص بود (%1$s مورد ارسال و %2$s مورد دریافت شد، %3$s تغییر در صف باقی ماند).</string>
     <string name="settings_cloud_logout_confirm_title">خروج از حساب کاربری؟</string>
     <string name="settings_cloud_logout_confirm_msg">نشست ابری شما روی این دستگاه بسته می‌شود، اما تمام کلمات و پیشرفت آفلاین ذخیره‌شده روی گوشی شما کاملاً حفظ خواهند شد.</string>
     <string name="settings_cloud_login_dialog_title">ورود به حساب یادین</string>

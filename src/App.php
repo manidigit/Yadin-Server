@@ -381,86 +381,27 @@ final class App
         $safeMetaBase = htmlspecialchars($metaBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeAssetBase = htmlspecialchars($assetBase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
+        $discoveredJs = [];
+        $jsDir = $root . '/web/js';
+        if (is_dir($jsDir)) {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($jsDir, \FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($iterator as $fileInfo) {
+                if ($fileInfo instanceof \SplFileInfo && $fileInfo->isFile() && strtolower($fileInfo->getExtension()) === 'js') {
+                    $fullPath = str_replace('\\', '/', $fileInfo->getPathname());
+                    $rootNorm = rtrim(str_replace('\\', '/', $root), '/');
+                    if (str_starts_with($fullPath, $rootNorm . '/web/js/')) {
+                        $discoveredJs[] = substr($fullPath, strlen($rootNorm));
+                    }
+                }
+            }
+            sort($discoveredJs, SORT_STRING);
+        }
+
+        $assetPaths = array_merge(['/web/css/app.css'], $discoveredJs);
         $hashCtx = hash_init('sha256');
-        foreach ([
-            '/web/css/app.css',
-            '/web/js/main.js',
-            '/web/js/actions/adminActions.js',
-            '/web/js/actions/auditActions.js',
-            '/web/js/actions/backupActions.js',
-            '/web/js/actions/batchImportActions.js',
-            '/web/js/actions/reviewActions.js',
-            '/web/js/actions/settingsActions.js',
-            '/web/js/actions/wordActions.js',
-            '/web/js/core/api.js',
-            '/web/js/core/db.js',
-            '/web/js/core/dom.js',
-            '/web/js/core/mainUtils.js',
-            '/web/js/core/quizBuilder.js',
-            '/web/js/core/relationsIndex.js',
-            '/web/js/core/reviewAchievements.js',
-            '/web/js/core/reviewEngine.js',
-            '/web/js/core/reviewSelection.js',
-            '/web/js/core/reviewSettings.js',
-            '/web/js/core/sync.js',
-            '/web/js/core/syncGlobalHelpers.js',
-            '/web/js/core/syncPushPullHelpers.js',
-            '/web/js/core/syncRetry.js',
-            '/web/js/domain/achievements.js',
-            '/web/js/domain/algorithms.js',
-            '/web/js/domain/backupMerge.js',
-            '/web/js/domain/batchImportIndex.js',
-            '/web/js/domain/bilingualReview.js',
-            '/web/js/domain/clock.js',
-            '/web/js/domain/correction018Data.js',
-            '/web/js/domain/correctionPlanner.js',
-            '/web/js/domain/difficultyCalculator.js',
-            '/web/js/domain/fieldValidation.js',
-            '/web/js/domain/fileReaders.js',
-            '/web/js/domain/fsrsAlgorithm.js',
-            '/web/js/domain/languageProfile.js',
-            '/web/js/domain/learningGroupCatalog.js',
-            '/web/js/domain/learningGroups.js',
-            '/web/js/domain/learningTransition.js',
-            '/web/js/domain/mathUtils.js',
-            '/web/js/domain/persianDifficultyClassifier.js',
-            '/web/js/domain/persianDifficultyLexicons.js',
-            '/web/js/domain/persianHygiene.js',
-            '/web/js/domain/priorityPilot.js',
-            '/web/js/domain/quizDistractorScorer.js',
-            '/web/js/domain/relatedReview.js',
-            '/web/js/domain/sm2Algorithm.js',
-            '/web/js/domain/spanishMorphology.js',
-            '/web/js/domain/stageClassifier.js',
-            '/web/js/domain/subscriptionEntitlement.js',
-            '/web/js/domain/textPrimitives.js',
-            '/web/js/domain/unifiedLibraryAudit.js',
-            '/web/js/domain/vocabularyAudit.js',
-            '/web/js/domain/vocabularyAuditCleaners.js',
-            '/web/js/domain/vocabularyCsv.js',
-            '/web/js/domain/vocabularyDifficultyAudit.js',
-            '/web/js/domain/vocabularyParser.js',
-            '/web/js/ui/views.js',
-            '/web/js/ui/viewConstants.js',
-            '/web/js/ui/loginView.js',
-            '/web/js/ui/homeView.js',
-            '/web/js/ui/libraryView.js',
-            '/web/js/ui/progressView.js',
-            '/web/js/ui/settingsView.js',
-            '/web/js/ui/wordDetailModal.js',
-            '/web/js/ui/personalWordModal.js',
-            '/web/js/ui/categoryManagerModal.js',
-            '/web/js/ui/batchImportModal.js',
-            '/web/js/ui/libraryAuditModal.js',
-            '/web/js/ui/globalWordModals.js',
-            '/web/js/ui/reviewViews.js',
-            '/web/js/ui/adminView.js',
-            '/web/js/ui/adminDirectory.js',
-            '/web/js/ui/adminPersianCatalogCard.js',
-            '/web/js/ui/adminStorageAndOtaCards.js',
-            '/web/js/ui/adminSubscriptionModal.js',
-            '/web/js/ui/profileModal.js',
-        ] as $relAsset) {
+        foreach ($assetPaths as $relAsset) {
             $assetFile = $root . $relAsset;
             if (is_file($assetFile) && is_readable($assetFile)) {
                 hash_update($hashCtx, $relAsset . ':' . (string) filesize($assetFile) . ':' . (string) filemtime($assetFile) . ';');
@@ -468,12 +409,24 @@ final class App
         }
         $assetVer = substr(hash_final($hashCtx), 0, 12);
 
+        $imports = [];
+        foreach ($discoveredJs as $relJs) {
+            $imports[$assetBase . $relJs] = $assetBase . $relJs . '?v=' . $assetVer;
+        }
+        $importMapJson = json_encode(
+            ['imports' => $imports],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_THROW_ON_ERROR
+        );
+        $importMapTag = '<script type="importmap">' . $importMapJson . '</script>';
+        $importMapHash = 'sha256-' . base64_encode(hash('sha256', $importMapJson, true));
+        $csp = "default-src 'self'; script-src 'self' '{$importMapHash}' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+
         $rendered = str_replace(
-            ['__YADIN_BASE__', '__YADIN_ASSET_BASE__', '__YADIN_ASSET_VER__'],
-            [$safeMetaBase, $safeAssetBase, $assetVer],
+            ['__YADIN_BASE__', '__YADIN_ASSET_BASE__', '__YADIN_ASSET_VER__', '<!-- __YADIN_IMPORT_MAP__ -->', '__YADIN_IMPORT_MAP__'],
+            [$safeMetaBase, $safeAssetBase, $assetVer, $importMapTag, $importMapTag],
             $html
         );
 
-        return Response::html($rendered, 200);
+        return Response::html($rendered, 200, ['Content-Security-Policy' => $csp]);
     }
 }

@@ -4,7 +4,7 @@
 
 import { ANDROID_APK_URL, el, formatFaNumber, getAndroidInstalledStatus, setAndroidInstalledStatus, speakSpanish, svgIcon } from '../core/dom.js';
 import { DEFAULT_POLICY, STATUS_META, formatFaUtcDate, getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
-import { geminiSectionHead } from './viewConstants.js';
+import { buildAdminPanelButton, buildMobileBackButton, geminiSectionHead } from './viewConstants.js';
 
 // =============================================================================
 // 5. Settings, Backup/Restore & Devices View (Android GeminiTheme Parity)
@@ -25,23 +25,12 @@ export function renderSettingsView(ctx) {
 
   const screenHeader = el('div', { className: 'screen-head' },
     el('div', { className: 'screen-head-right' },
-      el('button', {
-        type: 'button',
-        className: 'circle-icon-btn mobile-only',
-        'aria-label': 'بازگشت به خانه',
-        onClick: () => actions.navigate('home'),
-      }, svgIcon('arrowRight', 22)),
+      buildMobileBackButton(actions),
       el('div', {},
         el('h2', { className: 'screen-head-title' }, 'تنظیمات')
       )
     ),
-    state.user?.role === 'admin'
-      ? el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm mobile-only',
-          onClick: () => actions.navigate('admin'),
-        }, svgIcon('shield', 16), 'پنل مدیریت')
-      : null
+    buildAdminPanelButton(ctx)
   );
 
   // Card 1: Cloud Account & Sync (حساب کاربری و همگام‌سازی ابری)

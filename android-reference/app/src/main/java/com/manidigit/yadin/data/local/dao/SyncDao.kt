@@ -18,17 +18,17 @@ interface SyncDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOutboxItems(items: List<SyncOutboxEntity>)
 
-    @Query("DELETE FROM sync_outbox WHERE entityType = :entityType AND entityId = :entityId")
-    suspend fun deletePendingByEntity(entityType: String, entityId: String)
+    @Query("DELETE FROM sync_outbox WHERE userId = :userId AND entityType = :entityType AND entityId = :entityId")
+    suspend fun deletePendingByEntity(userId: String, entityType: String, entityId: String)
 
     @Transaction
     suspend fun replaceOutboxItemForEntity(entityType: String, entityId: String, item: SyncOutboxEntity) {
-        deletePendingByEntity(entityType, entityId)
+        deletePendingByEntity(item.userId, entityType, entityId)
         insertOutboxItem(item)
     }
 
-    @Query("DELETE FROM sync_outbox WHERE id NOT IN (SELECT MAX(id) FROM sync_outbox GROUP BY entityType, entityId)")
-    suspend fun deduplicateOutbox()
+    @Query("DELETE FROM sync_outbox WHERE userId = :userId AND id NOT IN (SELECT MAX(id) FROM sync_outbox WHERE userId = :userId GROUP BY entityType, entityId)")
+    suspend fun deduplicateOutbox(userId: String)
 
     /**
      * پاک‌سازی فوری رکوردهای تمرین‌نشده بذر اولیه (Seed) که صرفاً به دلیل سختی پیش‌فرض MEDIUM/HARD/VERY_HARD
@@ -37,7 +37,7 @@ interface SyncDao {
     @Query(
         """
         DELETE FROM sync_outbox
-        WHERE (
+        WHERE userId = :userId AND ((
             entityType = 'difficulty_state'
             AND entityId IN (
                 SELECT ds.id FROM difficulty_states ds
@@ -64,23 +64,24 @@ interface SyncDao {
                   AND ls.fsrsReps = 0
                   AND ls.fsrsLapses = 0
             )
-        )
+        ))
         """
     )
-    suspend fun pruneUntouchedSeedRows(): Int
+    suspend fun pruneUntouchedSeedRows(userId: String): Int
 
     @Query(
         """
         SELECT * FROM sync_outbox
-        WHERE entityType IN ('review_session', 'review_session_item', 'review_history')
+        WHERE userId = :userId AND entityType IN ('review_session', 'review_session_item', 'review_history')
         ORDER BY id ASC
         """
     )
-    suspend fun getPendingReviewEntities(): List<SyncOutboxEntity>
+    suspend fun getPendingReviewEntities(userId: String): List<SyncOutboxEntity>
 
     @Query(
         """
         SELECT * FROM sync_outbox
+        WHERE userId = :userId
         ORDER BY CASE entityType
             WHEN 'personal_category' THEN 0
             WHEN 'personal_concept' THEN 1
@@ -98,19 +99,28 @@ interface SyncDao {
         LIMIT :limit
         """
     )
-    suspend fun getPendingBatch(limit: Int = 150): List<SyncOutboxEntity>
+    suspend fun getPendingBatch(userId: String, limit: Int = 150): List<SyncOutboxEntity>
 
-    @Query("SELECT COUNT(*) FROM sync_outbox")
-    fun getPendingCountFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE userId = :userId")
+    fun getPendingCountFlow(userId: String): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM sync_outbox")
-    suspend fun getPendingCount(): Int
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE userId = :userId")
+    suspend fun getPendingCount(userId: String): Int
+
+    @Query("UPDATE sync_outbox SET userId = :userId WHERE userId = ''")
+    suspend fun claimGuestOutboxItems(userId: String): Int
 
     @Query("DELETE FROM sync_outbox WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
     @Query("UPDATE sync_outbox SET retryCount = retryCount + 1, lastError = :error WHERE id = :id")
     suspend fun markRetry(id: Long, error: String)
+
+    @Query("DELETE FROM sync_outbox WHERE userId = :userId")
+    suspend fun clearOutboxForUser(userId: String): Int
+
+    @Query("DELETE FROM sync_outbox WHERE userId != :activeUserId")
+    suspend fun clearOutboxForOtherUsers(activeUserId: String): Int
 
     @Query("DELETE FROM sync_outbox")
     suspend fun clearOutbox()

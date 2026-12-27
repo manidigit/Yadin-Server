@@ -31,7 +31,29 @@ export class YadinLocalDb {
   open() {
     if (this._dbPromise) return this._dbPromise;
     this._dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      if (typeof indexedDB === 'undefined') {
+        this._dbPromise = null;
+        reject(new Error('IndexedDB is unavailable in this environment'));
+        return;
+      }
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this._dbPromise = null;
+        reject(err);
+      };
+      const timer = setTimeout(() => {
+        fail(new Error('IndexedDB open timed out'));
+      }, 8000);
+      let req;
+      try {
+        req = indexedDB.open(DB_NAME, DB_VERSION);
+      } catch (e) {
+        fail(e);
+        return;
+      }
       req.onupgradeneeded = (ev) => {
         const db = ev.target.result;
         if (!db.objectStoreNames.contains('meta')) {
@@ -50,8 +72,24 @@ export class YadinLocalDb {
           }
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      req.onblocked = () => {
+        fail(new Error('IndexedDB upgrade blocked by another open tab'));
+      };
+      req.onsuccess = () => {
+        if (settled) {
+          try { req.result?.close?.(); } catch {}
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        const db = req.result;
+        db.onversionchange = () => {
+          try { db.close(); } catch {}
+          this._dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => fail(req.error || new Error('IndexedDB open failed'));
     });
     return this._dbPromise;
   }

@@ -107,8 +107,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- زیرساخت داده، همگام‌سازی ابری و مخازن ---
     private val db = YadinDatabase.getInstance(application)
-    private val syncOutboxRecorder = SyncOutboxRecorder(db.syncDao())
     private val cloudAuthStore = CloudAuthStore(application)
+    private val syncOutboxRecorder = SyncOutboxRecorder(db.syncDao()) {
+        cloudAuthStore.currentSession?.user?.id.orEmpty().trim()
+    }
     private val cloudApiClient = CloudApiClient(cloudAuthStore)
 
     private val correctionBundleLoader: () -> List<String> = {

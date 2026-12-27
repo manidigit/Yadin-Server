@@ -48,8 +48,10 @@ import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,7 +62,8 @@ data class CloudSyncSummary(
     val pushedCount: Int,
     val pulledCount: Int,
     val syncedAtIso: String,
-    val remainingPendingCount: Int = 0
+    val remainingPendingCount: Int = 0,
+    val isPartial: Boolean = remainingPendingCount > 0
 )
 
 /**
@@ -149,7 +152,10 @@ class CloudSyncManager(
     private val focusConceptDao = database.focusConceptDao()
     private val conceptRelationDao = database.conceptRelationDao()
 
-    val pendingOutboxCountFlow: Flow<Int> = syncDao.getPendingCountFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pendingOutboxCountFlow: Flow<Int> = authStore.sessionFlow.flatMapLatest { session ->
+        syncDao.getPendingCountFlow(session?.user?.id.orEmpty().trim())
+    }
     val lastSyncedAtFlow: Flow<String?> = syncDao.getMetaFlow(META_LAST_SYNCED_AT)
 
     /**
@@ -159,7 +165,12 @@ class CloudSyncManager(
     suspend fun onLogout() = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             try {
-                syncDao.clearOutbox()
+                val activeOwner = authStore.currentSession?.user?.id?.trim().orEmpty()
+                    .ifBlank { syncDao.getMeta(META_OUTBOX_OWNER_USER_ID).orEmpty().trim() }
+                if (activeOwner.isNotEmpty()) {
+                    syncDao.clearOutboxForUser(activeOwner)
+                }
+                syncDao.clearOutboxForUser("")
                 syncDao.deleteMeta(META_OUTBOX_OWNER_USER_ID)
             } catch (_: Exception) {
             }
@@ -184,15 +195,18 @@ class CloudSyncManager(
 
         syncMutex.withLock {
             try {
-                val userId = session.user.id
+                val userId = session.user.id.trim()
                 val cursorKey = "$META_CURSOR_PREFIX$userId"
                 val bootstrapKey = "$META_BOOTSTRAPPED_PREFIX$userId"
                 val snapshotSeededKey = "$META_SNAPSHOT_SEEDED_PREFIX$userId"
 
                 // ایزوله‌سازی صف Outbox بین حساب‌های کاربری مختلف روی یک دستگاه (AUD-29)
-                val previousOwner = syncDao.getMeta(META_OUTBOX_OWNER_USER_ID)
-                if (!previousOwner.isNullOrBlank() && previousOwner != userId) {
-                    syncDao.clearOutbox()
+                val previousOwner = syncDao.getMeta(META_OUTBOX_OWNER_USER_ID)?.trim()
+                if (!previousOwner.isNullOrEmpty() && previousOwner != userId) {
+                    syncDao.clearOutboxForOtherUsers(userId)
+                    syncDao.clearOutboxForUser("")
+                } else if (userId.isNotEmpty()) {
+                    syncDao.claimGuestOutboxItems(userId)
                 }
                 syncDao.setMeta(SyncMetadataEntity(META_OUTBOX_OWNER_USER_ID, userId))
 
@@ -201,7 +215,7 @@ class CloudSyncManager(
                 var latestServerTime = ""
 
                 // ۱. بازیابی تاریخچه مرور از صف/وضعیت‌های تمرین‌شده و پاک‌سازی رکوردهای تمرین‌نشده بذر اولیه
-                cleanUpOutboxQueue()
+                cleanUpOutboxQueue(userId)
 
                 val isFirstSyncForAccount = syncDao.getMeta(bootstrapKey) != "1"
                 val isSnapshotAlreadySeeded = syncDao.getMeta(snapshotSeededKey) == "1"
@@ -262,7 +276,7 @@ class CloudSyncManager(
                     }
                 }
 
-                val remainingPending = syncDao.getPendingCount()
+                val remainingPending = syncDao.getPendingCount(userId)
                 val syncedTimestamp = latestServerTime.ifBlank { ClockAndDayMath.todayDayString() }
                 syncDao.setMeta(SyncMetadataEntity(META_LAST_SYNCED_AT, syncedTimestamp))
 
@@ -294,11 +308,13 @@ class CloudSyncManager(
             if (useFreshOperationIds) UUID.randomUUID().toString()
             else deterministicSnapshotOpId(userId, entityType, entityId)
 
+        val scopedUserId = userId.trim()
         // ۰. دسته‌بندی‌های شخصی (غیر پیش‌فرض)
         val customCategories = conceptDao.getAllCategories().filter { !it.isDefault }
         for (cat in customCategories) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY, cat.id),
                     entityType = SyncPayloadBuilder.ENTITY_PERSONAL_CATEGORY,
                     entityId = cat.id,
@@ -317,6 +333,7 @@ class CloudSyncManager(
             if (!SyncPayloadBuilder.isSyncableSettingKey(s.key)) continue
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_USER_SETTING, s.key),
                     entityType = SyncPayloadBuilder.ENTITY_USER_SETTING,
                     entityId = s.key,
@@ -332,6 +349,7 @@ class CloudSyncManager(
         for (sess in sessions) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_REVIEW_SESSION, sess.id),
                     entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION,
                     entityId = sess.id,
@@ -347,6 +365,7 @@ class CloudSyncManager(
         for (h in history) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = deterministicSnapshotOpId(userId, SyncPayloadBuilder.ENTITY_REVIEW_HISTORY, h.id),
                     entityType = SyncPayloadBuilder.ENTITY_REVIEW_HISTORY,
                     entityId = h.id,
@@ -365,6 +384,7 @@ class CloudSyncManager(
         for (ls in practicedLearning) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_LEARNING_STATE, ls.id),
                     entityType = SyncPayloadBuilder.ENTITY_LEARNING_STATE,
                     entityId = ls.id,
@@ -382,6 +402,7 @@ class CloudSyncManager(
         for (ds in modifiedDifficulties) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_DIFFICULTY_STATE, ds.id),
                     entityType = SyncPayloadBuilder.ENTITY_DIFFICULTY_STATE,
                     entityId = ds.id,
@@ -399,6 +420,7 @@ class CloudSyncManager(
         for (ach in achievements) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_ACHIEVEMENT, ach.id),
                     entityType = SyncPayloadBuilder.ENTITY_ACHIEVEMENT,
                     entityId = ach.id,
@@ -414,6 +436,7 @@ class CloudSyncManager(
         for (fc in focusList) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT, fc.conceptId),
                     entityType = SyncPayloadBuilder.ENTITY_FOCUS_CONCEPT,
                     entityId = fc.conceptId,
@@ -429,6 +452,7 @@ class CloudSyncManager(
         for (rel in userRelations) {
             batch.add(
                 SyncOutboxEntity(
+                    userId = scopedUserId,
                     operationId = opIdFor(SyncPayloadBuilder.ENTITY_PERSONAL_RELATION, rel.id),
                     entityType = SyncPayloadBuilder.ENTITY_PERSONAL_RELATION,
                     entityId = rel.id,
@@ -443,7 +467,7 @@ class CloudSyncManager(
             batch.chunked(300).forEach { chunk ->
                 syncDao.insertOutboxItems(chunk)
             }
-            cleanUpOutboxQueue()
+            cleanUpOutboxQueue(scopedUserId)
         }
     }
 
@@ -451,12 +475,15 @@ class CloudSyncManager(
      * بازیابی خودکار تاریخچه مرور و نشست‌هایی که به دلیل خطای CASCADE در نسخه قبلی از جدول محلی حذف شده
      * اما کپی کامل آن‌ها هنوز در صف `sync_outbox` موجود است، به‌همراه پاک‌سازی رکوردهای تمرین‌نشده بذر اولیه.
      */
-    suspend fun cleanUpOutboxQueue() = withContext(Dispatchers.IO) {
+    suspend fun cleanUpOutboxQueue(
+        userId: String = authStore.currentSession?.user?.id.orEmpty().trim()
+    ) = withContext(Dispatchers.IO) {
+        val scopedUserId = userId.trim()
         try {
-            recoverHistoryAndSessionsFromOutbox()
-            syncDao.pruneUntouchedSeedRows()
-            syncDao.deduplicateOutbox()
-            backfillMissingHistoryFromPracticedLearningStates()
+            recoverHistoryAndSessionsFromOutbox(scopedUserId)
+            syncDao.pruneUntouchedSeedRows(scopedUserId)
+            syncDao.deduplicateOutbox(scopedUserId)
+            backfillMissingHistoryFromPracticedLearningStates(scopedUserId)
         } catch (_: Exception) {
         }
     }
@@ -466,8 +493,8 @@ class CloudSyncManager(
      * موجود در `sync_outbox` به جداول Room (بدون فعال کردن `ON DELETE CASCADE`) تا رگبار متوالی و آمار روزهای اخیر
      * که در همگام‌سازی ناقص قبلی پاک شده بودند، به‌طور کامل بازیابی شوند.
      */
-    private suspend fun recoverHistoryAndSessionsFromOutbox() {
-        val pendingReviewRows = syncDao.getPendingReviewEntities()
+    private suspend fun recoverHistoryAndSessionsFromOutbox(userId: String) {
+        val pendingReviewRows = syncDao.getPendingReviewEntities(userId)
         if (pendingReviewRows.isEmpty()) return
 
         database.withTransaction {
@@ -593,7 +620,7 @@ class CloudSyncManager(
      * (مثلاً اگر بخشی از تاریخچه پیش از اسنپ‌شات دوم از صف حذف شده باشد)، رکورد تاریخچه و نشست متناظر را بازسازی
      * و به صف همگام‌سازی اضافه می‌کند تا هیچ روز مروری از رگبار یا نمودار کاربر کم نشود.
      */
-    private suspend fun backfillMissingHistoryFromPracticedLearningStates() {
+    private suspend fun backfillMissingHistoryFromPracticedLearningStates(userId: String) {
         val practicedStates = learningDao.getAllLearningStates().filter { !it.lastReviewedDay.isNullOrBlank() }
         if (practicedStates.isEmpty()) return
 
@@ -661,9 +688,11 @@ class CloudSyncManager(
                     reviewSessionDao.insertHistoryItems(chunk)
                 }
             }
+            val scopedUserId = userId.trim()
             for (sess in sessionsList) {
                 outboxToInsert.add(
                     SyncOutboxEntity(
+                        userId = scopedUserId,
                         operationId = UUID.randomUUID().toString(),
                         entityType = SyncPayloadBuilder.ENTITY_REVIEW_SESSION,
                         entityId = sess.id,
@@ -676,6 +705,7 @@ class CloudSyncManager(
             for (h in historyToInsert) {
                 outboxToInsert.add(
                     SyncOutboxEntity(
+                        userId = scopedUserId,
                         operationId = UUID.randomUUID().toString(),
                         entityType = SyncPayloadBuilder.ENTITY_REVIEW_HISTORY,
                         entityId = h.id,
@@ -688,7 +718,7 @@ class CloudSyncManager(
             outboxToInsert.chunked(300).forEach { chunk ->
                 syncDao.insertOutboxItems(chunk)
             }
-            syncDao.deduplicateOutbox()
+            syncDao.deduplicateOutbox(scopedUserId)
         }
     }
 
@@ -710,8 +740,9 @@ class CloudSyncManager(
             emptyMap()
         }
 
+        val scopedUserId = userId.trim()
         for (loop in 0 until MAX_PUSH_LOOPS) {
-            val rawPending = syncDao.getPendingBatch(PUSH_BATCH_SIZE)
+            val rawPending = syncDao.getPendingBatch(scopedUserId, PUSH_BATCH_SIZE)
             if (rawPending.isEmpty()) break
 
             // مرتب‌سازی هوشمند برای اطمینان از ارسال نشست/مفهوم پیش از تاریخچه و وضعیت یادگیری
@@ -771,12 +802,16 @@ class CloudSyncManager(
             val response = try {
                 apiClient.pushSyncBatch(payloadList)
             } catch (e: IOException) {
-                if (pushed > 0) {
-                    // اگر چندین دسته با موفقیت ارسال شده‌اند و هاست اتصال را بست، پیشرفت فعلی را حفظ کن
-                    break
-                }
                 delay(250)
-                apiClient.pushSyncBatch(payloadList)
+                try {
+                    apiClient.pushSyncBatch(payloadList)
+                } catch (retryErr: IOException) {
+                    if (pushed > 0) {
+                        // پیشرفت دسته‌های قبلی محفوظ است؛ باقیمانده از طریق remainingPendingCount گزارش می‌شود
+                        break
+                    }
+                    throw retryErr
+                }
             }
             if (response.serverTime.isNotBlank()) {
                 lastServerTime = response.serverTime

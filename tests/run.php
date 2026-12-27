@@ -1287,11 +1287,14 @@ test('Web App shell: serves strict-CSP HTML at / and /index.php, injects base pa
         assertEquals('nosniff', $res->header('X-Content-Type-Options'), "GET {$webRoute} sets nosniff");
         $csp = (string) $res->header('Content-Security-Policy');
         assertTrue(str_contains($csp, "script-src 'self'"), "GET {$webRoute} enforces script-src 'self'");
+        assertTrue(str_contains($csp, "'sha256-"), "GET {$webRoute} hashes importmap in script-src CSP");
         assertTrue(!str_contains($csp, "'unsafe-eval'"), "GET {$webRoute} forbids unsafe-eval");
         assertTrue(str_contains($res->body(), 'dir="rtl"'), "GET {$webRoute} renders RTL Persian shell");
+        assertTrue(str_contains($res->body(), '<script type="importmap">'), "GET {$webRoute} embeds versioned ES module importmap");
         assertTrue(!str_contains($res->body(), '__YADIN_BASE__'), "GET {$webRoute} substitutes base placeholder");
         assertTrue(!str_contains($res->body(), '__YADIN_ASSET_BASE__'), "GET {$webRoute} substitutes asset placeholder");
         assertTrue(!str_contains($res->body(), '__YADIN_ASSET_VER__'), "GET {$webRoute} substitutes asset version placeholder");
+        assertTrue(!str_contains($res->body(), '__YADIN_IMPORT_MAP__'), "GET {$webRoute} substitutes importmap placeholder");
     }
 
     // 2. Explicit subdirectory base path (/yadin) injects clean /yadin prefix and cache-buster hash
@@ -2707,6 +2710,20 @@ test('Subscriptions: evaluator boundaries, admin idempotency/concurrency, pause/
         'confirmDowngrade' => true,
     ], $adminHeaders);
     assertEquals(409, $adminProtect->status(), 'Cannot restrict active admin account');
+
+    // Last-active-admin protection on PATCH /api/v1/admin/users/{id} (demotion & disable)
+    $bootAdminId = (string) ($boot->jsonBody()['user']['id'] ?? '');
+    $demoteLast = dispatch($router, 'PATCH', '/api/v1/admin/users/' . $bootAdminId, [
+        'role' => 'member',
+    ], $adminHeaders);
+    assertEquals(409, $demoteLast->status(), 'Cannot demote the last active admin');
+    assertEquals('LAST_ADMIN_PROTECTED', $demoteLast->jsonBody()['error']['code'] ?? null, 'Demoting last admin returns LAST_ADMIN_PROTECTED');
+
+    $disableLast = dispatch($router, 'PATCH', '/api/v1/admin/users/' . $bootAdminId, [
+        'status' => 'disabled',
+    ], $adminHeaders);
+    assertEquals(409, $disableLast->status(), 'Cannot disable the last active admin');
+    assertEquals('LAST_ADMIN_PROTECTED', $disableLast->jsonBody()['error']['code'] ?? null, 'Disabling last admin returns LAST_ADMIN_PROTECTED');
 });
 
 // -----------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import {
   resolveActivePromptPool,
   resolveEffectiveAlgorithm,
 } from '../core/reviewEngine.js';
+import { buildMobileBackButton } from './viewConstants.js';
 
 const ENTRY_TYPE_OPTIONS = [
   { id: 'ALL', label: 'همه موارد' },
@@ -262,12 +263,7 @@ export function renderReviewSetupView(ctx) {
   // Native-style top header (visible on mobile, concise subtitle on desktop)
   const screenHeader = el('div', { className: 'screen-head' },
     el('div', { className: 'screen-head-right' },
-      el('button', {
-        type: 'button',
-        className: 'circle-icon-btn mobile-only',
-        'aria-label': 'بازگشت به خانه',
-        onClick: () => actions.navigate('home'),
-      }, svgIcon('arrowRight', 22)),
+      buildMobileBackButton(actions),
       el('div', {},
         el('h2', { className: 'screen-head-title' }, 'تنظیمات مرور و تمرین')
       )

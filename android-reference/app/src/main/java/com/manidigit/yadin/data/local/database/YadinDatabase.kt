@@ -56,7 +56,7 @@ import com.manidigit.yadin.data.local.entity.UserCardStateEntity
         CatalogMigrationAuditEntity::class,
         UserCardStateEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -99,6 +99,7 @@ abstract class YadinDatabase : RoomDatabase() {
         val MIGRATION_15_16 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_15_16
         val MIGRATION_16_17 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_16_17
         val MIGRATION_17_18 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_17_18
+        val MIGRATION_18_19 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_18_19
 
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {

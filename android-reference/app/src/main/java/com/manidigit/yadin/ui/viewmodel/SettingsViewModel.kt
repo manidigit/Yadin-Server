@@ -874,7 +874,8 @@ class SettingsViewModel(
                             _cloudSyncState.value = CloudSyncState.Success(
                                 pushedCount = summary.pushedCount,
                                 pulledCount = summary.pulledCount,
-                                syncedAtIso = summary.syncedAtIso
+                                syncedAtIso = summary.syncedAtIso,
+                                remainingPendingCount = summary.remainingPendingCount
                             )
                             onSyncDataChanged?.invoke()
                         },

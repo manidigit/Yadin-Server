@@ -265,60 +265,75 @@ final class UserService
         ?string $role,
         string $ipAddress
     ): array {
-        $target = $this->findUserByIdOrPublicId($userIdentifier);
-        if ($target === null) {
-            throw new ApiException('NOT_FOUND', 'User not found.', 404);
+        $startedTx = !$this->pdo->inTransaction();
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
         }
-
-        $targetId = (int) $target['id'];
-        $newDisplay = $displayName !== null ? trim($displayName) : (string) $target['display_name'];
-        $newStatus = $status ?? (string) $target['status'];
-        $newRole = $role ?? (string) $target['role'];
-        $now = gmdate('Y-m-d H:i:s');
-
-        $wasActiveAdmin = ((string) $target['role'] === 'admin') && ((string) $target['status'] === 'active');
-        $willRemainActiveAdmin = ($newRole === 'admin') && ($newStatus === 'active');
-        if ($wasActiveAdmin && !$willRemainActiveAdmin) {
-            $otherAdminsStmt = $this->pdo->prepare(
-                "SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active' AND id != :id"
-            );
-            $otherAdminsStmt->execute(['id' => $targetId]);
-            $otherActiveAdmins = (int) $otherAdminsStmt->fetchColumn();
-            if ($otherActiveAdmins < 1) {
-                throw new ApiException(
-                    'LAST_ADMIN_PROTECTED',
-                    'Cannot demote or disable the last active administrator account.',
-                    409
-                );
+        try {
+            $lock = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite' ? '' : ' FOR UPDATE';
+            $target = $this->findUserByIdOrPublicId($userIdentifier, $lock !== '');
+            if ($target === null) {
+                throw new ApiException('NOT_FOUND', 'User not found.', 404);
             }
+
+            $targetId = (int) $target['id'];
+            $newDisplay = $displayName !== null ? trim($displayName) : (string) $target['display_name'];
+            $newStatus = $status ?? (string) $target['status'];
+            $newRole = $role ?? (string) $target['role'];
+            $now = gmdate('Y-m-d H:i:s');
+
+            $wasActiveAdmin = ((string) $target['role'] === 'admin') && ((string) $target['status'] === 'active');
+            $willRemainActiveAdmin = ($newRole === 'admin') && ($newStatus === 'active');
+            if ($wasActiveAdmin && !$willRemainActiveAdmin) {
+                $otherAdminsStmt = $this->pdo->prepare(
+                    "SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != :id ORDER BY id" . $lock
+                );
+                $otherAdminsStmt->execute(['id' => $targetId]);
+                $otherActiveAdmins = $otherAdminsStmt->fetchAll(PDO::FETCH_COLUMN);
+                if (count($otherActiveAdmins) < 1) {
+                    throw new ApiException(
+                        'LAST_ADMIN_PROTECTED',
+                        'Cannot demote or disable the last active administrator account.',
+                        409
+                    );
+                }
+            }
+
+            $this->pdo->prepare(
+                'UPDATE users SET display_name = :display_name, status = :status, role = :role, updated_at = :updated_at WHERE id = :id'
+            )->execute([
+                'display_name' => $newDisplay,
+                'status' => $newStatus,
+                'role' => $newRole,
+                'updated_at' => $now,
+                'id' => $targetId,
+            ]);
+
+            if ($newStatus === 'disabled' || $newRole !== $target['role']) {
+                $this->tokenService->revokeAllUserSessions($targetId);
+            }
+
+            $this->auditLogger->log(
+                'admin_user_updated',
+                $actorAdminId,
+                null,
+                'user',
+                (string) $target['public_id'],
+                $ipAddress,
+                ['status' => $newStatus, 'role' => $newRole]
+            );
+
+            $updated = $this->findUserByIdOrPublicId((string) $target['public_id']);
+            if ($startedTx) {
+                $this->pdo->commit();
+            }
+            return $this->formatAdminUserRow($updated ?? $target);
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
-
-        $this->pdo->prepare(
-            'UPDATE users SET display_name = :display_name, status = :status, role = :role, updated_at = :updated_at WHERE id = :id'
-        )->execute([
-            'display_name' => $newDisplay,
-            'status' => $newStatus,
-            'role' => $newRole,
-            'updated_at' => $now,
-            'id' => $targetId,
-        ]);
-
-        if ($newStatus === 'disabled' || $newRole !== $target['role']) {
-            $this->tokenService->revokeAllUserSessions($targetId);
-        }
-
-        $this->auditLogger->log(
-            'admin_user_updated',
-            $actorAdminId,
-            null,
-            'user',
-            (string) $target['public_id'],
-            $ipAddress,
-            ['status' => $newStatus, 'role' => $newRole]
-        );
-
-        $updated = $this->findUserByIdOrPublicId((string) $target['public_id']);
-        return $this->formatAdminUserRow($updated ?? $target);
     }
 
     public function resetPassword(
@@ -381,13 +396,14 @@ final class UserService
     /**
      * @return array<string, mixed>|null
      */
-    private function findUserByIdOrPublicId(string $identifier): ?array
+    private function findUserByIdOrPublicId(string $identifier, bool $forUpdate = false): ?array
     {
+        $lock = $forUpdate ? ' FOR UPDATE' : '';
         if (ctype_digit($identifier)) {
-            $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+            $stmt = $this->pdo->prepare('SELECT * FROM users WHERE id = :id LIMIT 1' . $lock);
             $stmt->execute(['id' => (int) $identifier]);
         } elseif (Uuid::isValid($identifier)) {
-            $stmt = $this->pdo->prepare('SELECT * FROM users WHERE public_id = :pid LIMIT 1');
+            $stmt = $this->pdo->prepare('SELECT * FROM users WHERE public_id = :pid LIMIT 1' . $lock);
             $stmt->execute(['pid' => strtolower($identifier)]);
         } else {
             return null;

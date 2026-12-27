@@ -86,3 +86,33 @@ export function geminiSectionHead(title, iconName, toneClass, rightExtra = null,
   );
 }
 
+export function buildMobileBackButton(actions, targetRoute = 'home', label = 'بازگشت به خانه') {
+  return el('button', {
+    type: 'button',
+    className: 'circle-icon-btn mobile-only',
+    'aria-label': label,
+    title: label,
+    onClick: () => actions.navigate(targetRoute),
+  }, svgIcon('arrowRight', 22));
+}
+
+export function buildAdminPanelButton(ctx, { iconOnly = false, extraClass = 'mobile-only' } = {}) {
+  const { state, actions } = ctx;
+  if (state.user?.role !== 'admin') return null;
+  if (iconOnly) {
+    return el('button', {
+      type: 'button',
+      className: `circle-icon-btn ${extraClass}`.trim(),
+      title: 'پنل مدیریت',
+      'aria-label': 'پنل مدیریت',
+      onClick: () => actions.navigate('admin'),
+    }, svgIcon('shield', 20));
+  }
+  return el('button', {
+    type: 'button',
+    className: `btn ${state.route === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-sm ${extraClass}`.trim(),
+    onClick: () => actions.navigate('admin'),
+  }, svgIcon('shield', 16), 'پنل مدیریت');
+}
+
+

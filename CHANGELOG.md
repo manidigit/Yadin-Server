@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 5.6 — 2026-12-27
+
+<!-- android:5.6:fa -->
+افزودن کش‌باسـتینگ ماژول‌های وب با importmap امن و رفع گیرکردن بارگذاری اولیه، یکپارچه‌سازی کنترل‌های موبایل و دسکتاپ وب، ایزوله‌سازی صف همگام‌سازی اندروید به تفکیک حساب کاربری و گزارش دقیق همگام‌سازی ناقص همراه با سخت‌سازی قفل آخرین مدیر فعال.
+<!-- /android -->
+
+<!-- android:5.6:en -->
+Added CSP-hashed ES module importmap cache-busting and IndexedDB boot-hang protection on Web, unified mobile/desktop toolbar controls, isolated Android sync_outbox per userId with partial-sync UI feedback, and hardened atomic last-active-admin protection.
+<!-- /android -->
+
+- کشف پویا و کش‌باستینگ تمام ماژول‌های `web/js/` با `<script type="importmap">` و درج هش `'sha256-'` در CSP توسط `src/App.php`، همراه با مدیریت `onblocked`/تایم‌اوت در `web/js/core/db.js`.
+- یکپارچه‌سازی دکمه‌های بازگشت و پنل مدیریت و نوار ابزار کتابخانه (`viewConstants.js` و `getLibraryToolbarActionSpecs` در `libraryView.js`) بین موبایل و دسکتاپ وب با شنونده زنده `matchMedia` در `main.js`.
+- مهاجرت Room از نسخه ۱۸ به ۱۹ (`YadinMigration18To19.kt`) با افزودن `userId` به `SyncOutboxEntity`، ایزوله‌سازی کامل `SyncDao`/`SyncOutboxRecorder`/`CloudSyncManager` و نمایش پیام صریح همگام‌سازی ناقص (`settings_cloud_sync_partial_fmt`) در اندروید.
+- سخت‌سازی اتمیک محافظت از آخرین مدیر فعال (`LAST_ADMIN_PROTECTED`) با قفل ردیف در `UserService::updateUser()` و افزودن تست‌های مربوطه در `tests/run.php`، `tests/web-shell-parity.test.mjs` و `CloudSyncOutboxIsolationTest.kt`.
+
 ## Android 5.5 — 2026-12-27
 
 <!-- android:5.5:fa -->
