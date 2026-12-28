@@ -540,6 +540,10 @@ export class YadinApiClient {
   appVersion() { return this.request('GET', '/app/version', { auth: false }); }
   adminUpdateAppVersion(payload) { return this.request('PUT', '/admin/app/version', { body: payload }); }
   adminStorageDiagnostics() { return this.request('GET', '/admin/diagnostics/storage'); }
+  adminOptimizationDiagnostics() { return this.request('GET', '/admin/diagnostics/optimization'); }
+  adminAuthCleanupPreview(batchSize = 1000) {
+    return this.request('GET', '/admin/diagnostics/auth-cleanup-preview', { query: { batchSize } });
+  }
   adminSnapshotDiagnostics() { return this.request('GET', '/admin/diagnostics/snapshot'); }
   adminProbeSnapshot(cursor = 0, limit = 1) {
     return this.request('POST', '/admin/diagnostics/snapshot/probe', {

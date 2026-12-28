@@ -205,7 +205,12 @@ data class SyncPullResponse(
     val changes: List<SyncPullChange>,
     val nextCursor: Long,
     val hasMore: Boolean,
-    val serverTime: String
+    val serverTime: String,
+    val cursorExpired: Boolean = false,
+    val cursorExpiredReason: String? = null,
+    val recommendedResetCursor: Long? = null,
+    val earliestAvailableCursor: Long? = null,
+    val latestCursor: Long? = null
 )
 
 data class ServerSettingEntry(
@@ -539,7 +544,12 @@ object CloudJsonCodec {
             changes = changes,
             nextCursor = map.longVal("nextCursor", 0L),
             hasMore = map.boolVal("hasMore", false),
-            serverTime = map.str("serverTime").orEmpty()
+            serverTime = map.str("serverTime").orEmpty(),
+            cursorExpired = map.boolVal("cursorExpired", false),
+            cursorExpiredReason = map.str("cursorExpiredReason")?.takeIf { it.isNotBlank() },
+            recommendedResetCursor = if (map["recommendedResetCursor"] != null) map.longVal("recommendedResetCursor", 0L) else null,
+            earliestAvailableCursor = if (map["earliestAvailableCursor"] != null) map.longVal("earliestAvailableCursor", 0L) else null,
+            latestCursor = if (map["latestCursor"] != null) map.longVal("latestCursor", 0L) else null
         )
     }
 

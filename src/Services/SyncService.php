@@ -107,12 +107,69 @@ final class SyncService
 
         $nextCursor = $rows !== [] ? (string) $rows[count($rows) - 1]['seq'] : (string) $cursor;
 
-        return [
+        // Detect expired pull cursors without false positives from in-place mutable entity deduplication.
+        $cursorExpired = false;
+        $cursorExpiredReason = null;
+        $earliestAvailableCursor = '0';
+        $latestCursor = '0';
+        try {
+            $boundsStmt = $this->pdo->prepare(
+                'SELECT COALESCE(MIN(seq), 0) AS min_seq, COALESCE(MAX(seq), 0) AS max_seq
+                 FROM sync_change_log
+                 WHERE user_id = :uid'
+            );
+            $boundsStmt->execute(['uid' => $userId]);
+            $bounds = $boundsStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $minSeq = (int) ($bounds['min_seq'] ?? 0);
+            $maxSeq = (int) ($bounds['max_seq'] ?? 0);
+            $earliestAvailableCursor = (string) $minSeq;
+            $latestCursor = (string) $maxSeq;
+
+            if ($cursor > 0 && $cursor > $maxSeq) {
+                $cursorExpired = true;
+                $cursorExpiredReason = 'CURSOR_AHEAD_OF_SERVER';
+            } elseif ($cursor > 0) {
+                $histLogStmt = $this->pdo->prepare(
+                    "SELECT COUNT(*) AS cnt, MIN(seq) AS oldest_seq
+                     FROM sync_change_log
+                     WHERE user_id = :uid AND entity_type = 'review_history'"
+                );
+                $histLogStmt->execute(['uid' => $userId]);
+                $histLog = $histLogStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $logHistoryCount = (int) ($histLog['cnt'] ?? 0);
+                $oldestHistorySeq = $histLog['oldest_seq'] !== null ? (int) $histLog['oldest_seq'] : null;
+
+                $histTotalStmt = $this->pdo->prepare('SELECT COUNT(*) FROM user_review_history WHERE user_id = :uid');
+                $histTotalStmt->execute(['uid' => $userId]);
+                $totalHistoryCount = (int) ($histTotalStmt->fetchColumn() ?: 0);
+
+                if (
+                    $totalHistoryCount > 0
+                    && $logHistoryCount < $totalHistoryCount
+                    && ($oldestHistorySeq === null || $cursor < ($oldestHistorySeq - 1))
+                ) {
+                    $cursorExpired = true;
+                    $cursorExpiredReason = 'HISTORY_LOG_PRUNED';
+                }
+            }
+        } catch (\Throwable) {
+            // Keep pull operational if optional bounds inspection fails.
+        }
+
+        $response = [
             'changes' => $changes,
             'nextCursor' => $nextCursor,
             'hasMore' => $hasMore,
+            'cursorExpired' => $cursorExpired,
+            'cursorExpiredReason' => $cursorExpiredReason,
+            'earliestAvailableCursor' => $earliestAvailableCursor,
+            'latestCursor' => $latestCursor,
             'serverTime' => gmdate(DATE_ATOM),
         ];
+        if ($cursorExpired) {
+            $response['recommendedResetCursor'] = '0';
+        }
+        return $response;
     }
 
     /**
@@ -426,6 +483,7 @@ final class SyncService
             if ($delStmt->rowCount() === 0) {
                 return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
             }
+            $this->dualWriteSoftDeleteUserCardState($userId, $conceptInternalId, $direction, $now);
             $this->appendChangeLog($userId, 'learning_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'learning_state', (string) $existing['public_id'], $newVersion);
         }
@@ -477,6 +535,9 @@ final class SyncService
                 (int) $existing['fsrs_reps'] > 0
             );
             $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existing['deleted_at'] !== null && (!$incomingIsPracticed || ($existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt))) {
+                return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
+            }
             if ($existingIsPracticed) {
                 if (!$incomingIsPracticed) {
                     return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
@@ -666,6 +727,7 @@ final class SyncService
             if ($delStmt->rowCount() === 0) {
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
+            $this->dualWriteSoftDeleteUserCardState($userId, $conceptInternalId, $direction, $now);
             $this->appendChangeLog($userId, 'difficulty_state', (string) $existing['public_id'], 'delete', ['id' => (string) $existing['public_id'], 'conceptId' => $conceptPubId, 'direction' => $direction, 'deleted' => true], $newVersion, $now);
             return $this->applied($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $newVersion);
         }
@@ -683,6 +745,9 @@ final class SyncService
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
             $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            if ($existing['deleted_at'] !== null && $existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt) {
+                return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
+            }
             if ($existingClientUpdatedAt > 0 && ($clientUpdatedAt === 0 || $clientUpdatedAt < $existingClientUpdatedAt)) {
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
@@ -1410,14 +1475,14 @@ final class SyncService
     {
         try {
             $stmt = $this->pdo->query(
-                'SELECT resolution_status, COUNT(*) AS cnt FROM user_card_state_reconciliation GROUP BY resolution_status'
+                'SELECT reconciliation_status, COUNT(*) AS cnt FROM user_card_state_reconciliation GROUP BY reconciliation_status'
             );
             if ($stmt === false) {
                 return null;
             }
             $summary = ['total' => 0];
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
-                $statusKey = (string) ($row['resolution_status'] ?? 'UNKNOWN');
+                $statusKey = (string) ($row['reconciliation_status'] ?? 'UNKNOWN');
                 $count = (int) ($row['cnt'] ?? 0);
                 $summary[$statusKey] = $count;
                 $summary['total'] += $count;
@@ -1519,11 +1584,17 @@ final class SyncService
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
-        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, rev, client_updated_at');
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, rev, client_updated_at, deleted_at');
         if ($existing === false && $isUntouched) {
             return;
         }
         if ($existing !== false) {
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            $isDeleted = $existing['deleted_at'] !== null;
+            if ($isDeleted && ($isUntouched || $clientUpdatedAt <= $existingClientUpdatedAt)) {
+                // Prevent stale or untouched legacy upserts from resurrecting a soft-deleted card state.
+                return;
+            }
             $this->pdo->prepare(
                 'UPDATE user_card_state
                  SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
@@ -1544,7 +1615,7 @@ final class SyncService
                 'fsrs_reps' => $fsrsReps,
                 'fsrs_lapses' => $fsrsLapses,
                 'fsrs_state' => $fsrsState,
-                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
@@ -1624,12 +1695,28 @@ final class SyncService
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
-        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, has_reached_very_hard, client_updated_at');
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, has_reached_very_hard, client_updated_at, deleted_at');
         if ($existing === false && $isUntouched) {
             return;
         }
         if ($existing !== false) {
-            $effectiveVh = ($hasReachedVeryHard === 1 || (int) $existing['has_reached_very_hard'] === 1) ? 1 : 0;
+            $existingClientUpdatedAt = (int) $existing['client_updated_at'];
+            $existingVh = (int) $existing['has_reached_very_hard'];
+            $effectiveVh = ($hasReachedVeryHard === 1 || $existingVh === 1) ? 1 : 0;
+            $isDeleted = $existing['deleted_at'] !== null;
+            if ($isDeleted && ($isUntouched || $clientUpdatedAt <= $existingClientUpdatedAt)) {
+                if ($effectiveVh !== $existingVh) {
+                    $this->pdo->prepare(
+                        'UPDATE user_card_state SET has_reached_very_hard = :vh, rev = rev + 1, updated_at = :now WHERE id = :id AND user_id = :uid'
+                    )->execute([
+                        'vh' => $effectiveVh,
+                        'now' => $now,
+                        'id' => (int) $existing['id'],
+                        'uid' => $userId,
+                    ]);
+                }
+                return;
+            }
             $this->pdo->prepare(
                 'UPDATE user_card_state
                  SET difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
@@ -1640,7 +1727,7 @@ final class SyncService
                 'cc' => $consecutiveCorrect,
                 'cw' => $consecutiveWrong,
                 'vh' => $effectiveVh,
-                'cuat' => max($clientUpdatedAt, (int) $existing['client_updated_at']),
+                'cuat' => max($clientUpdatedAt, $existingClientUpdatedAt),
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
@@ -1687,6 +1774,36 @@ final class SyncService
                      1, :cuat, NULL, :now, :now2)"
             )->execute($params);
         }
+    }
+
+    /**
+     * Propagates soft deletes from legacy state tables into user_card_state during Dual-Write
+     * without removing rows or breaking legacy client compatibility.
+     */
+    private function dualWriteSoftDeleteUserCardState(
+        int $userId,
+        int $conceptInternalId,
+        string $direction,
+        string $now
+    ): void {
+        if (!$this->userCardStateTableExists()) {
+            return;
+        }
+        $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $pair['targetLanguage'], 'id, deleted_at');
+        if ($existing === false || $existing['deleted_at'] !== null) {
+            return;
+        }
+        $this->pdo->prepare(
+            'UPDATE user_card_state
+             SET deleted_at = :now, rev = rev + 1, updated_at = :now2
+             WHERE id = :id AND user_id = :uid AND deleted_at IS NULL'
+        )->execute([
+            'now' => $now,
+            'now2' => $now,
+            'id' => (int) $existing['id'],
+            'uid' => $userId,
+        ]);
     }
 
     private function recordUserCardStateAttempt(
@@ -1868,7 +1985,11 @@ final class SyncService
             $lapses = (int) $existing['lapses'];
 
             // Only advance scheduling fields if incoming attempt timestamp wins tie-breaker (or matches).
-            $acceptSchedule = ($attemptAt > $prevAt) || ($attemptAt === $prevAt && $devId >= $prevDev) || $prevAt === 0;
+            $existingDeletedAt = $existing['deleted_at'] ?? null;
+            $allowResurrect = $existingDeletedAt === null
+                || $attemptAt > $prevAt
+                || $clientUpdatedAt > (int) $existing['client_updated_at'];
+            $acceptSchedule = $allowResurrect && (($attemptAt > $prevAt) || ($attemptAt === $prevAt && $devId >= $prevDev) || $prevAt === 0);
             if ($acceptSchedule) {
                 $newRev = ((int) $existing['rev']) + 1;
                 $this->pdo->prepare(

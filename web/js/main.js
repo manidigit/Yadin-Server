@@ -240,6 +240,9 @@ const state = {
   adminStorageReport: null,
   adminStorageBusy: false,
   adminStorageError: null,
+  adminOptimizationDiagReport: null,
+  adminOptimizationDiagBusy: false,
+  adminOptimizationDiagError: null,
   adminOptimizationBusy: false,
   adminOptimizationResult: null,
   adminOptimizationError: null,
@@ -1025,6 +1028,9 @@ function resetSessionState() {
   state.adminStorageReport = null;
   state.adminStorageBusy = false;
   state.adminStorageError = null;
+  state.adminOptimizationDiagReport = null;
+  state.adminOptimizationDiagBusy = false;
+  state.adminOptimizationDiagError = null;
   state.adminOptimizationBusy = false;
   state.maintenanceRun = null;
   state.adminOptimizationResult = null;

@@ -26,6 +26,7 @@ use Yadin\Services\AdminVocabularyDraftService;
 use Yadin\Services\AppVersionService;
 use Yadin\Services\AuthService;
 use Yadin\Services\DatabaseMaintenanceService;
+use Yadin\Services\DatabaseOptimizationDiagnosticsService;
 use Yadin\Services\PersianCatalogAdminService;
 use Yadin\Services\PersonalVocabularyService;
 use Yadin\Services\SeedImportService;
@@ -128,13 +129,14 @@ final class App
             $syncService = new SyncService($pdo, $personalVocab);
             $storageDiagnostics = new StorageDiagnosticsService($pdo);
             $maintenanceService = new DatabaseMaintenanceService($pdo);
+            $optimizationDiagnostics = new DatabaseOptimizationDiagnosticsService($pdo);
 
             $appVersionService = new AppVersionService();
             $services['container'] = [
                 'rateLimiter' => $rateLimiter,
                 'tokenService' => $tokenService,
                 'authController' => new AuthController($authService, $tokenService, $rateLimiter, $auditLogger),
-                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics, $maintenanceService),
+                'adminUsersController' => new AdminUsersController($authService, $userService, $rateLimiter, $setupService, $subscriptionAdmin, $subscriptions, $storageDiagnostics, $maintenanceService, $optimizationDiagnostics),
                 'appVersionController' => new AppVersionController($appVersionService, $auditLogger),
                 'vocabController' => new VocabularyController($vocabQuery, $vocabPublisher, $seedImporter, $auditLogger, $vocabDrafts, $snapshotDiagnostics, $persianAdmin),
                 'personalVocabController' => new PersonalVocabularyController($personalVocab, $subscriptions),
@@ -284,6 +286,7 @@ final class App
         $router->get('/api/v1/admin/users/{id}/devices', static fn(Request $r): Response => $getContainer()['adminUsersController']->devices($r), $adminChain);
         $router->delete('/api/v1/admin/users/{id}/devices/{deviceId}', static fn(Request $r): Response => $getContainer()['adminUsersController']->revokeDevice($r), $adminChain);
         $router->get('/api/v1/admin/users/{id}/learning-summary', static fn(Request $r): Response => $getContainer()['adminUsersController']->learning($r), $adminChain);
+        $router->get('/api/v1/admin/users/{id}/learning-summary/compare', static fn(Request $r): Response => $getContainer()['adminUsersController']->learningCompare($r), $adminChain);
         $router->patch('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->put('/api/v1/admin/users/{id}', static fn(Request $r): Response => $getContainer()['adminUsersController']->update($r), $adminChain);
         $router->post('/api/v1/admin/users/{id}/reset-password', static fn(Request $r): Response => $getContainer()['adminUsersController']->resetPassword($r), $adminChain);
@@ -303,6 +306,8 @@ final class App
         $router->patch('/api/v1/admin/vocabulary/persian', static fn(Request $r): Response => $getContainer()['vocabController']->updatePersianCatalog($r), array_merge($adminChain, [$rateLimitMw('admin_persian_write', 60, 60, 120)]));
         $router->put('/api/v1/admin/app/version', static fn(Request $r): Response => $getContainer()['appVersionController']->update($r), array_merge($adminChain, [$rateLimitMw('admin_app_version', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/storage', static fn(Request $r): Response => $getContainer()['adminUsersController']->storageDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
+        $router->get('/api/v1/admin/diagnostics/optimization', static fn(Request $r): Response => $getContainer()['adminUsersController']->optimizationDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
+        $router->get('/api/v1/admin/diagnostics/auth-cleanup-preview', static fn(Request $r): Response => $getContainer()['adminUsersController']->authCleanupPreview($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 30, 300, 300)]));
         $router->get('/api/v1/admin/diagnostics/snapshot', static fn(Request $r): Response => $getContainer()['vocabController']->snapshotDiagnostics($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->post('/api/v1/admin/diagnostics/snapshot/probe', static fn(Request $r): Response => $getContainer()['vocabController']->probeSnapshot($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));
         $router->post('/api/v1/admin/diagnostics/snapshot/probe-relations', static fn(Request $r): Response => $getContainer()['vocabController']->probeRelations($r), array_merge($adminChain, [$rateLimitMw('admin_diagnostics', 60, 300, 300)]));

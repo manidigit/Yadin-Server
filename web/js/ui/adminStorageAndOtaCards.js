@@ -344,6 +344,89 @@ export function renderAdminStorageCard(ctx) {
             })
           )
         )
+      : null,
+    renderAdminOptimizationDiagnosticsSection(state, actions, metricBox)
+  );
+}
+
+function renderAdminOptimizationDiagnosticsSection(state, actions, metricBox) {
+  const report = state.adminOptimizationDiagReport || null;
+  const summary = report?.summary || null;
+  const migration = report?.learningMigrationStatus || null;
+  const dualWrite = report?.dualWriteStatus || null;
+  const redundancy = report?.provableRedundancy || null;
+  const authPreview = report?.authCleanupPreview || null;
+  const jsonText = report ? JSON.stringify(report, null, 2) : '';
+
+  return el('div', {
+    className: 'card stack',
+    style: { borderTop: '2px solid var(--outline)', margin: 0, padding: '12px', gap: '10px' },
+  },
+    el('div', { className: 'row-between', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('strong', { style: { fontSize: '0.94rem' } }, 'گزارش تخصصی بهینه‌سازی و دوگانه‌نویسی (فقط‌خواندنی)'),
+      report
+        ? el('span', { className: `badge ${summary?.allStateParityGatesPass ? 'badge-success' : 'badge-warning'}` },
+            `${summary?.allStateParityGatesPass ? 'تطابق کامل وضعیت‌ها' : 'دارای مغایرت نیازمند بررسی'} • پاک‌سازی قدیمی: غیرمجاز`
+          )
+        : el('span', { className: 'badge' }, 'اجرای فقط‌خواندنی / Dry Run')
+    ),
+    el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
+      'حجم داده و ایندکس، فضای قابل بازیابی، نرخ رشد، مغایرت جداول قدیمی و جدید، وضعیت Dual Write، پیشرفت انتقال سوابق یادگیری، افزونگی قابل اثبات و پیش‌نمایش پاک‌سازی توکن‌های منقضی را بدون هیچ تغییری گزارش می‌دهد.'
+    ),
+    el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary',
+        disabled: Boolean(state.adminOptimizationDiagBusy),
+        onClick: () => actions.loadAdminOptimizationDiagnostics?.(),
+      }, state.adminOptimizationDiagBusy ? 'در حال تحلیل فقط‌خواندنی...' : (report ? 'بروزرسانی گزارش تخصصی' : 'دریافت گزارش تخصصی بهینه‌سازی')),
+      report
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-secondary',
+            onClick: () => actions.copyAdminOptimizationDiagnostics?.(),
+          }, 'کپی JSON تخصصی')
+        : null
+    ),
+    state.adminOptimizationDiagError
+      ? el('div', {
+          className: 'card',
+          style: { borderColor: 'var(--danger-color)', padding: '8px 10px', fontSize: '0.84rem' },
+        }, state.adminOptimizationDiagError)
+      : null,
+    report && summary
+      ? el('div', { className: 'stack', style: { gap: '8px' } },
+          el('div', { className: 'grid-3' },
+            metricBox('حجم کل (داده + ایندکس)', `${formatFaNumber(summary.totalAllocatedMb || 0)} MB`),
+            metricBox('فضای قابل بازیابی', `${formatFaNumber(summary.totalFreeMb || 0)} MB (${formatFaNumber(summary.reclaimableRatioPercent || 0)}٪)`),
+            metricBox('پوشش انتقال یادگیری', `${formatFaNumber(migration?.practicedLearningCoveragePercent || 0)}٪`)
+          ),
+          el('div', { className: 'muted', style: { fontSize: '0.82rem' } },
+            `Dual Write: ${dualWrite?.legacyDualWrite ? 'فعال' : 'غیرفعال'} • خواندن تنبل: ${dualWrite?.lazyCardStateReads ? 'روشن' : 'خاموش'} • مترجم ورودی قدیمی: ${dualWrite?.legacyIngressTranslatorActivated ? 'فعال' : 'غیرفعال (آماده)'}`
+          ),
+          redundancy
+            ? el('div', { className: 'muted', style: { fontSize: '0.82rem' } },
+                `افزونگی قابل اثبات: ردیف‌های دست‌نخورده learning_states=${formatFaNumber(redundancy.untouchedLegacyLearningRows || 0)} • ردیف‌های جفتی مطابق contents=${formatFaNumber(redundancy.contentsMatchedPairRows || 0)} (غیرجفتی/یکتا=${formatFaNumber(redundancy.contentsUniqueNonPairRows || 0)}) • آیتم‌های جلسات بسته=${formatFaNumber(redundancy.closedSessionItemsCount || 0)}`
+              )
+            : null,
+          authPreview && authPreview.tables
+            ? el('div', { className: 'muted', style: { fontSize: '0.82rem' } },
+                `پیش‌نمایش Dry Run پاک‌سازی (بدون اجرا): access_tokens=${formatFaNumber(authPreview.tables.access_tokens?.eligibleForDeletion || 0)} • refresh_tokens=${formatFaNumber(authPreview.tables.refresh_tokens?.eligibleForDeletion || 0)} • rate_limits=${formatFaNumber(authPreview.tables.rate_limits?.eligibleForDeletion || 0)}`
+              )
+            : null,
+          el('div', { className: 'field', style: { marginBottom: 0 } },
+            el('label', { for: 'admin-opt-diag-json' }, 'خروجی JSON تخصصی (فقط‌خواندنی)'),
+            el('textarea', {
+              id: 'admin-opt-diag-json',
+              className: 'input es-text',
+              dir: 'ltr',
+              rows: 6,
+              readOnly: true,
+              value: jsonText,
+              onClick: (e) => e.currentTarget.select(),
+            })
+          )
+        )
       : null
   );
 }

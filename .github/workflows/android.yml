@@ -1,13 +1,6 @@
 name: Android Build & Test
 
 on:
-  push:
-    branches: [ "main", "master" ]
-    paths:
-      - "android-reference/**"
-      - "scripts/sync_live_seed.py"
-      - "scripts/android_startup.sh"
-      - ".github/workflows/android.yml"
   pull_request:
     branches: [ "main", "master" ]
     paths:
@@ -15,6 +8,28 @@ on:
       - "scripts/sync_live_seed.py"
       - "scripts/android_startup.sh"
       - ".github/workflows/android.yml"
+  workflow_call:
+    inputs:
+      build_apk:
+        description: "Build signed debug APK and run emulator startup smoke test after JVM unit tests"
+        required: false
+        default: true
+        type: boolean
+      refresh_live_seed:
+        description: "Fetch fresh vocabulary seed from live server instead of using committed seed"
+        required: false
+        default: false
+        type: boolean
+      base_sha:
+        description: "Base commit SHA for Android version diff guard"
+        required: false
+        default: ""
+        type: string
+      head_sha:
+        description: "Head commit SHA for Android version diff guard"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       refresh_live_seed:
@@ -24,8 +39,8 @@ on:
         type: boolean
 
 jobs:
-  build:
-    name: Test & Build Signed Debug APK
+  unit-tests:
+    name: Android Version Guard & JVM Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -47,11 +62,11 @@ jobs:
         working-directory: .
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
+          BASE_SHA: ${{ inputs.base_sha || github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ inputs.head_sha || github.sha }}
         run: |
           python3 -m unittest tests/test_android_version_sync.py -v
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
             python3 scripts/bump_android_version.py --check-sync
           else
             python3 scripts/bump_android_version.py --check-git-diff "$BASE_SHA" "$HEAD_SHA"
@@ -60,7 +75,7 @@ jobs:
       - name: Sync fresh vocabulary seed from live Yadin server
         working-directory: .
         env:
-          FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_live_seed == true }}
+          FORCE_REFRESH: ${{ inputs.refresh_live_seed == true }}
         run: |
           if [ "$FORCE_REFRESH" = "true" ] || \
              [ ! -s android-reference/seed/seed_manifest.json ] || \
@@ -90,6 +105,58 @@ jobs:
 
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+  build:
+    name: Build Signed Debug APK
+    needs: unit-tests
+    if: github.event_name != 'workflow_call' || inputs.build_apk == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: android-reference
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python for live seed sync
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Sync fresh vocabulary seed from live Yadin server
+        working-directory: .
+        env:
+          FORCE_REFRESH: ${{ inputs.refresh_live_seed == true }}
+        run: |
+          if [ "$FORCE_REFRESH" = "true" ] || \
+             [ ! -s android-reference/seed/seed_manifest.json ] || \
+             [ ! -s android-reference/seed/vocabulary_seed.json.gz ] || \
+             [ ! -s android-reference/app/src/main/assets/seed/vocabulary_seed.json ] || \
+             [ ! -s android-reference/app/src/main/assets/seed/seed_meta.json ]; then
+            echo "Seed artifacts missing or refresh_live_seed=true; running scripts/sync_live_seed.py..."
+            python3 scripts/sync_live_seed.py
+          else
+            echo "Using existing vocabulary seed artifacts present in workspace."
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          wrapper-validation-enabled: false
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Materialize canonical debug keystore from GitHub Secret
         env:
@@ -142,6 +209,7 @@ jobs:
   startup:
     name: Android startup smoke test
     needs: build
+    if: github.event_name != 'workflow_call' || inputs.build_apk == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

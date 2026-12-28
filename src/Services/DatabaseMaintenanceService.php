@@ -146,4 +146,144 @@ final class DatabaseMaintenanceService
         }
         return ['done' => count($ids) < $limit, 'cursor' => $end, 'affected' => $count, 'table' => $table];
     }
+
+    /**
+     * Strictly read-only dry-run preview for expired/revoked tokens and stale rate limits.
+     * Preserves all valid active sessions and active rate-limit blocks.
+     *
+     * @return array<string, mixed>
+     */
+    public function dryRunExpiredAuthAndRateLimits(int $batchSize = 1000): array
+    {
+        return $this->cleanupExpiredAuthAndRateLimits(true, $batchSize, 0);
+    }
+
+    /**
+     * Controlled batched cleanup for expired/revoked tokens and stale rate_limits.
+     * Defaults strictly to $dryRun = true so no rows are deleted unless explicitly enabled.
+     *
+     * @return array<string, mixed>
+     */
+    public function cleanupExpiredAuthAndRateLimits(
+        bool $dryRun = true,
+        int $batchSize = 1000,
+        int $maxBatches = 10
+    ): array {
+        $startedAt = microtime(true);
+        $mysql = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+        $safeBatch = max(1, min(2000, $batchSize));
+        $safeMaxBatches = max(0, min(50, $maxBatches));
+
+        $nowExpr = $mysql ? 'UTC_TIMESTAMP()' : "datetime('now')";
+        $older = static fn(int $hours): string => $mysql
+            ? "UTC_TIMESTAMP() - INTERVAL {$hours} HOUR"
+            : "datetime('now', '-{$hours} hours')";
+
+        $targets = [
+            'access_tokens' => [
+                'key' => 'id',
+                'eligibleSql' => "(expires_at < {$older(24)} OR (revoked_at IS NOT NULL AND revoked_at < {$older(24)}))",
+                'activeSql' => "(expires_at >= {$nowExpr} AND revoked_at IS NULL)",
+                'retentionRule' => 'expired or revoked > 24h (active sessions preserved)',
+            ],
+            'refresh_tokens' => [
+                'key' => 'id',
+                'eligibleSql' => "(expires_at < {$older(168)} OR (revoked_at IS NOT NULL AND revoked_at < {$older(168)}))",
+                'activeSql' => "(expires_at >= {$nowExpr} AND revoked_at IS NULL)",
+                'retentionRule' => 'expired or revoked > 7d (active sessions preserved)',
+            ],
+            'rate_limits' => [
+                'key' => null,
+                'eligibleSql' => "(window_started_at < {$older(48)} AND (blocked_until IS NULL OR blocked_until < {$nowExpr}))",
+                'activeSql' => "(window_started_at >= {$older(48)} OR (blocked_until IS NOT NULL AND blocked_until >= {$nowExpr}))",
+                'retentionRule' => 'window > 48h and not currently blocked',
+            ],
+        ];
+
+        $tablesReport = [];
+        $totalEligible = 0;
+        $totalAffected = 0;
+
+        foreach ($targets as $table => $spec) {
+            $t0 = microtime(true);
+            $eligibleSql = $spec['eligibleSql'];
+            $activeSql = $spec['activeSql'];
+
+            $totalRows = (int) $this->pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
+            $eligible = (int) $this->pdo->query("SELECT COUNT(*) FROM {$table} WHERE {$eligibleSql}")->fetchColumn();
+            $activePreserved = (int) $this->pdo->query("SELECT COUNT(*) FROM {$table} WHERE {$activeSql}")->fetchColumn();
+            $estimatedBatches = $eligible > 0 ? (int) ceil($eligible / $safeBatch) : 0;
+
+            $affected = 0;
+            $batchesRun = 0;
+            if (!$dryRun && $eligible > 0 && $safeMaxBatches > 0) {
+                for ($i = 0; $i < $safeMaxBatches; $i++) {
+                    $removed = 0;
+                    if ($spec['key'] !== null) {
+                        $key = $spec['key'];
+                        if ($mysql) {
+                            $removed = (int) $this->pdo->exec(
+                                "DELETE FROM {$table} WHERE {$eligibleSql} ORDER BY {$key} ASC LIMIT {$safeBatch}"
+                            );
+                        } else {
+                            $ids = $this->pdo->query(
+                                "SELECT {$key} FROM {$table} WHERE {$eligibleSql} ORDER BY {$key} ASC LIMIT {$safeBatch}"
+                            )->fetchAll(PDO::FETCH_COLUMN) ?: [];
+                            if ($ids !== []) {
+                                $cleanIds = implode(',', array_map('intval', $ids));
+                                $removed = (int) $this->pdo->exec(
+                                    "DELETE FROM {$table} WHERE {$key} IN ({$cleanIds}) AND {$eligibleSql}"
+                                );
+                            }
+                        }
+                    } else {
+                        if ($mysql) {
+                            $removed = (int) $this->pdo->exec(
+                                "DELETE FROM {$table} WHERE {$eligibleSql} LIMIT {$safeBatch}"
+                            );
+                        } else {
+                            $removed = (int) $this->pdo->exec(
+                                "DELETE FROM {$table} WHERE rowid IN (SELECT rowid FROM {$table} WHERE {$eligibleSql} LIMIT {$safeBatch}) AND {$eligibleSql}"
+                            );
+                        }
+                    }
+                    $batchesRun++;
+                    $affected += $removed;
+                    if ($removed < $safeBatch) {
+                        break;
+                    }
+                }
+            }
+
+            $remaining = max(0, $eligible - $affected);
+            $totalEligible += $eligible;
+            $totalAffected += $affected;
+
+            $tablesReport[$table] = [
+                'totalRows' => $totalRows,
+                'eligibleForDeletion' => $eligible,
+                'activeSessionsPreserved' => $activePreserved,
+                'batchSize' => $safeBatch,
+                'estimatedBatches' => $estimatedBatches,
+                'batchesRun' => $batchesRun,
+                'affected' => $affected,
+                'remainingEligible' => $remaining,
+                'done' => $dryRun ? true : ($remaining === 0),
+                'retentionRule' => $spec['retentionRule'],
+                'durationMs' => round((microtime(true) - $t0) * 1000, 2),
+            ];
+        }
+
+        return [
+            'dryRun' => $dryRun,
+            'executed' => !$dryRun && $totalAffected > 0,
+            'batchSize' => $safeBatch,
+            'maxBatches' => $safeMaxBatches,
+            'totalEligible' => $totalEligible,
+            'totalAffected' => $totalAffected,
+            'durationMs' => round((microtime(true) - $startedAt) * 1000, 2),
+            'generatedAt' => gmdate(DATE_ATOM),
+            'tables' => $tablesReport,
+        ];
+    }
 }

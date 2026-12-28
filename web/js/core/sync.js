@@ -187,9 +187,28 @@ export class YadinSyncManager {
     let cursor = Number(await this.db.getMeta(cursorKey, 0));
     let hasMore = true;
     let totalApplied = 0;
+    let resyncAttempted = false;
+    let resyncTriggered = false;
 
     while (hasMore) {
       const res = await this.api.syncPull(cursor, 500);
+      if (res?.cursorExpired === true && !resyncAttempted) {
+        resyncAttempted = true;
+        resyncTriggered = true;
+        const resetCursor = Math.max(0, Number(res.recommendedResetCursor ?? 0) || 0);
+        // Never wipe local stores or pending outbox ops; refresh personal/settings using pending-aware upserts.
+        if (typeof this.syncPersonalVocabulary === 'function') {
+          try { await this.syncPersonalVocabulary(userId); } catch { /* preserve offline state */ }
+        }
+        if (typeof this.syncSettingsFromServer === 'function') {
+          try { await this.syncSettingsFromServer(userId); } catch { /* preserve offline state */ }
+        }
+        cursor = resetCursor;
+        await this.db.setMeta(cursorKey, cursor);
+        hasMore = true;
+        continue;
+      }
+
       const changes = res?.changes || [];
       for (const ch of changes) {
         await this._applyPulledChange(userId, ch);
@@ -206,6 +225,9 @@ export class YadinSyncManager {
     }
 
     await this.db.setMeta(cursorKey, cursor);
+    if (resyncTriggered) {
+      await this.db.setMeta(`sync_cursor_resync_at:${userId}`, new Date().toISOString());
+    }
     return totalApplied;
   }
 

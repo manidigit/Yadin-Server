@@ -769,8 +769,10 @@ class CloudSyncManager(
         var cursor = initialCursor
         var totalApplied = 0
         var lastServerTime = ""
+        var resyncAttempted = false
 
-        for (page in 0 until MAX_PULL_PAGES) {
+        var page = 0
+        while (page < MAX_PULL_PAGES) {
             if (page > 0) {
                 delay(50)
             }
@@ -787,6 +789,22 @@ class CloudSyncManager(
             if (resp.serverTime.isNotBlank()) {
                 lastServerTime = resp.serverTime
             }
+            if (resp.cursorExpired && !resyncAttempted) {
+                resyncAttempted = true
+                // حفظ کامل داده‌های محلی و صف outbox؛ فقط همگام‌سازی مجدد افزایشی با قواعد ادغام امن
+                try {
+                    pullInitialSettingsFromServer()
+                } catch (_: Exception) {
+                }
+                try {
+                    pullInitialPersonalVocabularyFromServer()
+                } catch (_: Exception) {
+                }
+                cursor = (resp.recommendedResetCursor ?: 0L).coerceAtLeast(0L)
+                syncDao.setMeta(SyncMetadataEntity(cursorKey, cursor.toString()))
+                page = 0
+                continue
+            }
             if (resp.changes.isNotEmpty()) {
                 totalApplied += applyServerChangesTransactionally(resp.changes)
             }
@@ -797,6 +815,7 @@ class CloudSyncManager(
             if (!resp.hasMore || resp.changes.isEmpty()) {
                 break
             }
+            page++
         }
 
         return PullOutcome(totalApplied, lastServerTime)

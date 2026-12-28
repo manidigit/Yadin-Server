@@ -156,6 +156,24 @@ export function createAdminActions({
     }
   },
 
+  loadAdminOptimizationDiagnostics: async () => {
+    if (state.user?.role !== 'admin' || state.adminOptimizationDiagBusy) return;
+    state.adminOptimizationDiagBusy = true;
+    state.adminOptimizationDiagError = null;
+    render();
+    try {
+      const report = await api.adminOptimizationDiagnostics();
+      state.adminOptimizationDiagReport = report || null;
+      showToast('گزارش تخصصی بهینه‌سازی (فقط‌خواندنی) دریافت شد.', 'success');
+    } catch (e) {
+      state.adminOptimizationDiagError = e instanceof ApiError ? e.message : 'خطا در دریافت گزارش تخصصی بهینه‌سازی';
+      showToast(state.adminOptimizationDiagError, 'error');
+    } finally {
+      state.adminOptimizationDiagBusy = false;
+      render();
+    }
+  },
+
   loadAdminSnapshotDiagnostics: async () => {
     if (state.user?.role !== 'admin' || state.adminSnapshotDiagBusy) return;
     state.adminSnapshotDiagBusy = true;
@@ -501,6 +519,33 @@ export function createAdminActions({
     } finally {
       state.adminPersianCatalogBusy = false;
       render();
+    }
+  },
+
+  copyAdminOptimizationDiagnostics: async () => {
+    if (!state.adminOptimizationDiagReport) return;
+    const text = JSON.stringify(state.adminOptimizationDiagReport, null, 2);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        showToast('گزارش تخصصی JSON در کلیپ‌بورد کپی شد.', 'success');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.getElementById('admin-opt-diag-json');
+      if (ta) {
+        ta.focus();
+        ta.select();
+        if (document.execCommand && document.execCommand('copy')) {
+          showToast('گزارش تخصصی JSON کپی شد.', 'success');
+          return;
+        }
+      }
+    } catch {
+      // Ignore
     }
   },
 

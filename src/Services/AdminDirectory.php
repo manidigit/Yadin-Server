@@ -213,42 +213,143 @@ trait AdminDirectory
 
     public function learningSummary(string $id, string $direction): array
     {
-        if (!in_array($direction,['NORMAL','REVERSE'],true)) throw new ApiException('VALIDATION_ERROR','Invalid direction.',422);
+        if (!in_array($direction, ['NORMAL', 'REVERSE'], true)) {
+            throw new ApiException('VALIDATION_ERROR', 'Invalid direction.', 422);
+        }
         $row = $this->profileTarget($id);
-        $uid = $row['id'];
-        $st = $this->pdo->prepare("SELECT COUNT(DISTINCT CASE WHEN last_reviewed_day IS NOT NULL OR stage<>'DAILY' OR sm2_repetitions>0 OR fsrs_reps>0 THEN concept_id END) practiced,
-            COUNT(DISTINCT CASE WHEN stage='LEARNED' THEN concept_id END) learned
-            FROM user_learning_states s JOIN concepts c ON c.id=s.concept_id
-            WHERE s.user_id=? AND s.direction=? AND s.deleted_at IS NULL
-            AND c.active=1 AND c.deleted_at IS NULL
-            AND ((c.owner_user_id IS NULL AND c.status='published') OR c.owner_user_id=s.user_id)");
-        $st->execute([$uid,$direction]);
-        $counts = $st->fetch(PDO::FETCH_ASSOC);
-        $st = $this->pdo->prepare('SELECT COUNT(*) FROM user_achievements WHERE user_id=? AND unlocked_at IS NOT NULL');
+        $uid = (int) $row['id'];
+        $tz = (string) ($row['time_zone'] ?? 'UTC');
+
+        $useUcs = \Yadin\Support\V5CutoverConfig::isLazyCardStateReadsEnabled() && $this->hasUserCardStateTable();
+        if ($useUcs) {
+            return $this->buildLearningSummaryFromSource($uid, $direction, $tz, 'user_card_state');
+        }
+        return $this->buildLearningSummaryFromSource($uid, $direction, $tz, 'user_learning_states');
+    }
+
+    /**
+     * Compares legacy user_learning_states summary against user_card_state summary
+     * for a single user and learning direction without mutating any data.
+     *
+     * @return array<string, mixed>
+     */
+    public function compareLearningSummary(string $id, string $direction): array
+    {
+        if (!in_array($direction, ['NORMAL', 'REVERSE'], true)) {
+            throw new ApiException('VALIDATION_ERROR', 'Invalid direction.', 422);
+        }
+        $row = $this->profileTarget($id);
+        $uid = (int) $row['id'];
+        $tz = (string) ($row['time_zone'] ?? 'UTC');
+
+        $legacy = $this->buildLearningSummaryFromSource($uid, $direction, $tz, 'user_learning_states');
+        $ucsAvailable = $this->hasUserCardStateTable();
+        $ucs = $ucsAvailable
+            ? $this->buildLearningSummaryFromSource($uid, $direction, $tz, 'user_card_state')
+            : null;
+
+        $diff = null;
+        $matches = false;
+        if ($ucs !== null) {
+            $diff = [
+                'practicedCount' => (int) $ucs['practicedCount'] - (int) $legacy['practicedCount'],
+                'learnedCount' => (int) $ucs['learnedCount'] - (int) $legacy['learnedCount'],
+                'streakDays' => (int) $ucs['streakDays'] - (int) $legacy['streakDays'],
+            ];
+            $matches = $diff['practicedCount'] === 0
+                && $diff['learnedCount'] === 0
+                && $diff['streakDays'] === 0;
+        }
+
+        return [
+            'direction' => $direction,
+            'userCardStateAvailable' => $ucsAvailable,
+            'matches' => $matches,
+            'diff' => $diff,
+            'legacy' => $legacy,
+            'userCardState' => $ucs,
+        ];
+    }
+
+    private function hasUserCardStateTable(): bool
+    {
+        try {
+            $this->pdo->query('SELECT 1 FROM user_card_state LIMIT 0');
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildLearningSummaryFromSource(int $uid, string $direction, string $timeZone, string $source): array
+    {
+        $isUcs = ($source === 'user_card_state');
+        $table = $isUcs ? 'user_card_state' : 'user_learning_states';
+        $practicedExpr = $isUcs
+            ? "last_reviewed_day IS NOT NULL OR stage <> 'DAILY' OR sm2_repetitions > 0 OR fsrs_reps > 0 OR total_reviews > 0"
+            : "last_reviewed_day IS NOT NULL OR stage <> 'DAILY' OR sm2_repetitions > 0 OR fsrs_reps > 0";
+
+        $st = $this->pdo->prepare(
+            "SELECT COUNT(DISTINCT CASE WHEN {$practicedExpr} THEN concept_id END) practiced,
+                    COUNT(DISTINCT CASE WHEN stage = 'LEARNED' THEN concept_id END) learned
+             FROM {$table} s
+             JOIN concepts c ON c.id = s.concept_id
+             WHERE s.user_id = ? AND s.direction = ? AND s.deleted_at IS NULL
+               AND c.active = 1 AND c.deleted_at IS NULL
+               AND ((c.owner_user_id IS NULL AND c.status = 'published') OR c.owner_user_id = s.user_id)"
+        );
+        $st->execute([$uid, $direction]);
+        $counts = $st->fetch(PDO::FETCH_ASSOC) ?: ['practiced' => 0, 'learned' => 0];
+
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM user_achievements WHERE user_id = ? AND unlocked_at IS NOT NULL');
         $st->execute([$uid]);
-        $achievements = (int)$st->fetchColumn();
-        $st = $this->pdo->prepare('SELECT MAX(last_sync_at) FROM devices WHERE user_id=?');
+        $achievements = (int) $st->fetchColumn();
+
+        $st = $this->pdo->prepare('SELECT MAX(last_sync_at) FROM devices WHERE user_id = ?');
         $st->execute([$uid]);
         $sync = $st->fetchColumn();
-        $st = $this->pdo->prepare('SELECT reviewed_day, MAX(reviewed_at) latest FROM user_review_history WHERE user_id=? GROUP BY reviewed_day ORDER BY reviewed_day DESC');
+
+        $st = $this->pdo->prepare('SELECT reviewed_day, MAX(reviewed_at) latest FROM user_review_history WHERE user_id = ? GROUP BY reviewed_day ORDER BY reviewed_day DESC');
         $st->execute([$uid]);
-        $days = $st->fetchAll(PDO::FETCH_KEY_PAIR);
-        $latest = $days ? (int)max($days) : null;
-        $st = $this->pdo->prepare("SELECT DISTINCT last_reviewed_day FROM user_learning_states s JOIN concepts c ON c.id=s.concept_id WHERE s.user_id=? AND s.deleted_at IS NULL AND c.active=1 AND c.deleted_at IS NULL AND ((c.owner_user_id IS NULL AND c.status='published') OR c.owner_user_id=s.user_id) AND last_reviewed_day IS NOT NULL");
+        $days = $st->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+        $latest = $days ? (int) max($days) : null;
+
+        $st = $this->pdo->prepare(
+            "SELECT DISTINCT last_reviewed_day
+             FROM {$table} s
+             JOIN concepts c ON c.id = s.concept_id
+             WHERE s.user_id = ? AND s.deleted_at IS NULL
+               AND c.active = 1 AND c.deleted_at IS NULL
+               AND ((c.owner_user_id IS NULL AND c.status = 'published') OR c.owner_user_id = s.user_id)
+               AND last_reviewed_day IS NOT NULL"
+        );
         $st->execute([$uid]);
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $day) $days[$day] = true;
-        $today = new \DateTimeImmutable(SubscriptionEvaluator::quotaDayForTimestamp(time(), $row['time_zone'] ?? 'UTC'));
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $day) {
+            $days[(string) $day] = true;
+        }
+
+        $today = new \DateTimeImmutable(SubscriptionEvaluator::quotaDayForTimestamp(time(), $timeZone !== '' ? $timeZone : 'UTC'));
         $cursor = isset($days[$today->format('Y-m-d')]) ? $today : $today->modify('-1 day');
         $streak = 0;
         while (isset($days[$cursor->format('Y-m-d')])) {
             $streak++;
             $cursor = $cursor->modify('-1 day');
         }
+
         return [
-            'direction'=>$direction,'practicedCount'=>(int)$counts['practiced'],'learnedCount'=>(int)$counts['learned'],
-            'achievementCount'=>$achievements,'learningStage'=>min(20,1+$achievements),'streakDays'=>$streak,
-            'lastActivityAt'=>$latest,'lastSyncAt'=>$sync ? str_replace(' ','T',$sync).'Z' : null,
-            'asOf'=>gmdate('c'),
+            'direction' => $direction,
+            'source' => $source,
+            'practicedCount' => (int) ($counts['practiced'] ?? 0),
+            'learnedCount' => (int) ($counts['learned'] ?? 0),
+            'achievementCount' => $achievements,
+            'learningStage' => min(20, 1 + $achievements),
+            'streakDays' => $streak,
+            'lastActivityAt' => $latest,
+            'lastSyncAt' => $sync ? str_replace(' ', 'T', (string) $sync) . 'Z' : null,
+            'asOf' => gmdate('c'),
         ];
     }
 }

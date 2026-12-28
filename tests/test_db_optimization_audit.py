@@ -200,9 +200,9 @@ class DbOptimizationAuditTest(unittest.TestCase):
             self.assertGreater(len(php_deps[table]["read"]), 0, table)
             self.assertGreater(len(php_deps[table]["write"]), 0, table)
 
-        # Dynamic INSERT IGNORE / INSERT OR IGNORE INTO write in SyncService.php:2074
+        # Dynamic INSERT IGNORE / INSERT OR IGNORE INTO write in SyncService.php
         self.assertTrue(
-            any("SyncService.php:2074" in loc for loc in php_deps["user_review_attempts"]["write"]),
+            any(loc.startswith("src/Services/SyncService.php:") for loc in php_deps["user_review_attempts"]["write"]),
             php_deps["user_review_attempts"]["write"],
         )
 
@@ -216,13 +216,28 @@ class DbOptimizationAuditTest(unittest.TestCase):
             )
         )
 
-        self.assertTrue(
-            any(
-                d["kind"] == "column_name_mismatch" and d["location"] == "src/Services/SyncService.php:1413"
-                for d in report["knownDefects"]
-            ),
-            report["knownDefects"],
-        )
+        self.assertEqual(report["knownDefects"], [])
+
+        app_php = (ROOT / "src" / "App.php").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/admin/g23-merge", app_php)
+        self.assertIn("/api/v1/admin/g23-preview/page", app_php)
+        self.assertIn("/api/v1/admin/diagnostics/optimization", app_php)
+        self.assertIn("/api/v1/admin/diagnostics/auth-cleanup-preview", app_php)
+        self.assertIn("/api/v1/admin/users/{id}/learning-summary/compare", app_php)
+
+        translator = (ROOT / "src" / "Services" / "LegacyIngressTranslator.php").read_text(encoding="utf-8")
+        self.assertIn("public const ACTIVATED = false;", translator)
+
+        sync_php = (ROOT / "src" / "Services" / "SyncService.php").read_text(encoding="utf-8")
+        self.assertIn("'cursorExpired'", sync_php)
+        self.assertIn("reconciliation_status", sync_php)
+        self.assertNotIn("resolution_status", sync_php)
+
+        web_sync = (ROOT / "web" / "js" / "core" / "sync.js").read_text(encoding="utf-8")
+        self.assertIn("cursorExpired", web_sync)
+
+        android_models = (ROOT / "android-reference" / "app" / "src" / "main" / "java" / "com" / "manidigit" / "yadin" / "data" / "remote" / "CloudModels.kt").read_text(encoding="utf-8")
+        self.assertIn("val cursorExpired: Boolean = false", android_models)
 
         self.assertGreater(len(report["webDualWriteRefs"]), 0)
         self.assertGreater(len(report["androidUserCardStateRefs"]), 0)

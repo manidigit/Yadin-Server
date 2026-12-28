@@ -122,17 +122,116 @@ final class DatabaseOptimizationDiagnosticsService
             && ($difficultyParity['missingNonDefaultInUcs'] === 0)
             && ($difficultyParity['veryHardRegressions'] === 0);
 
+        $totalDataBytes = 0;
+        $totalIndexBytes = 0;
+        $totalFreeBytes = 0;
+        $totalRowsApprox = 0;
+        foreach ($tables as &$t) {
+            $t['dataMb'] = round(((int) $t['dataBytes']) / 1048576, 3);
+            $t['indexMb'] = round(((int) $t['indexBytes']) / 1048576, 3);
+            $t['freeMb'] = round(((int) $t['freeBytes']) / 1048576, 3);
+            $t['totalMb'] = round(((int) $t['totalBytes']) / 1048576, 3);
+            $t['rowsIsApproximate'] = $isMysql && strtolower((string) ($t['engine'] ?? '')) === 'innodb';
+            $totalDataBytes += (int) $t['dataBytes'];
+            $totalIndexBytes += (int) $t['indexBytes'];
+            $totalFreeBytes += (int) $t['freeBytes'];
+            $totalRowsApprox += (int) $t['rows'];
+        }
+        unset($t);
+        $totalAllocatedBytes = $totalDataBytes + $totalIndexBytes;
+        $reclaimableRatio = $totalAllocatedBytes > 0
+            ? round(($totalFreeBytes / $totalAllocatedBytes) * 100, 2)
+            : 0.0;
+
+        $dualWriteStatus = \Yadin\Support\V5CutoverConfig::statusSnapshot(isset($existing['user_card_state']));
+        $dualWriteStatus['legacyIngressTranslatorActivated'] = LegacyIngressTranslator::ACTIVATED;
+
+        $practicedLegacy = (int) ($learningParity['legacyPracticedRows'] ?? 0);
+        $missingPracticed = (int) ($learningParity['missingPracticedInUcs'] ?? 0);
+        $migratedPracticed = max(0, $practicedLegacy - $missingPracticed);
+        $learningCoveragePct = $practicedLegacy > 0
+            ? round(($migratedPracticed / $practicedLegacy) * 100, 2)
+            : 100.0;
+
+        $nonDefaultDiff = (int) ($difficultyParity['legacyNonDefaultRows'] ?? 0);
+        $missingNonDefault = (int) ($difficultyParity['missingNonDefaultInUcs'] ?? 0);
+        $migratedDiff = max(0, $nonDefaultDiff - $missingNonDefault);
+        $difficultyCoveragePct = $nonDefaultDiff > 0
+            ? round(($migratedDiff / $nonDefaultDiff) * 100, 2)
+            : 100.0;
+
+        $learningMigrationStatus = [
+            'userCardStateTableExists' => isset($existing['user_card_state']),
+            'practicedLearningCoveragePercent' => $learningCoveragePct,
+            'nonDefaultDifficultyCoveragePercent' => $difficultyCoveragePct,
+            'legacyPracticedRows' => $practicedLegacy,
+            'missingPracticedInUcs' => $missingPracticed,
+            'legacyNonDefaultDifficultyRows' => $nonDefaultDiff,
+            'missingNonDefaultDifficultyInUcs' => $missingNonDefault,
+            'reconciliationTotalRows' => (int) ($reconciliation['total'] ?? 0),
+            'reconciliationByStatus' => $reconciliation['byStatus'] ?? [],
+            'allStateParityGatesPass' => $allGatesPass,
+        ];
+
+        $provableRedundancy = [
+            'untouchedLegacyLearningRows' => (int) ($learningParity['legacyUntouchedRows'] ?? 0),
+            'defaultLegacyDifficultyRows' => max(
+                0,
+                (int) ($difficultyParity['legacyTotalRows'] ?? 0) - (int) ($difficultyParity['legacyNonDefaultRows'] ?? 0)
+            ),
+            'contentsMatchedPairRows' => max(
+                0,
+                (int) ($contentsAudit['totalRows'] ?? 0)
+                - (int) ($contentsAudit['nonEsFaRows'] ?? 0)
+                - (int) ($contentsAudit['nonTermTranslationTypeRows'] ?? 0)
+                - (int) ($contentsAudit['unmatchedTextRows'] ?? 0)
+            ),
+            'contentsUniqueNonPairRows' => (int) ($contentsAudit['nonEsFaRows'] ?? 0)
+                + (int) ($contentsAudit['nonTermTranslationTypeRows'] ?? 0)
+                + (int) ($contentsAudit['unmatchedTextRows'] ?? 0),
+            'closedSessionItemsCount' => (int) ($historyAndStats['closedSessionItemsCount'] ?? 0),
+            'reviewHistoryOptionsJsonBytes' => (int) ($historyAndStats['reviewHistory']['optionsJsonBytes'] ?? 0),
+            'vocabularyChangesPayloadJsonBytes' => (int) ($growthTables['vocabulary_changes']['payloadJsonBytes'] ?? 0),
+            'syncChangeLogPayloadJsonBytes' => (int) ($growthTables['sync_change_log']['payloadJsonBytes'] ?? 0),
+            'syncOperationsResultJsonBytes' => (int) ($growthTables['sync_operations']['resultJsonBytes'] ?? 0),
+            'expiredAccessTokens' => (int) ($growthTables['access_tokens']['expiredOrRevoked'] ?? 0),
+            'expiredRefreshTokens' => (int) ($growthTables['refresh_tokens']['expiredOrRevoked'] ?? 0),
+            'staleRateLimitsOver2d' => (int) ($growthTables['rate_limits']['staleOver2d'] ?? 0),
+        ];
+
+        $authCleanupPreview = $this->runSafe(
+            $warnings,
+            'authCleanupPreview',
+            ['dryRun' => true, 'executed' => false, 'tables' => []],
+            fn(): array => (new DatabaseMaintenanceService($this->pdo))->dryRunExpiredAuthAndRateLimits()
+        );
+
         return [
             'generatedAt' => gmdate(DATE_ATOM),
             'databaseEngine' => $isMysql ? 'mariadb' : $driver,
+            'phpVersion' => PHP_VERSION,
             'readOnly' => true,
             'legacyCleanupPermitted' => false,
             'summary' => [
                 'tableCount' => count($tables),
+                'totalRowsApprox' => $totalRowsApprox,
+                'totalDataBytes' => $totalDataBytes,
+                'totalIndexBytes' => $totalIndexBytes,
+                'totalAllocatedBytes' => $totalAllocatedBytes,
+                'totalFreeBytes' => $totalFreeBytes,
+                'totalDataMb' => round($totalDataBytes / 1048576, 3),
+                'totalIndexMb' => round($totalIndexBytes / 1048576, 3),
+                'totalAllocatedMb' => round($totalAllocatedBytes / 1048576, 3),
+                'totalFreeMb' => round($totalFreeBytes / 1048576, 3),
+                'reclaimableRatioPercent' => $reclaimableRatio,
                 'roles' => $rolesSummary,
                 'allStateParityGatesPass' => $allGatesPass,
             ],
             'tables' => $tables,
+            'dualWriteStatus' => $dualWriteStatus,
+            'learningMigrationStatus' => $learningMigrationStatus,
+            'provableRedundancy' => $provableRedundancy,
+            'authCleanupPreview' => $authCleanupPreview,
             'contentsRedundancy' => $contentsAudit,
             'learningStateParity' => $learningParity,
             'difficultyStateParity' => $difficultyParity,
@@ -551,12 +650,16 @@ final class DatabaseOptimizationDiagnosticsService
                     )->fetchColumn();
                 }
 
+                $rows7d = (int) ($r['rows_7d'] ?? 0);
+                $rows30d = (int) ($r['rows_30d'] ?? 0);
                 return array_merge([
                     'available' => true,
                     'totalRows' => (int) ($r['total_rows'] ?? 0),
                     'rowsLast24h' => (int) ($r['rows_24h'] ?? 0),
-                    'rowsLast7d' => (int) ($r['rows_7d'] ?? 0),
-                    'rowsLast30d' => (int) ($r['rows_30d'] ?? 0),
+                    'rowsLast7d' => $rows7d,
+                    'rowsLast30d' => $rows30d,
+                    'avgRowsPerDay7d' => round($rows7d / 7, 2),
+                    'avgRowsPerDay30d' => round($rows30d / 30, 2),
                     'oldestAt' => $r['oldest_at'] !== null ? (string) $r['oldest_at'] : null,
                     'newestAt' => $r['newest_at'] !== null ? (string) $r['newest_at'] : null,
                 ], $extra);

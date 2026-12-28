@@ -243,4 +243,65 @@
 | دسته | اقدام‌ها | دلیل |
 | --- | --- | --- |
 | **مستقل از پاک‌سازی زبان‌ها (G23)** — قابل شروع پس از تأیید هر مرحله | ۱) اصلاح باگ `resolution_status` → `reconciliation_status` در `SyncService.php:1413`.<br>۲) انتشار `deleted_at` در دوگانه‌نویسی (`SyncService.php:413-431, 653-671`).<br>۳) انتقال `AdminDirectory::learningSummary()` به `user_card_state`.<br>۴) افزودن سیگنال `cursor_expired` برای دستگاه‌های آفلاین >۱۴ روز قبل از حذف `review_history` از `sync_change_log`.<br>۵) پاک‌سازی ایمن `access_tokens`, `refresh_tokens`, `rate_limits` منقضی/لغوشده.<br>۶) افزودن `Legacy Ingress Translator` و سپس خاموش کردن `V5_LEGACY_DUAL_WRITE` (بدون حذف جدول).<br>۷) اجرای ابزارهای تشخیصی فقط‌خواندنی روی بکاپ/تولید برای ثبت اعداد واقعی. | هیچ‌کدام به `contents`، `g23_restore`، ساختار `translations`/`concept_relations` یا نسخه ۱۴۹ دست نمی‌زنند. |
-| **باید منتظر پایان کامل پاک‌سازی زبان‌ها (G23) بمانند** | ۱) اتصال مسیر `DatabaseOptimizationDiagnosticsService` به `src/App.php` (فقط برای جلوگیری از تداخل ویرایش هم‌زمان با جلسه G23).<br>۲) هرگونه تغییر/آرشیو/بازنشستگی جدول `contents`.<br>۳) هرگونه تغییر در ستون‌های dual-ID جداول `translations` و `concept_relations`.<br>۴) حذف یا آرشیو `g23_restore` و تغییر در تاریخچه `vocabulary_revisions` (نسخه ۱۴۹).<br>۵) پاک‌سازی یا آرشیو `catalog_id_mappings` و `catalog_ambiguity_audit`.<br>۶) حذف فیزیکی جداول `user_learning_states` و `user_difficulty_states` و پاک‌سازی `options_json` قدیمی یا `payload_json` نسخه ۱۴۹ در `vocabulary_changes`. | مستقیماً به `G23Preview`، `G23Merge`، `g23_restore` یا امنیت بازگردانی نسخه ۱۴۹ وابسته‌اند. |
+| **باید منتظر پایان کامل پاک‌سازی زبان‌ها (G23) بمانند** | ۱) هرگونه تغییر/آرشیو/بازنشستگی جدول `contents`.<br>۲) هرگونه تغییر در ستون‌های dual-ID جداول `translations` و `concept_relations`.<br>۳) حذف یا آرشیو `g23_restore` و تغییر در تاریخچه `vocabulary_revisions` (نسخه ۱۴۹).<br>۴) پاک‌سازی یا آرشیو `catalog_id_mappings` و `catalog_ambiguity_audit`.<br>۵) حذف فیزیکی جداول `user_learning_states` و `user_difficulty_states` و پاک‌سازی `options_json` قدیمی یا `payload_json` نسخه ۱۴۹ در `vocabulary_changes`. | مستقیماً به `G23Preview`، `G23Merge`، `g23_restore` یا امنیت بازگردانی نسخه ۱۴۹ وابسته‌اند. |
+
+---
+
+## ۱۳. وضعیت اجرای فاز دوم (پیاده‌سازی‌شده و آماده CI)
+
+> تمام محدودیت‌های قطعی رعایت شده‌اند: `V5_LEGACY_DUAL_WRITE` خاموش نشده، هیچ جدول یا ستونی حذف نشده، هیچ سابقه کاربری یا لاگی پاک نشده، هیچ تغییری در محتوای زبانی ایجاد نشده، هیچ نسخه جدیدی از کلمات منتشر نشده، و تمام مسیرهای G23 (`/api/v1/admin/g23-merge`، `/api/v1/admin/g23-preview/page` و `previewCard`) دست‌نخورده حفظ شده‌اند.
+
+### ۱۳.۱. تغییرات پیاده‌سازی‌شده
+
+1. **اصلاح باگ `resolution_status` → `reconciliation_status`:** در `src/Services/SyncService.php` اصلاح شد؛ اسکن خودکار مخزن اکنون **صفر** خطای نام ستون گزارش می‌کند.
+2. **اصلاح انتقال `deleted_at` در دوگانه‌نویسی و جلوگیری از احیای ناخواسته:**
+   - افزودن `dualWriteSoftDeleteUserCardState()` در `SyncService.php` و فراخوانی آن هنگام `delete` در `applyLearningState()` و `applyDifficultyState()`.
+   - جلوگیری از پاک کردن `deleted_at` با upsert قدیمی یا دست‌نخورده در `dualWriteUserCardStateFromLearning()`، `dualWriteUserCardStateFromDifficulty()`، `applyLearningState()`، `applyDifficultyState()` و `applyUserCardState()` (با حفظ یکنواخت `has_reached_very_hard` و سازگاری کامل با کلاینت‌های قدیمی).
+3. **به‌روزرسانی `AdminDirectory::learningSummary()` با `user_card_state` و تفکیک جهت:**
+   - استفاده از `user_card_state` با حفظ تفکیک دقیق `NORMAL` / `REVERSE` هنگام فعال بودن `V5_LAZY_CARD_STATE_READS` و وجود جدول، همراه با fallback امن به `user_learning_states`.
+   - افزودن `compareLearningSummary()` و مسیر فقط‌خواندنی `GET /api/v1/admin/users/{id}/learning-summary/compare` برای مقایسه دو روش پیش از جابه‌جایی نهایی.
+4. **پیاده‌سازی `cursor_expired` در سرور، وب و اندروید (بدون حذف هیچ لاگی):**
+   - سرور (`SyncService::pull()`): محاسبه بدون خطای مثبت کاذب `cursorExpired` (`HISTORY_LOG_PRUNED` / `CURSOR_AHEAD_OF_SERVER`)، `earliestAvailableCursor`، `latestCursor` و `recommendedResetCursor`.
+   - وب (`web/js/core/sync.js`): هنگام `cursorExpired` یک بار بازهمگام‌سازی امن (`syncPersonalDataFromServer` + `syncSettingsFromServer` + pull از `0`) بدون پاک کردن داده‌های محلی یا صف آفلاین.
+   - اندروید (`CloudModels.kt`، `CloudSyncManager.kt`): فیلدهای اختیاری سازگار با نسخه‌های قبل در `SyncPullResponse` و یک بار بازهمگام‌سازی امن بدون حذف داده‌های Room یا صف `sync_outbox`.
+   - نسخه اندروید به‌صورت اتمیک با `scripts/bump_android_version.py --auto` به **`6.7`** ارتقا یافت.
+5. **طراحی و پیاده‌سازی پاک‌سازی کنترل‌شده توکن‌ها و `rate_limits` در حالت Dry Run:**
+   - افزودن `dryRunExpiredAuthAndRateLimits()` و `cleanupExpiredAuthAndRateLimits(bool $dryRun = true, int $batchSize = 1000, int $maxBatches = 10)` در `DatabaseMaintenanceService.php` با پردازش دسته‌ای محدود، زمان‌سنجی `durationMs`، حفظ کامل نشست‌های فعال (`expires_at >= now AND revoked_at IS NULL`) و بلاک‌های فعال `rate_limits`.
+   - اتصال پیش‌نمایش فقط‌خواندنی `GET /api/v1/admin/diagnostics/auth-cleanup-preview` (همیشه `dryRun = true`؛ **هیچ پاک‌سازی واقعی اجرا نشده است**).
+6. **تکمیل `DatabaseOptimizationDiagnosticsService` (MariaDB 10.6 + PHP 8.3) و اتصال فقط‌خواندنی به پنل مدیریت:**
+   - گزارش کامل حجم داده و ایندکس هر جدول (`dataMb`/`indexMb`/`totalMb`)، تعداد رکوردها (با برچسب تقریبی بودن برای InnoDB)، فضای قابل بازیابی (`totalFreeMb` و `reclaimableRatioPercent`)، نرخ رشد (`avgRowsPerDay7d`/`30d`)، مغایرت جداول قدیمی و جدید، وضعیت `dualWriteStatus`، پیشرفت انتقال یادگیری (`learningMigrationStatus`)، میزان افزونگی قابل اثبات (`provableRedundancy`) و پیش‌نمایش `authCleanupPreview`.
+   - اتصال مسیر فقط‌خواندنی `GET /api/v1/admin/diagnostics/optimization` در `src/App.php` و `AdminUsersController.php` و افزودن پنل فقط‌خواندنی در `web/js/ui/adminStorageAndOtaCards.js` (بدون تغییر `web/js/ui/adminView.js` و بدون آسیب به `previewCard` مربوط به G23).
+7. **طراحی و پیاده‌سازی `LegacyIngressTranslator` (غیرفعال عملیاتی):**
+   - ایجاد `src/Services/LegacyIngressTranslator.php` با `public const ACTIVATED = false;` و تست کامل قواعد ادغام امن (`BLOCK_RESURRECTION`، `BLOCK_UNTOUCHED_DOWNGRADE`، حفظ یکنواخت `hasReachedVeryHard` و حفظ شمارنده‌های جمعی)، بدون فراخوانی در `SyncService::push()`.
+
+### ۱۳.۲. گزارش صادقانه تست‌های اجراشده و اجرانشده
+
+| دسته تست | ابزار / فایل | وضعیت واقعی در این محیط | دلیل / جزئیات |
+| --- | --- | --- | --- |
+| **تست‌های وب و ESM** | `node --test tests/*.test.mjs` (شامل `tests/sync-cursor-expired.test.mjs`، `tests/g23-preview.test.mjs` و بررسی نحو ESM تمام فایل‌های `web/js/*.js`) | **انجام‌شده — ۱۶۳/۱۶۳ موفق** | تمام تست‌های وب، قرارداد G23، بازهمگام‌سازی ۱۴/۳۰/۹۰+ روز با `syncPersonalVocabulary` واقعی، قطع اینترنت میانه همگام‌سازی و تکرار همگام‌سازی پاس شدند. |
+| **تست‌های ممیزی و همگام‌سازی نسخه اندروید (Python)** | `python3 -m unittest tests/test_db_optimization_audit.py tests/test_android_version_sync.py -v` و `scripts/bump_android_version.py --check-sync` | **انجام‌شده — ۹/۹ موفق (۱.۱۵۳ ثانیه)** | نسخه اندروید `6.7` همگام است و اسکن مخزن صفر باگ `resolution_status` نشان می‌دهد. |
+| **تست‌های PHP 8.3** | `tests/phase2-db-optimization.php` و `tests/admin-directory.php` | **اجرانشده در این محیط** | باینری `php` در این کانتینر نصب نیست؛ اکنون در `deploy.yml` قرار دارد و پیش از انتشار در GitHub CI اجرا می‌شود. |
+| **تست‌های MariaDB 10.6** | `tests/stage2b-migration-maria.php` (شامل `tests/g23-merge.inc.php`) و کوئری‌های `information_schema.TABLES` | **اجرانشده در این محیط** | سرور/باینری `mariadb` و `mysql` در این کانتینر در دسترس نیست؛ پیش از انتشار در `deploy.yml` اجرا می‌شود. |
+| **تست‌های Gradle اندروید** | `./gradlew testDebugUnitTest` (شامل `CloudSyncUnitTest.kt` و `MigrationTest.kt`) | **اجرانشده در این محیط** | پلاگین `com.android.application:8.5.2` در کش آفلاین Gradle این کانتینر وجود ندارد؛ اکنون به‌صورت مسدودکننده انتشار برای تغییرات مرتبط در GitHub CI اجرا می‌شود. |
+
+### ۱۳.۳. تکمیل پوشش CI/CD، رفع باگ واقعی و ماتریس ۱۰ سناریو (پایان فاز دوم)
+
+- **رفع باگ واقعی در بازهمگام‌سازی وب:** در `web/js/core/sync.js` متد اشتباه `syncPersonalDataFromServer` (که وجود نداشت و در تست قبلی با stub پوشانده شده بود) با متد واقعی `syncPersonalVocabulary` جایگزین شد تا هنگام `cursorExpired` بازیابی واقعی کلمات شخصی انجام شود.
+- **اتصال کامل و بدون دوباره‌کاری در GitHub Actions:**
+  - `.github/workflows/deploy.yml`: تمام تست‌های PHP (`run.php`، `admin-directory.php`، `phase2-db-optimization.php`)، تمام تست‌های وب (`node --test tests/*.test.mjs`) و تست‌های Python (`test_stage2a_multilingual_audit.py`، `test_multilingual_audit.py`، `test_db_optimization_audit.py`) پیش از انتشار اجرا می‌شوند.
+  - `.github/workflows/android.yml`: به `workflow_call` مجهز شد و تریگر تکراری `push: main` حذف گردید تا یک کامیت هرگز تست‌های اندروید را دوبار اجرا نکند. گیت `detect-changes` در `deploy.yml` تست‌های Gradle (`testDebugUnitTest`) را فقط برای تغییرات مرتبط با اندروید، API، دیتابیس، همگام‌سازی و منطق مشترک اجباری و مسدودکننده انتشار می‌کند و برای تغییرات صرفاً مستنداتی یا ظاهری وب از اجرای سنگین اندروید صرف‌نظر می‌نماید؛ ساخت APK و تست امولاتور نیز فقط در تغییر فایل‌های اندروید/بذر/اسکریپت راه‌اندازی اجرا می‌شود.
+  - **گارد نسخه اندروید:** `scripts/bump_android_version.py` فقط در تغییر مسیر `android-reference/app/src/main/` نیاز به افزایش نسخه دارد؛ بنابراین افزودن یا اصلاح تست‌ها در `android-reference/app/src/test/` نسخه `6.7` را افزایش نمی‌دهد.
+  - اعتبارسنجی منطق فیلتر تغییر در Python انجام شد (`FILTER_AND_SYNTAX_OK`)؛ به دلیل نبود ماژول `PyYAML` در کانتینر، اعتبارسنجی ساختار YAML با پارسر YAML در GitHub CI تأیید خواهد شد.
+- **ماتریس پوشش رفتاری ۱۰ سناریوی کلیدی (بدون دوباره‌کاری):**
+  1. **آفلاین بیش از ۱۴، ۳۰ و ۹۰ روز:** `tests/phase2-db-optimization.php` (۱۶، ۳۵ و ۹۵ روز، فعال شدن `cursorExpired` و موفقیت بازهمگام‌سازی از `0`) + `tests/sync-cursor-expired.test.mjs` (بازیابی وب با `syncPersonalVocabulary` واقعی).
+  2. **تمرین‌های آفلاین ارسال‌نشده:** `tests/sync-cursor-expired.test.mjs` (`syncAll` ابتدا صف آفلاین را ارسال می‌کند و بعد `cursorExpired` را بازیابی می‌نماید) + `CloudSyncOutboxIsolationTest.kt` (موجود).
+  3. **استفاده هم‌زمان وب و اندروید:** `tests/run.php` (موجود) + `tests/phase2-db-optimization.php` (تداخل `baseVersion` بین دستگاه وب و اندروید با حفظ استقلال دو جهت).
+  4. **قطع اینترنت حین همگام‌سازی:** `tests/sync-cursor-expired.test.mjs` (خطای شبکه میانه صفحه دوم، حفظ کرسر صفحه اول و صف آفلاین، ادامه امن) + `tests/api-refresh.test.mjs` (موجود، اکنون در `deploy.yml`).
+  5. **تکرار چندباره همگام‌سازی:** `tests/sync-cursor-expired.test.mjs` (۳ چرخه متوالی با payload تکراری و دست‌نخورده بدون تنزل وضعیت تمرین‌شده + سقف ۱ تلاش مجدد در `cursorExpired`) + `tests/run.php` (موجود).
+  6. **نسخه قدیمی اندروید:** `tests/phase2-db-optimization.php` (ارسال فقط `learning_state`/`difficulty_state` بدون `user_card_state` و حفظ فیلدهای قدیمی پاسخ `pull`) + `CloudSyncUnitTest.kt` (پارس پاسخ قدیمی فاقد فیلدهای فاز دوم و پاسخ جدید دارای `recommendedResetCursor: "0"`).
+  7. **عدم فعال‌سازی مجدد داده‌های حذف‌شده:** `tests/phase2-db-optimization.php` (`learning_state` و `difficulty_state` هر دو پس از حذف نرم در برابر upsert قدیمی `conflict` می‌دهند، `deleted_at` دست‌نخورده می‌ماند و `has_reached_very_hard` حفظ می‌شود).
+  8. **استقلال آمار فارسی به اسپانیایی و برعکس:** `tests/run.php` (موجود) + `tests/phase2-db-optimization.php` (`compareLearningSummary` برای هر جهت جداگانه).
+  9. **ارتقای اندروید بدون حذف دیتابیس محلی:** `MigrationTest.kt` (آزمایش گراف پیوسته مهاجرت از تمام نسخه‌های `1..18` تا نسخه `19` + تست‌های SQL موجود؛ بدون `fallbackToDestructiveMigration` در `YadinDatabase.kt`).
+  10. **سلامت ابزارهای G23 و بازگشت نسخه ۱۴۹:** `tests/stage2b-migration-maria.php` + `tests/g23-merge.inc.php` (اعمال نسخه ۱۴۹ و بازگشت نسخه ۱۵۰) + `tests/g23-preview.test.mjs` (اکنون در `deploy.yml`) + بررسی حفظ مسیرها و `previewCard` در `src/App.php` و `web/js/ui/adminView.js`.
+- **توقف پس از فاز دوم:** `V5_LEGACY_DUAL_WRITE=true` فعال مانده، `LegacyIngressTranslator::ACTIVATED === false` غیرفعال است، هیچ پاک‌سازی واقعی یا تغییر ساختاری اجرا نشده، و **فاز سوم آغاز نشده است**.
+

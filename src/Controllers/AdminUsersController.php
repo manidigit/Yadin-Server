@@ -10,6 +10,7 @@ use Yadin\Security\RateLimiter;
 use Yadin\Services\AdminSetupService;
 use Yadin\Services\AuthService;
 use Yadin\Services\DatabaseMaintenanceService;
+use Yadin\Services\DatabaseOptimizationDiagnosticsService;
 use Yadin\Services\StorageDiagnosticsService;
 use Yadin\Services\SubscriptionAdminService;
 use Yadin\Services\SubscriptionEvaluator;
@@ -26,7 +27,8 @@ final class AdminUsersController
         private readonly ?SubscriptionAdminService $subscriptionAdminService = null,
         private readonly ?SubscriptionEvaluator $subscriptionEvaluator = null,
         private readonly ?StorageDiagnosticsService $storageDiagnosticsService = null,
-        private readonly ?DatabaseMaintenanceService $maintenanceService = null
+        private readonly ?DatabaseMaintenanceService $maintenanceService = null,
+        private readonly ?DatabaseOptimizationDiagnosticsService $optimizationDiagnosticsService = null
     ) {}
 
     public function setupStatus(Request $request): Response
@@ -271,6 +273,12 @@ final class AdminUsersController
             Validator::optionalString($request->query,'direction',10) ?? 'NORMAL'));
     }
 
+    public function learningCompare(Request $request): Response
+    {
+        return Response::json($this->userService->compareLearningSummary((string)$request->param('id'),
+            Validator::optionalString($request->query,'direction',10) ?? 'NORMAL'));
+    }
+
     public function resetPassword(Request $request): Response
     {
         $actorId = $request->userId();
@@ -345,6 +353,25 @@ final class AdminUsersController
             throw new ApiException('INTERNAL_ERROR', 'Storage diagnostics service is not configured.', 500);
         }
         return Response::json($this->storageDiagnosticsService->collect());
+    }
+
+    public function optimizationDiagnostics(Request $request): Response
+    {
+        if ($this->optimizationDiagnosticsService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Optimization diagnostics service is not configured.', 500);
+        }
+        return Response::json($this->optimizationDiagnosticsService->collect());
+    }
+
+    public function authCleanupPreview(Request $request): Response
+    {
+        if ($this->maintenanceService === null) {
+            throw new ApiException('INTERNAL_ERROR', 'Database maintenance service is not configured.', 500);
+        }
+        $batchSize = isset($request->query['batchSize']) && is_numeric($request->query['batchSize'])
+            ? (int) $request->query['batchSize']
+            : 1000;
+        return Response::json($this->maintenanceService->dryRunExpiredAuthAndRateLimits($batchSize));
     }
 
     public function optimizeStorage(Request $request): Response

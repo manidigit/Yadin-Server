@@ -202,4 +202,33 @@ class MigrationTest {
         )
         assertEquals("la casa", BilingualCatalogSupport.extractEsFullText(contents))
     }
+
+    @Test
+    fun testMigrationGraphCoversContinuousUpgradePathToCurrentVersion() {
+        val migrations = com.manidigit.yadin.data.local.database.migrations.YadinDatabaseMigrations.ALL_MIGRATIONS
+        val adj = mutableMapOf<Int, MutableList<Int>>()
+        for (m in migrations) {
+            adj.getOrPut(m.startVersion) { mutableListOf() }.add(m.endVersion)
+        }
+        val targetVersion = 19
+        for (start in 1 until targetVersion) {
+            val visited = mutableSetOf(start)
+            val queue = ArrayDeque<Int>()
+            queue.add(start)
+            var reached = false
+            while (queue.isNotEmpty()) {
+                val cur = queue.removeFirst()
+                if (cur == targetVersion) {
+                    reached = true
+                    break
+                }
+                for (next in adj[cur].orEmpty()) {
+                    if (next > cur && visited.add(next)) {
+                        queue.add(next)
+                    }
+                }
+            }
+            assertTrue("Missing non-destructive Room migration path from v$start to v$targetVersion", reached)
+        }
+    }
 }

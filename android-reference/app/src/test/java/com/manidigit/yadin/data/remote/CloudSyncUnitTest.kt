@@ -392,4 +392,47 @@ class CloudSyncUnitTest {
         assertFalse(misconfigured.googleEnabled)
         assertNull(misconfigured.googleClientId)
     }
+
+    @Test
+    fun cloudJsonCodec_handlesPhase2CursorExpiredAndLegacyPullResponses() {
+        // Legacy server payload without any Phase-2 cursor metadata fields
+        val legacyPull = CloudJsonCodec.parseSyncPullResponse(
+            """
+            {
+              "changes": [],
+              "nextCursor": 42,
+              "hasMore": false,
+              "serverTime": "2026-12-20T00:00:00Z"
+            }
+            """.trimIndent()
+        )
+        assertEquals(42L, legacyPull.nextCursor)
+        assertFalse(legacyPull.cursorExpired)
+        assertNull(legacyPull.cursorExpiredReason)
+        assertNull(legacyPull.recommendedResetCursor)
+        assertNull(legacyPull.earliestAvailableCursor)
+        assertNull(legacyPull.latestCursor)
+
+        // Phase-2 server payload with stringified recommendedResetCursor ("0")
+        val expiredPull = CloudJsonCodec.parseSyncPullResponse(
+            """
+            {
+              "changes": [],
+              "nextCursor": 250,
+              "hasMore": false,
+              "cursorExpired": true,
+              "cursorExpiredReason": "HISTORY_LOG_PRUNED",
+              "recommendedResetCursor": "0",
+              "earliestAvailableCursor": 100,
+              "latestCursor": 250,
+              "serverTime": "2026-12-28T10:00:00Z"
+            }
+            """.trimIndent()
+        )
+        assertTrue(expiredPull.cursorExpired)
+        assertEquals("HISTORY_LOG_PRUNED", expiredPull.cursorExpiredReason)
+        assertEquals(0L, expiredPull.recommendedResetCursor)
+        assertEquals(100L, expiredPull.earliestAvailableCursor)
+        assertEquals(250L, expiredPull.latestCursor)
+    }
 }

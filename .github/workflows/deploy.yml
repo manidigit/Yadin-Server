@@ -7,13 +7,86 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: yadin-server-production
   cancel-in-progress: false
 
 jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      needs_android_tests: ${{ steps.filter.outputs.needs_android_tests }}
+      needs_android_apk: ${{ steps.filter.outputs.needs_android_apk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+
+          event = os.environ.get("EVENT_NAME", "")
+          base = os.environ.get("BASE_SHA", "").strip()
+          head = os.environ.get("HEAD_SHA", "").strip()
+
+          def write_out(tests: bool, apk: bool) -> None:
+              out_path = os.environ["GITHUB_OUTPUT"]
+              with open(out_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"needs_android_tests={'true' if tests else 'false'}\n")
+                  fh.write(f"needs_android_apk={'true' if apk else 'false'}\n")
+              print(f"needs_android_tests={tests}, needs_android_apk={apk}")
+
+          # Safe fallback when diff cannot be determined
+          if event == "workflow_dispatch" or not base or set(base) == {"0"}:
+              write_out(True, False)
+              raise SystemExit(0)
+
+          res = subprocess.run(
+              ["git", "diff", "--name-only", base, head],
+              capture_output=True, text=True, check=False
+          )
+          if res.returncode != 0:
+              write_out(True, False)
+              raise SystemExit(0)
+
+          changed = [l.strip() for l in res.stdout.splitlines() if l.strip()]
+          print("Changed files:", changed)
+
+          apk_prefixes = (
+              "android-reference/",
+              "scripts/sync_live_seed.py",
+              "scripts/android_startup.sh",
+              ".github/workflows/android.yml",
+          )
+          # Changes affecting Android, API, database, sync, or shared domain logic require Gradle tests.
+          # Docs-only (*.md, docs/**) and web UI/CSS-only edits skip heavy Android tests.
+          android_test_prefixes = apk_prefixes + (
+              "src/",
+              "bootstrap/",
+              "index.php",
+              "composer.json",
+              "composer.lock",
+              "database/",
+              "web/js/core/sync",
+              "web/js/core/api.js",
+              "web/js/domain/",
+              ".github/workflows/deploy.yml",
+          )
+
+          needs_apk = any(f.startswith(apk_prefixes) or f in apk_prefixes for f in changed)
+          needs_tests = needs_apk or any(f.startswith(android_test_prefixes) or f in android_test_prefixes for f in changed)
+          write_out(needs_tests, needs_apk)
+          PY
+
   validate:
+    needs: [detect-changes]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,17 +105,21 @@ jobs:
         run: |
           php tests/run.php
           php tests/admin-directory.php
+          php tests/phase2-db-optimization.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: JavaScript syntax check
         run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
-      - name: Run web domain algorithm parity tests
-        run: node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs tests/multilingual-priority-and-acceptance.test.mjs tests/snapshot-resilience.test.mjs
-      - name: Validate Stage 2A & 2B Python scripts and unit tests
+      - name: Run all web, ESM, sync, G23, and domain parity tests
+        run: node --test tests/*.test.mjs
+      - name: Validate Stage 2A, 2B, and DB optimization Python scripts and unit tests
         run: |
-          python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py
-          python3 -m unittest tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py -v
+          python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py
+          python3 -m unittest tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py tests/test_db_optimization_audit.py -v
+      - name: Check Android version sync (when android-ci is skipped)
+        if: needs.detect-changes.outputs.needs_android_tests != 'true'
+        run: python3 -m unittest tests/test_android_version_sync.py -v && python3 scripts/bump_android_version.py --check-sync
 
   validate-mariadb:
     runs-on: ubuntu-latest
@@ -84,15 +161,32 @@ jobs:
         env:
           DB_PORT: ${{ job.services.db.ports[3306] }}
         run: php tests/snapshot-relations-maria.php
-      - name: Verify migrations 023 (dual-ID fix) and 024 (Stage 2B learning state) against disposable MariaDB
+      - name: Verify migrations 023 (dual-ID fix), 024 (Stage 2B learning state), and G23 merge/undo against disposable MariaDB
         env:
           DB_PORT: ${{ job.services.db.ports[3306] }}
         run: php tests/stage2b-migration-maria.php
 
+  android-ci:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.needs_android_tests == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      build_apk: ${{ needs.detect-changes.outputs.needs_android_apk == 'true' }}
+      base_sha: ${{ github.event.before }}
+      head_sha: ${{ github.sha }}
+    secrets: inherit
+
   deploy:
-    needs: [validate, validate-mariadb]
+    needs: [detect-changes, validate, validate-mariadb, android-ci]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[hold deploy]')
+    if: >-
+      always() &&
+      !cancelled() &&
+      github.ref == 'refs/heads/main' &&
+      !contains(github.event.head_commit.message, '[hold deploy]') &&
+      needs.validate.result == 'success' &&
+      needs.validate-mariadb.result == 'success' &&
+      (needs.android-ci.result == 'success' || needs.android-ci.result == 'skipped')
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2

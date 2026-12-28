@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.7 — 2026-12-28
+
+<!-- android:6.7:fa -->
+پشتیبانی امن از cursor_expired و همگام‌سازی مجدد بدون از دست رفتن داده‌های آفلاین
+<!-- /android -->
+
+<!-- android:6.7:en -->
+Add safe cursor_expired handling and resync recovery without losing offline data
+<!-- /android -->
+
 ## Android 6.6 — 2026-12-28
 
 <!-- android:6.6:fa -->
