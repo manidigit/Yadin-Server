@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.6 — 2026-12-28
+
+<!-- android:6.6:fa -->
+استانداردسازی هدر و نوار شماره‌دار اسکرول‌شونده جلسه مرور در اندروید و وب (فلش‌کارت و آزمون در هر دو جهت) همراه با پیمایش ایمن و فقط‌خواندنی موارد پاسخ‌داده‌شده.
+<!-- /android -->
+
+<!-- android:6.6:en -->
+Standardized the review session header and auto-scrolling numbered strip across Android and Web (Flashcard and Quiz, both directions) with safe read-only navigation for answered items.
+<!-- /android -->
+
 ## Android 6.5 — 2026-12-28
 
 <!-- android:6.5:fa -->
