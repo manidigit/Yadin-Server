@@ -271,6 +271,10 @@ final class App
         $router->post('/api/v1/admin/bootstrap', static fn(Request $r): Response => $getContainer()['adminUsersController']->bootstrap($r));
 
         $adminChain = [$authMw, $adminMw];
+        $router->post('/api/v1/admin/g23-preview/page',
+            static fn(Request $r): Response => Response::json(
+                \Yadin\Services\G23Preview::page($getPdo(), $r->json(1024))
+            ), array_merge($adminChain, [$rateLimitMw('admin_g23_read', 240, 60, 60)]));
         $router->post('/api/v1/admin/migrations/apply', static fn(Request $r): Response => $getContainer()['adminUsersController']->applyMigrations($r), $adminChain);
         $router->post('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->create($r), $adminChain);
         $router->get('/api/v1/admin/users', static fn(Request $r): Response => $getContainer()['adminUsersController']->list($r), $adminChain);

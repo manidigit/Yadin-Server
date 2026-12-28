@@ -1,3 +1,4 @@
+import { previewCard } from './g23Preview.js';
 import { adminTabs, profileInputs, profileChanges } from './adminDirectory.js';
 import { renderPersianCatalogCard } from './adminPersianCatalogCard.js';
 import {
@@ -532,7 +533,7 @@ export function renderAdminView(ctx) {
   // ---------------------------------------------------------------------------
   const seedCard = renderAdminSeedCard(ctx);
   const otaCard = renderAdminOtaCard(ctx);
-  const storageCard = renderAdminStorageCard(ctx);
+  const storageCard = el('div', { className: 'stack' }, previewCard(ctx.api, state.user.id), renderAdminStorageCard(ctx));
 
   const snapDiag = state.adminSnapshotDiagReport || null;
   const snapProbe = state.adminSnapshotProbeResult || null;
