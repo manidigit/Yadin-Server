@@ -104,8 +104,9 @@ p2_assert(
 // ---------------------------------------------------------------------------
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $db->exec("
-CREATE TABLE users (id INTEGER PRIMARY KEY, public_id TEXT, username TEXT UNIQUE, email TEXT UNIQUE, display_name TEXT, role TEXT, status TEXT, time_zone TEXT, created_at TEXT, updated_at TEXT);
-INSERT INTO users VALUES (1, '00000000-0000-4000-8000-000000000001', 'u1', 'u1@test.local', 'User 1', 'member', 'active', 'UTC', datetime('now'), datetime('now'));
+CREATE TABLE users (id INTEGER PRIMARY KEY, public_id TEXT, username TEXT UNIQUE, email TEXT UNIQUE, display_name TEXT, role TEXT, status TEXT, time_zone TEXT, admin_profile_version INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT);
+CREATE TABLE admin_user_profiles (user_id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, phone_e164 TEXT, birth_date TEXT, country_code TEXT, private_note TEXT, created_at TEXT, updated_at TEXT);
+INSERT INTO users VALUES (1, '00000000-0000-4000-8000-000000000001', 'u1', 'u1@test.local', 'User 1', 'member', 'active', 'UTC', 1, datetime('now'), datetime('now'));
 CREATE TABLE devices (id INTEGER PRIMARY KEY, user_id INTEGER, device_name TEXT, platform TEXT, last_seen_at TEXT, last_sync_at TEXT, revoked_at TEXT);
 INSERT INTO devices VALUES (1, 1, 'Phone', 'android', datetime('now'), datetime('now'), NULL);
 CREATE TABLE access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, device_id INTEGER, expires_at TEXT, revoked_at TEXT, created_at TEXT);

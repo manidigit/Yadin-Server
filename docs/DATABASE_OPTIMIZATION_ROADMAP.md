@@ -305,3 +305,11 @@
   10. **سلامت ابزارهای G23 و بازگشت نسخه ۱۴۹:** `tests/stage2b-migration-maria.php` + `tests/g23-merge.inc.php` (اعمال نسخه ۱۴۹ و بازگشت نسخه ۱۵۰) + `tests/g23-preview.test.mjs` (اکنون در `deploy.yml`) + بررسی حفظ مسیرها و `previewCard` در `src/App.php` و `web/js/ui/adminView.js`.
 - **توقف پس از فاز دوم:** `V5_LEGACY_DUAL_WRITE=true` فعال مانده، `LegacyIngressTranslator::ACTIVATED === false` غیرفعال است، هیچ پاک‌سازی واقعی یا تغییر ساختاری اجرا نشده، و **فاز سوم آغاز نشده است**.
 
+### ۱۳.۴. نتیجه واقعی اجرای GitHub Actions و اصلاحات هدفمند
+
+- **تست‌های موفق در CI:** `tests/run.php` (**۲۳/۲۳ موفق**)، `tests/admin-directory.php` (**موفق**)، **۲۴۴/۲۴۵ تست Gradle اندروید** (شامل تست‌های جدید `CloudSyncUnitTest.kt` و `MigrationTest.kt`)، و پاسخ زنده `HTTP 200` از `index.php`، `/api/v1/health`، `/api/v1/ready` (`migrations: up_to_date`، `legacyDualWrite: true`، `userCardStateTableReady: true`، `rollbackReady: true`، `legacyCleanupPermitted: false`) و `/api/v1/admin/setup/status`.
+- **اصلاح انجام‌شده ۱ (`tests/phase2-db-optimization.php`):** ستون `admin_profile_version` به `users` و جدول `admin_user_profiles` به fixture موقت SQLite (مطابق `tests/admin-directory.php`) افزوده شد تا خطای `Apply admin profile migration first` در خط ۲۶۱ برطرف شود (بدون تغییر کد اصلی یا نسخه اندروید).
+- **اصلاح انجام‌شده ۲ (`.github/workflows/deploy.yml`):** در تابع `probe()` پایان انتشار، مکث اولیه به `8` ثانیه و تلاش مجدد به `--retry 5 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 30` ارتقا یافت تا تایم‌اوت‌های موقت هاست بلافاصله پس از FTPS موجب خطای کاذب نشوند (شرط اجباری `HTTP 200` حفظ شده است).
+- **مورد باز و دست‌نخورده (`VocabularyAuditServiceTest.kt:295`):** این تست روی فایل بذر زنده دریافت‌شده از سرور اجرا می‌شود (`android-reference/app/src/main/assets/seed/` در مخزن ذخیره نشده است) و به یک جفت تکراری خارج از ۵ مورد قدیمی برخورد کرده است. بدون دریافت لیست دقیق `Unexpected duplicates: [...]` از گزارش Gradle، این تست حذف، ضعیف یا با حدس ویرایش نشده است.
+
+
