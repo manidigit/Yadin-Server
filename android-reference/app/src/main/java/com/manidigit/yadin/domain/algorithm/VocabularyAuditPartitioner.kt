@@ -358,10 +358,14 @@ internal object VocabularyAuditPartitioner {
                     val keyA = a.spanishAnalysis.accentInsensitiveKey
                     val keyB = b.spanishAnalysis.accentInsensitiveKey
                     if (hasToneConflict(listOf(a, b)) || TextUtilities.isFalseSpanishGenderPair(keyA, keyB)) continue
-                    val aIsBareInfinitive = a.spanishAnalysis.articlePrefix == null && (keyA.endsWith("ar") || keyA.endsWith("er") || keyA.endsWith("ir"))
-                    val bIsBareInfinitive = b.spanishAnalysis.articlePrefix == null && (keyB.endsWith("ar") || keyB.endsWith("er") || keyB.endsWith("ir"))
-                    if ((aIsBareInfinitive && b.spanishAnalysis.articlePrefix != null) ||
-                        (bIsBareInfinitive && a.spanishAnalysis.articlePrefix != null)
+                    val aInf = Regex("(?:ar|er|ir)$").matches(keyA)
+                    val bInf = Regex("(?:ar|er|ir)$").matches(keyB)
+                    val aPart = Regex("(?:ando|iendo)$").matches(keyA)
+                    val bPart = Regex("(?:ando|iendo)$").matches(keyB)
+                    if (aInf != bInf || aPart || bPart) continue
+                    if (TextUtilities.isSpanishMasculineFemininePair(a.spanishAnalysis, b.spanishAnalysis, a.allPersianTranslations(), b.allPersianTranslations())) continue
+                    if (TextUtilities.isSpanishPhrasePluralOf(a.spanishAnalysis, b.spanishAnalysis, a.allPersianTranslations()) ||
+                        TextUtilities.isSpanishPhrasePluralOf(b.spanishAnalysis, a.spanishAnalysis, b.allPersianTranslations())
                     ) {
                         continue
                     }
