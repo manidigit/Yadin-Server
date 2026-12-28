@@ -99,6 +99,26 @@ p2_assert(
     'block resurrection of deleted state'
 );
 
+$translatedReverse = LegacyIngressTranslator::translate(
+    'learning_state',
+    'ls-rev-1',
+    'upsert',
+    [
+        'conceptId' => 'es-1',
+        'direction' => 'REVERSE',
+        'stage' => 'WEEKLY',
+        'lastReviewedDay' => '2026-12-28',
+        'clientUpdatedAt' => 1000,
+    ],
+    'es'
+);
+p2_assert(
+    $translatedReverse !== null
+        && $translatedReverse['patch']['promptLanguage'] === 'fa'
+        && $translatedReverse['patch']['targetLanguage'] === 'es',
+    'REVERSE on Spanish concept produces distinct fa->es language pair'
+);
+
 // ---------------------------------------------------------------------------
 // 2. Database fixtures for SyncService, AdminDirectory, Maintenance, Diagnostics
 // ---------------------------------------------------------------------------
@@ -157,7 +177,9 @@ CREATE TABLE user_card_state (
     difficulty TEXT DEFAULT 'EASY', difficulty_consecutive_correct INTEGER DEFAULT 0, difficulty_consecutive_wrong INTEGER DEFAULT 0,
     has_reached_very_hard INTEGER DEFAULT 0, total_reviews INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, lapses INTEGER DEFAULT 0,
     last_attempt_at INTEGER DEFAULT 0, last_device_id INTEGER DEFAULT 0, rev INTEGER DEFAULT 1, client_updated_at INTEGER DEFAULT 0,
-    deleted_at TEXT, created_at TEXT, updated_at TEXT
+    deleted_at TEXT, created_at TEXT, updated_at TEXT,
+    UNIQUE(user_id, concept_id, direction),
+    UNIQUE(user_id, prompt_entry_id, target_language)
 );
 CREATE TABLE user_card_state_reconciliation (id INTEGER PRIMARY KEY AUTOINCREMENT, reconciliation_status TEXT NOT NULL);
 INSERT INTO user_card_state_reconciliation (reconciliation_status) VALUES ('MAPPED_EXACT'), ('MAPPED_EXACT'), ('CONFIRMATION_REVIEW');
@@ -290,12 +312,61 @@ $webStaleNormal = $sync->push(1, 2, [[
         'lastReviewedDay' => '2026-12-27', 'sm2Repetitions' => 1, 'clientUpdatedAt' => 4500,
     ],
 ]]);
-if ($curNormVer > 1) {
-    p2_assert($webStaleNormal['results'][0]['status'] === 'conflict', 'concurrent stale web write triggers conflict');
-}
-// Verify independent REVERSE state reached both legacy and user_card_state tables
+p2_assert($webStaleNormal['results'][0]['status'] === 'conflict', 'concurrent stale web write triggers conflict');
+// Verify independent REVERSE state reached both legacy and user_card_state tables without overwriting NORMAL
+$normalAfterRev = $db->query("SELECT stage, sm2_repetitions, prompt_language, target_language, deleted_at FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'")->fetch(PDO::FETCH_ASSOC);
+$reverseAfterRev = $db->query("SELECT stage, sm2_repetitions, prompt_language, target_language, deleted_at FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetch(PDO::FETCH_ASSOC);
+p2_assert(
+    $normalAfterRev !== false && $normalAfterRev['stage'] === 'LEARNED' && (int) $normalAfterRev['sm2_repetitions'] === 5 && $normalAfterRev['target_language'] === 'fa',
+    'NORMAL row preserved intact after REVERSE push'
+);
+p2_assert(
+    $reverseAfterRev !== false && $reverseAfterRev['stage'] === 'WEEKLY' && (int) $reverseAfterRev['sm2_repetitions'] === 2 && $reverseAfterRev['prompt_language'] === 'fa' && $reverseAfterRev['target_language'] === 'es',
+    'REVERSE row stored independently with fa->es pair'
+);
 $cmpReverseAfter = $users->compareLearningSummary('1', 'REVERSE');
 p2_assert($cmpReverseAfter['matches'] === true && $cmpReverseAfter['userCardState']['practicedCount'] === 1, 'REVERSE tracked independently after Android push');
+
+// Soft-deleting REVERSE must NOT touch NORMAL, and legacy retry (clientUpdatedAt=0) must NOT resurrect REVERSE
+$sync->push(1, 1, [[
+    'operationId' => '30000000-0000-4000-8000-000000000012',
+    'entityType' => 'learning_state',
+    'entityId' => '20000000-0000-4000-8000-000000000010',
+    'operation' => 'delete',
+    'payload' => ['conceptId' => $conceptPub, 'direction' => 'REVERSE'],
+]]);
+$normDelAfterRevDel = $db->query("SELECT deleted_at FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'")->fetchColumn();
+$revDelAfterRevDel = $db->query("SELECT deleted_at FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetchColumn();
+p2_assert($normDelAfterRevDel === null, 'deleting REVERSE must not soft-delete NORMAL');
+p2_assert($revDelAfterRevDel !== false && $revDelAfterRevDel !== null, 'REVERSE soft-deleted on user_card_state');
+$legacyZeroRetry = $sync->push(1, 1, [[
+    'operationId' => '30000000-0000-4000-8000-000000000013',
+    'entityType' => 'learning_state',
+    'entityId' => '20000000-0000-4000-8000-000000000010',
+    'operation' => 'upsert',
+    'payload' => ['conceptId' => $conceptPub, 'direction' => 'REVERSE', 'stage' => 'WEEKLY', 'lastReviewedDay' => '2026-12-28', 'sm2Repetitions' => 2],
+]]);
+p2_assert($legacyZeroRetry['results'][0]['status'] === 'conflict', 'legacy zero-timestamp retry cannot resurrect deleted row');
+$revStillDelLegacy = $db->query("SELECT deleted_at FROM user_learning_states WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetchColumn();
+$revStillDelUcs = $db->query("SELECT deleted_at FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetchColumn();
+p2_assert($revStillDelLegacy !== null && $revStillDelUcs !== null, 'both legacy and user_card_state keep REVERSE deleted');
+// Restore REVERSE deletion flag to keep parity clean for diagnostics snapshot below
+$db->exec("UPDATE user_learning_states SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
+$db->exec("UPDATE user_card_state SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
+
+// Untouched EASY difficulty_state upsert with newer timestamp must NOT resurrect a deleted difficulty_state
+$db->exec("UPDATE user_difficulty_states SET deleted_at = datetime('now') WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
+$db->exec("UPDATE user_card_state SET deleted_at = datetime('now') WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
+$untouchedDsResurrect = $sync->push(1, 1, [[
+    'operationId' => '30000000-0000-4000-8000-000000000014',
+    'entityType' => 'difficulty_state',
+    'entityId' => $dsPub,
+    'operation' => 'upsert',
+    'payload' => ['conceptId' => $conceptPub, 'direction' => 'NORMAL', 'currentDifficulty' => 'EASY', 'consecutiveCorrect' => 0, 'consecutiveWrong' => 0, 'hasReachedVeryHard' => false, 'clientUpdatedAt' => 9999],
+]]);
+p2_assert($untouchedDsResurrect['results'][0]['status'] === 'conflict', 'untouched difficulty_state cannot resurrect deleted row');
+$db->exec("UPDATE user_difficulty_states SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
+$db->exec("UPDATE user_card_state SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
 
 // 2d. cursorExpired detection: zero false positive, ahead-of-server, and 14/30/90+ day offline pruned logs
 $pullOk = $sync->pull(1, 1, 50);
@@ -326,6 +397,15 @@ foreach ([16, 35, 95] as $offlineDays) {
     $resetPull = $sync->pull(1, (int) $pullGap['recommendedResetCursor'], 50);
     p2_assert($resetPull['cursorExpired'] === false && count($resetPull['changes']) === 1, "offline {$offlineDays}d reset pull succeeds");
 }
+
+// Fully pruned review_history log (>14d old) must NOT false-positive cursorExpired for an up-to-date user
+$db->exec('DELETE FROM sync_change_log');
+$db->exec("INSERT INTO sync_change_log (seq, user_id, entity_type, entity_id, operation, payload_json, version, created_at) VALUES
+  (100, 1, 'learning_state', '20000000-0000-4000-8000-000000000001', 'upsert', '{}', 1, datetime('now', '-1 days'))");
+$pullCaughtUp = $sync->pull(1, 100, 50);
+p2_assert($pullCaughtUp['cursorExpired'] === false, 'fully pruned history log does not trigger false positive for caught-up user');
+$pullBehindAll = $sync->pull(1, 5, 50);
+p2_assert($pullBehindAll['cursorExpired'] === true && $pullBehindAll['cursorExpiredReason'] === 'HISTORY_LOG_PRUNED', 'cursor behind earliest surviving log entry triggers cursorExpired');
 
 // 2e. Maintenance dry-run & active session preservation
 $db->exec("INSERT INTO access_tokens (user_id, device_id, expires_at, revoked_at, created_at) VALUES

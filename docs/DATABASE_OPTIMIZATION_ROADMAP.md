@@ -312,4 +312,25 @@
 - **اصلاح انجام‌شده ۲ (`.github/workflows/deploy.yml`):** در تابع `probe()` پایان انتشار، مکث اولیه به `8` ثانیه و تلاش مجدد به `--retry 5 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 30` ارتقا یافت تا تایم‌اوت‌های موقت هاست بلافاصله پس از FTPS موجب خطای کاذب نشوند (شرط اجباری `HTTP 200` حفظ شده است).
 - **مورد باز و دست‌نخورده (`VocabularyAuditServiceTest.kt:295`):** این تست روی فایل بذر زنده دریافت‌شده از سرور اجرا می‌شود (`android-reference/app/src/main/assets/seed/` در مخزن ذخیره نشده است) و به یک جفت تکراری خارج از ۵ مورد قدیمی برخورد کرده است. بدون دریافت لیست دقیق `Unexpected duplicates: [...]` از گزارش Gradle، این تست حذف، ضعیف یا با حدس ویرایش نشده است.
 
+### ۱۳.۵. ممیزی عمیق باگ‌های فاز دوم، پوشش رگرسیون و تشخیص خطای CI
 
+- **باگ‌های واقعی پیداشده و رفع‌شده در `src/Services/SyncService.php` (۴ مورد):**
+  1. **`resolveLanguagePair()` (علت اصلی خطای `tests/phase2-db-optimization.php:298` و یک باگ بحرانی تولیدی):** در درخواست‌های قدیمی `NORMAL`/`REVERSE` که `rawPromptLang`/`rawTargetLang` ارسال نمی‌کنند، مقدار `$promptLang` همیشه از `$conceptLanguage` (`'es'`) گرفته می‌شد و `$targetLang = 'fa'` محاسبه می‌گردید؛ بنابراین با فعال شدن ستون‌های مهاجرت `024` (`prompt_entry_id` و `prompt_language`)، جهت `REVERSE` (`fa -> es`) روی ردیف `NORMAL` (`es -> fa`) منطبق می‌شد و آن را بازنویسی یا حذف نرم می‌کرد. اکنون برای کانسپت‌های `'es'` و `'fa'` بدون جفت صریح، دقیقاً `$legacyPair` (`NORMAL => es->fa` و `REVERSE => fa->es`) اعمال می‌شود و فقط برای زبان‌های غیر از `'es'`/`'fa'` زبان خود کانسپت حفظ می‌گردد. (علت کشف‌نشدن این باگ در `tests/run.php` این بود که `tests/TestDatabase.php` هنوز ستون‌های مهاجرت `024` را در fixture خود ندارد.)
+  2. **`applyLearningState()`:** شرط جلوگیری از احیای حذف نرم از `($existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt)` به `($clientUpdatedAt <= $existingClientUpdatedAt)` تغییر یافت تا تلاش‌های مجدد قدیمی با `clientUpdatedAt = 0` نتوانند ردیف حذف‌شده در `user_learning_states` را زنده کنند در حالی که `user_card_state` حذف‌شده باقی می‌ماند.
+  3. **`applyDifficultyState()`:** گارد `$incomingIsUntouched` افزوده شد و شرط `$existingClientUpdatedAt > 0` برداشته شد تا ارسال‌های دست‌نخورده (`EASY`) یا دارای زمان صفر نتوانند ردیف حذف‌شده در `user_difficulty_states` را زنده کنند؛ هم‌راستا با `dualWriteUserCardStateFromDifficulty()` و `LegacyIngressTranslator`.
+  4. **`pull()` (خطای کاذب `HISTORY_LOG_PRUNED`):** وقتی تمام رکوردهای `review_history` در `sync_change_log` پاک‌سازی شده باشند (`$oldestHistorySeq === null`)، دیگر برای کاربرانی که کرسر به‌روز دارند (`$cursor >= $minSeq`) خطای کاذب `cursorExpired` صادر نمی‌شود و شرط فقط برای `$cursor < $minSeq` فعال می‌ماند.
+- **اصلاح باگ مشابه در `src/Services/LegacyIngressTranslator.php`:** همان خطای جهت `REVERSE` روی کانسپت `'es'` (تولید `es -> es` به‌جای `fa -> es`) اصلاح شد؛ مقدار `ACTIVATED = false` دست‌نخورده باقی مانده است.
+- **بهبود جزئی رابط کاربری در `web/js/actions/adminActions.js`:** در `copyAdminOptimizationDiagnostics` پیام راهنمای جایگزین برای حالت عدم پشتیبانی از کلیپ‌بورد و `execCommand` اضافه شد تا کاربر بداند متن JSON انتخاب شده و می‌تواند دستی کپی کند.
+- **تکمیل تست‌های رگرسیون در `tests/phase2-db-optimization.php`:**
+  - قیدهای `UNIQUE(user_id, concept_id, direction)` و `UNIQUE(user_id, prompt_entry_id, target_language)` مطابق مهاجرت‌های `022` و `024` به جدول `user_card_state` در fixture اضافه شدند.
+  - بررسی ترجمه `REVERSE` روی کانسپت `'es'` به `fa -> es` در `LegacyIngressTranslator::translate` افزوده شد.
+  - بررسی `'conflict'` در حالت `$webStaleNormal` غیرشرطی شد.
+  - سناریوهای رگرسیون برای دست‌نخورده ماندن `NORMAL` پس از push و حذف نرم `REVERSE`، جلوگیری از احیای حذف نرم در تلاش مجدد با زمان صفر و وضعیت دست‌نخورده `EASY`، و عدم خطای کاذب `cursorExpired` پس از پاک‌سازی کامل `review_history` برای کاربر به‌روز اضافه شدند.
+- **تشخیص دقیق خطای `VocabularyAuditServiceTest.kt:295` بدون تضعیف تست (`.github/workflows/android.yml`):**
+  - دو مرحله `if: failure()` پس از اجرای `./gradlew testDebugUnitTest --no-daemon --stacktrace` اضافه شد: چاپ مستقیم جزئیات `<failure>`/`<error>` و خطوط `SEED_AUDIT_SUMMARY:`، `DEFINITE[`، `SUSPICIOUS[` و `MANUAL_REVIEW:` از فایل‌های `TEST-*.xml` در لاگ CI، و آپلود گزارش‌های `reports/tests/testDebugUnitTest/` و `test-results/testDebugUnitTest/` به‌عنوان artifact با `actions/upload-artifact@v4`.
+  - خود `VocabularyAuditServiceTest.kt` حذف، تضعیف یا دست‌کاری نشده است.
+- **وضعیت واقعی تست‌ها و مرز فاز دوم:**
+  - اجرای محلی `node --test tests/*.test.mjs`: **موفق (۱۶۳/۱۶۳)**.
+  - اجرای محلی `python3 -m unittest tests/test_db_optimization_audit.py tests/test_android_version_sync.py -v` و `scripts/bump_android_version.py --check-sync`: **موفق (۹/۹)** و نسخه اندروید **`6.7`** همگام باقی مانده است.
+  - **اجرانشده در این محیط:** تست‌های PHP 8.3، MariaDB 10.6 و Gradle در این کانتینر قابل اجرا نیستند (`php`، `mariadb` و `mysql` نصب نیستند و کش آفلاین Gradle فاقد AGP `8.5.2` است) و در اجرای بعدی GitHub Actions تأیید خواهند شد.
+  - `V5_LEGACY_DUAL_WRITE=true` و `LegacyIngressTranslator::ACTIVATED = false` حفظ شده‌اند و **فاز سوم آغاز نشده است**.

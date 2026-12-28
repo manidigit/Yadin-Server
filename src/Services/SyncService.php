@@ -146,7 +146,10 @@ final class SyncService
                 if (
                     $totalHistoryCount > 0
                     && $logHistoryCount < $totalHistoryCount
-                    && ($oldestHistorySeq === null || $cursor < ($oldestHistorySeq - 1))
+                    && (
+                        ($oldestHistorySeq !== null && $cursor < ($oldestHistorySeq - 1))
+                        || ($oldestHistorySeq === null && $minSeq > 0 && $cursor < $minSeq)
+                    )
                 ) {
                     $cursorExpired = true;
                     $cursorExpiredReason = 'HISTORY_LOG_PRUNED';
@@ -535,7 +538,7 @@ final class SyncService
                 (int) $existing['fsrs_reps'] > 0
             );
             $existingClientUpdatedAt = (int) $existing['client_updated_at'];
-            if ($existing['deleted_at'] !== null && (!$incomingIsPracticed || ($existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt))) {
+            if ($existing['deleted_at'] !== null && (!$incomingIsPracticed || $clientUpdatedAt <= $existingClientUpdatedAt)) {
                 return $this->conflict($idx, $opId, 'learning_state', (string) $existing['public_id'], $expectedVer, $this->formatLearningState($existing));
             }
             if ($existingIsPracticed) {
@@ -745,7 +748,13 @@ final class SyncService
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
             $existingClientUpdatedAt = (int) $existing['client_updated_at'];
-            if ($existing['deleted_at'] !== null && $existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt) {
+            $incomingIsUntouched = (
+                $currentDifficulty === 'EASY'
+                && $consecutiveCorrect === 0
+                && $consecutiveWrong === 0
+                && $hasReachedVeryHard === 0
+            );
+            if ($existing['deleted_at'] !== null && ($incomingIsUntouched || $clientUpdatedAt <= $existingClientUpdatedAt)) {
                 return $this->conflict($idx, $opId, 'difficulty_state', (string) $existing['public_id'], $expectedVer, $this->formatDifficultyState($existing));
             }
             if ($existingClientUpdatedAt > 0 && ($clientUpdatedAt === 0 || $clientUpdatedAt < $existingClientUpdatedAt)) {
@@ -1444,8 +1453,22 @@ final class SyncService
             return preg_match('/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/', $c) === 1 ? $c : null;
         };
 
-        $promptLang = $normLang($rawPromptLang) ?? $normLang($conceptLanguage) ?? $legacyPair[0];
-        $targetLang = $normLang($rawTargetLang) ?? ($promptLang === 'fa' ? 'es' : ($promptLang === 'es' ? 'fa' : $legacyPair[1]));
+        $explicitPrompt = $normLang($rawPromptLang);
+        $explicitTarget = $normLang($rawTargetLang);
+        $normConcept = $normLang($conceptLanguage);
+
+        if ($explicitPrompt !== null || $explicitTarget !== null) {
+            $promptLang = $explicitPrompt ?? $normConcept ?? ($explicitTarget === 'es' ? 'fa' : ($explicitTarget === 'fa' ? 'es' : $legacyPair[0]));
+            $targetLang = $explicitTarget ?? ($promptLang === 'fa' ? 'es' : ($promptLang === 'es' ? 'fa' : $legacyPair[1]));
+        } elseif ($normConcept !== null && $normConcept !== 'es' && $normConcept !== 'fa') {
+            $promptLang = $normConcept;
+            $targetLang = $legacyPair[1];
+        } else {
+            // For legacy NORMAL (es->fa) and REVERSE (fa->es) requests without explicit language fields,
+            // never let concepts.language_code='es' collapse REVERSE into NORMAL (es->fa) or es->es.
+            $promptLang = $legacyPair[0];
+            $targetLang = $legacyPair[1];
+        }
 
         return [
             'direction' => $dir,

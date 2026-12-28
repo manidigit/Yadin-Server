@@ -106,6 +106,40 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Print JVM unit test failure details
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          for path in paths:
+              tree = ET.parse(path)
+              root = tree.getroot()
+              failed = False
+              for tc in root.findall("testcase"):
+                  for node in tc.findall("failure") + tc.findall("error"):
+                      failed = True
+                      print(f"=== FAILURE: {tc.attrib.get('classname')}.{tc.attrib.get('name')} ===")
+                      print(node.attrib.get("message", ""))
+                      if node.text:
+                          print(node.text[:3000])
+              if failed:
+                  so = root.findtext("system-out") or ""
+                  for line in so.splitlines():
+                      if any(tag in line for tag in ("SEED_AUDIT_SUMMARY:", "DEFINITE[", "SUSPICIOUS[", "MANUAL_REVIEW:")):
+                          print(line)
+          PY
+
+      - name: Upload JVM unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-report
+          path: |
+            android-reference/app/build/reports/tests/testDebugUnitTest/
+            android-reference/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
   build:
     name: Build Signed Debug APK
     needs: unit-tests

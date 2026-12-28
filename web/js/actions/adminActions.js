@@ -547,6 +547,7 @@ export function createAdminActions({
     } catch {
       // Ignore
     }
+    showToast('متن JSON داخل کادر انتخاب شد؛ لطفاً دستی کپی کنید.', 'info');
   },
 
   copyAdminStorageDiagnostics: async () => {

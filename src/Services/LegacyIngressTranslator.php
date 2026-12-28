@@ -51,10 +51,11 @@ final class LegacyIngressTranslator
             return null;
         }
 
-        $promptLang = $conceptLanguage !== null && trim($conceptLanguage) !== ''
-            ? strtolower(trim($conceptLanguage))
-            : ($direction === 'REVERSE' ? 'fa' : 'es');
+        $normConceptLang = $conceptLanguage !== null ? strtolower(trim($conceptLanguage)) : '';
         $targetLang = $direction === 'REVERSE' ? 'es' : 'fa';
+        $promptLang = ($normConceptLang !== '' && $normConceptLang !== 'es' && $normConceptLang !== 'fa')
+            ? $normConceptLang
+            : ($direction === 'REVERSE' ? 'fa' : 'es');
         $clientUpdatedAt = max(0, (int) ($payload['clientUpdatedAt'] ?? 0));
 
         if ($op === 'delete') {
