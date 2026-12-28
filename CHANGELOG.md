@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.4 — 2026-12-28
+
+<!-- android:6.4:fa -->
+رفع نقص بازیابی دستاوردها در BackupJsonRestorer برای درج و همگام‌سازی کامل روی دیتابیس تازه یا مقداردهی‌نشده.
+<!-- /android -->
+
+<!-- android:6.4:en -->
+Fixed achievement restore in BackupJsonRestorer to insert/replace merged achievement rows even on unseeded or fresh databases.
+<!-- /android -->
+
 ## Android 6.3 — 2026-12-28
 
 <!-- android:6.3:fa -->
