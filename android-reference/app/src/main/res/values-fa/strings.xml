@@ -465,10 +465,12 @@ libro: کتاب</string>
     <string name="backup_vocab_sub">تمام کلمات، ترجمه‌های فارسی، دسته‌بندی‌ها و یادداشت‌ها</string>
     <string name="backup_cat_title">دسته‌بندی‌ها (Categories)</string>
     <string name="backup_cat_sub">ساختار موضوعی و گروه‌بندی کلمات</string>
+    <string name="backup_focus_title">مخزن کلمات مهم و نشان‌دار (Focus Words)</string>
+    <string name="backup_focus_sub">کلمات ستاره‌دار، اولویت تمرین و یادداشت‌های تمرکز</string>
     <string name="backup_diff_title">درجه سختی کلمات (Difficulty Levels)</string>
     <string name="backup_diff_sub">سطح دشواری (آسان تا خیلی سخت) و ترجیحات آستانه</string>
     <string name="backup_streak_title">آمار رگبار متوالی و تقویم (Streak &amp; Daily Progress)</string>
-    <string name="backup_streak_sub">سابقه زنجیره مطالعه متوالی روزانه بدون وقفه</string>
+    <string name="backup_streak_sub">روزهای مطالعه، زنجیره متوالی روزانه و دستاوردها</string>
     <string name="backup_leitner_title">آمار مرور و جعبه لایتنر (Word Review Stats)</string>
     <string name="backup_leitner_sub">مراحل ۴گانه جعبه لایتنر، فواصل زمانی و زمان مرور بعدی</string>
     <string name="backup_process_title">پروسه پیشرفت و جلسات (Process Progress)</string>

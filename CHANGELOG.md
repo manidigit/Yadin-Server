@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.3 — 2026-12-28
+
+<!-- android:6.3:fa -->
+تکمیل پوشش پشتیبان‌گیری و بازیابی در اندروید و وب: افزودن گزینه کلمات مهم، حفظ وضعیت حذف نرم کارت‌ها و تنظیمات کلمات مرتبط، و سازگاری دوطرفه فایل پشتیبان.
+<!-- /android -->
+
+<!-- android:6.3:en -->
+Completed Android and Web backup/restore coverage: added Focus Words scope, preserved soft-deleted card states and related-words preferences, selective Web export toggles, and full two-way JSON compatibility.
+<!-- /android -->
+
+- افزودن گزینه مستقل کلمات مهم (`includeFocusWords` / `focusConcepts`) در پشتیبان‌گیری و رابط انتخابی تنظیمات وب و اندروید
+- حفظ `deletedAt` در `userCardStates`، `createdAt` در `learningStates`، هم‌راستایی `reviewHistory`/`reviewSessions`/`achievements` با گزینه استریک و بازیابی `localPreferences.relatedReview`
+- هم‌ترازی دوطرفه فرمت پشتیبان اندروید و وب (شامل پشتیبانی از `yadin-web` v4 در اندروید و استخراج دوزبانه اندروید در وب، فیلتر کلیدهای دستگاهی بذر و بازیابی کامل آیتم‌های جلسات و tombstone کلمات مهم)
+
 ## Android 6.2 — 2026-12-27
 
 <!-- android:6.2:fa -->

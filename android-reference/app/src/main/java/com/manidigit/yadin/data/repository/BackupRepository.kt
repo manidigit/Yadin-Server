@@ -51,7 +51,8 @@ class BackupRepository(
             reviewSessionDao = reviewSessionDao,
             settingsDao = settingsDao,
             achievementDao = achievementDao,
-            tr = ::tr
+            tr = ::tr,
+            context = context
         )
     }
 
@@ -74,7 +75,8 @@ class BackupRepository(
             settingsDao = settingsDao,
             achievementDao = achievementDao,
             createSafetyBackup = { createSafetyBackup() },
-            tr = ::tr
+            tr = ::tr,
+            context = context
         )
     }
 
@@ -91,7 +93,8 @@ class BackupRepository(
                 includeStreakAndProgress = false,
                 includeReviewStats = false,
                 includeProcessHistory = false,
-                includeSettings = false
+                includeSettings = false,
+                includeFocusWords = false
             )
             BackupType.PROGRESS -> BackupOptions(
                 fullBackup = false,
@@ -101,7 +104,8 @@ class BackupRepository(
                 includeStreakAndProgress = true,
                 includeReviewStats = true,
                 includeProcessHistory = true,
-                includeSettings = true
+                includeSettings = true,
+                includeFocusWords = true
             )
             else -> BackupOptions(fullBackup = true)
         }

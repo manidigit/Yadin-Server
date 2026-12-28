@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
+import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
@@ -13,6 +14,7 @@ import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
+import com.manidigit.yadin.data.local.entity.SettingEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -659,6 +661,249 @@ class BackupRepositoryRoomIntegrationTest {
         assertEquals(1, faLinks.size)
         assertEquals("آتش", faLinks.first().linkedText)
         assertEquals("مذکر", faLinks.first().note)
+    }
+
+    @Test
+    fun `selective export respects includeFocusWords and streak includes history sessions and achievements`() = runBlocking {
+        val now = 1_765_000_000_000L
+        db.conceptDao().insertCategory(CategoryEntity("cat-1", "عمومی", 0, true))
+        db.conceptDao().insertConcept(
+            ConceptEntity(
+                id = "es-focus-1",
+                entryType = EntryType.WORD,
+                categoryId = "cat-1",
+                active = true,
+                createdAt = now,
+                updatedAt = now,
+                scope = "personal",
+                languageCode = "es",
+                fullText = "brillar"
+            )
+        )
+        db.focusConceptDao().upsertFocusConcept(
+            FocusConceptEntity(
+                conceptId = "es-focus-1",
+                isFocused = true,
+                priority = 2,
+                note = "تمرکز ویژه",
+                createdAt = now - 5000L,
+                updatedAt = now
+            )
+        )
+        db.reviewSessionDao().insertSession(
+            ReviewSessionEntity(
+                id = "sess-streak-1",
+                startedAt = now,
+                endedAt = now + 60_000L,
+                reviewType = ReviewType.DAILY,
+                mode = ReviewMode.FLASHCARD,
+                direction = CardDirection.NORMAL,
+                status = SessionStatus.COMPLETED,
+                currentPosition = 1,
+                totalItems = 1
+            )
+        )
+        db.reviewSessionDao().insertHistoryItem(
+            ReviewHistoryEntity(
+                id = "hist-streak-1",
+                sessionId = "sess-streak-1",
+                reviewAttemptId = "att-streak-1",
+                conceptId = "es-focus-1",
+                direction = CardDirection.NORMAL,
+                reviewedAt = now,
+                reviewedDay = "2026-12-28",
+                isCorrect = true,
+                reviewType = ReviewType.DAILY,
+                mode = ReviewMode.FLASHCARD,
+                stageBefore = Stage.DAILY
+            )
+        )
+        db.achievementDao().insertAchievement(
+            AchievementEntity(id = "ach-first", unlockedAt = now, progress = 1)
+        )
+
+        val jsonStr = backupRepo.createBackupJsonWithOptions(
+            BackupOptions(
+                fullBackup = false,
+                includeVocabulary = false,
+                includeCategories = false,
+                includeFocusWords = true,
+                includeDifficulty = false,
+                includeStreakAndProgress = true,
+                includeReviewStats = false,
+                includeProcessHistory = false,
+                includeSettings = false
+            )
+        ) { _, _ -> }
+
+        val dataObj = org.json.JSONObject(jsonStr).getJSONObject("data")
+        assertTrue(dataObj.has("focusConcepts"))
+        assertEquals(1, dataObj.getJSONArray("focusConcepts").length())
+        assertTrue(dataObj.has("reviewHistory"))
+        assertTrue(dataObj.has("reviewSessions"))
+        assertTrue(dataObj.has("achievements"))
+        assertTrue(dataObj.has("userCardStates"))
+        assertTrue(!dataObj.has("concepts"))
+        assertTrue(!dataObj.has("categories"))
+        assertTrue(!dataObj.has("learningStates"))
+        assertTrue(!dataObj.has("difficultyStates"))
+        assertTrue(!dataObj.has("reviewSessionItems"))
+        assertTrue(!dataObj.has("settings"))
+    }
+
+    @Test
+    fun `full export and REPLACE restore preserves soft deleted UserCardState, LearningState createdAt, relatedReview prefs and skips device seed settings`() = runBlocking {
+        val now = 1_766_000_000_000L
+        val deletedAt = 1_766_000_999_000L
+        db.conceptDao().insertCategory(CategoryEntity("cat-1", "عمومی", 0, true))
+        db.conceptDao().insertConcept(
+            ConceptEntity(
+                id = "es-rt-1",
+                entryType = EntryType.WORD,
+                categoryId = "cat-1",
+                active = true,
+                createdAt = now,
+                updatedAt = now,
+                scope = "personal",
+                languageCode = "es",
+                fullText = "campo"
+            )
+        )
+        db.learningDao().insertLearningState(
+            LearningStateEntity(
+                id = "ls-rt-1",
+                conceptId = "es-rt-1",
+                direction = CardDirection.NORMAL,
+                stage = Stage.WEEKLY,
+                nextReviewDay = "2027-01-04",
+                lastReviewedDay = "2026-12-28",
+                createdAt = now - 86_400_000L,
+                updatedAt = now
+            )
+        )
+        db.userCardStateDao().upsertAll(
+            listOf(
+                UserCardStateEntity(
+                    id = "ucs-del-1",
+                    conceptId = "es-rt-1",
+                    direction = CardDirection.NORMAL,
+                    targetLanguage = "fa",
+                    stage = Stage.WEEKLY,
+                    createdAt = now - 86_400_000L,
+                    updatedAt = now,
+                    deletedAt = deletedAt
+                )
+            )
+        )
+        db.settingsDao().setSetting(SettingEntity("themeId", "ocean"))
+        db.settingsDao().setSetting(SettingEntity("uiLanguage", "en"))
+        db.settingsDao().setSetting(SettingEntity("seedRevision", "135"))
+        context.getSharedPreferences("related_review", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("local", false)
+            .commit()
+
+        val fullJson = backupRepo.createBackupJson(BackupType.FULL) { _, _ -> }
+
+        db.learningDao().clearLearningStates()
+        db.userCardStateDao().clearAll()
+        db.openHelper.writableDatabase.execSQL("DELETE FROM settings")
+        context.getSharedPreferences("related_review", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("yadin_settings", Context.MODE_PRIVATE).edit().clear().commit()
+
+        val result = backupRepo.restoreFromJson(fullJson, isReplace = true) { _, _ -> }
+        assertTrue("Restore should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+
+        val restoredLs = db.learningDao().getLearningState("es-rt-1", CardDirection.NORMAL)
+        assertEquals(now - 86_400_000L, restoredLs?.createdAt)
+
+        val restoredUcs = db.userCardStateDao().getAllStates().firstOrNull { it.id == "ucs-del-1" }
+        assertNotNull("Soft-deleted UserCardState must survive export/restore", restoredUcs)
+        assertEquals(deletedAt, restoredUcs?.deletedAt)
+
+        assertEquals("ocean", db.settingsDao().getSetting("themeId"))
+        assertNull("Device-only seedRevision must not be restored", db.settingsDao().getSetting("seedRevision"))
+        assertEquals(
+            false,
+            context.getSharedPreferences("related_review", Context.MODE_PRIVATE).getBoolean("local", true)
+        )
+        assertEquals(
+            "en",
+            context.getSharedPreferences("yadin_settings", Context.MODE_PRIVATE).getString("ui_language", null)
+        )
+    }
+
+    @Test
+    fun `yadin-web v4 JSON backup imports cleanly into Android database`() = runBlocking {
+        val webBackupJson = """
+            {
+                "backupVersion": 4,
+                "exportedAt": "2026-12-28T10:00:00.000Z",
+                "source": "yadin-web",
+                "personalCategories": [
+                    {"id": "web-cat-1", "name": "سفر وب", "sortOrder": 10, "isDefault": false}
+                ],
+                "personalConcepts": [
+                    {
+                        "id": "web-pc-1",
+                        "entryType": "WORD",
+                        "categoryId": "web-cat-1",
+                        "categoryIds": ["web-cat-1"],
+                        "active": true,
+                        "clientCreatedAt": 1766000000000,
+                        "clientUpdatedAt": 1766000500000,
+                        "contents": [
+                            {"id": "wc-es", "languageCode": "es", "text": "maleta", "translationIndex": 0},
+                            {"id": "wc-fa", "languageCode": "fa", "text": "چمدان", "note": "سفر", "translationIndex": 0}
+                        ]
+                    }
+                ],
+                "focusConcepts": [
+                    {"conceptId": "web-pc-1", "isFocused": true, "priority": 2, "note": "مهم", "clientUpdatedAt": 1766000500000}
+                ],
+                "difficultyStates": [
+                    {"id": "wds-1", "conceptId": "web-pc-1", "direction": "NORMAL", "currentDifficulty": "HARD", "consecutiveWrong": 2, "clientUpdatedAt": 1766000500000}
+                ],
+                "achievements": [
+                    {"achievementId": "first_review", "progress": 1, "unlockedAt": 1766000500000}
+                ],
+                "settings": [
+                    {"key": "dailyGoal", "value": 30},
+                    {"key": "ttsAutoPlay", "value": true}
+                ],
+                "localPreferences": {
+                    "relatedReview": {"default": false}
+                }
+            }
+        """.trimIndent()
+
+        val result = backupRepo.restoreFromJson(webBackupJson, isReplace = true) { _, _ -> }
+        assertTrue("yadin-web v4 restore should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+
+        val importedConcept = db.conceptDao().getConceptById("web-pc-1")
+        assertNotNull(importedConcept)
+        assertEquals("maleta", importedConcept?.fullText)
+
+        val faLinks = db.translationDao().getActiveFaForEs("web-pc-1")
+        assertEquals(1, faLinks.size)
+        assertEquals("چمدان", faLinks.first().linkedText)
+
+        val focus = db.focusConceptDao().getFocusConcept("web-pc-1")
+        assertNotNull(focus)
+        assertEquals("مهم", focus?.note)
+
+        val diff = db.learningDao().getDifficultyState("web-pc-1", CardDirection.NORMAL)
+        assertEquals(VocabularyDifficulty.HARD, diff?.current)
+
+        val ach = db.achievementDao().getAchievement("first_review")
+        assertEquals(1, ach?.progress)
+
+        assertEquals("30", db.settingsDao().getSetting("dailyGoal"))
+        assertEquals("true", db.settingsDao().getSetting("ttsAutoPlay"))
+        assertEquals(
+            false,
+            context.getSharedPreferences("related_review", Context.MODE_PRIVATE).getBoolean("default", true)
+        )
     }
 }
 

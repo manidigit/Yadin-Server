@@ -451,6 +451,47 @@ class BackupRepositoryTest {
         assertEquals("local-fa-deterministic", context.remapConceptId("backup-fa-1"))
         assertEquals("unmapped-fa-2", context.remapConceptId("unmapped-fa-2"))
     }
+
+    @Test
+    fun `BackupOptions includes focus words by default and preserves deletedAt on UserCardStateEntity`() {
+        val defaultOpts = BackupOptions()
+        assertTrue(defaultOpts.fullBackup)
+        assertTrue(defaultOpts.includeFocusWords)
+
+        val focusOnlyOpts = BackupOptions(
+            fullBackup = false,
+            includeVocabulary = false,
+            includeCategories = false,
+            includeDifficulty = false,
+            includeStreakAndProgress = false,
+            includeReviewStats = false,
+            includeProcessHistory = false,
+            includeSettings = false,
+            includeFocusWords = true
+        )
+        assertTrue(focusOnlyOpts.includeFocusWords)
+        assertFalse(focusOnlyOpts.includeVocabulary)
+
+        val deletedTs = 1_765_000_000_000L
+        val softDeletedUcs = com.manidigit.yadin.data.local.entity.UserCardStateEntity(
+            id = "ucs-deleted",
+            conceptId = "c1",
+            direction = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
+            targetLanguage = "fa",
+            deletedAt = deletedTs
+        )
+        assertEquals(deletedTs, softDeletedUcs.deletedAt)
+
+        val ls = com.manidigit.yadin.data.local.entity.LearningStateEntity(
+            id = "ls-1",
+            conceptId = "c1",
+            direction = com.manidigit.yadin.domain.model.CardDirection.NORMAL,
+            createdAt = 1_700_000_000_000L,
+            updatedAt = 1_700_005_000_000L
+        )
+        assertEquals(1_700_000_000_000L, ls.createdAt)
+        assertEquals(1_700_005_000_000L, ls.updatedAt)
+    }
 }
 
 

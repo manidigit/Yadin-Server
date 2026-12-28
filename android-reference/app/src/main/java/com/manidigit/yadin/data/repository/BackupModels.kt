@@ -21,7 +21,8 @@ data class BackupOptions(
     val includeStreakAndProgress: Boolean = true,
     val includeReviewStats: Boolean = true,
     val includeProcessHistory: Boolean = true,
-    val includeSettings: Boolean = true
+    val includeSettings: Boolean = true,
+    val includeFocusWords: Boolean = true
 )
 
 enum class BackupExportFormat {

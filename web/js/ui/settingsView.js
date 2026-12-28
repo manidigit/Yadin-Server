@@ -3,6 +3,7 @@
  */
 
 import { ANDROID_APK_URL, el, formatFaNumber, getAndroidInstalledStatus, setAndroidInstalledStatus, speakSpanish, svgIcon } from '../core/dom.js';
+import { DEFAULT_BACKUP_OPTIONS, isFullBackupOptions, normalizeBackupOptions } from '../domain/backupMerge.js';
 import { DEFAULT_POLICY, STATUS_META, formatFaUtcDate, getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
 import { buildAdminPanelButton, buildMobileBackButton, geminiSectionHead } from './viewConstants.js';
 
@@ -426,6 +427,26 @@ export function renderSettingsView(ctx) {
   );
 
   // Card 8: Backup & Restore (پشتیبان‌گیری و بازیابی اطلاعات)
+  state.backupOptions = normalizeBackupOptions(state.backupOptions || DEFAULT_BACKUP_OPTIONS);
+  const backupOpts = state.backupOptions;
+  const isFullBackup = isFullBackupOptions(backupOpts);
+
+  const backupOptionItems = [
+    { key: 'includeVocabulary', label: 'کلمات و ترجمه‌های شخصی' },
+    { key: 'includeCategories', label: 'دسته‌بندی‌های شخصی' },
+    { key: 'includeFocusWords', label: 'فهرست کلمات مهم (★)' },
+    { key: 'includeDifficulty', label: 'سطوح دشواری کارت‌ها' },
+    { key: 'includeReviewStats', label: 'مراحل مرور (لایتنر / SM-2 / FSRS)' },
+    { key: 'includeStreakAndProgress', label: 'استریک روزانه، تقویم و دستاوردها' },
+    { key: 'includeProcessHistory', label: 'تاریخچه کامل جلسات و پاسخ‌ها' },
+    { key: 'includeSettings', label: 'تنظیمات و ترجیحات برنامه' },
+  ];
+
+  const updateBackupOption = (patch) => {
+    state.backupOptions = normalizeBackupOptions({ ...state.backupOptions, ...patch });
+    actions.rerender();
+  };
+
   const fileInput = el('input', {
     type: 'file',
     accept: '.json,application/json',
@@ -447,7 +468,39 @@ export function renderSettingsView(ctx) {
       el('span', { className: 'status-pill tone-green' }, 'سازگار با اندروید')
     ),
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.82rem' } },
-      'پشتیبان JSON شامل تمام کلمات شخصی، پیشرفت لایتنر/FSRS، تاریخچه و تنظیمات است و با نسخه اندروید کاملاً سازگار است.'
+      'می‌توانید نسخه پشتیبان کامل بگیرید یا دقیقاً بخش‌های دلخواه (کلمات شخصی، کلمات مهم، پیشرفت مرور، تاریخچه، دستاوردها و تنظیمات) را انتخاب کنید. فایل JSON با نسخه اندروید کاملاً سازگار است.'
+    ),
+    el('button', {
+      type: 'button',
+      className: `toggle-pill-btn ${isFullBackup ? 'active' : ''}`,
+      onClick: () => {
+        const nextVal = !isFullBackup;
+        updateBackupOption({
+          includeVocabulary: nextVal,
+          includeCategories: nextVal,
+          includeFocusWords: nextVal,
+          includeDifficulty: nextVal,
+          includeStreakAndProgress: nextVal,
+          includeReviewStats: nextVal,
+          includeProcessHistory: nextVal,
+          includeSettings: nextVal,
+        });
+      },
+    },
+      el('span', { style: { fontWeight: 700 } }, 'پشتیبان‌گیری کامل از همه بخش‌ها'),
+      el('span', { className: 'toggle-switch', 'aria-hidden': 'true' })
+    ),
+    el('div', { className: 'grid-2' },
+      ...backupOptionItems.map((item) =>
+        el('button', {
+          type: 'button',
+          className: `toggle-pill-btn ${backupOpts[item.key] ? 'active' : ''}`,
+          onClick: () => updateBackupOption({ [item.key]: !backupOpts[item.key] }),
+        },
+          el('span', { style: { fontSize: '0.78rem' } }, item.label),
+          el('span', { className: 'toggle-switch', 'aria-hidden': 'true' })
+        )
+      )
     ),
     fileInput,
     el('div', { className: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
@@ -455,7 +508,8 @@ export function renderSettingsView(ctx) {
         type: 'button',
         className: 'btn btn-primary btn-sm',
         style: { borderRadius: '14px', minHeight: '42px' },
-        onClick: () => actions.exportFullJsonBackup(),
+        disabled: !Object.values(backupOpts).some(Boolean),
+        onClick: () => actions.exportFullJsonBackup(state.backupOptions),
       }, svgIcon('download', 17), 'دانلود پشتیبان (JSON)'),
       el('button', {
         type: 'button',
@@ -467,7 +521,7 @@ export function renderSettingsView(ctx) {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
         style: { borderRadius: '14px', minHeight: '42px' },
-        onClick: () => actions.exportVocabularyCsv(),
+        onClick: () => actions.exportVocabularyCsv(state.backupOptions),
       }, svgIcon('table', 17), 'خروجی اکسل (CSV)')
     )
   );

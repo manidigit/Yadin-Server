@@ -419,6 +419,14 @@ fun BackupScreen(
                         )
 
                         BackupOptionCheckboxRow(
+                            title = stringResource(R.string.backup_focus_title),
+                            subtitle = stringResource(R.string.backup_focus_sub),
+                            icon = YadinIcons.starFilled,
+                            isChecked = backupOptions.includeFocusWords,
+                            onCheckedChange = { onToggleOption("focus", it) }
+                        )
+
+                        BackupOptionCheckboxRow(
                             title = stringResource(R.string.backup_diff_title),
                             subtitle = stringResource(R.string.backup_diff_sub),
                             icon = getDifficultyIcon(VocabularyDifficulty.MEDIUM),

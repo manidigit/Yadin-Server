@@ -6,10 +6,17 @@
 import { formatFaNumber } from '../core/dom.js';
 import { uuidV4 } from '../domain/clock.js';
 import {
+  extractPersonalConceptsFromBackup,
+  filterWebBackupPayloadByOptions,
+  isFullBackupOptions,
+  normalizeBackupOptions,
   normalizeUserCardStateBackupRecord,
   shouldApplyBackupProgressRecord,
+  unwrapBackupEnvelope,
 } from '../domain/backupMerge.js';
 import { buildVocabularyCsvContent } from '../domain/vocabularyCsv.js';
+
+const DEVICE_ONLY_SETTING_KEYS = new Set(['seedImported', 'seedVersion', 'seedRevision']);
 
 export function createBackupActions({
   db,
@@ -21,9 +28,12 @@ export function createBackupActions({
   reconcileAchievementsFromLocalDb,
 }) {
   return {
-  exportFullJsonBackup: async () => {
+  exportFullJsonBackup: async (rawOptions = null) => {
     if (!state.user?.id) return;
     const userId = state.user.id;
+    const options = normalizeBackupOptions(rawOptions);
+    const isFull = isFullBackupOptions(options);
+
     const [
       personalCats,
       personalConcepts,
@@ -52,14 +62,12 @@ export function createBackupActions({
       db.getUserRecords('settings', userId),
     ]);
 
-    const backupObj = {
-      backupVersion: 4,
-      exportedAt: new Date().toISOString(),
-      source: 'yadin-web',
-      user: {
-        username: state.user.username,
-        displayName: state.user.displayName,
-      },
+    let relatedEnabled = true;
+    try {
+      relatedEnabled = localStorage.getItem(`yadin.related.${userId}`) !== 'off';
+    } catch {}
+
+    const filteredPayload = filterWebBackupPayloadByOptions({
       personalCategories: personalCats,
       personalConcepts,
       focusConcepts: focusRows,
@@ -72,6 +80,25 @@ export function createBackupActions({
       reviewHistory: historyRows,
       achievements: achievementRows,
       settings: settingRows,
+      localPreferences: {
+        relatedReview: {
+          [userId]: relatedEnabled,
+          default: relatedEnabled,
+        },
+      },
+    }, options);
+
+    const backupObj = {
+      backupVersion: 4,
+      exportedAt: new Date().toISOString(),
+      source: 'yadin-web',
+      backupType: isFull ? 'FULL' : 'CUSTOM',
+      options,
+      user: {
+        username: state.user.username,
+        displayName: state.user.displayName,
+      },
+      ...filteredPayload,
     };
 
     const jsonStr = JSON.stringify(backupObj, null, 2);
@@ -93,9 +120,13 @@ export function createBackupActions({
     const userId = state.user.id;
     try {
       const text = await file.text();
-      const data = JSON.parse(text);
-      if (!data || typeof data !== 'object') {
+      const raw = JSON.parse(text);
+      if (!raw || typeof raw !== 'object') {
         throw new Error('ساختار فایل پشتیبان معتبر نیست.');
+      }
+      const data = unwrapBackupEnvelope(raw);
+      if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
+        throw new Error('داده‌ای در فایل پشتیبان یافت نشد.');
       }
 
       let restoredLearning = 0;
@@ -106,8 +137,10 @@ export function createBackupActions({
       let restoredFocus = 0;
       let restoredRelations = 0;
 
-      // 1. Personal Categories
-      const personalCats = Array.isArray(data.personalCategories) ? data.personalCategories : [];
+      // 1. Personal Categories (supports both Web `personalCategories` and Android `categories`)
+      const personalCats = Array.isArray(data.personalCategories)
+        ? data.personalCategories
+        : (Array.isArray(data.categories) ? data.categories : []);
       const catNameMap = new Map();
       for (const c of state.categories) {
         if (c?.id && c?.name) catNameMap.set(c.id, c.name);
@@ -136,8 +169,8 @@ export function createBackupActions({
         }
       }
 
-      // 2. Personal Concepts
-      const personalConceptList = Array.isArray(data.personalConcepts) ? data.personalConcepts : [];
+      // 2. Personal Concepts (supports both Web `personalConcepts` and Android bilingual `concepts`/`contents`/`translations`)
+      const personalConceptList = extractPersonalConceptsFromBackup(data, catNameMap);
       for (const pc of personalConceptList) {
         if (!pc || !pc.id) continue;
         const catIds = Array.isArray(pc.categoryIds)
@@ -175,19 +208,46 @@ export function createBackupActions({
         restoredPersonal++;
       }
 
-      // 2.5 Focus Word Pool (Schema v3 / Android backup parity)
+      // 2.5 Focus Word Pool (Schema v3 / Android backup parity, including tombstones)
       const focusList = Array.isArray(data.focusConcepts) ? data.focusConcepts : [];
       for (const fc of focusList) {
         const cid = fc?.conceptId || fc?.id;
-        if (!cid || fc?.isFocused === false) continue;
+        if (!cid) continue;
+        const incomingUpdatedAt = Number(fc.clientUpdatedAt || fc.updatedAt || Date.now());
+        const existingFc = await db.getUserRecord('focusConcepts', userId, cid);
+        const existingUpdatedAt = Number(existingFc?.clientUpdatedAt || existingFc?.updatedAt || 0);
+        if (existingFc && existingUpdatedAt > incomingUpdatedAt) {
+          continue;
+        }
+        if (fc.isFocused === false) {
+          if (existingFc) {
+            await db.deleteUserRecord('focusConcepts', userId, cid);
+            await db.enqueueSyncOp(userId, {
+              operationId: uuidV4(),
+              entityType: 'focus_concept',
+              entityId: cid,
+              operation: 'delete',
+              baseVersion: existingFc.version ?? null,
+              payload: {
+                conceptId: cid,
+                isFocused: false,
+                deleted: true,
+                clientUpdatedAt: incomingUpdatedAt,
+              },
+            });
+            restoredFocus++;
+          }
+          continue;
+        }
         const rec = {
           id: fc.id || cid,
           conceptId: cid,
           isFocused: true,
           priority: Math.max(1, Math.min(5, Number(fc.priority || 1))),
           note: fc.note ? String(fc.note).trim() : null,
-          clientUpdatedAt: Number(fc.clientUpdatedAt || Date.now()),
-          version: Number(fc.version || 1),
+          createdAt: Number(fc.createdAt || fc.clientCreatedAt || existingFc?.createdAt || incomingUpdatedAt),
+          clientUpdatedAt: incomingUpdatedAt,
+          version: Number(fc.version || existingFc?.version || 1),
         };
         await db.putUserRecord('focusConcepts', userId, cid, rec);
         await db.enqueueSyncOp(userId, {
@@ -195,7 +255,7 @@ export function createBackupActions({
           entityType: 'focus_concept',
           entityId: cid,
           operation: 'upsert',
-          baseVersion: null,
+          baseVersion: existingFc?.version ?? null,
           payload: rec,
         });
         restoredFocus++;
@@ -219,7 +279,8 @@ export function createBackupActions({
           confidence: Number(rel.confidence ?? 1.0),
           source: 'USER',
           note: rel.note ? String(rel.note).trim() : null,
-          clientUpdatedAt: Number(rel.clientUpdatedAt || Date.now()),
+          clientCreatedAt: Number(rel.createdAt || rel.clientCreatedAt || Date.now()),
+          clientUpdatedAt: Number(rel.clientUpdatedAt || rel.updatedAt || Date.now()),
           version: Number(rel.version || 1),
         };
         await db.putUserRecord('personalRelations', userId, rid, rec);
@@ -336,11 +397,9 @@ export function createBackupActions({
         restoredUserCardStates++;
       }
 
-      const sessionStatusById = new Map();
       const sessionList = Array.isArray(data.reviewSessions) ? data.reviewSessions : [];
       for (const sess of sessionList) {
         if (!sess || !sess.id) continue;
-        sessionStatusById.set(sess.id, sess.status || 'COMPLETED');
         await db.putUserRecord('reviewSessions', userId, sess.id, sess);
         await db.enqueueSyncOp(userId, {
           operationId: uuidV4(),
@@ -351,10 +410,10 @@ export function createBackupActions({
         });
       }
 
+      // Preserve items for ALL sessions (ACTIVE, COMPLETED, ABANDONED)
       const sessionItemList = Array.isArray(data.reviewSessionItems) ? data.reviewSessionItems : [];
       for (const item of sessionItemList) {
         if (!item || !item.sessionId || item.position === undefined) continue;
-        if (sessionStatusById.get(item.sessionId) !== 'ACTIVE') continue;
         const itemId = item.id || `${item.sessionId}:${item.position}`;
         const rec = { ...item, id: itemId };
         await db.putUserRecord('reviewSessionItems', userId, `${item.sessionId}:${item.position}`, rec);
@@ -381,15 +440,24 @@ export function createBackupActions({
         restoredHistory++;
       }
 
+      // Union-merge achievements (highest progress + earliest unlock timestamp)
       const achList = Array.isArray(data.achievements) ? data.achievements : [];
       for (const a of achList) {
         const aid = a?.achievementId || a?.id;
         if (!aid || ((a.progress || 0) <= 0 && !a.unlockedAt)) continue;
+        const existingAch = await db.getUserRecord('achievements', userId, aid);
+        const incomingProgress = Number(a.progress || 0);
+        const existingProgress = Number(existingAch?.progress || 0);
+        const incomingUnlocked = a.unlockedAt ? Number(a.unlockedAt) : null;
+        const existingUnlocked = existingAch?.unlockedAt ? Number(existingAch.unlockedAt) : null;
+        const mergedUnlockedAt = existingUnlocked && incomingUnlocked
+          ? Math.min(existingUnlocked, incomingUnlocked)
+          : (existingUnlocked || incomingUnlocked || null);
         const rec = {
           achievementId: aid,
-          progress: Number(a.progress || 0),
-          unlockedAt: a.unlockedAt || null,
-          version: Number(a.version || 1),
+          progress: Math.max(existingProgress, incomingProgress),
+          unlockedAt: mergedUnlockedAt,
+          version: Number(existingAch?.version || a.version || 1),
         };
         await db.putUserRecord('achievements', userId, aid, rec);
         await db.enqueueSyncOp(userId, {
@@ -401,7 +469,7 @@ export function createBackupActions({
         });
       }
 
-      // 4. Settings (supports both array of {key, value, version} and key-value object)
+      // 4. Settings (supports both array of {key, value, version} and key-value object; ignores device-only seed keys)
       const existingSettings = await db.getUserRecords('settings', userId);
       const existingSettingsMap = new Map(existingSettings.map((s) => [s.key, s]));
       const rawSettings = Array.isArray(data.settings)
@@ -411,10 +479,12 @@ export function createBackupActions({
           : []);
       for (const s of rawSettings) {
         if (!s || !s.key) continue;
-        const prev = existingSettingsMap.get(s.key);
+        const keyStr = String(s.key);
+        if (DEVICE_ONLY_SETTING_KEYS.has(keyStr)) continue;
+        const prev = existingSettingsMap.get(keyStr);
         const baseVer = prev?.version ?? null;
         const rec = {
-          key: String(s.key),
+          key: keyStr,
           value: s.value,
           version: Number(prev?.version || s.version || 1),
           clientUpdatedAt: Date.now(),
@@ -428,6 +498,22 @@ export function createBackupActions({
           baseVersion: baseVer,
           payload: rec,
         });
+      }
+
+      // 5. Local UI Preferences (e.g. relatedReview toggle per user / Android local key)
+      const relatedPrefs = data.localPreferences?.relatedReview;
+      if (relatedPrefs && typeof relatedPrefs === 'object') {
+        const val = typeof relatedPrefs[userId] === 'boolean'
+          ? relatedPrefs[userId]
+          : (typeof relatedPrefs.local === 'boolean'
+            ? relatedPrefs.local
+            : (typeof relatedPrefs.default === 'boolean' ? relatedPrefs.default : undefined));
+        if (typeof val === 'boolean') {
+          try { localStorage.setItem(`yadin.related.${userId}`, val ? 'on' : 'off'); } catch {}
+          if (state.reviewSetup) {
+            state.reviewSetup.relatedReview = val;
+          }
+        }
       }
 
       await hydrateFromLocalDb();
@@ -446,13 +532,14 @@ export function createBackupActions({
     }
   },
 
-  exportVocabularyCsv: () => {
+  exportVocabularyCsv: (rawOptions = null) => {
     const csvContent = buildVocabularyCsvContent({
       concepts: state.allConcepts,
       categories: state.categories,
       learningMap: state.learningMap,
       difficultyMap: state.difficultyMap,
       focusMap: state.focusMap,
+      options: rawOptions,
     });
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

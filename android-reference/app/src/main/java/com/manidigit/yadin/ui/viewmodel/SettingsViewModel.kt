@@ -420,7 +420,8 @@ class SettingsViewModel(
                 includeStreakAndProgress = true,
                 includeReviewStats = true,
                 includeProcessHistory = true,
-                includeSettings = true
+                includeSettings = true,
+                includeFocusWords = true
             )
         } else {
             _backupOptions.value.copy(fullBackup = false)
@@ -432,6 +433,7 @@ class SettingsViewModel(
         val updated = when (key) {
             "vocabulary" -> cur.copy(includeVocabulary = value)
             "categories" -> cur.copy(includeCategories = value)
+            "focus" -> cur.copy(includeFocusWords = value)
             "difficulty" -> cur.copy(includeDifficulty = value)
             "streak" -> cur.copy(includeStreakAndProgress = value)
             "reviewStats" -> cur.copy(includeReviewStats = value)
@@ -440,9 +442,9 @@ class SettingsViewModel(
             else -> cur
         }
         val isAll = updated.includeVocabulary && updated.includeCategories &&
-                updated.includeDifficulty && updated.includeStreakAndProgress &&
-                updated.includeReviewStats && updated.includeProcessHistory &&
-                updated.includeSettings
+                updated.includeFocusWords && updated.includeDifficulty &&
+                updated.includeStreakAndProgress && updated.includeReviewStats &&
+                updated.includeProcessHistory && updated.includeSettings
         _backupOptions.value = updated.copy(fullBackup = isAll)
     }
 
@@ -557,8 +559,8 @@ class SettingsViewModel(
             }
             try {
                 val opt = when (type) {
-                    BackupType.VOCABULARY -> BackupOptions(fullBackup = false, includeVocabulary = true, includeCategories = true, includeDifficulty = false, includeStreakAndProgress = false, includeReviewStats = false, includeProcessHistory = false, includeSettings = false)
-                    BackupType.PROGRESS -> BackupOptions(fullBackup = false, includeVocabulary = false, includeCategories = false, includeDifficulty = true, includeStreakAndProgress = true, includeReviewStats = true, includeProcessHistory = true, includeSettings = true)
+                    BackupType.VOCABULARY -> BackupOptions(fullBackup = false, includeVocabulary = true, includeCategories = true, includeDifficulty = false, includeStreakAndProgress = false, includeReviewStats = false, includeProcessHistory = false, includeSettings = false, includeFocusWords = false)
+                    BackupType.PROGRESS -> BackupOptions(fullBackup = false, includeVocabulary = false, includeCategories = false, includeDifficulty = true, includeStreakAndProgress = true, includeReviewStats = true, includeProcessHistory = true, includeSettings = true, includeFocusWords = true)
                     else -> BackupOptions(fullBackup = true)
                 }
                 val fmt = when (type) {
@@ -606,8 +608,8 @@ class SettingsViewModel(
             }
             try {
                 val opt = when (type) {
-                    BackupType.VOCABULARY -> BackupOptions(fullBackup = false, includeVocabulary = true, includeCategories = true, includeDifficulty = false, includeStreakAndProgress = false, includeReviewStats = false, includeProcessHistory = false, includeSettings = false)
-                    BackupType.PROGRESS -> BackupOptions(fullBackup = false, includeVocabulary = false, includeCategories = false, includeDifficulty = true, includeStreakAndProgress = true, includeReviewStats = true, includeProcessHistory = true, includeSettings = true)
+                    BackupType.VOCABULARY -> BackupOptions(fullBackup = false, includeVocabulary = true, includeCategories = true, includeDifficulty = false, includeStreakAndProgress = false, includeReviewStats = false, includeProcessHistory = false, includeSettings = false, includeFocusWords = false)
+                    BackupType.PROGRESS -> BackupOptions(fullBackup = false, includeVocabulary = false, includeCategories = false, includeDifficulty = true, includeStreakAndProgress = true, includeReviewStats = true, includeProcessHistory = true, includeSettings = true, includeFocusWords = true)
                     else -> BackupOptions(fullBackup = true)
                 }
                 val fmt = when (type) {

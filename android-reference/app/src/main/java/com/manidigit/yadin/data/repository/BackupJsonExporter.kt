@@ -1,5 +1,6 @@
 package com.manidigit.yadin.data.repository
 
+import android.content.Context
 import com.manidigit.yadin.data.local.dao.AchievementDao
 import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
@@ -23,7 +24,8 @@ internal class BackupJsonExporter(
     private val reviewSessionDao: ReviewSessionDao,
     private val settingsDao: SettingsDao,
     private val achievementDao: AchievementDao,
-    private val tr: (fa: String, en: String) -> String
+    private val tr: (fa: String, en: String) -> String,
+    private val context: Context? = null
 ) {
 
     suspend fun writeBackupJsonWithOptions(
@@ -46,6 +48,7 @@ internal class BackupJsonExporter(
         jsonWriter.name("options").beginObject()
         jsonWriter.name("includeVocabulary").value(options.includeVocabulary)
         jsonWriter.name("includeCategories").value(options.includeCategories)
+        jsonWriter.name("includeFocusWords").value(options.includeFocusWords)
         jsonWriter.name("includeDifficulty").value(options.includeDifficulty)
         jsonWriter.name("includeStreakAndProgress").value(options.includeStreakAndProgress)
         jsonWriter.name("includeReviewStats").value(options.includeReviewStats)
@@ -71,7 +74,7 @@ internal class BackupJsonExporter(
         }
 
         if (options.includeReviewStats || options.includeDifficulty || options.includeStreakAndProgress) {
-            val userCardStates = database.userCardStateDao().getAllActiveStates()
+            val userCardStates = database.userCardStateDao().getAllStates()
             jsonWriter.name("userCardStates").beginArray()
             userCardStates.forEach { ucs ->
                 jsonWriter.beginObject()
@@ -103,6 +106,11 @@ internal class BackupJsonExporter(
                 jsonWriter.name("clientUpdatedAt").value(ucs.clientUpdatedAt)
                 jsonWriter.name("createdAt").value(ucs.createdAt)
                 jsonWriter.name("updatedAt").value(ucs.updatedAt)
+                if (ucs.deletedAt != null) {
+                    jsonWriter.name("deletedAt").value(ucs.deletedAt)
+                } else {
+                    jsonWriter.name("deletedAt").nullValue()
+                }
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
@@ -242,6 +250,7 @@ internal class BackupJsonExporter(
                 jsonWriter.name("stage").value(ls.stage.name)
                 jsonWriter.name("nextReviewDay").value(ls.nextReviewDay)
                 jsonWriter.name("lastReviewedDay").value(ls.lastReviewedDay)
+                jsonWriter.name("createdAt").value(ls.createdAt)
                 jsonWriter.name("updatedAt").value(ls.updatedAt)
                 jsonWriter.name("sm2Repetitions").value(ls.sm2Repetitions.toLong())
                 jsonWriter.name("sm2EasinessFactor").value(ls.sm2EasinessFactor)
@@ -275,8 +284,8 @@ internal class BackupJsonExporter(
             jsonWriter.endArray()
         }
 
-        if (options.includeProcessHistory) {
-            onProgress(0.75f, tr("استخراج تاریخچه جلسات و آزمون‌ها...", "Exporting session and quiz history..."))
+        if (options.includeProcessHistory || options.includeStreakAndProgress) {
+            onProgress(0.75f, tr("استخراج تاریخچه جلسات و آمار روزانه...", "Exporting session history and daily progress..."))
             val history = reviewSessionDao.getAllHistory()
             jsonWriter.name("reviewHistory").beginArray()
             history.forEach { h ->
@@ -330,22 +339,24 @@ internal class BackupJsonExporter(
             }
             jsonWriter.endArray()
 
-            val sessionItems = reviewSessionDao.getAllSessionItems()
-            jsonWriter.name("reviewSessionItems").beginArray()
-            sessionItems.forEach { si ->
-                jsonWriter.beginObject()
-                jsonWriter.name("id").value(si.id)
-                jsonWriter.name("sessionId").value(si.sessionId)
-                jsonWriter.name("conceptId").value(si.conceptId)
-                jsonWriter.name("direction").value(si.direction.name)
-                jsonWriter.name("position").value(si.position.toLong())
-                jsonWriter.name("state").value(si.state.name)
-                jsonWriter.endObject()
+            if (options.includeProcessHistory) {
+                val sessionItems = reviewSessionDao.getAllSessionItems()
+                jsonWriter.name("reviewSessionItems").beginArray()
+                sessionItems.forEach { si ->
+                    jsonWriter.beginObject()
+                    jsonWriter.name("id").value(si.id)
+                    jsonWriter.name("sessionId").value(si.sessionId)
+                    jsonWriter.name("conceptId").value(si.conceptId)
+                    jsonWriter.name("direction").value(si.direction.name)
+                    jsonWriter.name("position").value(si.position.toLong())
+                    jsonWriter.name("state").value(si.state.name)
+                    jsonWriter.endObject()
+                }
+                jsonWriter.endArray()
             }
-            jsonWriter.endArray()
         }
 
-        if (options.includeStreakAndProgress) {
+        if (options.includeSettings || options.includeStreakAndProgress) {
             onProgress(0.85f, tr("استخراج نشان‌ها و دستاوردها...", "Exporting badges and achievements..."))
             val achievements = achievementDao.getAllAchievements()
             jsonWriter.name("achievements").beginArray()
@@ -359,7 +370,7 @@ internal class BackupJsonExporter(
             jsonWriter.endArray()
         }
 
-        if (options.includeVocabulary || options.includeStreakAndProgress) {
+        if (options.includeFocusWords) {
             val focusConcepts = database.focusConceptDao().getAllFocusConcepts()
             jsonWriter.name("focusConcepts").beginArray()
             focusConcepts.forEach { fc ->
@@ -386,6 +397,21 @@ internal class BackupJsonExporter(
                 jsonWriter.endObject()
             }
             jsonWriter.endArray()
+
+            val relatedEntries = context
+                ?.getSharedPreferences("related_review", Context.MODE_PRIVATE)
+                ?.all
+                ?.mapNotNull { (k, v) -> (v as? Boolean)?.let { k to it } }
+                ?: emptyList()
+            if (relatedEntries.isNotEmpty()) {
+                jsonWriter.name("localPreferences").beginObject()
+                jsonWriter.name("relatedReview").beginObject()
+                relatedEntries.forEach { (k, v) ->
+                    jsonWriter.name(k).value(v)
+                }
+                jsonWriter.endObject()
+                jsonWriter.endObject()
+            }
         }
 
         jsonWriter.endObject() // data

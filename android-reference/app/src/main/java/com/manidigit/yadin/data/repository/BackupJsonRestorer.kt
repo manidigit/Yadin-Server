@@ -1,5 +1,6 @@
 package com.manidigit.yadin.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.dao.AchievementDao
 import com.manidigit.yadin.data.local.dao.ConceptDao
@@ -38,7 +39,8 @@ internal class BackupJsonRestorer(
     private val settingsDao: SettingsDao,
     private val achievementDao: AchievementDao,
     private val createSafetyBackup: suspend () -> File,
-    private val tr: (String, String) -> String
+    private val tr: (String, String) -> String,
+    private val context: Context? = null
 ) {
 
     suspend fun restoreFromJson(
@@ -160,7 +162,7 @@ internal class BackupJsonRestorer(
                 isReplace = isReplace,
                 restoreContext = restoreContext,
                 incomingUserCardStates = payload.incomingUserCardStates,
-                existingUserCardStates = userCardStateDao.getAllActiveStates().associateBy { it.conceptId to it.direction }
+                existingUserCardStates = userCardStateDao.getAllStates().associateBy { it.conceptId to it.direction }
             )
 
             val existingHistory = reviewSessionDao.getAllHistory()
@@ -181,8 +183,9 @@ internal class BackupJsonRestorer(
             }
 
             val existingSettings = settingsDao.getAllSettings().associateBy { it.key }
+            val deviceOnlyKeys = setOf("seedImported", "seedVersion", "seedRevision")
             val finalSettingsToInsert = payload.incomingSettingsList.filter { st ->
-                st.key != "seedImported" && (isReplace || !existingSettings.containsKey(st.key))
+                st.key !in deviceOnlyKeys && (isReplace || !existingSettings.containsKey(st.key))
             }
 
             val relationDao = database.conceptRelationDao()
@@ -353,6 +356,32 @@ internal class BackupJsonRestorer(
                 }
 
                 finalSettingsToInsert.forEach { settingsDao.setSetting(it) }
+            }
+
+            if (context != null) {
+                if (payload.incomingRelatedReviewPrefs.isNotEmpty()) {
+                    val relatedPrefs = context.getSharedPreferences("related_review", Context.MODE_PRIVATE)
+                    val editor = relatedPrefs.edit()
+                    if (isReplace) {
+                        editor.clear()
+                    }
+                    payload.incomingRelatedReviewPrefs.forEach { (ownerKey, enabled) ->
+                        if (isReplace || !relatedPrefs.contains(ownerKey)) {
+                            editor.putBoolean(ownerKey, enabled)
+                        }
+                    }
+                    editor.apply()
+                }
+                val restoredLang = finalSettingsToInsert
+                    .firstOrNull { it.key == "uiLanguage" || it.key == "ui_language" }
+                    ?.value
+                    ?.takeIf { it == "fa" || it == "en" }
+                if (restoredLang != null) {
+                    context.getSharedPreferences("yadin_settings", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("ui_language", restoredLang)
+                        .apply()
+                }
             }
 
             onProgress(1.0f, tr("بازیابی داده‌ها با موفقیت کامل انجام شد", "Data restored successfully"))
@@ -618,7 +647,7 @@ internal class BackupJsonRestorer(
             val pairKey = mappedCid to bUcs.direction
             val localUcs = existingUserCardStates[pairKey]
             if (isReplace || localUcs == null) {
-                pending.add(bUcs.copy(conceptId = mappedCid, deletedAt = null))
+                pending.add(bUcs.copy(conceptId = mappedCid, deletedAt = bUcs.deletedAt))
             } else {
                 val bReps = maxOf(bUcs.fsrsReps, bUcs.sm2Repetitions)
                 val lReps = maxOf(localUcs.fsrsReps, localUcs.sm2Repetitions)
@@ -649,7 +678,7 @@ internal class BackupJsonRestorer(
                         rev = maxOf(localUcs.rev, bUcs.rev),
                         updatedAt = maxOf(localUcs.updatedAt, bUcs.updatedAt),
                         clientUpdatedAt = maxOf(localUcs.clientUpdatedAt, bUcs.clientUpdatedAt),
-                        deletedAt = null
+                        deletedAt = chosen.deletedAt
                     )
                 )
             }

@@ -27,6 +27,7 @@ import com.manidigit.yadin.domain.model.SessionStatus
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.text.TextUtilities
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,7 +52,8 @@ internal data class ParsedBackupPayload(
     val incomingRelationsList: List<ConceptRelationEntity>,
     val incomingFocusList: List<FocusConceptEntity>,
     val hasVocabInData: Boolean,
-    val hasProgressInData: Boolean
+    val hasProgressInData: Boolean,
+    val incomingRelatedReviewPrefs: Map<String, Boolean> = emptyMap()
 )
 
 internal object BackupJsonParser {
@@ -76,8 +78,10 @@ internal object BackupJsonParser {
         val format = root.optString("format", "")
         val isFlashLearn = root.has("payloads") || root.has("payload") ||
             root.optString("app", "").equals("FlashLearn", ignoreCase = true)
+        val isYadinWeb = root.optString("source", "").equals("yadin-web", ignoreCase = true) ||
+            root.has("backupVersion")
 
-        if (format != "yadin-backup" && !isFlashLearn) {
+        if (format != "yadin-backup" && !isFlashLearn && !isYadinWeb) {
             return Result.failure(
                 IllegalArgumentException(
                     tr("فایل پشتیبان نامعتبر است (فرمت شناخته‌شده نیست)", "Invalid backup file (unrecognized format)")
@@ -97,7 +101,7 @@ internal object BackupJsonParser {
             )
         }
 
-        // یکپارچه‌سازی محتوای داده از فرمت استاندارد یادین ("data") یا فرمت بسته‌ای فلش‌لرن ("payloads"/"payload")
+        // یکپارچه‌سازی محتوای داده از فرمت استاندارد یادین ("data")، بسته‌ای فلش‌لرن ("payloads"/"payload") یا بکاپ وب ("yadin-web")
         val data = JSONObject()
 
         root.optJSONObject("data")?.let { direct ->
@@ -134,6 +138,10 @@ internal object BackupJsonParser {
             }
         }
 
+        if (data.length() == 0 && isYadinWeb) {
+            adaptYadinWebRootToData(root, data)
+        }
+
         if (data.length() == 0) {
             return Result.failure(
                 IllegalArgumentException(tr("فایل پشتیبان نامعتبر است (داده‌ای یافت نشد)", "Invalid backup file (no data found)"))
@@ -156,6 +164,7 @@ internal object BackupJsonParser {
         val incomingSettingsList = parseSettings(data)
         val incomingRelationsList = parseRelations(data)
         val incomingFocusList = parseFocusConcepts(data)
+        val incomingRelatedReviewPrefs = parseRelatedReviewPrefs(data)
 
         // بررسی ماهیت محتوای فایل پشتیبان (focusConcepts به‌تنهایی پیشرفت محسوب نمی‌شود تا بکاپ کلمات پیشرفت کاربر را پاک نکند)
         val hasVocabInData = incomingConcepts.isNotEmpty() || incomingFaConcepts.isNotEmpty() || incomingTranslations.isNotEmpty()
@@ -184,9 +193,102 @@ internal object BackupJsonParser {
                 incomingRelationsList = incomingRelationsList,
                 incomingFocusList = incomingFocusList,
                 hasVocabInData = hasVocabInData,
-                hasProgressInData = hasProgressInData
+                hasProgressInData = hasProgressInData,
+                incomingRelatedReviewPrefs = incomingRelatedReviewPrefs
             )
         )
+    }
+
+    private fun adaptYadinWebRootToData(root: JSONObject, data: JSONObject) {
+        val directKeys = listOf(
+            "focusConcepts",
+            "learningStates",
+            "difficultyStates",
+            "userCardStates",
+            "reviewSessions",
+            "reviewSessionItems",
+            "reviewHistory",
+            "achievements",
+            "settings",
+            "localPreferences"
+        )
+        for (k in directKeys) {
+            if (root.has(k) && !root.isNull(k)) {
+                data.put(k, root.get(k))
+            }
+        }
+        val categories = root.optJSONArray("categories") ?: root.optJSONArray("personalCategories")
+        if (categories != null) {
+            data.put("categories", categories)
+        }
+        val relations = root.optJSONArray("conceptRelations") ?: root.optJSONArray("personalRelations")
+        if (relations != null) {
+            data.put("conceptRelations", relations)
+        }
+        if (root.has("concepts") && !root.isNull("concepts")) {
+            data.put("concepts", root.get("concepts"))
+            root.optJSONArray("contents")?.let { data.put("contents", it) }
+            root.optJSONArray("persianConcepts")?.let { data.put("persianConcepts", it) }
+            root.optJSONArray("translations")?.let { data.put("translations", it) }
+            root.optJSONArray("conceptCategories")?.let { data.put("conceptCategories", it) }
+            return
+        }
+        val personalConcepts = root.optJSONArray("personalConcepts") ?: return
+        val conceptsArr = JSONArray()
+        val contentsArr = JSONArray()
+        val conceptCatsArr = JSONArray()
+        val now = System.currentTimeMillis()
+        for (i in 0 until personalConcepts.length()) {
+            val pc = personalConcepts.optJSONObject(i) ?: continue
+            val cid = pc.optString("id", "").trim()
+            if (cid.isEmpty()) continue
+            val catId = if (pc.has("categoryId") && !pc.isNull("categoryId")) pc.optString("categoryId", "") else ""
+            val conceptObj = JSONObject().apply {
+                put("id", cid)
+                put("entryType", pc.optString("entryType", "WORD"))
+                if (catId.isNotEmpty()) put("categoryId", catId)
+                put("active", pc.optBoolean("active", true))
+                if (pc.has("grammarRole") && !pc.isNull("grammarRole")) put("grammarRole", pc.optString("grammarRole"))
+                put("isNegative", pc.optBoolean("isNegative", false))
+                put("scope", "personal")
+                put("createdAt", pc.optLong("createdAt", pc.optLong("clientCreatedAt", now)))
+                put("updatedAt", pc.optLong("updatedAt", pc.optLong("clientUpdatedAt", now)))
+            }
+            conceptsArr.put(conceptObj)
+
+            val catIds = pc.optJSONArray("categoryIds")
+            if (catIds != null && catIds.length() > 0) {
+                for (j in 0 until catIds.length()) {
+                    val cId = catIds.optString(j, "").trim()
+                    if (cId.isNotEmpty()) {
+                        conceptCatsArr.put(JSONObject().put("conceptId", cid).put("categoryId", cId))
+                    }
+                }
+            } else if (catId.isNotEmpty()) {
+                conceptCatsArr.put(JSONObject().put("conceptId", cid).put("categoryId", catId))
+            }
+
+            val ctArr = pc.optJSONArray("contents") ?: continue
+            for (j in 0 until ctArr.length()) {
+                val ct = ctArr.optJSONObject(j) ?: continue
+                val text = ct.optString("text", "").trim()
+                if (text.isEmpty()) continue
+                val lang = ct.optString("languageCode", "es").ifBlank { "es" }
+                contentsArr.put(JSONObject().apply {
+                    put("id", ct.optString("id", UUID.randomUUID().toString()).ifBlank { UUID.randomUUID().toString() })
+                    put("conceptId", cid)
+                    put("languageCode", lang)
+                    put("text", text)
+                    put("canonicalKey", ct.optString("canonicalKey", TextUtilities.toCanonicalKey(text)))
+                    val noteVal = ct.optString("note", "").trim()
+                    if (noteVal.isNotEmpty()) put("note", noteVal)
+                    put("translationIndex", ct.optInt("translationIndex", j))
+                })
+            }
+        }
+        data.put("concepts", conceptsArr)
+        data.put("contents", contentsArr)
+        data.put("conceptCategories", conceptCatsArr)
     }
 
     private fun parseCategories(
@@ -396,6 +498,7 @@ internal object BackupJsonParser {
                     .getOrDefault(Stage.DAILY)
                 val nextDay = parseIsoDay(o.optString("nextReviewDay", "").ifEmpty { o.optString("nextReviewAt", "") })
                 val lastDay = parseIsoDay(o.optString("lastReviewedDay", "").ifEmpty { o.optString("lastReviewedAt", "") })
+                val now = System.currentTimeMillis()
                 add(
                     LearningStateEntity(
                         id = o.optString("id", UUID.randomUUID().toString()),
@@ -404,7 +507,8 @@ internal object BackupJsonParser {
                         stage = stage,
                         nextReviewDay = nextDay,
                         lastReviewedDay = lastDay,
-                        updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
+                        createdAt = o.optLong("createdAt", o.optLong("clientCreatedAt", now)),
+                        updatedAt = o.optLong("updatedAt", o.optLong("clientUpdatedAt", now)),
                         sm2Repetitions = o.optInt("sm2Repetitions", 0),
                         sm2EasinessFactor = o.optDouble("sm2EasinessFactor", 2.5).let { if (it.isNaN() || it < 1.3) 2.5 else it },
                         sm2IntervalDays = o.optInt("sm2IntervalDays", 0),
@@ -431,7 +535,10 @@ internal object BackupJsonParser {
                 val o = dsJson.getJSONObject(i)
                 val dir = runCatching { CardDirection.valueOf(o.optString("direction", "NORMAL")) }
                     .getOrDefault(CardDirection.NORMAL)
-                val current = runCatching { VocabularyDifficulty.valueOf(o.optString("current", "EASY")) }
+                val currentRaw = o.optString("current", "").ifBlank {
+                    o.optString("currentDifficulty", "EASY")
+                }
+                val current = runCatching { VocabularyDifficulty.valueOf(currentRaw) }
                     .getOrDefault(VocabularyDifficulty.EASY)
                 add(
                     DifficultyStateEntity(
@@ -442,7 +549,7 @@ internal object BackupJsonParser {
                         consecutiveCorrect = o.optInt("consecutiveCorrect", 0),
                         consecutiveWrong = o.optInt("consecutiveWrong", 0),
                         hasReachedVeryHard = o.optBoolean("hasReachedVeryHard", false),
-                        updatedAt = o.optLong("updatedAt", 0L)
+                        updatedAt = o.optLong("updatedAt", o.optLong("clientUpdatedAt", 0L))
                     )
                 )
             }
@@ -465,6 +572,11 @@ internal object BackupJsonParser {
                 val difficulty = runCatching { VocabularyDifficulty.valueOf(o.optString("difficulty", "EASY")) }
                     .getOrDefault(VocabularyDifficulty.EASY)
                 val now = System.currentTimeMillis()
+                val deletedAt = if (o.has("deletedAt") && !o.isNull("deletedAt")) {
+                    o.optLong("deletedAt", 0L).takeIf { it > 0L }
+                } else {
+                    null
+                }
                 add(
                     UserCardStateEntity(
                         id = o.optString("id", UUID.randomUUID().toString()).ifBlank { UUID.randomUUID().toString() },
@@ -495,7 +607,7 @@ internal object BackupJsonParser {
                         clientUpdatedAt = o.optLong("clientUpdatedAt", 0L),
                         createdAt = o.optLong("createdAt", now),
                         updatedAt = o.optLong("updatedAt", now),
-                        deletedAt = null
+                        deletedAt = deletedAt
                     )
                 )
             }
@@ -544,8 +656,8 @@ internal object BackupJsonParser {
                         stageBefore = sb,
                         quizLevel = ql,
                         optionsJson = optJson,
-                        selectedIndex = if (o.has("selectedIndex")) o.getInt("selectedIndex") else null,
-                        correctIndex = if (o.has("correctIndex")) o.getInt("correctIndex") else null,
+                        selectedIndex = if (o.has("selectedIndex") && !o.isNull("selectedIndex")) o.optInt("selectedIndex") else null,
+                        correctIndex = if (o.has("correctIndex") && !o.isNull("correctIndex")) o.optInt("correctIndex") else null,
                         quotaDay = if (o.has("quotaDay") && !o.isNull("quotaDay")) {
                             o.optString("quotaDay", "").takeIf { it.isNotBlank() }
                         } else null,
@@ -577,7 +689,7 @@ internal object BackupJsonParser {
                     ReviewSessionEntity(
                         id = o.getString("id"),
                         startedAt = o.optLong("startedAt", System.currentTimeMillis()),
-                        endedAt = if (o.has("endedAt")) o.optLong("endedAt") else null,
+                        endedAt = if (o.has("endedAt") && !o.isNull("endedAt")) o.optLong("endedAt") else null,
                         reviewType = rt,
                         mode = m,
                         direction = dir,
@@ -602,7 +714,7 @@ internal object BackupJsonParser {
                     .getOrDefault(SessionItemState.PENDING)
                 add(
                     ReviewSessionItemEntity(
-                        id = o.getString("id"),
+                        id = o.optString("id", UUID.randomUUID().toString()).ifBlank { UUID.randomUUID().toString() },
                         sessionId = o.getString("sessionId"),
                         conceptId = o.getString("conceptId"),
                         direction = dir,
@@ -618,9 +730,10 @@ internal object BackupJsonParser {
         val achJson = data.optJSONArray("achievements") ?: return emptyList()
         return buildList(achJson.length()) {
             for (i in 0 until achJson.length()) {
-                val o = achJson.getJSONObject(i)
-                val id = o.getString("id")
-                val unlockedAt = if (o.has("unlockedAt") && !o.isNull("unlockedAt")) o.getLong("unlockedAt") else null
+                val o = achJson.optJSONObject(i) ?: continue
+                val id = o.optString("id", "").ifBlank { o.optString("achievementId", "") }.trim()
+                if (id.isEmpty()) continue
+                val unlockedAt = if (o.has("unlockedAt") && !o.isNull("unlockedAt")) o.optLong("unlockedAt") else null
                 val progress = o.optInt("progress", 0)
                 add(id to Pair(unlockedAt, progress))
             }
@@ -631,8 +744,13 @@ internal object BackupJsonParser {
         val setJson = data.optJSONArray("settings") ?: return emptyList()
         return buildList(setJson.length()) {
             for (i in 0 until setJson.length()) {
-                val o = setJson.getJSONObject(i)
-                add(SettingEntity(o.getString("key"), o.getString("value")))
+                val o = setJson.optJSONObject(i) ?: continue
+                val key = o.optString("key", "").trim()
+                if (key.isEmpty()) continue
+                val rawValue = o.opt("value")
+                if (rawValue != null && rawValue !== JSONObject.NULL) {
+                    add(SettingEntity(key, rawValue.toString()))
+                }
             }
         }
     }
@@ -657,8 +775,8 @@ internal object BackupJsonParser {
                         confidence = o.optDouble("confidence", 1.0).let { if (it.isNaN()) 1.0 else it.coerceIn(0.0, 1.0) },
                         source = o.optString("source", "USER").ifBlank { "USER" },
                         note = if (o.has("note") && !o.isNull("note")) o.optString("note", "").ifBlank { null } else null,
-                        createdAt = o.optLong("createdAt", now),
-                        updatedAt = o.optLong("updatedAt", now)
+                        createdAt = o.optLong("createdAt", o.optLong("clientCreatedAt", now)),
+                        updatedAt = o.optLong("updatedAt", o.optLong("clientUpdatedAt", now))
                     )
                 )
             }
@@ -679,10 +797,25 @@ internal object BackupJsonParser {
                         isFocused = o.optBoolean("isFocused", true),
                         priority = o.optInt("priority", 1).coerceIn(1, 3),
                         note = if (o.has("note") && !o.isNull("note")) o.optString("note", "").ifBlank { null } else null,
-                        createdAt = o.optLong("createdAt", now),
-                        updatedAt = o.optLong("updatedAt", now)
+                        createdAt = o.optLong("createdAt", o.optLong("clientCreatedAt", now)),
+                        updatedAt = o.optLong("updatedAt", o.optLong("clientUpdatedAt", now))
                     )
                 )
+            }
+        }
+    }
+
+    private fun parseRelatedReviewPrefs(data: JSONObject): Map<String, Boolean> {
+        val localPrefs = data.optJSONObject("localPreferences") ?: return emptyMap()
+        val relatedObj = localPrefs.optJSONObject("relatedReview") ?: return emptyMap()
+        return buildMap {
+            val keys = relatedObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val raw = relatedObj.opt(k)
+                if (raw is Boolean) {
+                    put(k, raw)
+                }
             }
         }
     }

@@ -465,10 +465,12 @@ libro: book</string>
     <string name="backup_vocab_sub">All words, translations, categories, and notes</string>
     <string name="backup_cat_title">Categories</string>
     <string name="backup_cat_sub">Topic taxonomy and word groupings</string>
+    <string name="backup_focus_title">Starred &amp; Focus Words</string>
+    <string name="backup_focus_sub">Focused words, priority levels, and focus notes</string>
     <string name="backup_diff_title">Word Difficulty Levels</string>
     <string name="backup_diff_sub">Difficulty levels (easy to very hard) and thresholds</string>
     <string name="backup_streak_title">Streak &amp; Daily Calendar</string>
-    <string name="backup_streak_sub">Daily consecutive study streak records</string>
+    <string name="backup_streak_sub">Study calendar days, consecutive streak records, and achievements</string>
     <string name="backup_leitner_title">Word Review Stats &amp; Leitner</string>
     <string name="backup_leitner_sub">4 Leitner stages, review intervals, and next due dates</string>
     <string name="backup_process_title">Progress &amp; Session Records</string>

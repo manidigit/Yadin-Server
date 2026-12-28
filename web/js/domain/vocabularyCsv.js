@@ -5,6 +5,7 @@
  */
 
 import { extractConceptTexts } from '../core/reviewEngine.js';
+import { normalizeBackupOptions } from './backupMerge.js';
 
 const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
@@ -41,6 +42,7 @@ export function escapeCsvCell(value) {
 
 /**
  * Builds UTF-8 BOM CSV text for active concepts with learning/difficulty/focus state.
+ * Respects selective `options` flags when provided while defaulting to full columns.
  */
 export function buildVocabularyCsvContent({
   concepts = [],
@@ -48,9 +50,28 @@ export function buildVocabularyCsvContent({
   learningMap = new Map(),
   difficultyMap = new Map(),
   focusMap = new Map(),
+  options = null,
 }) {
+  const opts = normalizeBackupOptions(options);
   const catMap = new Map((categories || []).map((c) => [c.id, c.name]));
-  const rows = [VOCABULARY_CSV_HEADERS];
+
+  const headers = [
+    'Spanish',
+    'Persian',
+    'Note',
+    'EntryType',
+    'GrammarRole',
+    'IsNegative',
+  ];
+  if (opts.includeFocusWords) headers.push('Focused');
+  if (opts.includeCategories) headers.push('Category');
+  headers.push('Scope');
+  if (opts.includeDifficulty) headers.push('Difficulty_Normal');
+  if (opts.includeReviewStats) {
+    headers.push('Stage_Normal', 'NextReview_Normal', 'LastReviewed_Normal', 'Stage_Reverse');
+  }
+
+  const rows = [headers];
 
   for (const c of (concepts || [])) {
     if (!c || c.active === false) continue;
@@ -60,22 +81,27 @@ export function buildVocabularyCsvContent({
     const lsN = learningMap.get(`${c.id}:NORMAL`);
     const lsR = learningMap.get(`${c.id}:REVERSE`);
     const dsN = difficultyMap.get(`${c.id}:NORMAL`);
-    rows.push([
+    const row = [
       primaryEs,
       combinedFa,
       note,
       c.entryType || 'WORD',
       c.grammarRole || '',
       c.isNegative ? '1' : '0',
-      focusMap.has(c.id) ? '1' : '0',
-      catName,
-      c.scope || 'global',
-      dsN?.currentDifficulty || c.defaultDifficulty || 'EASY',
-      lsN?.stage || 'DAILY',
-      lsN?.nextReviewDay || '',
-      lsN?.lastReviewedDay || '',
-      lsR?.stage || 'DAILY',
-    ]);
+    ];
+    if (opts.includeFocusWords) row.push(focusMap.has(c.id) ? '1' : '0');
+    if (opts.includeCategories) row.push(catName);
+    row.push(c.scope || 'global');
+    if (opts.includeDifficulty) row.push(dsN?.currentDifficulty || c.defaultDifficulty || 'EASY');
+    if (opts.includeReviewStats) {
+      row.push(
+        lsN?.stage || 'DAILY',
+        lsN?.nextReviewDay || '',
+        lsN?.lastReviewedDay || '',
+        lsR?.stage || 'DAILY',
+      );
+    }
+    rows.push(row);
   }
 
   return '\uFEFF' + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
