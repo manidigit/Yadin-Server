@@ -150,7 +150,12 @@ test('Cross-stage distractor blocking & flashcard fallback when < 3 distractors 
   assert.equal(quiz.mode, 'QUIZ');
   assert.equal(quiz.question.eligibleForPrompt, true);
   assert.equal(quiz.quizQuestion.options.includes('mansión'), false);
+  assert.equal(quiz.quizQuestion.options[quiz.quizQuestion.correctIndex], 'casa، mansión');
   assert.equal(quiz.quizQuestion.options.length, 4);
+  assert.equal(
+    evaluateBilingualAnswer(quiz.question, { mode: 'QUIZ', selectedOptionText: quiz.quizQuestion.options[quiz.quizQuestion.correctIndex] }).isCorrect,
+    true
+  );
 
   // Only 2 valid distractors -> must fall back cleanly to FLASHCARD
   const tinyCatalog = buildBilingualCatalogIndex([
@@ -197,7 +202,7 @@ test('Legacy reviewEngine.buildQuizQuestion blocks secondary answerList & extraV
   assert.ok(quiz);
   assert.equal(quiz.options.includes('منزل'), false);
   assert.equal(quiz.options.includes('آشیانه'), false);
-  assert.equal(quiz.options.includes('خانه'), true);
+  assert.equal(quiz.options[quiz.correctIndex], 'خانه، منزل');
 });
 
 test('Step 5 cutover settings default safely and clamp monitoring window', () => {
@@ -265,7 +270,8 @@ test('Step 5 buildQuizQuestion routes legacy, shadow, and bilingual modes revers
   assert.ok(v5Q);
   assert.equal(v5Q.cutoverEngine, 'bilingual-v5');
   assert.equal(v5Q.options.includes('hogar'), false);
-  assert.equal(v5Q.options.includes('casa'), true);
+  assert.equal(v5Q.options[v5Q.correctIndex], 'casa، hogar');
+  assert.equal(v5Q.spanishText, 'casa, hogar');
 });
 
 test('Step 5 recordReviewAnswer preserves legacy dual-write and emits lazy userCardState when active', async () => {
@@ -350,7 +356,7 @@ test('Step 5 buildReviewSession resolves REVERSE promptId via bilingualCatalog a
   assert.ok(casaItem);
   assert.equal(casaItem.quizQuestion.cutoverEngine, 'bilingual-v5');
   assert.equal(casaItem.quizQuestion.options.includes('hogar'), false);
-  assert.equal(casaItem.quizQuestion.options.includes('casa'), true);
+  assert.equal(casaItem.quizQuestion.options[casaItem.quizQuestion.correctIndex], 'casa، hogar');
 
   // Instant rollback via legacy flag leaves cutoverEngine unset
   const legacySession = buildReviewSession({
@@ -406,6 +412,7 @@ test('Step 6 buildReverseFaPromptPool and buildReviewSession deduplicate shared 
   const khaneItems = session.items.filter((it) => it.concept.fullText === 'خانه');
   assert.equal(khaneItems.length, 1);
   assert.equal(khaneItems[0].quizQuestion.options.includes('hogar'), false);
+  assert.equal(khaneItems[0].quizQuestion.options[khaneItems[0].quizQuestion.correctIndex], 'casa، hogar');
 });
 
 test('Step 6 YadinSyncManager reconciles user_card_state pull with tie-breaker and non-shrinking counters', async () => {

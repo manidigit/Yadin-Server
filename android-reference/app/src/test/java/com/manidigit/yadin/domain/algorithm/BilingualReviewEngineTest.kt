@@ -104,8 +104,11 @@ class BilingualReviewEngineTest {
         val built = BilingualReviewEngine.buildQuizQuestion(q, concepts, quizLevel = QuizLevel.BEGINNER)
         assertFalse(built.isFallbackFlashcard)
         assertNotNull(built.quizQuestion)
-        assertFalse(built.quizQuestion!!.options.contains("mansión"))
-        assertEquals(4, built.quizQuestion!!.options.size)
+        val quiz = built.quizQuestion!!
+        assertFalse(quiz.options.contains("mansión"))
+        assertEquals(4, quiz.options.size)
+        assertEquals("casa، mansión", quiz.options[quiz.correctIndex])
+        assertTrue(quiz.options.withIndex().none { (idx, opt) -> idx != quiz.correctIndex && opt.contains("mansión") })
 
         // Fewer than 3 valid distractors -> clean flashcard fallback
         val tinyConcepts = concepts.filterKeys { it != "es-silla" }
@@ -129,6 +132,8 @@ class BilingualReviewEngineTest {
         val q = BilingualReviewEngine.buildPromptQuestion("fa-khane", CardDirection.REVERSE, concepts, links)!!
         val eval = BilingualReviewEngine.evaluateAnswer(q, isQuiz = true, selectedOptionId = "es-hogar")
         assertTrue(eval.isCorrect)
+        val evalCombined = BilingualReviewEngine.evaluateAnswer(q, isQuiz = true, selectedOptionText = q.combinedAnswerDisplay)
+        assertTrue(evalCombined.isCorrect)
         assertTrue(eval.updatedPromptOnly)
         assertFalse(eval.updatesTargets)
         assertEquals(1, eval.attemptCountDelta)

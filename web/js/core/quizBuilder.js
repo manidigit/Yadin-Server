@@ -53,17 +53,20 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
       }
       const { prompt, promptDir, answer, answerDir, spanishText } = getPromptAndAnswer(targetConcept, direction);
       const validTexts = Array.isArray(v5Res.quizQuestion.validAnswerTexts) ? v5Res.quizQuestion.validAnswerTexts : [];
+      const combinedDisplay = v5Res.quizQuestion.combinedAnswerDisplay || validTexts.join('، ') || v5Res.quizQuestion.answer || answer;
       return {
         prompt: v5Res.quizQuestion.prompt || prompt,
         promptDir: direction === 'REVERSE' ? 'rtl' : promptDir,
-        answer: v5Res.quizQuestion.answer || answer,
+        answer: combinedDisplay,
         answerDir: direction === 'REVERSE' ? 'ltr' : answerDir,
-        spanishText: direction === 'REVERSE' ? (v5Res.quizQuestion.answer || spanishText) : (v5Res.quizQuestion.prompt || spanishText),
+        spanishText: direction === 'REVERSE'
+          ? (validTexts.join(', ') || v5Res.quizQuestion.primaryAnswer || combinedDisplay || spanishText)
+          : (v5Res.quizQuestion.prompt || spanishText),
         options: v5Res.quizQuestion.options,
         correctIndex: v5Res.quizQuestion.correctIndex,
         optionIds: v5Res.quizQuestion.optionIds,
         validAnswerTexts: validTexts,
-        combinedAnswerDisplay: v5Res.quizQuestion.combinedAnswerDisplay || validTexts.join('، '),
+        combinedAnswerDisplay: combinedDisplay,
         cutoverEngine: 'bilingual-v5',
       };
     }
@@ -72,10 +75,16 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
   const { prompt, promptDir, answer, answerDir, answerList, spanishText } = getPromptAndAnswer(targetConcept, direction);
   if (!prompt || !answer) return null;
 
+  const legacyValidTexts = Array.from(new Set(
+    (Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
+      .concat(answer ? [answer] : [])
+  ));
+  const combinedAnswer = legacyValidTexts.join('، ') || answer;
+
   const extraValidAnswers = Array.isArray(buildOptions?.extraValidAnswers) ? buildOptions.extraValidAnswers : [];
   const allValidTexts = [
-    answer,
-    ...(Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : []),
+    combinedAnswer,
+    ...legacyValidTexts,
     ...extraValidAnswers.filter((t) => typeof t === 'string' && t.trim().length > 0),
   ];
   const validSemList = [];
@@ -94,7 +103,12 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
     const scoredCandidates = [];
     for (const cand of candidatesPool) {
       if (!cand || cand.id === targetConcept.id || cand.active === false) continue;
-      const { answer: candAnswer } = getPromptAndAnswer(cand, direction);
+      const candInfo = getPromptAndAnswer(cand, direction);
+      const candTexts = Array.from(new Set(
+        (Array.isArray(candInfo.answerList) ? candInfo.answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
+          .concat(candInfo.answer ? [candInfo.answer] : [])
+      ));
+      const candAnswer = candTexts.join('، ') || candInfo.answer;
       if (!candAnswer) continue;
       const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
       if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
@@ -113,7 +127,7 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
         }
       }
       const score = QuizDistractorScorer.calculateConfusability({
-        correctAnswer: answer,
+        correctAnswer: combinedAnswer,
         candidateText: candAnswer,
         correctCategory: targetConcept.categoryId || null,
         candidateCategory: cand.categoryId || null,
@@ -181,26 +195,22 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
   }
 
   const options = [
-    { text: answer, isCorrect: true },
+    { text: combinedAnswer, isCorrect: true },
     ...distractors.map((d) => ({ text: d.text, isCorrect: false })),
   ];
   shuffleInPlace(options);
   const correctIndex = options.findIndex((o) => o.isCorrect);
 
-  const legacyValidTexts = Array.from(new Set(
-    (Array.isArray(answerList) ? answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
-      .concat(answer ? [answer] : [])
-  ));
   const legacyResult = {
     prompt,
     promptDir,
-    answer,
+    answer: combinedAnswer,
     answerDir,
-    spanishText,
+    spanishText: direction === 'REVERSE' ? (legacyValidTexts.join(', ') || spanishText) : spanishText,
     options: options.map((o) => o.text),
     correctIndex,
     validAnswerTexts: legacyValidTexts,
-    combinedAnswerDisplay: legacyValidTexts.join('، ') || answer,
+    combinedAnswerDisplay: combinedAnswer,
   };
   if (cutoverMode === 'shadow' && bilingualCatalog && targetConcept?.id) {
     const promptId = resolvePromptId();

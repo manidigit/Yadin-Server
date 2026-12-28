@@ -295,13 +295,7 @@ internal class ReviewQuizGenerator(
 
         for (card in cards) {
             val distinctTranslations = card.targetTranslations.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            val isFaPromptReverse = targetDirection == CardDirection.REVERSE &&
-                loaded.conceptsMap[card.conceptId]?.languageCode.equals("fa", ignoreCase = true)
-            val correctAnswer = if (isFaPromptReverse) {
-                distinctTranslations.firstOrNull().orEmpty()
-            } else {
-                distinctTranslations.joinToString("، ")
-            }
+            val correctAnswer = distinctTranslations.joinToString("، ")
             val correctSemantic = QuizDistractorScorer.precomputeSemantic(correctAnswer)
             val partStrings = (distinctTranslations + QuizDistractorScorer.extractSegments(correctAnswer)).distinct()
             val partsSemantics = partStrings.map { seg ->

@@ -296,6 +296,7 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
 
   const preferredPrimary = validTargets[0];
 
+  const uniqueValidTexts = Array.from(new Set(validTargets.map((t) => t.text).filter(Boolean)));
   return {
     promptId: promptNode.id,
     promptText: promptNode.fullText,
@@ -312,9 +313,9 @@ export function buildBilingualPromptQuestion(catalog, promptId, direction, {
     primaryAnswer: preferredPrimary.text,
     validTargets,
     validAnswerIds: new Set(validTargets.map((t) => t.id)),
-    validAnswerTexts: validTargets.map((t) => t.text),
-    validAnswerNormalized: new Set(validTargets.map((t) => cleanCatalogText(t.text).toLowerCase())),
-    combinedAnswerDisplay: validTargets.map((t) => t.text).join('، '),
+    validAnswerTexts: uniqueValidTexts,
+    validAnswerNormalized: new Set(uniqueValidTexts.map((t) => cleanCatalogText(t).toLowerCase())),
+    combinedAnswerDisplay: uniqueValidTexts.join('، '),
   };
 }
 
@@ -447,6 +448,7 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
   const seenCompact = new Set();
   const candidates = [];
 
+  const combinedAnswerText = question.combinedAnswerDisplay || question.primaryAnswer;
   for (const cand of targetPool) {
     if (!cand || cand.active === false) continue;
     if (!isAccessibleScope(cand.scope, cand.ownerUserId, currentUserId)) continue;
@@ -470,7 +472,7 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
     if (collidesWithValid) continue;
 
     const score = QuizDistractorScorer.calculateConfusability({
-      correctAnswer: question.primaryAnswer,
+      correctAnswer: combinedAnswerText,
       candidateText: text,
       correctCategory: promptNode?.categoryId || null,
       candidateCategory: cand.categoryId || null,
@@ -519,7 +521,7 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
   }
 
   const options = [
-    { id: question.primaryAnswerId, text: question.primaryAnswer, isCorrect: true },
+    { id: question.primaryAnswerId, text: combinedAnswerText, isCorrect: true },
     ...picked.map((d) => ({ id: d.id, text: d.text, isCorrect: false })),
   ];
   const orderedOptions = shuffle([...options]);
@@ -533,14 +535,15 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
       promptId: question.promptId,
       prompt: question.promptText,
       promptDir: question.promptDir,
-      answer: question.primaryAnswer,
+      answer: combinedAnswerText,
+      primaryAnswer: question.primaryAnswer,
       answerDir: question.answerDir,
       catalogRevision: question.catalogRevision,
       options: orderedOptions.map((o) => o.text),
       optionIds: orderedOptions.map((o) => o.id),
       correctIndex,
       validAnswerTexts: question.validAnswerTexts,
-      combinedAnswerDisplay: question.combinedAnswerDisplay,
+      combinedAnswerDisplay: combinedAnswerText,
     },
   };
 }
@@ -556,7 +559,9 @@ export function evaluateBilingualAnswer(question, { mode = 'FLASHCARD', selected
     if (selectedOptionId && question.validAnswerIds?.has(selectedOptionId)) {
       isCorrect = true;
     } else if (typeof selectedOptionText === 'string') {
-      isCorrect = question.validAnswerNormalized.has(cleanCatalogText(selectedOptionText).toLowerCase());
+      const normSelected = cleanCatalogText(selectedOptionText).toLowerCase();
+      const normCombined = cleanCatalogText(question.combinedAnswerDisplay || '').toLowerCase();
+      isCorrect = question.validAnswerNormalized.has(normSelected) || (Boolean(normCombined) && normSelected === normCombined);
     }
   } else if (typeof freeText === 'string' && freeText.trim().length > 0) {
     isCorrect = question.validAnswerNormalized.has(cleanCatalogText(freeText).toLowerCase());

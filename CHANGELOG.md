@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.5 — 2026-12-28
+
+<!-- android:6.5:fa -->
+نمایش همه معادل‌های معتبر در گزینه‌های آزمون چهارگزینه‌ای جهت برعکس (فارسی به اسپانیایی) در اندروید و وب، هم‌راستا با جهت عادی، همراه با حذف گزینه‌های تکراری و انحرافی.
+<!-- /android -->
+
+<!-- android:6.5:en -->
+Display all valid equivalents in multiple-choice quiz options for REVERSE (fa-to-es) direction in Android and Web, matching NORMAL direction while blocking duplicate and colliding distractors.
+<!-- /android -->
+
 ## Android 6.4 — 2026-12-28
 
 <!-- android:6.4:fa -->

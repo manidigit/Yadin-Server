@@ -38,7 +38,7 @@ data class BilingualPromptQuestion(
     val validAnswerNormalized: Set<String>
 ) {
     val combinedAnswerDisplay: String
-        get() = validTargets.joinToString("، ") { it.text }
+        get() = validTargets.map { it.text }.distinct().joinToString("، ")
 }
 
 data class BilingualQuizQuestion(
@@ -53,7 +53,7 @@ data class BilingualQuizQuestion(
     val validAnswerTexts: List<String>
 ) {
     val combinedAnswerDisplay: String
-        get() = validAnswerTexts.joinToString("، ")
+        get() = validAnswerTexts.distinct().joinToString("، ")
 }
 
 data class BilingualQuizBuildResult(
@@ -242,9 +242,12 @@ object BilingualReviewEngine {
             }
             if (collidesWithValid) continue
 
+            val correctSemanticForScore = QuizDistractorScorer.precomputeSemantic(
+                question.combinedAnswerDisplay.ifBlank { question.primaryAnswer }
+            )
             val sameCat = promptConcept?.categoryId != null && promptConcept.categoryId == cand.categoryId
             val score = QuizDistractorScorer.calculateConfusability(
-                correctSemantic = validSemantics.first(),
+                correctSemantic = correctSemanticForScore,
                 candidateSemantic = candSem,
                 correctCategory = promptConcept?.categoryId,
                 candidateCategory = cand.categoryId,
@@ -276,7 +279,8 @@ object BilingualReviewEngine {
             )
         }
 
-        val rawOptions = listOf(question.primaryAnswerId to question.primaryAnswer) +
+        val combinedOptionText = question.combinedAnswerDisplay.ifBlank { question.primaryAnswer }
+        val rawOptions = listOf(question.primaryAnswerId to combinedOptionText) +
             picked.map { it.id to it.text }
         val finalOptions = shuffle(rawOptions)
         val correctIndex = finalOptions.indexOfFirst { it.first == question.primaryAnswerId }
@@ -309,8 +313,11 @@ object BilingualReviewEngine {
     ): BilingualAnswerEvaluation {
         val isCorrect = when {
             isQuiz && selectedOptionId != null -> selectedOptionId in question.validAnswerIds
-            isQuiz && selectedOptionText != null ->
-                TextUtilities.cleanText(selectedOptionText).lowercase() in question.validAnswerNormalized
+            isQuiz && selectedOptionText != null -> {
+                val normSelected = TextUtilities.cleanText(selectedOptionText).lowercase()
+                val normCombined = TextUtilities.cleanText(question.combinedAnswerDisplay).lowercase()
+                normSelected in question.validAnswerNormalized || (normCombined.isNotEmpty() && normSelected == normCombined)
+            }
             !freeText.isNullOrBlank() ->
                 TextUtilities.cleanText(freeText).lowercase() in question.validAnswerNormalized
             else -> flashcardRecalled

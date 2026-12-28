@@ -479,13 +479,14 @@ test('P1 Web Contract: buildQuizQuestion <-> buildBilingualQuizQuestion passes s
   assert.ok(q, 'buildQuizQuestion must return bilingual question in bilingual cutover mode');
   assert.equal(q.cutoverEngine, 'bilingual-v5', 'Must execute bilingual-v5 engine without silently falling back to legacy');
   assert.equal(q.prompt, 'خانه');
-  // Multi-meaning feedback/display must expose all valid answers while keeping single primary optionId for correctness
+  // Multi-meaning quiz option & feedback display must expose all valid answers while keeping single primary optionId
   assert.ok(Array.isArray(q.validAnswerTexts) && q.validAnswerTexts.length === 3);
   assert.equal(extractConceptTexts(khaneItem).allEsTexts.length, 3);
   assert.ok(
     String(q.combinedAnswerDisplay || '').includes('casa') && String(q.combinedAnswerDisplay || '').includes('vivienda'),
-    'Quiz post-answer display metadata must include all valid meanings (e.g. casa، vivienda، hogar)'
+    'Quiz display metadata must include all valid meanings (e.g. casa، vivienda، hogar)'
   );
+  assert.equal(q.options[q.correctIndex], q.combinedAnswerDisplay);
 });
 
 test('P1 Bilingual Catalog Empty Guard: bilingual mode with empty FA catalog must fail loudly instead of silently falling back to ES IDs', () => {

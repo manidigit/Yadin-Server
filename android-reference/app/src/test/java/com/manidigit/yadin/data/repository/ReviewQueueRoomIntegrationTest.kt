@@ -650,7 +650,8 @@ class ReviewQueueRoomIntegrationTest {
         val qKhane = questions.single()
         assertEquals("fa-khane", qKhane.conceptId)
         assertEquals(4, qKhane.options.size)
-        assertEquals("casa", qKhane.correctAnswer)
+        assertEquals("casa، hogar", qKhane.correctAnswer)
+        assertEquals("casa، hogar", qKhane.options[qKhane.correctIndex].text)
         assertFalse(qKhane.options.any { it.conceptId == "es-hogar" })
     }
 }
