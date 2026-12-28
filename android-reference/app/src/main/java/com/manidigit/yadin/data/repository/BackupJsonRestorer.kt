@@ -9,6 +9,7 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.dao.SettingsDao
 import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
+import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
@@ -339,19 +340,26 @@ internal class BackupJsonRestorer(
                 finalSessionItemsToInsert.chunked(500).forEach { reviewSessionDao.insertSessionItems(it) }
                 finalHistoryToInsert.chunked(500).forEach { reviewSessionDao.insertHistoryItems(it) }
 
-                // به‌روزرسانی دستاوردها به صورت اجتماع (Union) - حل نقص ISS-37
+                // به‌روزرسانی دستاوردها به صورت اجتماع (Union) - حل نقص ISS-37 و پشتیبانی از جدول مقداردهی‌نشده
                 val existingAchievements = achievementDao.getAllAchievements().associateBy { it.id }
                 payload.incomingAchievementsList.forEach { (id, pair) ->
                     val (unlockedAt, progress) = pair
                     val existing = existingAchievements[id]
-                    if (unlockedAt != null) {
-                        val finalUnlockedAt = if (existing?.unlockedAt != null) minOf(existing.unlockedAt, unlockedAt) else unlockedAt
-                        achievementDao.unlock(id, finalUnlockedAt)
+                    val finalUnlockedAt = when {
+                        existing?.unlockedAt != null && unlockedAt != null -> minOf(existing.unlockedAt, unlockedAt)
+                        existing?.unlockedAt != null -> existing.unlockedAt
+                        else -> unlockedAt
                     }
                     val currentLocalProgress = existing?.progress ?: 0
                     val finalProgress = maxOf(currentLocalProgress, progress)
-                    if (finalProgress > 0) {
-                        achievementDao.updateProgress(id, finalProgress)
+                    if (finalUnlockedAt != null || finalProgress > 0) {
+                        achievementDao.insertAchievement(
+                            AchievementEntity(
+                                id = id,
+                                unlockedAt = finalUnlockedAt,
+                                progress = finalProgress
+                            )
+                        )
                     }
                 }
 

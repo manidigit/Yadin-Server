@@ -14,7 +14,7 @@ Completed Android and Web backup/restore coverage: added Focus Words scope, pres
 
 - افزودن گزینه مستقل کلمات مهم (`includeFocusWords` / `focusConcepts`) در پشتیبان‌گیری و رابط انتخابی تنظیمات وب و اندروید
 - حفظ `deletedAt` در `userCardStates`، `createdAt` در `learningStates`، هم‌راستایی `reviewHistory`/`reviewSessions`/`achievements` با گزینه استریک و بازیابی `localPreferences.relatedReview`
-- هم‌ترازی دوطرفه فرمت پشتیبان اندروید و وب (شامل پشتیبانی از `yadin-web` v4 در اندروید و استخراج دوزبانه اندروید در وب، فیلتر کلیدهای دستگاهی بذر و بازیابی کامل آیتم‌های جلسات و tombstone کلمات مهم)
+- هم‌ترازی دوطرفه فرمت پشتیبان اندروید و وب (شامل پشتیبانی از `yadin-web` v4 در اندروید، درج اجتماع دستاوردها با `insertAchievement` حتی در دیتابیس مقداردهی‌نشده، استخراج دوزبانه اندروید در وب، فیلتر کلیدهای دستگاهی بذر و بازیابی کامل آیتم‌های جلسات و tombstone کلمات مهم)
 
 ## Android 6.2 — 2026-12-27
 
