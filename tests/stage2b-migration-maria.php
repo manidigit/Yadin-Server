@@ -268,6 +268,7 @@ try {
     $reconCountAfterRerun = (int) $db->query("SELECT COUNT(*) FROM user_card_state_reconciliation WHERE user_id = 10")->fetchColumn();
     assertStage2bSame(6, $reconCountAfterRerun, 're-running 024 keeps exact reconciliation conservation');
 
+    require __DIR__.'/g23-merge.inc.php';
     echo "STAGE2B_MARIADB_OK\n";
 } finally {
     $root->exec("DROP DATABASE IF EXISTS {$dbName}");

@@ -1,4 +1,4 @@
-// Only the immutable G23 delta can reach the ZIP decoder. Nothing is uploaded.
+// Only the immutable G23 delta can reach the ZIP decoder. Merge requires separate confirmation.
 const digest = 'ec7871501527c9e05f453abfced4197b3ff2168539eb504398e526a220eb08c4';
 const tables = ['concepts', 'translations', 'concept_relations', 'contents'];
 const messages = {
@@ -113,7 +113,7 @@ export function previewCard(api, userId) {
     return node;
   };
   add('h3','بررسی تغییرات G23');
-  add('small','فایل روی دستگاه شما باز می‌شود. هیچ تغییری در پایگاه داده اعمال نمی‌شود. تا پایان بررسی صفحه را باز نگه دارید.');
+  add('small','بررسی فقط خواندنی است. فایل فقط با تأیید ادغام یا بازگردانی به سرور ارسال می‌شود. تا پایان بررسی صفحه را باز نگه دارید.');
   const input = add('input','');
   input.type = 'file';
   input.accept = '.zip';
@@ -138,6 +138,35 @@ export function previewCard(api, userId) {
   const save = button('دانلود گزارش JSON');
   save.disabled = true;
   let job = null, report = null;
+  const apply = button('ادغام G23 و انتشار');
+  const undo = button('بازگردانی تغییرات G23');
+  apply.disabled = true;
+  async function submit(mode) {
+    const file = input.files[0];
+    if (!file || job) { if (!file) info.textContent='فایل اصلی G23 را انتخاب کنید.'; return; }
+    const label = mode==='undo' ? 'بازگردانی محتوای قبل از G23 و انتشار نسخهٔ تازه' : 'اعمال ۴۰٬۵۴۵ تغییر و انتشار برای همهٔ کاربران';
+    if (!window.confirm(label+'؟\nقبل از ادامه از دیتابیس هاست نسخهٔ پشتیبان بگیرید.')) return;
+    apply.disabled=undo.disabled=run.disabled=input.disabled=true;
+    try {
+      await decodeDelta(file);
+      const zip=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result.split(',')[1]);
+        reader.onerror=()=>reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      info.textContent='در حال ارسال، بررسی و ثبت یک‌جای تغییرات… صفحه را باز نگه دارید.';
+      const res=await api.request('POST','/admin/g23-merge',{body:{zip,mode,confirm:'G23-'+mode}});
+      info.textContent='نسخهٔ '+res.revision+' منتشر شد. تعداد تغییرات بررسی‌شده '+res.rows+' است.';
+      report=null;
+      save.disabled=true;
+    } catch(e) {
+      info.textContent='نتیجه تأیید نشد. قبل از تکرار، نسخهٔ فعلی را بررسی کنید. '+e.message;
+    } finally { undo.disabled=run.disabled=input.disabled=false; }
+  }
+  apply.onclick=()=>submit('apply');
+  undo.onclick=()=>submit('undo');
+  input.onchange=()=>{ apply.disabled=true; };
   panels.set(api,{userId,root,token:api.session?.accessToken});
   save.onclick = () => {
     if (!report) return;
@@ -156,6 +185,7 @@ export function previewCard(api, userId) {
     if (!input.files.length) return;
     const token = api.session?.accessToken;
     job = {pause:false};
+    apply.disabled=true;
     input.disabled = save.disabled = true;
     report = null;
     list.hidden = true;
@@ -206,6 +236,7 @@ export function previewCard(api, userId) {
       }
       list.hidden = list.childElementCount < 2;
       save.disabled = false;
+      apply.disabled = revision!=="148" || !!report.counts.conflict || !!report.counts.missing || (report.counts.duplicate||0)>7 || (report.counts.blocked||0)>50;
     } catch (e) {
       info.textContent = 'بررسی کامل نشد. '+e.message;
     } finally {

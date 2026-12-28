@@ -271,6 +271,7 @@ final class App
         $router->post('/api/v1/admin/bootstrap', static fn(Request $r): Response => $getContainer()['adminUsersController']->bootstrap($r));
 
         $adminChain = [$authMw, $adminMw];
+        $router->post("/api/v1/admin/g23-merge", static fn(Request $r): Response => Response::json(\Yadin\Services\G23Merge::run($getPdo(), $r->json(2097152), $r->userId())), array_merge($adminChain, [$rateLimitMw("admin_g23_merge", 4, 60, 60)]));
         $router->post('/api/v1/admin/g23-preview/page',
             static fn(Request $r): Response => Response::json(
                 \Yadin\Services\G23Preview::page($getPdo(), $r->json(1024))
