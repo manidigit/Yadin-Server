@@ -295,11 +295,15 @@ export function analyzeSpanishHeadword(rawText) {
         isSlashDualForm = true;
         slashVariantKeys = variantKeys;
       } else if (variantKeys.length === 2) {
-        isSlashDualForm = true;
-        slashVariantKeys = variantKeys;
-        if (partAnalyses.every((p) => p.articlePrefix)) {
-          gender = 'BOTH';
-          isDefinite = partAnalyses.some((p) => p.isDefinite);
+        const isAbbrevExpanded = ['a', 'as', 'o', 'os'].includes(secondRaw.toLowerCase());
+        const bothHaveArticles = partAnalyses.every((p) => p.articlePrefix);
+        if (isAbbrevExpanded || bothHaveArticles) {
+          isSlashDualForm = true;
+          slashVariantKeys = variantKeys;
+          if (bothHaveArticles) {
+            gender = 'BOTH';
+            isDefinite = partAnalyses.some((p) => p.isDefinite);
+          }
         }
       }
     }

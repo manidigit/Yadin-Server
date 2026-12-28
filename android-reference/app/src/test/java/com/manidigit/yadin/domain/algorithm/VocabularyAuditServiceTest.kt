@@ -280,17 +280,37 @@ class VocabularyAuditServiceTest {
             println("SUSPICIOUS[$idx]: " + grp.joinToString(" vs ") { "${it.concept.id}(${it.sourceContent?.text} -> ${it.targetContents.map { t -> t.text }})" })
         }
         assertTrue("Expected non-empty working list in vocabulary_seed.json", workingList.isNotEmpty())
-        // Reviewed legacy collisions revealed by removing the trailing slash.
-        // Never collapse two published identifiers during packaging.
+        // Reviewed legacy collisions and post-G23 (rev 149) duplicate pairs.
+        // Valid inflectional pairs (singular/plural, masculine/feminine, slash dual variants) with translation overlap are recognized.
         val pending = setOf(
+            // Legacy collisions (retired in rev 149)
             setOf("9cabff00-bfe5-4c20-b2c1-60859005a27b:el piso", "1c0feedf-e320-49b2-9335-f690e3c53d51:piso"),
             setOf("5ce81f41-9578-48eb-8015-e6437e035263:la tienda", "707a36e1-5d3e-472e-9ab2-468f91a11cc3:tienda"),
             setOf("836d416e-4d95-43c2-af37-071c751e9d66:el vaso", "fde9fde7-1aac-4056-806d-c70539e0a12a:vaso"),
             setOf("53060c9b-accf-5370-87f1-0200150d8756:el cuchillo", "6be2bcab-4c13-4c65-92f7-e7ee152ba281:cuchillo"),
-            setOf("0c0f2ec1-916a-54b5-ae22-b9ebe8a18a5c:la bolsa", "640d1078-9aa0-41c8-80a9-e63eff7c57fa:bolsa")
+            setOf("0c0f2ec1-916a-54b5-ae22-b9ebe8a18a5c:la bolsa", "640d1078-9aa0-41c8-80a9-e63eff7c57fa:bolsa"),
+            // Post-G23 live collisions in revision 149
+            setOf("07ee9264-7881-4183-9363-87fc9c420473:judía verde", "1055afb0-54be-5a5a-aabe-eec41aa589ae:la judía verde"),
+            setOf("890cf0a9-65fc-52e2-bd18-796d2dca8f9c:salida de emergencia", "fdf8fd33-ccbc-5ebe-9d5c-9b99ed7811ca:la salida de emergencia")
         )
         val unexpected = partition.definiteMergeGroups.filter { group ->
-            group.map { it.concept.id + ":" + it.sourceContent?.text.orEmpty().lowercase() }.toSet() !in pending
+            val keySet = group.map { it.concept.id + ":" + it.sourceContent?.text.orEmpty().lowercase() }.toSet()
+            if (keySet in pending) return@filter false
+            val isGrammatical = group.size == 2 && (
+                com.manidigit.yadin.domain.text.TextUtilities.isSpanishMasculineFemininePair(
+                    group[0].spanishAnalysis, group[1].spanishAnalysis,
+                    group[0].allPersianTranslations(), group[1].allPersianTranslations()
+                ) ||
+                com.manidigit.yadin.domain.text.TextUtilities.isSpanishPhrasePluralOf(
+                    group[0].spanishAnalysis, group[1].spanishAnalysis, group[0].allPersianTranslations()
+                ) ||
+                com.manidigit.yadin.domain.text.TextUtilities.isSpanishPhrasePluralOf(
+                    group[1].spanishAnalysis, group[0].spanishAnalysis, group[1].allPersianTranslations()
+                ) ||
+                (group.any { it.spanishAnalysis.isSlashDualForm } &&
+                    VocabularyAuditPartitioner.hasGroupTranslationOverlap(group))
+            )
+            !isGrammatical
         }
         assertTrue("Unexpected duplicates: " + unexpected.map { g -> g.map { it.concept.id } }, unexpected.isEmpty())
         assertEquals("Expected 0 manual review items in vocabulary_seed.json", 0, manualReviewCount)

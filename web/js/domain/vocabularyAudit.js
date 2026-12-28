@@ -184,12 +184,16 @@ function partitionDuplicateGroups(workingList) {
     const toneConflict = hasToneConflict(items);
     const hasOverlap = hasGroupTranslationOverlap(items);
 
+    const hasArt = items.some((it) => it.spanishAnalysis.articlePrefix);
+    const hasBare = items.some((it) => !it.spanishAnalysis.articlePrefix);
+    const hasArticleVsBare = hasArt && hasBare;
+
     const onlyIndefVsBare = items.every((it) => !it.spanishAnalysis.isDefiniteArticle)
       && items.some((it) => it.spanishAnalysis.articlePrefix && !it.spanishAnalysis.isDefiniteArticle)
       && items.some((it) => !it.spanishAnalysis.articlePrefix);
 
     const isDefinite = !toneConflict
-      && (hasGenderConflict ? hasOverlap : (onlyIndefVsBare ? hasOverlap : true));
+      && (hasGenderConflict ? hasOverlap : (hasArticleVsBare ? hasOverlap : (onlyIndefVsBare ? hasOverlap : true)));
 
     if (isDefinite) {
       unionGroup(items, 'واژه تکراری (هم‌کلید / حرف تعریف El-La)', false);
@@ -255,6 +259,7 @@ function partitionDuplicateGroups(workingList) {
         if (
           isSpanishPhrasePluralOf(pluralItem.spanishAnalysis, cand.spanishAnalysis, pluralItem.allPersian)
           && !hasToneConflict([cand, pluralItem])
+          && hasPersianTranslationOverlap(pluralItem.allPersian, cand.allPersian)
         ) {
           bestSingular = cand;
           break;
@@ -352,9 +357,11 @@ function partitionDuplicateGroups(workingList) {
         const keyA = a.spanishAnalysis.accentInsensitiveKey;
         const keyB = b.spanishAnalysis.accentInsensitiveKey;
         if (hasToneConflict([a, b]) || isFalseSpanishGenderPair(keyA, keyB)) continue;
-        const aInf = !a.spanishAnalysis.articlePrefix && /(?:ar|er|ir)$/.test(keyA);
-        const bInf = !b.spanishAnalysis.articlePrefix && /(?:ar|er|ir)$/.test(keyB);
-        if ((aInf && b.spanishAnalysis.articlePrefix) || (bInf && a.spanishAnalysis.articlePrefix)) continue;
+        const aInf = /(?:ar|er|ir)$/.test(keyA);
+        const bInf = /(?:ar|er|ir)$/.test(keyB);
+        const aPart = /(?:ando|iendo)$/.test(keyA);
+        const bPart = /(?:ando|iendo)$/.test(keyB);
+        if (aInf !== bInf || aPart || bPart) continue;
 
         if (areSpanishNearSpellingVariants(keyA, keyB)) {
           pairedNear.add(pairId);

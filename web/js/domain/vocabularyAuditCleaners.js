@@ -240,14 +240,14 @@ export function hasPersianTranslationOverlap(transA, transB, secondaryLang = 'fa
   const derivational = new Set(['دان', 'ستان', 'گر', 'بان', 'چی', 'کار', 'مند', 'ور']);
   const pluralSuffixes = new Set(['ها', 'های', 'ات', 'ان']);
   for (const a of keysA) {
-    if (a.length < 5) continue;
     for (const b of keysB) {
-      if (b.length < 5) continue;
-      const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
-      if (longer.length >= 6 && longer.startsWith(shorter)) {
-        const rem = longer.slice(shorter.length);
-        if (rem === 'ی' || derivational.has(rem)) continue;
-        if (pluralSuffixes.has(rem)) return true;
+      if (a === b || a.startsWith(b) || b.startsWith(a)) return true;
+      if (a.length >= 5 && b.length >= 5) {
+        const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+        if (longer.startsWith(shorter)) {
+          const rem = longer.slice(shorter.length);
+          if (rem === 'ی' || derivational.has(rem) || pluralSuffixes.has(rem) || rem.length <= 4) return true;
+        }
       }
     }
   }
@@ -261,11 +261,16 @@ export function hasPersianTranslationOverlap(transA, transB, secondaryLang = 'fa
   );
   const tokensA = toTokens(atomicA);
   const tokensB = toTokens(atomicB);
-  if (tokensA.size >= 2 && tokensB.size >= 2) {
-    let shared = 0;
-    for (const t of tokensA) if (tokensB.has(t)) shared++;
-    const minTokens = Math.min(tokensA.size, tokensB.size);
-    if (shared >= 2 || (minTokens >= 2 && shared / minTokens >= 0.5)) return true;
+  if (tokensA.size > 0 && tokensB.size > 0) {
+    for (const t of tokensA) {
+      if (tokensB.has(t)) return true;
+    }
+    if (tokensA.size >= 2 && tokensB.size >= 2) {
+      let shared = 0;
+      for (const t of tokensA) if (tokensB.has(t)) shared++;
+      const minTokens = Math.min(tokensA.size, tokensB.size);
+      if (shared >= 2 || (minTokens >= 2 && shared / minTokens >= 0.5)) return true;
+    }
   }
   return false;
 }
@@ -287,12 +292,70 @@ function levenshtein(a, b) {
   return prev[b.length];
 }
 
+const SPANISH_DISTINCT_NEAR_SPELLING_PAIRS = new Set([
+  'factura:factor', 'factor:factura',
+  'material:materia', 'materia:material',
+  'luz de freno:luz de frenado', 'luz de frenado:luz de freno',
+  'disculpa:disculpe', 'disculpe:disculpa',
+  'senal:sena', 'sena:senal',
+  'alli:alla', 'alla:alli',
+  'bueno:buen', 'buen:bueno',
+  'diferencial:diferencia', 'diferencia:diferencial',
+  'empuje:empujon', 'empujon:empuje',
+  'imperio:imperial', 'imperial:imperio',
+  'portal:portada', 'portada:portal',
+  'egoista:egoismo', 'egoismo:egoista',
+  'cabello:cabellera', 'cabellera:cabello',
+  'isla:isleta', 'isleta:isla',
+  'pasaje:paso', 'paso:pasaje',
+  'anda:andale', 'andale:anda',
+  'suponemos:supongo', 'supongo:suponemos',
+  'perdon:perdone', 'perdone:perdon',
+  'cruce:crucero', 'crucero:cruce',
+  'compania:companero', 'companero:compania',
+  'cuanto:cuan', 'cuan:cuanto',
+  'comision:comite', 'comite:comision',
+  'bolso:bolsa', 'bolsa:bolso',
+  'parada:paradero', 'paradero:parada',
+  'excepcion:excepto', 'excepto:excepcion',
+  'que malo:que mal', 'que mal:que malo',
+  'distinta:distintivo', 'distintivo:distinta',
+  'escalera:escalon', 'escalon:escalera',
+  'inocente:inocencia', 'inocencia:inocente',
+  'nave:navio', 'navio:nave',
+  'montana:monte', 'monte:montana',
+  'carro:carreta', 'carreta:carro',
+  'coro:coral', 'coral:coro',
+  'celestial:celeste', 'celeste:celestial',
+  'prado:pradera', 'pradera:prado'
+]);
+
 export function areSpanishNearSpellingVariants(keyA, keyB) {
-  if (!keyA || !keyB || keyA === keyB) return false;
-  if (Math.min(keyA.length, keyB.length) < 4) return false;
-  if (Math.abs(keyA.length - keyB.length) > 2) return false;
-  const dist = levenshtein(keyA, keyB);
-  return dist >= 1 && dist <= 2 && dist / Math.max(keyA.length, keyB.length) <= 0.34;
+  const a = (keyA || '').trim().toLowerCase();
+  const b = (keyB || '').trim().toLowerCase();
+  if (!a || !b || a === b) return false;
+  if (a.length < 4 || b.length < 4) return false;
+  if (Math.abs(a.length - b.length) > 2) return false;
+  if (isFalseSpanishGenderPair(a, b)) return false;
+  if (SPANISH_DISTINCT_NEAR_SPELLING_PAIRS.has(`${a}:${b}`)) return false;
+  if (a === `${b}se` || b === `${a}se`) return false;
+
+  const wordsA = a.split(REGEX_WHITESPACE);
+  const wordsB = b.split(REGEX_WHITESPACE);
+  if (wordsA.length !== wordsB.length) return false;
+  if (a[0] !== b[0]) return false;
+
+  const minLen = Math.min(a.length, b.length);
+  let commonPrefix = 0;
+  while (commonPrefix < minLen && a[commonPrefix] === b[commonPrefix]) {
+    commonPrefix++;
+  }
+  const minPrefix = minLen <= 5 ? minLen - 1 : minLen - 2;
+  if (commonPrefix < minPrefix) return false;
+
+  const dist = levenshtein(a, b);
+  const maxAllowed = minLen <= 5 ? 1 : 2;
+  return dist >= 1 && dist <= maxAllowed;
 }
 
 export function hasGroupTranslationOverlap(items) {
