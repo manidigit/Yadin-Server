@@ -354,6 +354,29 @@ p2_assert($revStillDelLegacy !== null && $revStillDelUcs !== null, 'both legacy 
 $db->exec("UPDATE user_learning_states SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
 $db->exec("UPDATE user_card_state SET deleted_at = NULL WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
 
+// Simulate migration-024 backfilled REVERSE row with prompt_language='es' and verify Dual-Write repairs it to 'fa'
+$db->exec("UPDATE user_card_state SET prompt_language = 'es' WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
+$sync->push(1, 1, [[
+    'operationId' => '30000000-0000-4000-8000-000000000015',
+    'entityType' => 'learning_state',
+    'entityId' => '20000000-0000-4000-8000-000000000010',
+    'operation' => 'upsert',
+    'payload' => ['conceptId' => $conceptPub, 'direction' => 'REVERSE', 'stage' => 'MONTHLY', 'lastReviewedDay' => '2026-12-28', 'sm2Repetitions' => 3, 'clientUpdatedAt' => 7000],
+]]);
+$repairedPromptLang = $db->query("SELECT prompt_language FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetchColumn();
+p2_assert($repairedPromptLang === 'fa', 'learning_state dual-write repairs migration-024 REVERSE prompt_language to fa');
+
+$db->exec("UPDATE user_card_state SET prompt_language = 'es' WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'");
+$sync->push(1, 1, [[
+    'operationId' => '30000000-0000-4000-8000-000000000016',
+    'entityType' => 'difficulty_state',
+    'entityId' => '20000000-0000-4000-8000-000000000016',
+    'operation' => 'upsert',
+    'payload' => ['conceptId' => $conceptPub, 'direction' => 'REVERSE', 'currentDifficulty' => 'MEDIUM', 'consecutiveCorrect' => 1, 'clientUpdatedAt' => 7100],
+]]);
+$repairedPromptLangDiff = $db->query("SELECT prompt_language FROM user_card_state WHERE user_id = 1 AND concept_id = 1 AND direction = 'REVERSE'")->fetchColumn();
+p2_assert($repairedPromptLangDiff === 'fa', 'difficulty_state dual-write repairs migration-024 REVERSE prompt_language to fa');
+
 // Untouched EASY difficulty_state upsert with newer timestamp must NOT resurrect a deleted difficulty_state
 $db->exec("UPDATE user_difficulty_states SET deleted_at = datetime('now') WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
 $db->exec("UPDATE user_card_state SET deleted_at = datetime('now') WHERE user_id = 1 AND concept_id = 1 AND direction = 'NORMAL'");
@@ -406,6 +429,27 @@ $pullCaughtUp = $sync->pull(1, 100, 50);
 p2_assert($pullCaughtUp['cursorExpired'] === false, 'fully pruned history log does not trigger false positive for caught-up user');
 $pullBehindAll = $sync->pull(1, 5, 50);
 p2_assert($pullBehindAll['cursorExpired'] === true && $pullBehindAll['cursorExpiredReason'] === 'HISTORY_LOG_PRUNED', 'cursor behind earliest surviving log entry triggers cursorExpired');
+
+// Surviving older non-history log entries (e.g. seq=1 created 30d ago) must still detect a stale cursor (seq=5)
+// behind pruned review_history (20d ago), while NOT false-positiving a recent cursor (seq=99, 2d ago).
+$db->exec('DELETE FROM user_review_history');
+$db->exec('DELETE FROM sync_change_log');
+$db->exec("INSERT INTO user_review_history (user_id, review_attempt_id, is_correct, options_json, reviewed_day, reviewed_at, created_at) VALUES
+  (1, 'pruned-20d', 1, NULL, '2026-12-08', 150, datetime('now', '-20 days'))");
+$db->exec("INSERT INTO sync_change_log (seq, user_id, entity_type, entity_id, operation, payload_json, version, created_at) VALUES
+  (1, 1, 'learning_state', '20000000-0000-4000-8000-000000000001', 'upsert', '{}', 1, datetime('now', '-30 days')),
+  (99, 1, 'learning_state', '20000000-0000-4000-8000-000000000001', 'upsert', '{}', 2, datetime('now', '-2 days')),
+  (100, 1, 'learning_state', '20000000-0000-4000-8000-000000000001', 'upsert', '{}', 3, datetime('now', '-1 days'))");
+$pullStaleWithOldLog = $sync->pull(1, 5, 50);
+p2_assert(
+    $pullStaleWithOldLog['cursorExpired'] === true && $pullStaleWithOldLog['cursorExpiredReason'] === 'HISTORY_LOG_PRUNED',
+    'stale cursor behind pruned review_history triggers cursorExpired even when old non-history log survives'
+);
+$pullRecentWithOldLog = $sync->pull(1, 99, 50);
+p2_assert(
+    $pullRecentWithOldLog['cursorExpired'] === false && count($pullRecentWithOldLog['changes']) === 1,
+    'recent cursor newer than pruned review_history does not false-positive cursorExpired'
+);
 
 // 2e. Maintenance dry-run & active session preservation
 $db->exec("INSERT INTO access_tokens (user_id, device_id, expires_at, revoked_at, created_at) VALUES

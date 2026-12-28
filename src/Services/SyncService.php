@@ -143,14 +143,41 @@ final class SyncService
                 $histTotalStmt->execute(['uid' => $userId]);
                 $totalHistoryCount = (int) ($histTotalStmt->fetchColumn() ?: 0);
 
-                if (
-                    $totalHistoryCount > 0
-                    && $logHistoryCount < $totalHistoryCount
-                    && (
-                        ($oldestHistorySeq !== null && $cursor < ($oldestHistorySeq - 1))
-                        || ($oldestHistorySeq === null && $minSeq > 0 && $cursor < $minSeq)
-                    )
-                ) {
+                $isHistoryPrunedForCursor = false;
+                if ($totalHistoryCount > 0 && $logHistoryCount < $totalHistoryCount) {
+                    if ($oldestHistorySeq !== null && $cursor < ($oldestHistorySeq - 1)) {
+                        $isHistoryPrunedForCursor = true;
+                    } elseif ($oldestHistorySeq === null && $minSeq > 0) {
+                        if ($cursor < $minSeq) {
+                            $isHistoryPrunedForCursor = true;
+                        } else {
+                            // When all review_history log entries are pruned but older non-history rows remain,
+                            // compare cursor timestamp against latest review_history timestamp to avoid both
+                            // false negatives (cursor behind pruned history) and false positives (caught-up users).
+                            $cursorTsStmt = $this->pdo->prepare(
+                                'SELECT MAX(created_at) FROM sync_change_log WHERE user_id = :uid AND seq <= :cursor'
+                            );
+                            $cursorTsStmt->execute(['uid' => $userId, 'cursor' => $cursor]);
+                            $cursorTs = $cursorTsStmt->fetchColumn();
+
+                            $histTsStmt = $this->pdo->prepare(
+                                'SELECT MAX(created_at) FROM user_review_history WHERE user_id = :uid'
+                            );
+                            $histTsStmt->execute(['uid' => $userId]);
+                            $latestHistTs = $histTsStmt->fetchColumn();
+
+                            if (
+                                is_string($cursorTs) && $cursorTs !== ''
+                                && is_string($latestHistTs) && $latestHistTs !== ''
+                                && $cursorTs < $latestHistTs
+                            ) {
+                                $isHistoryPrunedForCursor = true;
+                            }
+                        }
+                    }
+                }
+
+                if ($isHistoryPrunedForCursor) {
                     $cursorExpired = true;
                     $cursorExpiredReason = 'HISTORY_LOG_PRUNED';
                 }
@@ -1607,7 +1634,11 @@ final class SyncService
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
-        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, rev, client_updated_at, deleted_at');
+        $hasPromptCols = $this->userCardStateHasPromptColumns();
+        $selectCols = $hasPromptCols
+            ? 'id, rev, client_updated_at, deleted_at, prompt_entry_id, prompt_language'
+            : 'id, rev, client_updated_at, deleted_at';
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, $selectCols);
         if ($existing === false && $isUntouched) {
             return;
         }
@@ -1618,15 +1649,8 @@ final class SyncService
                 // Prevent stale or untouched legacy upserts from resurrecting a soft-deleted card state.
                 return;
             }
-            $this->pdo->prepare(
-                'UPDATE user_card_state
-                 SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
-                     sm2_repetitions = :sm2_reps, sm2_easiness_factor = :sm2_ef, sm2_interval_days = :sm2_int,
-                     fsrs_stability = :fsrs_stab, fsrs_difficulty = :fsrs_diff, fsrs_reps = :fsrs_reps,
-                     fsrs_lapses = :fsrs_lapses, fsrs_state = :fsrs_state,
-                     rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+            $promptSet = '';
+            $updParams = [
                 'stage' => $stage,
                 'next_day' => $nextReviewDay,
                 'last_day' => $lastReviewedDay,
@@ -1642,7 +1666,24 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $existingPromptEntryId = $existing['prompt_entry_id'] !== null ? (int) $existing['prompt_entry_id'] : null;
+                if ($existingPromptEntryId === null || $existingPromptEntryId === $conceptInternalId) {
+                    $promptSet = ', prompt_entry_id = :peid, prompt_language = :plang';
+                    $updParams['peid'] = $conceptInternalId;
+                    $updParams['plang'] = $promptLang;
+                }
+            }
+            $this->pdo->prepare(
+                "UPDATE user_card_state
+                 SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
+                     sm2_repetitions = :sm2_reps, sm2_easiness_factor = :sm2_ef, sm2_interval_days = :sm2_int,
+                     fsrs_stability = :fsrs_stab, fsrs_difficulty = :fsrs_diff, fsrs_reps = :fsrs_reps,
+                     fsrs_lapses = :fsrs_lapses, fsrs_state = :fsrs_state{$promptSet},
+                     rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid"
+            )->execute($updParams);
         } else {
             $hasPromptCols = $this->userCardStateHasPromptColumns();
             $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
@@ -1718,7 +1759,11 @@ final class SyncService
         $pair = $this->resolveLanguagePair($direction, null, null, $this->lookupConceptLanguage($conceptInternalId));
         $targetLang = $pair['targetLanguage'];
         $promptLang = $pair['promptLanguage'];
-        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, 'id, has_reached_very_hard, client_updated_at, deleted_at');
+        $hasPromptCols = $this->userCardStateHasPromptColumns();
+        $selectCols = $hasPromptCols
+            ? 'id, has_reached_very_hard, client_updated_at, deleted_at, prompt_entry_id, prompt_language'
+            : 'id, has_reached_very_hard, client_updated_at, deleted_at';
+        $existing = $this->findUserCardStateRow($userId, $conceptInternalId, $direction, $targetLang, $selectCols);
         if ($existing === false && $isUntouched) {
             return;
         }
@@ -1740,12 +1785,8 @@ final class SyncService
                 }
                 return;
             }
-            $this->pdo->prepare(
-                'UPDATE user_card_state
-                 SET difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
-                     has_reached_very_hard = :vh, rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
-                 WHERE id = :id AND user_id = :uid'
-            )->execute([
+            $promptSet = '';
+            $updParams = [
                 'diff' => $currentDifficulty,
                 'cc' => $consecutiveCorrect,
                 'cw' => $consecutiveWrong,
@@ -1754,7 +1795,21 @@ final class SyncService
                 'now' => $now,
                 'id' => (int) $existing['id'],
                 'uid' => $userId,
-            ]);
+            ];
+            if ($hasPromptCols) {
+                $existingPromptEntryId = $existing['prompt_entry_id'] !== null ? (int) $existing['prompt_entry_id'] : null;
+                if ($existingPromptEntryId === null || $existingPromptEntryId === $conceptInternalId) {
+                    $promptSet = ', prompt_entry_id = :peid, prompt_language = :plang';
+                    $updParams['peid'] = $conceptInternalId;
+                    $updParams['plang'] = $promptLang;
+                }
+            }
+            $this->pdo->prepare(
+                "UPDATE user_card_state
+                 SET difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
+                     has_reached_very_hard = :vh{$promptSet}, rev = rev + 1, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
+                 WHERE id = :id AND user_id = :uid"
+            )->execute($updParams);
         } else {
             $hasPromptCols = $this->userCardStateHasPromptColumns();
             $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';

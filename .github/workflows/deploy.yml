@@ -112,7 +112,15 @@ jobs:
       - name: JavaScript syntax check
         run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run all web, ESM, sync, G23, and domain parity tests
-        run: node --test tests/*.test.mjs
+        run: |
+          set -- tests/bilingual-review.test.mjs tests/snapshot-resilience.test.mjs
+          for f in tests/*.test.mjs; do
+            case "$f" in
+              tests/bilingual-review.test.mjs|tests/snapshot-resilience.test.mjs) continue ;;
+            esac
+            set -- "$@" "$f"
+          done
+          node --test "$@"
       - name: Validate Stage 2A, 2B, and DB optimization Python scripts and unit tests
         run: |
           python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py

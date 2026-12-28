@@ -589,6 +589,8 @@ CREATE TABLE user_card_state (
     concept_public_id TEXT NOT NULL,
     direction TEXT NOT NULL DEFAULT 'NORMAL',
     target_language TEXT NOT NULL DEFAULT 'fa',
+    prompt_entry_id INTEGER NULL,
+    prompt_language TEXT NULL,
     stage TEXT NOT NULL DEFAULT 'DAILY',
     next_review_day TEXT NULL,
     last_reviewed_day TEXT NULL,
@@ -615,11 +617,13 @@ CREATE TABLE user_card_state (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, concept_id, direction),
+    UNIQUE (user_id, prompt_entry_id, target_language),
     UNIQUE (user_id, public_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (concept_id) REFERENCES concepts(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_user_card_state_due ON user_card_state (user_id, direction, deleted_at, stage, next_review_day);
+CREATE INDEX idx_user_card_state_lang_due ON user_card_state (user_id, prompt_language, target_language, deleted_at, stage, next_review_day);
 CREATE INDEX idx_user_card_state_concept ON user_card_state (concept_id, direction);
 CREATE INDEX idx_user_card_state_rev ON user_card_state (user_id, rev);
 SQL;

@@ -334,3 +334,18 @@
   - اجرای محلی `python3 -m unittest tests/test_db_optimization_audit.py tests/test_android_version_sync.py -v` و `scripts/bump_android_version.py --check-sync`: **موفق (۹/۹)** و نسخه اندروید **`6.7`** همگام باقی مانده است.
   - **اجرانشده در این محیط:** تست‌های PHP 8.3، MariaDB 10.6 و Gradle در این کانتینر قابل اجرا نیستند (`php`، `mariadb` و `mysql` نصب نیستند و کش آفلاین Gradle فاقد AGP `8.5.2` است) و در اجرای بعدی GitHub Actions تأیید خواهند شد.
   - `V5_LEGACY_DUAL_WRITE=true` و `LegacyIngressTranslator::ACTIVATED = false` حفظ شده‌اند و **فاز سوم آغاز نشده است**.
+
+### ۱۳.۶. اصلاحات تکمیلی پس از خودبازبینی کامل کدها و تست‌ها
+
+- **رفع ۲ شکست قطعی در `tests/test_stage2a_multilingual_audit.py` (`.github/workflows/deploy.yml`):** گام اجرای تست‌های وب طوری اصلاح شد که نام‌های صریح `tests/bilingual-review.test.mjs` و `tests/snapshot-resilience.test.mjs` حفظ شوند و هم‌زمان تمام ۱۷ فایل `tests/*.test.mjs` در یک اجرای واحد `node --test` و بدون دوباره‌کاری اجرا گردند.
+- **اصلاح تشخیص `HISTORY_LOG_PRUNED` هنگام باقی ماندن لاگ غیرتاریخی قدیمی (`src/Services/SyncService.php`):** در `pull()` وقتی تمام رکوردهای `review_history` پاک شده‌اند (`$oldestHistorySeq === null`) ولی لاگ قدیمی از نوع دیگر با `seq` پایین باقی مانده است، زمان آخرین رکورد `sync_change_log` تا `cursor` با آخرین زمان `user_review_history` مقایسه می‌شود تا کاربر عقب‌مانده (مانند `cursor = 5` قدیمی‌تر از تاریخچه پاک‌شده) خطای `HISTORY_LOG_PRUNED` بگیرد و کاربر به‌روز (مانند `cursor = 99` جدیدتر از تاریخچه پاک‌شده) خطای کاذب نگیرد.
+- **ترمیم `prompt_language` ردیف‌های قدیمی `REVERSE` در Dual-Write (`src/Services/SyncService.php`):** در `dualWriteUserCardStateFromLearning()` و `dualWriteUserCardStateFromDifficulty()` هنگام `UPDATE` روی ردیف‌هایی که ستون‌های مهاجرت `024` را دارند و `prompt_entry_id` آن‌ها خالی یا برابر با `concept_id` است، مقدار `prompt_language` به زبان صحیح جهت (`'fa'` برای `REVERSE` و `'es'` برای `NORMAL`) به‌روزرسانی می‌شود.
+- **همگام‌سازی اسکیمای `tests/TestDatabase.php` و تکمیل `tests/phase2-db-optimization.php`:** ستون‌های `prompt_entry_id` و `prompt_language`، قید `UNIQUE (user_id, prompt_entry_id, target_language)` و ایندکس `idx_user_card_state_lang_due` به `user_card_state` در `TestDatabase.php` افزوده شدند تا `tests/run.php` مسیر واقعی پس از مهاجرت `024` را پوشش دهد؛ همچنین تست‌های رگرسیون برای دو مورد بالا در `tests/phase2-db-optimization.php` اضافه شد.
+- **نتیجه راستی‌آزمایی محلی:**
+  - `python3 -m unittest discover -s tests -p "test_*.py"`: **موفق (۹۰ تست، ۰ خطا، ۱ skipped به‌دلیل نبود بذر زنده محلی)**
+  - `node --test tests/*.test.mjs`: **موفق (۱۶۳/۱۶۳)**
+  - حلقه جمع‌آوری تست‌ها در `deploy.yml`: **۱۷ فایل یکتا از ۱۷ فایل موجود**
+  - `python3 scripts/bump_android_version.py --check-sync`: **موفق (`6.7`)**
+  - شبیه‌سازی SQLite برای اسکیمای جدید `TestDatabase.php` و منطق زمانی `pull()`: **موفق**
+  - **اجرانشده در این محیط:** تست‌های PHP 8.3، MariaDB 10.6 و Gradle به دلیل نبود ابزارها در کانتینر در GitHub Actions بعدی اجرا و تأیید خواهند شد.
+
