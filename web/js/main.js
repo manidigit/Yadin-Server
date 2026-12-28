@@ -1073,11 +1073,12 @@ window.addEventListener('keydown', (e) => {
 
   const session = state.activeSession;
   if (session.mode === 'FLASHCARD') {
-    if (e.code === 'Space' && !state.studyCardRevealed) {
+    const isAlreadyAnswered = Boolean(session.answerRecords?.[session.currentPosition]);
+    if (e.code === 'Space' && (!state.studyCardRevealed || isAlreadyAnswered)) {
       e.preventDefault();
-      state.studyCardRevealed = true;
+      state.studyCardRevealed = !state.studyCardRevealed;
       render();
-    } else if (state.studyCardRevealed) {
+    } else if (state.studyCardRevealed && !isAlreadyAnswered) {
       const algo = resolveEffectiveAlgorithm(session, state.settings);
       if (e.key === '1') actions.submitStudyAnswer('AGAIN');
       else if (e.key === '2') actions.submitStudyAnswer(algo === 'YADIN' ? 'GOOD' : 'HARD');

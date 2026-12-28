@@ -26,7 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import com.manidigit.yadin.ui.theme.YadinIcons
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,18 +63,16 @@ import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.otherConceptId
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
-import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.FocusStarButton
 import com.manidigit.yadin.ui.components.SpeakButton
-import com.manidigit.yadin.ui.components.StageBadge
+import com.manidigit.yadin.ui.components.StudyNavItemStatus
+import com.manidigit.yadin.ui.components.StudySessionHeader
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
 import com.manidigit.yadin.ui.util.formatDigits
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.PaddingValues
@@ -234,13 +231,20 @@ fun FlashcardScreen(
     }
 
     val card = cards[currentIndex]
-    val progress = (currentIndex + 1).toFloat() / cards.size
     val currentAnswerRecord = userAnswers[currentIndex]
-    val hasAnswered = currentAnswerRecord != null
+    val navItemStatuses = remember(cards.size, userAnswers) {
+        List(cards.size) { idx ->
+            val recorded = userAnswers[idx]
+            when {
+                recorded == null -> StudyNavItemStatus.PENDING
+                recorded.isCorrect -> StudyNavItemStatus.CORRECT
+                else -> StudyNavItemStatus.WRONG
+            }
+        }
+    }
 
     val frontScrollState = rememberScrollState()
     val backScrollState = rememberScrollState()
-    val cardListState = rememberLazyListState()
 
     val rotationAnimatable = remember { Animatable(0f) }
 
@@ -250,7 +254,6 @@ fun FlashcardScreen(
         frontScrollState.scrollTo(0)
         backScrollState.scrollTo(0)
         rotationAnimatable.snapTo(if (isFlipped) 180f else 0f)
-        cardListState.animateScrollToItem(index = (currentIndex - 2).coerceAtLeast(0))
     }
 
     val activeHintInfo = remember(card.conceptId, card.targetTranslations, hintRevealCount) {
@@ -291,101 +294,22 @@ fun FlashcardScreen(
             .padding(dimensions.screenPadding),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Header
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { showExitConfirmDialog = true },
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceVariant)
-                ) {
-                    Icon(
-                        imageVector = YadinIcons.close,
-                        contentDescription = stringResource(R.string.flashcard_exit_confirm_title),
-                        tint = colors.onSurface
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.flashcard_card_progress, (currentIndex + 1).formatDigits(), cards.size.formatDigits()),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StageBadge(stage = card.stage)
-                    DifficultyBadge(difficulty = card.difficulty)
-                }
-            }
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = colors.primary,
-                trackColor = colors.surfaceVariant
-            )
-
-            // Numbered Card Navigation Strip
-            LazyRow(
-                state = cardListState,
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(cards.size) { idx ->
-                    val recorded = userAnswers[idx]
-                    val isAnswered = recorded != null
-                    val isCurrent = idx == currentIndex
-                    val isItemCorrect = recorded?.isCorrect == true
-
-                    val bgColor = when {
-                        isCurrent -> colors.primary
-                        isAnswered && isItemCorrect -> colors.success.copy(alpha = 0.2f)
-                        isAnswered && !isItemCorrect -> colors.error.copy(alpha = 0.2f)
-                        else -> colors.surfaceVariant
-                    }
-                    val textColor = when {
-                        isCurrent -> colors.onPrimary
-                        isAnswered && isItemCorrect -> colors.success
-                        isAnswered && !isItemCorrect -> colors.error
-                        else -> colors.onSurfaceVariant
-                    }
-                    val borderColor = when {
-                        isCurrent -> colors.primary
-                        isAnswered && isItemCorrect -> colors.success.copy(alpha = 0.6f)
-                        isAnswered && !isItemCorrect -> colors.error.copy(alpha = 0.6f)
-                        else -> Color.Transparent
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(bgColor)
-                            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
-                            .clickable { onGoToCard(idx) }
-                            .testTag("flashcard_nav_item_$idx"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = (idx + 1).formatDigits(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = textColor
-                        )
-                    }
-                }
-            }
-        }
+        StudySessionHeader(
+            currentIndex = currentIndex,
+            totalCount = cards.size,
+            progressText = stringResource(
+                R.string.flashcard_card_progress,
+                (currentIndex + 1).formatDigits(),
+                cards.size.formatDigits()
+            ),
+            stage = card.stage,
+            difficulty = card.difficulty,
+            itemStatuses = navItemStatuses,
+            exitContentDescription = stringResource(R.string.flashcard_exit_confirm_title),
+            onExitClick = { showExitConfirmDialog = true },
+            onSelectIndex = onGoToCard,
+            navItemTagPrefix = "flashcard_nav_item"
+        )
 
         // Flippable Flashcard
         Box(

@@ -495,8 +495,62 @@ export function buildReviewSession({
       direction,
       state: 'PENDING',
     })),
+    answerRecords: {},
     results: [],
   };
+}
+
+/**
+ * Computes the normalized 0..100 session progress percentage matching Android StudySessionHeader.
+ */
+export function resolveStudyProgressPercent(currentIndex, totalItems) {
+  const safeTotal = Math.max(1, Number(totalItems) || 1);
+  const safeIndex = Math.max(0, Math.min(safeTotal - 1, Number(currentIndex) || 0));
+  return Math.round(((safeIndex + 1) / safeTotal) * 100);
+}
+
+/**
+ * Resolves the numbered navigation strip item statuses for any review session (Flashcard or Quiz).
+ */
+export function resolveStudyNavItems(session) {
+  const items = Array.isArray(session?.items) ? session.items : [];
+  const total = items.length || Number(session?.totalItems) || 0;
+  const currentIdx = Number(session?.currentPosition) || 0;
+  const records = session?.answerRecords || {};
+  const list = [];
+  for (let i = 0; i < total; i++) {
+    const rec = records[i];
+    let status = 'pending';
+    if (rec != null && typeof rec.isCorrect === 'boolean') {
+      status = rec.isCorrect ? 'correct' : 'wrong';
+    }
+    list.push({
+      index: i,
+      number: i + 1,
+      status,
+      isCurrent: i === currentIdx,
+    });
+  }
+  return list;
+}
+
+/**
+ * Picks the next unanswered item index after `fromIndex` (wrapping once if needed), or `totalItems` when all are answered.
+ */
+export function resolveNextStudyPosition(session, fromIndex = session?.currentPosition ?? 0) {
+  const items = Array.isArray(session?.items) ? session.items : [];
+  const total = items.length;
+  if (total === 0) return 0;
+  const records = session?.answerRecords || {};
+  const isDoneAt = (i) => items[i]?.state === 'ANSWERED' || Boolean(records[i]);
+
+  for (let i = fromIndex + 1; i < total; i++) {
+    if (!isDoneAt(i)) return i;
+  }
+  for (let i = 0; i < fromIndex; i++) {
+    if (!isDoneAt(i)) return i;
+  }
+  return total;
 }
 
 
@@ -560,6 +614,8 @@ export async function recordReviewAnswer({
   quizMeta = null, // { options, selectedIndex, correctIndex }
   quotaDay = null,
   entitlementTier = null,
+  skipAdvancePosition = false,
+  deferSessionCompletion = false,
 }) {
   const today = todayDayString();
   const ts = now();
@@ -672,8 +728,15 @@ export async function recordReviewAnswer({
 
   // Update session & session item
   sessionItem.state = 'ANSWERED';
-  session.currentPosition = Math.min(session.totalItems, session.currentPosition + 1);
-  const isFinished = session.currentPosition >= session.totalItems;
+  const allItemsAnswered = Array.isArray(session.items) && session.items.length > 0
+    ? session.items.every((it) => it && it.state === 'ANSWERED')
+    : null;
+  if (!skipAdvancePosition) {
+    session.currentPosition = Math.min(session.totalItems, session.currentPosition + 1);
+  }
+  const isFinished = allItemsAnswered !== null
+    ? (allItemsAnswered && !deferSessionCompletion)
+    : session.currentPosition >= session.totalItems;
   if (isFinished) {
     session.status = 'COMPLETED';
     session.endedAt = ts;

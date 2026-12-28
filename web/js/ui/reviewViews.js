@@ -3,8 +3,7 @@
  */
 
 import { el, formatFaNumber, svgIcon } from '../core/dom.js';
-import { todayDayString } from '../domain/clock.js';
-import { formatFaUtcDate, getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
+import { formatFaUtcDate } from '../domain/subscriptionEntitlement.js';
 import {
   computeReviewSetupCounts,
   getActiveDiffSet,
@@ -15,6 +14,7 @@ import {
   renderFlashcardBody,
   renderQuizBody,
   renderSessionSummaryView,
+  renderStudySessionHeader,
   sectionHeader,
 } from './reviewSessionViews.js';
 
@@ -406,7 +406,7 @@ export function renderReviewSetupView(ctx) {
 }
 
 export function renderStudySessionView(ctx) {
-  const { state, actions } = ctx;
+  const { state } = ctx;
   const session = state.activeSession;
   if (!session) return renderReviewSetupView(ctx);
 
@@ -416,49 +416,8 @@ export function renderStudySessionView(ctx) {
   }
 
   const item = session.items[idx];
-  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
-  if (item && !item.displayedAtCaptured) {
-    item.displayedAtCaptured = true;
-    item.displayedQuotaDay = entitlement?.quotaDay || session.quotaDay || todayDayString();
-    item.displayedEntitlementTier = entitlement
-      ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL')
-      : (session.entitlementTier || null);
-  }
-  const quota = getRemainingDailyQuota(entitlement, state.historyRows);
   const concept = item.concept;
-  const pct = Math.round((idx / Math.max(1, session.totalItems)) * 100);
-
-  const header = el('div', { className: 'stack', style: { gap: '8px' } },
-    el('div', { className: 'row-between' },
-      el('div', { className: 'row' },
-        el('span', { className: 'badge badge-primary' },
-          `کارت ${formatFaNumber(idx + 1)} از ${formatFaNumber(session.totalItems)}`
-        ),
-        entitlement && entitlement.isFullAccess === false && quota.limit != null
-          ? el('span', { className: `badge ${quota.remaining > 0 ? 'badge-warning' : 'badge-danger'}` },
-              `باقیمانده امروز: ${formatFaNumber(quota.remaining)} از ${formatFaNumber(quota.limit)}`
-            )
-          : null,
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          title: 'مشاهده جزئیات واژه',
-          onClick: () => actions.openWordDetailModal(concept),
-        }, svgIcon('info', 16), 'جزئیات')
-      ),
-      el('div', { className: 'row' },
-        el('span', { className: 'badge' }, session.direction === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          onClick: () => actions.abandonSession(),
-        }, 'پایان جلسه')
-      )
-    ),
-    el('div', { className: 'progress-track' },
-      el('div', { className: 'progress-fill', style: { width: `${pct}%` } })
-    )
-  );
+  const header = renderStudySessionHeader(ctx, session, item, concept);
 
   if (session.mode === 'QUIZ') {
     return renderQuizBody(ctx, header, session, item, concept);

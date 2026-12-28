@@ -3,6 +3,8 @@
  */
 
 import { studySections } from '../domain/relatedReview.js';
+import { getRemainingDailyQuota } from '../domain/subscriptionEntitlement.js';
+import { todayDayString } from '../domain/clock.js';
 import { el, formatDaysFa, formatFaNumber, speakSpanish, svgIcon } from '../core/dom.js';
 import {
   buildQuizQuestion,
@@ -11,6 +13,8 @@ import {
   getPromptAndAnswer,
   RELATION_TYPE_LABELS,
   resolveEffectiveAlgorithm,
+  resolveStudyNavItems,
+  resolveStudyProgressPercent,
 } from '../core/reviewEngine.js';
 
 const DIFFICULTY_LABELS = {
@@ -39,8 +43,110 @@ export function sectionHeader(title, iconName, toneClass, rightExtra = null) {
   );
 }
 
+const RATING_LABELS_FA = {
+  AGAIN: 'نیاز به مرور بیشتر',
+  HARD: 'سخت',
+  GOOD: 'خوب',
+  EASY: 'آسان',
+};
+
+function scheduleStudyStripAutoScroll(stripEl) {
+  if (!stripEl || typeof stripEl.querySelector !== 'function') return;
+  const runScroll = () => {
+    const activePill = stripEl.querySelector('.study-nav-pill.current');
+    if (!activePill || typeof stripEl.getBoundingClientRect !== 'function' || typeof activePill.getBoundingClientRect !== 'function') {
+      return;
+    }
+    const stripRect = stripEl.getBoundingClientRect();
+    const pillRect = activePill.getBoundingClientRect();
+    if (!stripRect.width || !pillRect.width) return;
+    const delta = (pillRect.left + pillRect.width / 2) - (stripRect.left + stripRect.width / 2);
+    if (Math.abs(delta) > 4 && typeof stripEl.scrollBy === 'function') {
+      stripEl.scrollBy({ left: delta, behavior: 'smooth' });
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(runScroll);
+  } else if (typeof queueMicrotask === 'function') {
+    queueMicrotask(runScroll);
+  }
+}
+
+/**
+ * Shared standardized study session header + progress bar + auto-scrolling numbered navigation strip
+ * used identically across Flashcard & Quiz and across both review directions.
+ */
+export function renderStudySessionHeader(ctx, session, item, concept) {
+  const { state, actions } = ctx;
+  const idx = session.currentPosition;
+  const entitlement = actions?.getCurrentEntitlement?.() || state.subscriptionEntitlement || null;
+  if (item && !item.displayedAtCaptured) {
+    item.displayedAtCaptured = true;
+    item.displayedQuotaDay = entitlement?.quotaDay || session.quotaDay || todayDayString();
+    item.displayedEntitlementTier = entitlement
+      ? (entitlement.isFullAccess === false ? 'BASIC' : 'FULL')
+      : (session.entitlementTier || null);
+  }
+  const quota = getRemainingDailyQuota(entitlement, state.historyRows);
+  const pct = resolveStudyProgressPercent(idx, session.totalItems);
+  const navItems = resolveStudyNavItems(session);
+  const progressPrefix = session.mode === 'QUIZ' ? 'سؤال' : 'کارت';
+
+  const stripEl = el('div', {
+    className: 'study-nav-strip',
+    role: 'navigation',
+    'aria-label': 'نوار شماره‌دار جلسه مرور',
+  },
+    ...navItems.map((nav) =>
+      el('button', {
+        type: 'button',
+        className: `study-nav-pill ${nav.status}${nav.isCurrent ? ' current' : ''}`,
+        dataset: { navIndex: String(nav.index) },
+        'aria-current': nav.isCurrent ? 'step' : null,
+        onClick: () => actions.goToSessionItem?.(nav.index),
+      }, formatFaNumber(nav.number))
+    )
+  );
+  scheduleStudyStripAutoScroll(stripEl);
+
+  return el('div', { className: 'stack', style: { gap: '8px' } },
+    el('div', { className: 'row-between' },
+      el('div', { className: 'row' },
+        el('span', { className: 'badge badge-primary' },
+          `${progressPrefix} ${formatFaNumber(idx + 1)} از ${formatFaNumber(session.totalItems)}`
+        ),
+        entitlement && entitlement.isFullAccess === false && quota.limit != null
+          ? el('span', { className: `badge ${quota.remaining > 0 ? 'badge-warning' : 'badge-danger'}` },
+              `باقیمانده امروز: ${formatFaNumber(quota.remaining)} از ${formatFaNumber(quota.limit)}`
+            )
+          : null,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          title: 'مشاهده جزئیات واژه',
+          onClick: () => actions.openWordDetailModal(concept),
+        }, svgIcon('info', 16), 'جزئیات')
+      ),
+      el('div', { className: 'row' },
+        el('span', { className: 'badge' }, session.direction === 'NORMAL' ? 'اسپانیایی ← فارسی' : 'فارسی ← اسپانیایی'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          onClick: () => actions.abandonSession(),
+        }, 'پایان جلسه')
+      )
+    ),
+    el('div', { className: 'progress-track' },
+      el('div', { className: 'progress-fill', style: { width: `${pct}%` } })
+    ),
+    stripEl
+  );
+}
+
 export function renderFlashcardBody(ctx, header, session, item, concept) {
   const { state, actions } = ctx;
+  const idx = session.currentPosition;
+  const recordedAnswer = session.answerRecords?.[idx] || null;
   const { prompt, promptDir, answerList, spanishText } = getPromptAndAnswer(concept, session.direction);
   const revealed = Boolean(state.studyCardRevealed);
   const ls = state.learningMap.get(`${concept.id}:${session.direction}`) || null;
@@ -70,10 +176,8 @@ export function renderFlashcardBody(ctx, header, session, item, concept) {
     role: 'button',
     tabindex: '0',
     onClick: () => {
-      if (!revealed) {
-        state.studyCardRevealed = true;
-        actions.rerender();
-      }
+      state.studyCardRevealed = recordedAnswer ? !state.studyCardRevealed : true;
+      actions.rerender();
     },
   },
     el('div', { className: 'row-between', style: { width: '100%' } },
@@ -126,48 +230,105 @@ export function renderFlashcardBody(ctx, header, session, item, concept) {
         )
   );
 
+  const allSessionAnswered = session.items.every((it, i) => it?.state === 'ANSWERED' || Boolean(session.answerRecords?.[i]));
+
   let controls;
-  if (!revealed) {
-    controls = el('button', {
-      type: 'button',
-      className: 'review-start-cta',
-      onClick: () => { state.studyCardRevealed = true; actions.rerender(); },
-    }, 'نمایش پاسخ');
+  if (recordedAnswer != null) {
+    const recordedLabel = RATING_LABELS_FA[recordedAnswer.rating] || (recordedAnswer.isCorrect ? 'بلد بودم' : 'نمی‌دانستم');
+    controls = el('div', { className: 'stack', style: { gap: '8px' } },
+      el('div', { className: `study-recorded-banner ${recordedAnswer.isCorrect ? 'correct' : 'wrong'}` },
+        el('span', {}, `پاسخ ثبت‌شده: ${recordedLabel}`)
+      ),
+      el('div', { className: 'study-nav-actions' },
+        idx > 0
+          ? el('button', {
+              type: 'button',
+              className: 'btn btn-secondary',
+              onClick: () => actions.previousSessionItem?.(),
+            }, 'قبلی')
+          : null,
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary',
+          onClick: () => { state.studyCardRevealed = !state.studyCardRevealed; actions.rerender(); },
+        }, revealed ? 'روی کارت' : 'پشت کارت'),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary',
+          style: { flex: 1 },
+          onClick: () => actions.nextSessionItem?.(),
+        }, allSessionAnswered ? 'مشاهده نتیجه مرور' : 'کارت بعدی')
+      )
+    );
+  } else if (!revealed) {
+    controls = el('div', { className: 'study-nav-actions' },
+      idx > 0
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-secondary',
+            onClick: () => actions.previousSessionItem?.(),
+          }, 'قبلی')
+        : null,
+      el('button', {
+        type: 'button',
+        className: 'review-start-cta',
+        style: { flex: 1 },
+        onClick: () => { state.studyCardRevealed = true; actions.rerender(); },
+      }, 'نمایش پاسخ')
+    );
   } else if (algo === 'YADIN' || algo === 'LEITNER') {
-    controls = el('div', { className: 'rating-grid-2' },
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-again',
-        onClick: () => actions.submitStudyAnswer('AGAIN'),
-      }, 'نمی‌دانستم (۱)', el('span', { className: 'rate-sub' }, 'بازگشت به روزانه')),
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-easy',
-        onClick: () => actions.submitStudyAnswer('GOOD'),
-      }, 'بلد بودم (۲)', el('span', { className: 'rate-sub' }, 'ارتقا به مرحله بعد'))
+    controls = el('div', { className: 'stack', style: { gap: '8px' } },
+      el('div', { className: 'rating-grid-2' },
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-again',
+          onClick: () => actions.submitStudyAnswer('AGAIN'),
+        }, 'نمی‌دانستم (۱)', el('span', { className: 'rate-sub' }, 'بازگشت به روزانه')),
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-easy',
+          onClick: () => actions.submitStudyAnswer('GOOD'),
+        }, 'بلد بودم (۲)', el('span', { className: 'rate-sub' }, 'ارتقا به مرحله بعد'))
+      ),
+      idx > 0
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            onClick: () => actions.previousSessionItem?.(),
+          }, 'کارت قبلی')
+        : null
     );
   } else {
-    controls = el('div', { className: 'rating-grid-4' },
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-again',
-        onClick: () => actions.submitStudyAnswer('AGAIN'),
-      }, 'دوباره (۱)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.againDays || 1))),
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-hard',
-        onClick: () => actions.submitStudyAnswer('HARD'),
-      }, 'سخت (۲)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.hardDays || 1))),
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-good',
-        onClick: () => actions.submitStudyAnswer('GOOD'),
-      }, 'خوب (۳)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.goodDays || 2))),
-      el('button', {
-        type: 'button',
-        className: 'rate-btn rate-easy',
-        onClick: () => actions.submitStudyAnswer('EASY'),
-      }, 'آسان (۴)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.easyDays || 4)))
+    controls = el('div', { className: 'stack', style: { gap: '8px' } },
+      el('div', { className: 'rating-grid-4' },
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-again',
+          onClick: () => actions.submitStudyAnswer('AGAIN'),
+        }, 'دوباره (۱)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.againDays || 1))),
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-hard',
+          onClick: () => actions.submitStudyAnswer('HARD'),
+        }, 'سخت (۲)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.hardDays || 1))),
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-good',
+          onClick: () => actions.submitStudyAnswer('GOOD'),
+        }, 'خوب (۳)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.goodDays || 2))),
+        el('button', {
+          type: 'button',
+          className: 'rate-btn rate-easy',
+          onClick: () => actions.submitStudyAnswer('EASY'),
+        }, 'آسان (۴)', el('span', { className: 'rate-sub' }, formatDaysFa(previews?.easyDays || 4)))
+      ),
+      idx > 0
+        ? el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            onClick: () => actions.previousSessionItem?.(),
+          }, 'کارت قبلی')
+        : null
     );
   }
 
@@ -176,35 +337,43 @@ export function renderFlashcardBody(ctx, header, session, item, concept) {
 
 export function renderQuizBody(ctx, header, session, item, concept) {
   const { state, actions } = ctx;
+  const idx = session.currentPosition;
+  const recordedAnswer = session.answerRecords?.[idx] || null;
+
   if (!state.currentQuizQuestion || state.currentQuizQuestion.itemId !== item.id) {
-    const qBuilt = item.quizQuestion
-      || buildQuizQuestion(
-        concept,
-        state.allConcepts,
-        session.direction,
-        session.quizLevel || 'BEGINNER',
-        session.usedDistractorCounts,
-        {
-          v5CutoverMode: actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy',
-          bilingualCatalog: state.bilingualCatalog || null,
-          promptId: concept.id,
-          currentUserId: state.user?.id ?? null,
-        }
-      );
-    if (!qBuilt) {
-      session.mode = 'FLASHCARD';
-      session.quizLevel = null;
-      state.currentQuizQuestion = null;
-      return renderFlashcardBody(ctx, header, session, item, concept);
+    if (recordedAnswer?.quizQuestion) {
+      state.currentQuizQuestion = { ...recordedAnswer.quizQuestion };
+    } else {
+      const qBuilt = item.quizQuestion
+        || buildQuizQuestion(
+          concept,
+          state.allConcepts,
+          session.direction,
+          session.quizLevel || 'BEGINNER',
+          session.usedDistractorCounts,
+          {
+            v5CutoverMode: actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy',
+            bilingualCatalog: state.bilingualCatalog || null,
+            promptId: concept.id,
+            currentUserId: state.user?.id ?? null,
+          }
+        );
+      if (!qBuilt) {
+        session.mode = 'FLASHCARD';
+        session.quizLevel = null;
+        state.currentQuizQuestion = null;
+        return renderFlashcardBody(ctx, header, session, item, concept);
+      }
+      item.quizQuestion = qBuilt;
+      if (qBuilt.shadowComparison) {
+        actions.recordShadowComparison?.(item.id, qBuilt.shadowComparison);
+      }
+      state.currentQuizQuestion = {
+        ...qBuilt,
+        itemId: item.id,
+        selectedIndex: recordedAnswer ? recordedAnswer.selectedIndex : null,
+      };
     }
-    if (qBuilt.shadowComparison) {
-      actions.recordShadowComparison?.(item.id, qBuilt.shadowComparison);
-    }
-    state.currentQuizQuestion = {
-      ...qBuilt,
-      itemId: item.id,
-      selectedIndex: null,
-    };
   }
   const q = state.currentQuizQuestion;
   const answered = q.selectedIndex !== null;
@@ -273,35 +442,47 @@ export function renderQuizBody(ctx, header, session, item, concept) {
   const fullAnswerDisplay = String(q.combinedAnswerDisplay || q.answer || '').trim();
   const hasMultipleMeanings = Array.isArray(q.validAnswerTexts) && q.validAnswerTexts.length > 1;
   const answerDirAttr = q.answerDir === 'ltr' ? 'ltr' : 'rtl';
-  const nextBar = answered
-    ? el('div', { className: 'gemini-card row-between' },
-        el('div', {},
-          el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
-            q.selectedIndex === q.correctIndex
-              ? 'پاسخ صحیح!'
-              : el('span', {}, 'پاسخ درست: ', el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay))
-          ),
-          q.selectedIndex === q.correctIndex && hasMultipleMeanings
-            ? el('div', { className: 'muted', style: { fontSize: '0.8rem', marginTop: '4px' } },
-                'همه معانی معتبر: ',
-                el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay)
-              )
-            : null,
-          autoAdvSec > 0
-            ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
-                `انتقال خودکار پس از ${formatFaNumber(autoAdvSec)} ثانیه...`
-              )
-            : null
+  const allQuizAnswered = session.items.every((it, i) => it?.state === 'ANSWERED' || Boolean(session.answerRecords?.[i]));
+  const nextLabel = allQuizAnswered || idx + 1 >= session.items.length ? 'مشاهده نتیجه' : 'سؤال بعدی';
+
+  const feedbackBanner = answered
+    ? el('div', { className: 'gemini-card stack', style: { gap: '6px' } },
+        el('strong', { style: { color: q.selectedIndex === q.correctIndex ? 'var(--success)' : 'var(--danger)' } },
+          q.selectedIndex === q.correctIndex
+            ? 'پاسخ صحیح!'
+            : el('span', {}, 'پاسخ درست: ', el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay))
         ),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-primary',
-          onClick: () => actions.advanceQuizNext(),
-        }, 'سؤال بعدی')
+        q.selectedIndex === q.correctIndex && hasMultipleMeanings
+          ? el('div', { className: 'muted', style: { fontSize: '0.8rem' } },
+              'همه معانی معتبر: ',
+              el('bdi', { dir: answerDirAttr, className: q.answerDir === 'ltr' ? 'es-text' : 'fa-text' }, fullAnswerDisplay)
+            )
+          : null,
+        autoAdvSec > 0 && !session.quotaExhaustedMidSession
+          ? el('div', { className: 'muted', style: { fontSize: '0.78rem' } },
+              `انتقال خودکار پس از ${formatFaNumber(autoAdvSec)} ثانیه...`
+            )
+          : null
       )
     : null;
 
-  return el('div', { className: 'study-wrap' }, header, promptCard, optionsNode, nextBar);
+  const navBar = el('div', { className: 'study-nav-actions' },
+    el('button', {
+      type: 'button',
+      className: 'btn btn-secondary',
+      disabled: idx === 0,
+      onClick: () => actions.previousSessionItem?.(),
+    }, 'قبلی'),
+    el('button', {
+      type: 'button',
+      className: 'btn btn-primary',
+      style: { flex: 1 },
+      disabled: !answered,
+      onClick: () => actions.advanceQuizNext(),
+    }, answered ? nextLabel : 'یک گزینه را انتخاب کنید')
+  );
+
+  return el('div', { className: 'study-wrap' }, header, promptCard, optionsNode, feedbackBanner, navBar);
 }
 
 export function renderSessionSummaryView(ctx) {

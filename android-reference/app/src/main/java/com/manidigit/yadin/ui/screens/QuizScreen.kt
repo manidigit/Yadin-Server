@@ -19,14 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import com.manidigit.yadin.ui.theme.YadinIcons
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -56,10 +54,10 @@ import com.manidigit.yadin.R
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.QuizQuestion
 import com.manidigit.yadin.domain.text.TextUtilities
-import com.manidigit.yadin.ui.components.DifficultyBadge
 import com.manidigit.yadin.ui.components.FocusStarButton
 import com.manidigit.yadin.ui.components.SpeakButton
-import com.manidigit.yadin.ui.components.StageBadge
+import com.manidigit.yadin.ui.components.StudyNavItemStatus
+import com.manidigit.yadin.ui.components.StudySessionHeader
 import com.manidigit.yadin.ui.components.YadinCard
 import com.manidigit.yadin.ui.theme.LocalYadinColors
 import com.manidigit.yadin.ui.theme.LocalYadinDimensions
@@ -106,8 +104,17 @@ fun QuizScreen(
     }
 
     val q = questions[currentIndex]
-    val progress = (currentIndex + 1).toFloat() / questions.size
     val hasAnswered = (selectedOption != null)
+    val navItemStatuses = remember(questions, userAnswers) {
+        List(questions.size) { idx ->
+            val answeredOption = userAnswers[idx]
+            when {
+                answeredOption == null -> StudyNavItemStatus.PENDING
+                answeredOption == questions[idx].correctIndex -> StudyNavItemStatus.CORRECT
+                else -> StudyNavItemStatus.WRONG
+            }
+        }
+    }
 
     val scrollState = rememberScrollState()
 
@@ -137,99 +144,22 @@ fun QuizScreen(
             .background(colors.background)
             .padding(dimensions.screenPadding)
     ) {
-        // Top Header
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { showExitConfirmDialog = true },
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceVariant)
-                ) {
-                    Icon(
-                        imageVector = YadinIcons.close,
-                        contentDescription = stringResource(R.string.quiz_exit_confirm_title),
-                        tint = colors.onSurface
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.quiz_question_progress, (currentIndex + 1).formatDigits(), questions.size.formatDigits()),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StageBadge(stage = q.stage)
-                    DifficultyBadge(difficulty = q.difficulty)
-                }
-            }
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = colors.secondary,
-                trackColor = colors.surfaceVariant
-            )
-
-            // Question review & navigation strip
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(questions.size, key = { idx -> questions[idx].conceptId }) { idx ->
-                    val isCurrent = (idx == currentIndex)
-                    val answeredOption = userAnswers[idx]
-                    val isAnswered = (answeredOption != null)
-                    val isCorrect = if (isAnswered) answeredOption == questions[idx].correctIndex else null
-
-                    val bgColor = when {
-                        isCurrent -> colors.primary
-                        isCorrect == true -> colors.success.copy(alpha = 0.2f)
-                        isCorrect == false -> colors.error.copy(alpha = 0.2f)
-                        else -> colors.surfaceVariant
-                    }
-                    val textColor = when {
-                        isCurrent -> colors.onPrimary
-                        isCorrect == true -> colors.success
-                        isCorrect == false -> colors.error
-                        else -> colors.onSurfaceVariant
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(bgColor)
-                            .border(
-                                width = if (isCurrent) 2.dp else if (isAnswered) 1.dp else 0.dp,
-                                color = if (isCurrent) colors.primary else if (isAnswered) textColor.copy(alpha = 0.5f) else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onGoToQuestion(idx) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = (idx + 1).formatDigits(),
-                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp,
-                            color = textColor
-                        )
-                    }
-                }
-            }
-        }
+        StudySessionHeader(
+            currentIndex = currentIndex,
+            totalCount = questions.size,
+            progressText = stringResource(
+                R.string.quiz_question_progress,
+                (currentIndex + 1).formatDigits(),
+                questions.size.formatDigits()
+            ),
+            stage = q.stage,
+            difficulty = q.difficulty,
+            itemStatuses = navItemStatuses,
+            exitContentDescription = stringResource(R.string.quiz_exit_confirm_title),
+            onExitClick = { showExitConfirmDialog = true },
+            onSelectIndex = onGoToQuestion,
+            navItemTagPrefix = "quiz_nav_item"
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 

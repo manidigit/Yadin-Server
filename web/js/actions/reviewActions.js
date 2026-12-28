@@ -11,6 +11,7 @@ import {
   buildReviewSession,
   recordReviewAnswer,
   resolveEffectiveV5CutoverMode,
+  resolveNextStudyPosition,
 } from '../core/reviewEngine.js';
 
 export function createReviewActions({
@@ -27,6 +28,73 @@ export function createReviewActions({
   clearQuizTimer,
   scheduleQuizAutoAdvance,
 }) {
+  let activeQuizCommit = null;
+
+  async function finalizeStudySession(session, { quotaExhaustedMidSession = false, persistCompletion = true } = {}) {
+    if (!session || !state.user?.id) return;
+    if (persistCompletion) {
+      const endTs = session.endedAt || Date.now();
+      session.status = 'COMPLETED';
+      session.endedAt = endTs;
+      const existingSess = await db.getUserRecord('reviewSessions', state.user.id, session.id);
+      const completedRecord = {
+        ...(existingSess || {
+          id: session.id,
+          startedAt: session.startedAt,
+          reviewType: session.reviewType,
+          mode: session.mode,
+          direction: session.direction,
+          quizLevel: session.quizLevel,
+          totalItems: session.totalItems,
+          version: session.version ?? 0,
+        }),
+        status: 'COMPLETED',
+        endedAt: endTs,
+        currentPosition: session.currentPosition,
+      };
+      await db.putUserRecord('reviewSessions', state.user.id, session.id, completedRecord);
+      if (typeof db.deleteReviewSessionItemsForSession === 'function') {
+        await db.deleteReviewSessionItemsForSession(state.user.id, session.id);
+      }
+      await db.enqueueSyncOp(state.user.id, {
+        operationId: uuidV4(),
+        entityType: 'review_session',
+        entityId: session.id,
+        operation: 'upsert',
+        baseVersion: existingSess?.version ?? session.version ?? 0,
+        payload: completedRecord,
+      });
+    }
+
+    const freshEnt = quotaExhaustedMidSession ? computeEntitlementFromState() : null;
+    const freshQuota = quotaExhaustedMidSession ? getRemainingDailyQuota(freshEnt, state.historyRows) : null;
+    await hydrateFromLocalDb();
+    const total = session.results.length;
+    const correct = session.results.filter((r) => r.isCorrect).length;
+    const { newlyUnlocked } = await reconcileAchievementsFromLocalDb({
+      pushIfChanged: false,
+      extraSessionOverride: { sessionId: session.id, total, correct },
+    });
+
+    state.lastSessionSummary = {
+      total,
+      correct,
+      newlyUnlocked,
+      endedEarlyReason: quotaExhaustedMidSession ? 'DAILY_QUOTA_REACHED' : null,
+      dailyCap: quotaExhaustedMidSession ? freshQuota?.limit ?? null : null,
+    };
+    state.activeSession = null;
+    state.studyCardRevealed = false;
+    state.currentQuizQuestion = null;
+    state.route = 'session-summary';
+    await hydrateFromLocalDb();
+    render();
+    syncManager.pushPendingOperations(state.user.id)
+      .then(() => hydrateFromLocalDb())
+      .then(() => render())
+      .catch(() => {});
+  }
+
   return {
   quickStartReview: (direction) => {
     state.reviewSetup.direction = direction;
@@ -110,6 +178,8 @@ export function createReviewActions({
     if (s.quizFallback) {
       showToast('گزینه گمراه‌کننده کافی برای آزمون ۴ گزینه‌ای یافت نشد؛ جلسه به‌صورت فلش‌کارت آغاز شد.', 'info');
     }
+    activeQuizCommit = null;
+    s.answerRecords = s.answerRecords || {};
     state.activeSession = s;
     state.studyCardRevealed = false;
     state.currentQuizQuestion = null;
@@ -119,6 +189,9 @@ export function createReviewActions({
 
   abandonSession: async () => {
     clearQuizTimer();
+    if (activeQuizCommit) {
+      await activeQuizCommit.catch(() => {});
+    }
     const session = state.activeSession;
     if (session && state.user?.id && session.status === 'ACTIVE') {
       const existing = await db.getUserRecord('reviewSessions', state.user.id, session.id);
@@ -150,12 +223,20 @@ export function createReviewActions({
     actions.syncNow();
   },
 
-  submitStudyAnswer: async (rating, quizMeta = null) => {
+  submitStudyAnswer: async (rating, quizMeta = null, options = {}) => {
+    const {
+      targetIndex = null,
+      deferSessionCompletion = false,
+      stayOnCurrentItem = false,
+    } = options;
     clearQuizTimer();
     const session = state.activeSession;
-    if (!session || !state.user?.id) return;
-    const item = session.items[session.currentPosition];
-    if (!item) return;
+    if (!session || !state.user?.id) return null;
+    const idx = targetIndex != null ? targetIndex : session.currentPosition;
+    const item = session.items[idx];
+    if (!item || (!stayOnCurrentItem && (session.answerRecords?.[idx] || item.state === 'ANSWERED'))) {
+      return null;
+    }
 
     // Preserve card-display entitlement/quotaDay snapshot so mid-card expiry allows completing this single card atomically
     const fallbackEnt = computeEntitlementFromState();
@@ -179,6 +260,8 @@ export function createReviewActions({
       quizMeta,
       quotaDay: itemQuotaDay,
       entitlementTier: itemTier,
+      skipAdvancePosition: true,
+      deferSessionCompletion,
     });
 
     state.learningMap.set(key, res.updatedLearning);
@@ -192,93 +275,159 @@ export function createReviewActions({
       state.historyRows.push(res.historyRecord);
     }
     session.results.push({ conceptId: concept.id, isCorrect: res.isCorrect });
-
-    state.studyCardRevealed = false;
-    state.currentQuizQuestion = null;
+    session.answerRecords = session.answerRecords || {};
+    session.answerRecords[idx] = {
+      ...(session.answerRecords[idx] || {}),
+      isCorrect: res.isCorrect,
+      rating,
+      selectedIndex: quizMeta?.selectedIndex ?? null,
+      correctIndex: quizMeta?.correctIndex ?? null,
+    };
 
     const freshEnt = computeEntitlementFromState();
     const freshQuota = getRemainingDailyQuota(freshEnt, state.historyRows);
-    const quotaExhaustedMidSession = !res.isFinished
+    const allAnswered = session.items.every((it, i) => it?.state === 'ANSWERED' || Boolean(session.answerRecords?.[i]));
+    const quotaExhaustedMidSession = !allAnswered
       && freshEnt
       && freshEnt.isFullAccess === false
       && Number.isFinite(freshQuota.remaining)
       && freshQuota.remaining <= 0;
 
     if (quotaExhaustedMidSession) {
-      const endTs = Date.now();
-      session.status = 'COMPLETED';
-      session.endedAt = endTs;
-      const existingSess = await db.getUserRecord('reviewSessions', state.user.id, session.id);
-      const completedRecord = {
-        ...(existingSess || {
-          id: session.id,
-          startedAt: session.startedAt,
-          reviewType: session.reviewType,
-          mode: session.mode,
-          direction: session.direction,
-          quizLevel: session.quizLevel,
-          totalItems: session.totalItems,
-          version: session.version ?? 0,
-        }),
-        status: 'COMPLETED',
-        endedAt: endTs,
-        currentPosition: session.currentPosition,
-      };
-      await db.putUserRecord('reviewSessions', state.user.id, session.id, completedRecord);
-      await db.deleteReviewSessionItemsForSession(state.user.id, session.id);
-      await db.enqueueSyncOp(state.user.id, {
-        operationId: uuidV4(),
-        entityType: 'review_session',
-        entityId: session.id,
-        operation: 'upsert',
-        baseVersion: existingSess?.version ?? session.version ?? 0,
-        payload: completedRecord,
-      });
+      session.quotaExhaustedMidSession = true;
     }
+
+    if (stayOnCurrentItem) {
+      state.pendingOpsCount += 5;
+      return { res, quotaExhaustedMidSession, allAnswered };
+    }
+
+    state.studyCardRevealed = false;
+    state.currentQuizQuestion = null;
 
     if (res.isFinished || quotaExhaustedMidSession) {
-      await hydrateFromLocalDb();
-      const total = session.results.length;
-      const correct = session.results.filter((r) => r.isCorrect).length;
-      const { newlyUnlocked } = await reconcileAchievementsFromLocalDb({
-        pushIfChanged: false,
-        extraSessionOverride: { sessionId: session.id, total, correct },
+      await finalizeStudySession(session, {
+        quotaExhaustedMidSession,
+        persistCompletion: quotaExhaustedMidSession || !res.isFinished,
       });
-
-      state.lastSessionSummary = {
-        total,
-        correct,
-        newlyUnlocked,
-        endedEarlyReason: quotaExhaustedMidSession ? 'DAILY_QUOTA_REACHED' : null,
-        dailyCap: quotaExhaustedMidSession ? freshQuota.limit : null,
-      };
-      state.activeSession = null;
-      state.route = 'session-summary';
-      await hydrateFromLocalDb();
-      render();
-      // Background sync push
-      syncManager.pushPendingOperations(state.user.id)
-        .then(() => hydrateFromLocalDb())
-        .then(() => render())
-        .catch(() => {});
-      return;
+      return { res, quotaExhaustedMidSession, allAnswered: true };
     }
 
+    const nextPos = resolveNextStudyPosition(session, idx);
+    session.currentPosition = nextPos;
     state.pendingOpsCount += 5;
+    render();
+    return { res, quotaExhaustedMidSession: false, allAnswered: false };
+  },
+
+  goToSessionItem: async (targetIndex) => {
+    clearQuizTimer();
+    if (activeQuizCommit) {
+      await activeQuizCommit.catch(() => {});
+    }
+    const session = state.activeSession;
+    if (!session || !Array.isArray(session.items)) return;
+    if (targetIndex < 0 || targetIndex >= session.items.length) return;
+    session.currentPosition = targetIndex;
+    const recorded = session.answerRecords?.[targetIndex] || null;
+    if (session.mode === 'FLASHCARD') {
+      state.studyCardRevealed = Boolean(recorded);
+      state.currentQuizQuestion = null;
+    } else {
+      state.studyCardRevealed = false;
+      state.currentQuizQuestion = recorded?.quizQuestion ? { ...recorded.quizQuestion } : null;
+    }
     render();
   },
 
+  previousSessionItem: async () => {
+    const session = state.activeSession;
+    if (!session) return;
+    if (session.currentPosition > 0) {
+      await actions.goToSessionItem(session.currentPosition - 1);
+    }
+  },
+
+  nextSessionItem: async () => {
+    const session = state.activeSession;
+    if (!session) return;
+    const idx = session.currentPosition;
+    const allAnswered = session.items.every((it, i) => it?.state === 'ANSWERED' || Boolean(session.answerRecords?.[i]));
+    if (session.quotaExhaustedMidSession || allAnswered) {
+      await finalizeStudySession(session, {
+        quotaExhaustedMidSession: Boolean(session.quotaExhaustedMidSession),
+        persistCompletion: true,
+      });
+      return;
+    }
+    const nextIdx = idx + 1 < session.items.length
+      ? idx + 1
+      : resolveNextStudyPosition(session, idx);
+    await actions.goToSessionItem(nextIdx);
+  },
+
   selectQuizOption: (optionIndex) => {
+    const session = state.activeSession;
     const q = state.currentQuizQuestion;
-    if (!q || q.selectedIndex !== null) return;
+    if (!session || !q) return;
+    const idx = session.currentPosition;
+    if (q.selectedIndex !== null || session.answerRecords?.[idx]) return;
+
+    const isCorrect = optionIndex === q.correctIndex;
+    const rating = isCorrect ? 'GOOD' : 'AGAIN';
+    const recordedQuestion = { ...q, selectedIndex: optionIndex };
     q.selectedIndex = optionIndex;
+    session.answerRecords = session.answerRecords || {};
+    session.answerRecords[idx] = {
+      isCorrect,
+      rating,
+      selectedIndex: optionIndex,
+      correctIndex: q.correctIndex,
+      quizQuestion: recordedQuestion,
+    };
+
+    const commitPromise = actions.submitStudyAnswer(
+      rating,
+      {
+        options: q.options,
+        selectedIndex: optionIndex,
+        correctIndex: q.correctIndex,
+      },
+      {
+        targetIndex: idx,
+        deferSessionCompletion: true,
+        stayOnCurrentItem: true,
+      }
+    ).catch((err) => {
+      if (state.activeSession === session) {
+        delete session.answerRecords[idx];
+        if (session.items[idx]) session.items[idx].state = 'PENDING';
+        if (state.currentQuizQuestion && state.currentQuizQuestion.itemId === q.itemId) {
+          state.currentQuizQuestion.selectedIndex = null;
+        }
+        showToast(`خطا در ثبت پاسخ آزمون: ${err?.message || 'خطای نامشخص'}`, 'error');
+        render();
+      }
+    }).finally(() => {
+      if (activeQuizCommit === commitPromise) {
+        activeQuizCommit = null;
+      }
+    });
+    activeQuizCommit = commitPromise;
+
     render();
 
     clearQuizTimer();
     const autoSec = Number(state.settings.quizAutoAdvanceSeconds ?? 5);
     if (autoSec > 0) {
       scheduleQuizAutoAdvance(() => {
-        if (state.route === 'study' && state.currentQuizQuestion && state.currentQuizQuestion.selectedIndex !== null) {
+        if (
+          state.route === 'study'
+          && state.activeSession === session
+          && session.currentPosition === idx
+          && state.currentQuizQuestion
+          && state.currentQuizQuestion.selectedIndex !== null
+        ) {
           actions.advanceQuizNext();
         }
       }, autoSec * 1000);
@@ -287,14 +436,29 @@ export function createReviewActions({
 
   advanceQuizNext: async () => {
     clearQuizTimer();
+    if (activeQuizCommit) {
+      await activeQuizCommit.catch(() => {});
+    }
+    const session = state.activeSession;
+    if (!session) return;
+    const idx = session.currentPosition;
     const q = state.currentQuizQuestion;
-    if (!q || q.selectedIndex === null) return;
-    const isCorrect = q.selectedIndex === q.correctIndex;
-    await actions.submitStudyAnswer(isCorrect ? 'GOOD' : 'AGAIN', {
-      options: q.options,
-      selectedIndex: q.selectedIndex,
-      correctIndex: q.correctIndex,
-    });
+    const recorded = session.answerRecords?.[idx];
+    if (!recorded && (!q || q.selectedIndex === null)) return;
+
+    const allAnswered = session.items.every((it, i) => it?.state === 'ANSWERED' || Boolean(session.answerRecords?.[i]));
+    if (session.quotaExhaustedMidSession || allAnswered) {
+      await finalizeStudySession(session, {
+        quotaExhaustedMidSession: Boolean(session.quotaExhaustedMidSession),
+        persistCompletion: true,
+      });
+      return;
+    }
+
+    const nextIdx = idx + 1 < session.items.length
+      ? idx + 1
+      : resolveNextStudyPosition(session, idx);
+    await actions.goToSessionItem(nextIdx);
   },
   };
 }
