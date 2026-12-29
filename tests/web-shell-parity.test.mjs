@@ -104,3 +104,26 @@ test('computeReviewSetupCounts lives in pure core module and mobile/desktop cont
   assert.match(libJs, /'data-lib-toolbar':\s*'mobile-chips'/);
 });
 
+test('PHP entrypoint, bootstrap autoloading, and deploy workflow guard against blank 200 white-screen responses', () => {
+  const indexPhp = fs.readFileSync(path.resolve('index.php'), 'utf-8');
+  assert.match(indexPhp, /try\s*\{[\s\S]*require\s+__DIR__\s*\.\s*'\/bootstrap\/app\.php'/);
+  assert.match(indexPhp, /index:bootstrap/);
+
+  const bootstrapPhp = fs.readFileSync(path.resolve('bootstrap/app.php'), 'utf-8');
+  assert.match(bootstrapPhp, /spl_autoload_register\(/);
+  assert.match(bootstrapPhp, /try\s*\{\s*require_once\s+\$vendorAutoload/);
+  assert.match(bootstrapPhp, /date_default_timezone_set\('UTC'\)/);
+
+  const composerJson = JSON.parse(fs.readFileSync(path.resolve('composer.json'), 'utf-8'));
+  assert.equal(composerJson?.config?.['platform-check'], false);
+
+  const deployYml = fs.readFileSync(path.resolve('.github/workflows/deploy.yml'), 'utf-8');
+  assert.match(deployYml, /find deploy -type d -exec chmod 755 \{\} \+/);
+  assert.match(deployYml, /find deploy -type f -exec chmod 644 \{\} \+/);
+  assert.match(deployYml, /verify_html_shell "https:\/\/yadin\.manico\.es\/yadin\/"/);
+  assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/health" "ok"/);
+  assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/ready" "ready"/);
+  assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/downloads\/android-notes\.json"/);
+});
+
+

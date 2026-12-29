@@ -393,20 +393,24 @@ final class App
 
         $discoveredJs = [];
         $jsDir = $root . '/web/js';
-        if (is_dir($jsDir)) {
-            $iterator = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator($jsDir, \FilesystemIterator::SKIP_DOTS)
-            );
-            foreach ($iterator as $fileInfo) {
-                if ($fileInfo instanceof \SplFileInfo && $fileInfo->isFile() && strtolower($fileInfo->getExtension()) === 'js') {
-                    $fullPath = str_replace('\\', '/', $fileInfo->getPathname());
-                    $rootNorm = rtrim(str_replace('\\', '/', $root), '/');
-                    if (str_starts_with($fullPath, $rootNorm . '/web/js/')) {
-                        $discoveredJs[] = substr($fullPath, strlen($rootNorm));
+        if (is_dir($jsDir) && is_readable($jsDir)) {
+            try {
+                $iterator = new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($jsDir, \FilesystemIterator::SKIP_DOTS)
+                );
+                $rootNorm = rtrim(str_replace('\\', '/', $root), '/');
+                foreach ($iterator as $fileInfo) {
+                    if ($fileInfo instanceof \SplFileInfo && $fileInfo->isFile() && strtolower($fileInfo->getExtension()) === 'js') {
+                        $fullPath = str_replace('\\', '/', $fileInfo->getPathname());
+                        if (str_starts_with($fullPath, $rootNorm . '/web/js/')) {
+                            $discoveredJs[] = substr($fullPath, strlen($rootNorm));
+                        }
                     }
                 }
+                sort($discoveredJs, SORT_STRING);
+            } catch (\Throwable) {
+                $discoveredJs = [];
             }
-            sort($discoveredJs, SORT_STRING);
         }
 
         $assetPaths = array_merge(['/web/css/app.css'], $discoveredJs);

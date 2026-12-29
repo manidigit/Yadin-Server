@@ -237,12 +237,11 @@ jobs:
             exit 1
           fi
 
-          umask 077
           rm -rf deploy
-          mkdir -p deploy/storage/seed deploy/storage/cache
+          mkdir -p deploy/storage/seed deploy/storage/cache deploy/downloads
           cp -a index.php .htaccess bootstrap database src vendor web deploy/
           if [ -d downloads ]; then
-            cp -a downloads deploy/
+            cp -a downloads/. deploy/downloads/
           fi
           if [ -f android-reference/seed/seed_manifest.json ] && [ -f android-reference/seed/vocabulary_seed.json.gz ]; then
             cp -a android-reference/seed/seed_manifest.json android-reference/seed/vocabulary_seed.json.gz deploy/storage/seed/
@@ -252,27 +251,33 @@ jobs:
           fi
           rm -f deploy/storage/cache/google_jwks.json.raw
           python3 scripts/export_android_notes.py deploy/downloads/android-notes.json
-          : > .env
-          for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
-            value="$(printf '%s' "${!name}" | base64 -w 0)"
-            printf '%s=base64:%s\n' "$name" "$value" >> .env
-          done
-          if [ -n "${CORS_ALLOWED_ORIGIN:-}" ]; then
-            printf 'CORS_ALLOWED_ORIGIN=%s\n' "$CORS_ALLOWED_ORIGIN" >> .env
-          fi
-          if [ -n "${ADMIN_BOOTSTRAP_TOKEN:-}" ]; then
-            value="$(printf '%s' "$ADMIN_BOOTSTRAP_TOKEN" | base64 -w 0)"
-            printf 'ADMIN_BOOTSTRAP_TOKEN=base64:%s\n' "$value" >> .env
-          fi
-          if [ -n "${GOOGLE_WEB_CLIENT_ID:-}" ]; then
-            value="$(printf '%s' "$GOOGLE_WEB_CLIENT_ID" | base64 -w 0)"
-            printf 'GOOGLE_WEB_CLIENT_ID=base64:%s\n' "$value" >> .env
-          fi
-          if [ -n "${GOOGLE_ALLOWED_CLIENT_IDS:-}" ]; then
-            value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
-            printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
-          fi
-          printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
+          find deploy -type d -exec chmod 755 {} +
+          find deploy -type f -exec chmod 644 {} +
+
+          (
+            umask 077
+            : > .env
+            for name in DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+              value="$(printf '%s' "${!name}" | base64 -w 0)"
+              printf '%s=base64:%s\n' "$name" "$value" >> .env
+            done
+            if [ -n "${CORS_ALLOWED_ORIGIN:-}" ]; then
+              printf 'CORS_ALLOWED_ORIGIN=%s\n' "$CORS_ALLOWED_ORIGIN" >> .env
+            fi
+            if [ -n "${ADMIN_BOOTSTRAP_TOKEN:-}" ]; then
+              value="$(printf '%s' "$ADMIN_BOOTSTRAP_TOKEN" | base64 -w 0)"
+              printf 'ADMIN_BOOTSTRAP_TOKEN=base64:%s\n' "$value" >> .env
+            fi
+            if [ -n "${GOOGLE_WEB_CLIENT_ID:-}" ]; then
+              value="$(printf '%s' "$GOOGLE_WEB_CLIENT_ID" | base64 -w 0)"
+              printf 'GOOGLE_WEB_CLIENT_ID=base64:%s\n' "$value" >> .env
+            fi
+            if [ -n "${GOOGLE_ALLOWED_CLIENT_IDS:-}" ]; then
+              value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
+              printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
+            fi
+            printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
+          )
       - name: Deploy code and runtime configuration over explicit FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -356,7 +361,7 @@ jobs:
               attempt=$((attempt + 1))
             done
 
-            echo "HTTP_STATUS=${code}" >&2
+            echo "HTTP_STATUS=${code} BODY_BYTES=$(wc -c < /tmp/yadin-body.txt 2>/dev/null || echo 0)" >&2
             echo "--- Response headers ---" >&2
             sed -n '1,20p' /tmp/yadin-headers.txt >&2 2>/dev/null || true
             echo "--- Response body (first 1200 bytes) ---" >&2
@@ -369,37 +374,53 @@ jobs:
             fi
           }
 
-          root_status="$(probe "https://yadin.manico.es/yadin/" | tail -n 1)"
+          verify_html_shell() {
+            local url="$1"
+            local status
+            status="$(probe "$url" | tail -n 1)"
+            if [ "$status" != "200" ]; then
+              echo "Web shell endpoint ($url) failed with HTTP $status"
+              exit 1
+            fi
+            if [ ! -s /tmp/yadin-body.txt ] || ! grep -q 'id="app"' /tmp/yadin-body.txt || ! grep -q 'web/js/main.js' /tmp/yadin-body.txt; then
+              echo "Web shell endpoint ($url) returned HTTP 200 but empty or invalid HTML shell (bytes=$(wc -c < /tmp/yadin-body.txt 2>/dev/null || echo 0))."
+              exit 1
+            fi
+          }
+
+          verify_json_endpoint() {
+            local url="$1"
+            local expected_status="${2:-}"
+            local status
+            status="$(probe "$url" | tail -n 1)"
+            if [ "$status" != "200" ]; then
+              echo "Endpoint ($url) failed with HTTP $status"
+              exit 1
+            fi
+            if [ ! -s /tmp/yadin-body.txt ]; then
+              echo "Endpoint ($url) returned HTTP 200 with empty 0-byte body."
+              exit 1
+            fi
+            python3 - "$url" "$expected_status" <<'PY'
+          import json, sys
+          url, expected = sys.argv[1], sys.argv[2]
+          with open('/tmp/yadin-body.txt', 'r', encoding='utf-8') as fh:
+              data = json.load(fh)
+          if not isinstance(data, dict):
+              raise SystemExit(f'{url} did not return a JSON object')
+          if expected and data.get('status') != expected:
+              raise SystemExit(f'{url} returned status={data.get("status")!r}, expected {expected!r}')
+          PY
+          }
+
+          verify_html_shell "https://yadin.manico.es/yadin/"
           sleep 1
-          index_status="$(probe "https://yadin.manico.es/yadin/index.php" | tail -n 1)"
+          verify_html_shell "https://yadin.manico.es/yadin/index.php"
           sleep 1
-          health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
+          verify_json_endpoint "https://yadin.manico.es/yadin/api/v1/health" "ok"
           sleep 1
-          ready_status="$(probe "https://yadin.manico.es/yadin/api/v1/ready" | tail -n 1)"
+          verify_json_endpoint "https://yadin.manico.es/yadin/api/v1/ready" "ready"
           sleep 1
-          setup_status="$(probe "https://yadin.manico.es/yadin/api/v1/admin/setup/status" | tail -n 1)"
-
-          if [ "$root_status" != "200" ]; then
-            echo "Web shell endpoint failed with HTTP $root_status"
-            exit 1
-          fi
-
-          if [ "$index_status" != "200" ]; then
-            echo "Index endpoint failed with HTTP $index_status"
-            exit 1
-          fi
-
-          if [ "$health_status" != "200" ]; then
-            echo "Health endpoint failed with HTTP $health_status"
-            exit 1
-          fi
-
-          if [ "$ready_status" != "200" ]; then
-            echo "Readiness endpoint failed with HTTP $ready_status"
-            exit 1
-          fi
-
-          if [ "$setup_status" != "200" ]; then
-            echo "Setup status endpoint failed with HTTP $setup_status"
-            exit 1
-          fi
+          verify_json_endpoint "https://yadin.manico.es/yadin/api/v1/admin/setup/status" ""
+          sleep 1
+          verify_json_endpoint "https://yadin.manico.es/yadin/downloads/android-notes.json" ""

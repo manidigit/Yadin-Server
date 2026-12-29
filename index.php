@@ -1,17 +1,16 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/bootstrap/app.php';
-
 use Yadin\App;
 use Yadin\Database\Connection;
 use Yadin\Http\Request;
-
 use Yadin\Http\Response;
 use Yadin\Support\SnapshotDiagnosticsLogger;
 use Yadin\Support\Uuid;
 
 try {
+    require __DIR__ . '/bootstrap/app.php';
+
     $request = Request::fromGlobals();
     $router = App::createRouter(static fn(): \PDO => Connection::pdo());
     $router->dispatch($request)->send();

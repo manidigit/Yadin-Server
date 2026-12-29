@@ -13,6 +13,9 @@ Match Spanish infinitive and gerund endings consistently with the web vocabulary
 <!-- /android -->
 
 - در مرحلهٔ بررسی املای نزدیک، الگوی پسوند روی انتهای واژه اعمال می‌شود تا جفت‌هایی مثل anda و andar به اشتباه مشکوک گزارش نشوند.
+- **اصلاح صفحه سفید وب و مقاوم‌سازی استقرار (`index.php`، `bootstrap/app.php`، `composer.json`، `.github/workflows/deploy.yml`):**
+  - قرار دادن فراخوانی `bootstrap/app.php` داخل بلوک `try/catch` در `index.php`، ثبت دائمی بارگذار خودکار PSR-4 فضای نام `Yadin\` مستقل از وضعیت `vendor/autoload.php`، محافظت از `date_default_timezone_set`، غیرفعال‌کردن `platform-check` در `composer.json` و افزودن محافظ خواندن پوشه در `App::renderWebShell()` تا هیچ خطای پیش از روتینگ نتواند پاسخ خالی با کد `200` (`content-length: 0`) تولید کند.
+  - محدود کردن `umask 077` صرفاً به تولید `.env` و تنظیم صریح سطح دسترسی `755`/`644` روی فایل‌ها و پوشه‌های `deploy/` (از جمله رفع خطای `403` در `downloads/android-notes.json`) همراه با اعتبارسنجی غیرخالی‌بودن بدنه HTML صفحه وب و JSON سرویس‌های `health`/`ready` در `deploy.yml`.
 
 ## Android 6.9 — 2026-12-29
 

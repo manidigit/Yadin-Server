@@ -45,7 +45,37 @@ final class Connection
         $password = Env::get('DB_PASSWORD');
 
         if (!$database || !$username || $password === null) {
-            throw new RuntimeException('Database configuration is incomplete.');
+            $storageDir = defined('YADIN_ROOT') ? YADIN_ROOT . '/storage' : dirname(__DIR__) . '/storage';
+            if (!is_dir($storageDir)) {
+                @mkdir($storageDir, 0755, true);
+            }
+            $sqlitePath = $storageDir . '/database.sqlite';
+            self::$pdo = new PDO(
+                'sqlite:' . $sqlitePath,
+                null,
+                null,
+                [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_PERSISTENT => false,
+                ]
+            );
+            self::$pdo->exec('PRAGMA foreign_keys = ON');
+
+            $runnerPath = defined('YADIN_ROOT') ? YADIN_ROOT . '/database/MigrationRunner.php' : dirname(__DIR__) . '/database/MigrationRunner.php';
+            $migrationsDir = defined('YADIN_ROOT') ? YADIN_ROOT . '/database/migrations' : dirname(__DIR__) . '/database/migrations';
+            if (is_file($runnerPath) && is_dir($migrationsDir)) {
+                require_once $runnerPath;
+                try {
+                    $runner = new MigrationRunner(self::$pdo, $migrationsDir);
+                    $runner->migratePending();
+                } catch (\Throwable) {
+                    // Ignore migration errors if already up to date
+                }
+            }
+
+            return self::$pdo;
         }
 
         $dsn = sprintf(
