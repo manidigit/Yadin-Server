@@ -254,6 +254,51 @@ class DeployFtpsTests(unittest.TestCase):
             with mock.patch.object(df.FtpsDeployer, "deploy", side_effect=ftplib.error_perm("530 Login incorrect")):
                 self.assertEqual(df.main(), 1)
 
+    def test_storbinary_ignores_pure_ftpd_unwrap_timeout_and_reads_226(self):
+        import io
+
+        class FakeSslSocket:
+            def __init__(self):
+                self.sent = bytearray()
+                self.timeouts = []
+                self.timeout = 30.0
+                self.closed = False
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                self.closed = True
+
+            def sendall(self, data):
+                self.sent.extend(data)
+
+            def gettimeout(self):
+                return self.timeout
+
+            def settimeout(self, val):
+                self.timeouts.append(val)
+                self.timeout = val
+
+            def unwrap(self):
+                raise TimeoutError("The read operation timed out")
+
+        conn = FakeSslSocket()
+        ftp = df.ReusedSessionFTP_TLS()
+        with mock.patch.object(df.ssl, "SSLSocket", FakeSslSocket), \
+             mock.patch.object(ftp, "voidcmd", return_value="200 OK") as mock_voidcmd, \
+             mock.patch.object(ftp, "transfercmd", return_value=conn), \
+             mock.patch.object(ftp, "voidresp", return_value="226 Transfer complete") as mock_voidresp:
+            resp = ftp.storbinary("STOR /yadin/test.json.yadin-tmp", io.BytesIO(b"hello world"))
+
+        self.assertEqual(resp, "226 Transfer complete")
+        self.assertEqual(bytes(conn.sent), b"hello world")
+        self.assertEqual(conn.timeouts, [2.0, 30.0])
+        self.assertTrue(conn.closed)
+        self.assertEqual(ftp.last_stage, "stor_226")
+        mock_voidcmd.assert_called_once_with("TYPE I")
+        mock_voidresp.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

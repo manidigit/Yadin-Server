@@ -28,13 +28,17 @@ class ReusedSessionFTP_TLS(ftplib.FTP_TLS):
     """Explicit FTPS client that reuses the control TLS session on data sockets.
 
     Many shared-hosting FTPS servers (Pure-FTPd / ProFTPD / cPanel) require
-    TLS session resumption on passive data channels. Certificate verification
-    remains strictly enabled via ssl.create_default_context().
+    TLS session resumption on passive data channels and skip TLS close_notify
+    on upload completion. Certificate verification remains strictly enabled.
     """
 
+    last_stage: str = "init"
+
     def ntransfercmd(self, cmd: str, rest: int | None = None):
+        self.last_stage = "data_connect"
         conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
         if self._prot_p:
+            self.last_stage = "data_tls"
             session = getattr(self.sock, "session", None)
             conn = self.context.wrap_socket(
                 conn,
@@ -42,6 +46,36 @@ class ReusedSessionFTP_TLS(ftplib.FTP_TLS):
                 session=session,
             )
         return conn, size
+
+    def storbinary(self, cmd: str, fp, blocksize: int = 32768, callback=None, rest=None):
+        self.last_stage = "type_i"
+        self.voidcmd("TYPE I")
+        with self.transfercmd(cmd, rest) as conn:
+            self.last_stage = "stor_send"
+            while True:
+                buf = fp.read(blocksize)
+                if not buf:
+                    break
+                conn.sendall(buf)
+                if callback:
+                    callback(buf)
+            # Pure-FTPd often skips TLS close_notify on upload data sockets,
+            # causing stdlib FTP_TLS.storbinary's conn.unwrap() to block until timeout.
+            if isinstance(conn, ssl.SSLSocket):
+                self.last_stage = "stor_unwrap"
+                prev_timeout = conn.gettimeout()
+                try:
+                    conn.settimeout(2.0)
+                    conn.unwrap()
+                except (TimeoutError, ssl.SSLEOFError, ssl.SSLZeroReturnError, OSError):
+                    pass
+                finally:
+                    try:
+                        conn.settimeout(prev_timeout)
+                    except OSError:
+                        pass
+        self.last_stage = "stor_226"
+        return self.voidresp()
 
 
 def create_ftps_ssl_context() -> ssl.SSLContext:
@@ -236,22 +270,27 @@ class FtpsDeployer:
         return sizes
 
     def _atomic_upload_once(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> str:
+        self._last_stage = "connect"
         ftp = self.connect()
         remote_target = self._remote_path(rel_posix)
         remote_parent = posixpath.dirname(remote_target)
         filename = posixpath.basename(remote_target)
+        self._last_stage = "mkd_cwd"
         self._ensure_remote_dir(ftp, remote_parent)
 
         local_size = local_path.stat().st_size
         if filename in SKIP_IF_SAME_SIZE_NAMES:
+            self._last_stage = "mlsd"
             sizes = self._remote_dir_sizes(ftp, remote_parent)
             if sizes.get(filename) == local_size:
                 return "skipped"
 
         tmp_target = f"{remote_target}{TEMP_SUFFIX}"
+        self._last_stage = "stor"
         with local_path.open("rb") as fh:
             ftp.storbinary(f"STOR {tmp_target}", fh, blocksize=32768)
 
+        self._last_stage = "rename"
         try:
             ftp.rename(tmp_target, remote_target)
         except (ftplib.error_perm, ftplib.error_temp) as exc:
@@ -266,6 +305,7 @@ class FtpsDeployer:
             ftp.rename(tmp_target, remote_target)
 
         if chmod_mode:
+            self._last_stage = "chmod"
             try:
                 ftp.sendcmd(f"SITE CHMOD {chmod_mode} {remote_target}")
             except (ftplib.error_perm, ftplib.error_temp) as exc:
@@ -275,23 +315,28 @@ class FtpsDeployer:
 
     def upload_file(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> str:
         last_exc: BaseException | None = None
+        last_stage = "unknown"
         for attempt in range(1, self.max_retries + 1):
             try:
                 return self._atomic_upload_once(rel_posix, local_path, chmod_mode=chmod_mode)
             except Exception as exc:
                 last_exc = exc
+                ftp_stage = getattr(self._ftp, "last_stage", None) if self._ftp is not None else None
+                last_stage = ftp_stage if self._last_stage == "stor" and ftp_stage else self._last_stage
                 if is_ssl_verification_error(exc) or is_auth_error(exc):
                     raise
                 self.close()
                 if attempt < self.max_retries:
                     delay = min(3 * attempt, 10)
                     print(
-                        f"Retrying {rel_posix} (attempt {attempt}/{self.max_retries}) in {delay}s after: {exc}",
+                        f"Retrying {rel_posix} [stage={last_stage}] (attempt {attempt}/{self.max_retries}) in {delay}s after: {exc}",
                         flush=True,
                     )
                     self._sleep(delay)
         assert last_exc is not None
-        raise RuntimeError(f"Failed to upload {rel_posix} after {self.max_retries} attempts: {last_exc}") from last_exc
+        raise RuntimeError(
+            f"Failed to upload {rel_posix} [stage={last_stage}] after {self.max_retries} attempts: {last_exc}"
+        ) from last_exc
 
     def deploy(self, deploy_dir: Path, env_file: Path | None = None) -> tuple[int, int]:
         files = collect_deploy_files(deploy_dir)
