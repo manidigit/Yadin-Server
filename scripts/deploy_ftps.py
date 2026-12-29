@@ -44,6 +44,29 @@ class ReusedSessionFTP_TLS(ftplib.FTP_TLS):
         return conn, size
 
 
+def create_ftps_ssl_context() -> ssl.SSLContext:
+    """Create a strict TLS 1.2 context compatible with shared-hosting FTPS.
+
+    Python 3.14 / OpenSSL 3.x TLS 1.3 hybrid post-quantum ClientHello packets
+    can exceed MTU and stall silently behind strict shared-hosting firewalls.
+    Certificate and hostname verification remain strictly enforced.
+    """
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
+def resolve_ipv4_address(host: str) -> str:
+    try:
+        infos = socket.getaddrinfo(host, 21, socket.AF_INET, socket.SOCK_STREAM)
+        if infos:
+            return str(infos[0][4][0])
+    except socket.gaierror:
+        pass
+    return host
+
+
 def validate_remote_dir(remote_dir: str) -> str:
     cleaned = remote_dir.strip()
     if not cleaned or not SAFE_REMOTE_DIR_RE.fullmatch(cleaned):
@@ -115,6 +138,7 @@ class FtpsDeployer:
         self.remote_dir = validate_remote_dir(remote_dir)
         self.timeout = timeout
         self.max_retries = max_retries
+        self._use_default_factory = ftp_factory is None
         self._ftp_factory = ftp_factory or self._default_ftp_factory
         self._sleep = sleep_fn
         self._ftp: ftplib.FTP_TLS | None = None
@@ -123,8 +147,7 @@ class FtpsDeployer:
         self._dir_sizes_cache: dict[str, dict[str, int]] = {}
 
     def _default_ftp_factory(self) -> ftplib.FTP_TLS:
-        ctx = ssl.create_default_context()
-        return ReusedSessionFTP_TLS(context=ctx)
+        return ReusedSessionFTP_TLS(context=create_ftps_ssl_context())
 
     def _remote_path(self, rel_posix: str) -> str:
         rel_clean = rel_posix.lstrip("/")
@@ -137,11 +160,22 @@ class FtpsDeployer:
         if self._ftp is not None:
             return self._ftp
         ftp = self._ftp_factory()
-        ftp.connect(self.host, 21, timeout=self.timeout)
+        connect_addr = resolve_ipv4_address(self.host) if self._use_default_factory else self.host
+        t0 = time.monotonic()
+        banner = ftp.connect(connect_addr, 21, timeout=self.timeout)
+        # Preserve logical hostname for TLS SNI and certificate hostname verification.
+        ftp.host = self.host
+        print(f"[CONN] Connected in {time.monotonic() - t0:.2f}s (banner={str(banner).strip()[:120]})", flush=True)
+        t1 = time.monotonic()
         ftp.auth()
+        sock = getattr(ftp, "sock", None)
+        tls_ver = sock.version() if sock is not None and hasattr(sock, "version") else "unknown"
+        print(f"[TLS] Handshake OK in {time.monotonic() - t1:.2f}s ({tls_ver})", flush=True)
         ftp.login(self.user, self.password)
+        print("[LOGIN] Authenticated OK", flush=True)
         ftp.prot_p()
         ftp.set_pasv(True)
+        print("[PASV] PROT P + passive mode OK", flush=True)
         try:
             self._home_dir = ftp.pwd() or "/"
         except Exception:
@@ -306,7 +340,7 @@ def main() -> int:
     )
     try:
         deployer.deploy(deploy_dir, env_file=env_file)
-    except (ValueError, FileNotFoundError, RuntimeError, ssl.SSLCertVerificationError, ftplib.all_errors, OSError, socket.error) as exc:
+    except (ValueError, FileNotFoundError, RuntimeError, ssl.SSLCertVerificationError, OSError, socket.error, *ftplib.all_errors) as exc:
         print(f"FTPS deploy failed: {exc}", file=sys.stderr)
         return 1
     return 0

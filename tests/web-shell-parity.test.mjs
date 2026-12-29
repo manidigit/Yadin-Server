@@ -141,7 +141,8 @@ test('PHP entrypoint, bootstrap autoloading, and deploy workflow guard against b
 
   const androidYml = fs.readFileSync(path.resolve('.github/workflows/android.yml'), 'utf-8');
   assert.match(androidYml, /\n  push:\n[\s\S]*android-reference\/\*\*/);
-  assert.match(androidYml, /if:\s*inputs\.build_apk\s*!=\s*false/);
+  assert.equal((androidYml.match(/if:\s*format\('\{0\}',\s*inputs\.build_apk\)\s*!=\s*'false'/g) || []).length, 3);
+  assert.doesNotMatch(androidYml, /if:\s*inputs\.build_apk\s*!=\s*false/);
   assert.doesNotMatch(androidYml, /github\.event_name\s*!=\s*'workflow_call'/);
 });
 

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -232,6 +233,26 @@ class DeployFtpsTests(unittest.TestCase):
                     "/home/u123/public_html/yadin/src/A.php",
                 ],
             )
+
+    def test_ssl_context_pins_tls12_with_strict_verification(self):
+        ctx = df.create_ftps_ssl_context()
+        self.assertEqual(ctx.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertEqual(ctx.maximum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(ctx.check_hostname)
+
+    def test_main_catches_ftplib_errors_without_type_error(self):
+        env = {
+            "FTP_HOST": "ftp.example.com",
+            "FTP_USER": "user",
+            "FTP_PASSWORD": "secret",
+            "FTP_REMOTE_DIR": "/yadin",
+            "DEPLOY_DIR": "deploy",
+            "ENV_FILE": "",
+        }
+        with mock.patch.dict("os.environ", env, clear=True):
+            with mock.patch.object(df.FtpsDeployer, "deploy", side_effect=ftplib.error_perm("530 Login incorrect")):
+                self.assertEqual(df.main(), 1)
 
 
 if __name__ == "__main__":

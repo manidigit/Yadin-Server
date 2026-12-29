@@ -142,7 +142,7 @@ jobs:
   prepare-apk-seed:
     name: Prepare Verified Seed Artifact for APK
     needs: unit-tests
-    if: inputs.build_apk != false
+    if: format('{0}', inputs.build_apk) != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -182,7 +182,7 @@ jobs:
   build:
     name: Build Signed Debug APK
     needs: prepare-apk-seed
-    if: inputs.build_apk != false
+    if: format('{0}', inputs.build_apk) != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -279,7 +279,7 @@ jobs:
   startup:
     name: Android startup smoke test
     needs: build
-    if: inputs.build_apk != false
+    if: format('{0}', inputs.build_apk) != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
