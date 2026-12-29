@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Single-connection atomic FTPS deployer for Yadin shared hosting.
+"""Atomic FTPS deployer backed by libcurl (curl) for Yadin shared hosting.
 
-Replaces lftp mirror to prevent `421 Too many connections (8) from this IP`
-and to ensure live files (especially index.php and .env) are never deleted
-or truncated before a replacement upload completes.
+Uses curl's battle-tested OpenSSL/FTPS state machine to avoid:
+- lftp mirror deleting live files before upload completion & 421 storms
+- Python ftplib.FTP_TLS hanging on Pure-FTPd stor_226 / close_notify
+
+Credentials are passed strictly via stdin (`--config -`), never via argv or
+disk, and TLS certificate + hostname verification remain strictly enforced.
 """
 
 from __future__ import annotations
 
-import ftplib
 import os
 import posixpath
 import re
-import socket
-import ssl
+import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Callable
 
@@ -23,82 +25,15 @@ TEMP_SUFFIX = ".yadin-tmp"
 SAFE_REMOTE_DIR_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 SKIP_IF_SAME_SIZE_NAMES = frozenset({"vocabulary_seed.json.gz"})
 
+# Never retry TLS certificate verification failures or authentication errors.
+TLS_CERT_EXIT_CODES = frozenset({51, 60, 77, 83})
+AUTH_EXIT_CODES = frozenset({67})
+QUOTE_ERROR_EXIT_CODE = 21
 
-class ReusedSessionFTP_TLS(ftplib.FTP_TLS):
-    """Explicit FTPS client that reuses the control TLS session on data sockets.
-
-    Many shared-hosting FTPS servers (Pure-FTPd / ProFTPD / cPanel) require
-    TLS session resumption on passive data channels and skip TLS close_notify
-    on upload completion. Certificate verification remains strictly enabled.
-    """
-
-    last_stage: str = "init"
-
-    def ntransfercmd(self, cmd: str, rest: int | None = None):
-        self.last_stage = "data_connect"
-        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
-        if self._prot_p:
-            self.last_stage = "data_tls"
-            session = getattr(self.sock, "session", None)
-            conn = self.context.wrap_socket(
-                conn,
-                server_hostname=self.host,
-                session=session,
-            )
-        return conn, size
-
-    def storbinary(self, cmd: str, fp, blocksize: int = 32768, callback=None, rest=None):
-        self.last_stage = "type_i"
-        self.voidcmd("TYPE I")
-        with self.transfercmd(cmd, rest) as conn:
-            self.last_stage = "stor_send"
-            while True:
-                buf = fp.read(blocksize)
-                if not buf:
-                    break
-                conn.sendall(buf)
-                if callback:
-                    callback(buf)
-            # Pure-FTPd often skips TLS close_notify on upload data sockets,
-            # causing stdlib FTP_TLS.storbinary's conn.unwrap() to block until timeout.
-            if isinstance(conn, ssl.SSLSocket):
-                self.last_stage = "stor_unwrap"
-                prev_timeout = conn.gettimeout()
-                try:
-                    conn.settimeout(2.0)
-                    conn.unwrap()
-                except (TimeoutError, ssl.SSLEOFError, ssl.SSLZeroReturnError, OSError):
-                    pass
-                finally:
-                    try:
-                        conn.settimeout(prev_timeout)
-                    except OSError:
-                        pass
-        self.last_stage = "stor_226"
-        return self.voidresp()
-
-
-def create_ftps_ssl_context() -> ssl.SSLContext:
-    """Create a strict TLS 1.2 context compatible with shared-hosting FTPS.
-
-    Python 3.14 / OpenSSL 3.x TLS 1.3 hybrid post-quantum ClientHello packets
-    can exceed MTU and stall silently behind strict shared-hosting firewalls.
-    Certificate and hostname verification remain strictly enforced.
-    """
-    ctx = ssl.create_default_context()
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
-    return ctx
-
-
-def resolve_ipv4_address(host: str) -> str:
-    try:
-        infos = socket.getaddrinfo(host, 21, socket.AF_INET, socket.SOCK_STREAM)
-        if infos:
-            return str(infos[0][4][0])
-    except socket.gaierror:
-        pass
-    return host
+DEFAULT_BATCH_SIZE = 25
+DEFAULT_CONNECT_TIMEOUT = 15
+DEFAULT_FILE_MAX_TIME = 90
+DEFAULT_MAX_RETRIES = 3
 
 
 def validate_remote_dir(remote_dir: str) -> str:
@@ -108,6 +43,27 @@ def validate_remote_dir(remote_dir: str) -> str:
     if cleaned == "/":
         return "/"
     return "/" + cleaned.strip("/") if cleaned.startswith("/") else cleaned.strip("/")
+
+
+def escape_curl_config_value(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def build_ftp_url(host: str, remote_dir: str, rel_posix: str) -> str:
+    """Build an RFC 3986 FTP URL respecting absolute vs. relative remote_dir."""
+    norm_dir = validate_remote_dir(remote_dir)
+    clean_rel = rel_posix.lstrip("/")
+    if norm_dir == "/":
+        path_part = clean_rel
+        prefix = "//"
+    elif norm_dir.startswith("/"):
+        path_part = posixpath.join(norm_dir, clean_rel).lstrip("/")
+        prefix = "//"
+    else:
+        path_part = posixpath.join(norm_dir, clean_rel)
+        prefix = "/"
+    encoded_path = urllib.parse.quote(path_part, safe="/")
+    return f"ftp://{host.strip()}{prefix}{encoded_path}"
 
 
 def collect_deploy_files(deploy_dir: Path) -> list[tuple[str, Path]]:
@@ -136,256 +92,295 @@ def collect_deploy_files(deploy_dir: Path) -> list[tuple[str, Path]]:
     return entries
 
 
-def is_auth_error(exc: BaseException) -> bool:
-    if isinstance(exc, ftplib.error_perm):
-        code = str(exc).strip()[:3]
-        return code in ("530", "534", "535")
-    return False
+def sanitize_stderr(text: str, secret_values: tuple[str, ...]) -> str:
+    cleaned = (text or "").strip()
+    for secret in secret_values:
+        if secret and len(secret) >= 3:
+            cleaned = cleaned.replace(secret, "***")
+    return cleaned[:500]
 
 
-def is_ssl_verification_error(exc: BaseException) -> bool:
-    return isinstance(exc, ssl.SSLCertVerificationError)
+def parse_ftp_content_length(headers: str) -> int | None:
+    match = re.search(r"(?im)^Content-Length:\s*(\d+)\s*$", headers or "")
+    return int(match.group(1)) if match else None
 
 
-def is_rename_target_exists_error(exc: BaseException) -> bool:
-    if not isinstance(exc, (ftplib.error_perm, ftplib.error_temp)):
-        return False
-    msg = str(exc).lower()
-    return any(tok in msg for tok in ("exist", "550", "553"))
+def build_common_curl_options(user: str, password: str, connect_timeout: int, max_time: int) -> list[str]:
+    user_pair = escape_curl_config_value(f"{user}:{password}")
+    return [
+        f'user = "{user_pair}"',
+        "ssl-reqd",
+        "tlsv1.2",
+        'tls-max = "1.2"',
+        "ipv4",
+        "ftp-pasv",
+        "ftp-create-dirs",
+        "silent",
+        "show-error",
+        f"connect-timeout = {int(connect_timeout)}",
+        f"max-time = {int(max_time)}",
+    ]
 
 
-class FtpsDeployer:
+def build_upload_config_block(
+    *,
+    host: str,
+    user: str,
+    password: str,
+    remote_dir: str,
+    rel_posix: str,
+    local_path: Path,
+    chmod_mode: str | None = None,
+    connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
+    max_time: int = DEFAULT_FILE_MAX_TIME,
+    include_delete_before_rename: bool = False,
+) -> str:
+    filename = posixpath.basename(rel_posix)
+    tmp_name = f"{filename}{TEMP_SUFFIX}"
+    tmp_rel = f"{rel_posix}{TEMP_SUFFIX}"
+    url = build_ftp_url(host, remote_dir, tmp_rel)
+    lines = build_common_curl_options(user, password, connect_timeout, max_time)
+    lines.append(f'url = "{escape_curl_config_value(url)}"')
+    lines.append(f'upload-file = "{escape_curl_config_value(str(local_path))}"')
+    if include_delete_before_rename:
+        lines.append(f'quote = "-*DELE {escape_curl_config_value(filename)}"')
+    lines.append(f'quote = "-RNFR {escape_curl_config_value(tmp_name)}"')
+    lines.append(f'quote = "-RNTO {escape_curl_config_value(filename)}"')
+    if chmod_mode:
+        lines.append(f'quote = "-*SITE CHMOD {escape_curl_config_value(chmod_mode)} {escape_curl_config_value(filename)}"')
+    return "\n".join(lines)
+
+
+def build_head_config(
+    *,
+    host: str,
+    user: str,
+    password: str,
+    remote_dir: str,
+    rel_posix: str,
+    connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
+    max_time: int = 30,
+) -> str:
+    url = build_ftp_url(host, remote_dir, rel_posix)
+    lines = build_common_curl_options(user, password, connect_timeout, max_time)
+    lines.append("head")
+    lines.append(f'url = "{escape_curl_config_value(url)}"')
+    return "\n".join(lines) + "\n"
+
+
+def build_batch_upload_config(
+    *,
+    host: str,
+    user: str,
+    password: str,
+    remote_dir: str,
+    items: list[tuple[str, Path, str | None]],
+    connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
+    max_time: int = DEFAULT_FILE_MAX_TIME,
+) -> str:
+    blocks = [
+        build_upload_config_block(
+            host=host,
+            user=user,
+            password=password,
+            remote_dir=remote_dir,
+            rel_posix=rel_posix,
+            local_path=local_path,
+            chmod_mode=chmod_mode,
+            connect_timeout=connect_timeout,
+            max_time=max_time,
+        )
+        for rel_posix, local_path, chmod_mode in items
+    ]
+    return "\nnext\n".join(blocks) + "\n"
+
+
+class CurlFtpsDeployer:
     def __init__(
         self,
         host: str,
         user: str,
         password: str,
         remote_dir: str,
-        timeout: int = 30,
-        max_retries: int = 3,
-        ftp_factory: Callable[[], ftplib.FTP_TLS] | None = None,
+        batch_size: int = DEFAULT_BATCH_SIZE,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
+        max_time: int = DEFAULT_FILE_MAX_TIME,
+        runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self.host = host.strip()
         self.user = user
         self.password = password
         self.remote_dir = validate_remote_dir(remote_dir)
-        self.timeout = timeout
-        self.max_retries = max_retries
-        self._use_default_factory = ftp_factory is None
-        self._ftp_factory = ftp_factory or self._default_ftp_factory
+        self.batch_size = max(1, batch_size)
+        self.max_retries = max(1, max_retries)
+        self.connect_timeout = connect_timeout
+        self.max_time = max_time
+        self._runner = runner
         self._sleep = sleep_fn
-        self._ftp: ftplib.FTP_TLS | None = None
-        self._home_dir: str = "/"
-        self._ensured_dirs: set[str] = set()
-        self._dir_sizes_cache: dict[str, dict[str, int]] = {}
+        self._secrets = (password, f"{user}:{password}")
 
-    def _default_ftp_factory(self) -> ftplib.FTP_TLS:
-        return ReusedSessionFTP_TLS(context=create_ftps_ssl_context())
+    def _run_curl(self, config_text: str, timeout: int) -> subprocess.CompletedProcess[str]:
+        return self._runner(
+            ["curl", "--config", "-"],
+            input=config_text,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=timeout,
+        )
 
-    def _remote_path(self, rel_posix: str) -> str:
-        rel_clean = rel_posix.lstrip("/")
-        base = self.remote_dir if self.remote_dir.startswith("/") else posixpath.normpath(posixpath.join(self._home_dir, self.remote_dir))
-        if base == "/":
-            return "/" + rel_clean if rel_clean else "/"
-        return posixpath.join(base, rel_clean) if rel_clean else base
+    def _is_fatal_non_retryable(self, returncode: int) -> bool:
+        return returncode in TLS_CERT_EXIT_CODES or returncode in AUTH_EXIT_CODES
 
-    def connect(self) -> ftplib.FTP_TLS:
-        if self._ftp is not None:
-            return self._ftp
-        ftp = self._ftp_factory()
-        connect_addr = resolve_ipv4_address(self.host) if self._use_default_factory else self.host
-        t0 = time.monotonic()
-        banner = ftp.connect(connect_addr, 21, timeout=self.timeout)
-        # Preserve logical hostname for TLS SNI and certificate hostname verification.
-        ftp.host = self.host
-        print(f"[CONN] Connected in {time.monotonic() - t0:.2f}s (banner={str(banner).strip()[:120]})", flush=True)
-        t1 = time.monotonic()
-        ftp.auth()
-        sock = getattr(ftp, "sock", None)
-        tls_ver = sock.version() if sock is not None and hasattr(sock, "version") else "unknown"
-        print(f"[TLS] Handshake OK in {time.monotonic() - t1:.2f}s ({tls_ver})", flush=True)
-        ftp.login(self.user, self.password)
-        print("[LOGIN] Authenticated OK", flush=True)
-        ftp.prot_p()
-        ftp.set_pasv(True)
-        print("[PASV] PROT P + passive mode OK", flush=True)
+    def _remote_file_size(self, rel_posix: str) -> int | None:
+        cfg = build_head_config(
+            host=self.host,
+            user=self.user,
+            password=self.password,
+            remote_dir=self.remote_dir,
+            rel_posix=rel_posix,
+            connect_timeout=self.connect_timeout,
+        )
         try:
-            self._home_dir = ftp.pwd() or "/"
-        except Exception:
-            self._home_dir = "/"
-        self._ftp = ftp
-        self._ensured_dirs.clear()
-        self._dir_sizes_cache.clear()
-        return ftp
+            proc = self._run_curl(cfg, timeout=45)
+        except subprocess.TimeoutExpired:
+            return None
+        if proc.returncode != 0:
+            return None
+        return parse_ftp_content_length(proc.stdout)
 
-    def close(self) -> None:
-        ftp = self._ftp
-        self._ftp = None
-        self._home_dir = "/"
-        self._ensured_dirs.clear()
-        self._dir_sizes_cache.clear()
-        if ftp is None:
-            return
-        try:
-            ftp.quit()
-        except Exception:
-            try:
-                ftp.close()
-            except Exception:
-                pass
-
-    def _ensure_remote_dir(self, ftp: ftplib.FTP_TLS, remote_dir: str) -> None:
-        if not remote_dir or remote_dir in ("/", ".") or remote_dir in self._ensured_dirs:
-            return
-        parts = [p for p in remote_dir.split("/") if p]
-        cur = "/" if remote_dir.startswith("/") else ""
-        for part in parts:
-            cur = f"{cur}{part}" if cur in ("", "/") else f"{cur}/{part}"
-            if cur in self._ensured_dirs:
-                continue
-            try:
-                ftp.mkd(cur)
-            except ftplib.error_perm:
-                # Directory already exists (or parent check follows via cwd).
-                pass
-            ftp.cwd(cur)
-            self._ensured_dirs.add(cur)
-
-    def _remote_dir_sizes(self, ftp: ftplib.FTP_TLS, remote_dir: str) -> dict[str, int]:
-        if remote_dir in self._dir_sizes_cache:
-            return self._dir_sizes_cache[remote_dir]
-        sizes: dict[str, int] = {}
-        try:
-            for name, facts in ftp.mlsd(remote_dir):
-                if facts.get("type") == "file" and "size" in facts:
-                    try:
-                        sizes[name] = int(facts["size"])
-                    except ValueError:
-                        pass
-        except Exception:
-            # Server may not support MLSD; fall back to empty map (safe re-upload).
-            sizes = {}
-        self._dir_sizes_cache[remote_dir] = sizes
-        return sizes
-
-    def _atomic_upload_once(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> str:
-        self._last_stage = "connect"
-        ftp = self.connect()
-        remote_target = self._remote_path(rel_posix)
-        remote_parent = posixpath.dirname(remote_target)
-        filename = posixpath.basename(remote_target)
-        self._last_stage = "mkd_cwd"
-        self._ensure_remote_dir(ftp, remote_parent)
-
-        local_size = local_path.stat().st_size
-        if filename in SKIP_IF_SAME_SIZE_NAMES:
-            self._last_stage = "mlsd"
-            sizes = self._remote_dir_sizes(ftp, remote_parent)
-            if sizes.get(filename) == local_size:
-                return "skipped"
-
-        tmp_target = f"{remote_target}{TEMP_SUFFIX}"
-        self._last_stage = "stor"
-        with local_path.open("rb") as fh:
-            ftp.storbinary(f"STOR {tmp_target}", fh, blocksize=32768)
-
-        self._last_stage = "rename"
-        try:
-            ftp.rename(tmp_target, remote_target)
-        except (ftplib.error_perm, ftplib.error_temp) as exc:
-            if not is_rename_target_exists_error(exc):
-                try:
-                    ftp.delete(tmp_target)
-                except Exception:
-                    pass
-                raise
-            # Fallback for servers that reject RNTO over an existing file.
-            ftp.delete(remote_target)
-            ftp.rename(tmp_target, remote_target)
-
-        if chmod_mode:
-            self._last_stage = "chmod"
-            try:
-                ftp.sendcmd(f"SITE CHMOD {chmod_mode} {remote_target}")
-            except (ftplib.error_perm, ftplib.error_temp) as exc:
-                print(f"Warning: SITE CHMOD {chmod_mode} skipped for {rel_posix}: {exc}", flush=True)
-
-        return "uploaded"
-
-    def upload_file(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> str:
-        last_exc: BaseException | None = None
-        last_stage = "unknown"
+    def _upload_single_file(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> None:
+        delete_before_rename = False
+        last_err = ""
         for attempt in range(1, self.max_retries + 1):
+            cfg = build_upload_config_block(
+                host=self.host,
+                user=self.user,
+                password=self.password,
+                remote_dir=self.remote_dir,
+                rel_posix=rel_posix,
+                local_path=local_path,
+                chmod_mode=chmod_mode,
+                connect_timeout=self.connect_timeout,
+                max_time=self.max_time,
+                include_delete_before_rename=delete_before_rename,
+            ) + "\n"
             try:
-                return self._atomic_upload_once(rel_posix, local_path, chmod_mode=chmod_mode)
-            except Exception as exc:
-                last_exc = exc
-                ftp_stage = getattr(self._ftp, "last_stage", None) if self._ftp is not None else None
-                last_stage = ftp_stage if self._last_stage == "stor" and ftp_stage else self._last_stage
-                if is_ssl_verification_error(exc) or is_auth_error(exc):
-                    raise
-                self.close()
-                if attempt < self.max_retries:
-                    delay = min(3 * attempt, 10)
-                    print(
-                        f"Retrying {rel_posix} [stage={last_stage}] (attempt {attempt}/{self.max_retries}) in {delay}s after: {exc}",
-                        flush=True,
-                    )
-                    self._sleep(delay)
-        assert last_exc is not None
-        raise RuntimeError(
-            f"Failed to upload {rel_posix} [stage={last_stage}] after {self.max_retries} attempts: {last_exc}"
-        ) from last_exc
+                proc = self._run_curl(cfg, timeout=self.max_time + 30)
+            except subprocess.TimeoutExpired:
+                last_err = f"curl subprocess timed out after {self.max_time + 30}s"
+            else:
+                if proc.returncode == 0:
+                    return
+                err_detail = sanitize_stderr(proc.stderr, self._secrets)
+                last_err = f"curl exit {proc.returncode}: {err_detail}" if err_detail else f"curl exit {proc.returncode}"
+                if self._is_fatal_non_retryable(proc.returncode):
+                    raise RuntimeError(f"Non-retryable FTPS error uploading {rel_posix}: {last_err}")
+                if proc.returncode == QUOTE_ERROR_EXIT_CODE and not delete_before_rename:
+                    # Server may reject RNTO over an existing file; upload temp then DELE + RNFR/RNTO.
+                    delete_before_rename = True
+
+            if attempt < self.max_retries:
+                delay = min(2 * attempt, 6)
+                print(f"Retrying {rel_posix} (attempt {attempt}/{self.max_retries}) in {delay}s after: {last_err}", flush=True)
+                self._sleep(delay)
+
+        raise RuntimeError(f"Failed to upload {rel_posix} after {self.max_retries} attempts: {last_err}")
+
+    def _upload_batch(self, batch: list[tuple[str, Path, str | None]]) -> None:
+        if len(batch) == 1:
+            rel_posix, local_path, chmod_mode = batch[0]
+            self._upload_single_file(rel_posix, local_path, chmod_mode)
+            print(f"[OK]   {rel_posix}", flush=True)
+            return
+
+        cfg = build_batch_upload_config(
+            host=self.host,
+            user=self.user,
+            password=self.password,
+            remote_dir=self.remote_dir,
+            items=batch,
+            connect_timeout=self.connect_timeout,
+            max_time=self.max_time,
+        )
+        batch_timeout = max(120, len(batch) * 20)
+        try:
+            proc = self._run_curl(cfg, timeout=batch_timeout)
+        except subprocess.TimeoutExpired:
+            print(f"[FALLBACK] Batch of {len(batch)} files timed out; retrying per file...", flush=True)
+        else:
+            if proc.returncode == 0:
+                for rel_posix, _path, _mode in batch:
+                    print(f"[OK]   {rel_posix}", flush=True)
+                return
+            err_detail = sanitize_stderr(proc.stderr, self._secrets)
+            msg = f"curl exit {proc.returncode}: {err_detail}" if err_detail else f"curl exit {proc.returncode}"
+            if self._is_fatal_non_retryable(proc.returncode):
+                raise RuntimeError(f"Non-retryable FTPS error in batch: {msg}")
+            print(f"[FALLBACK] Batch of {len(batch)} files failed ({msg}); retrying per file...", flush=True)
+
+        for rel_posix, local_path, chmod_mode in batch:
+            self._upload_single_file(rel_posix, local_path, chmod_mode)
+            print(f"[OK]   {rel_posix}", flush=True)
 
     def deploy(self, deploy_dir: Path, env_file: Path | None = None) -> tuple[int, int]:
         files = collect_deploy_files(deploy_dir)
-        uploaded = 0
+        pending: list[tuple[str, Path, str | None]] = []
         skipped = 0
         start = time.monotonic()
-        try:
-            for rel_posix, local_path in files:
-                status = self.upload_file(rel_posix, local_path)
-                if status == "skipped":
-                    skipped += 1
-                    print(f"[SKIP] {rel_posix} (same size)", flush=True)
-                else:
-                    uploaded += 1
-                    print(f"[OK]   {rel_posix}", flush=True)
 
-            if env_file is not None and env_file.is_file():
-                self.upload_file(".env", env_file, chmod_mode="600")
-                uploaded += 1
-                print("[OK]   .env (chmod 600 requested)", flush=True)
-        finally:
-            self.close()
+        for rel_posix, local_path in files:
+            filename = posixpath.basename(rel_posix)
+            if filename in SKIP_IF_SAME_SIZE_NAMES:
+                local_size = local_path.stat().st_size
+                remote_size = self._remote_file_size(rel_posix)
+                if remote_size is not None and remote_size == local_size:
+                    skipped += 1
+                    print(f"[SKIP] {rel_posix} (same size: {local_size} bytes)", flush=True)
+                    continue
+            pending.append((rel_posix, local_path, None))
+
+        uploaded = 0
+        for i in range(0, len(pending), self.batch_size):
+            batch = pending[i : i + self.batch_size]
+            self._upload_batch(batch)
+            uploaded += len(batch)
+
+        if env_file is not None and env_file.is_file():
+            self._upload_single_file(".env", env_file, chmod_mode="600")
+            uploaded += 1
+            print("[OK]   .env (chmod 600 requested)", flush=True)
 
         elapsed = time.monotonic() - start
-        print(f"FTPS deploy complete: uploaded={uploaded}, skipped={skipped}, elapsed={elapsed:.1f}s", flush=True)
+        print(f"FTPS deploy complete (curl): uploaded={uploaded}, skipped={skipped}, elapsed={elapsed:.1f}s", flush=True)
         return uploaded, skipped
 
 
 def main() -> int:
     for var in ("FTP_HOST", "FTP_USER", "FTP_PASSWORD", "FTP_REMOTE_DIR"):
-        if not os.environ.get(var, "").strip():
+        val = os.environ.get(var, "")
+        if not val.strip():
             print(f"Missing required environment variable: {var}", file=sys.stderr)
+            return 1
+        if "\r" in val or "\n" in val:
+            print(f"Environment variable contains invalid newline: {var}", file=sys.stderr)
             return 1
 
     deploy_dir = Path(os.environ.get("DEPLOY_DIR", "deploy"))
     env_path_raw = os.environ.get("ENV_FILE", ".env").strip()
     env_file = Path(env_path_raw) if env_path_raw else None
 
-    deployer = FtpsDeployer(
+    deployer = CurlFtpsDeployer(
         host=os.environ["FTP_HOST"],
         user=os.environ["FTP_USER"],
         password=os.environ["FTP_PASSWORD"],
         remote_dir=os.environ["FTP_REMOTE_DIR"],
-        timeout=30,
-        max_retries=3,
     )
     try:
         deployer.deploy(deploy_dir, env_file=env_file)
-    except (ValueError, FileNotFoundError, RuntimeError, ssl.SSLCertVerificationError, OSError, socket.error, *ftplib.all_errors) as exc:
+    except (ValueError, FileNotFoundError, RuntimeError, OSError) as exc:
         print(f"FTPS deploy failed: {exc}", file=sys.stderr)
         return 1
     return 0
