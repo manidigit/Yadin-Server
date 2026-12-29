@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "seedRevision": 149,
+  "seedVersion": "g23_apply",
+  "conceptCount": 13834,
+  "updatedAt": "2026-12-28",
+  "sizeBytes": 5311738,
+  "sha256": "29ed6061f4bdc56ee532495b37f83cb1d9975ee7048f67363e765689b38cd68b",
+  "compressed": true,
+  "downloadUrl": "https://yadin.manico.es/yadin/api/v1/vocabulary/snapshot",
+  "changelogFa": "اصلاح واژه‌ها و ترجمه‌های G23",
+  "changelogEn": "g23_apply",
+  "relationCount": 19139
+}
