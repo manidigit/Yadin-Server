@@ -16,6 +16,9 @@ Match Spanish infinitive and gerund endings consistently with the web vocabulary
 - **اصلاح صفحه سفید وب و مقاوم‌سازی استقرار (`index.php`، `bootstrap/app.php`، `composer.json`، `.github/workflows/deploy.yml`):**
   - قرار دادن فراخوانی `bootstrap/app.php` داخل بلوک `try/catch` در `index.php`، ثبت دائمی بارگذار خودکار PSR-4 فضای نام `Yadin\` مستقل از وضعیت `vendor/autoload.php`، محافظت از `date_default_timezone_set`، غیرفعال‌کردن `platform-check` در `composer.json` و افزودن محافظ خواندن پوشه در `App::renderWebShell()` تا هیچ خطای پیش از روتینگ نتواند پاسخ خالی با کد `200` (`content-length: 0`) تولید کند.
   - محدود کردن `umask 077` صرفاً به تولید `.env` و تنظیم صریح سطح دسترسی `755`/`644` روی فایل‌ها و پوشه‌های `deploy/` (از جمله رفع خطای `403` در `downloads/android-notes.json`) همراه با اعتبارسنجی غیرخالی‌بودن بدنه HTML صفحه وب و JSON سرویس‌های `health`/`ready` در `deploy.yml`.
+- **رفع هنگ مرورگر در جلسات مرور ۵۰ و ۱۰۰ تایی وب (`bilingualReview.js`، `quizDistractorScorer.js`، `quizBuilder.js`، `reviewSettings.js`):**
+  - افزودن نمونه‌برداری هدفمند ۲۰۰تایی (۷۰ مورد هم‌دسته + ۱۳۰ مورد تصادفی) همراه با بازگشت خودکار به اسکن کامل صرفاً در صورت یافت‌نشدن ۳ گزینه گمراه‌کننده معتبر (حفظ کامل D44 و رفتار دترمینستیک در کاتالوگ‌های کوچک $\le 350$) در `buildBilingualQuizQuestion` و `quizBuilder.js`، تا از اسکن $O(\text{limit} \times N)$ کل ۲۵٬۰۰۵ گره جلوگیری شود.
+  - افزودن کش کران‌دار برای `precomputeSemantic` و `normalizeQuiz` و بافر بازاستفاده‌پذیر + برش پیشوند/پسوند مشترک در `levenshteinSimilarity` (`QuizDistractorScorer`)، کش فهرست معکوس فارسی (`buildReverseFaPromptPool`)، کش متون استخراج‌شده کلمات (`extractConceptTexts`) و فراداده گزینه‌ها در `quizBuilder.js` که زمان ساخت آزمون ۱۰۰ سؤالی دوزبانه را از ~۱۰۸ ثانیه به زیر ۱ ثانیه کاهش داد.
 
 ## Android 6.9 — 2026-12-29
 

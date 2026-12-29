@@ -20,6 +20,40 @@ const REGEX_ZWNJ = /\u200c/g;
 const PHRASE_GROUP = new Set(['PHRASE', 'IDIOM', 'COLLOCATION', 'STRUCTURE']);
 
 const clarifierRegexCache = new Map();
+const MAX_SCORER_CACHE_SIZE = 40000;
+const semanticCache = new Map();
+const normalizeCache = new Map();
+let levPrevBuf = new Int32Array(256);
+let levCurrBuf = new Int32Array(256);
+
+function boundedCacheGet(cache, key) {
+  return cache.get(key);
+}
+
+function boundedCacheSet(cache, key, value) {
+  if (cache.size >= MAX_SCORER_CACHE_SIZE) {
+    cache.clear();
+  }
+  cache.set(key, value);
+  return value;
+}
+
+function getNormalizedEntry(text, languageCode = 'fa') {
+  const isStr = typeof text === 'string';
+  const raw = isStr ? text : String(text ?? '');
+  const lang = String(languageCode || 'fa').toLowerCase();
+  if (isStr) {
+    const key = `${lang}\u0000${raw}`;
+    const cached = boundedCacheGet(normalizeCache, key);
+    if (cached) return cached;
+    const normalized = getLanguageProfile(languageCode).normalizeQuiz(raw);
+    const tokens = new Set(normalized.split(QUIZ_TOKEN_SPLIT).filter(Boolean));
+    return boundedCacheSet(normalizeCache, key, { normalized, tokens });
+  }
+  const normalized = getLanguageProfile(languageCode).normalizeQuiz(raw);
+  const tokens = new Set(normalized.split(QUIZ_TOKEN_SPLIT).filter(Boolean));
+  return { normalized, tokens };
+}
 
 function getClarifierRegex(profile) {
   const key = profile.code;
@@ -58,7 +92,7 @@ function setIntersectionSize(a, b) {
 
 export const QuizDistractorScorer = {
   normalizeQuiz(text, languageCode = 'fa') {
-    return getLanguageProfile(languageCode).normalizeQuiz(text);
+    return getNormalizedEntry(text, languageCode).normalized;
   },
 
   stemPersian(word) {
@@ -118,11 +152,20 @@ export const QuizDistractorScorer = {
   },
 
   precomputeSemantic(text, languageCode = 'fa') {
+    const isStr = typeof text === 'string';
+    const raw = isStr ? text : String(text ?? '');
+    const lang = String(languageCode || 'fa').toLowerCase();
+    const cacheKey = isStr ? `${lang}\u0000${raw}` : null;
+    if (cacheKey) {
+      const cached = boundedCacheGet(semanticCache, cacheKey);
+      if (cached) return cached;
+    }
+
     const stopWords = getLanguageProfile(languageCode).stopWords;
-    const normalized = this.normalizeQuiz(text, languageCode);
-    const core = this.cleanSegment(text, languageCode);
+    const normalized = this.normalizeQuiz(raw, languageCode);
+    const core = this.cleanSegment(raw, languageCode);
     const compact = core.replace(/\u200c/g, '').replace(/ /g, '');
-    const segs = this.extractSegments(text, languageCode);
+    const segs = this.extractSegments(raw, languageCode);
     const compactSegments = new Set(
       segs.map((s) => s.replace(/\u200c/g, '').replace(/ /g, '')).filter(Boolean)
     );
@@ -135,7 +178,17 @@ export const QuizDistractorScorer = {
         .filter((tk) => tk && !stopWords.has(tk))
     );
 
-    return { rawText: text, languageCode, normalized, core, compact, compactSegments, segmentTokenSets, contentTokens };
+    const out = {
+      rawText: text,
+      languageCode,
+      normalized,
+      core,
+      compact,
+      compactSegments,
+      segmentTokenSets,
+      contentTokens,
+    };
+    return cacheKey ? boundedCacheSet(semanticCache, cacheKey, out) : out;
   },
 
   arePrecomputedColliding(a, b) {
@@ -183,30 +236,57 @@ export const QuizDistractorScorer = {
 
   levenshteinSimilarity(a, b) {
     if (a === b) return 1.0;
-    if (!a.length || !b.length) return 0.0;
-    let prev = new Int32Array(b.length + 1);
-    let curr = new Int32Array(b.length + 1);
-    for (let j = 0; j <= b.length; j++) prev[j] = j;
-    for (let i = 0; i < a.length; i++) {
+    const rawALen = a.length;
+    const rawBLen = b.length;
+    if (!rawALen || !rawBLen) return 0.0;
+    const maxLen = rawALen > rawBLen ? rawALen : rawBLen;
+    let start = 0;
+    const minLen = rawALen < rawBLen ? rawALen : rawBLen;
+    while (start < minLen && a.charCodeAt(start) === b.charCodeAt(start)) start++;
+    let aEnd = rawALen;
+    let bEnd = rawBLen;
+    while (aEnd > start && bEnd > start && a.charCodeAt(aEnd - 1) === b.charCodeAt(bEnd - 1)) {
+      aEnd--;
+      bEnd--;
+    }
+    const aLen = aEnd - start;
+    const bLen = bEnd - start;
+    if (aLen === 0) return 1.0 - clamp(bLen / maxLen, 0.0, 1.0);
+    if (bLen === 0) return 1.0 - clamp(aLen / maxLen, 0.0, 1.0);
+
+    if (bLen + 1 > levPrevBuf.length) {
+      const nextCap = Math.max(bLen + 1, levPrevBuf.length * 2);
+      levPrevBuf = new Int32Array(nextCap);
+      levCurrBuf = new Int32Array(nextCap);
+    }
+    let prev = levPrevBuf;
+    let curr = levCurrBuf;
+    for (let j = 0; j <= bLen; j++) prev[j] = j;
+    for (let i = 0; i < aLen; i++) {
+      const chA = a.charCodeAt(start + i);
       curr[0] = i + 1;
-      for (let j = 0; j < b.length; j++) {
-        const sub = prev[j] + (a[i] === b[j] ? 0 : 1);
-        curr[j + 1] = Math.min(prev[j + 1] + 1, curr[j] + 1, sub);
+      for (let j = 0; j < bLen; j++) {
+        const sub = prev[j] + (chA === b.charCodeAt(start + j) ? 0 : 1);
+        const del = prev[j + 1] + 1;
+        const ins = curr[j] + 1;
+        curr[j + 1] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
       }
       const tmp = prev;
       prev = curr;
       curr = tmp;
     }
-    const dist = prev[b.length];
-    return 1.0 - clamp(dist / Math.max(a.length, b.length), 0.0, 1.0);
+    const dist = prev[bLen];
+    return 1.0 - clamp(dist / maxLen, 0.0, 1.0);
   },
 
   quizLexicalSimilarity(a, b, languageCode = 'fa') {
-    const normA = this.normalizeQuiz(a, languageCode);
-    const normB = this.normalizeQuiz(b, languageCode);
+    const entryA = getNormalizedEntry(a, languageCode);
+    const entryB = getNormalizedEntry(b, languageCode);
+    const normA = entryA.normalized;
+    const normB = entryB.normalized;
     if (normA === normB) return 1.0;
-    const tA = new Set(normA.split(QUIZ_TOKEN_SPLIT).filter(Boolean));
-    const tB = new Set(normB.split(QUIZ_TOKEN_SPLIT).filter(Boolean));
+    const tA = entryA.tokens;
+    const tB = entryB.tokens;
     let tokenSim;
     if (tA.size === 0 && tB.size === 0) tokenSim = 1.0;
     else if (tA.size === 0 || tB.size === 0) tokenSim = 0.0;

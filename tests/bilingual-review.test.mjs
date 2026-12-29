@@ -503,3 +503,60 @@ test('Step 5 Stage 1 resolveEffectiveV5CutoverMode adopts server shadow mode unl
   );
 });
 
+test('Large-catalog bilingual quiz (>350) falls back to full scan when rare valid distractors exist and builds 100-question sessions quickly', () => {
+  // 1) Sparse valid distractors beyond 350 colliding entries must still be found via full-scan fallback
+  const sparseConcepts = [
+    makeEsConcept('es-target', 'targetword', ['هدف_اصلی'], { priorityStage: 1 }),
+    makeEsConcept('es-eq-high', 'aliasword', ['هدف_اصلی'], { priorityStage: 15 }),
+    makeEsConcept('es-d1', 'alpha', ['آلفا'], { priorityStage: 1 }),
+    makeEsConcept('es-d2', 'beta', ['بتا'], { priorityStage: 1 }),
+    makeEsConcept('es-d3', 'gamma', ['گاما'], { priorityStage: 1 }),
+  ];
+  for (let i = 0; i < 420; i++) {
+    // Same semantic target so sampled subset mostly collides, forcing full-scan fallback to find alpha/beta/gamma
+    sparseConcepts.push(makeEsConcept(`es-dup-${i}`, `dup${i}`, [`هدف_اصلی (${i})`], { priorityStage: 2 }));
+  }
+  const sparseCatalog = buildBilingualCatalogIndex(sparseConcepts);
+  const sparseQuiz = buildBilingualQuizQuestion(sparseCatalog, 'es-target', 'NORMAL', { quizLevel: 'BEGINNER' });
+  assert.equal(sparseQuiz.mode, 'QUIZ');
+  assert.equal(sparseQuiz.quizQuestion.options.length, 4);
+
+  // 2) Reverse pool cache returns isolated shallow copies and 100-item bilingual QUIZ build stays fast on 5000+ concepts
+  const bigConcepts = [];
+  for (let i = 0; i < 5000; i++) {
+    bigConcepts.push(
+      makeEsConcept(`big-es-${i}`, `palabra_${i}`, [`معنی_${i}`], {
+        priorityStage: (i % 20) + 1,
+        categoryId: `cat-${i % 10}`,
+      })
+    );
+  }
+  const bigCatalog = buildBilingualCatalogIndex(bigConcepts, { catalogRevision: 500 });
+  const revPoolA = buildReverseFaPromptPool(bigCatalog);
+  const revPoolB = buildReverseFaPromptPool(bigCatalog);
+  assert.equal(revPoolA.length, 5000);
+  assert.notEqual(revPoolA, revPoolB);
+  revPoolA.pop();
+  assert.equal(buildReverseFaPromptPool(bigCatalog).length, 5000);
+
+  const startedAt = Date.now();
+  const sess = buildReviewSession({
+    concepts: bigConcepts,
+    learningMap: new Map(),
+    difficultyMap: new Map(),
+    reviewType: 'FSRS',
+    practiceFilter: 'UNPRACTICED',
+    mode: 'QUIZ',
+    direction: 'NORMAL',
+    quizLevel: 'BEGINNER',
+    limit: 100,
+    v5CutoverMode: 'bilingual',
+    bilingualCatalog: bigCatalog,
+  });
+  const elapsedMs = Date.now() - startedAt;
+  assert.equal(sess.items.length, 100);
+  assert.ok(sess.items.every((it) => it.quizQuestion && it.quizQuestion.options.length === 4));
+  assert.ok(elapsedMs < 2500, `Expected 100-item bilingual QUIZ session on 5000 concepts under 2500ms, took ${elapsedMs}ms`);
+});
+
+

@@ -15,6 +15,53 @@ import { QuizDistractorScorer, FsrsAlgorithm, FsrsCardState, FsrsRating, Sm2Algo
 const ZWSP_RE = /[\u200B\uFEFF]/g;
 const MULTI_SPACE_RE = /\s+/g;
 const MULTI_ZWNJ_RE = /\u200C{2,}/g;
+const BILINGUAL_QUIZ_MAX_SAMPLE = 200;
+const BILINGUAL_QUIZ_SMALL_POOL_THRESHOLD = 350;
+const CATALOG_RUNTIME_CACHE = new WeakMap();
+
+function getCatalogRuntimeCache(catalog) {
+  if (!catalog || typeof catalog !== 'object') return null;
+  const esSize = catalog.esById?.size ?? 0;
+  const faSize = catalog.faById?.size ?? 0;
+  const trLen = Array.isArray(catalog.translations) ? catalog.translations.length : 0;
+  let entry = CATALOG_RUNTIME_CACHE.get(catalog);
+  if (!entry || entry.esSize !== esSize || entry.faSize !== faSize || entry.trLen !== trLen) {
+    entry = {
+      esSize,
+      faSize,
+      trLen,
+      esList: null,
+      faList: null,
+      esByCat: null,
+      faByCat: null,
+      reversePoolByUser: new Map(),
+    };
+    CATALOG_RUNTIME_CACHE.set(catalog, entry);
+  }
+  return entry;
+}
+
+function getTargetIndexCache(catalog, isReverse) {
+  const entry = getCatalogRuntimeCache(catalog);
+  const map = isReverse ? catalog?.esById : catalog?.faById;
+  if (!entry || !map) return { list: map ? Array.from(map.values()) : [], byCat: null };
+  const listKey = isReverse ? 'esList' : 'faList';
+  const catKey = isReverse ? 'esByCat' : 'faByCat';
+  if (!entry[listKey]) {
+    const list = [];
+    const byCat = new Map();
+    for (const node of map.values()) {
+      list.push(node);
+      if (node && node.categoryId) {
+        if (!byCat.has(node.categoryId)) byCat.set(node.categoryId, []);
+        byCat.get(node.categoryId).push(node);
+      }
+    }
+    entry[listKey] = list;
+    entry[catKey] = byCat;
+  }
+  return { list: entry[listKey], byCat: entry[catKey] };
+}
 
 /**
  * Exact binary-safe cleanup matching Python/PHP/Kotlin contract:
@@ -373,6 +420,13 @@ export function buildReverseFaPromptPool(catalog, {
   maxStage = null,
 } = {}) {
   if (!catalog?.faById) return [];
+  const canUsePoolCache = stageFilter === null && maxStage === null;
+  const runtimeCache = canUsePoolCache ? getCatalogRuntimeCache(catalog) : null;
+  const userCacheKey = currentUserId == null ? '__anon__' : String(currentUserId);
+  if (runtimeCache?.reversePoolByUser.has(userCacheKey)) {
+    return runtimeCache.reversePoolByUser.get(userCacheKey).slice();
+  }
+
   const pool = [];
   for (const faNode of catalog.faById.values()) {
     if (!faNode || faNode.active === false) continue;
@@ -415,6 +469,10 @@ export function buildReverseFaPromptPool(catalog, {
     if (sa !== sb) return sa - sb;
     return String(a.id).localeCompare(String(b.id));
   });
+  if (runtimeCache) {
+    runtimeCache.reversePoolByUser.set(userCacheKey, pool);
+    return pool.slice();
+  }
   return pool;
 }
 
@@ -440,69 +498,116 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
   if (!question) return null;
 
   const isReverse = direction === 'REVERSE';
-  const targetPool = isReverse ? catalog.esById.values() : catalog.faById.values();
 
   // Precompute semantic signatures for ALL valid answers so none can slip through as a distractor.
   const validSemantics = question.validAnswerTexts.map((txt) => QuizDistractorScorer.precomputeSemantic(txt));
   const promptNode = isReverse ? catalog.faById.get(promptId) : catalog.esById.get(promptId);
-  const seenCompact = new Set();
-  const candidates = [];
-
   const combinedAnswerText = question.combinedAnswerDisplay || question.primaryAnswer;
-  for (const cand of targetPool) {
-    if (!cand || cand.active === false) continue;
-    if (!isAccessibleScope(cand.scope, cand.ownerUserId, currentUserId)) continue;
-    if (question.validAnswerIds.has(cand.id)) continue;
-    const text = cand.fullText;
-    if (!text) continue;
-    const norm = cleanCatalogText(text).toLowerCase();
-    if (question.validAnswerNormalized.has(norm)) continue;
-
-    const candSem = QuizDistractorScorer.precomputeSemantic(text);
-    if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
-    seenCompact.add(candSem.compact);
-
-    let collidesWithValid = false;
-    for (const vs of validSemantics) {
-      if (QuizDistractorScorer.arePrecomputedColliding(vs, candSem)) {
-        collidesWithValid = true;
-        break;
-      }
-    }
-    if (collidesWithValid) continue;
-
-    const score = QuizDistractorScorer.calculateConfusability({
-      correctAnswer: combinedAnswerText,
-      candidateText: text,
-      correctCategory: promptNode?.categoryId || null,
-      candidateCategory: cand.categoryId || null,
-      correctEntryType: promptNode?.entryType || 'WORD',
-      candidateEntryType: cand.entryType || 'WORD',
-      sameCategoryOverride: Boolean(promptNode?.categoryId && cand.categoryId && promptNode.categoryId === cand.categoryId),
-    });
-
-    candidates.push({
-      id: cand.id,
-      key: candSem.compact,
-      text,
-      sem: candSem,
-      score,
-    });
-  }
-
   const repeatPenalty = (c) => (usedDistractorCounts ? (usedDistractorCounts.get(c.key) || 0) * 0.18 : 0.0);
-  const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, candidates, (x) => x.score, repeatPenalty);
-  const picked = [];
-  for (const cand of ranked) {
-    if (picked.length >= 3) break;
-    let collidesWithPicked = false;
-    for (const chosen of picked) {
-      if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
-        collidesWithPicked = true;
-        break;
+
+  const pickDistractorsFromList = (candList) => {
+    const seenCompact = new Set();
+    const candidates = [];
+    for (const cand of candList) {
+      if (!cand || cand.active === false) continue;
+      if (!isAccessibleScope(cand.scope, cand.ownerUserId, currentUserId)) continue;
+      if (question.validAnswerIds.has(cand.id)) continue;
+      const text = cand.fullText;
+      if (!text) continue;
+      const norm = cand._normLower || (cand._normLower = cleanCatalogText(text).toLowerCase());
+      if (question.validAnswerNormalized.has(norm)) continue;
+
+      const candSem = QuizDistractorScorer.precomputeSemantic(text);
+      if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
+      seenCompact.add(candSem.compact);
+
+      let collidesWithValid = false;
+      for (const vs of validSemantics) {
+        if (QuizDistractorScorer.arePrecomputedColliding(vs, candSem)) {
+          collidesWithValid = true;
+          break;
+        }
+      }
+      if (collidesWithValid) continue;
+
+      const score = QuizDistractorScorer.calculateConfusability({
+        correctAnswer: combinedAnswerText,
+        candidateText: text,
+        correctCategory: promptNode?.categoryId || null,
+        candidateCategory: cand.categoryId || null,
+        correctEntryType: promptNode?.entryType || 'WORD',
+        candidateEntryType: cand.entryType || 'WORD',
+        sameCategoryOverride: Boolean(promptNode?.categoryId && cand.categoryId && promptNode.categoryId === cand.categoryId),
+      });
+
+      candidates.push({
+        id: cand.id,
+        key: candSem.compact,
+        text,
+        sem: candSem,
+        score,
+      });
+    }
+
+    const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, candidates, (x) => x.score, repeatPenalty);
+    const chosenList = [];
+    for (const cand of ranked) {
+      if (chosenList.length >= 3) break;
+      let collidesWithPicked = false;
+      for (const chosen of chosenList) {
+        if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
+          collidesWithPicked = true;
+          break;
+        }
+      }
+      if (!collidesWithPicked) chosenList.push(cand);
+    }
+    return chosenList;
+  };
+
+  const { list: targetArray, byCat } = getTargetIndexCache(catalog, isReverse);
+  const total = targetArray.length;
+  let picked;
+  if (total <= BILINGUAL_QUIZ_SMALL_POOL_THRESHOLD) {
+    picked = pickDistractorsFromList(targetArray);
+  } else {
+    const sampled = [];
+    const seenIds = new Set();
+    if (promptNode?.categoryId && byCat?.has(promptNode.categoryId)) {
+      const catBucket = byCat.get(promptNode.categoryId);
+      const catLimit = Math.min(70, catBucket.length);
+      if (catBucket.length <= catLimit) {
+        for (const c of catBucket) {
+          if (c && !seenIds.has(c.id)) {
+            seenIds.add(c.id);
+            sampled.push(c);
+          }
+        }
+      } else {
+        let catAttempts = 0;
+        while (sampled.length < catLimit && catAttempts < catLimit * 3) {
+          catAttempts++;
+          const c = catBucket[Math.floor(Math.random() * catBucket.length)];
+          if (c && !seenIds.has(c.id)) {
+            seenIds.add(c.id);
+            sampled.push(c);
+          }
+        }
       }
     }
-    if (!collidesWithPicked) picked.push(cand);
+    let attempts = 0;
+    while (sampled.length < BILINGUAL_QUIZ_MAX_SAMPLE && attempts < BILINGUAL_QUIZ_MAX_SAMPLE * 3) {
+      attempts++;
+      const c = targetArray[Math.floor(Math.random() * total)];
+      if (c && c.active !== false && !question.validAnswerIds.has(c.id) && !seenIds.has(c.id)) {
+        seenIds.add(c.id);
+        sampled.push(c);
+      }
+    }
+    picked = pickDistractorsFromList(sampled);
+    if (picked.length < 3) {
+      picked = pickDistractorsFromList(targetArray);
+    }
   }
 
   if (picked.length < 3) {

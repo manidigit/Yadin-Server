@@ -133,11 +133,20 @@ function parseBoolSetting(val, fallback) {
   return fallback;
 }
 
+const CONCEPT_TEXTS_CACHE = new WeakMap();
+
 /**
  * Extracts ordered Spanish and Persian content lists from a concept object.
  */
 export function extractConceptTexts(concept) {
   const contents = Array.isArray(concept?.contents) ? concept.contents : [];
+  if (concept && typeof concept === 'object') {
+    const cached = CONCEPT_TEXTS_CACHE.get(concept);
+    if (cached && cached.contentsRef === contents && cached.contentsLen === contents.length) {
+      return cached.result;
+    }
+  }
+
   const esRows = contents
     .filter((c) => c.languageCode === 'es')
     .sort((a, b) => (a.translationIndex ?? 0) - (b.translationIndex ?? 0));
@@ -150,7 +159,7 @@ export function extractConceptTexts(concept) {
   const allFaTexts = faRows.map((r) => r.text).filter(Boolean);
   const allEsTexts = esRows.map((r) => r.text).filter(Boolean);
 
-  return {
+  const result = {
     esRows,
     faRows,
     primaryEs,
@@ -159,6 +168,14 @@ export function extractConceptTexts(concept) {
     allEsTexts,
     combinedFa: allFaTexts.join('، '),
   };
+  if (concept && typeof concept === 'object') {
+    CONCEPT_TEXTS_CACHE.set(concept, {
+      contentsRef: contents,
+      contentsLen: contents.length,
+      result,
+    });
+  }
+  return result;
 }
 
 export function getPromptAndAnswer(concept, direction) {

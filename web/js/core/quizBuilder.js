@@ -10,6 +10,8 @@ import {
   resolveReviewCutoverMode,
 } from './reviewSettings.js';
 
+const LEGACY_CANDIDATE_CACHE = new WeakMap();
+
 function getConceptCategorySet(concept) {
   const s = new Set();
   if (concept?.categoryId) s.add(concept.categoryId);
@@ -19,6 +21,40 @@ function getConceptCategorySet(concept) {
     }
   }
   return s;
+}
+
+function getCachedCandidateMeta(cand, direction) {
+  if (!cand || typeof cand !== 'object') return null;
+  let dirMap = LEGACY_CANDIDATE_CACHE.get(cand);
+  const prev = dirMap?.[direction];
+  if (
+    prev
+    && prev.contentsRef === cand.contents
+    && prev.catId === cand.categoryId
+    && prev.catIdsRef === cand.categoryIds
+  ) {
+    return prev;
+  }
+  const candInfo = getPromptAndAnswer(cand, direction);
+  const candTexts = Array.from(new Set(
+    (Array.isArray(candInfo.answerList) ? candInfo.answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
+      .concat(candInfo.answer ? [candInfo.answer] : [])
+  ));
+  const candAnswer = candTexts.join('، ') || candInfo.answer;
+  const candCatSet = getConceptCategorySet(cand);
+  const meta = {
+    contentsRef: cand.contents,
+    catId: cand.categoryId,
+    catIdsRef: cand.categoryIds,
+    candAnswer,
+    candCatSet,
+  };
+  if (!dirMap) {
+    dirMap = {};
+    LEGACY_CANDIDATE_CACHE.set(cand, dirMap);
+  }
+  dirMap[direction] = meta;
+  return meta;
 }
 
 /**
@@ -103,12 +139,8 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
     const scoredCandidates = [];
     for (const cand of candidatesPool) {
       if (!cand || cand.id === targetConcept.id || cand.active === false) continue;
-      const candInfo = getPromptAndAnswer(cand, direction);
-      const candTexts = Array.from(new Set(
-        (Array.isArray(candInfo.answerList) ? candInfo.answerList.map((r) => (typeof r === 'string' ? r : r?.text)).filter(Boolean) : [])
-          .concat(candInfo.answer ? [candInfo.answer] : [])
-      ));
-      const candAnswer = candTexts.join('، ') || candInfo.answer;
+      const meta = getCachedCandidateMeta(cand, direction);
+      const candAnswer = meta?.candAnswer;
       if (!candAnswer) continue;
       const candSem = QuizDistractorScorer.precomputeSemantic(candAnswer);
       if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
@@ -116,7 +148,7 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
       if (validSemList.some((vs) => QuizDistractorScorer.arePrecomputedColliding(vs, candSem))) {
         continue;
       }
-      const candCatSet = getConceptCategorySet(cand);
+      const candCatSet = meta.candCatSet;
       let sameCat = false;
       if (targetCatSet.size > 0 && candCatSet.size > 0) {
         for (const cid of targetCatSet) {
@@ -160,11 +192,12 @@ export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLev
     return picked;
   };
 
-  // Sample up to 350 candidates quickly for O(1) latency on large banks; fall back to full scan if < 3 distractors
-  const maxSample = 350;
+  // Sample up to 200 candidates quickly for O(1) latency on large banks (>350); fall back to full scan if < 3 distractors
+  const smallPoolThreshold = 350;
+  const maxSample = 200;
   const total = allConcepts.length;
   let distractors;
-  if (total <= maxSample) {
+  if (total <= smallPoolThreshold) {
     distractors = pickDistractorsFromPool(allConcepts);
   } else {
     const sampled = [];
