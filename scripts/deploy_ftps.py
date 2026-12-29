@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Atomic FTPS deployer backed by libcurl (curl) for Yadin shared hosting.
+"""Sequential lftp and alternative curl FTPS deployment for Yadin shared hosting.
 
 Uses curl's battle-tested OpenSSL/FTPS state machine to avoid:
 - lftp mirror deleting live files before upload completion & 421 storms
 - Python ftplib.FTP_TLS hanging on Pure-FTPd stor_226 / close_notify
 
-Credentials are passed strictly via stdin (`--config -`), never via argv or
+Passwords are passed via LFTP_PASSWORD or curl stdin, never via argv or
 disk, and TLS certificate + hostname verification remain strictly enforced.
 """
 
@@ -454,6 +454,67 @@ class CurlFtpsDeployer:
         return uploaded, skipped
 
 
+def lftp_plan(deploy_dir: Path, env_file: Path | None, remote: str) -> str:
+    import secrets
+
+    remote = validate_remote_dir(remote)
+    files = collect_deploy_files(deploy_dir)
+    if not files:
+        raise ValueError("Empty deployment")
+    if env_file is not None:
+        if not env_file.is_file():
+            raise FileNotFoundError("Missing runtime configuration")
+        files.append((".env", env_file))
+    lines = [
+        "set cmd:fail-exit yes",
+        "set net:connection-limit 1",
+        "set net:timeout 35",
+        "set net:max-retries 2",
+        "set net:reconnect-interval-base 10",
+        "set ftp:ssl-force yes",
+        "set ftp:ssl-protect-data yes",
+        "set ftp:ssl-protect-list yes",
+        "set ssl:verify-certificate yes",
+        "set ftp:passive-mode yes",
+        "set ftp:use-mlsd yes",
+        "set xfer:clobber yes",
+        f'cd "{remote}"',
+    ]
+    made = set()
+    token = secrets.token_hex(16)
+    for index, (rel, local) in enumerate(files):
+        if not re.fullmatch(r"[a-zA-Z0-9_@.+/-]+", rel) or local.is_symlink():
+            raise ValueError("Unsupported deploy path")
+        source = local.resolve().as_posix()
+        if any(c in source for c in '"$\\`\r\n'):
+            raise ValueError("Unsafe local path")
+        folder, name = posixpath.split(rel)
+        if folder and folder not in made:
+            lines.append(f'mkdir -p "./{folder}"')
+            made.add(folder)
+        tmp = posixpath.join(folder, f".yadin-{token}-{index}.tmp")
+        lines.extend([f'echo "Uploading {index+1}/{len(files)} {rel}"',
+                      f'put "{source}" -o "./{tmp}"'])
+        if rel == ".env":
+            lines.append(f'chmod 600 "./{tmp}"')
+        lines.append(f'mv "./{tmp}" "./{rel}"')
+    return "\n".join(lines + ["bye", ""])
+
+
+def deploy_lftp(deploy_dir: Path, env_file: Path | None) -> None:
+    plan = lftp_plan(deploy_dir, env_file, os.environ["FTP_REMOTE_DIR"])
+    host = os.environ["FTP_HOST"].strip()
+    if not re.fullmatch(r"[a-zA-Z0-9.-]+(:[0-9]+)?", host):
+        raise ValueError("Invalid FTP host")
+    result = subprocess.run(
+        ["lftp", "--norc", "--env-password", "-u", os.environ["FTP_USER"], "ftp://" + host],
+        env={**os.environ, "LFTP_PASSWORD": os.environ["FTP_PASSWORD"]},
+        text=True, input=plan,
+    )
+    if result.returncode:
+        raise RuntimeError(f"lftp exited with status {result.returncode}")
+
+
 def main() -> int:
     for var in ("FTP_HOST", "FTP_USER", "FTP_PASSWORD", "FTP_REMOTE_DIR"):
         val = os.environ.get(var, "")
@@ -475,7 +536,10 @@ def main() -> int:
         remote_dir=os.environ["FTP_REMOTE_DIR"],
     )
     try:
-        deployer.deploy(deploy_dir, env_file=env_file)
+        if os.environ.get("DEPLOY_CLIENT") == "lftp":
+            deploy_lftp(deploy_dir, env_file)
+        else:
+            deployer.deploy(deploy_dir, env_file=env_file)
     except (ValueError, FileNotFoundError, RuntimeError, OSError) as exc:
         print(f"FTPS deploy failed: {exc}", file=sys.stderr)
         return 1

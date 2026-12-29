@@ -192,12 +192,15 @@ jobs:
             fi
             printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
           )
+      - name: Install FTPS client
+        run: sudo apt-get update && sudo apt-get install -y lftp
       - name: Deploy code and runtime configuration over explicit FTPS (single connection, atomic)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+          DEPLOY_CLIENT: lftp
           DEPLOY_DIR: deploy
           ENV_FILE: .env
         run: |
