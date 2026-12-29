@@ -192,15 +192,31 @@ jobs:
             fi
             printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
           )
-      - name: Install FTPS client
-        run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Bound TCP segment size for the FTPS destination on this ephemeral runner
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Large TLS records can stall after a successful small control exchange
+          # when the path drops full-sized packets without returning ICMP.
+          mapfile -t targets < <(getent ahostsv4 "${FTP_HOST%%:*}" | awk '$2=="STREAM" {print $1}' | sort -u)
+          (( ${#targets[@]} > 0 )) || { echo "FTPS hostname resolution failed"; exit 1; }
+          for target in "${targets[@]}"; do
+            route=$(ip -4 route get "$target" | head -n1)
+            gateway=$(awk '{for(i=1;i<NF;i++) if($i=="via") print $(i+1)}' <<< "$route")
+            device=$(awk '{for(i=1;i<NF;i++) if($i=="dev") print $(i+1)}' <<< "$route")
+            if [[ -n "$gateway" && -n "$device" ]]; then
+              sudo ip -4 route add "$target/32" via "$gateway" dev "$device" mtu 1200 advmss 1160
+              echo "FTPS destination MTU set to 1200"
+            fi
+          done
       - name: Deploy code and runtime configuration over explicit FTPS (single connection, atomic)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
-          DEPLOY_CLIENT: lftp
           DEPLOY_DIR: deploy
           ENV_FILE: .env
         run: |

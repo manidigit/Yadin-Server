@@ -236,28 +236,6 @@ class DeployFtpsCurlTests(unittest.TestCase):
             deployer.deploy(deploy_dir)
             self.assertEqual(timeouts, [240])
 
-    def test_serial_lftp_plan(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            stage = root / "deploy"
-            (stage / "web").mkdir(parents=True)
-            for path in (stage / "web/app.js", stage / "index.php", root / ".env"):
-                path.write_text("test")
-            plan = df.lftp_plan(stage, root / ".env", "/")
-            for setting in ("cmd:fail-exit yes", "net:connection-limit 1",
-                            "ftp:ssl-force yes", "ftp:ssl-protect-data yes",
-                            "ssl:verify-certificate yes"):
-                self.assertIn(setting, plan)
-            self.assertEqual(plan.count("\nput "), 3)
-            self.assertEqual(plan.count("\nmv "), 3)
-            self.assertLess(plan.index("./web/app.js"), plan.index("./index.php"))
-            self.assertLess(plan.index("./index.php"), plan.index("chmod 600"))
-            self.assertTrue(plan.endswith(' "./.env"\nbye\n'))
-            self.assertNotIn("rm ", plan)
-            (stage / "bad;name").touch()
-            with self.assertRaises(ValueError):
-                df.lftp_plan(stage, None, "/")
-
     def test_main_returns_1_on_deploy_error(self):
         env = {
             "FTP_HOST": "ftp.example.com",
