@@ -108,6 +108,14 @@ test('PHP entrypoint, bootstrap autoloading, and deploy workflow guard against b
   const indexPhp = fs.readFileSync(path.resolve('index.php'), 'utf-8');
   assert.match(indexPhp, /try\s*\{[\s\S]*require\s+__DIR__\s*\.\s*'\/bootstrap\/app\.php'/);
   assert.match(indexPhp, /index:bootstrap/);
+  assert.match(indexPhp, /register_shutdown_function\(/);
+  assert.match(indexPhp, /error_get_last\(\)/);
+  assert.match(indexPhp, /PHP_VERSION/);
+  assert.match(indexPhp, /headers_sent\(\)/);
+  assert.match(indexPhp, /\$yadinCompleted\s*=\s*true;/);
+  assert.doesNotMatch(indexPhp, /\bstr_contains\(/);
+  assert.doesNotMatch(indexPhp, /\$[A-Za-z_]\w*::class\b/);
+  assert.doesNotMatch(indexPhp, /catch\s*\(\\Throwable\s*\)/);
 
   const bootstrapPhp = fs.readFileSync(path.resolve('bootstrap/app.php'), 'utf-8');
   assert.match(bootstrapPhp, /spl_autoload_register\(/);
