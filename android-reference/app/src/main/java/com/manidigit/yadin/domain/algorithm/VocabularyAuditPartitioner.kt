@@ -372,10 +372,10 @@ internal object VocabularyAuditPartitioner {
                         TextUtilities.isFalseSpanishGenderPair(keyA, keyB) ||
                         TextUtilities.isFalseSpanishPluralPair(keyA, keyB)
                     ) continue
-                    val aInf = Regex("(?:ar|er|ir)$").matches(keyA)
-                    val bInf = Regex("(?:ar|er|ir)$").matches(keyB)
-                    val aPart = Regex("(?:ando|iendo)$").matches(keyA)
-                    val bPart = Regex("(?:ando|iendo)$").matches(keyB)
+                    val aInf = Regex("(?:ar|er|ir)$").containsMatchIn(keyA)
+                    val bInf = Regex("(?:ar|er|ir)$").containsMatchIn(keyB)
+                    val aPart = Regex("(?:ando|iendo)$").containsMatchIn(keyA)
+                    val bPart = Regex("(?:ando|iendo)$").containsMatchIn(keyB)
                     if (aInf != bInf || aPart || bPart) continue
                     val isRegularGenderCounterpart =
                         (TextUtilities.isSpanishWordMasculineOfFeminine(keyA, keyB) &&
