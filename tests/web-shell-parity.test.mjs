@@ -128,6 +128,17 @@ test('PHP entrypoint, bootstrap autoloading, and deploy workflow guard against b
   const deployYml = fs.readFileSync(path.resolve('.github/workflows/deploy.yml'), 'utf-8');
   assert.match(deployYml, /find deploy -type d -exec chmod 755 \{\} \+/);
   assert.match(deployYml, /find deploy -type f -exec chmod 644 \{\} \+/);
+  assert.match(deployYml, /set net:connection-limit 1/);
+  assert.match(deployYml, /set mirror:parallel-transfer-count 1/);
+  assert.match(deployYml, /set mirror:parallel-directories no/);
+  assert.match(deployYml, /set ftp:sync-mode yes/);
+  assert.match(deployYml, /set xfer:use-temp-file yes/);
+  assert.match(deployYml, /set xfer:temp-file-name \*\.yadin-tmp/);
+  assert.match(deployYml, /set ftp:ssl-force true/);
+  assert.match(deployYml, /set ftp:ssl-protect-data true/);
+  assert.match(deployYml, /set ssl:verify-certificate true/);
+  assert.match(deployYml, /mirror --reverse --no-perms --verbose deploy\/ "\$FTP_REMOTE_DIR"/);
+  assert.match(deployYml, /chmod 600 \.env/);
   assert.match(deployYml, /verify_html_shell "https:\/\/yadin\.manico\.es\/yadin\/"/);
   assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/health" "ok"/);
   assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/ready" "ready"/);

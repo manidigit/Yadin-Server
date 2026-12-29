@@ -290,15 +290,23 @@ jobs:
 
           lftp -u "$FTP_USER","$FTP_PASSWORD" "ftp://$FTP_HOST" <<LFTP
           set cmd:fail-exit yes
-          set net:timeout 20
-          set net:max-retries 2
+          set net:timeout 30
+          set net:max-retries 5
+          set net:reconnect-interval-base 5
+          set net:connection-limit 1
+          set mirror:parallel-transfer-count 1
+          set mirror:parallel-directories no
+          set ftp:sync-mode yes
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set ssl:verify-certificate true
           set ftp:passive-mode true
-          mirror --reverse --verbose deploy/ "$FTP_REMOTE_DIR"
+          set xfer:use-temp-file yes
+          set xfer:temp-file-name *.yadin-tmp
+          mirror --reverse --no-perms --verbose deploy/ "$FTP_REMOTE_DIR"
           cd "$FTP_REMOTE_DIR"
           put .env -o .env
+          chmod 600 .env
           bye
           LFTP
       - name: Diagnose live routes and verify API/database connectivity
