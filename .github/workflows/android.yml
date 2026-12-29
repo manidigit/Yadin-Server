@@ -1,6 +1,14 @@
 name: Android Build & Test
 
 on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - "android-reference/**"
+      - "scripts/prepare_seed.py"
+      - "scripts/sync_live_seed.py"
+      - "scripts/android_startup.sh"
+      - ".github/workflows/android.yml"
   pull_request:
     branches: [ "main", "master" ]
     paths:
@@ -134,7 +142,7 @@ jobs:
   prepare-apk-seed:
     name: Prepare Verified Seed Artifact for APK
     needs: unit-tests
-    if: github.event_name != 'workflow_call' || inputs.build_apk == true
+    if: inputs.build_apk != false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,7 +182,7 @@ jobs:
   build:
     name: Build Signed Debug APK
     needs: prepare-apk-seed
-    if: github.event_name != 'workflow_call' || inputs.build_apk == true
+    if: inputs.build_apk != false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -271,7 +279,7 @@ jobs:
   startup:
     name: Android startup smoke test
     needs: build
-    if: github.event_name != 'workflow_call' || inputs.build_apk == true
+    if: inputs.build_apk != false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

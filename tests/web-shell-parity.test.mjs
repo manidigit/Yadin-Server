@@ -126,23 +126,23 @@ test('PHP entrypoint, bootstrap autoloading, and deploy workflow guard against b
   assert.equal(composerJson?.config?.['platform-check'], false);
 
   const deployYml = fs.readFileSync(path.resolve('.github/workflows/deploy.yml'), 'utf-8');
+  assert.match(deployYml, /paths-ignore:[\s\S]*'android-reference\/\*\*'/);
+  assert.doesNotMatch(deployYml, /\bandroid-ci:/);
+  assert.doesNotMatch(deployYml, /\bdetect-changes:/);
+  assert.match(deployYml, /needs:\s*\[validate,\s*validate-mariadb\]/);
   assert.match(deployYml, /find deploy -type d -exec chmod 755 \{\} \+/);
   assert.match(deployYml, /find deploy -type f -exec chmod 644 \{\} \+/);
-  assert.match(deployYml, /set net:connection-limit 1/);
-  assert.match(deployYml, /set mirror:parallel-transfer-count 1/);
-  assert.match(deployYml, /set mirror:parallel-directories no/);
-  assert.match(deployYml, /set ftp:sync-mode yes/);
-  assert.match(deployYml, /set xfer:use-temp-file yes/);
-  assert.match(deployYml, /set xfer:temp-file-name \*\.yadin-tmp/);
-  assert.match(deployYml, /set ftp:ssl-force true/);
-  assert.match(deployYml, /set ftp:ssl-protect-data true/);
-  assert.match(deployYml, /set ssl:verify-certificate true/);
-  assert.match(deployYml, /mirror --reverse --no-perms --verbose deploy\/ "\$FTP_REMOTE_DIR"/);
-  assert.match(deployYml, /chmod 600 \.env/);
+  assert.match(deployYml, /python3 scripts\/deploy_ftps\.py/);
+  assert.doesNotMatch(deployYml, /\blftp\b/);
   assert.match(deployYml, /verify_html_shell "https:\/\/yadin\.manico\.es\/yadin\/"/);
   assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/health" "ok"/);
   assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/api\/v1\/ready" "ready"/);
   assert.match(deployYml, /verify_json_endpoint "https:\/\/yadin\.manico\.es\/yadin\/downloads\/android-notes\.json"/);
+
+  const androidYml = fs.readFileSync(path.resolve('.github/workflows/android.yml'), 'utf-8');
+  assert.match(androidYml, /\n  push:\n[\s\S]*android-reference\/\*\*/);
+  assert.match(androidYml, /if:\s*inputs\.build_apk\s*!=\s*false/);
+  assert.doesNotMatch(androidYml, /github\.event_name\s*!=\s*'workflow_call'/);
 });
 
 
