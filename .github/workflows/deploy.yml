@@ -110,7 +110,7 @@ jobs:
   deploy:
     needs: [validate, validate-mariadb]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     if: >-
       github.ref == 'refs/heads/main' &&
       !contains(github.event.head_commit.message, '[hold deploy]')

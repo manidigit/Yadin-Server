@@ -137,6 +137,105 @@ class DeployFtpsCurlTests(unittest.TestCase):
                 self.assertEqual(count, 1)
                 self.assertNotIn("secretpw", str(ctx.exception))
 
+    def test_timeout_promotes_matching_temp_file_without_reuploading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deploy_dir = Path(tmp) / "deploy"
+            deploy_dir.mkdir()
+            payload = b'{"notes":"ok"}'
+            (deploy_dir / "notes.json").write_bytes(payload)
+
+            seen: list[str] = []
+
+            def fake_runner(cmd, input="", **_kwargs):
+                seen.append(input)
+                if "upload-file" in input:
+                    return subprocess.CompletedProcess(cmd, 28, stdout="", stderr="curl: (28) FTP response timeout")
+                if "head\n" in input and "-RNFR" not in input:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"Content-Length: {len(payload)}\r\n", stderr="")
+                if "head\n" in input and "-RNFR notes.json.yadin-tmp" in input:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="unexpected")
+
+            sleeps: list[float] = []
+            deployer = df.CurlFtpsDeployer("ftp.example.com", "u", "secretpw", "/yadin", runner=fake_runner, sleep_fn=sleeps.append)
+            uploaded, skipped = deployer.deploy(deploy_dir)
+
+            self.assertEqual((uploaded, skipped), (1, 0))
+            self.assertEqual(len(seen), 3)
+            self.assertIn("max-time = 120", seen[0])
+            self.assertNotIn("ftp-response-timeout", seen[0])
+            self.assertIn("notes.json.yadin-tmp", seen[1])
+            self.assertIn('quote = "-RNTO notes.json"', seen[2])
+            self.assertNotIn("upload-file", seen[2])
+            self.assertEqual(sleeps, [])
+
+    def test_timeout_with_zero_byte_temp_retries_and_enables_redacted_verbose(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deploy_dir = Path(tmp) / "deploy"
+            deploy_dir.mkdir()
+            (deploy_dir / "android-notes.json").write_bytes(b"hello world")
+
+            seen: list[str] = []
+            uploads = 0
+
+            def fake_runner(cmd, input="", **_kwargs):
+                nonlocal uploads
+                seen.append(input)
+                if "upload-file" in input:
+                    uploads += 1
+                    if uploads == 1:
+                        return subprocess.CompletedProcess(cmd, 28, stdout="", stderr="curl: (28) FTP response timeout")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "head\n" in input:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="Content-Length: 0\r\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="unexpected")
+
+            sleeps: list[float] = []
+            deployer = df.CurlFtpsDeployer("ftp.example.com", "u", "p", "/yadin", runner=fake_runner, sleep_fn=sleeps.append)
+            uploaded, skipped = deployer.deploy(deploy_dir)
+
+            self.assertEqual((uploaded, skipped), (1, 0))
+            self.assertEqual(uploads, 2)
+            self.assertEqual(len(seen), 3)
+            self.assertNotIn("verbose\n", seen[0])
+            self.assertIn("verbose\n", seen[2])
+            self.assertEqual(sleeps, [2])
+
+    def test_sanitize_stderr_redacts_ftp_credentials_and_batch_timeout_is_capped(self):
+        raw = "\n".join(
+            [
+                "> USER realuser@example.com",
+                "> PASS supersecret123",
+                "> ACCT account-secret",
+                "< 230 OK",
+                "> STOR android-notes.json.yadin-tmp",
+                "curl: (28) FTP response timeout supersecret123",
+            ]
+        )
+        cleaned = df.sanitize_stderr(raw, ("supersecret123", "realuser@example.com:supersecret123"))
+        self.assertNotIn("realuser@example.com", cleaned)
+        self.assertNotIn("supersecret123", cleaned)
+        self.assertNotIn("account-secret", cleaned)
+        self.assertIn("> USER ***", cleaned)
+        self.assertIn("> PASS ***", cleaned)
+        self.assertIn("> ACCT ***", cleaned)
+        self.assertIn("> STOR android-notes.json.yadin-tmp", cleaned)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            deploy_dir = Path(tmp) / "deploy"
+            deploy_dir.mkdir()
+            for i in range(25):
+                (deploy_dir / f"f{i:02d}.js").write_text("x", encoding="utf-8")
+            timeouts: list[int] = []
+
+            def fake_runner(cmd, input="", timeout=None, **_kwargs):
+                timeouts.append(timeout)
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            deployer = df.CurlFtpsDeployer("ftp.example.com", "u", "p", "/yadin", runner=fake_runner, sleep_fn=lambda _: None)
+            deployer.deploy(deploy_dir)
+            self.assertEqual(timeouts, [240])
+
     def test_main_returns_1_on_deploy_error(self):
         env = {
             "FTP_HOST": "ftp.example.com",

@@ -30,10 +30,16 @@ TLS_CERT_EXIT_CODES = frozenset({51, 60, 77, 83})
 AUTH_EXIT_CODES = frozenset({67})
 QUOTE_ERROR_EXIT_CODE = 21
 
+TIMEOUT_EXIT_CODE = 28
+
 DEFAULT_BATCH_SIZE = 25
 DEFAULT_CONNECT_TIMEOUT = 15
 DEFAULT_FILE_MAX_TIME = 90
+DEFAULT_RETRY_MAX_TIME = 120
+DEFAULT_MAX_BATCH_TIMEOUT = 240
 DEFAULT_MAX_RETRIES = 3
+
+REDACT_FTP_CMD_RE = re.compile(r"(?im)^([>*\s]*)(PASS|USER|ACCT)\s+.*$")
 
 
 def validate_remote_dir(remote_dir: str) -> str:
@@ -92,12 +98,15 @@ def collect_deploy_files(deploy_dir: Path) -> list[tuple[str, Path]]:
     return entries
 
 
-def sanitize_stderr(text: str, secret_values: tuple[str, ...]) -> str:
-    cleaned = (text or "").strip()
+def sanitize_stderr(text: str, secret_values: tuple[str, ...], max_lines: int = 18) -> str:
+    cleaned = REDACT_FTP_CMD_RE.sub(r"\1\2 ***", text or "")
     for secret in secret_values:
         if secret and len(secret) >= 3:
             cleaned = cleaned.replace(secret, "***")
-    return cleaned[:500]
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    if len(lines) > max_lines:
+        lines = lines[-max_lines:]
+    return " | ".join(lines)[:900]
 
 
 def parse_ftp_content_length(headers: str) -> int | None:
@@ -134,12 +143,15 @@ def build_upload_config_block(
     connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
     max_time: int = DEFAULT_FILE_MAX_TIME,
     include_delete_before_rename: bool = False,
+    verbose: bool = False,
 ) -> str:
     filename = posixpath.basename(rel_posix)
     tmp_name = f"{filename}{TEMP_SUFFIX}"
     tmp_rel = f"{rel_posix}{TEMP_SUFFIX}"
     url = build_ftp_url(host, remote_dir, tmp_rel)
     lines = build_common_curl_options(user, password, connect_timeout, max_time)
+    if verbose:
+        lines.append("verbose")
     lines.append(f'url = "{escape_curl_config_value(url)}"')
     lines.append(f'upload-file = "{escape_curl_config_value(str(local_path))}"')
     if include_delete_before_rename:
@@ -149,6 +161,35 @@ def build_upload_config_block(
     if chmod_mode:
         lines.append(f'quote = "-*SITE CHMOD {escape_curl_config_value(chmod_mode)} {escape_curl_config_value(filename)}"')
     return "\n".join(lines)
+
+
+def build_promote_config(
+    *,
+    host: str,
+    user: str,
+    password: str,
+    remote_dir: str,
+    rel_posix: str,
+    chmod_mode: str | None = None,
+    connect_timeout: int = DEFAULT_CONNECT_TIMEOUT,
+    max_time: int = 45,
+    include_delete_before_rename: bool = False,
+) -> str:
+    """Promote an already-complete *.yadin-tmp via HEAD (no data channel) + RNFR/RNTO."""
+    filename = posixpath.basename(rel_posix)
+    tmp_name = f"{filename}{TEMP_SUFFIX}"
+    tmp_rel = f"{rel_posix}{TEMP_SUFFIX}"
+    url = build_ftp_url(host, remote_dir, tmp_rel)
+    lines = build_common_curl_options(user, password, connect_timeout, max_time)
+    lines.append("head")
+    lines.append(f'url = "{escape_curl_config_value(url)}"')
+    if include_delete_before_rename:
+        lines.append(f'quote = "-*DELE {escape_curl_config_value(filename)}"')
+    lines.append(f'quote = "-RNFR {escape_curl_config_value(tmp_name)}"')
+    lines.append(f'quote = "-RNTO {escape_curl_config_value(filename)}"')
+    if chmod_mode:
+        lines.append(f'quote = "-*SITE CHMOD {escape_curl_config_value(chmod_mode)} {escape_curl_config_value(filename)}"')
+    return "\n".join(lines) + "\n"
 
 
 def build_head_config(
@@ -251,10 +292,57 @@ class CurlFtpsDeployer:
             return None
         return parse_ftp_content_length(proc.stdout)
 
+    def _try_promote_existing_temp(
+        self,
+        rel_posix: str,
+        local_size: int,
+        chmod_mode: str | None = None,
+    ) -> bool:
+        if local_size <= 0:
+            return False
+        tmp_rel = f"{rel_posix}{TEMP_SUFFIX}"
+        remote_tmp_size = self._remote_file_size(tmp_rel)
+        if remote_tmp_size is None:
+            print(f"[TMP-CHECK] {tmp_rel} not readable; re-uploading.", flush=True)
+            return False
+        if remote_tmp_size != local_size:
+            print(
+                f"[TMP-CHECK] {tmp_rel} remote_size={remote_tmp_size} (expected {local_size}); re-uploading.",
+                flush=True,
+            )
+            return False
+
+        for include_dele in (False, True):
+            cfg = build_promote_config(
+                host=self.host,
+                user=self.user,
+                password=self.password,
+                remote_dir=self.remote_dir,
+                rel_posix=rel_posix,
+                chmod_mode=chmod_mode,
+                connect_timeout=self.connect_timeout,
+                include_delete_before_rename=include_dele,
+            )
+            try:
+                proc = self._run_curl(cfg, timeout=60)
+            except subprocess.TimeoutExpired:
+                return False
+            if proc.returncode == 0:
+                print(f"[RECOVER] Promoted complete temp {tmp_rel} ({remote_tmp_size} bytes) -> {rel_posix}", flush=True)
+                return True
+            if self._is_fatal_non_retryable(proc.returncode):
+                err_detail = sanitize_stderr(proc.stderr, self._secrets)
+                raise RuntimeError(f"Non-retryable FTPS error promoting {rel_posix}: curl exit {proc.returncode}: {err_detail}")
+            if proc.returncode != QUOTE_ERROR_EXIT_CODE:
+                return False
+        return False
+
     def _upload_single_file(self, rel_posix: str, local_path: Path, chmod_mode: str | None = None) -> None:
         delete_before_rename = False
         last_err = ""
+        local_size = local_path.stat().st_size
         for attempt in range(1, self.max_retries + 1):
+            attempt_max_time = max(self.max_time, DEFAULT_RETRY_MAX_TIME)
             cfg = build_upload_config_block(
                 host=self.host,
                 user=self.user,
@@ -264,13 +352,16 @@ class CurlFtpsDeployer:
                 local_path=local_path,
                 chmod_mode=chmod_mode,
                 connect_timeout=self.connect_timeout,
-                max_time=self.max_time,
+                max_time=attempt_max_time,
                 include_delete_before_rename=delete_before_rename,
+                verbose=(attempt >= 2),
             ) + "\n"
+            timed_out = False
             try:
-                proc = self._run_curl(cfg, timeout=self.max_time + 30)
+                proc = self._run_curl(cfg, timeout=attempt_max_time + 30)
             except subprocess.TimeoutExpired:
-                last_err = f"curl subprocess timed out after {self.max_time + 30}s"
+                timed_out = True
+                last_err = f"curl subprocess timed out after {attempt_max_time + 30}s"
             else:
                 if proc.returncode == 0:
                     return
@@ -278,9 +369,14 @@ class CurlFtpsDeployer:
                 last_err = f"curl exit {proc.returncode}: {err_detail}" if err_detail else f"curl exit {proc.returncode}"
                 if self._is_fatal_non_retryable(proc.returncode):
                     raise RuntimeError(f"Non-retryable FTPS error uploading {rel_posix}: {last_err}")
-                if proc.returncode == QUOTE_ERROR_EXIT_CODE and not delete_before_rename:
+                if proc.returncode == TIMEOUT_EXIT_CODE:
+                    timed_out = True
+                elif proc.returncode == QUOTE_ERROR_EXIT_CODE and not delete_before_rename:
                     # Server may reject RNTO over an existing file; upload temp then DELE + RNFR/RNTO.
                     delete_before_rename = True
+
+            if timed_out and self._try_promote_existing_temp(rel_posix, local_size, chmod_mode):
+                return
 
             if attempt < self.max_retries:
                 delay = min(2 * attempt, 6)
@@ -305,7 +401,7 @@ class CurlFtpsDeployer:
             connect_timeout=self.connect_timeout,
             max_time=self.max_time,
         )
-        batch_timeout = max(120, len(batch) * 20)
+        batch_timeout = min(DEFAULT_MAX_BATCH_TIMEOUT, max(120, len(batch) * 12))
         try:
             proc = self._run_curl(cfg, timeout=batch_timeout)
         except subprocess.TimeoutExpired:
