@@ -32,6 +32,8 @@ const SPANISH_FALSE_PLURAL_PAIRS = new Set([
   'manual|manuales',
   'amarillo|amarillas',
   'amarilla|amarillas',
+  'matematica|matematicas',
+  'matematico|matematicas',
 ]);
 
 const SPANISH_FALSE_GENDER_PAIRS = new Set([
@@ -46,14 +48,31 @@ const SPANISH_FALSE_GENDER_PAIRS = new Set([
   'palo|pala', 'pato|pata', 'pozo|poza', 'saco|saca', 'seto|seta',
   'tallo|talla', 'tramo|trama', 'cuento|cuenta', 'cuadro|cuadra', 'corte|corta',
   'negativo|negativa', 'castano|castana', 'mediano|mediana', 'fiero|fiera', 'perdon|perdona',
+  'politico|politica', 'fisico|fisica', 'quimico|quimica', 'musico|musica', 'tecnico|tecnica',
+  'critico|critica', 'practico|practica', 'logico|logica', 'etico|etica', 'estetico|estetica',
+  'informatico|informatica', 'matematico|matematica', 'estadistico|estadistica',
+  'mecanico|mecanica', 'botanico|botanica', 'gramatico|gramatica',
+  'derecho|derecha', 'izquierdo|izquierda', 'puesto|puesta', 'presupuesto|presupuesta',
+  'impuesto|impuesta', 'vuelto|vuelta', 'partido|partida', 'herido|herida',
+  'perdono|perdona', 'recuerdo|recuerda', 'estudio|estudia', 'pino|pina',
+  'bando|banda', 'dicho|dicha', 'pasado|pasada', 'busco|busca', 'odio|odia',
+  'uso|usa', 'desmayo|desmaya', 'descuido|descuida', 'helado|helada', 'acero|acera',
+  'trono|trona', 'llanto|llanta', 'tormento|tormenta', 'pasto|pasta', 'conducto|conducta',
+  'calzado|calzada', 'rodillo|rodilla', 'mango|manga', 'haciendo|hacienda', 'lanzo|lanza',
+  'correo|correa', 'capo|capa', 'riendo|rienda', 'rayo|raya', 'oro|ora', 'flor|flora',
+  'reino|reina', 'arco|arca', 'bolo|bola', 'bombo|bomba', 'seno|sena', 'barro|barra',
+  'indio|india', 'judio|judia', 'cuerdo|cuerda', 'parejo|pareja', 'visto|vista',
+  'carretero|carretera', 'parado|parada', 'entrado|entrada', 'llegado|llegada',
+  'despedido|despedida', 'llamado|llamada', 'retirado|retirada', 'bajo|baja', 'junto|junta',
+  'caro|cara', 'comodo|comoda', 'minimo|minima', 'recto|recta', 'muneco|muneca', 'chino|china',
   'bordo|borda', 'copo|copa', 'costo|costa', 'fallo|falla', 'fondo|fonda',
   'foso|fosa', 'grano|grana', 'hilo|hila', 'juego|juega', 'largo|larga',
   'mano|mana', 'mata|mato', 'monto|monta', 'moro|mora', 'palma|palmo',
-  'palo|pala', 'pata|pato', 'pena|peno', 'rato|rata', 'rega|rego',
-  'riego|riega', 'robo|roba', 'rollo|rolla', 'seco|seca', 'sello|sella',
-  'sitio|sitia', 'taco|taca', 'tapa|tapo', 'tengo|tenga', 'tiro|tira',
+  'pata|pato', 'pena|peno', 'rato|rata', 'rega|rego', 'charco|charca', 'resto|resta',
+  'cargo|carga', 'pago|paga', 'riego|riega', 'robo|roba', 'rollo|rolla', 'seco|seca',
+  'sello|sella', 'sitio|sitia', 'taco|taca', 'tapa|tapo', 'tengo|tenga', 'tiro|tira',
   'todo|toda', 'tomo|toma', 'trato|trata', 'turno|turna', 'vasto|vasta',
-  'velo|vela', 'vengo|venga', 'vivo|viva', 'voto|vota', 'zumo|zuma',
+  'vengo|venga', 'vivo|viva', 'voto|vota', 'zumo|zuma',
 ]);
 
 const PERSIAN_GENDER_REPLACEMENTS = [
@@ -297,7 +316,8 @@ export function analyzeSpanishHeadword(rawText) {
       } else if (variantKeys.length === 2) {
         const isAbbrevExpanded = ['a', 'as', 'o', 'os'].includes(secondRaw.toLowerCase());
         const bothHaveArticles = partAnalyses.every((p) => p.articlePrefix);
-        if (isAbbrevExpanded || bothHaveArticles) {
+        const bothSingleWord = variantKeys.every((k) => !k.includes(' '));
+        if (isAbbrevExpanded || bothHaveArticles || bothSingleWord) {
           isSlashDualForm = true;
           slashVariantKeys = variantKeys;
           if (bothHaveArticles) {
@@ -407,6 +427,12 @@ export function spanishSingularCandidateKeys(analysis) {
     partials = next;
   }
   return Array.from(new Set(partials));
+}
+
+export function isFalseSpanishPluralPair(wordA, wordB) {
+  const a = stripSpanishAccents(String(wordA || '').trim().toLowerCase());
+  const b = stripSpanishAccents(String(wordB || '').trim().toLowerCase());
+  return SPANISH_FALSE_PLURAL_PAIRS.has(`${a}|${b}`) || SPANISH_FALSE_PLURAL_PAIRS.has(`${b}|${a}`);
 }
 
 export function isFalseSpanishGenderPair(wordA, wordB) {

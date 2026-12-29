@@ -16,6 +16,7 @@ import {
 import {
   countDiacritics,
   isFalseSpanishGenderPair,
+  isFalseSpanishPluralPair,
   isOrderedMascFemPair,
   isSpanishPhrasePluralOf,
 } from './spanishMorphology.js';
@@ -29,7 +30,7 @@ const REGEX_NUM_PREFIX = /^\s*[0-9۰-۹٠-٩]+\s*(?:[.)\-]|:|[-—])\s*/;
 const REGEX_BULLET_PREFIX = /^[-—*•#»«➜→\s]+/;
 const REGEX_WHITESPACE = /\s+/g;
 const REGEX_PAREN_BLOCK = /[(\[（«][^)\]）»]*[)\]）»]/g;
-const REGEX_PERSIAN_NON_ALNUM = /[\u200C\u200F\u200E\s\-_،,.;؛:!؟?()[\]«»"'/\\]+/g;
+const REGEX_PERSIAN_WORD_TOKEN_SPLIT = /[\u200F\u200E\s\-_،,.;؛:!؟?()[\]«»"'/\\]+/;
 
 export const SUBJECT_PRONOUN_PREFIXES = new Set([
   'yo', 'tu', 'el', 'ella', 'usted',
@@ -240,14 +241,14 @@ export function hasPersianTranslationOverlap(transA, transB, secondaryLang = 'fa
   const derivational = new Set(['دان', 'ستان', 'گر', 'بان', 'چی', 'کار', 'مند', 'ور']);
   const pluralSuffixes = new Set(['ها', 'های', 'ات', 'ان']);
   for (const a of keysA) {
+    if (a.length < 4) continue;
     for (const b of keysB) {
-      if (a === b || a.startsWith(b) || b.startsWith(a)) return true;
-      if (a.length >= 5 && b.length >= 5) {
-        const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
-        if (longer.startsWith(shorter)) {
-          const rem = longer.slice(shorter.length);
-          if (rem === 'ی' || derivational.has(rem) || pluralSuffixes.has(rem) || rem.length <= 4) return true;
-        }
+      if (b.length < 4) continue;
+      const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+      if (longer.length >= 6 && longer.startsWith(shorter)) {
+        const rem = longer.slice(shorter.length);
+        if (rem === 'ی' || derivational.has(rem)) continue;
+        if (pluralSuffixes.has(rem)) return true;
       }
     }
   }
@@ -255,21 +256,22 @@ export function hasPersianTranslationOverlap(transA, transB, secondaryLang = 'fa
   const profileStopWords = getLanguageProfile(secondaryLang).stopWords;
   const toTokens = (arr) => new Set(
     arr
-      .flatMap((s) => s.replace(REGEX_PAREN_BLOCK, '').split(REGEX_PERSIAN_NON_ALNUM))
+      .flatMap((s) => s.replace(REGEX_PAREN_BLOCK, '').split(REGEX_PERSIAN_WORD_TOKEN_SPLIT))
       .map((t) => persianDedupeKey(t))
-      .filter((t) => t.length >= 3 && !profileStopWords.has(t) && t !== 'شدن' && t !== 'کردن' && t !== 'بودن' && t !== 'داشتن')
+      .filter((t) => t.length >= 3 && !profileStopWords.has(t))
   );
   const tokensA = toTokens(atomicA);
   const tokensB = toTokens(atomicB);
   if (tokensA.size > 0 && tokensB.size > 0) {
-    for (const t of tokensA) {
-      if (tokensB.has(t)) return true;
-    }
-    if (tokensA.size >= 2 && tokensB.size >= 2) {
-      let shared = 0;
-      for (const t of tokensA) if (tokensB.has(t)) shared++;
-      const minTokens = Math.min(tokensA.size, tokensB.size);
-      if (shared >= 2 || (minTokens >= 2 && shared / minTokens >= 0.5)) return true;
+    let shared = 0;
+    for (const t of tokensA) if (tokensB.has(t)) shared++;
+    const minTokens = Math.min(tokensA.size, tokensB.size);
+    const maxTokens = Math.max(tokensA.size, tokensB.size);
+    if (
+      (tokensA.size >= 2 && tokensB.size >= 2 && (shared >= 2 || shared / minTokens >= 0.5))
+      || (shared >= 1 && maxTokens <= 2)
+    ) {
+      return true;
     }
   }
   return false;
@@ -336,7 +338,7 @@ export function areSpanishNearSpellingVariants(keyA, keyB) {
   if (!a || !b || a === b) return false;
   if (a.length < 4 || b.length < 4) return false;
   if (Math.abs(a.length - b.length) > 2) return false;
-  if (isFalseSpanishGenderPair(a, b)) return false;
+  if (isFalseSpanishGenderPair(a, b) || isFalseSpanishPluralPair(a, b)) return false;
   if (SPANISH_DISTINCT_NEAR_SPELLING_PAIRS.has(`${a}:${b}`)) return false;
   if (a === `${b}se` || b === `${a}se`) return false;
 

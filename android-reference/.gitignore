@@ -41,9 +41,6 @@ public/
 .env
 .env.*
 
-# Generated live-server vocabulary seed artifacts (fetched via scripts/sync_live_seed.py)
+# Uncompressed vocabulary seed JSON (materialized deterministically from seed/vocabulary_seed.json.gz via scripts/prepare_seed.py)
 app/src/main/assets/seed/vocabulary_seed.json
-app/src/main/assets/seed/seed_meta.json
-seed/vocabulary_seed.json.gz
-seed/seed_manifest.json
 

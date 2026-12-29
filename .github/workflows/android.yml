@@ -5,6 +5,7 @@ on:
     branches: [ "main", "master" ]
     paths:
       - "android-reference/**"
+      - "scripts/prepare_seed.py"
       - "scripts/sync_live_seed.py"
       - "scripts/android_startup.sh"
       - ".github/workflows/android.yml"
@@ -16,7 +17,7 @@ on:
         default: true
         type: boolean
       refresh_live_seed:
-        description: "Fetch fresh vocabulary seed from live server instead of using committed seed"
+        description: "Fetch fresh vocabulary seed from live server once in prepare-apk-seed for APK packaging"
         required: false
         default: false
         type: boolean
@@ -33,14 +34,14 @@ on:
   workflow_dispatch:
     inputs:
       refresh_live_seed:
-        description: "Fetch fresh vocabulary seed from live server instead of using committed seed"
+        description: "Fetch fresh vocabulary seed from live server once in prepare-apk-seed for APK packaging"
         required: false
         default: false
         type: boolean
 
 jobs:
   unit-tests:
-    name: Android Version Guard & JVM Unit Tests
+    name: Android Version Guard & JVM Unit Tests (Offline Verified Seed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -53,7 +54,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Set up Python for version guard and live seed sync
+      - name: Set up Python for version guard and offline seed verification
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -65,28 +66,18 @@ jobs:
           BASE_SHA: ${{ inputs.base_sha || github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ inputs.head_sha || github.sha }}
         run: |
-          python3 -m unittest tests/test_android_version_sync.py -v
+          python3 -m unittest tests/test_android_version_sync.py tests/test_prepare_seed.py tests/test_sync_live_seed.py -v
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
             python3 scripts/bump_android_version.py --check-sync
           else
             python3 scripts/bump_android_version.py --check-git-diff "$BASE_SHA" "$HEAD_SHA"
           fi
 
-      - name: Sync fresh vocabulary seed from live Yadin server
+      - name: Materialize and verify offline reproducible vocabulary seed
         working-directory: .
-        env:
-          FORCE_REFRESH: ${{ inputs.refresh_live_seed == true }}
         run: |
-          if [ "$FORCE_REFRESH" = "true" ] || \
-             [ ! -s android-reference/seed/seed_manifest.json ] || \
-             [ ! -s android-reference/seed/vocabulary_seed.json.gz ] || \
-             [ ! -s android-reference/app/src/main/assets/seed/vocabulary_seed.json ] || \
-             [ ! -s android-reference/app/src/main/assets/seed/seed_meta.json ]; then
-            echo "Seed artifacts missing or refresh_live_seed=true; running scripts/sync_live_seed.py..."
-            python3 scripts/sync_live_seed.py
-          else
-            echo "Using existing vocabulary seed artifacts present in workspace."
-          fi
+          python3 scripts/prepare_seed.py
+          python3 scripts/prepare_seed.py --verify-only
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -140,9 +131,49 @@ jobs:
             android-reference/app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
 
+  prepare-apk-seed:
+    name: Prepare Verified Seed Artifact for APK
+    needs: unit-tests
+    if: github.event_name != 'workflow_call' || inputs.build_apk == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python for seed preparation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Prepare and verify seed package for APK build
+        env:
+          REFRESH_LIVE_SEED: ${{ inputs.refresh_live_seed == true }}
+        run: |
+          if [ "$REFRESH_LIVE_SEED" = "true" ]; then
+            echo "Explicit refresh_live_seed=true; fetching fresh seed from live Yadin server once..."
+            python3 scripts/sync_live_seed.py --root .
+          else
+            echo "Using repository-pinned offline seed package (no live host download)."
+            python3 scripts/prepare_seed.py --root .
+          fi
+          python3 scripts/prepare_seed.py --root . --verify-only
+
+      - name: Upload verified APK seed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yadin-verified-apk-seed
+          path: |
+            android-reference/seed/seed_manifest.json
+            android-reference/seed/vocabulary_seed.json.gz
+            android-reference/app/src/main/assets/seed/seed_meta.json
+          if-no-files-found: error
+
   build:
     name: Build Signed Debug APK
-    needs: unit-tests
+    needs: prepare-apk-seed
     if: github.event_name != 'workflow_call' || inputs.build_apk == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -156,26 +187,22 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Set up Python for live seed sync
+      - name: Download verified APK seed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: yadin-verified-apk-seed
+          path: .
+
+      - name: Set up Python for artifact seed verification
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Sync fresh vocabulary seed from live Yadin server
+      - name: Expand and verify downloaded seed artifact
         working-directory: .
-        env:
-          FORCE_REFRESH: ${{ inputs.refresh_live_seed == true }}
         run: |
-          if [ "$FORCE_REFRESH" = "true" ] || \
-             [ ! -s android-reference/seed/seed_manifest.json ] || \
-             [ ! -s android-reference/seed/vocabulary_seed.json.gz ] || \
-             [ ! -s android-reference/app/src/main/assets/seed/vocabulary_seed.json ] || \
-             [ ! -s android-reference/app/src/main/assets/seed/seed_meta.json ]; then
-            echo "Seed artifacts missing or refresh_live_seed=true; running scripts/sync_live_seed.py..."
-            python3 scripts/sync_live_seed.py
-          else
-            echo "Using existing vocabulary seed artifacts present in workspace."
-          fi
+          python3 scripts/prepare_seed.py --root .
+          python3 scripts/prepare_seed.py --root . --verify-only
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -233,6 +260,7 @@ jobs:
           ./gradlew assembleDebug -PyadinVersionCode="${AUTO_VERSION_CODE}" --no-daemon --stacktrace
 
           sha256sum app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:

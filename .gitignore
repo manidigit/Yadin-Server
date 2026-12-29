@@ -25,9 +25,6 @@ android-reference/app/build/
 android-reference/.build-outputs/
 android-reference/local.properties
 
-# Generated live-server Android vocabulary seed artifacts (fetched at build time)
+# Uncompressed Android seed JSON (materialized deterministically from vocabulary_seed.json.gz via scripts/prepare_seed.py)
 android-reference/app/src/main/assets/seed/vocabulary_seed.json
-android-reference/app/src/main/assets/seed/seed_meta.json
-android-reference/seed/vocabulary_seed.json.gz
-android-reference/seed/seed_manifest.json
 

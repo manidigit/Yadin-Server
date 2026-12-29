@@ -71,7 +71,7 @@ tasks.register("packageRemoteSeed") {
         val downloadUrl = (project.findProperty("downloadUrl") as? String)?.takeIf { it.isNotBlank() }
             ?: "https://yadin.manico.es/yadin/api/v1/vocabulary/snapshot"
         val changelogFa = (project.findProperty("changelogFa") as? String)?.takeIf { it.isNotBlank() }
-            ?: "همگام‌سازی خودکار بانک واژگان از سرور یادین (بازبینی $seedRevision)."
+            ?: "همگام‌سازی خودکار بانک کلمات از سرور یادین (بازبینی $seedRevision)."
         val changelogEn = (project.findProperty("changelogEn") as? String)?.takeIf { it.isNotBlank() }
             ?: "Live vocabulary database synced from Yadin server (revision $seedRevision)."
 

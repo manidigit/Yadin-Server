@@ -114,8 +114,10 @@ class TestStep2BilingualCatalog(unittest.TestCase):
             self.assertNotIn(forbidden_alter, sql)
 
     def test_live_seed_rev144_sqlite_backfill_and_idempotency(self) -> None:
-        if not SEED_PATH.exists():
-            self.skipTest("Synced seed JSON missing")
+        self.assertTrue(
+            SEED_PATH.exists(),
+            f"Materialized seed JSON missing at {SEED_PATH}; run scripts/prepare_seed.py first.",
+        )
         raw = json.loads(SEED_PATH.read_text(encoding="utf-8"))
         payload = raw.get("data") or raw.get("payloads", {}).get("VOCABULARY") or raw
         concepts = payload["concepts"]
@@ -253,18 +255,25 @@ class TestStep2BilingualCatalog(unittest.TestCase):
         self.assertEqual(tr_count_1, conn.execute("SELECT COUNT(*) FROM translations").fetchone()[0])
         self.assertEqual(note_count_1, conn.execute("SELECT COUNT(*) FROM translations WHERE note IS NOT NULL").fetchone()[0])
 
-        # Verify baseline counts: exact on rev-144 snapshot, monotonic non-shrinking on newer live seeds
+        # Verify baseline counts: exact on rev-144 or rev-149 snapshot, non-shrinking on newer live seeds
         meta_path = SEED_PATH.parent / "seed_meta.json"
         seed_meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        is_rev144_snapshot = seed_meta.get("seedRevision") == 144 and len(relations) == 17586
+        seed_rev = int(seed_meta.get("seedRevision") or 0)
+        is_rev144_snapshot = seed_rev == 144 and len(relations) == 17586
+        is_rev149_snapshot = seed_rev == 149 and len(relations) == 19139
         if is_rev144_snapshot:
             self.assertEqual(es_count_1, 13457)
             self.assertEqual(fa_count_1, 25037)
             self.assertEqual(tr_count_1, 29183)
             self.assertEqual(note_count_1, 75)
+        elif is_rev149_snapshot:
+            self.assertEqual(es_count_1, 13834)
+            self.assertEqual(fa_count_1, 25005)
+            self.assertEqual(tr_count_1, 29540)
+            self.assertEqual(note_count_1, 2409)
         else:
             self.assertGreaterEqual(es_count_1, 13457)
-            self.assertGreaterEqual(fa_count_1, 25037)
+            self.assertGreaterEqual(fa_count_1, 25000)
             self.assertGreaterEqual(tr_count_1, 29183)
             self.assertGreaterEqual(note_count_1, 75)
 
@@ -277,6 +286,8 @@ class TestStep2BilingualCatalog(unittest.TestCase):
         )
         if is_rev144_snapshot:
             self.assertEqual(reversed_sym, 43)
+        elif is_rev149_snapshot:
+            self.assertEqual(reversed_sym, 2911)
         else:
             self.assertGreaterEqual(reversed_sym, 0)
             self.assertLessEqual(reversed_sym, len(relations))

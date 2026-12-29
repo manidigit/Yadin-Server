@@ -70,6 +70,7 @@ import {
   analyzeSpanishHeadword,
   buildAuditExecutionPlan,
   cleanAndExtractWord,
+  hasPersianTranslationOverlap,
   isFalseSpanishGenderPair,
   scanVocabularyForAudit,
 } from '../web/js/domain/vocabularyAudit.js';
@@ -3562,3 +3563,73 @@ test('Requirement 5: Account-wide vs Active-Direction stats isolation, catalogPr
   assert.equal(statsEmptyRev.isCatalogEmpty, true);
   assert.equal(statsEmptyRev.catalogPreparing, false);
 });
+
+// =============================================================================
+// 26. VocabularyAudit Grammatical Exclusions, Homographs & Strict Persian Overlap
+// =============================================================================
+test('VocabularyAudit excludes valid grammatical pairs and homographs while flagging genuine typos', () => {
+  const mkConcept = (id, es, faList) => ({
+    id,
+    scope: 'global',
+    entryType: 'WORD',
+    defaultDifficulty: 'MEDIUM',
+    active: true,
+    categoryIds: [],
+    contents: [
+      { languageCode: 'es', contentType: 'term', text: es, translationIndex: 0 },
+      ...faList.map((t, idx) => ({
+        languageCode: 'fa',
+        contentType: 'translation',
+        text: t,
+        translationIndex: idx,
+      })),
+    ],
+  });
+
+  // Strict Persian overlap preserves ZWNJ compounds and rejects derivational false positives
+  assert.equal(hasPersianTranslationOverlap(['موسیقی‌دان'], ['موسیقی']), false);
+  assert.equal(hasPersianTranslationOverlap(['شیمی‌دان'], ['شیمی']), false);
+  assert.equal(hasPersianTranslationOverlap(['فیزیک‌دان'], ['فیزیک']), false);
+  assert.equal(hasPersianTranslationOverlap(['شاهد'], ['شاهدان']), true);
+  assert.equal(hasPersianTranslationOverlap(['گربه'], ['گربه خانگی']), true);
+
+  // Grammatical pairs and homographs must neither false-merge nor false-flag as suspicious
+  const cleanReport = scanVocabularyForAudit([
+    mkConcept('g1a', 'anda', ['بیا، بفرما، برو']),
+    mkConcept('g1b', 'andar', ['راه رفتن', 'بیا، بفرما، برو']),
+    mkConcept('g2a', 'ayuda', ['کمک']),
+    mkConcept('g2b', 'Ayudar', ['کمک']),
+    mkConcept('g3a', '¡Tranquilo!', ['آرام باش!']),
+    mkConcept('g3b', '¡Tranquila!', ['آرام باش!']),
+    mkConcept('g4a', 'El perdón', ['ببخشید']),
+    mkConcept('g4b', 'perdone', ['ببخشید']),
+    mkConcept('g5a', 'patinazo', ['سُر خوردن']),
+    mkConcept('g5b', 'Patinar', ['سُر خوردن']),
+    mkConcept('g6a', 'El manual', ['راهنما']),
+    mkConcept('g6b', 'Manuales', ['راهنما']),
+    mkConcept('h1a', 'Pasa', ['برگزار می‌شود']),
+    mkConcept('h1b', 'la pasa', ['کشمش']),
+    mkConcept('h2a', 'El valor', ['شجاعت']),
+    mkConcept('h2b', 'los valores', ['ارزش‌ها']),
+    mkConcept('h3a', 'vero / vera', ['راستین']),
+    mkConcept('h3b', 'la vera', ['لبه']),
+    mkConcept('h4a', 'el músico', ['نوازنده', 'موسیقی‌دان']),
+    mkConcept('h4b', 'la música', ['موسیقی']),
+  ]);
+  assert.equal(cleanReport.mergedGroups.length, 0);
+  assert.equal(
+    cleanReport.reviewItems.filter((r) => r.kind === 'SUSPICIOUS_DUPLICATE').length,
+    0
+  );
+
+  // Real near-spelling typo with identical Persian translation MUST still be flagged
+  const typoReport = scanVocabularyForAudit([
+    mkConcept('t1', 'tienes', ['داری']),
+    mkConcept('t2', 'tienen', ['داری']),
+  ]);
+  assert.equal(
+    typoReport.reviewItems.filter((r) => r.kind === 'SUSPICIOUS_DUPLICATE').length,
+    1
+  );
+});
+

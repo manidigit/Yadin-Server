@@ -174,7 +174,7 @@
 | بخش | فناوری و مسیر |
 | --- | --- |
 | **وب** | HTML، CSS و JavaScript بدون مرحلهٔ build، رابط RTL فارسی و متن LTR اسپانیایی، IndexedDB. [`web/`](web/) |
-| **اندروید** | Kotlin، Jetpack Compose و [Room](docs/Yadin-Specification.md#s4). فایل دیتابیس اولیه دیگر در گیت‌هاب ذخیره نمی‌شود و هنگام بیلد از سرور زنده ساخته می‌شود (`scripts/sync_live_seed.py`). [ساخت و امضای اندروید](docs/Yadin-Specification.md#s18) |
+| **اندروید** | Kotlin، Jetpack Compose و [Room](docs/Yadin-Specification.md#s4). بستهٔ فشرده و معتبر کلمات (`vocabulary_seed.json.gz` و `seed_meta.json`) در مخزن نگهداری شده و در تست‌های واحد به‌صورت آفلاین با `scripts/prepare_seed.py` و بررسی SHA-256 آماده می‌شود؛ دریافت زنده (`scripts/sync_live_seed.py`) فقط با درخواست صریح در مرحلهٔ بسته‌بندی APK انجام می‌گیرد. [ساخت و امضای اندروید](docs/Yadin-Specification.md#s18) |
 | **API** | PHP 8.3 و MariaDB 10.6+، مسیرهای نسخه‌دار `/api/v1` و ثبت مهاجرت‌های SQL. [`src/`](src/) · [`database/`](database/) |
 | **همگام‌سازی** | `/sync/push` و `/sync/pull` برای صف تغییرات، مدیریت نسخه‌ها و جلوگیری از ثبت دوبارهٔ تلاش مرور. [معماری وب](docs/Yadin-Specification.md#s12) |
 | **انتشار** | اعتبارسنجی PHP و وب در GitHub Actions و انتقال به cPanel با FTPS. بیلد اندروید بعد از تست، APK را با کلید ثابت پروژه امضا می‌کند. [کارهای خودکار](.github/workflows/) |
@@ -212,7 +212,7 @@ cd android-reference
 
 ## مستندات پروژه
 
-آخرین به‌روزرسانی: **۲۸ دسامبر ۲۰۲۶** · نسخهٔ اندروید: **`6.7`** · طرح پایگاه محلی Room: **`19`** · معماری چندزبانه مستقل فارسی/اسپانیایی (نسخه ۵: مراحل ۱ تا ۴ در کد انجام شده، پایش زنده و تست دستی باقی‌مانده).
+آخرین به‌روزرسانی: **۲۹ دسامبر ۲۰۲۶** · نسخهٔ اندروید: **`6.8`** · طرح پایگاه محلی Room: **`19`** · معماری چندزبانه مستقل فارسی/اسپانیایی (نسخه ۵: مراحل ۱ تا ۴ در کد انجام شده، پایش زنده و تست دستی باقی‌مانده).
 
 [نمایه و راهنمای جامع مستندات](docs/README.md) · [سند جامع یادین و فهرست فصل‌ها](docs/Yadin-Specification.md) · [گزارش ممیزی فنی](docs/YADIN_TECHNICAL_AUDIT_REPORT.md)
 

@@ -885,6 +885,9 @@ object TextUtilities {
     fun isFalseSpanishGenderPair(wordA: String, wordB: String): Boolean =
         SpanishMorphology.isFalseSpanishGenderPair(wordA, wordB)
 
+    fun isFalseSpanishPluralPair(wordA: String, wordB: String): Boolean =
+        SpanishMorphology.isFalseSpanishPluralPair(wordA, wordB)
+
     fun isSpanishWordMasculineOfFeminine(mascToken: String, femToken: String): Boolean =
         SpanishMorphology.isSpanishWordMasculineOfFeminine(mascToken, femToken)
 

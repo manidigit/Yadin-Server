@@ -27,8 +27,10 @@ import {
   analyzeSpanishHeadword,
   formatPluralFormNote,
   isFalseSpanishGenderPair,
+  isFalseSpanishPluralPair,
   isSpanishMasculineFemininePair,
   isSpanishPhrasePluralOf,
+  isSpanishWordMasculineOfFeminine,
   isSpanishWordPluralOf,
   mergeNotesWithPluralSupport,
   spanishGenderPartnerCandidateKeys,
@@ -68,6 +70,7 @@ export {
   hasPersianTranslationOverlap,
   isAuditItemDismissed,
   isFalseSpanishGenderPair,
+  isFalseSpanishPluralPair,
   isSpanishMasculineFemininePair,
   isSpanishPhrasePluralOf,
   isSpanishWordPluralOf,
@@ -215,8 +218,10 @@ function partitionDuplicateGroups(workingList) {
     for (const vk of vKeys) {
       for (const cand of (byDedupeKey.get(vk) || [])) {
         const candIdx = idToIndex.get(cand.concept.id);
+        const hasBareSlashVsDefiniteArticle =
+          slashItem.spanishAnalysis.articlePrefix === null && cand.spanishAnalysis.isDefiniteArticle;
         if (candIdx === undefined || find(candIdx) === find(slashIdx) || seen.has(cand.concept.id)) continue;
-        if (hasToneConflict([slashItem, cand])) continue;
+        if (hasBareSlashVsDefiniteArticle || hasToneConflict([slashItem, cand])) continue;
         seen.add(cand.concept.id);
         matched.push(cand);
       }
@@ -356,12 +361,33 @@ function partitionDuplicateGroups(workingList) {
         if (pairedNear.has(pairId)) continue;
         const keyA = a.spanishAnalysis.accentInsensitiveKey;
         const keyB = b.spanishAnalysis.accentInsensitiveKey;
-        if (hasToneConflict([a, b]) || isFalseSpanishGenderPair(keyA, keyB)) continue;
+        if (
+          hasToneConflict([a, b])
+          || isFalseSpanishGenderPair(keyA, keyB)
+          || isFalseSpanishPluralPair(keyA, keyB)
+        ) {
+          continue;
+        }
         const aInf = /(?:ar|er|ir)$/.test(keyA);
         const bInf = /(?:ar|er|ir)$/.test(keyB);
         const aPart = /(?:ando|iendo)$/.test(keyA);
         const bPart = /(?:ando|iendo)$/.test(keyB);
         if (aInf !== bInf || aPart || bPart) continue;
+        const isRegularGenderCounterpart =
+          (isSpanishWordMasculineOfFeminine(keyA, keyB)
+            && a.spanishAnalysis.gender !== 'FEMININE'
+            && b.spanishAnalysis.gender !== 'MASCULINE')
+          || (isSpanishWordMasculineOfFeminine(keyB, keyA)
+            && b.spanishAnalysis.gender !== 'FEMININE'
+            && a.spanishAnalysis.gender !== 'MASCULINE');
+        if (isRegularGenderCounterpart) continue;
+        if (isSpanishMasculineFemininePair(a.spanishAnalysis, b.spanishAnalysis, a.allPersian, b.allPersian)) continue;
+        if (
+          isSpanishPhrasePluralOf(a.spanishAnalysis, b.spanishAnalysis, a.allPersian)
+          || isSpanishPhrasePluralOf(b.spanishAnalysis, a.spanishAnalysis, b.allPersian)
+        ) {
+          continue;
+        }
 
         if (areSpanishNearSpellingVariants(keyA, keyB)) {
           pairedNear.add(pairId);

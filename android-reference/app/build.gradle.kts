@@ -43,30 +43,56 @@ val seedPkgFile = rootProject.file("seed/vocabulary_seed.json.gz")
 val seedManifestFile = rootProject.file("seed/seed_manifest.json")
 val refreshLiveSeed = (project.findProperty("refreshLiveSeed") as? String)?.toBoolean() == true
 
-if (refreshLiveSeed) {
+run {
     val repoRoot = rootProject.projectDir.parentFile
-    val syncScript = File(repoRoot, "scripts/sync_live_seed.py")
-    if (syncScript.exists()) {
-        try {
-            logger.lifecycle("Explicit refreshLiveSeed=true requested; syncing live DB from yadin.manico.es...")
-            val proc = ProcessBuilder("python3", syncScript.absolutePath, "--root", repoRoot.absolutePath)
-                .directory(repoRoot)
-                .inheritIO()
-                .start()
-            val code = proc.waitFor()
-            if (code != 0) {
-                logger.warn("scripts/sync_live_seed.py exited with code $code; using bundled seed metadata.")
-            }
-        } catch (e: Exception) {
-            logger.warn("Could not run scripts/sync_live_seed.py: ${e.message}")
+    if (refreshLiveSeed) {
+        val syncScript = File(repoRoot, "scripts/sync_live_seed.py")
+        if (!syncScript.exists()) {
+            throw GradleException("Live seed sync requested (refreshLiveSeed=true), but script is missing: ${syncScript.absolutePath}")
+        }
+        logger.lifecycle("Explicit refreshLiveSeed=true requested; syncing live DB from yadin.manico.es...")
+        val proc = ProcessBuilder("python3", syncScript.absolutePath, "--root", repoRoot.absolutePath)
+            .directory(repoRoot)
+            .inheritIO()
+            .start()
+        val code = proc.waitFor()
+        if (code != 0) {
+            throw GradleException("scripts/sync_live_seed.py exited with code $code; refusing to fall back to stale or partial seed.")
+        }
+    }
+
+    val prepareScript = File(repoRoot, "scripts/prepare_seed.py")
+    if (prepareScript.exists()) {
+        val proc = ProcessBuilder("python3", prepareScript.absolutePath, "--root", repoRoot.absolutePath)
+            .directory(repoRoot)
+            .inheritIO()
+            .start()
+        val code = proc.waitFor()
+        if (code != 0) {
+            throw GradleException("scripts/prepare_seed.py failed with exit code $code; seed verification failed.")
         }
     }
 }
 
-val seedMetaRaw = if (seedMetaFile.exists()) seedMetaFile.readText(Charsets.UTF_8) else ""
-val bundledSeedRevision = Regex("\"seedRevision\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 135
-val bundledSeedVersion = Regex("\"seedVersion\"\\s*:\\s*\"([^\"]+)\"").find(seedMetaRaw)?.groupValues?.get(1) ?: "rev_$bundledSeedRevision"
-val bundledSeedConceptCount = Regex("\"conceptCount\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 13465
+if (!seedMetaFile.exists() || seedMetaFile.length() == 0L ||
+    !seedAssetFile.exists() || seedAssetFile.length() == 0L ||
+    !seedPkgFile.exists() || seedPkgFile.length() == 0L ||
+    !seedManifestFile.exists() || seedManifestFile.length() == 0L
+) {
+    throw GradleException(
+        "Required Android vocabulary seed artifacts are missing or empty. " +
+            "Run python3 scripts/prepare_seed.py from repo root before building."
+    )
+}
+
+val seedMetaRaw = seedMetaFile.readText(Charsets.UTF_8)
+val bundledSeedRevision = Regex("\"seedRevision\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull()
+    ?: throw GradleException("Invalid or missing seedRevision in ${seedMetaFile.path}")
+val bundledSeedVersion = Regex("\"seedVersion\"\\s*:\\s*\"([^\"]+)\"").find(seedMetaRaw)?.groupValues?.get(1)
+    ?.takeIf { it.isNotBlank() }
+    ?: throw GradleException("Invalid or missing seedVersion in ${seedMetaFile.path}")
+val bundledSeedConceptCount = Regex("\"conceptCount\"\\s*:\\s*(\\d+)").find(seedMetaRaw)?.groupValues?.get(1)?.toIntOrNull()
+    ?: throw GradleException("Invalid or missing conceptCount in ${seedMetaFile.path}")
 
 android {
     namespace = "com.manidigit.yadin"

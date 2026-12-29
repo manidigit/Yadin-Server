@@ -2,6 +2,19 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 6.8 — 2026-12-29
+
+<!-- android:6.8:fa -->
+جداسازی کامل تست‌های واحد از هاست زنده با بسته آفلاین و بررسی checksum، بهبود دقت تفکیک هم‌نگاره‌ها و جمع‌های واژه‌شده، و پایدارسازی پایپ‌لاین CI/CD
+<!-- /android -->
+
+<!-- android:6.8:en -->
+Decouple JVM tests from live host using checksum-verified offline seed artifacts, harden homograph/lexicalized-plural audit boundaries, and stabilize CI/CD live probes
+<!-- /android -->
+
+- **تفکیک و پایدارسازی پایپ‌لاین (اندروید و GitHub Actions):** ثبت فایل‌های نسخه ۱۴۹ کلمات (`vocabulary_seed.json.gz`، `seed_manifest.json` و `seed_meta.json`) همراه با اسکریپت `scripts/prepare_seed.py` برای تولید و راستی‌آزمایی آفلاین SHA-256، حذف وابستگی تست‌های JVM به هاست زنده، انتقال artifact معتبر بین jobها و مقاوم‌سازی بررسی سلامت `deploy.yml` بدون غیرفعال‌سازی SSL.
+- **اصلاح ریشه‌ای پالایش کلمات (اندروید و وب):** تفکیک دقیق هم‌نگاره‌های دارای حرف تعریف (`Pasa / la pasa`، `El valor / los valores`)، حفاظت از فرم‌های اسلش‌دار بدون حرف تعریف و جفت‌های غیرتکراری دستوری/صرفی (`anda / andar`، `ayuda / Ayudar`، `¡Tranquilo! / ¡Tranquila!`، `El perdón / perdone`، `patinazo / Patinar`، `El manual / Manuales`) و همگام‌سازی کامل تست‌های واحد.
+
 ## Android 6.7 — 2026-12-28
 
 <!-- android:6.7:fa -->

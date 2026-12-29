@@ -190,6 +190,9 @@ internal object VocabularyAuditPartitioner {
             val toneConflict = hasToneConflict(items)
             val hasOverlap = hasGroupTranslationOverlap(items)
 
+            val hasArticleVsBare = items.any { it.spanishAnalysis.articlePrefix != null } &&
+                items.any { it.spanishAnalysis.articlePrefix == null }
+
             val hasOnlyIndefiniteVsBare = items.none { it.spanishAnalysis.isDefiniteArticle } &&
                 items.any { it.spanishAnalysis.articlePrefix != null && !it.spanishAnalysis.isDefiniteArticle } &&
                 items.any { it.spanishAnalysis.articlePrefix == null }
@@ -197,6 +200,7 @@ internal object VocabularyAuditPartitioner {
             val isDefiniteDuplicate = when {
                 toneConflict -> false
                 hasGenderConflict -> hasOverlap
+                hasArticleVsBare -> hasOverlap
                 hasOnlyIndefiniteVsBare -> hasOverlap
                 else -> true
             }
@@ -224,7 +228,10 @@ internal object VocabularyAuditPartitioner {
                 .flatMap { variantKey -> byDedupeKey[variantKey].orEmpty() }
                 .filter { candidate ->
                     val candIdx = idToIndex[candidate.concept.id] ?: return@filter false
+                    val hasBareSlashVsDefiniteArticle =
+                        slashItem.spanishAnalysis.articlePrefix == null && candidate.spanishAnalysis.isDefiniteArticle
                     find(candIdx) != find(slashIdx) &&
+                        !hasBareSlashVsDefiniteArticle &&
                         !hasToneConflict(listOf(slashItem, candidate))
                 }
                 .distinctBy { it.concept.id }
@@ -271,6 +278,10 @@ internal object VocabularyAuditPartitioner {
                             pluralAnalysis = pluralItem.spanishAnalysis,
                             singularAnalysis = singItem.spanishAnalysis,
                             pluralPersianTranslations = pluralItem.allPersianTranslations()
+                        ) &&
+                        TextUtilities.hasPersianTranslationOverlap(
+                            pluralItem.allPersianTranslations(),
+                            singItem.allPersianTranslations()
                         ) &&
                         !hasToneConflict(listOf(singItem, pluralItem))
                 }
@@ -357,12 +368,23 @@ internal object VocabularyAuditPartitioner {
                     if (pairId in pairedNearKeys) continue
                     val keyA = a.spanishAnalysis.accentInsensitiveKey
                     val keyB = b.spanishAnalysis.accentInsensitiveKey
-                    if (hasToneConflict(listOf(a, b)) || TextUtilities.isFalseSpanishGenderPair(keyA, keyB)) continue
+                    if (hasToneConflict(listOf(a, b)) ||
+                        TextUtilities.isFalseSpanishGenderPair(keyA, keyB) ||
+                        TextUtilities.isFalseSpanishPluralPair(keyA, keyB)
+                    ) continue
                     val aInf = Regex("(?:ar|er|ir)$").matches(keyA)
                     val bInf = Regex("(?:ar|er|ir)$").matches(keyB)
                     val aPart = Regex("(?:ando|iendo)$").matches(keyA)
                     val bPart = Regex("(?:ando|iendo)$").matches(keyB)
                     if (aInf != bInf || aPart || bPart) continue
+                    val isRegularGenderCounterpart =
+                        (TextUtilities.isSpanishWordMasculineOfFeminine(keyA, keyB) &&
+                            a.spanishAnalysis.gender != TextUtilities.SpanishArticleGender.FEMININE &&
+                            b.spanishAnalysis.gender != TextUtilities.SpanishArticleGender.MASCULINE) ||
+                        (TextUtilities.isSpanishWordMasculineOfFeminine(keyB, keyA) &&
+                            b.spanishAnalysis.gender != TextUtilities.SpanishArticleGender.FEMININE &&
+                            a.spanishAnalysis.gender != TextUtilities.SpanishArticleGender.MASCULINE)
+                    if (isRegularGenderCounterpart) continue
                     if (TextUtilities.isSpanishMasculineFemininePair(a.spanishAnalysis, b.spanishAnalysis, a.allPersianTranslations(), b.allPersianTranslations())) continue
                     if (TextUtilities.isSpanishPhrasePluralOf(a.spanishAnalysis, b.spanishAnalysis, a.allPersianTranslations()) ||
                         TextUtilities.isSpanishPhrasePluralOf(b.spanishAnalysis, a.spanishAnalysis, b.allPersianTranslations())

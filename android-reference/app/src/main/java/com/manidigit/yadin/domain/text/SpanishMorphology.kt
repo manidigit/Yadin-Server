@@ -12,7 +12,7 @@ object SpanishMorphology {
 
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
-    private val PERSIAN_NON_ALNUM_REGEX = Regex("""[\u200C\u200F\u200E\s\-_،,.;؛:!؟?()\[\]«»"'/\\]+""")
+    private val PERSIAN_WORD_TOKEN_SPLIT_REGEX = Regex("""[\u200F\u200E\s\-_،,.;؛:!؟?()\[\]«»"'/\\]+""")
     private val PARENTHETICAL_BLOCK_REGEX = Regex("""\([^)]*\)""")
 
     enum class SpanishArticleGender {
@@ -223,11 +223,16 @@ object SpanishMorphology {
                     isSlashDualForm = true
                     slashVariantKeys = variantKeys
                 } else if (variantKeys.size == 2) {
-                    isSlashDualForm = true
-                    slashVariantKeys = variantKeys
-                    if (partAnalyses.all { it.first != null }) {
-                        gender = SpanishArticleGender.BOTH
-                        isDefinite = partAnalyses.any { it.third.first }
+                    val isAbbrevExpanded = secondPartRaw.lowercase(Locale.ROOT) in setOf("a", "as", "o", "os")
+                    val bothHaveArticles = partAnalyses.all { it.first != null }
+                    val bothSingleWord = variantKeys.all { " " !in it }
+                    if (isAbbrevExpanded || bothHaveArticles || bothSingleWord) {
+                        isSlashDualForm = true
+                        slashVariantKeys = variantKeys
+                        if (bothHaveArticles) {
+                            gender = SpanishArticleGender.BOTH
+                            isDefinite = partAnalyses.any { it.third.first }
+                        }
                     }
                 }
             }
@@ -299,7 +304,30 @@ object SpanishMorphology {
         "empuje" to "empujon",
         "imperio" to "imperial",
         "portal" to "portada",
-        "egoista" to "egoismo"
+        "egoista" to "egoismo",
+        "cabello" to "cabellera",
+        "isla" to "isleta",
+        "pasaje" to "paso",
+        "anda" to "andale",
+        "suponemos" to "supongo",
+        "perdon" to "perdone",
+        "cruce" to "crucero",
+        "compania" to "companero",
+        "cuanto" to "cuan",
+        "comision" to "comite",
+        "bolso" to "bolsa",
+        "parada" to "paradero",
+        "excepcion" to "excepto",
+        "que malo" to "que mal",
+        "distinta" to "distintivo",
+        "escalera" to "escalon",
+        "inocente" to "inocencia",
+        "nave" to "navio",
+        "montana" to "monte",
+        "carro" to "carreta",
+        "coro" to "coral",
+        "celestial" to "celeste",
+        "prado" to "pradera"
     )
 
     /**
@@ -313,7 +341,7 @@ object SpanishMorphology {
         if (a.isEmpty() || b.isEmpty() || a == b) return false
         if (a.length < 4 || b.length < 4) return false
         if (kotlin.math.abs(a.length - b.length) > 2) return false
-        if (isFalseSpanishGenderPair(a, b)) return false
+        if (isFalseSpanishGenderPair(a, b) || isFalseSpanishPluralPair(a, b)) return false
         if ((a to b) in SPANISH_DISTINCT_NEAR_SPELLING_PAIRS || (b to a) in SPANISH_DISTINCT_NEAR_SPELLING_PAIRS) return false
         if (a == "${b}se" || b == "${a}se") return false
 
@@ -355,9 +383,9 @@ object SpanishMorphology {
 
         val derivationalSuffixes = listOf("دان", "ستان", "گر", "بان", "چی", "کار", "مند", "ور")
         for (a in keysA) {
-            if (a.length < 5) continue
+            if (a.length < 4) continue
             for (b in keysB) {
-                if (b.length < 5) continue
+                if (b.length < 4) continue
                 val (shorter, longer) = if (a.length <= b.length) a to b else b to a
                 if (longer.length >= 6 && longer.startsWith(shorter)) {
                     val remainder = longer.removePrefix(shorter)
@@ -367,22 +395,25 @@ object SpanishMorphology {
             }
         }
 
-        // Token-level overlap for multi-word phrase/sentence translations
+        // Token-level overlap preserving ZWNJ compounds and concise single-vs-two-token meanings
         val tokensA = atomicA
-            .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_NON_ALNUM_REGEX) }
+            .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_WORD_TOKEN_SPLIT_REGEX) }
             .map { TextUtilities.persianDedupeKey(it) }
             .filter { it.length >= 3 && it !in PERSIAN_STOPWORDS }
             .toSet()
         val tokensB = atomicB
-            .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_NON_ALNUM_REGEX) }
+            .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_WORD_TOKEN_SPLIT_REGEX) }
             .map { TextUtilities.persianDedupeKey(it) }
             .filter { it.length >= 3 && it !in PERSIAN_STOPWORDS }
             .toSet()
 
-        if (tokensA.size >= 2 && tokensB.size >= 2) {
+        if (tokensA.isNotEmpty() && tokensB.isNotEmpty()) {
             val sharedCount = tokensA.intersect(tokensB).size
             val minTokens = minOf(tokensA.size, tokensB.size)
-            if (sharedCount >= 2 || (minTokens >= 2 && sharedCount.toDouble() / minTokens >= 0.5)) {
+            val maxTokens = maxOf(tokensA.size, tokensB.size)
+            if ((tokensA.size >= 2 && tokensB.size >= 2 && (sharedCount >= 2 || sharedCount.toDouble() / minTokens >= 0.5)) ||
+                (sharedCount >= 1 && maxTokens <= 2)
+            ) {
                 return true
             }
         }
@@ -406,8 +437,16 @@ object SpanishMorphology {
         "coma" to "comas",
         "manual" to "manuales",
         "amarillo" to "amarillas",
-        "amarilla" to "amarillas"
+        "amarilla" to "amarillas",
+        "matematica" to "matematicas",
+        "matematico" to "matematicas"
     )
+
+    fun isFalseSpanishPluralPair(wordA: String, wordB: String): Boolean {
+        val a = stripSpanishAccents(wordA.trim().lowercase(Locale.ROOT))
+        val b = stripSpanishAccents(wordB.trim().lowercase(Locale.ROOT))
+        return (a to b) in SPANISH_FALSE_PLURAL_PAIRS || (b to a) in SPANISH_FALSE_PLURAL_PAIRS
+    }
 
     /**
      * Checks whether [pluralToken] is the regular Spanish plural form of [singularToken]

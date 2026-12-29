@@ -61,6 +61,7 @@ jobs:
 
           apk_prefixes = (
               "android-reference/",
+              "scripts/prepare_seed.py",
               "scripts/sync_live_seed.py",
               "scripts/android_startup.sh",
               ".github/workflows/android.yml",
@@ -121,10 +122,12 @@ jobs:
             set -- "$@" "$f"
           done
           node --test "$@"
-      - name: Validate Stage 2A, 2B, and DB optimization Python scripts and unit tests
+      - name: Validate Stage 2A, 2B, seed preparation, and DB optimization Python scripts and unit tests
         run: |
-          python3 -m py_compile scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py
-          python3 -m unittest tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py tests/test_db_optimization_audit.py -v
+          python3 -m py_compile scripts/prepare_seed.py scripts/sync_live_seed.py scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py
+          python3 scripts/prepare_seed.py
+          python3 scripts/prepare_seed.py --verify-only
+          python3 -m unittest tests/test_prepare_seed.py tests/test_sync_live_seed.py tests/test_v5_step2_catalog.py tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py tests/test_db_optimization_audit.py -v
       - name: Check Android version sync (when android-ci is skipped)
         if: needs.detect-changes.outputs.needs_android_tests != 'true'
         run: python3 -m unittest tests/test_android_version_sync.py -v && python3 scripts/bump_android_version.py --check-sync
@@ -301,22 +304,74 @@ jobs:
 
           probe() {
             local url="$1"
-            local code
+            local max_attempts=6
+            local attempt=1
+            local delay=3
+            local code="000"
+            local curl_exit=0
+            local timing=""
+
             echo >&2
             echo "========== $url ==========" >&2
-            rm -f /tmp/yadin-headers.txt /tmp/yadin-body.txt
-            code="$(curl -sS -L --retry 5 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 30 -D /tmp/yadin-headers.txt -o /tmp/yadin-body.txt -w '%{http_code}' "$url" || true)"
-            echo "HTTP_STATUS=${code:-000}" >&2
+
+            while [ "$attempt" -le "$max_attempts" ]; do
+              rm -f /tmp/yadin-headers.txt /tmp/yadin-body.txt
+              set +e
+              timing="$(curl -sS -L --http1.1 --tlsv1.2 \
+                --connect-timeout 15 --max-time 30 \
+                -H "Connection: close" \
+                -D /tmp/yadin-headers.txt -o /tmp/yadin-body.txt \
+                -w 'code=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s err=%{errormsg}' \
+                "$url")"
+              curl_exit=$?
+              set -e
+
+              code="$(printf '%s' "$timing" | sed -n 's/^code=\([0-9][0-9][0-9]\).*/\1/p')"
+              code="${code:-000}"
+              echo "Attempt ${attempt}/${max_attempts}: curl_exit=${curl_exit} ${timing}" >&2
+
+              # Succeed cleanly on 200 OK
+              if [ "$curl_exit" -eq 0 ] && [ "$code" = "200" ]; then
+                break
+              fi
+
+              # Never ignore or retry TLS certificate validation failures (curl exit 60, 51, 77, 83)
+              if [ "$curl_exit" -eq 60 ] || [ "$curl_exit" -eq 51 ] || [ "$curl_exit" -eq 77 ] || [ "$curl_exit" -eq 83 ]; then
+                echo "TLS certificate verification error (curl_exit=${curl_exit}); aborting immediately." >&2
+                break
+              fi
+
+              # Do not mask deterministic HTTP 4xx/500 application errors as transport retries
+              if [ "$curl_exit" -eq 0 ] && [ "$code" != "000" ] && [ "$code" != "429" ] && [ "$code" != "502" ] && [ "$code" != "503" ] && [ "$code" != "504" ]; then
+                echo "Non-transient HTTP status ${code}; failing without blind retry." >&2
+                break
+              fi
+
+              if [ "$attempt" -lt "$max_attempts" ]; then
+                echo "Transient transport/upstream error (curl_exit=${curl_exit}, http=${code}); retrying in ${delay}s..." >&2
+                sleep "$delay"
+                delay=$((delay * 2))
+                if [ "$delay" -gt 20 ]; then delay=20; fi
+              fi
+              attempt=$((attempt + 1))
+            done
+
+            echo "HTTP_STATUS=${code}" >&2
             echo "--- Response headers ---" >&2
             sed -n '1,20p' /tmp/yadin-headers.txt >&2 2>/dev/null || true
             echo "--- Response body (first 1200 bytes) ---" >&2
             head -c 1200 /tmp/yadin-body.txt >&2 2>/dev/null || true
             echo >&2
-            printf '%s\n' "${code:-000}"
+            if [ "$curl_exit" -ne 0 ] && [ "$code" = "200" ]; then
+              printf '%s\n' "000"
+            else
+              printf '%s\n' "$code"
+            fi
           }
+
           root_status="$(probe "https://yadin.manico.es/yadin/" | tail -n 1)"
           sleep 1
-          probe "https://yadin.manico.es/yadin/index.php" >/tmp/yadin-index-status
+          index_status="$(probe "https://yadin.manico.es/yadin/index.php" | tail -n 1)"
           sleep 1
           health_status="$(probe "https://yadin.manico.es/yadin/api/v1/health" | tail -n 1)"
           sleep 1
@@ -326,6 +381,11 @@ jobs:
 
           if [ "$root_status" != "200" ]; then
             echo "Web shell endpoint failed with HTTP $root_status"
+            exit 1
+          fi
+
+          if [ "$index_status" != "200" ]; then
+            echo "Index endpoint failed with HTTP $index_status"
             exit 1
           fi
 

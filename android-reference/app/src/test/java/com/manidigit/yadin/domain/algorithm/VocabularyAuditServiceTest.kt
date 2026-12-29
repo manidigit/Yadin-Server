@@ -2,6 +2,7 @@ package com.manidigit.yadin.domain.algorithm
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -172,6 +173,7 @@ class VocabularyAuditServiceTest {
             java.io.File("src/main/assets/seed/vocabulary_seed.json"),
             java.io.File("app/src/main/assets/seed/vocabulary_seed.json")
         ).filter { it.exists() && it.isFile }
+        assertTrue("Expected offline vocabulary_seed.json to exist for punctuation check", candidateFiles.isNotEmpty())
 
         val esEntryRegex = Regex(""""languageCode":\s*"es",\s*"text":\s*"([^"\\]*)",\s*"canonicalKey":\s*"([^"\\]*)"""")
 
@@ -250,9 +252,9 @@ class VocabularyAuditServiceTest {
         val seedFile = listOf(
             java.io.File("src/main/assets/seed/vocabulary_seed.json"),
             java.io.File("app/src/main/assets/seed/vocabulary_seed.json")
-        ).firstOrNull { it.exists() && it.isFile } ?: return
-
-        val workingList = parseWorkingListFromRawJson(seedFile.readText(Charsets.UTF_8))
+        ).firstOrNull { it.exists() && it.isFile }
+        assertNotNull("Expected offline vocabulary_seed.json to exist for seed audit test", seedFile)
+        val workingList = parseWorkingListFromRawJson(seedFile!!.readText(Charsets.UTF_8))
         var manualReviewCount = 0
         var autoCleanCount = 0
         for (item in workingList) {
@@ -407,5 +409,101 @@ class VocabularyAuditServiceTest {
                 p2.definiteMergeGroups[0].map { it.cleanedResult.cleanSourceText }
             )
         )
+    }
+
+    @Test
+    fun testGrammaticalExclusionsAndHomographProtectionsInAuditPartitioner() {
+        fun makeConcept(
+            id: String,
+            esText: String,
+            faTexts: List<String>
+        ): VocabularyAuditService.ConceptWorkingData {
+            val cleaned = VocabularyAuditService.cleanAndExtractWord(esText)
+            val source = com.manidigit.yadin.data.local.entity.ContentEntity(
+                id = "cnt-es-$id",
+                conceptId = id,
+                languageCode = "es",
+                text = esText,
+                canonicalKey = com.manidigit.yadin.domain.text.TextUtilities.toCanonicalKey(esText),
+                note = null,
+                translationIndex = 0
+            )
+            val targets = faTexts.mapIndexed { idx, fa ->
+                com.manidigit.yadin.data.local.entity.ContentEntity(
+                    id = "cnt-fa-$id-$idx",
+                    conceptId = id,
+                    languageCode = "fa",
+                    text = fa,
+                    canonicalKey = com.manidigit.yadin.domain.text.TextUtilities.toCanonicalKey(fa),
+                    note = null,
+                    translationIndex = idx
+                )
+            }
+            return VocabularyAuditService.ConceptWorkingData(
+                concept = com.manidigit.yadin.data.local.entity.ConceptEntity(
+                    id = id,
+                    categoryId = "cat-1",
+                    entryType = com.manidigit.yadin.domain.model.EntryType.WORD,
+                    active = true,
+                    scope = "global",
+                    languageCode = "es",
+                    fullText = esText,
+                    createdAt = 100L,
+                    updatedAt = 100L
+                ),
+                sourceContent = source,
+                targetContents = targets,
+                learningState = null,
+                allLearningStates = emptyList(),
+                allDifficultyStates = emptyList(),
+                categoryIds = listOf("cat-1"),
+                cleanedResult = cleaned,
+                spanishAnalysis = com.manidigit.yadin.domain.text.TextUtilities.analyzeSpanishHeadword(cleaned.cleanSourceText)
+            )
+        }
+
+        // 1. Six grammatical/distinct pairs that must NEVER appear in suspiciousGroups or false definite merges
+        val safePairs = listOf(
+            makeConcept("s1a", "anda", listOf("بیا، بفرما، برو")),
+            makeConcept("s1b", "andar", listOf("راه رفتن", "بیا، بفرما، برو")),
+            makeConcept("s2a", "ayuda", listOf("کمک")),
+            makeConcept("s2b", "Ayudar", listOf("کمک")),
+            makeConcept("s3a", "¡Tranquilo!", listOf("آرام باش!")),
+            makeConcept("s3b", "¡Tranquila!", listOf("آرام باش!")),
+            makeConcept("s4a", "El perdón", listOf("ببخشید")),
+            makeConcept("s4b", "perdone", listOf("ببخشید")),
+            makeConcept("s5a", "patinazo", listOf("سُر خوردن")),
+            makeConcept("s5b", "Patinar", listOf("سُر خوردن")),
+            makeConcept("s6a", "El manual", listOf("راهنما")),
+            makeConcept("s6b", "Manuales", listOf("راهنما"))
+        )
+        val safePartition = VocabularyAuditService.partitionDuplicateGroups(safePairs)
+        assertEquals(0, safePartition.definiteMergeGroups.size)
+        assertEquals(0, safePartition.suspiciousGroups.size)
+
+        // 2. Bare-vs-definite homographs and lexicalized plurals must NOT auto-merge
+        val homographPairs = listOf(
+            makeConcept("h1a", "Pasa", listOf("برگزار می‌شود")),
+            makeConcept("h1b", "la pasa", listOf("کشمش")),
+            makeConcept("h2a", "mañana", listOf("فردا")),
+            makeConcept("h2b", "el mañana", listOf("آینده")),
+            makeConcept("h3a", "El valor", listOf("شجاعت", "دلیری")),
+            makeConcept("h3b", "los valores", listOf("ارزش‌ها", "اصول اخلاقی")),
+            makeConcept("h4a", "vero / vera", listOf("راستین")),
+            makeConcept("h4b", "la vera", listOf("لبه")),
+            makeConcept("h5a", "el músico", listOf("نوازنده", "موسیقی‌دان")),
+            makeConcept("h5b", "la música", listOf("موسیقی"))
+        )
+        val homographPartition = VocabularyAuditService.partitionDuplicateGroups(homographPairs)
+        assertEquals(0, homographPartition.definiteMergeGroups.size)
+
+        // 3. Genuine typo with identical Persian translation MUST still be flagged as suspicious
+        val typoPartition = VocabularyAuditService.partitionDuplicateGroups(
+            listOf(
+                makeConcept("t1", "tienes", listOf("داری")),
+                makeConcept("t2", "tienen", listOf("داری"))
+            )
+        )
+        assertEquals(1, typoPartition.suspiciousGroups.size)
     }
 }
