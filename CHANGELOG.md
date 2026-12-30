@@ -2,6 +2,14 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## به‌روزرسانی سرور (PHP) — 2026-12-30
+
+- **موج هجدهم استانداردسازی و ماژولارسازی سه سرویس طولانی سرور (`D124` — بدون تغییر رفتار، بدون حذف فایل و بدون تغییر کد اندروید/نسخه `7.2`):**
+  - `src/Services/PersonalVocabularyService.php` (`1,056` ← `639` خط): استخراج مدیریت دسته‌بندی‌های شخصی و اعتبارسنجی/جایگزینی ورودی‌ها به `src/Services/PersonalVocabularyHelper.php` (`522` خط) همراه با حفظ امضاهای عمومی و قرارداد `VocabularyQueryService::RELATION_SCOPE_PERSONAL`.
+  - `src/Services/VocabularyQueryService.php` (`1,375` ← `881` خط): استخراج گزارش روابط عمومی، بررسی مکان‌نما و تفکیک وضعیت روابط به `src/Services/VocabularyRelationDiagnosticsHelper.php` (`573` خط) با حفظ `buildRelationValidityClause`، قراردادهای `getChanges()` / `hydrateConcepts()` و نشانگرهای ممیزی چندزبانه.
+  - `src/Services/SyncService.php` (`3,232` ← `979` خط): استخراج قالب‌بندی پیام‌ها/تشخیص انقضای مکان‌نما/پیش‌بارگذاری عملیات به `src/Services/SyncPayloadFormatters.php` (`473` خط)، همگام‌سازی دوتایی `user_card_state` به `src/Services/SyncUserCardStateHelper.php` (`462` خط)، پردازش عملیات مرور/جلسه/تاریخچه به `src/Services/SyncReviewApplierHelper.php` (`969` خط)، و پردازش دستاوردها/تنظیمات/محتوای شخصی به `src/Services/SyncPersonalApplierHelper.php` (`626` خط) با حفظ قراردادهای `pull()`، `push()`، `applyUserCardState()`، `recordReviewAggregate()`، `getCutoverStatus()` و `readUserCardStateMap()`.
+  - **تکمیل استانداردسازی فایل‌های طولانی:** اکنون تمامی فایل‌های `src/Services/*.php`، `web/js/**/*.js` و فایل‌های اصلی کاتلین اندروید زیر سقف `1,000` خط قرار دارند و تمام **`170/170`** تست Node و **`103/103`** تست Python با موفقیت سبز شدند (اجرای تست‌های PHP CLI در محیط فاقد باینری `php` به هاست/CI موکول است).
+
 ## Android 7.2 — 2026-12-30
 
 <!-- android:7.2:fa -->
