@@ -2,6 +2,22 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.2 — 2026-12-30
+
+<!-- android:7.2:fa -->
+استانداردسازی و تفکیک هفت فایل طولانی وب و اندروید به ماژول‌های تخصصی کوچک‌تر بدون تغییر رفتار
+<!-- /android -->
+
+<!-- android:7.2:en -->
+Modularize web main.js and six large Android repository and UI screen files into focused helpers with zero behavior change.
+<!-- /android -->
+
+- **موج هفدهم استانداردسازی و ماژولارسازی وب و اندروید (`D123` — بدون تغییر رفتار و بدون حذف هیچ فایلی):**
+  - **وب:** تفکیک `web/js/main.js` (`1,032` ← `515` خط) با استخراج اکشن‌های هستهٔ ناوبری/احراز هویت/همگام‌سازی به `web/js/actions/appCoreActions.js` (`431` خط) و راه‌اندازی/شنونده‌های سراسری به `web/js/core/appBootstrap.js` (`191` خط) با حفظ قراردادهای `latestHydrateSeq`، `buildBilingualCatalogIndex(` و `faMetadata: faMetaList`.
+  - **مخزن‌های اندروید:** تفکیک `ReviewRepository.kt` (`1,290` ← `795` خط) با استخراج `ReviewAnswerProcessor.kt` (`365` خط) و `ReviewSessionSelectionHelper.kt` (`280` خط) همراه با حفظ `loadDeduplicatedReversePromptQueue` و `createFilteredSession`؛ و تفکیک `VocabularyRepository.kt` (`1,007` ← `651` خط) با استخراج عملیات افزودن/ویرایش/بازیابی/حذف کلمه و سختی به `VocabularyWordCrudHelper.kt` (`465` خط).
+  - **رابط کاربری اندروید:** تفکیک `FlashcardScreen.kt` (`1,016` ← `250` خط) به `FlashcardDialogs.kt` (`408` خط) و `FlashcardBottomControls.kt` (`483` خط)، تفکیک `LibraryAuditDialogs.kt` (`1,009` ← `513` خط) به `LibraryAuditReviewComponents.kt` (`541` خط)، تفکیک `MainActivity.kt` (`999` ← `609` خط) به `AppRouteAdapters.kt` (`439` خط) با حفظ `isCatalogReadyForDirection`، و تفکیک `WordDetailScreen.kt` (`980` ← `537` خط) به `WordDetailComponents.kt` (`448` خط) با حفظ `isReadOnlyConcept` و `word_readonly_bilingual_badge`.
+  - **راستی‌آزمایی:** صفر چرخه وابستگی و صفر import بی‌مصرف در وب و اندروید، **`170/170`** تست Node (شامل بررسی ESM)، **`103/103`** تست Python و بررسی ایستای توازن کاتلین بدون خطا؛ اجرای `:app:testDebugUnitTest` به‌دلیل نبود کش آفلاین `com.android.application:8.5.2` به CI گیت‌هاب موکول است.
+
 ## Android 7.1 — 2026-12-30
 
 <!-- android:7.1:fa -->
