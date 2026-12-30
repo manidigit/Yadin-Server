@@ -7,21 +7,16 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
-import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
-import com.manidigit.yadin.domain.model.Concept
-import com.manidigit.yadin.domain.model.Content
-import com.manidigit.yadin.domain.model.DifficultyState
 import com.manidigit.yadin.domain.model.DuplicatePolicy
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
 import com.manidigit.yadin.domain.model.LanguageConstants
-import com.manidigit.yadin.domain.model.LearningState
 import com.manidigit.yadin.domain.model.ParsedEntry
 import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.Stage
@@ -29,9 +24,7 @@ import com.manidigit.yadin.domain.model.StatisticsSummary
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.WordDetail
-import com.manidigit.yadin.domain.model.deduplicateByRelatedConcept
 import com.manidigit.yadin.domain.model.isTypicallyBidirectional
-import com.manidigit.yadin.domain.model.toPersianLabel
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.delay
@@ -46,7 +39,6 @@ import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import java.util.UUID
-import kotlin.math.roundToInt
 
 class VocabularyRepository(
     private val database: YadinDatabase,
@@ -91,6 +83,26 @@ class VocabularyRepository(
             conceptDao = conceptDao,
             syncOutboxRecorder = syncOutboxRecorder,
             batchLoadWordDetails = ::batchLoadWordDetails
+        )
+    }
+
+    private val wordDetailLoader by lazy {
+        VocabularyWordDetailLoader(
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            focusConceptDao = focusConceptDao,
+            translationDao = translationDao,
+            getRelationsForConcept = ::getRelationsForConcept
+        )
+    }
+
+    private val adminRepository by lazy {
+        VocabularyAdminRepository(
+            database = database,
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            translationDao = translationDao,
+            cloudApiClient = cloudApiClient
         )
     }
 
@@ -315,196 +327,8 @@ class VocabularyRepository(
     suspend fun deleteRelation(relationId: String): Result<Unit> =
         relationsRepository.deleteRelation(relationId)
 
-    suspend fun getWordDetail(conceptId: String): WordDetail? {
-        val conceptEntity = conceptDao.getConceptById(conceptId) ?: return null
-        val contents = conceptDao.getContentsForConcept(conceptId)
-        val isFaConcept = conceptEntity.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-
-        val sourceContent: Content
-        val targetContentsList: List<Content>
-        if (isFaConcept) {
-            val linkedEs = translationDao.getActiveEsForFa(conceptId)
-            val faText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() }
-                ?: contents.firstOrNull { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text?.trim()
-                ?: return null
-            val faNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
-                ?: contents.firstOrNull { !it.note.isNullOrBlank() }?.note
-            sourceContent = Content(
-                id = "fa_prompt_${conceptEntity.id}",
-                conceptId = conceptEntity.id,
-                languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
-                text = faText,
-                canonicalKey = TextUtilities.toCanonicalKey(faText),
-                note = faNote,
-                translationIndex = 0
-            )
-            val seenEs = HashSet<String>()
-            targetContentsList = linkedEs.mapNotNull { tr ->
-                val clean = tr.linkedText.trim()
-                if (clean.isEmpty() || !seenEs.add(clean.lowercase())) return@mapNotNull null
-                Content(
-                    id = tr.translationId,
-                    conceptId = conceptEntity.id,
-                    languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
-                    text = clean,
-                    canonicalKey = TextUtilities.toCanonicalKey(clean),
-                    note = tr.note,
-                    translationIndex = tr.orderIndex
-                )
-            }
-        } else {
-            val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return null
-            val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
-            val trLinks = translationDao.getActiveFaForEs(conceptId)
-            sourceContent = Content(
-                id = sourceContentEntity.id,
-                conceptId = sourceContentEntity.conceptId,
-                languageCode = sourceContentEntity.languageCode,
-                text = sourceContentEntity.text,
-                canonicalKey = sourceContentEntity.canonicalKey,
-                note = sourceContentEntity.note,
-                translationIndex = sourceContentEntity.translationIndex
-            )
-            val seenFa = HashSet<String>()
-            val merged = mutableListOf<Content>()
-            for (item in legacyTargets) {
-                val clean = item.text.trim()
-                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                    merged.add(
-                        Content(
-                            id = item.id,
-                            conceptId = item.conceptId,
-                            languageCode = item.languageCode,
-                            text = clean,
-                            canonicalKey = item.canonicalKey,
-                            note = item.note,
-                            translationIndex = item.translationIndex
-                        )
-                    )
-                }
-            }
-            for (tr in trLinks) {
-                val clean = tr.linkedText.trim()
-                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                    merged.add(
-                        Content(
-                            id = tr.translationId,
-                            conceptId = conceptEntity.id,
-                            languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
-                            text = clean,
-                            canonicalKey = TextUtilities.toCanonicalKey(clean),
-                            note = tr.note,
-                            translationIndex = merged.size
-                        )
-                    )
-                }
-            }
-            targetContentsList = merged
-        }
-
-        val normalLearning = learningDao.getLearningState(conceptId, CardDirection.NORMAL)?.let {
-            LearningState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                stage = it.stage,
-                nextReviewDay = it.nextReviewDay,
-                lastReviewedDay = it.lastReviewedDay,
-                createdAt = it.createdAt,
-                updatedAt = it.updatedAt,
-                sm2Repetitions = it.sm2Repetitions,
-                sm2EasinessFactor = it.sm2EasinessFactor,
-                sm2IntervalDays = it.sm2IntervalDays,
-                fsrsStability = it.fsrsStability,
-                fsrsDifficulty = it.fsrsDifficulty,
-                fsrsReps = it.fsrsReps,
-                fsrsLapses = it.fsrsLapses,
-                fsrsState = it.fsrsState
-            )
-        }
-        val reverseLearning = learningDao.getLearningState(conceptId, CardDirection.REVERSE)?.let {
-            LearningState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                stage = it.stage,
-                nextReviewDay = it.nextReviewDay,
-                lastReviewedDay = it.lastReviewedDay,
-                createdAt = it.createdAt,
-                updatedAt = it.updatedAt,
-                sm2Repetitions = it.sm2Repetitions,
-                sm2EasinessFactor = it.sm2EasinessFactor,
-                sm2IntervalDays = it.sm2IntervalDays,
-                fsrsStability = it.fsrsStability,
-                fsrsDifficulty = it.fsrsDifficulty,
-                fsrsReps = it.fsrsReps,
-                fsrsLapses = it.fsrsLapses,
-                fsrsState = it.fsrsState
-            )
-        }
-        val normalDiff = learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)?.let {
-            DifficultyState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                current = it.current,
-                consecutiveCorrect = it.consecutiveCorrect,
-                consecutiveWrong = it.consecutiveWrong,
-                hasReachedVeryHard = it.hasReachedVeryHard
-            )
-        }
-        val reverseDiff = learningDao.getDifficultyState(conceptId, CardDirection.REVERSE)?.let {
-            DifficultyState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                current = it.current,
-                consecutiveCorrect = it.consecutiveCorrect,
-                consecutiveWrong = it.consecutiveWrong,
-                hasReachedVeryHard = it.hasReachedVeryHard
-            )
-        }
-
-        val conceptCategories = conceptDao.getCategoriesForConcept(conceptId)
-        val categoriesList = if (conceptCategories.isNotEmpty()) {
-            conceptCategories.map { Category(id = it.id, name = it.name, sortOrder = it.sortOrder, isDefault = it.isDefault) }
-        } else {
-            conceptEntity.categoryId?.let { conceptDao.getCategoryById(it) }?.let {
-                listOf(Category(id = it.id, name = it.name, sortOrder = it.sortOrder, isDefault = it.isDefault))
-            } ?: emptyList()
-        }
-
-        val domainConcept = Concept(
-            id = conceptEntity.id,
-            entryType = conceptEntity.entryType,
-            categoryId = conceptEntity.categoryId,
-            active = conceptEntity.active,
-            createdAt = conceptEntity.createdAt,
-            updatedAt = conceptEntity.updatedAt,
-            grammarRole = conceptEntity.grammarRole,
-            isNegative = conceptEntity.isNegative,
-            scope = conceptEntity.scope,
-            priorityStage = conceptEntity.priorityStage
-        )
-
-        val focusEntity = focusConceptDao.getFocusConcept(conceptId)
-        val relations = getRelationsForConcept(conceptId)
-
-        return WordDetail(
-            concept = domainConcept,
-            sourceContent = sourceContent,
-            targetContents = targetContentsList,
-            categories = categoriesList,
-            normalLearning = normalLearning,
-            reverseLearning = reverseLearning,
-            normalDifficulty = normalDiff,
-            reverseDifficulty = reverseDiff,
-            relations = relations,
-            isFocused = focusEntity?.isFocused == true,
-            focusPriority = focusEntity?.priority ?: 1,
-            focusNote = focusEntity?.note
-        )
-    }
+    suspend fun getWordDetail(conceptId: String): WordDetail? =
+        wordDetailLoader.getWordDetail(conceptId)
 
     suspend fun searchFilteredPaged(
         query: String = "",
@@ -549,214 +373,8 @@ class VocabularyRepository(
         return Pair(details, hasMore)
     }
 
-    private suspend fun batchLoadWordDetails(entities: List<ConceptEntity>): List<WordDetail> {
-        if (entities.isEmpty()) return emptyList()
-        val conceptIds = entities.map { it.id }
-        val faIds = entities.filter {
-            it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-        }.map { it.id }
-        val esIds = entities.filter {
-            !it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-        }.map { it.id }
-
-        // بهینه‌سازی ISS-32: واکشی دسته‌ای (Batch Fetch) جهت حذف کامل مشکل N+1 کوئری
-        val contentsMap = conceptDao.getContentsForConcepts(conceptIds).groupBy { it.conceptId }
-        val esLinksByFaId = if (faIds.isNotEmpty()) {
-            faIds.chunked(300).flatMap { translationDao.getActiveEsForFaBatch(it) }.groupBy { it.promptId }
-        } else {
-            emptyMap()
-        }
-        val faLinksByEsId = if (esIds.isNotEmpty()) {
-            esIds.chunked(300).flatMap { translationDao.getActiveFaForEsBatch(it) }.groupBy { it.promptId }
-        } else {
-            emptyMap()
-        }
-        val learningStatesMap = learningDao.getLearningStatesForConcepts(conceptIds).groupBy { it.conceptId }
-        val difficultyStatesMap = learningDao.getAllDifficultyStatesForConcepts(conceptIds).groupBy { it.conceptId }
-        val categoriesJoinMap = conceptDao.getCategoriesForConcepts(conceptIds).groupBy { it.conceptId }
-        val focusedIdsSet = focusConceptDao.getFocusedConceptIds().toHashSet()
-
-        return entities.mapNotNull { conceptEntity ->
-            val contents = contentsMap[conceptEntity.id] ?: emptyList()
-            val isFaConcept = conceptEntity.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-            val sourceContent: Content
-            val targetContentsList: List<Content>
-            if (isFaConcept) {
-                val linkedEs = esLinksByFaId[conceptEntity.id].orEmpty()
-                val faText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: contents.firstOrNull { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text?.trim()
-                    ?: return@mapNotNull null
-                val faNote = linkedEs.firstOrNull { !it.note.isNullOrBlank() }?.note
-                    ?: contents.firstOrNull { !it.note.isNullOrBlank() }?.note
-                sourceContent = Content(
-                    id = "fa_prompt_${conceptEntity.id}",
-                    conceptId = conceptEntity.id,
-                    languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
-                    text = faText,
-                    canonicalKey = TextUtilities.toCanonicalKey(faText),
-                    note = faNote,
-                    translationIndex = 0
-                )
-                val seenEs = HashSet<String>()
-                targetContentsList = linkedEs.mapNotNull { tr ->
-                    val clean = tr.linkedText.trim()
-                    if (clean.isEmpty() || !seenEs.add(clean.lowercase())) return@mapNotNull null
-                    Content(
-                        id = tr.translationId,
-                        conceptId = conceptEntity.id,
-                        languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
-                        text = clean,
-                        canonicalKey = TextUtilities.toCanonicalKey(clean),
-                        note = tr.note,
-                        translationIndex = tr.orderIndex
-                    )
-                }
-            } else {
-                val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return@mapNotNull null
-                val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
-                val trLinks = faLinksByEsId[conceptEntity.id].orEmpty()
-                sourceContent = Content(
-                    id = sourceContentEntity.id,
-                    conceptId = sourceContentEntity.conceptId,
-                    languageCode = sourceContentEntity.languageCode,
-                    text = sourceContentEntity.text,
-                    canonicalKey = sourceContentEntity.canonicalKey,
-                    note = sourceContentEntity.note,
-                    translationIndex = sourceContentEntity.translationIndex
-                )
-                val seenFa = HashSet<String>()
-                val merged = mutableListOf<Content>()
-                for (item in legacyTargets) {
-                    val clean = item.text.trim()
-                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                        merged.add(
-                            Content(
-                                id = item.id,
-                                conceptId = item.conceptId,
-                                languageCode = item.languageCode,
-                                text = clean,
-                                canonicalKey = item.canonicalKey,
-                                note = item.note,
-                                translationIndex = item.translationIndex
-                            )
-                        )
-                    }
-                }
-                for (tr in trLinks) {
-                    val clean = tr.linkedText.trim()
-                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                        merged.add(
-                            Content(
-                                id = tr.translationId,
-                                conceptId = conceptEntity.id,
-                                languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
-                                text = clean,
-                                canonicalKey = TextUtilities.toCanonicalKey(clean),
-                                note = tr.note,
-                                translationIndex = merged.size
-                            )
-                        )
-                    }
-                }
-                targetContentsList = merged
-            }
-
-            val lStates = learningStatesMap[conceptEntity.id] ?: emptyList()
-            val normalLearning = lStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
-                LearningState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    stage = it.stage,
-                    nextReviewDay = it.nextReviewDay,
-                    lastReviewedDay = it.lastReviewedDay,
-                    createdAt = it.createdAt,
-                    updatedAt = it.updatedAt,
-                    sm2Repetitions = it.sm2Repetitions,
-                    sm2EasinessFactor = it.sm2EasinessFactor,
-                    sm2IntervalDays = it.sm2IntervalDays,
-                    fsrsStability = it.fsrsStability,
-                    fsrsDifficulty = it.fsrsDifficulty,
-                    fsrsReps = it.fsrsReps,
-                    fsrsLapses = it.fsrsLapses,
-                    fsrsState = it.fsrsState
-                )
-            }
-            val reverseLearning = lStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
-                LearningState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    stage = it.stage,
-                    nextReviewDay = it.nextReviewDay,
-                    lastReviewedDay = it.lastReviewedDay,
-                    createdAt = it.createdAt,
-                    updatedAt = it.updatedAt,
-                    sm2Repetitions = it.sm2Repetitions,
-                    sm2EasinessFactor = it.sm2EasinessFactor,
-                    sm2IntervalDays = it.sm2IntervalDays,
-                    fsrsStability = it.fsrsStability,
-                    fsrsDifficulty = it.fsrsDifficulty,
-                    fsrsReps = it.fsrsReps,
-                    fsrsLapses = it.fsrsLapses,
-                    fsrsState = it.fsrsState
-                )
-            }
-
-            val dStates = difficultyStatesMap[conceptEntity.id] ?: emptyList()
-            val normalDiff = dStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
-                DifficultyState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    current = it.current,
-                    consecutiveCorrect = it.consecutiveCorrect,
-                    consecutiveWrong = it.consecutiveWrong,
-                    hasReachedVeryHard = it.hasReachedVeryHard
-                )
-            }
-            val reverseDiff = dStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
-                DifficultyState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    current = it.current,
-                    consecutiveCorrect = it.consecutiveCorrect,
-                    consecutiveWrong = it.consecutiveWrong,
-                    hasReachedVeryHard = it.hasReachedVeryHard
-                )
-            }
-
-            val categoriesList = categoriesJoinMap[conceptEntity.id]?.map {
-                Category(id = it.id, name = it.name, sortOrder = it.sortOrder, isDefault = it.isDefault)
-            } ?: emptyList()
-
-            val domainConcept = Concept(
-                id = conceptEntity.id,
-                entryType = conceptEntity.entryType,
-                categoryId = conceptEntity.categoryId,
-                active = conceptEntity.active,
-                createdAt = conceptEntity.createdAt,
-                updatedAt = conceptEntity.updatedAt,
-                grammarRole = conceptEntity.grammarRole,
-                isNegative = conceptEntity.isNegative,
-                scope = conceptEntity.scope,
-                priorityStage = conceptEntity.priorityStage
-            )
-
-            WordDetail(
-                concept = domainConcept,
-                sourceContent = sourceContent,
-                targetContents = targetContentsList,
-                categories = categoriesList,
-                normalLearning = normalLearning,
-                reverseLearning = reverseLearning,
-                normalDifficulty = normalDiff,
-                reverseDifficulty = reverseDiff,
-                isFocused = conceptEntity.id in focusedIdsSet
-            )
-        }
-    }
+    private suspend fun batchLoadWordDetails(entities: List<ConceptEntity>): List<WordDetail> =
+        wordDetailLoader.batchLoadWordDetails(entities)
 
     suspend fun searchFiltered(
         query: String = "",
@@ -1220,176 +838,19 @@ class VocabularyRepository(
         defaultDifficulty: VocabularyDifficulty? = null,
         priorityStage: Int? = null,
         clearPriorityStage: Boolean = false
-    ): Result<Unit> {
-        val client = cloudApiClient ?: return Result.failure(
-            IllegalStateException("ارتباط ابری برای ذخیره پیش‌نویس مدیر در دسترس نیست.")
-        )
-        val existing = conceptDao.getConceptById(conceptId) ?: return Result.failure(
-            IllegalArgumentException("مفهوم یافت نشد")
-        )
-        if (!existing.scope.equals("global", ignoreCase = true) ||
-            existing.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-        ) {
-            return Result.failure(IllegalArgumentException("این مدخل یک مدخل عمومی اسپانیایی نیست."))
-        }
-
-        val cleanSource = sourceText.trim()
-        val cleanTranslations = translations.map { it.trim() }.filter { it.isNotEmpty() }
-        if (cleanSource.isEmpty() || cleanTranslations.isEmpty()) {
-            return Result.failure(IllegalArgumentException("عبارت اسپانیایی و حداقل یک معادل فارسی الزامی است."))
-        }
-
-        val finalSourceText = TextUtilities.normalizeSpanishPunctuation(cleanSource).first
-        val finalTranslations = TextUtilities.deduplicatePersianTranslations(
-            cleanTranslations.map { TextUtilities.normalizePersianTranslation(it, finalSourceText).first }
-        ).ifEmpty { cleanTranslations }.distinct()
-
-        val allCatsToInsert = (categoryIds + listOfNotNull(categoryId)).distinct()
-        val effectivePrimaryCategory = categoryIds.firstOrNull() ?: categoryId ?: existing.categoryId
-        val existingDiff = learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)?.current
-            ?: VocabularyDifficulty.EASY
-        val effectiveDiff = defaultDifficulty ?: existingDiff
-        val effectiveStage = if (clearPriorityStage) null else (priorityStage ?: existing.priorityStage)
-        val cleanNote = note?.trim()?.ifEmpty { null }
-
-        val existingContents = conceptDao.getContentsForConcept(conceptId)
-        val existingSource = existingContents.firstOrNull { !it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true) }
-        val existingTargets = existingContents.filter { it.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true) }
-            .sortedBy { it.translationIndex }
-
-        val sourceId = existingSource?.id?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-        val sourceContent = ContentEntity(
-            id = sourceId,
-            conceptId = conceptId,
-            languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
-            text = finalSourceText,
-            canonicalKey = TextUtilities.toCanonicalKey(finalSourceText),
-            note = cleanNote,
-            translationIndex = 0
-        )
-        val targetContents = finalTranslations.mapIndexed { idx, trans ->
-            val targetId = if (idx < existingTargets.size) existingTargets[idx].id else UUID.randomUUID().toString()
-            ContentEntity(
-                id = targetId,
-                conceptId = conceptId,
-                languageCode = LanguageConstants.DEFAULT_TARGET_LANGUAGE,
-                text = trans,
-                canonicalKey = TextUtilities.toCanonicalKey(trans),
-                note = existingTargets.getOrNull(idx)?.note,
-                translationIndex = idx
-            )
-        }
-        val finalContents = listOf(sourceContent) + targetContents
-
-        val payloadContents = buildList {
-            add(
-                linkedMapOf<String, Any?>(
-                    "id" to sourceContent.id,
-                    "languageCode" to "es",
-                    "contentType" to "term",
-                    "text" to sourceContent.text,
-                    "canonicalKey" to sourceContent.canonicalKey,
-                    "note" to sourceContent.note,
-                    "translationIndex" to 0
-                )
-            )
-            targetContents.forEachIndexed { idx, tc ->
-                add(
-                    linkedMapOf<String, Any?>(
-                        "id" to tc.id,
-                        "languageCode" to "fa",
-                        "contentType" to "translation",
-                        "text" to tc.text,
-                        "canonicalKey" to tc.canonicalKey,
-                        "note" to tc.note,
-                        "translationIndex" to idx
-                    )
-                )
-            }
-        }
-        val conceptPayload = linkedMapOf<String, Any?>(
-            "id" to conceptId,
-            "entryType" to existing.entryType.name,
-            "defaultDifficulty" to effectiveDiff.name,
-            "priorityStage" to effectiveStage,
-            "categoryId" to effectivePrimaryCategory,
-            "categoryIds" to allCatsToInsert,
-            "grammarRole" to grammarRole?.name,
-            "isNegative" to isNegative,
-            "contents" to payloadContents
-        )
-
-        return try {
-            client.stageAdminDraftUpsert(conceptPayload)
-            database.withTransaction {
-                val now = System.currentTimeMillis()
-                val updatedConcept = existing.copy(
-                    categoryId = effectivePrimaryCategory,
-                    priorityStage = effectiveStage,
-                    grammarRole = grammarRole,
-                    isNegative = isNegative,
-                    active = true,
-                    updatedAt = now,
-                    languageCode = "es",
-                    fullText = TextUtilities.cleanText(finalSourceText).take(1024)
-                )
-                conceptDao.updateConcept(updatedConcept)
-                conceptDao.deleteConceptCategories(conceptId)
-                allCatsToInsert.forEach { cid ->
-                    conceptDao.insertConceptCategory(ConceptCategoryEntity(conceptId, cid))
-                }
-                if (existingTargets.size > targetContents.size) {
-                    conceptDao.deleteContents(existingTargets.drop(targetContents.size).map { it.id })
-                }
-                conceptDao.insertContents(finalContents)
-                BilingualCatalogSupport.syncConceptTranslations(
-                    conceptDao = conceptDao,
-                    translationDao = translationDao,
-                    esConcept = updatedConcept,
-                    contents = finalContents,
-                    source = "SEED",
-                    now = now,
-                    learningDao = learningDao
-                )
-
-                val existingDiffState = learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)
-                if (existingDiffState != null) {
-                    learningDao.updateDifficultyState(
-                        existingDiffState.copy(
-                            current = effectiveDiff,
-                            hasReachedVeryHard = existingDiffState.hasReachedVeryHard || effectiveDiff == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                } else {
-                    learningDao.insertDifficultyState(
-                        DifficultyStateEntity(
-                            id = UUID.randomUUID().toString(),
-                            conceptId = conceptId,
-                            direction = CardDirection.NORMAL,
-                            current = effectiveDiff,
-                            hasReachedVeryHard = effectiveDiff == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                }
-                val ucsDao = database.userCardStateDao()
-                val existingUcs = ucsDao.getState(conceptId, CardDirection.NORMAL)
-                if (existingUcs != null) {
-                    ucsDao.upsert(
-                        existingUcs.copy(
-                            difficulty = effectiveDiff,
-                            hasReachedVeryHard = existingUcs.hasReachedVeryHard || effectiveDiff == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                }
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    ): Result<Unit> = adminRepository.saveAdminGlobalEsWord(
+        conceptId = conceptId,
+        sourceText = sourceText,
+        translations = translations,
+        categoryId = categoryId,
+        note = note,
+        categoryIds = categoryIds,
+        grammarRole = grammarRole,
+        isNegative = isNegative,
+        defaultDifficulty = defaultDifficulty,
+        priorityStage = priorityStage,
+        clearPriorityStage = clearPriorityStage
+    )
 
     suspend fun saveAdminGlobalFaMetadata(
         faConceptId: String,
@@ -1398,84 +859,14 @@ class VocabularyRepository(
         grammarRole: GrammarRole?,
         isNegative: Boolean,
         primaryCategoryId: String?
-    ): Result<Unit> {
-        val client = cloudApiClient ?: return Result.failure(
-            IllegalStateException("ارتباط ابری برای به‌روزرسانی مدخل فارسی در دسترس نیست.")
-        )
-        val existing = conceptDao.getConceptById(faConceptId) ?: return Result.failure(
-            IllegalArgumentException("مفهوم یافت نشد")
-        )
-        if (!existing.scope.equals("global", ignoreCase = true) ||
-            !existing.languageCode.equals(LanguageConstants.DEFAULT_TARGET_LANGUAGE, ignoreCase = true)
-        ) {
-            return Result.failure(IllegalArgumentException("این مدخل یک مدخل عمومی فارسی نیست."))
-        }
-
-        val itemPayload = linkedMapOf<String, Any?>(
-            "id" to faConceptId,
-            "priorityStage" to priorityStage,
-            "defaultDifficulty" to defaultDifficulty.name,
-            "grammarRole" to grammarRole?.name,
-            "isNegative" to isNegative,
-            "primaryCategoryId" to primaryCategoryId
-        )
-
-        return try {
-            client.updateAdminPersianCatalog(items = listOf(itemPayload), note = "android-admin-edit")
-            database.withTransaction {
-                val now = System.currentTimeMillis()
-                translationDao.updateGlobalFaMetadataById(
-                    id = faConceptId,
-                    priorityStage = priorityStage,
-                    grammarRole = grammarRole,
-                    isNegative = isNegative,
-                    categoryId = primaryCategoryId,
-                    updatedAt = now
-                )
-                conceptDao.deleteConceptCategories(faConceptId)
-                if (!primaryCategoryId.isNullOrBlank()) {
-                    conceptDao.insertConceptCategory(ConceptCategoryEntity(faConceptId, primaryCategoryId))
-                }
-
-                val existingDiff = learningDao.getDifficultyState(faConceptId, CardDirection.REVERSE)
-                if (existingDiff != null) {
-                    learningDao.updateDifficultyState(
-                        existingDiff.copy(
-                            current = defaultDifficulty,
-                            hasReachedVeryHard = existingDiff.hasReachedVeryHard || defaultDifficulty == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                } else {
-                    learningDao.insertDifficultyState(
-                        DifficultyStateEntity(
-                            id = UUID.randomUUID().toString(),
-                            conceptId = faConceptId,
-                            direction = CardDirection.REVERSE,
-                            current = defaultDifficulty,
-                            hasReachedVeryHard = defaultDifficulty == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                }
-
-                val ucsDao = database.userCardStateDao()
-                val existingUcs = ucsDao.getState(faConceptId, CardDirection.REVERSE)
-                if (existingUcs != null) {
-                    ucsDao.upsert(
-                        existingUcs.copy(
-                            difficulty = defaultDifficulty,
-                            hasReachedVeryHard = existingUcs.hasReachedVeryHard || defaultDifficulty == VocabularyDifficulty.VERY_HARD,
-                            updatedAt = now
-                        )
-                    )
-                }
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    ): Result<Unit> = adminRepository.saveAdminGlobalFaMetadata(
+        faConceptId = faConceptId,
+        defaultDifficulty = defaultDifficulty,
+        priorityStage = priorityStage,
+        grammarRole = grammarRole,
+        isNegative = isNegative,
+        primaryCategoryId = primaryCategoryId
+    )
 
     suspend fun deleteWord(conceptId: String) {
         database.withTransaction {

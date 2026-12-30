@@ -50,22 +50,13 @@ object SpanishMorphology {
     private val MASC_INDEF_PREFIX_REGEX = Regex("""^(un|unos)\s+(.+)$""", RegexOption.IGNORE_CASE)
     private val FEM_INDEF_PREFIX_REGEX = Regex("""^(una|unas)\s+(.+)$""", RegexOption.IGNORE_CASE)
 
-    private val NON_NOUN_FOLLOWERS = setOf(
-        "que", "qué", "cual", "cuál", "cuales", "cuáles", "de", "del", "mismo", "misma", "otro", "otra"
-    )
-    private val INDEFINITE_FIXED_FOLLOWERS = setOf(
-        "poco", "poquito", "vez", "día", "dia", "rato", "momento", "par", "millón", "millon", "ciento", "tanto", "todo", "nada",
-        "gusto", "placer"
-    )
-    private val SPANISH_ACCENT_CHARS = setOf('á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', 'Á', 'É', 'Í', 'Ó', 'Ú', 'Ü', 'Ñ')
-
     private fun extractArticleAndCore(workingText: String): Triple<String?, SpanishArticleGender, Pair<Boolean, String>> {
         fun canStripArticle(remainder: String, isIndefinite: Boolean): Boolean {
             val words = remainder.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
             if (words.isEmpty() || words.size > 4) return false
             val firstFollower = words.first().lowercase(Locale.ROOT).trim('.', ',', '?', '!', '¿', '¡')
-            if (firstFollower in NON_NOUN_FOLLOWERS) return false
-            if (isIndefinite && firstFollower in INDEFINITE_FIXED_FOLLOWERS) return false
+            if (firstFollower in SpanishMorphologyTables.NON_NOUN_FOLLOWERS) return false
+            if (isIndefinite && firstFollower in SpanishMorphologyTables.INDEFINITE_FIXED_FOLLOWERS) return false
             return true
         }
 
@@ -292,44 +283,6 @@ object SpanishMorphology {
         return prev[b.length]
     }
 
-    private val SPANISH_DISTINCT_NEAR_SPELLING_PAIRS = setOf(
-        "factura" to "factor",
-        "material" to "materia",
-        "luz de freno" to "luz de frenado",
-        "disculpa" to "disculpe",
-        "senal" to "sena",
-        "alli" to "alla",
-        "bueno" to "buen",
-        "diferencial" to "diferencia",
-        "empuje" to "empujon",
-        "imperio" to "imperial",
-        "portal" to "portada",
-        "egoista" to "egoismo",
-        "cabello" to "cabellera",
-        "isla" to "isleta",
-        "pasaje" to "paso",
-        "anda" to "andale",
-        "suponemos" to "supongo",
-        "perdon" to "perdone",
-        "cruce" to "crucero",
-        "compania" to "companero",
-        "cuanto" to "cuan",
-        "comision" to "comite",
-        "bolso" to "bolsa",
-        "parada" to "paradero",
-        "excepcion" to "excepto",
-        "que malo" to "que mal",
-        "distinta" to "distintivo",
-        "escalera" to "escalon",
-        "inocente" to "inocencia",
-        "nave" to "navio",
-        "montana" to "monte",
-        "carro" to "carreta",
-        "coro" to "coral",
-        "celestial" to "celeste",
-        "prado" to "pradera"
-    )
-
     /**
      * Checks whether two Spanish normalized keys (already stripped of articles/accents) are near-spelling
      * variants (e.g., singular/plural "claro" vs "claros", masculine/feminine "tranquilo" vs "tranquila",
@@ -342,7 +295,7 @@ object SpanishMorphology {
         if (a.length < 4 || b.length < 4) return false
         if (kotlin.math.abs(a.length - b.length) > 2) return false
         if (isFalseSpanishGenderPair(a, b) || isFalseSpanishPluralPair(a, b)) return false
-        if ((a to b) in SPANISH_DISTINCT_NEAR_SPELLING_PAIRS || (b to a) in SPANISH_DISTINCT_NEAR_SPELLING_PAIRS) return false
+        if ((a to b) in SpanishMorphologyTables.SPANISH_DISTINCT_NEAR_SPELLING_PAIRS || (b to a) in SpanishMorphologyTables.SPANISH_DISTINCT_NEAR_SPELLING_PAIRS) return false
         if (a == "${b}se" || b == "${a}se") return false
 
         val wordsA = a.split(WHITESPACE_REGEX)
@@ -361,12 +314,6 @@ object SpanishMorphology {
         val maxAllowed = if (minLen <= 5) 1 else 2
         return dist in 1..maxAllowed
     }
-
-    private val PERSIAN_STOPWORDS = setOf(
-        "در", "به", "از", "با", "تا", "را", "که", "این", "آن", "ان", "یک", "هم", "بر",
-        "بی", "هر", "یا", "اما", "اگر", "برای", "چون", "است", "بود", "شد", "شود", "کند",
-        "کنم", "کنی", "کنند", "دارد", "دارم", "داری", "خود", "من", "تو", "او", "ما", "شما", "آنها", "انها"
-    )
 
     /**
      * Checks whether two lists of Persian translations share at least one normalized meaning or core token.
@@ -399,12 +346,12 @@ object SpanishMorphology {
         val tokensA = atomicA
             .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_WORD_TOKEN_SPLIT_REGEX) }
             .map { TextUtilities.persianDedupeKey(it) }
-            .filter { it.length >= 3 && it !in PERSIAN_STOPWORDS }
+            .filter { it.length >= 3 && it !in SpanishMorphologyTables.PERSIAN_STOPWORDS }
             .toSet()
         val tokensB = atomicB
             .flatMap { PARENTHETICAL_BLOCK_REGEX.replace(it, "").split(PERSIAN_WORD_TOKEN_SPLIT_REGEX) }
             .map { TextUtilities.persianDedupeKey(it) }
-            .filter { it.length >= 3 && it !in PERSIAN_STOPWORDS }
+            .filter { it.length >= 3 && it !in SpanishMorphologyTables.PERSIAN_STOPWORDS }
             .toSet()
 
         if (tokensA.isNotEmpty() && tokensB.isNotEmpty()) {
@@ -420,32 +367,13 @@ object SpanishMorphology {
         return false
     }
 
-    private val SPANISH_SUBJECT_PRONOUNS = setOf(
-        "yo", "tu", "el", "ella", "usted",
-        "nosotros", "nosotras", "vosotros", "vosotras",
-        "ellos", "ellas", "ustedes"
-    )
-
     private fun stripSpanishAccents(text: String): String =
         DIACRITICS_REGEX.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")
-
-    private val SPANISH_FALSE_PLURAL_PAIRS = setOf(
-        "ante" to "antes",
-        "gracia" to "gracias",
-        "bien" to "bienes",
-        "afuera" to "afueras",
-        "coma" to "comas",
-        "manual" to "manuales",
-        "amarillo" to "amarillas",
-        "amarilla" to "amarillas",
-        "matematica" to "matematicas",
-        "matematico" to "matematicas"
-    )
 
     fun isFalseSpanishPluralPair(wordA: String, wordB: String): Boolean {
         val a = stripSpanishAccents(wordA.trim().lowercase(Locale.ROOT))
         val b = stripSpanishAccents(wordB.trim().lowercase(Locale.ROOT))
-        return (a to b) in SPANISH_FALSE_PLURAL_PAIRS || (b to a) in SPANISH_FALSE_PLURAL_PAIRS
+        return (a to b) in SpanishMorphologyTables.SPANISH_FALSE_PLURAL_PAIRS || (b to a) in SpanishMorphologyTables.SPANISH_FALSE_PLURAL_PAIRS
     }
 
     /**
@@ -460,7 +388,7 @@ object SpanishMorphology {
         val p = stripSpanishAccents(pluralToken.trim().lowercase(Locale.ROOT))
         val s = stripSpanishAccents(singularToken.trim().lowercase(Locale.ROOT))
         if (s.length < 3 || p.length < 4 || p == s) return false
-        if ((s to p) in SPANISH_FALSE_PLURAL_PAIRS) return false
+        if ((s to p) in SpanishMorphologyTables.SPANISH_FALSE_PLURAL_PAIRS) return false
         return when {
             s.endsWith("z") -> p == s.dropLast(1) + "ces"
             s.last() in "aeiou" -> p == s + "s"
@@ -485,7 +413,7 @@ object SpanishMorphology {
         if (pluralAnalysis.coreText.any { it in ".?!¿¡" } || singularAnalysis.coreText.any { it in ".?!¿¡" }) return false
 
         val pWords = pluralAnalysis.accentInsensitiveKey.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-        if (pWords.size !in 1..5 || pWords.first() in SPANISH_SUBJECT_PRONOUNS) return false
+        if (pWords.size !in 1..5 || pWords.first() in SpanishMorphologyTables.SPANISH_SUBJECT_PRONOUNS) return false
 
         if (pWords.size == 1 && pluralPersianTranslations.isNotEmpty()) {
             val hasSecondPersonPronoun = pluralPersianTranslations.any { tr ->
@@ -504,7 +432,7 @@ object SpanishMorphology {
         }
 
         val sWords = singularAnalysis.accentInsensitiveKey.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-        if (pWords.size != sWords.size || sWords.first() in SPANISH_SUBJECT_PRONOUNS) return false
+        if (pWords.size != sWords.size || sWords.first() in SpanishMorphologyTables.SPANISH_SUBJECT_PRONOUNS) return false
 
         if (!isSpanishWordPluralOf(pWords[0], sWords[0])) return false
         for (i in 1 until pWords.size) {
@@ -541,7 +469,7 @@ object SpanishMorphology {
         }
         if (analysis.coreText.any { it in ".?!¿¡" }) return emptySet()
         val words = analysis.accentInsensitiveKey.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-        if (words.size !in 1..5 || words.first() in SPANISH_SUBJECT_PRONOUNS) return emptySet()
+        if (words.size !in 1..5 || words.first() in SpanishMorphologyTables.SPANISH_SUBJECT_PRONOUNS) return emptySet()
 
         val firstSingulars = singularCandidatesForWord(words[0])
         if (firstSingulars.isEmpty()) return emptySet()
@@ -616,169 +544,11 @@ object SpanishMorphology {
         return lines.joinToString("\n").ifBlank { null }
     }
 
-    private val SPANISH_FALSE_GENDER_PAIRS = setOf(
-        "libro" to "libra",
-        "plazo" to "plaza",
-        "puerto" to "puerta",
-        "punto" to "punta",
-        "modo" to "moda",
-        "caso" to "casa",
-        "piso" to "pisa",
-        "peso" to "pesa",
-        "paso" to "pasa",
-        "velo" to "vela",
-        "suelo" to "suela",
-        "ramo" to "rama",
-        "bolso" to "bolsa",
-        "banco" to "banca",
-        "barco" to "barca",
-        "cesto" to "cesta",
-        "cuadro" to "cuadra",
-        "charco" to "charca",
-        "fruto" to "fruta",
-        "gorro" to "gorra",
-        "huerto" to "huerta",
-        "jarro" to "jarra",
-        "leno" to "lena",
-        "manzano" to "manzana",
-        "naranjo" to "naranja",
-        "cerezo" to "cereza",
-        "almendro" to "almendra",
-        "olivo" to "oliva",
-        "caballo" to "caballa",
-        "foco" to "foca",
-        "pato" to "pata",
-        "rato" to "rata",
-        "resto" to "resta",
-        "cargo" to "carga",
-        "pago" to "paga",
-        "politico" to "politica",
-        "fisico" to "fisica",
-        "quimico" to "quimica",
-        "musico" to "musica",
-        "tecnico" to "tecnica",
-        "critico" to "critica",
-        "practico" to "practica",
-        "logico" to "logica",
-        "etico" to "etica",
-        "estetico" to "estetica",
-        "informatico" to "informatica",
-        "matematico" to "matematica",
-        "estadistico" to "estadistica",
-        "mecanico" to "mecanica",
-        "botanico" to "botanica",
-        "gramatico" to "gramatica",
-        "derecho" to "derecha",
-        "izquierdo" to "izquierda",
-        "puesto" to "puesta",
-        "presupuesto" to "presupuesta",
-        "impuesto" to "impuesta",
-        "cuento" to "cuenta",
-        "vuelto" to "vuelta",
-        "partido" to "partida",
-        "herido" to "herida",
-        "perdono" to "perdona",
-        "recuerdo" to "recuerda",
-        "estudio" to "estudia",
-        "pino" to "pina",
-        "bando" to "banda",
-        "dicho" to "dicha",
-        "pasado" to "pasada",
-        "busco" to "busca",
-        "odio" to "odia",
-        "uso" to "usa",
-        "trato" to "trata",
-        "tomo" to "toma",
-        "desmayo" to "desmaya",
-        "descuido" to "descuida",
-        "helado" to "helada",
-        "acero" to "acera",
-        "trono" to "trona",
-        "llanto" to "llanta",
-        "tormento" to "tormenta",
-        "manto" to "manta",
-        "pasto" to "pasta",
-        "conducto" to "conducta",
-        "calzado" to "calzada",
-        "tramo" to "trama",
-        "rodillo" to "rodilla",
-        "mango" to "manga",
-        "haciendo" to "hacienda",
-        "lanzo" to "lanza",
-        "plato" to "plata",
-        "correo" to "correa",
-        "capo" to "capa",
-        "riendo" to "rienda",
-        "rayo" to "raya",
-        "oro" to "ora",
-        "flor" to "flora",
-        "palo" to "pala",
-        "reino" to "reina",
-        "arco" to "arca",
-        "marco" to "marca",
-        "bolo" to "bola",
-        "bombo" to "bomba",
-        "seno" to "sena",
-        "cubo" to "cuba",
-        "barro" to "barra",
-        "indio" to "india",
-        "judio" to "judia",
-        "moro" to "mora",
-        "cuerdo" to "cuerda",
-        "parejo" to "pareja",
-        "visto" to "vista",
-        "carretero" to "carretera",
-        "parado" to "parada",
-        "entrado" to "entrada",
-        "llegado" to "llegada",
-        "despedido" to "despedida",
-        "llamado" to "llamada",
-        "retirado" to "retirada",
-        "bajo" to "baja",
-        "junto" to "junta",
-        "caro" to "cara",
-        "comodo" to "comoda",
-        "minimo" to "minima",
-        "recto" to "recta",
-        "muneco" to "muneca",
-        "chino" to "china",
-        "negativo" to "negativa",
-        "castano" to "castana",
-        "mediano" to "mediana",
-        "fiero" to "fiera",
-        "perdon" to "perdona"
-    )
-
     fun isFalseSpanishGenderPair(wordA: String, wordB: String): Boolean {
         val a = stripSpanishAccents(wordA.trim().lowercase(Locale.ROOT))
         val b = stripSpanishAccents(wordB.trim().lowercase(Locale.ROOT))
-        return (a to b) in SPANISH_FALSE_GENDER_PAIRS || (b to a) in SPANISH_FALSE_GENDER_PAIRS
+        return (a to b) in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS || (b to a) in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS
     }
-
-    private val PERSIAN_GENDER_REPLACEMENTS = listOf(
-        "پدربزرگ" to "مادربزرگ",
-        "ناپدری" to "نامادری",
-        "پدرزن" to "مادرزن",
-        "پدرشوهر" to "مادرشوهر",
-        "برادرزن" to "خواهرزن",
-        "برادرشوهر" to "خواهرشوهر",
-        "پسرعمو" to "دخترعمو",
-        "پسرعمه" to "دخترعمه",
-        "پسردایی" to "دختردایی",
-        "پسرخاله" to "دخترخاله",
-        "دوست‌پسر" to "دوست‌دختر",
-        "دوست پسر" to "دوست دختر",
-        "پسر" to "دختر",
-        "مرد" to "زن",
-        "برادر" to "خواهر",
-        "عمو" to "عمه",
-        "دایی" to "خاله",
-        "پدر" to "مادر",
-        "شوهر" to "همسر",
-        "داماد" to "عروس",
-        "مذکر" to "مؤنث",
-        "مونث" to "مؤنث"
-    )
 
     private val PERSIAN_GENDER_QUALIFIER_WORDS_REGEX =
         Regex("""(?:^|\s+)(?:خانم|آقا|مؤنث|مونث|مذکر)(?=\s+|$)""")
@@ -789,7 +559,7 @@ object SpanishMorphology {
         if (withoutQualifiers.isNotBlank()) {
             normalized = withoutQualifiers
         }
-        for ((mascTerm, femTerm) in PERSIAN_GENDER_REPLACEMENTS) {
+        for ((mascTerm, femTerm) in SpanishMorphologyTables.PERSIAN_GENDER_REPLACEMENTS) {
             normalized = normalized.replace(femTerm, mascTerm)
         }
         return normalized
@@ -813,7 +583,7 @@ object SpanishMorphology {
         val f = stripSpanishAccents(femToken.trim().lowercase(Locale.ROOT))
         if (m.length < 3 || f.length < 3 || m == f) return false
         if (" " in m || " " in f || "/" in m || "/" in f) return false
-        if ((m to f) in SPANISH_FALSE_GENDER_PAIRS) return false
+        if ((m to f) in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS) return false
 
         return when {
             m.endsWith("o") -> f == m.dropLast(1) + "a"
@@ -881,23 +651,23 @@ object SpanishMorphology {
         val words = analysis.accentInsensitiveKey.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
         if (words.size != 1) return emptySet()
         val w = words[0]
-        if (w.length < 3 || w in SPANISH_SUBJECT_PRONOUNS) return emptySet()
+        if (w.length < 3 || w in SpanishMorphologyTables.SPANISH_SUBJECT_PRONOUNS) return emptySet()
 
         val result = mutableSetOf<String>()
         if (w.endsWith("o")) {
             val fem = w.dropLast(1) + "a"
-            if ((w to fem) !in SPANISH_FALSE_GENDER_PAIRS) result.add(fem)
+            if ((w to fem) !in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS) result.add(fem)
         }
         if (w.endsWith("or") || (w.length >= 4 && (w.endsWith("on") || w.endsWith("es") || w.endsWith("an") || w.endsWith("in")))) {
             val fem = w + "a"
-            if ((w to fem) !in SPANISH_FALSE_GENDER_PAIRS) result.add(fem)
+            if ((w to fem) !in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS) result.add(fem)
         }
         if (w.endsWith("a") && w.length >= 3) {
             val stem = w.dropLast(1)
             val mascO = stem + "o"
-            if ((mascO to w) !in SPANISH_FALSE_GENDER_PAIRS) result.add(mascO)
+            if ((mascO to w) !in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS) result.add(mascO)
             if (stem.endsWith("or") || (stem.length >= 4 && (stem.endsWith("on") || stem.endsWith("es") || stem.endsWith("an") || stem.endsWith("in")))) {
-                if ((stem to w) !in SPANISH_FALSE_GENDER_PAIRS) result.add(stem)
+                if ((stem to w) !in SpanishMorphologyTables.SPANISH_FALSE_GENDER_PAIRS) result.add(stem)
             }
         }
         return result
@@ -992,7 +762,7 @@ object SpanishMorphology {
             .maxByOrNull { analysis ->
                 var score = 100
                 if (analysis.originalText.contains("el ", ignoreCase = true) || analysis.originalText.contains("la ", ignoreCase = true)) score += 40
-                score += analysis.originalText.count { ch -> ch in SPANISH_ACCENT_CHARS } * 15
+                score += analysis.originalText.count { ch -> ch in SpanishMorphologyTables.SPANISH_ACCENT_CHARS } * 15
                 score
             }
         if (bestSlashDual != null) {
@@ -1034,7 +804,7 @@ object SpanishMorphology {
                 if (analysis.isDefiniteArticle) score += 100 else score += 60
                 if (analysis in nonPluralAnalyses) score += 20
                 if (hasBothMascAndFem && analysis.gender == SpanishArticleGender.BOTH) score += 30
-                if (analysis.coreText.any { ch -> ch in SPANISH_ACCENT_CHARS }) score += 25
+                if (analysis.coreText.any { ch -> ch in SpanishMorphologyTables.SPANISH_ACCENT_CHARS }) score += 25
                 if (analysis.trailingParenNote == null) score += 10
                 if (analysis.originalText.firstOrNull()?.isUpperCase() == true) score += 5
                 score
@@ -1042,7 +812,7 @@ object SpanishMorphology {
 
         val bestCoreAnalysis = nonPluralAnalyses.maxByOrNull { analysis ->
             var score = 0
-            score += analysis.coreText.count { ch -> ch in SPANISH_ACCENT_CHARS } * 30
+            score += analysis.coreText.count { ch -> ch in SpanishMorphologyTables.SPANISH_ACCENT_CHARS } * 30
             if (analysis.trailingParenNote == null) score += 10
             if ((analysis.originalText.startsWith("¡") && analysis.originalText.endsWith("!")) ||
                 (analysis.originalText.startsWith("¿") && analysis.originalText.endsWith("?"))

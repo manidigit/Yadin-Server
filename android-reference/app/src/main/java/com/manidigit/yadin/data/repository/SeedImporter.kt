@@ -1,7 +1,6 @@
 package com.manidigit.yadin.data.repository
 
 import android.content.Context
-import android.util.JsonReader
 import androidx.room.withTransaction
 import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
@@ -11,31 +10,16 @@ import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.database.BilingualCatalogSupport
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.AchievementEntity
-import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
-import com.manidigit.yadin.data.local.entity.ConceptEntity
-import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.FocusConceptEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
-import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
-import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
-import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.data.local.entity.SettingEntity
-import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 import com.manidigit.yadin.domain.algorithm.VocabularyAuditService
 import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
-import com.manidigit.yadin.domain.model.EntryType
-import com.manidigit.yadin.domain.model.GrammarRole
-import com.manidigit.yadin.domain.model.QuizLevel
-import com.manidigit.yadin.domain.model.RelationType
-import com.manidigit.yadin.domain.model.ReviewMode
-import com.manidigit.yadin.domain.model.ReviewType
-import com.manidigit.yadin.domain.model.SessionItemState
-import com.manidigit.yadin.domain.model.SessionStatus
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.text.TextUtilities
@@ -43,12 +27,7 @@ import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.io.InputStream
-import java.io.InputStreamReader
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 class SeedImporter(
@@ -81,6 +60,10 @@ class SeedImporter(
 
     private val backupRecovery by lazy {
         SeedBackupRecovery(context, database, conceptDao, learningDao)
+    }
+
+    private val bilingualCatalogSyncer by lazy {
+        SeedBilingualCatalogSyncer(conceptDao, database.translationDao())
     }
 
     companion object {
@@ -237,297 +220,14 @@ class SeedImporter(
                 }
             }
 
-            val reader = JsonReader(InputStreamReader(inputStream, "UTF-8"))
-
-            val categories = mutableListOf<CategoryEntity>()
-            val concepts = mutableListOf<ConceptEntity>()
-            val contents = mutableListOf<ContentEntity>()
-            val seedDifficultyStates = mutableListOf<DifficultyStateEntity>()
-            val seedConceptCategories = mutableListOf<ConceptCategoryEntity>()
-            val seedRelations = mutableListOf<ConceptRelationEntity>()
-            val obsoleteSeedConceptIds = mutableSetOf<String>()
-
-            fun parseVocabularyObject(reader: JsonReader) {
-                reader.beginObject()
-                while (reader.hasNext()) {
-                    when (reader.nextName()) {
-                        "categories" -> {
-                            reader.beginArray()
-                            var sortOrder = 0
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var id = ""
-                                var catName = ""
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "id" -> id = reader.nextString()
-                                        "name" -> catName = reader.nextString()
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                if (id.isNotEmpty() && catName.isNotEmpty()) {
-                                    categories.add(CategoryEntity(id, catName, sortOrder++, false))
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "concepts" -> {
-                            reader.beginArray()
-                            val fallbackNow = System.currentTimeMillis()
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var id = ""
-                                var categoryId: String? = null
-                                var entryTypeStr = "WORD"
-                                var act = true
-                                var cAt = fallbackNow
-                                var uAt = fallbackNow
-                                var grammarRoleStr: String? = null
-                                var isNeg = false
-                                var priorityStage: Int? = null
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "id" -> id = reader.nextString()
-                                        "categoryId" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) {
-                                                reader.nextNull()
-                                            } else {
-                                                categoryId = reader.nextString()
-                                            }
-                                        }
-                                        "entryType" -> entryTypeStr = reader.nextString()
-                                        "active" -> act = reader.nextBoolean()
-                                        "createdAt" -> cAt = reader.nextLong()
-                                        "updatedAt" -> uAt = reader.nextLong()
-                                        "grammarRole" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) {
-                                                reader.nextNull()
-                                            } else {
-                                                grammarRoleStr = reader.nextString()
-                                            }
-                                        }
-                                        "isNegative" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) {
-                                                reader.nextNull()
-                                            } else {
-                                                isNeg = reader.nextBoolean()
-                                            }
-                                        }
-                                        "priorityStage" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) {
-                                                reader.nextNull()
-                                            } else {
-                                                val parsed = reader.nextInt()
-                                                if (parsed in 1..20) priorityStage = parsed
-                                            }
-                                        }
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                if (id.isNotEmpty()) {
-                                    val eType = try { EntryType.valueOf(entryTypeStr) } catch (_: Exception) { EntryType.WORD }
-                                    val gRole = GrammarRole.fromString(grammarRoleStr)
-                                    concepts.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg, scope = "global", priorityStage = priorityStage))
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "contents" -> {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var id = ""
-                                var conceptId = ""
-                                var lang = "es"
-                                var text = ""
-                                var canonical = ""
-                                var notes: String? = null
-                                var transIdx = 0
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "id" -> id = reader.nextString()
-                                        "conceptId" -> conceptId = reader.nextString()
-                                        "languageCode" -> lang = reader.nextString()
-                                        "text" -> text = reader.nextString()
-                                        "canonicalKey" -> canonical = reader.nextString()
-                                        "notes", "note" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) {
-                                                reader.nextNull()
-                                            } else {
-                                                notes = reader.nextString()
-                                            }
-                                        }
-                                        "translationIndex" -> transIdx = reader.nextInt()
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                if (id.isNotEmpty() && conceptId.isNotEmpty()) {
-                                    if (canonical.isEmpty()) {
-                                        canonical = TextUtilities.toCanonicalKey(text)
-                                    }
-                                    contents.add(ContentEntity(id, conceptId, lang, text, canonical, notes, transIdx))
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "difficultyStates" -> {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var id = ""
-                                var conceptId = ""
-                                var dirStr = "NORMAL"
-                                var currStr = "EASY"
-                                var consCorrect = 0
-                                var consWrong = 0
-                                var reachedVh = false
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "id" -> id = reader.nextString()
-                                        "conceptId" -> conceptId = reader.nextString()
-                                        "direction" -> dirStr = reader.nextString()
-                                        "current" -> currStr = reader.nextString()
-                                        "consecutiveCorrect" -> consCorrect = reader.nextInt()
-                                        "consecutiveWrong" -> consWrong = reader.nextInt()
-                                        "hasReachedVeryHard" -> reachedVh = reader.nextBoolean()
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                if (id.isNotEmpty() && conceptId.isNotEmpty()) {
-                                    val cardDir = try { CardDirection.valueOf(dirStr) } catch (_: Exception) { CardDirection.NORMAL }
-                                    val diffVal = try { VocabularyDifficulty.valueOf(currStr) } catch (_: Exception) { VocabularyDifficulty.EASY }
-                                    seedDifficultyStates.add(
-                                        DifficultyStateEntity(
-                                            id = id,
-                                            conceptId = conceptId,
-                                            direction = cardDir,
-                                            current = diffVal,
-                                            consecutiveCorrect = consCorrect,
-                                            consecutiveWrong = consWrong,
-                                            hasReachedVeryHard = reachedVh || diffVal == VocabularyDifficulty.VERY_HARD
-                                        )
-                                    )
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "conceptCategories" -> {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var cId = ""
-                                var catId = ""
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "conceptId" -> cId = reader.nextString()
-                                        "categoryId" -> catId = reader.nextString()
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                if (cId.isNotEmpty() && catId.isNotEmpty()) {
-                                    seedConceptCategories.add(ConceptCategoryEntity(cId, catId))
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "obsoleteConceptIds" -> {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                val obsId = reader.nextString()
-                                if (obsId.isNotEmpty()) {
-                                    obsoleteSeedConceptIds.add(obsId)
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        "relations" -> {
-                            reader.beginArray()
-                            while (reader.hasNext()) {
-                                reader.beginObject()
-                                var id = ""
-                                var srcId = ""
-                                var tgtId = ""
-                                var relTypeStr = "RELATED_TO"
-                                var isBi = false
-                                var conf = 1.0
-                                var srcOrigin = "SEED"
-                                var note: String? = null
-                                while (reader.hasNext()) {
-                                    when (reader.nextName()) {
-                                        "id" -> id = reader.nextString()
-                                        "sourceConceptId" -> srcId = reader.nextString()
-                                        "targetConceptId" -> tgtId = reader.nextString()
-                                        "relationType" -> relTypeStr = reader.nextString()
-                                        "isBidirectional" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
-                                            else isBi = reader.nextBoolean()
-                                        }
-                                        "confidence" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
-                                            else conf = reader.nextDouble()
-                                        }
-                                        "source" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
-                                            else srcOrigin = reader.nextString()
-                                        }
-                                        "note" -> {
-                                            if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull()
-                                            else note = reader.nextString().takeIf { it.isNotBlank() }
-                                        }
-                                        else -> reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                                val rType = RelationType.fromString(relTypeStr)
-                                if (id.isNotEmpty() && srcId.isNotEmpty() && tgtId.isNotEmpty() && srcId != tgtId && rType != null) {
-                                    seedRelations.add(
-                                        ConceptRelationEntity(
-                                            id = id,
-                                            sourceConceptId = srcId,
-                                            targetConceptId = tgtId,
-                                            relationType = rType,
-                                            isBidirectional = isBi,
-                                            confidence = conf.coerceIn(0.0, 1.0),
-                                            source = srcOrigin.ifBlank { "SEED" },
-                                            note = note
-                                        )
-                                    )
-                                }
-                            }
-                            reader.endArray()
-                        }
-                        else -> reader.skipValue()
-                    }
-                }
-                reader.endObject()
-            }
-
-            reader.beginObject()
-            while (reader.hasNext()) {
-                when (reader.nextName()) {
-                    "data" -> parseVocabularyObject(reader)
-                    "payloads" -> {
-                        reader.beginObject()
-                        while (reader.hasNext()) {
-                            val payloadName = reader.nextName()
-                            if (payloadName == "VOCABULARY") {
-                                parseVocabularyObject(reader)
-                            } else {
-                                reader.skipValue()
-                            }
-                        }
-                        reader.endObject()
-                    }
-                    else -> reader.skipValue()
-                }
-            }
-            reader.endObject()
-            reader.close()
+            val parsedPayload = SeedPayloadJsonParser.parse(inputStream)
+            val categories = parsedPayload.categories
+            val concepts = parsedPayload.concepts
+            val contents = parsedPayload.contents
+            val seedDifficultyStates = parsedPayload.seedDifficultyStates
+            val seedConceptCategories = parsedPayload.seedConceptCategories
+            val seedRelations = parsedPayload.seedRelations
+            val obsoleteSeedConceptIds = parsedPayload.obsoleteSeedConceptIds
 
             if (concepts.isEmpty() || contents.isEmpty()) {
                 throw IllegalStateException("Seed payload contains no valid vocabulary concepts")
@@ -971,132 +671,16 @@ class SeedImporter(
                     conceptDao.insertContents(chunk)
                 }
 
-                // Dual-maintain deduplicated global FA concepts and translation edges (Step 2)
                 val translationDao = database.translationDao()
-                val existingGlobalFaList = translationDao.getFaConceptsByScope("global")
-                val existingGlobalFaById = existingGlobalFaList.associateBy { it.id }
-                val existingGlobalFaByText = existingGlobalFaList
-                    .mapNotNull { fa -> fa.fullText?.let { it to fa } }
-                    .toMap()
-                    .toMutableMap()
-                val seedConceptActiveById = concepts.associate { it.id to it.active }
-                val seedConceptCreatedById = concepts.associate { it.id to it.createdAt }
-                val faConceptsToInsert = LinkedHashMap<String, ConceptEntity>()
-                val faConceptsToReactivate = LinkedHashMap<String, ConceptEntity>()
-                val translationsByKey = LinkedHashMap<Pair<String, String>, TranslationEntity>()
-                val activeFaIdsByEs = HashMap<String, MutableList<String>>()
-                val occupiedIds = (activeExistingConceptIds + concepts.map { it.id } + existingGlobalFaByText.values.map { it.id }).toHashSet()
-
-                for (ct in mergedSeedContents) {
-                    if (!ct.languageCode.equals("fa", ignoreCase = true)) continue
-                    val cleanedFa = TextUtilities.cleanText(ct.text).take(1024)
-                    if (cleanedFa.isEmpty()) continue
-                    val esActive = seedConceptActiveById[ct.conceptId] ?: true
-                    val esCreatedAt = seedConceptCreatedById[ct.conceptId] ?: now
-                    val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
-
-                    var candidateDeterministicId = BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
-                    val redirectedFaId = VocabularyAuditService.resolveMergeRedirect(candidateDeterministicId, localMergeRedirects)
-                    val isRedirected = redirectedFaId != candidateDeterministicId
-                    val redirectedFaConcept = if (isRedirected) {
-                        existingGlobalFaById[redirectedFaId] ?: faConceptsToInsert[redirectedFaId]
-                    } else {
-                        null
-                    }
-                    if (isRedirected && redirectedFaConcept == null) {
-                        continue
-                    }
-                    val existingFa = redirectedFaConcept ?: existingGlobalFaByText[cleanedFa]
-                    val faId = if (existingFa != null) {
-                        if (esActive && !existingFa.active && !faConceptsToReactivate.containsKey(existingFa.id)) {
-                            val updatedFa = existingFa.copy(active = true, updatedAt = now)
-                            faConceptsToReactivate[existingFa.id] = updatedFa
-                            existingGlobalFaByText[cleanedFa] = updatedFa
-                        }
-                        existingFa.id
-                    } else {
-                        if (candidateDeterministicId in occupiedIds) {
-                            candidateDeterministicId = BilingualCatalogSupport.deterministicUuidV5(
-                                "yadin:deterministic:fa-alt:0:$cleanedFa"
-                            )
-                        }
-                        occupiedIds.add(candidateDeterministicId)
-                        val classified = com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(cleanedFa)
-                        val faType = runCatching { EntryType.valueOf(classified.entryType) }
-                            .getOrDefault(EntryType.WORD)
-                        val newFa = ConceptEntity(
-                            id = candidateDeterministicId,
-                            entryType = faType,
-                            categoryId = null,
-                            active = esActive,
-                            createdAt = esCreatedAt,
-                            updatedAt = now,
-                            grammarRole = null,
-                            isNegative = false,
-                            scope = "global",
-                            priorityStage = classified.priorityStage,
-                            languageCode = "fa",
-                            fullText = cleanedFa
-                        )
-                        existingGlobalFaByText[cleanedFa] = newFa
-                        faConceptsToInsert[candidateDeterministicId] = newFa
-                        candidateDeterministicId
-                    }
-
-                    val trKey = ct.conceptId to faId
-                    val prevTr = translationsByKey[trKey]
-                    if (prevTr == null) {
-                        translationsByKey[trKey] = TranslationEntity(
-                            id = BilingualCatalogSupport.deterministicTranslationId("global", ct.conceptId, faId),
-                            esId = ct.conceptId,
-                            faId = faId,
-                            esOrder = ct.translationIndex,
-                            faOrder = 0,
-                            note = cleanNote,
-                            example = null,
-                            source = "SEED",
-                            scope = "global",
-                            createdAt = esCreatedAt,
-                            updatedAt = now,
-                            deletedAt = if (esActive) null else now
-                        )
-                        activeFaIdsByEs.getOrPut(ct.conceptId) { mutableListOf() }.add(faId)
-                    } else {
-                        translationsByKey[trKey] = prevTr.copy(
-                            esOrder = minOf(prevTr.esOrder, ct.translationIndex),
-                            note = prevTr.note ?: cleanNote,
-                            deletedAt = if (esActive) null else prevTr.deletedAt
-                        )
-                    }
-                }
-
-                if (faConceptsToInsert.isNotEmpty()) {
-                    faConceptsToInsert.values.toList().chunked(500).forEach { chunk ->
-                        conceptDao.insertConceptsIgnore(chunk)
-                    }
-                }
-                if (faConceptsToReactivate.isNotEmpty()) {
-                    faConceptsToReactivate.values.toList().chunked(500).forEach { chunk ->
-                        conceptDao.updateConcepts(chunk)
-                    }
-                }
-                if (translationsByKey.isNotEmpty()) {
-                    translationsByKey.values.toList().chunked(500).forEach { chunk ->
-                        translationDao.upsertTranslations(chunk)
-                    }
-                }
-                if (activeExistingConceptIds.isNotEmpty()) {
-                    for (esId in concepts.map { it.id }) {
-                        if (esId !in activeExistingConceptIds) continue
-                        val keepFaIds = activeFaIdsByEs[esId].orEmpty()
-                        val esActive = seedConceptActiveById[esId] ?: true
-                        if (!esActive || keepFaIds.isEmpty()) {
-                            translationDao.softDeleteByEsId(esId, now)
-                        } else {
-                            translationDao.softDeleteRemovedForEs("global", esId, keepFaIds, now)
-                        }
-                    }
-                }
+                val faSyncResult = bilingualCatalogSyncer.syncGlobalFaCatalogAndTranslations(
+                    concepts = concepts,
+                    mergedSeedContents = mergedSeedContents,
+                    activeExistingConceptIds = activeExistingConceptIds,
+                    localMergeRedirects = localMergeRedirects,
+                    now = now
+                )
+                val existingGlobalFaById = faSyncResult.existingGlobalFaById
+                val faConceptsToInsert = faSyncResult.faConceptsToInsert
 
                 // کپی تاریخچه کلمات تفکیک‌شده به کلمات جدید بذر پیش از هرگونه پاک‌سازی شناسه‌های منسوخ
                 try {

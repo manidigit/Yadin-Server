@@ -10,13 +10,12 @@
  * - Lazy `user_card_state`: untouched cards have no state row; first answer creates the merged record.
  */
 
-import { QuizDistractorScorer, FsrsAlgorithm, FsrsCardState, FsrsRating, Sm2Algorithm, Sm2Quality, LearningTransition, DifficultyCalculator } from './algorithms.js';
+import { selectBilingualQuizDistractors } from './bilingualQuizDistractors.js';
+import { applyLazyCardStateUpdate, evaluateBilingualAnswerWithCleaner } from './bilingualCardState.js';
 
 const ZWSP_RE = /[\u200B\uFEFF]/g;
 const MULTI_SPACE_RE = /\s+/g;
 const MULTI_ZWNJ_RE = /\u200C{2,}/g;
-const BILINGUAL_QUIZ_MAX_SAMPLE = 200;
-const BILINGUAL_QUIZ_SMALL_POOL_THRESHOLD = 350;
 const CATALOG_RUNTIME_CACHE = new WeakMap();
 
 function getCatalogRuntimeCache(catalog) {
@@ -499,116 +498,20 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
 
   const isReverse = direction === 'REVERSE';
 
-  // Precompute semantic signatures for ALL valid answers so none can slip through as a distractor.
-  const validSemantics = question.validAnswerTexts.map((txt) => QuizDistractorScorer.precomputeSemantic(txt));
   const promptNode = isReverse ? catalog.faById.get(promptId) : catalog.esById.get(promptId);
   const combinedAnswerText = question.combinedAnswerDisplay || question.primaryAnswer;
-  const repeatPenalty = (c) => (usedDistractorCounts ? (usedDistractorCounts.get(c.key) || 0) * 0.18 : 0.0);
-
-  const pickDistractorsFromList = (candList) => {
-    const seenCompact = new Set();
-    const candidates = [];
-    for (const cand of candList) {
-      if (!cand || cand.active === false) continue;
-      if (!isAccessibleScope(cand.scope, cand.ownerUserId, currentUserId)) continue;
-      if (question.validAnswerIds.has(cand.id)) continue;
-      const text = cand.fullText;
-      if (!text) continue;
-      const norm = cand._normLower || (cand._normLower = cleanCatalogText(text).toLowerCase());
-      if (question.validAnswerNormalized.has(norm)) continue;
-
-      const candSem = QuizDistractorScorer.precomputeSemantic(text);
-      if (!candSem.compact || seenCompact.has(candSem.compact)) continue;
-      seenCompact.add(candSem.compact);
-
-      let collidesWithValid = false;
-      for (const vs of validSemantics) {
-        if (QuizDistractorScorer.arePrecomputedColliding(vs, candSem)) {
-          collidesWithValid = true;
-          break;
-        }
-      }
-      if (collidesWithValid) continue;
-
-      const score = QuizDistractorScorer.calculateConfusability({
-        correctAnswer: combinedAnswerText,
-        candidateText: text,
-        correctCategory: promptNode?.categoryId || null,
-        candidateCategory: cand.categoryId || null,
-        correctEntryType: promptNode?.entryType || 'WORD',
-        candidateEntryType: cand.entryType || 'WORD',
-        sameCategoryOverride: Boolean(promptNode?.categoryId && cand.categoryId && promptNode.categoryId === cand.categoryId),
-      });
-
-      candidates.push({
-        id: cand.id,
-        key: candSem.compact,
-        text,
-        sem: candSem,
-        score,
-      });
-    }
-
-    const ranked = QuizDistractorScorer.rankCandidatesByLevel(quizLevel, candidates, (x) => x.score, repeatPenalty);
-    const chosenList = [];
-    for (const cand of ranked) {
-      if (chosenList.length >= 3) break;
-      let collidesWithPicked = false;
-      for (const chosen of chosenList) {
-        if (QuizDistractorScorer.arePrecomputedColliding(chosen.sem, cand.sem)) {
-          collidesWithPicked = true;
-          break;
-        }
-      }
-      if (!collidesWithPicked) chosenList.push(cand);
-    }
-    return chosenList;
-  };
-
   const { list: targetArray, byCat } = getTargetIndexCache(catalog, isReverse);
-  const total = targetArray.length;
-  let picked;
-  if (total <= BILINGUAL_QUIZ_SMALL_POOL_THRESHOLD) {
-    picked = pickDistractorsFromList(targetArray);
-  } else {
-    const sampled = [];
-    const seenIds = new Set();
-    if (promptNode?.categoryId && byCat?.has(promptNode.categoryId)) {
-      const catBucket = byCat.get(promptNode.categoryId);
-      const catLimit = Math.min(70, catBucket.length);
-      if (catBucket.length <= catLimit) {
-        for (const c of catBucket) {
-          if (c && !seenIds.has(c.id)) {
-            seenIds.add(c.id);
-            sampled.push(c);
-          }
-        }
-      } else {
-        let catAttempts = 0;
-        while (sampled.length < catLimit && catAttempts < catLimit * 3) {
-          catAttempts++;
-          const c = catBucket[Math.floor(Math.random() * catBucket.length)];
-          if (c && !seenIds.has(c.id)) {
-            seenIds.add(c.id);
-            sampled.push(c);
-          }
-        }
-      }
-    }
-    let attempts = 0;
-    while (sampled.length < BILINGUAL_QUIZ_MAX_SAMPLE && attempts < BILINGUAL_QUIZ_MAX_SAMPLE * 3) {
-      attempts++;
-      const c = targetArray[Math.floor(Math.random() * total)];
-      if (c && c.active !== false && !question.validAnswerIds.has(c.id) && !seenIds.has(c.id)) {
-        seenIds.add(c.id);
-        sampled.push(c);
-      }
-    }
-    picked = pickDistractorsFromList(sampled);
-    if (picked.length < 3) {
-      picked = pickDistractorsFromList(targetArray);
-    }
-  }
+  const picked = selectBilingualQuizDistractors({
+    question,
+    promptNode,
+    targetArray,
+    byCat,
+    currentUserId,
+    quizLevel,
+    usedDistractorCounts,
+    cleanCatalogText,
+    isAccessibleScope,
+  });
 
   if (picked.length < 3) {
     return {
@@ -658,156 +561,8 @@ export function buildBilingualQuizQuestion(catalog, promptId, direction, {
  * - Any valid equivalent counts as correct (even if it is not the primary/first translation).
  * - Updates ONLY the prompt concept state; target concepts are never modified.
  */
-export function evaluateBilingualAnswer(question, { mode = 'FLASHCARD', selectedOptionText = null, selectedOptionId = null, freeText = null, flashcardRecalled = false } = {}) {
-  let isCorrect = false;
-  if (mode === 'QUIZ') {
-    if (selectedOptionId && question.validAnswerIds?.has(selectedOptionId)) {
-      isCorrect = true;
-    } else if (typeof selectedOptionText === 'string') {
-      const normSelected = cleanCatalogText(selectedOptionText).toLowerCase();
-      const normCombined = cleanCatalogText(question.combinedAnswerDisplay || '').toLowerCase();
-      isCorrect = question.validAnswerNormalized.has(normSelected) || (Boolean(normCombined) && normSelected === normCombined);
-    }
-  } else if (typeof freeText === 'string' && freeText.trim().length > 0) {
-    isCorrect = question.validAnswerNormalized.has(cleanCatalogText(freeText).toLowerCase());
-  } else {
-    isCorrect = Boolean(flashcardRecalled);
-  }
-
-  return {
-    isCorrect,
-    promptId: question.promptId,
-    direction: question.direction,
-    targetLanguage: question.targetLanguage,
-    updatedPromptOnly: true,
-    updatesTargets: false,
-    attemptCountDelta: 1,
-    catalogRevision: question.catalogRevision,
-  };
+export function evaluateBilingualAnswer(question, options = {}) {
+  return evaluateBilingualAnswerWithCleaner(cleanCatalogText, question, options);
 }
 
-/**
- * Creates/updates a lazy merged `user_card_state` record in a Map keyed by `${userId}:${promptId}:${direction}`.
- * Untouched concepts never get entries. Counters increment only on new `attemptId`s.
- */
-export function applyLazyCardStateUpdate(cardStateMap, seenAttemptIds, {
-  userId,
-  attemptId,
-  promptId,
-  direction,
-  isCorrect,
-  reviewedDay,
-  reviewedAt,
-  deviceId = 'web-1',
-  algorithm = 'FSRS',
-  desiredRetention = 0.90,
-  fsrsRating = null,
-}) {
-  const dedupeKey = `${userId}:${attemptId}`;
-  if (seenAttemptIds && seenAttemptIds.has(dedupeKey)) {
-    return { applied: false, duplicate: true, state: cardStateMap.get(`${userId}:${promptId}:${direction}`) || null };
-  }
-  if (seenAttemptIds) seenAttemptIds.add(dedupeKey);
-
-  const key = `${userId}:${promptId}:${direction}`;
-  const existing = cardStateMap.get(key) || {
-    userId,
-    conceptId: promptId,
-    direction,
-    targetLanguage: direction === 'REVERSE' ? 'es' : 'fa',
-    stage: 'DAILY',
-    nextReviewDay: null,
-    lastReviewedDay: null,
-    sm2Repetitions: 0,
-    sm2EasinessFactor: Sm2Algorithm.DEFAULT_EASINESS_FACTOR,
-    sm2IntervalDays: 0,
-    fsrsStability: 0,
-    fsrsDifficulty: 5.0,
-    fsrsReps: 0,
-    fsrsLapses: 0,
-    fsrsState: FsrsCardState.NEW,
-    difficulty: 'EASY',
-    difficultyConsecutiveCorrect: 0,
-    difficultyConsecutiveWrong: 0,
-    hasReachedVeryHard: false,
-    totalReviews: 0,
-    totalCorrect: 0,
-    lapses: 0,
-    lastAttemptAt: 0,
-    lastDeviceId: '',
-    rev: 0,
-  };
-
-  const isNewer = reviewedAt > existing.lastAttemptAt
-    || (reviewedAt === existing.lastAttemptAt && String(deviceId) >= String(existing.lastDeviceId));
-
-  const next = {
-    ...existing,
-    totalReviews: existing.totalReviews + 1,
-    totalCorrect: existing.totalCorrect + (isCorrect ? 1 : 0),
-    lapses: existing.lapses + (isCorrect ? 0 : 1),
-    rev: existing.rev + 1,
-  };
-
-  if (isNewer) {
-    next.lastAttemptAt = reviewedAt;
-    next.lastDeviceId = deviceId;
-    next.lastReviewedDay = reviewedDay;
-
-    if (algorithm === 'SM2') {
-      const q = isCorrect ? Sm2Quality.GOOD : Sm2Quality.AGAIN;
-      const sm2Res = Sm2Algorithm.calculateNextReview(
-        { repetitions: existing.sm2Repetitions, easinessFactor: existing.sm2EasinessFactor, intervalDays: existing.sm2IntervalDays },
-        q,
-        reviewedDay
-      );
-      next.sm2Repetitions = sm2Res.nextState.repetitions;
-      next.sm2EasinessFactor = sm2Res.nextState.easinessFactor;
-      next.sm2IntervalDays = sm2Res.nextState.intervalDays;
-      next.nextReviewDay = sm2Res.nextReviewDay;
-      next.stage = sm2Res.mappedStage;
-    } else if (algorithm === 'FSRS') {
-      const rating = fsrsRating ?? (isCorrect ? FsrsRating.GOOD : FsrsRating.AGAIN);
-      const fsrsRes = FsrsAlgorithm.calculateNextReview(
-        {
-          stability: existing.fsrsStability,
-          difficulty: existing.fsrsDifficulty,
-          reps: existing.fsrsReps,
-          lapses: existing.fsrsLapses,
-          state: existing.fsrsState,
-        },
-        rating,
-        existing.lastReviewedDay,
-        reviewedDay,
-        desiredRetention
-      );
-      next.fsrsStability = fsrsRes.nextState.stability;
-      next.fsrsDifficulty = fsrsRes.nextState.difficulty;
-      next.fsrsReps = fsrsRes.nextState.reps;
-      next.fsrsLapses = fsrsRes.nextState.lapses;
-      next.fsrsState = fsrsRes.nextState.state;
-      next.nextReviewDay = fsrsRes.nextReviewDay;
-      next.stage = fsrsRes.mappedStage;
-    } else {
-      const tr = LearningTransition.calculateNextStage(existing.stage, isCorrect, reviewedDay);
-      next.stage = tr.newStage;
-      next.nextReviewDay = tr.nextReviewDay;
-    }
-
-    const diffRes = DifficultyCalculator.updateDifficulty(
-      existing.difficulty,
-      existing.difficultyConsecutiveCorrect,
-      existing.difficultyConsecutiveWrong,
-      existing.hasReachedVeryHard,
-      isCorrect,
-      2
-    );
-    next.difficulty = diffRes.newDifficulty;
-    next.difficultyConsecutiveCorrect = diffRes.consecutiveCorrect;
-    next.difficultyConsecutiveWrong = diffRes.consecutiveWrong;
-    next.hasReachedVeryHard = diffRes.hasReachedVeryHard;
-  }
-
-  cardStateMap.set(key, next);
-  return { applied: true, duplicate: false, state: next };
-}
+export { applyLazyCardStateUpdate };

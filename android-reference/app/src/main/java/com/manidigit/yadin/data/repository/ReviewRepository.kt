@@ -7,51 +7,33 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.database.YadinDatabase
 import androidx.room.withTransaction
 import com.manidigit.yadin.data.local.entity.ConceptEntity
-import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
-import com.manidigit.yadin.data.local.entity.ContentEntity
-import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.ReviewHistoryEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionEntity
 import com.manidigit.yadin.data.local.entity.ReviewSessionItemEntity
 import com.manidigit.yadin.domain.algorithm.DifficultyCalculator
-import com.manidigit.yadin.domain.algorithm.PriorityPilot
-import com.manidigit.yadin.domain.algorithm.RelatedReview
-import com.manidigit.yadin.domain.model.LearningGroups
 import com.manidigit.yadin.domain.algorithm.FsrsAlgorithm
 import com.manidigit.yadin.domain.algorithm.FsrsRating
 import com.manidigit.yadin.domain.algorithm.FsrsState
 import com.manidigit.yadin.domain.algorithm.LearningTransition
-import com.manidigit.yadin.domain.algorithm.QuizDistractorScorer
 import com.manidigit.yadin.domain.algorithm.Sm2Algorithm
 import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.algorithm.Sm2State
-import com.manidigit.yadin.domain.model.AchievementId
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
-import com.manidigit.yadin.domain.model.GrammarRole
-import com.manidigit.yadin.domain.model.LanguageConstants
-import com.manidigit.yadin.domain.model.QuizLevel
-import com.manidigit.yadin.domain.model.QuizOption
 import com.manidigit.yadin.domain.model.QuizQuestion
 import com.manidigit.yadin.domain.model.ReviewCard
-import com.manidigit.yadin.domain.model.ReviewLearningGroup
 import com.manidigit.yadin.domain.model.ReviewMode
 import com.manidigit.yadin.domain.model.ReviewSession
 import com.manidigit.yadin.domain.model.ReviewType
 import com.manidigit.yadin.domain.model.SessionItemState
 import com.manidigit.yadin.domain.model.SessionStatus
-import com.manidigit.yadin.domain.model.SmartPracticeFilter
 import com.manidigit.yadin.domain.model.SpacedRepetitionAlgorithm
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
-import com.manidigit.yadin.domain.model.VocabularyRelationEntry
-import com.manidigit.yadin.domain.model.deduplicateByRelatedConcept
 import com.manidigit.yadin.domain.subscription.SubscriptionEntitlement
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -64,6 +46,33 @@ class ReviewRepository(
     private val settingsDao: com.manidigit.yadin.data.local.dao.SettingsDao? = database?.settingsDao(),
     private val syncOutboxRecorder: com.manidigit.yadin.data.sync.SyncOutboxRecorder? = null
 ) {
+    private val bilingualQueueHelper by lazy {
+        ReviewBilingualQueueHelper(
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            database = database
+        )
+    }
+
+    private val stageResolver by lazy {
+        ReviewStageResolver(
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            achievementDao = achievementDao,
+            database = database,
+            maxStage = MAX_STAGE
+        )
+    }
+
+    private val sessionCardLoader by lazy {
+        ReviewSessionCardLoader(
+            conceptDao = conceptDao,
+            learningDao = learningDao,
+            reviewSessionDao = reviewSessionDao,
+            database = database
+        )
+    }
+
     private val quizGenerator by lazy {
         ReviewQuizGenerator(
             conceptDao = conceptDao,
@@ -112,48 +121,6 @@ class ReviewRepository(
         )
     }
 
-    private data class BilingualCatalogSnapshot(
-        val conceptsById: Map<String, ConceptEntity>,
-        val translations: List<com.manidigit.yadin.data.local.entity.TranslationEntity>
-    )
-
-    private suspend fun loadBilingualCatalogSnapshot(
-        trDao: com.manidigit.yadin.data.local.dao.TranslationDao
-    ): BilingualCatalogSnapshot {
-        currentCoroutineContext().ensureActive()
-        val translations = trDao.getAllActiveTranslations()
-        if (translations.isEmpty()) {
-            return BilingualCatalogSnapshot(emptyMap(), emptyList())
-        }
-        currentCoroutineContext().ensureActive()
-        val esConcepts = conceptDao.getConceptsByLanguage("es")
-        currentCoroutineContext().ensureActive()
-        val faConcepts = conceptDao.getConceptsByLanguage("fa")
-        val conceptsById = HashMap<String, ConceptEntity>(esConcepts.size + faConcepts.size + 16)
-        for (concept in esConcepts) conceptsById[concept.id] = concept
-        for (concept in faConcepts) conceptsById[concept.id] = concept
-        return BilingualCatalogSnapshot(conceptsById, translations)
-    }
-
-    private suspend fun loadDeduplicatedReversePromptQueueWithSnapshot(
-        trDao: com.manidigit.yadin.data.local.dao.TranslationDao,
-        stageFilter: Int? = null,
-        maxStage: Int? = null
-    ): Pair<BilingualCatalogSnapshot, List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>> {
-        val snapshot = loadBilingualCatalogSnapshot(trDao)
-        if (snapshot.translations.isEmpty()) {
-            return snapshot to emptyList()
-        }
-        currentCoroutineContext().ensureActive()
-        val queue = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.buildReversePromptQueue(
-            conceptsById = snapshot.conceptsById,
-            translations = snapshot.translations,
-            stageFilter = stageFilter,
-            maxStage = maxStage
-        )
-        return snapshot to queue
-    }
-
     /**
      * Architecture v5: loads the deduplicated Persian (`fa`) prompt queue for REVERSE sessions
      * strictly when V5CutoverConfig.mode == BILINGUAL and translations exist.
@@ -167,349 +134,23 @@ class ReviewRepository(
         if (cutover.mode != com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL) {
             return@withContext emptyList()
         }
-        loadDeduplicatedReversePromptQueueWithSnapshot(trDao, stageFilter, maxStage).second
+        bilingualQueueHelper.loadDeduplicatedReversePromptQueueWithSnapshot(trDao, stageFilter, maxStage).second
     }
 
-    private data class FilteredBilingualReverseResult(
-        val ordered: List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>,
-        val preEntitlementCount: Int,
-        val difficultyByPromptId: Map<String, VocabularyDifficulty>
-    )
+    private fun isLearningStatePracticed(ls: LearningStateEntity?): Boolean =
+        bilingualQueueHelper.isLearningStatePracticed(ls)
 
-    private fun isLearningStatePracticed(ls: LearningStateEntity?): Boolean = ls != null && (
-        !ls.lastReviewedDay.isNullOrBlank() ||
-            ls.stage != Stage.DAILY ||
-            ls.sm2Repetitions > 0 ||
-            ls.fsrsReps > 0
-        )
+    private fun expandEntryTypes(types: Set<EntryType>): List<String> =
+        bilingualQueueHelper.expandEntryTypes(types)
 
-    private fun isLearningStateUrgentDue(ls: LearningStateEntity?, today: String): Boolean {
-        if (ls == null) return false
-        val due = ls.nextReviewDay ?: return false
-        return isLearningStatePracticed(ls) && due <= today
-    }
+    private suspend fun resolveUserStage(): Int = stageResolver.resolveUserStage()
 
-    private suspend fun evaluateBilingualReverseQueue(
-        queue: List<com.manidigit.yadin.domain.algorithm.BilingualPromptQuestion>,
-        filters: ReviewFilters,
-        today: String,
-        isFullAccess: Boolean,
-        maxNewPublicStage: Int,
-        practicedIds: Set<String>,
-        snapshot: BilingualCatalogSnapshot? = null
-    ): FilteredBilingualReverseResult {
-        val trDao = database?.translationDao()
-            ?: return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
-        if (queue.isEmpty()) {
-            return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
-        }
-        val resolvedSnapshot = snapshot ?: loadBilingualCatalogSnapshot(trDao)
-        val translations = resolvedSnapshot.translations
-        if (translations.isEmpty()) {
-            return FilteredBilingualReverseResult(emptyList(), 0, emptyMap())
-        }
-        val conceptsById = resolvedSnapshot.conceptsById
-
-        val expandedTypes = expandEntryTypes(filters.entryTypes).toSet()
-        val hasDiffFilter = filters.difficulties.isNotEmpty() && filters.difficulties.size < VocabularyDifficulty.entries.size
-        val hasCatFilter = filters.categoryIds.isNotEmpty()
-        val hasTypeFilter = expandedTypes.isNotEmpty()
-        val hasRoleFilter = filters.grammarRoles.isNotEmpty()
-
-        val learningReverseById = HashMap<String, LearningStateEntity>()
-        val learningNormalById = HashMap<String, LearningStateEntity>()
-        val difficultyReverseById = HashMap<String, DifficultyStateEntity>()
-
-        currentCoroutineContext().ensureActive()
-        for (ls in learningDao.getAllLearningStates()) {
-            when (ls.direction) {
-                CardDirection.REVERSE -> learningReverseById[ls.conceptId] = ls
-                CardDirection.NORMAL -> learningNormalById[ls.conceptId] = ls
-            }
-        }
-        currentCoroutineContext().ensureActive()
-        for (ds in learningDao.getAllDifficultyStates()) {
-            if (ds.direction == CardDirection.REVERSE) {
-                difficultyReverseById[ds.conceptId] = ds
-            }
-        }
-
-        val focusedIds = if (filters.onlyFocused || filters.freePracticeFocus) {
-            database.focusConceptDao().getFocusedConceptIds().toHashSet()
-        } else {
-            emptySet()
-        }
-
-        val categoriesByConcept = HashMap<String, MutableSet<String>>()
-        if (hasCatFilter) {
-            conceptDao.getAllConceptCategories().forEach { join ->
-                categoriesByConcept.getOrPut(join.conceptId) { mutableSetOf() }.add(join.categoryId)
-            }
-        }
-
-        // Req #3: FA metadata must belong strictly to FA concepts — never inherit ES entryType/grammarRole/negative/categories/focus
-        val preEntitlement = queue.filter { q ->
-            val fa = conceptsById[q.promptId] ?: return@filter false
-            val ls = learningReverseById[fa.id]
-            val ds = difficultyReverseById[fa.id]
-            val practiced = isLearningStatePracticed(ls)
-
-            if ((filters.onlyFocused || filters.freePracticeFocus) && fa.id !in focusedIds) {
-                return@filter false
-            }
-            if (hasTypeFilter && fa.entryType.name !in expandedTypes) {
-                return@filter false
-            }
-            if (hasRoleFilter && (fa.grammarRole !in filters.grammarRoles)) {
-                return@filter false
-            }
-            if (filters.onlyNegatives && !fa.isNegative) {
-                return@filter false
-            }
-            if (hasCatFilter) {
-                val faCats = buildSet {
-                    fa.categoryId?.let { add(it) }
-                    categoriesByConcept[fa.id]?.let { addAll(it) }
-                }
-                if (faCats.none { it in filters.categoryIds }) {
-                    return@filter false
-                }
-            }
-            if (hasDiffFilter) {
-                val currentDiff = ds?.current ?: com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
-                    text = fa.fullText,
-                    entryType = fa.entryType,
-                    grammarRole = fa.grammarRole,
-                    isNegative = fa.isNegative
-                ).defaultDifficulty
-                if (currentDiff !in filters.difficulties) return@filter false
-            }
-            if (!filters.freePracticeFocus) {
-                when (filters.practiceFilter) {
-                    SmartPracticeFilter.UNPRACTICED -> if (practiced) return@filter false
-                    SmartPracticeFilter.PRACTICED -> if (!practiced) return@filter false
-                    SmartPracticeFilter.ALL -> Unit
-                }
-                if (filters.reviewType == ReviewType.DAILY ||
-                    filters.reviewType == ReviewType.SM2 ||
-                    filters.reviewType == ReviewType.FSRS
-                ) {
-                    val due = ls?.nextReviewDay
-                    if (practiced && due != null && due > today) {
-                        return@filter false
-                    }
-                }
-            }
-            true
-        }
-
-        val eligible = if (isFullAccess) {
-            preEntitlement
-        } else {
-            preEntitlement.filter { q ->
-                val fa = conceptsById[q.promptId] ?: return@filter false
-                SubscriptionEntitlement.isConceptEntitled(
-                    conceptId = fa.id,
-                    scope = fa.scope,
-                    isFullAccess = false,
-                    maxNewPublicStage = maxNewPublicStage,
-                    practicedConceptIds = practicedIds,
-                    stageResolver = { fa.priorityStage }
-                )
-            }
-        }
-
-        val oppositePracticedIds = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.collectOppositePracticedPromptIds(
-            conceptsById = conceptsById,
-            translations = translations,
-            activeDirection = CardDirection.REVERSE,
-            isPracticed = { id, oppDir ->
-                if (oppDir == CardDirection.NORMAL) {
-                    isLearningStatePracticed(learningNormalById[id])
-                } else {
-                    isLearningStatePracticed(learningReverseById[id])
-                }
-            }
-        )
-
-        val ordered = com.manidigit.yadin.domain.algorithm.BilingualReviewEngine.partitionByOppositeDirectionPriority(
-            candidates = eligible,
-            isUrgentDue = { q -> isLearningStateUrgentDue(learningReverseById[q.promptId], today) },
-            idOf = { it.promptId },
-            oppositePracticedIds = oppositePracticedIds
-        )
-
-        val diffByPrompt = HashMap<String, VocabularyDifficulty>(ordered.size)
-        for (q in ordered) {
-            val fa = conceptsById[q.promptId]
-            diffByPrompt[q.promptId] = difficultyReverseById[q.promptId]?.current
-                ?: com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
-                    text = fa?.fullText,
-                    entryType = fa?.entryType,
-                    grammarRole = fa?.grammarRole,
-                    isNegative = fa?.isNegative ?: false
-                ).defaultDifficulty
-        }
-
-        return FilteredBilingualReverseResult(
-            ordered = ordered,
-            preEntitlementCount = preEntitlement.size,
-            difficultyByPromptId = diffByPrompt
-        )
-    }
-
-    private fun expandEntryTypes(types: Set<EntryType>): List<String> {
-        if (types.isEmpty()) return emptyList()
-        val expanded = mutableSetOf<String>()
-        for (t in types) {
-            expanded.add(t.name)
-            if (t == EntryType.PHRASE || t == EntryType.IDIOM) {
-                expanded.add(EntryType.PHRASE.name)
-                expanded.add(EntryType.IDIOM.name)
-                expanded.add(EntryType.COLLOCATION.name)
-                expanded.add(EntryType.STRUCTURE.name)
-            }
-        }
-        return expanded.toList()
-    }
-
-    private suspend fun resolveUserStage(): Int {
-        val achievements = achievementDao.getAllAchievements()
-        return resolveUserStage(achievements)
-    }
-
-    /**
-     * Resolves 1..20 stages for global concepts from DB `priorityStage` first,
-     * falling back to [StageClassifier] only when a global concept has `priorityStage == null`.
-     * When backed by Room (`database != null`), uses flat indexed bulk queries and backfills
-     * computed `priorityStage` values in-place so future reviews avoid repeating classification.
-     * Personal concepts are intentionally omitted (always treated as `null` for tolerance/entitlement,
-     * and placed at `userStage` inside [selectCandidatesWithPrioritySplit]).
-     */
-    private suspend fun resolveDynamicStageMap(conceptIds: Collection<String>): Map<String, Int> = withContext(Dispatchers.IO) {
-        val ids = conceptIds.asSequence().distinct().toList()
-        if (ids.isEmpty()) return@withContext emptyMap()
-
-        if (database == null) {
-            val result = HashMap<String, Int>(ids.size)
-            ids.chunked(300).forEach { chunk ->
-                conceptDao.getClassificationMetaByIds(chunk).forEach { meta ->
-                    val stage = PriorityPilot.resolveStage(
-                        priorityStage = meta.priorityStage,
-                        scope = meta.scope,
-                        spanishText = meta.spanishText,
-                        entryType = meta.entryType,
-                        defaultDifficulty = meta.defaultDifficulty ?: "MEDIUM",
-                        categoryName = meta.categoryName,
-                        grammarRole = meta.grammarRole
-                    )
-                    if (stage != null) {
-                        result[meta.id] = stage
-                    }
-                }
-            }
-            return@withContext result
-        }
-
-        val categoryNamesById = conceptDao.getAllCategories().associate { it.id to it.name }
-        val result = HashMap<String, Int>(ids.size)
-        val backfillByStage = HashMap<Int, MutableList<String>>(MAX_STAGE)
-
-        ids.chunked(500).forEach { chunk ->
-            val concepts = conceptDao.getConceptsByIds(chunk)
-            if (concepts.isEmpty()) return@forEach
-
-            val spanishByConcept = HashMap<String, String>(chunk.size)
-            conceptDao.getContentsForConceptsByLanguage(chunk, LanguageConstants.DEFAULT_SOURCE_LANGUAGE)
-                .forEach { cnt ->
-                    if (!spanishByConcept.containsKey(cnt.conceptId)) {
-                        spanishByConcept[cnt.conceptId] = cnt.text
-                    }
-                }
-
-            val diffByConcept = HashMap<String, String>(chunk.size)
-            learningDao.getDifficultyStatesForConcepts(chunk, CardDirection.NORMAL).forEach { ds ->
-                if (!diffByConcept.containsKey(ds.conceptId)) {
-                    diffByConcept[ds.conceptId] = ds.current.name
-                }
-            }
-
-            val needJoinedCatIds = concepts.mapNotNull { c ->
-                if (c.categoryId == null || !categoryNamesById.containsKey(c.categoryId)) c.id else null
-            }
-            val joinedCategoryByConcept = if (needJoinedCatIds.isNotEmpty()) {
-                val map = HashMap<String, String>(needJoinedCatIds.size)
-                conceptDao.getCategoriesForConcepts(needJoinedCatIds).forEach { join ->
-                    if (!map.containsKey(join.conceptId)) {
-                        map[join.conceptId] = join.name
-                    }
-                }
-                map
-            } else {
-                emptyMap()
-            }
-
-            withContext(Dispatchers.Default) {
-                for (c in concepts) {
-                    val catName = c.categoryId?.let { categoryNamesById[it] }
-                        ?: joinedCategoryByConcept[c.id]
-                    val stage = PriorityPilot.resolveStage(
-                        priorityStage = c.priorityStage,
-                        scope = c.scope,
-                        spanishText = spanishByConcept[c.id],
-                        entryType = c.entryType.name,
-                        defaultDifficulty = diffByConcept[c.id] ?: "MEDIUM",
-                        categoryName = catName,
-                        grammarRole = c.grammarRole?.name
-                    )
-                    if (stage != null) {
-                        result[c.id] = stage
-                        if (c.scope == "global" && c.priorityStage == null) {
-                            backfillByStage.getOrPut(stage) { ArrayList() }.add(c.id)
-                        }
-                    }
-                }
-            }
-        }
-
-        if (backfillByStage.isNotEmpty()) {
-            try {
-                runInTransaction {
-                    for ((stage, stageIds) in backfillByStage) {
-                        stageIds.chunked(500).forEach { subChunk ->
-                            conceptDao.backfillGlobalPriorityStages(stage, subChunk)
-                        }
-                    }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Non-fatal: stage map is already resolved in memory for this request
-            }
-        }
-
-        result
-    }
+    private suspend fun resolveDynamicStageMap(conceptIds: Collection<String>): Map<String, Int> =
+        stageResolver.resolveDynamicStageMap(conceptIds)
 
     private suspend fun resolveGlobalStageMapFromMetas(
         metas: List<com.manidigit.yadin.data.local.dao.CandidateMetaRaw>
-    ): Map<String, Int> {
-        val result = HashMap<String, Int>(metas.size)
-        val missingIds = ArrayList<String>()
-        for (meta in metas) {
-            if (meta.scope == "personal") continue
-            val stored = meta.priorityStage
-            if (stored != null && stored in 1..MAX_STAGE) {
-                result[meta.conceptId] = stored
-            } else {
-                missingIds.add(meta.conceptId)
-            }
-        }
-        if (missingIds.isNotEmpty()) {
-            result.putAll(resolveDynamicStageMap(missingIds))
-        }
-        return result
-    }
+    ): Map<String, Int> = stageResolver.resolveGlobalStageMapFromMetas(metas)
 
     suspend fun evaluateCandidateAvailability(
         filters: ReviewFilters,
@@ -523,7 +164,7 @@ class ReviewRepository(
             cutover.mode == com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL &&
             trDao != null
         ) {
-            val (snapshot, reverseQueue) = loadDeduplicatedReversePromptQueueWithSnapshot(trDao)
+            val (snapshot, reverseQueue) = bilingualQueueHelper.loadDeduplicatedReversePromptQueueWithSnapshot(trDao)
             if (reverseQueue.isEmpty()) {
                 return@withContext CandidateCountResult(
                     entitledCount = 0,
@@ -532,7 +173,7 @@ class ReviewRepository(
                 )
             }
             val practicedIds = if (isFullAccess) emptySet() else reviewSessionDao.getPracticedConceptIds().toHashSet()
-            val evaluated = evaluateBilingualReverseQueue(
+            val evaluated = bilingualQueueHelper.evaluateBilingualReverseQueue(
                 queue = reverseQueue,
                 filters = filters,
                 today = today,
@@ -547,7 +188,7 @@ class ReviewRepository(
                 diffCounts[diff] = (diffCounts[diff] ?: 0) + 1
             }
             val overallDueCount = if (evaluated.ordered.isEmpty() && filters.hasActiveNarrowingFilters()) {
-                evaluateBilingualReverseQueue(
+                bilingualQueueHelper.evaluateBilingualReverseQueue(
                     queue = reverseQueue,
                     filters = filters.copy(
                         difficulties = emptySet(),
@@ -720,11 +361,11 @@ class ReviewRepository(
             trDao != null
 
         val bilingualReverseIds = if (isBilingualReverseActive) {
-            val (snapshot, reverseQueue) = loadDeduplicatedReversePromptQueueWithSnapshot(trDao!!)
+            val (snapshot, reverseQueue) = bilingualQueueHelper.loadDeduplicatedReversePromptQueueWithSnapshot(trDao!!)
             if (reverseQueue.isEmpty()) {
                 emptyList()
             } else {
-                evaluateBilingualReverseQueue(
+                bilingualQueueHelper.evaluateBilingualReverseQueue(
                     queue = reverseQueue,
                     filters = filters,
                     today = today,
@@ -1276,312 +917,10 @@ class ReviewRepository(
     }
 
 
-    private suspend fun loadSessionCardsInternal(sessionId: String, includeLearningGroups: Boolean = false): LoadedSessionCards = withContext(Dispatchers.IO) {
-        val items = reviewSessionDao.getItemsForSession(sessionId)
-        if (items.isEmpty()) {
-            return@withContext LoadedSessionCards(emptyList(), emptyMap(), emptyMap())
-        }
-
-        val uniqueConceptIds = items.map { it.conceptId }.distinct()
-        val conceptsMap = HashMap<String, ConceptEntity>(uniqueConceptIds.size)
-        val contentsByConcept = HashMap<String, MutableList<ContentEntity>>(uniqueConceptIds.size)
-
-        uniqueConceptIds.chunked(300).forEach { chunk ->
-            conceptDao.getConceptsByIds(chunk).forEach { concept ->
-                conceptsMap[concept.id] = concept
-            }
-            conceptDao.getContentsForConcepts(chunk).forEach { content ->
-                contentsByConcept.getOrPut(content.conceptId) { mutableListOf() }.add(content)
-            }
-        }
-
-        val learningMap = HashMap<Pair<String, CardDirection>, LearningStateEntity>(items.size)
-        val difficultyMap = HashMap<Pair<String, CardDirection>, DifficultyStateEntity>(items.size)
-
-        items.groupBy { it.direction }.forEach { (dir, dirItems) ->
-            dirItems.map { it.conceptId }.distinct().chunked(300).forEach { chunk ->
-                learningDao.getLearningStatesForConceptsByDirection(chunk, dir).forEach { ls ->
-                    learningMap[ls.conceptId to dir] = ls
-                }
-                learningDao.getDifficultyStatesForConcepts(chunk, dir).forEach { ds ->
-                    difficultyMap[ds.conceptId to dir] = ds
-                }
-            }
-        }
-
-        val focusedIds = try {
-            database?.focusConceptDao()?.getFocusedConceptIds()?.toHashSet() ?: emptySet()
-        } catch (_: Exception) {
-            emptySet()
-        }
-
-        val rawRelations: List<ConceptRelationEntity> = try {
-            database?.conceptRelationDao()?.let { relDao ->
-                uniqueConceptIds.chunked(300).flatMap { relDao.getRelationsInvolvingConcepts(it) }
-            } ?: emptyList()
-        } catch (_: Exception) {
-            emptyList()
-        }
-
-        val relatedConceptsMap = HashMap<String, ConceptEntity>(conceptsMap)
-        val relatedContentsByConcept = HashMap<String, MutableList<ContentEntity>>(contentsByConcept)
-        val groupsById = if (includeLearningGroups) uniqueConceptIds.associateWith(LearningGroups::forConcept) else emptyMap()
-        val groupMemberIds = groupsById.values.flatten().flatMap { group -> group.members.map { it.conceptId } }
-        val missingRelIds = (rawRelations.flatMap { listOf(it.sourceConceptId, it.targetConceptId) } + groupMemberIds)
-            .distinct()
-            .filter { it !in relatedConceptsMap }
-        if (missingRelIds.isNotEmpty()) {
-            missingRelIds.chunked(300).forEach { chunk ->
-                conceptDao.getConceptsByIds(chunk).forEach { c ->
-                    relatedConceptsMap[c.id] = c
-                }
-                conceptDao.getContentsForConcepts(chunk).forEach { content ->
-                    relatedContentsByConcept.getOrPut(content.conceptId) { mutableListOf() }.add(content)
-                }
-            }
-        }
-
-        val sessionIdSet = uniqueConceptIds.toHashSet()
-        val relationsByConcept = HashMap<String, MutableList<VocabularyRelationEntry>>()
-        for (rel in rawRelations) {
-            if (rel.sourceConceptId == rel.targetConceptId) continue
-            val endpoints = buildList {
-                if (rel.sourceConceptId in sessionIdSet) add(rel.sourceConceptId to false)
-                if (rel.targetConceptId in sessionIdSet) add(rel.targetConceptId to true)
-            }
-            for ((ownerId, isIncoming) in endpoints) {
-                val otherId = if (isIncoming) rel.sourceConceptId else rel.targetConceptId
-                val otherConcept = relatedConceptsMap[otherId] ?: continue
-                if (!otherConcept.active) continue
-                val otherContents = relatedContentsByConcept[otherId].orEmpty()
-                val otherSourceText = otherContents
-                    .firstOrNull { it.languageCode != LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text
-                    ?: otherContents.firstOrNull()?.text
-                    ?: continue
-                if (otherSourceText.isBlank()) continue
-                val otherTransPreview = otherContents
-                    .filter { it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE }
-                    .map { it.text.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                    .take(2)
-                    .joinToString("، ")
-                    .ifBlank { null }
-
-                relationsByConcept.getOrPut(ownerId) { mutableListOf() }.add(
-                    VocabularyRelationEntry(
-                        relatedSourceText = otherSourceText,
-                        relationType = rel.relationType,
-                        confidence = rel.confidence,
-                        id = rel.id,
-                        sourceConceptId = rel.sourceConceptId,
-                        targetConceptId = rel.targetConceptId,
-                        relatedTranslationPreview = otherTransPreview,
-                        isIncoming = isIncoming,
-                        isBidirectional = rel.isBidirectional,
-                        source = rel.source,
-                        note = rel.note,
-                        targetGrammarRole = otherConcept.grammarRole,
-                        targetIsNegative = otherConcept.isNegative
-                    )
-                )
-            }
-        }
-
-        val categoryNameMap = conceptDao.getAllCategories().associate { it.id to it.name }
-        val cards = ArrayList<ReviewCard>(items.size)
-        val itemIdsByConceptId = HashMap<String, String>(items.size)
-        val orphanItemIds = mutableListOf<String>()
-        val baseTargetLang = LanguageConstants.DEFAULT_TARGET_LANGUAGE
-
-        val trDaoForCards = database?.translationDao()
-        val faPromptIdsForBatch = if (trDaoForCards != null) {
-            items.mapNotNull { item ->
-                val concept = conceptsMap[item.conceptId]
-                if (concept != null &&
-                    item.direction == CardDirection.REVERSE &&
-                    concept.languageCode.equals(baseTargetLang, ignoreCase = true)
-                ) {
-                    concept.id
-                } else {
-                    null
-                }
-            }.distinct()
-        } else {
-            emptyList()
-        }
-        val activeEsForFaByPromptId = if (trDaoForCards != null && faPromptIdsForBatch.isNotEmpty()) {
-            faPromptIdsForBatch.chunked(900)
-                .flatMap { chunk -> trDaoForCards.getActiveEsForFaBatch(chunk) }
-                .groupBy { it.promptId }
-        } else {
-            emptyMap()
-        }
-
-        for (item in items) {
-            val concept = conceptsMap[item.conceptId]
-            if (concept == null) {
-                orphanItemIds.add(item.id)
-                continue
-            }
-            val contents = contentsByConcept[item.conceptId].orEmpty().filter { it.text.isNotBlank() }
-
-            val isFaPromptCard = item.direction == CardDirection.REVERSE &&
-                concept.languageCode.equals(baseTargetLang, ignoreCase = true)
-
-            val prompt: String
-            val answers: List<String>
-            val cardNote: String?
-            val targetNotesMap = LinkedHashMap<String, String>()
-
-            if (isFaPromptCard) {
-                val faPromptText = concept.fullText?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: contents.firstOrNull { it.languageCode == baseTargetLang }?.text?.trim()
-                val linkedEs = activeEsForFaByPromptId[concept.id].orEmpty()
-                val esAnswers = linkedEs.map { it.linkedText.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                if (faPromptText.isNullOrBlank() || esAnswers.isEmpty()) {
-                    orphanItemIds.add(item.id)
-                    continue
-                }
-                prompt = faPromptText
-                answers = esAnswers
-                for (tr in linkedEs) {
-                    val key = tr.linkedText.trim()
-                    val trNote = tr.note?.trim()?.takeIf { it.isNotEmpty() }
-                    if (key.isNotEmpty() && trNote != null && !targetNotesMap.containsKey(key)) {
-                        targetNotesMap[key] = trNote
-                    }
-                }
-                cardNote = null
-            } else {
-                val sourceContents = contents.filter { it.languageCode != baseTargetLang }
-                val targetContents = contents.filter { it.languageCode == baseTargetLang }
-
-                val primarySource = sourceContents.firstOrNull()
-                val targetTranslations = targetContents.map { it.text.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                if (primarySource == null || targetTranslations.isEmpty()) {
-                    orphanItemIds.add(item.id)
-                    continue
-                }
-
-                val sourceVariants = sourceContents.map { it.text.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                    .ifEmpty { listOf(primarySource.text.trim()) }
-
-                prompt = if (item.direction == CardDirection.NORMAL) {
-                    sourceVariants.joinToString(" / ")
-                } else {
-                    targetTranslations.joinToString("، ")
-                }
-                answers = if (item.direction == CardDirection.NORMAL) {
-                    targetTranslations
-                } else {
-                    sourceVariants
-                }
-                val primaryNote = primarySource.note?.trim()?.takeIf { it.isNotEmpty() }
-                if (item.direction == CardDirection.NORMAL) {
-                    for (tc in targetContents) {
-                        val key = tc.text.trim()
-                        val tcNote = tc.note?.trim()?.takeIf { it.isNotEmpty() }
-                        if (key.isNotEmpty() && tcNote != null && tcNote != primaryNote && !targetNotesMap.containsKey(key)) {
-                            targetNotesMap[key] = tcNote
-                        }
-                    }
-                    cardNote = primaryNote ?: if (targetNotesMap.isEmpty()) {
-                        targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
-                    } else null
-                } else {
-                    cardNote = primaryNote ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
-                }
-            }
-
-            val learning = learningMap[item.conceptId to item.direction]
-            val stage = learning?.stage ?: Stage.DAILY
-            val diffState = difficultyMap[item.conceptId to item.direction]
-            val diff = diffState?.current ?: VocabularyDifficulty.EASY
-            val category = concept.categoryId?.let { categoryNameMap[it] }
-
-            val cardRelations = relationsByConcept[item.conceptId].orEmpty()
-                .deduplicateByRelatedConcept()
-
-            itemIdsByConceptId[item.conceptId] = item.id
-            cards.add(
-                ReviewCard(
-                    conceptId = item.conceptId,
-                    direction = item.direction,
-                    sourceText = prompt,
-                    targetTranslations = answers,
-                    note = cardNote,
-                    categoryName = category,
-                    stage = stage,
-                    difficulty = diff,
-                    consecutiveCorrect = diffState?.consecutiveCorrect ?: 0,
-                    consecutiveWrong = diffState?.consecutiveWrong ?: 0,
-                    sm2Repetitions = learning?.sm2Repetitions ?: 0,
-                    sm2EasinessFactor = learning?.sm2EasinessFactor ?: Sm2Algorithm.DEFAULT_EASINESS_FACTOR,
-                    sm2IntervalDays = learning?.sm2IntervalDays ?: 0,
-                    fsrsStability = learning?.fsrsStability ?: 0.0,
-                    fsrsDifficulty = learning?.fsrsDifficulty ?: FsrsAlgorithm.DEFAULT_INITIAL_DIFFICULTY,
-                    fsrsReps = learning?.fsrsReps ?: 0,
-                    fsrsLapses = learning?.fsrsLapses ?: 0,
-                    fsrsState = learning?.fsrsState ?: 0,
-                    lastReviewedDay = learning?.lastReviewedDay,
-                    isFocused = item.conceptId in focusedIds,
-                    grammarRole = concept.grammarRole,
-                    isNegative = concept.isNegative,
-                    relations = cardRelations,
-                    displayLinks = relationsByConcept[item.conceptId].orEmpty(),
-                    targetTranslationNotes = targetNotesMap,
-                    learningGroups = groupsById[item.conceptId].orEmpty().mapNotNull { group ->
-                        val links = group.members.mapNotNull memberLink@{ member ->
-                            val id = member.conceptId
-                            if (id == item.conceptId || relatedConceptsMap[id]?.active != true) {
-                                null
-                            } else {
-                                val contents = relatedContentsByConcept[id].orEmpty()
-                                val es = contents.firstOrNull {
-                                    it.languageCode == LanguageConstants.DEFAULT_SOURCE_LANGUAGE
-                                }?.text ?: return@memberLink null
-                                VocabularyRelationEntry(
-                                    relatedSourceText = es,
-                                    relationType = com.manidigit.yadin.domain.model.RelationType.RELATED_TO,
-                                    sourceConceptId = item.conceptId,
-                                    targetConceptId = id,
-                                    relatedTranslationPreview = contents.firstOrNull {
-                                        it.languageCode == LanguageConstants.DEFAULT_TARGET_LANGUAGE
-                                    }?.text
-                                )
-                            }
-                        }
-                        if (links.isEmpty()) null else ReviewLearningGroup(group, links.map { it.relatedSourceText }, links)
-                    }
-                )
-            )
-        }
-
-        if (orphanItemIds.isNotEmpty()) {
-            orphanItemIds.chunked(300).forEach { chunk ->
-                reviewSessionDao.deleteSessionItemsByIds(chunk)
-            }
-            val currentSession = reviewSessionDao.getSessionById(sessionId)
-            if (currentSession != null) {
-                reviewSessionDao.updateSession(
-                    currentSession.copy(totalItems = cards.size)
-                )
-            }
-        }
-
-        LoadedSessionCards(
-            cards = cards,
-            conceptsMap = conceptsMap,
-            itemIdsByConceptId = itemIdsByConceptId
-        )
-    }
+    private suspend fun loadSessionCardsInternal(
+        sessionId: String,
+        includeLearningGroups: Boolean = false
+    ): LoadedSessionCards = sessionCardLoader.loadSessionCardsInternal(sessionId, includeLearningGroups)
 
     suspend fun fetchCardsForSession(sessionId: String): List<ReviewCard> {
         return loadSessionCardsInternal(sessionId, includeLearningGroups = true).cards

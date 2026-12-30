@@ -45,6 +45,20 @@ Match Spanish infinitive and gerund endings consistently with the web vocabulary
   - `web/js/ui/batchImportModal.js` (`876` ← `599` خط): استخراج `web/js/ui/batchImportHelpers.js` (`78` خط) و `web/js/ui/batchImportSubViews.js` (`245` خط).
   - `web/js/ui/settingsView.js` (`803` ← `630` خط): استخراج داده مراحل ۲۰گانه و کارت درباره/راهنمای جامع به `web/js/ui/settingsGuideData.js` (`186` خط).
   - راستی‌آزمایی کامل: صفر چرخه وابستگی، صفر import بی‌مصرف در تمام ۱۸ فایل لمس‌شده/ساخته‌شده، **`170/170`** تست Node (شامل بررسی سخت‌گیرانه ESM)، **`103/103`** تست Python و همگام‌سازی نسخه `7.0`.
+- **موج پانزدهم استانداردسازی و ماژولارسازی ۴ فایل طولانی بعدی وب (`D121` — بدون تغییر رفتار و بدون حذف هیچ فایلی):**
+  - `web/js/core/reviewEngine.js` (`890` ← `543` خط): استخراج منطق ثبت پاسخ و به‌روزرسانی وضعیت کارت به `web/js/core/reviewAnswerProcessor.js` (`354` خط) با حفظ امضای API عمومی.
+  - `web/js/domain/bilingualReview.js` (`813` ← `568` خط): استخراج ساخت گزینه‌های انحرافی به `web/js/domain/bilingualQuizDistractors.js` (`129` خط) و محاسبهٔ وضعیت کارت دوزبانه به `web/js/domain/bilingualCardState.js` (`179` خط).
+  - `web/js/ui/globalWordModals.js` (`708` ← `217` خط): استخراج دیالوگ ارتقای کلمهٔ شخصی به `web/js/ui/promotePersonalModal.js` (`259` خط) و کالیبراسیون سختی به `web/js/ui/difficultyCalibrationModal.js` (`244` خط).
+  - `web/js/domain/fileReaders.js` (`688` ← `458` خط): استخراج مبدل صفحات گستردهٔ اکسل (`XLSX`) به `web/js/domain/xlsxReader.js` (`250` خط).
+  - راستی‌آزمایی کامل: صفر چرخه وابستگی، **`170/170`** تست Node و **`103/103`** تست Python سبز.
+- **موج شانزدهم استانداردسازی و ماژولارسازی ۶ فایل طولانی اندروید (`D122` — کاتلین، بدون تغییر رفتار و بدون حذف هیچ فایلی):**
+  - `data/repository/ReviewRepository.kt` (`1,951` ← `1,290` خط): استخراج صف معکوس دوزبانه به `ReviewBilingualQueueHelper.kt` (`271` خط)، بارگذاری کارت‌های جلسه به `ReviewSessionCardLoader.kt` (`342` خط) و نگاشت مرحلهٔ کاربر/جهانی به `ReviewStageResolver.kt` (`159` خط) با حفظ کامل قراردادهای `loadDeduplicatedReversePromptQueue` و `resolveV5CutoverConfig`.
+  - `data/repository/VocabularyRepository.kt` (`1,616` ← `1,007` خط): استخراج بارگذاری تک‌مفهومی و دسته‌ای جزئیات به `VocabularyWordDetailLoader.kt` (`425` خط) و ذخیرهٔ مدیریتی به `VocabularyAdminRepository.kt` (`294` خط) همراه با پاک‌سازی importهای بی‌مصرف.
+  - `data/repository/SeedImporter.kt` (`1,299` ← `884` خط): استخراج پارس جریانی JSON بذر به `SeedPayloadJsonParser.kt` (`332` خط) و همگام‌سازی کاتالوگ فارسی و ترجمه‌ها به `SeedBilingualCatalogSyncer.kt` (`161` خط).
+  - `ui/screens/SettingsScreen.kt` (`1,114` ← `389` خط): استخراج کارت‌های ظاهر/الگوریتم/جهت/زبان/صوت/مرور به `SettingsPreferenceCards.kt` (`585` خط) و کارت و دیالوگ به‌روزرسانی بذر به `SettingsSeedUpdateCard.kt` (`346` خط).
+  - `domain/text/SpanishMorphology.kt` (`1,098` ← `867` خط): استخراج جداول و مجموعه‌های ایستا به `SpanishMorphologyTables.kt` (`235` خط).
+  - `ui/screens/BackupScreen.kt` (`1,023` ← `362` خط): استخراج تب خروجی، تب بازیابی و دیالوگ تأیید به `BackupScreenSections.kt` (`764` خط).
+  - راستی‌آزمایی محلی و وضعیت بیلد: بررسی ایستای تراز کاتلین (توازن آکولاد/پرانتز، صفر import بی‌مصرف و یکتایی نمادهای پکیج در تمام ۱۷ فایل بدون خطا)، **`170/170`** تست Node، **`103/103`** تست Python و همگام‌سازی نسخه `7.0` سبز شدند؛ اجرای `:app:testDebugUnitTest` آفلاین به‌دلیل نبود کش محلی پلاگین `com.android.application:8.5.2` در کانتینر به پایپ‌لاین CI گیت‌هاب موکول است.
 
 ## Android 6.9 — 2026-12-29
 
