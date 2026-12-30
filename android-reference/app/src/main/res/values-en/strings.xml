@@ -949,6 +949,9 @@ libro: book</string>
     <string name="app_update_about_row_sub_check">Installed version • Tap to check for updates</string>
     <string name="app_update_about_row_sub_available">Version %1$s available • Tap to update</string>
     <string name="app_update_about_row_sub_ready">Package ready • Tap to install</string>
+    <string name="app_update_version_code_mismatch_title_fmt">Version %1$s found, but build code is not higher</string>
+    <string name="app_update_version_code_mismatch_sub_fmt">Server build: %1$s • Device: %2$s (Tap for details)</string>
+    <string name="app_update_version_code_mismatch_desc_fmt">Server reports v%1$s (build %2$s), while this device has v%3$s (build %4$s). Because the server build code is not higher, Android cannot trigger an automatic update; upload an APK built with a higher versionCode or install directly from the web.</string>
     <string name="sub_plan_free">Free</string>
     <string name="sub_plan_trial">Trial</string>
     <string name="sub_plan_one_month">1 Month</string>

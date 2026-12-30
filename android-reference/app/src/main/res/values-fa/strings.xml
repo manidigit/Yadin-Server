@@ -949,6 +949,9 @@ libro: کتاب</string>
     <string name="app_update_about_row_sub_check">نسخه فعلی نصب‌شده • لمس برای بررسی نسخه جدید</string>
     <string name="app_update_about_row_sub_available">نسخه %1$s در دسترس است • لمس برای دانلود و نصب</string>
     <string name="app_update_about_row_sub_ready">فایل آماده نصب است • لمس برای نصب</string>
+    <string name="app_update_version_code_mismatch_title_fmt">نسخه %1$s دیده شد اما کد ساخت بالاتر نیست</string>
+    <string name="app_update_version_code_mismatch_sub_fmt">کد ساخت سرور: %1$s • گوشی: %2$s (لمس برای جزئیات)</string>
+    <string name="app_update_version_code_mismatch_desc_fmt">سرور نسخه %1$s با کد ساخت %2$s را معرفی می‌کند، اما نسخه نصب‌شده روی گوشی %3$s با کد ساخت %4$s است. چون کد ساخت سرور از گوشی بالاتر نیست، اندروید آن را به‌روزرسانی خودکار تشخیص نمی‌دهد؛ فایل APK جدید را با کد ساخت بالاتر آپلود کنید یا مستقیم از وب نصب کنید.</string>
     <string name="sub_plan_free">رایگان</string>
     <string name="sub_plan_trial">آزمایشی</string>
     <string name="sub_plan_one_month">یک‌ماهه</string>

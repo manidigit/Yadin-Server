@@ -281,6 +281,7 @@ fun AppUpdateBottomSheet(
         is AppUpdateState.Verifying -> state.info
         is AppUpdateState.ReadyToInstall -> state.info
         is AppUpdateState.PermissionRequired -> state.info
+        is AppUpdateState.VersionCodeMismatch -> state.info
         is AppUpdateState.Error -> state.info
         else -> null
     }
@@ -321,7 +322,7 @@ fun AppUpdateBottomSheet(
         ) {
             val accent = when {
                 state is AppUpdateState.ReadyToInstall -> colors.success
-                isMandatory || state is AppUpdateState.PermissionRequired -> colors.warning
+                isMandatory || state is AppUpdateState.PermissionRequired || state is AppUpdateState.VersionCodeMismatch -> colors.warning
                 state is AppUpdateState.Error -> colors.error
                 else -> colors.primary
             }
@@ -343,7 +344,8 @@ fun AppUpdateBottomSheet(
                     Icon(
                         imageVector = when (state) {
                             is AppUpdateState.ReadyToInstall -> YadinIcons.statusSuccess
-                            is AppUpdateState.PermissionRequired -> YadinIcons.statusWarning
+                            is AppUpdateState.PermissionRequired,
+                            is AppUpdateState.VersionCodeMismatch -> YadinIcons.statusWarning
                             is AppUpdateState.Error -> YadinIcons.statusError
                             else -> YadinIcons.systemUpdate
                         },
@@ -715,6 +717,56 @@ fun AppUpdateBottomSheet(
                             text = stringResource(R.string.app_update_btn_retry),
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+
+                is AppUpdateState.VersionCodeMismatch -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.warning.copy(alpha = 0.12f))
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = YadinIcons.statusWarning,
+                                contentDescription = null,
+                                tint = colors.warning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.app_update_version_code_mismatch_desc_fmt,
+                                    state.info.versionName,
+                                    state.info.versionCode.formatDigits(),
+                                    state.currentVersionName,
+                                    state.currentVersionCode.formatDigits()
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurface,
+                                lineHeight = 21.sp
+                            )
+                        }
+                        Button(
+                            onClick = onRetryCheck,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("app_update_mismatch_retry_btn"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_update_btn_retry),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 

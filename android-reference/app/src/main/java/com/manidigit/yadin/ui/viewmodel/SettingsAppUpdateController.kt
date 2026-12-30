@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.manidigit.yadin.BuildConfig
 import com.manidigit.yadin.R
+import com.manidigit.yadin.data.repository.AppUpdateCheckOutcome
 import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.data.repository.AppVersionParser
 import com.manidigit.yadin.data.repository.RemoteAppUpdateRepository
@@ -46,26 +47,40 @@ internal class SettingsAppUpdateController(
             if (!silent) {
                 _appUpdateState.value = AppUpdateState.Checking
             }
-            val result = repo.checkForUpdate(BuildConfig.VERSION_CODE)
+            val result = repo.checkForUpdateDetailed(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
             result.fold(
-                onSuccess = { info ->
-                    if (info == null) {
-                        if (!silent) {
-                            _appUpdateState.value = AppUpdateState.UpToDate(
-                                currentVersionName = BuildConfig.VERSION_NAME,
-                                currentVersionCode = BuildConfig.VERSION_CODE
-                            )
+                onSuccess = { outcome ->
+                    when (outcome) {
+                        AppUpdateCheckOutcome.UpToDate -> {
+                            if (!silent) {
+                                _appUpdateState.value = AppUpdateState.UpToDate(
+                                    currentVersionName = BuildConfig.VERSION_NAME,
+                                    currentVersionCode = BuildConfig.VERSION_CODE
+                                )
+                            }
                         }
-                    } else {
-                        val cachedApk = repo.getCachedApkIfValid(info)
-                        val isMandatory = AppVersionParser.isMandatoryUpdate(info, BuildConfig.VERSION_CODE)
-                        _appUpdateState.value = if (cachedApk != null) {
-                            AppUpdateState.ReadyToInstall(info, cachedApk)
-                        } else {
-                            AppUpdateState.Available(info, isMandatory)
+                        is AppUpdateCheckOutcome.VersionCodeMismatch -> {
+                            if (!silent) {
+                                _appUpdateState.value = AppUpdateState.VersionCodeMismatch(
+                                    info = outcome.info,
+                                    currentVersionName = BuildConfig.VERSION_NAME,
+                                    currentVersionCode = BuildConfig.VERSION_CODE
+                                )
+                                _showAppUpdateSheet.value = true
+                            }
                         }
-                        if (!silent || isMandatory || !repo.hasDismissedVersion(info.versionCode)) {
-                            _showAppUpdateSheet.value = true
+                        is AppUpdateCheckOutcome.Available -> {
+                            val info = outcome.info
+                            val cachedApk = repo.getCachedApkIfValid(info)
+                            val isMandatory = AppVersionParser.isMandatoryUpdate(info, BuildConfig.VERSION_CODE)
+                            _appUpdateState.value = if (cachedApk != null) {
+                                AppUpdateState.ReadyToInstall(info, cachedApk)
+                            } else {
+                                AppUpdateState.Available(info, isMandatory)
+                            }
+                            if (!silent || isMandatory || !repo.hasDismissedVersion(info.versionCode)) {
+                                _showAppUpdateSheet.value = true
+                            }
                         }
                     }
                 },
@@ -84,7 +99,8 @@ internal class SettingsAppUpdateController(
             is AppUpdateState.Downloading,
             is AppUpdateState.Verifying,
             is AppUpdateState.ReadyToInstall,
-            is AppUpdateState.PermissionRequired -> {
+            is AppUpdateState.PermissionRequired,
+            is AppUpdateState.VersionCodeMismatch -> {
                 _showAppUpdateSheet.value = true
             }
             is AppUpdateState.Error -> {

@@ -29,20 +29,74 @@ export function renderAdminSeedCard(ctx) {
   );
 }
 
+function compareReleaseNames(a, b) {
+  const parse = (raw) => {
+    const clean = String(raw || '').trim().replace(/^v/i, '');
+    if (!clean) return null;
+    const parts = clean.split('.').map((p) => Number(p.trim()));
+    return parts.length > 0 && parts.every((n) => Number.isInteger(n) && n >= 0) ? parts : null;
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return 0;
+  const maxLen = Math.max(pa.length, pb.length);
+  for (let i = 0; i < maxLen; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
 export function renderAdminOtaCard(ctx) {
   const { state, actions } = ctx;
   const appMeta = state.androidAppVersion || {};
   const otaDrafts = new Map();
   const versionKey = (code, name) => Number(code) + ':' + String(name || '').trim();
+  const initialCode = Number(appMeta.versionCode || 180);
+  const initialName = String(appMeta.versionName || '').trim();
   let activeKey = versionKey(appMeta.versionCode, appMeta.versionName);
+
+  const warningBox = el('div', {
+    className: 'card',
+    style: {
+      display: 'none',
+      borderColor: 'var(--warning-color, #d97706)',
+      background: 'rgba(217, 119, 6, 0.08)',
+      padding: '10px 12px',
+      fontSize: '0.84rem',
+      margin: 0,
+    },
+  });
+
+  function updateMismatchWarning(codeRaw, nameRaw) {
+    const nextCode = Number(codeRaw || 0);
+    const nextName = String(nameRaw || '').trim();
+    const raisedNameWithoutCode = initialName && compareReleaseNames(nextName, initialName) > 0 && nextCode <= initialCode;
+    const lowBaselineForModernName = compareReleaseNames(nextName, '3.0') >= 0 && nextCode > 0 && nextCode <= 180;
+    if (raisedNameWithoutCode) {
+      warningBox.textContent = `هشدار: نام نسخه به ${nextName} تغییر کرده اما کد نسخه (${formatFaNumber(nextCode)}) افزایش نیافته است. اپ اندروید فقط کد نسخه (versionCode) را مقایسه می‌کند و بدون افزایش آن آپدیت خودکار نمایش داده نمی‌شود.`;
+      warningBox.style.display = 'block';
+    } else if (lowBaselineForModernName) {
+      warningBox.textContent = `هشدار: کد نسخه فعلی (${formatFaNumber(nextCode)}) روی مقدار پایه است. بیلدهای خودکار گیت‌هاب کد نسخه بالاتر از ۱۸۰ تولید می‌کنند؛ اگر گوشی کد نسخه بالاتری نصب دارد، آپدیت خودکار نمایش داده نمی‌شود.`;
+      warningBox.style.display = 'block';
+    } else {
+      warningBox.textContent = '';
+      warningBox.style.display = 'none';
+    }
+  }
+
   function switchRelease(e) {
     const fields = e.target.form.elements;
     const next = versionKey(fields.versionCode.value, fields.versionName.value);
+    updateMismatchWarning(fields.versionCode.value, fields.versionName.value);
     if (next === activeKey) return;
     otaDrafts.set(activeKey, fields.releaseNotesFa.value);
     activeKey = next;
     fields.releaseNotesFa.value = otaDrafts.get(next) ?? '';
   }
+
+  updateMismatchWarning(initialCode, initialName);
+
   return el('form', {
     className: 'card stack',
     onSubmit: async (e) => {
@@ -70,6 +124,7 @@ export function renderAdminOtaCard(ctx) {
     el('p', { className: 'muted', style: { margin: 0, fontSize: '0.86rem' } },
       'فایل Yadin.apk جدید را روی هاست قرار دهید تا شماره نسخه (versionCode / versionName)، حجم و امضای SHA-256 به‌صورت خودکار از داخل APK خوانده شوند. در صورت نیاز به افزودن یادداشت انتشار یا اجباری‌کردن آپدیت، می‌توانید این فرم را نیز ثبت کنید.'
     ),
+    warningBox,
     el('div', { className: 'grid-3' },
       el('div', { className: 'field' },
         el('label', { for: 'ota-vcode' }, 'کد نسخه (versionCode)'),

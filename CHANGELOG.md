@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.5 — 2026-12-30
+
+<!-- android:7.5:fa -->
+حذف کش هنگام بررسی نسخه جدید اندروید، نمایش علت دقیق وقتی نام نسخه جدیدتر است ولی کد ساخت بالاتر نیست و افزودن هشدار در پنل مدیریت وب
+<!-- /android -->
+
+<!-- android:7.5:en -->
+Disable HTTP caching for Android OTA manifest checks, surface clear VersionCodeMismatch diagnostics when remote versionName is newer without a higher versionCode, and warn in the web admin OTA card.
+<!-- /android -->
+
+- **بهبود شفافیت و کش‌زدایی به‌روزرسانی خودکار اندروید (`D127`):**
+- **اندروید (`RemoteAppUpdateRepository.kt`، `SettingsAppUpdateController.kt`، `AboutScreen.kt`، `AppUpdateComponents.kt` و `strings.xml`):** افزودن پارامتر حذف کش (`_t=...`)، `useCaches = false` و هدرهای `Cache-Control: no-cache, no-store, must-revalidate` و `Pragma: no-cache` فقط روی دریافت مانیفست `GET /api/v1/app/version`؛ افزودن `isVersionNameNewer` و `appendCacheBuster` در `AppVersionParser` و وضعیت `AppUpdateState.VersionCodeMismatch` تا اگر سرور نام نسخه جدیدتری مثل `7.4` را برگرداند اما `versionCode` از گوشی بالاتر نباشد، به‌جای پیام گمراه‌کننده «شما از آخرین نسخه استفاده می‌کنید»، مقایسه دقیق کد ساخت سرور و گوشی نمایش داده شود.
+- **وب (`web/js/ui/adminStorageAndOtaCards.js`):** افزودن هشدار زنده در فرم مدیریت نسخه اندروید هنگام افزایش `versionName` بدون افزایش `versionCode` و یادآوری کد ساخت پایه (`<= 180`) در برابر بیلدهای گیت‌هاب.
+- **تست و راستی‌آزمایی:** افزودن تست‌های واحد `isVersionNameNewer` و `appendCacheBuster` در `AppVersionParserTest.kt`، بررسی دقیق توازن آکولاد/پرانتز تمام ۵ فایل کاتلین و رشته‌های سه‌زبانه.
+
 ## Android 7.4 — 2026-12-30
 
 <!-- android:7.4:fa -->

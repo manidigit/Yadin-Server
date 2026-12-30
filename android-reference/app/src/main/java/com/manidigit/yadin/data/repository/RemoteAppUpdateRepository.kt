@@ -48,6 +48,11 @@ sealed class AppUpdateState {
     object Idle : AppUpdateState()
     object Checking : AppUpdateState()
     data class UpToDate(val currentVersionName: String, val currentVersionCode: Int) : AppUpdateState()
+    data class VersionCodeMismatch(
+        val info: RemoteAppVersionInfo,
+        val currentVersionName: String,
+        val currentVersionCode: Int
+    ) : AppUpdateState()
     data class Available(
         val info: RemoteAppVersionInfo,
         val isMandatoryEffective: Boolean
@@ -71,6 +76,12 @@ sealed class AppUpdateState {
         val message: String,
         val info: RemoteAppVersionInfo? = null
     ) : AppUpdateState()
+}
+
+sealed class AppUpdateCheckOutcome {
+    object UpToDate : AppUpdateCheckOutcome()
+    data class Available(val info: RemoteAppVersionInfo) : AppUpdateCheckOutcome()
+    data class VersionCodeMismatch(val info: RemoteAppVersionInfo) : AppUpdateCheckOutcome()
 }
 
 /**
@@ -117,6 +128,35 @@ object AppVersionParser {
 
     fun isUpdateAvailable(remoteVersionCode: Int, localVersionCode: Int): Boolean =
         remoteVersionCode > localVersionCode
+
+    /**
+     * Compares dot-separated numeric release names (e.g. "7.4" vs "7.0", "7.10" vs "7.4").
+     * Returns true only when remoteVersionName is strictly newer than localVersionName.
+     */
+    fun isVersionNameNewer(remoteVersionName: String, localVersionName: String): Boolean {
+        val remoteParts = parseVersionParts(remoteVersionName) ?: return false
+        val localParts = parseVersionParts(localVersionName) ?: return false
+        val maxLen = maxOf(remoteParts.size, localParts.size)
+        for (i in 0 until maxLen) {
+            val r = remoteParts.getOrElse(i) { 0 }
+            val l = localParts.getOrElse(i) { 0 }
+            if (r != l) return r > l
+        }
+        return false
+    }
+
+    private fun parseVersionParts(raw: String): List<Int>? {
+        val cleaned = raw.trim().removePrefix("v").removePrefix("V")
+        if (cleaned.isEmpty()) return null
+        val parts = cleaned.split('.')
+        val parsed = parts.mapNotNull { it.trim().toIntOrNull() }
+        return if (parsed.size == parts.size && parsed.isNotEmpty()) parsed else null
+    }
+
+    fun appendCacheBuster(url: String, timestampMs: Long = System.currentTimeMillis()): String {
+        val sep = if (url.contains('?')) '&' else '?'
+        return "$url${sep}_t=$timestampMs"
+    }
 
     fun isMandatoryUpdate(info: RemoteAppVersionInfo, localVersionCode: Int): Boolean =
         info.mandatory || localVersionCode < info.minSupportedVersionCode
@@ -202,7 +242,15 @@ class RemoteAppUpdateRepository(
 
     suspend fun checkForUpdate(
         localVersionCode: Int = BuildConfig.VERSION_CODE
-    ): Result<RemoteAppVersionInfo?> = withContext(Dispatchers.IO) {
+    ): Result<RemoteAppVersionInfo?> =
+        checkForUpdateDetailed(localVersionCode, BuildConfig.VERSION_NAME).map { outcome ->
+            if (outcome is AppUpdateCheckOutcome.Available) outcome.info else null
+        }
+
+    suspend fun checkForUpdateDetailed(
+        localVersionCode: Int = BuildConfig.VERSION_CODE,
+        localVersionName: String = BuildConfig.VERSION_NAME
+    ): Result<AppUpdateCheckOutcome> = withContext(Dispatchers.IO) {
         try {
             val endpoint = "${authStore.getApiBaseUrl().trimEnd('/')}/app/version"
             if (!AppVersionParser.isAllowedHttpsUrl(endpoint)) {
@@ -213,10 +261,13 @@ class RemoteAppUpdateRepository(
             val info = AppVersionParser.parse(body)
             recordCheckTimestamp()
 
-            if (AppVersionParser.isUpdateAvailable(info.versionCode, localVersionCode)) {
-                Result.success(info)
-            } else {
-                Result.success(null)
+            when {
+                AppVersionParser.isUpdateAvailable(info.versionCode, localVersionCode) ->
+                    Result.success(AppUpdateCheckOutcome.Available(info))
+                AppVersionParser.isVersionNameNewer(info.versionName, localVersionName) ->
+                    Result.success(AppUpdateCheckOutcome.VersionCodeMismatch(info))
+                else ->
+                    Result.success(AppUpdateCheckOutcome.UpToDate)
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -403,7 +454,12 @@ class RemoteAppUpdateRepository(
     }
 
     private fun fetchManifestJson(endpointUrl: String): String {
-        val conn = openHttpsWithRedirects(endpointUrl, readTimeoutMs = READ_TIMEOUT_MS)
+        val bustedUrl = AppVersionParser.appendCacheBuster(endpointUrl)
+        val conn = openHttpsWithRedirects(
+            startUrl = bustedUrl,
+            readTimeoutMs = READ_TIMEOUT_MS,
+            disableCache = true
+        )
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -433,7 +489,8 @@ class RemoteAppUpdateRepository(
     private fun openHttpsWithRedirects(
         startUrl: String,
         readTimeoutMs: Int,
-        maxRedirects: Int = 3
+        maxRedirects: Int = 3,
+        disableCache: Boolean = false
     ): HttpURLConnection {
         var currentUrl = startUrl
         var redirects = 0
@@ -446,6 +503,11 @@ class RemoteAppUpdateRepository(
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
+                if (disableCache) {
+                    useCaches = false
+                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+                    setRequestProperty("Pragma", "no-cache")
+                }
                 setRequestProperty("Accept", "application/json, application/vnd.android.package-archive, */*")
                 setRequestProperty("User-Agent", "Yadin-Android/${BuildConfig.VERSION_NAME}")
             }

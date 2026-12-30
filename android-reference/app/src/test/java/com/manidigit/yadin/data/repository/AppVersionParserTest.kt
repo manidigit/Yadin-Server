@@ -110,4 +110,27 @@ class AppVersionParserTest {
         assertEquals("18.0", AppVersionParser.formatBytesMb(18L * 1024L * 1024L))
         assertEquals("0.0", AppVersionParser.formatBytesMb(-10L))
     }
+
+    @Test
+    fun `isVersionNameNewer compares semantic release names accurately`() {
+        assertTrue(AppVersionParser.isVersionNameNewer("7.4", "7.0"))
+        assertTrue(AppVersionParser.isVersionNameNewer("7.10", "7.4"))
+        assertTrue(AppVersionParser.isVersionNameNewer("v8.0", "7.9"))
+        assertFalse(AppVersionParser.isVersionNameNewer("7.0", "7.0"))
+        assertFalse(AppVersionParser.isVersionNameNewer("6.9", "7.0"))
+        assertFalse(AppVersionParser.isVersionNameNewer("2.5.5", "2.6"))
+        assertFalse(AppVersionParser.isVersionNameNewer("invalid", "7.0"))
+    }
+
+    @Test
+    fun `appendCacheBuster appends query parameter safely`() {
+        assertEquals(
+            "https://yadin.manico.es/yadin/api/v1/app/version?_t=12345",
+            AppVersionParser.appendCacheBuster("https://yadin.manico.es/yadin/api/v1/app/version", 12345L)
+        )
+        assertEquals(
+            "https://yadin.manico.es/yadin/api/v1/app/version?a=1&_t=12345",
+            AppVersionParser.appendCacheBuster("https://yadin.manico.es/yadin/api/v1/app/version?a=1", 12345L)
+        )
+    }
 }

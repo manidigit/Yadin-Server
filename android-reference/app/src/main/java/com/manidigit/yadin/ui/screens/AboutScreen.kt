@@ -475,7 +475,8 @@ private fun AboutAppUpdateCard(
     val accent = when (state) {
         is AppUpdateState.ReadyToInstall,
         is AppUpdateState.UpToDate -> colors.success
-        is AppUpdateState.PermissionRequired -> colors.warning
+        is AppUpdateState.PermissionRequired,
+        is AppUpdateState.VersionCodeMismatch -> colors.warning
         is AppUpdateState.Available -> if (state.isMandatoryEffective) colors.warning else colors.primary
         is AppUpdateState.Error -> colors.error
         else -> colors.primary
@@ -487,6 +488,10 @@ private fun AboutAppUpdateCard(
         } else {
             stringResource(R.string.app_update_home_available_title, state.info.versionName)
         }
+        is AppUpdateState.VersionCodeMismatch -> stringResource(
+            R.string.app_update_version_code_mismatch_title_fmt,
+            state.info.versionName
+        )
         is AppUpdateState.Downloading -> {
             val pct = (state.progress * 100f).toInt().coerceIn(0, 100)
             stringResource(R.string.app_update_home_downloading_title, state.info.versionName, pct.formatDigits())
@@ -506,6 +511,11 @@ private fun AboutAppUpdateCard(
 
     val subtitleText = when (state) {
         is AppUpdateState.Available -> stringResource(R.string.app_update_about_row_sub_available, state.info.versionName)
+        is AppUpdateState.VersionCodeMismatch -> stringResource(
+            R.string.app_update_version_code_mismatch_sub_fmt,
+            state.info.versionCode.formatDigits(),
+            state.currentVersionCode.formatDigits()
+        )
         is AppUpdateState.ReadyToInstall -> stringResource(R.string.app_update_about_row_sub_ready)
         is AppUpdateState.Downloading -> stringResource(R.string.app_update_home_action_view)
         is AppUpdateState.Verifying -> stringResource(R.string.app_update_verifying_desc)
@@ -520,7 +530,8 @@ private fun AboutAppUpdateCard(
         is AppUpdateState.Available,
         is AppUpdateState.Downloading,
         is AppUpdateState.Verifying,
-        is AppUpdateState.PermissionRequired -> onOpenAppUpdateSheet
+        is AppUpdateState.PermissionRequired,
+        is AppUpdateState.VersionCodeMismatch -> onOpenAppUpdateSheet
         is AppUpdateState.ReadyToInstall -> onStartOrInstallAppUpdate
         is AppUpdateState.Error -> if (state.info != null) onOpenAppUpdateSheet else onCheckAppUpdate
         is AppUpdateState.Checking -> ({})
@@ -569,7 +580,8 @@ private fun AboutAppUpdateCard(
                             imageVector = when (state) {
                                 is AppUpdateState.ReadyToInstall,
                                 is AppUpdateState.UpToDate -> YadinIcons.statusSuccess
-                                is AppUpdateState.PermissionRequired -> YadinIcons.statusWarning
+                                is AppUpdateState.PermissionRequired,
+                                is AppUpdateState.VersionCodeMismatch -> YadinIcons.statusWarning
                                 is AppUpdateState.Error -> YadinIcons.statusError
                                 else -> YadinIcons.systemUpdate
                             },
@@ -605,6 +617,7 @@ private fun AboutAppUpdateCard(
                     is AppUpdateState.ReadyToInstall -> stringResource(R.string.app_update_home_action_install)
                     is AppUpdateState.Available,
                     is AppUpdateState.PermissionRequired,
+                    is AppUpdateState.VersionCodeMismatch,
                     is AppUpdateState.Downloading -> stringResource(R.string.app_update_home_action_view)
                     is AppUpdateState.Error -> stringResource(R.string.app_update_btn_retry)
                     else -> null
