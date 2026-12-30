@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.3 — 2026-12-30
+
+<!-- android:7.3:fa -->
+رفع خطای کامپایل مدل‌های وضعیت یادگیری و سختی در صفحه جزئیات کلمه
+<!-- /android -->
+
+<!-- android:7.3:en -->
+Fix Kotlin compile errors in WordDetailComponents by using LearningState and DifficultyState.
+<!-- /android -->
+
+- **رفع خطای کامپایل کاتلین در `WordDetailComponents.kt` (`D125`):** جایگزینی مدل‌های نادرست `LearningProgress` و `DifficultyProgress` با مدل‌های واقعی `LearningState` و `DifficultyState` و بازنویسی شرط‌های صریح `if (learning != null)` و `if (difficulty != null)` برای `StageBadge` و `DifficultyBadge`، همراه با تایید بررسی ایستای کل importهای کاتلین، عبور **`170/170`** تست Node، **`103/103`** تست Python و همگام‌سازی نسخه `7.3`.
+
 ## به‌روزرسانی سرور (PHP) — 2026-12-30
 
 - **موج هجدهم استانداردسازی و ماژولارسازی سه سرویس طولانی سرور (`D124` — بدون تغییر رفتار، بدون حذف فایل و بدون تغییر کد اندروید/نسخه `7.2`):**

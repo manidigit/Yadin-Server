@@ -44,8 +44,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
-import com.manidigit.yadin.domain.model.DifficultyProgress
-import com.manidigit.yadin.domain.model.LearningProgress
+import com.manidigit.yadin.domain.model.DifficultyState
+import com.manidigit.yadin.domain.model.LearningState
 import com.manidigit.yadin.domain.model.RelationType
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
@@ -67,8 +67,8 @@ import com.manidigit.yadin.ui.util.formatDigits
 internal fun WordLearningStateCard(
     title: String,
     iconTint: Color,
-    learning: LearningProgress?,
-    difficulty: DifficultyProgress?
+    learning: LearningState?,
+    difficulty: DifficultyState?
 ) {
     val colors = LocalYadinColors.current
     YadinCard(
@@ -90,7 +90,9 @@ internal fun WordLearningStateCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.word_stat_current_stage), color = colors.onSurfaceVariant)
-                learning?.stage?.let { StageBadge(stage = it) }
+                if (learning != null) {
+                    StageBadge(stage = learning.stage)
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -98,7 +100,9 @@ internal fun WordLearningStateCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.word_stat_difficulty_level), color = colors.onSurfaceVariant)
-                difficulty?.current?.let { DifficultyBadge(difficulty = it) }
+                if (difficulty != null) {
+                    DifficultyBadge(difficulty = difficulty.current)
+                }
             }
             val correctCount = difficulty?.consecutiveCorrect ?: 0
             val wrongCount = difficulty?.consecutiveWrong ?: 0
