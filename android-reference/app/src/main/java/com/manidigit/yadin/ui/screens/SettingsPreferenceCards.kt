@@ -472,10 +472,14 @@ internal fun SettingsReviewPreferencesCard(
     defaultReviewMode: ReviewMode,
     defaultQuizLevel: QuizLevel,
     quizAutoAdvanceSeconds: Int,
+    dailyGoal: Int = 20,
+    defaultSessionLimit: Int = 20,
     onSetShowCategoryInReview: (Boolean) -> Unit,
     onSetDefaultReviewMode: (ReviewMode) -> Unit,
     onSetDefaultQuizLevel: (QuizLevel) -> Unit,
-    onSetQuizAutoAdvanceSeconds: (Int) -> Unit
+    onSetQuizAutoAdvanceSeconds: (Int) -> Unit,
+    onSetDailyGoal: (Int) -> Unit = {},
+    onSetDefaultSessionLimit: (Int) -> Unit = {}
 ) {
     val colors = LocalYadinColors.current
     YadinCard(
@@ -577,6 +581,50 @@ internal fun SettingsReviewPreferencesCard(
                         preserveAccentWhenUnselected = true,
                         modifier = Modifier.weight(1f),
                         onClick = { onSetQuizAutoAdvanceSeconds(secVal) }
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_daily_goal_label, dailyGoal.formatDigits()),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(10, 20, 30, 50, 100).forEach { goalVal ->
+                    YadinSelectableChip(
+                        text = goalVal.formatDigits(),
+                        isSelected = (dailyGoal == goalVal),
+                        accentColor = colors.primary,
+                        preserveAccentWhenUnselected = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSetDailyGoal(goalVal) }
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_default_session_limit_label, defaultSessionLimit.formatDigits()),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(10, 20, 30, 50, 100).forEach { limitVal ->
+                    YadinSelectableChip(
+                        text = limitVal.formatDigits(),
+                        isSelected = (defaultSessionLimit == limitVal),
+                        accentColor = colors.info,
+                        preserveAccentWhenUnselected = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSetDefaultSessionLimit(limitVal) }
                     )
                 }
             }

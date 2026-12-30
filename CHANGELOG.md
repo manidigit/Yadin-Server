@@ -2,6 +2,22 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.4 — 2026-12-30
+
+<!-- android:7.4:fa -->
+معافیت کامل مدیر فعال از محدودیت آفلاین و اختلاف ساعت، یکسان‌سازی متن سهمیه باقی‌مانده روزانه و افزودن تنظیم هدف روزانه و سقف پیش‌فرض کارت هر جلسه
+<!-- /android -->
+
+<!-- android:7.4:en -->
+Exempt active admins from offline lease and clock drift, unify remaining daily quota wording, add dailyGoal and defaultSessionLimit parity, and wire missing SettingsRoute subscription/FSRS callbacks.
+<!-- /android -->
+
+- **اصلاح محدودیت‌های مدیر، سهمیه روزانه، تنظیمات مطالعه و هماهنگی وب/اندروید/سرور (`D126`):**
+- **سرور (PHP):** در `src/Services/SubscriptionEvaluator.php` مدیر فعال (`role=admin && status=active`) از محدودیت مهلت آفلاین و اختلاف ساعت معاف شد و `plan='unlimited'` و `offlineValidUntil=null` برمی‌گرداند؛ کاربران نامحدود عادی همچنان مهلت آفلاین را نگه می‌دارند.
+- **وب (JS):** هم‌ترازی `subscriptionEntitlement.js` با سرور؛ تکمیل `adminSubscriptionModal.js` (افزودن `set_timezone`، فیلتر ۹ اکشن ممنوعه برای مدیر فعال، فعال‌کردن دکمه ثبت، نمایش منطقه زمانی در پیش‌نمایش و رفع برچسب متناقض «رایگان» برای وضعیت نامحدود)؛ افزودن `defaultSessionLimit` به `reviewSettings.js` و تنظیمات/صفحه شروع مرور؛ بازنشانی فیلترهای قدیمی در شروع سریع/تمرکز؛ محدودسازی دکمه ورود گروهی در `libraryView.js` برای غیرمدیران بدون مجوز؛ و یکسان‌سازی متن سهمیه روزانه در قالب باقی‌مانده `X از Y`.
+- **اندروید (Kotlin/Compose):** هم‌ترازی `SubscriptionEntitlement.kt` با سرور؛ اصلاح پرچم‌های وارونه آفلاین در `SubscriptionCoordinator.kt` و افزودن `offlineGraceDaysRemaining`؛ افزودن و همگام‌سازی `dailyGoal` و `defaultSessionLimit` در `SettingsRepository.kt`، `SyncPayloadBuilder.kt`، `SettingsViewModel.kt`، `MainViewModel.kt`، `SettingsPreferenceCards.kt`، `HomeScreen.kt` و `ReviewSetupScreen.kt`؛ اعمال سقف سهمیه روزانه باقی‌مانده روی تعداد کارت‌های جلسه در `ReviewViewModel.kt`، `ReviewRepository.kt` و `ReviewSessionSelectionHelper.kt`؛ اتصال کامل پارامترهای فراموش‌شده اشتراک و تایید خروج از FSRS در `AppRouteAdapters.kt` به `SettingsScreen`؛ و یکسان‌سازی متن سهمیه باقی‌مانده `X از Y` در `values`، `values-fa` و `values-en`.
+- **راستی‌آزمایی:** افزودن `tests/subscription-and-settings-fixes.test.mjs` و گسترش `ReviewQuotaRegressionTest.kt`. عبور **`174/174`** تست Node (شامل ESM)، بررسی استاتیک ۱۷ فایل کاتلین و کلیدهای `strings.xml`/`YadinIcons` بدون خطا؛ تست‌های Python پس از هم‌ترازسازی نسخه اجرا می‌شوند. اجرای تست PHP CLI و Gradle آفلاین در محیط فعلی به هاست/CI موکول است.
+
 ## Android 7.3 — 2026-12-30
 
 <!-- android:7.3:fa -->

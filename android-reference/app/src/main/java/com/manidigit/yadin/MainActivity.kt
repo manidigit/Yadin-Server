@@ -250,12 +250,14 @@ fun AppNavigator(
             val difficultyCounts by viewModel.difficultyCounts.collectAsStateWithLifecycle()
             val activePair by viewModel.activePair.collectAsStateWithLifecycle()
             val focusedCount by viewModel.focusedCount.collectAsStateWithLifecycle()
+            val dailyGoal by viewModel.dailyGoal.collectAsStateWithLifecycle()
 
             HomeScreen(
                 statistics = statistics,
                 difficultyCounts = difficultyCounts,
                 activePair = activePair,
                 focusedCount = focusedCount,
+                dailyGoal = dailyGoal,
                 appUpdateState = appUpdateState,
                 subscriptionUiState = subscriptionUiState,
                 onOpenReviewSetup = { type ->
@@ -292,6 +294,7 @@ fun AppNavigator(
             val appLanguageDirection by viewModel.appLanguageDirection.collectAsStateWithLifecycle()
             val defaultReviewMode by viewModel.defaultReviewMode.collectAsStateWithLifecycle()
             val defaultQuizLevel by viewModel.defaultQuizLevel.collectAsStateWithLifecycle()
+            val defaultSessionLimit by viewModel.defaultSessionLimit.collectAsStateWithLifecycle()
             val reviewAlgorithm by viewModel.reviewAlgorithm.collectAsStateWithLifecycle()
             val isStartingSession by viewModel.isStartingSession.collectAsStateWithLifecycle()
 
@@ -304,6 +307,7 @@ fun AppNavigator(
                 initialFreePracticeFocus = screen.initialFreePracticeFocus,
                 initialMode = defaultReviewMode,
                 initialQuizLevel = defaultQuizLevel,
+                initialMaxCards = defaultSessionLimit,
                 defaultAlgorithm = reviewAlgorithm,
                 categories = categories,
                 difficultyCounts = difficultyCounts,
@@ -321,6 +325,7 @@ fun AppNavigator(
                 onAddNewCategory = { name, onCreated ->
                     viewModel.createCategory(name, onCreated)
                 },
+                onMaxCardsChanged = { viewModel.setDefaultSessionLimit(it) },
                 onFilterChanged = { filters ->
                     viewModel.updateSetupFilters(filters)
                 },

@@ -236,8 +236,14 @@ class ReviewViewModel(
                 _activeAlgorithm.value = resolvedAlgo
                 _activeFsrsRetention.value = filters.fsrsDesiredRetention
 
+                val effectiveMaxCards = if (!isFull && remaining != null) {
+                    minOf(filters.maxCards, remaining).coerceAtLeast(0)
+                } else {
+                    filters.maxCards
+                }
+
                 val session = reviewRepo.createFilteredSession(
-                    filters = filters.copy(algorithm = resolvedAlgo),
+                    filters = filters.copy(algorithm = resolvedAlgo, maxCards = effectiveMaxCards),
                     isFullAccess = isFull,
                     maxNewPublicStage = maxPublic
                 )

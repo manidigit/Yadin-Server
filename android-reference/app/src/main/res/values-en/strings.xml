@@ -975,7 +975,7 @@ libro: book</string>
     <string name="sub_offline_expired">Offline grace period expired. Connect to the internet to verify your subscription.</string>
     <string name="sub_refresh_btn">Refresh Subscription Status</string>
     <string name="sub_refreshing">Verifying status...</string>
-    <string name="sub_banner_quota_low">Daily quota: %1$s reviews remaining</string>
+    <string name="sub_banner_quota_low">Daily quota: %1$s of %2$s remaining</string>
     <string name="sub_banner_quota_finished">Daily quota reached. Used %1$s of %2$s reviews. Resets tomorrow.</string>
     <string name="sub_banner_expiring_soon">Your subscription is expiring soon (%1$s days remaining).</string>
     <string name="sub_banner_upgrade_hint">Upgrade to unlock all 20 stages and unlimited reviews.</string>
@@ -1030,4 +1030,13 @@ libro: book</string>
         <item>Grammar and usage</item>
         <item>Other related words</item>
     </string-array>
+    <string name="sub_status_unlimited">Unlimited</string>
+    <string name="sub_daily_quota_remaining_fmt">Remaining today: %1$s of %2$s</string>
+    <string name="sub_daily_quota_enforcement_off">Unlimited (Enforcement Off)</string>
+    <string name="sub_no_expiry">No expiration</string>
+    <string name="sub_expires_at_tz_fmt">Expires: %1$s • Time zone: %2$s</string>
+    <string name="home_daily_goal_title">Today\'s Account Goal (All Directions)</string>
+    <string name="home_daily_goal_progress_fmt">%1$s of %2$s attempts (%3$s%%)</string>
+    <string name="settings_daily_goal_label">Daily Review Goal (%1$s cards)</string>
+    <string name="settings_default_session_limit_label">Default Cards per Session (%1$s cards)</string>
 </resources>

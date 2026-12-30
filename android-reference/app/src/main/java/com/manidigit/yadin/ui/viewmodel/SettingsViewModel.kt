@@ -97,6 +97,12 @@ class SettingsViewModel(
     val quizAutoAdvanceSeconds: StateFlow<Int> = settingsRepo.quizAutoAdvanceSecondsFlow
         .stateIn(scope, SharingStarted.Eagerly, 5)
 
+    val dailyGoal: StateFlow<Int> = settingsRepo.dailyGoalFlow
+        .stateIn(scope, SharingStarted.Eagerly, 20)
+
+    val defaultSessionLimit: StateFlow<Int> = settingsRepo.defaultSessionLimitFlow
+        .stateIn(scope, SharingStarted.Eagerly, 20)
+
     val defaultQuizLevel: StateFlow<com.manidigit.yadin.domain.model.QuizLevel> = settingsRepo.defaultQuizLevelFlow
         .stateIn(scope, SharingStarted.Eagerly, com.manidigit.yadin.domain.model.QuizLevel.BEGINNER)
 
@@ -351,6 +357,18 @@ class SettingsViewModel(
     fun setQuizAutoAdvanceSeconds(seconds: Int) {
         scope.launch {
             settingsRepo.setQuizAutoAdvanceSeconds(seconds)
+        }
+    }
+
+    fun setDailyGoal(goal: Int) {
+        scope.launch {
+            settingsRepo.setDailyGoal(goal)
+        }
+    }
+
+    fun setDefaultSessionLimit(limit: Int) {
+        scope.launch {
+            settingsRepo.setDefaultSessionLimit(limit)
         }
     }
 

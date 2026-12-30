@@ -113,6 +113,7 @@ fun ReviewSetupScreen(
     isStartingSession: Boolean = false,
     onAddNewCategory: ((String, (String) -> Unit) -> Unit)? = null,
     relatedOwner: String = "local",
+    onMaxCardsChanged: (Int) -> Unit = {},
     onFilterChanged: (ReviewFilters) -> Unit,
     onStartReview: (ReviewFilters) -> Unit,
     onBack: () -> Unit
@@ -228,8 +229,8 @@ fun ReviewSetupScreen(
                         )
                         Text(
                             text = stringResource(
-                                R.string.sub_daily_quota_used_fmt,
-                                subscriptionUiState.dailyQuotaUsed.toString().formatDigits(),
+                                R.string.sub_daily_quota_remaining_fmt,
+                                (subscriptionUiState.remainingDailyQuota ?: 0).toString().formatDigits(),
                                 subscriptionUiState.dailyQuotaLimit.toString().formatDigits()
                             ),
                             style = MaterialTheme.typography.labelMedium,
@@ -693,7 +694,10 @@ fun ReviewSetupScreen(
                                     highContrastSelection = true,
                                     fontSize = 12.sp,
                                     modifier = Modifier.weight(1f),
-                                    onClick = { selectedMaxCards = limit }
+                                    onClick = {
+                                        selectedMaxCards = limit
+                                        onMaxCardsChanged(limit)
+                                    }
                                 )
                             }
                         }
@@ -862,11 +866,17 @@ fun ReviewSetupScreen(
         }
 
         val isReady = isCatalogReady && candidateCount > 0 && !isQuotaExhausted
-        val actualSessionCards = minOf(candidateCount, selectedMaxCards)
+        val remainingQuotaCap = subscriptionUiState?.remainingDailyQuota
+        val quotaCap = if (subscriptionUiState?.isBasic == true && remainingQuotaCap != null) {
+            remainingQuotaCap
+        } else {
+            selectedMaxCards
+        }
+        val actualSessionCards = minOf(candidateCount, selectedMaxCards, quotaCap).coerceAtLeast(0)
         val buttonText = if (showCatalogPreparing) {
             stringResource(R.string.stats_catalog_preparing_title)
         } else if (isReady) {
-            if (candidateCount > selectedMaxCards) {
+            if (candidateCount > actualSessionCards) {
                 stringResource(R.string.review_setup_start_partial, actualSessionCards.formatDigits(), candidateCount.formatDigits())
             } else {
                 stringResource(R.string.review_setup_start, actualSessionCards.formatDigits())

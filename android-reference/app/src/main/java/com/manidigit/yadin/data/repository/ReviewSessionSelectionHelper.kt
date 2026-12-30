@@ -31,6 +31,7 @@ internal class ReviewSessionSelectionHelper(
         maxNewPublicStage: Int,
         practicedIds: Set<String>
     ): List<String> {
+        if (filters.maxCards <= 0 || entitledMetas.isEmpty()) return emptyList()
         val translations = trDao.getAllActiveTranslations()
         val conceptsById = HashMap<String, ConceptEntity>()
         conceptDao.getConceptsByLanguage("es").forEach { conceptsById[it.id] = it }

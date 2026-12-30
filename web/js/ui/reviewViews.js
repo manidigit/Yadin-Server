@@ -85,7 +85,7 @@ export function renderReviewSetupView(ctx) {
     subscriptionNotice = el('div', { className: 'gemini-card', style: { padding: '12px 14px', fontSize: '0.83rem' } },
       el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
         el('span', {},
-          `حالت پایه: تا ${formatFaNumber(counts.quota.limit)} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(counts.quota.remaining)}) • واژه‌های عمومی تازه تا مرحله ${formatFaNumber(maxStage)} و همه کلمات تمرین‌شده قبلی.`
+          `حالت پایه: باقیمانده امروز: ${formatFaNumber(counts.quota.remaining)} از ${formatFaNumber(counts.quota.limit)} پاسخ • واژه‌های عمومی تازه تا مرحله ${formatFaNumber(maxStage)} و همه کلمات تمرین‌شده قبلی.`
         ),
         el('button', {
           type: 'button',
@@ -325,7 +325,14 @@ export function renderReviewSetupView(ctx) {
           el('button', {
             type: 'button',
             className: `seg-btn ${Number(setup.limit) === n ? 'active' : ''}`,
-            onClick: () => { setup.limit = n; actions.rerender(); },
+            onClick: () => {
+              setup.limit = n;
+              if (actions.updateSettingPatch) {
+                actions.updateSettingPatch({ defaultSessionLimit: n }, { silent: true });
+              } else {
+                actions.rerender();
+              }
+            },
           }, formatFaNumber(n))
         )
       )

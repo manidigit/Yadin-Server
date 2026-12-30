@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
   desiredRetention: 0.90,
   fsrsDesiredRetention: 0.90,
   dailyGoal: 20,
+  defaultSessionLimit: 20,
   defaultDirection: 'NORMAL',
   appLanguageDirection: 'NORMAL',
   defaultMode: 'FLASHCARD',
@@ -237,6 +238,11 @@ export function mergeSettings(dbRows) {
 
   const goal = Number(raw.dailyGoal ?? DEFAULT_SETTINGS.dailyGoal);
   merged.dailyGoal = Number.isFinite(goal) ? Math.max(5, Math.min(500, Math.round(goal))) : DEFAULT_SETTINGS.dailyGoal;
+
+  const sessionLimit = Number(raw.defaultSessionLimit ?? DEFAULT_SETTINGS.defaultSessionLimit);
+  merged.defaultSessionLimit = Number.isFinite(sessionLimit)
+    ? Math.max(1, Math.min(100, Math.round(sessionLimit)))
+    : DEFAULT_SETTINGS.defaultSessionLimit;
 
   merged.themeId = String(raw.themeId || DEFAULT_SETTINGS.themeId).toLowerCase();
   if (raw.isDark !== undefined) {

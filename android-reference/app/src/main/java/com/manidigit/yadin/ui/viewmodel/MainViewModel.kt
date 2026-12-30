@@ -250,6 +250,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val ttsAutoPlay: StateFlow<Boolean> get() = settingsVm.ttsAutoPlay
     val ttsSpeechRate: StateFlow<Float> get() = settingsVm.ttsSpeechRate
     val quizAutoAdvanceSeconds: StateFlow<Int> get() = settingsVm.quizAutoAdvanceSeconds
+    val dailyGoal: StateFlow<Int> get() = settingsVm.dailyGoal
+    val defaultSessionLimit: StateFlow<Int> get() = settingsVm.defaultSessionLimit
     val defaultQuizLevel: StateFlow<QuizLevel> get() = settingsVm.defaultQuizLevel
     val defaultReviewMode: StateFlow<ReviewMode> get() = settingsVm.defaultReviewMode
     val reviewAlgorithm: StateFlow<SpacedRepetitionAlgorithm> get() = settingsVm.reviewAlgorithm
@@ -471,6 +473,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTtsAutoPlay(autoPlay: Boolean) = settingsVm.setTtsAutoPlay(autoPlay)
     fun setTtsSpeechRate(rate: Float) = settingsVm.setTtsSpeechRate(rate)
     fun setQuizAutoAdvanceSeconds(seconds: Int) = settingsVm.setQuizAutoAdvanceSeconds(seconds)
+    fun setDailyGoal(goal: Int) = settingsVm.setDailyGoal(goal)
+    fun setDefaultSessionLimit(limit: Int) = settingsVm.setDefaultSessionLimit(limit)
     fun setDefaultQuizLevel(level: QuizLevel) = settingsVm.setDefaultQuizLevel(level)
     fun setDefaultReviewMode(mode: ReviewMode) = settingsVm.setDefaultReviewMode(mode)
     fun setReviewAlgorithm(algorithm: SpacedRepetitionAlgorithm) = settingsVm.setReviewAlgorithm(algorithm)
@@ -521,7 +525,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mode: ReviewMode,
         direction: CardDirection = appLanguageDirection.value,
         quizLevel: QuizLevel = defaultQuizLevel.value,
-        limit: Int = 20
+        limit: Int = defaultSessionLimit.value
     ) {
         startFilteredSession(
             ReviewFilters(

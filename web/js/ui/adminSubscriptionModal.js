@@ -23,12 +23,26 @@ export const SUBSCRIPTION_ACTION_LABELS = {
   make_unlimited: 'تبدیل به اشتراک نامحدود',
   make_free: 'تغییر به اشتراک رایگان',
   expire_now: 'انقضای فوری اشتراک',
+  set_timezone: 'تنظیم منطقه زمانی کاربر',
 };
+
+const ADMIN_FORBIDDEN_SUBSCRIPTION_ACTIONS = new Set([
+  'set_plan',
+  'extend_days',
+  'gift_days',
+  'set_expires_at',
+  'set_started_at',
+  'pause',
+  'resume',
+  'expire_now',
+  'make_free',
+]);
 
 export function formatDurationSummary(sub, policy) {
   if (!sub) return 'نامشخص';
   const status = String(sub.status || 'FREE').toUpperCase();
-  const { title, days } = getPlanLabel(sub.plan, policy);
+  const effectivePlan = status === 'UNLIMITED' ? 'unlimited' : sub.plan;
+  const { title, days } = getPlanLabel(effectivePlan, policy);
   const titleText = days ? `${title} (${formatFaNumber(days)} روزه)` : title;
   if (status === 'UNLIMITED') return `${titleText} • بدون تاریخ پایان`;
   if (status === 'PAUSED') {
@@ -54,7 +68,7 @@ export function subscriptionConfirmation(sub, payload, policy) {
         + ' روز از امروز تغییر می‌کند. اعتبار قبلی جایگزین می‌شود. ادامه می‌دهید؟';
     }
     case 'set_expires_at':
-      return 'پایان اشتراک این کاربر ' + from + 'به ' + new Date(payload.expiresAt).toLocaleString('fa-IR')
+      return 'پایان اشتراک این کاربر ' + from + 'به ' + formatFaUtcDate(payload.expiresAt, sub.timeZone)
         + ' تغییر می‌کند. ممکن است اعتبار فعلی کمتر شود. ادامه می‌دهید؟';
     case 'expire_now': return 'اشتراک این کاربر همین حالا پایان یابد؟';
     case 'make_free': return 'اشتراک این کاربر رایگان شود؟ اعتبار قبلی از بین می‌رود.';
@@ -84,10 +98,12 @@ function confirmSubscription(message) {
 export function buildAdminSubscriptionModal(ctx, initialUser) {
   const { state, actions } = ctx;
   let user = initialUser;
-  let selectedAction = 'extend_days';
+  const initialIsActiveAdmin = user.role === 'admin' && user.status === 'active';
+  let selectedAction = initialIsActiveAdmin ? 'set_timezone' : 'extend_days';
   let selectedPlan = ['trial','1m','3m','6m','12m'].includes(user.subscription?.plan) ? user.subscription.plan : '1m';
   let daysValue = String(getPlanLabel(selectedPlan, state.adminSubscriptionPolicy || DEFAULT_POLICY).days || 30);
   let expiresAtLocalValue = '';
+  let timeZoneValue = user.subscription?.timeZone || 'UTC';
   let reasonValue = '';
   let noteValue = user?.subscriptionNote || '';
   let busy = false;
@@ -169,8 +185,16 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         return;
       }
       const effect = start ? ' • مدت کل به روز ' + ((endMs - parsed.getTime()) / 86400000).toFixed(1) : '';
-      if (start && !window.confirm(parsed.toLocaleString('fa-IR') + ' • UTC ' + parsed.toISOString() + effect)) return;
+      const formattedPreview = formatFaUtcDate(parsed.toISOString(), user.subscription?.timeZone);
+      if (start && !window.confirm(formattedPreview + ' • UTC ' + parsed.toISOString() + effect)) return;
       payload[start ? 'startedAt' : 'expiresAt'] = parsed.toISOString();
+    } else if (actionToRun === 'set_timezone') {
+      const tz = String(overridePayload?.timeZone ?? timeZoneValue ?? '').trim();
+      if (!tz) {
+        actions.showToast?.('یک شناسه معتبر منطقه زمانی (مثل Asia/Tehran یا UTC) وارد کنید.', 'error');
+        return;
+      }
+      payload.timeZone = tz;
     }
 
     busy = true;
@@ -185,6 +209,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
       if (updatedUser) {
         user = updatedUser;
         noteValue = updatedUser.subscriptionNote || '';
+        timeZoneValue = updatedUser.subscription?.timeZone || timeZoneValue;
         resetIdempotencyKey();
         await refreshHistory();
       }
@@ -230,7 +255,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
 
     const protectedBanner = isActiveAdmin
       ? el('div', { className: 'alert-warning' },
-          'حساب‌های مدیر فعال همیشه دسترسی نامحدود دارند و کاهش اشتراک روی آن‌ها مسدود است.'
+          'حساب‌های مدیر فعال همیشه دسترسی نامحدود دارند. عملیات کاهش یا مدت‌دارسازی مسدود است، اما «تبدیل به اشتراک نامحدود»، «تنظیم منطقه زمانی» و «یادداشت خصوصی مدیر» قابل ثبت هستند.'
         )
       : null;
 
@@ -290,9 +315,11 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         },
       },
         ...Object.entries(SUBSCRIPTION_ACTION_LABELS)
-          .filter(([k])=>k!=='set_started_at' || (state.adminDirectory && sub.expiresAt && !isUnlimited && sub.status!=='PAUSED')).map(([k, lbl]) =>
-          el('option', { value: k, selected: selectedAction === k }, lbl)
-        )
+          .filter(([k]) => !isActiveAdmin || !ADMIN_FORBIDDEN_SUBSCRIPTION_ACTIONS.has(k))
+          .filter(([k]) => k !== 'set_started_at' || (state.adminDirectory && sub.expiresAt && !isUnlimited && sub.status !== 'PAUSED'))
+          .map(([k, lbl]) =>
+            el('option', { value: k, selected: selectedAction === k }, lbl)
+          )
       )
     );
 
@@ -356,6 +383,24 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         )
       : null;
 
+    const timeZoneField = selectedAction === 'set_timezone'
+      ? el('div', { className: 'field' },
+          el('label', { for: 'sub-tz' }, 'منطقه زمانی IANA *'),
+          el('input', {
+            id: 'sub-tz',
+            type: 'text',
+            className: 'input es-text',
+            dir: 'ltr',
+            value: timeZoneValue,
+            placeholder: 'Asia/Tehran',
+            onInput: (e) => {
+              timeZoneValue = e.target.value;
+              resetIdempotencyKey();
+            },
+          })
+        )
+      : null;
+
     const form = el('form', {
       className: 'stack',
       onSubmit: async (e) => {
@@ -367,7 +412,8 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
         actionField,
         planField,
         daysField,
-        expiresField
+        expiresField,
+        timeZoneField
       ),
       el('div', { className: 'field' },
         el('label', { for: 'sub-reason' }, 'دلیل تغییر اشتراک *'),
@@ -399,7 +445,7 @@ export function buildAdminSubscriptionModal(ctx, initialUser) {
       el('button', {
         type: 'submit',
         className: 'btn btn-primary',
-        disabled: busy || isActiveAdmin,
+        disabled: busy,
       }, busy ? 'در حال ثبت تغییر...' : 'ثبت تغییر اشتراک')
     );
 

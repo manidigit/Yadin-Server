@@ -50,6 +50,12 @@ class SettingsRepository(
     val quizAutoAdvanceSecondsFlow: Flow<Int> = settingsDao.getSettingFlow("quizAutoAdvanceSeconds")
         .map { it?.toIntOrNull()?.coerceIn(0, 10) ?: 5 }
 
+    val dailyGoalFlow: Flow<Int> = settingsDao.getSettingFlow("dailyGoal")
+        .map { it?.toIntOrNull()?.coerceIn(5, 500) ?: 20 }
+
+    val defaultSessionLimitFlow: Flow<Int> = settingsDao.getSettingFlow("defaultSessionLimit")
+        .map { it?.toIntOrNull()?.coerceIn(1, 100) ?: 20 }
+
     val defaultQuizLevelFlow: Flow<com.manidigit.yadin.domain.model.QuizLevel> = settingsDao.getSettingFlow("defaultQuizLevel")
         .map {
             com.manidigit.yadin.domain.model.QuizLevel.fromString(it) ?: com.manidigit.yadin.domain.model.QuizLevel.BEGINNER
@@ -121,6 +127,16 @@ class SettingsRepository(
     suspend fun setQuizAutoAdvanceSeconds(seconds: Int) {
         val clamped = seconds.coerceIn(0, 10)
         saveSetting("quizAutoAdvanceSeconds", clamped.toString())
+    }
+
+    suspend fun setDailyGoal(goal: Int) {
+        val clamped = goal.coerceIn(5, 500)
+        saveSetting("dailyGoal", clamped.toString())
+    }
+
+    suspend fun setDefaultSessionLimit(limit: Int) {
+        val clamped = limit.coerceIn(1, 100)
+        saveSetting("defaultSessionLimit", clamped.toString())
     }
 
     suspend fun setDefaultQuizLevel(level: com.manidigit.yadin.domain.model.QuizLevel) {

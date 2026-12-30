@@ -331,22 +331,28 @@ export function evaluateWebEntitlement(user, options = {}) {
     remainingSeconds = 0,
     daysRemaining = 0,
     offlineValidUntil = sub.offlineValidUntil || null,
+    planOverride = null,
+    clockUntrustedOverride = clockUntrusted,
   }) => {
     const effectiveFull = policyWithEffective.enforcementEnabled === false ? true : Boolean(isFullAccess);
     const meta = STATUS_META[status] || STATUS_META.FREE;
+    const effectivePlan = planOverride || plan;
+    const effectivePlanMeta = planOverride
+      ? getPlanLabel(effectivePlan, policyWithEffective)
+      : { title: planLabel, days: planDays };
     return {
       authenticated: true,
       legacyUnmigrated: false,
-      plan,
-      planLabel,
-      planDays,
+      plan: effectivePlan,
+      planLabel: effectivePlanMeta.title,
+      planDays: effectivePlanMeta.days,
       status,
       statusLabel: meta.label,
       isFullAccess: effectiveFull,
       isUnlimited,
       enforcementEnabled: policyWithEffective.enforcementEnabled,
       needsOnlineVerification,
-      clockUntrusted,
+      clockUntrusted: clockUntrustedOverride,
       timeZone: effectiveTz,
       serverTimeZone: sub.timeZone || null,
       nextTzState: tzResolution.nextTzState,
@@ -392,7 +398,21 @@ export function evaluateWebEntitlement(user, options = {}) {
   }
 
   const isActiveAdmin = user.role === 'admin' && user.status === 'active';
-  if (isActiveAdmin || plan === 'unlimited') {
+  if (isActiveAdmin) {
+    return makeResult({
+      status: 'UNLIMITED',
+      isFullAccess: true,
+      isUnlimited: true,
+      needsOnlineVerification: false,
+      clockUntrustedOverride: false,
+      remainingSeconds: null,
+      daysRemaining: null,
+      offlineValidUntil: null,
+      planOverride: 'unlimited',
+    });
+  }
+
+  if (plan === 'unlimited') {
     const leaseDeadlineMs = subOfflineValidMs ?? (
       lastVerifiedServerMs != null ? lastVerifiedServerMs + offlineLeaseMs : null
     );

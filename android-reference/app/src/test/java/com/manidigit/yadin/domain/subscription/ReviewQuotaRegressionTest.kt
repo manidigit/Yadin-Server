@@ -46,9 +46,55 @@ class ReviewQuotaRegressionTest {
     }
 
     @Test fun offlineLeaseAndReconnect() {
-        assertFalse(state("unlimited", online = false).isQuotaExhausted)
-        assertTrue(state("unlimited", 20, now = midnight + 1000, online = false).isQuotaExhausted)
+        val regularOfflineGrace = state("unlimited", online = false)
+        assertFalse(regularOfflineGrace.isQuotaExhausted)
+        assertTrue(regularOfflineGrace.isOfflineGraceActive)
+        assertFalse(regularOfflineGrace.isOfflineExpired)
+
+        val regularOfflineExpired = state("unlimited", 20, now = midnight + 1000, online = false)
+        assertTrue(regularOfflineExpired.isQuotaExhausted)
+        assertTrue(regularOfflineExpired.isOfflineExpired)
+        assertFalse(regularOfflineExpired.isOfflineGraceActive)
+
         assertFalse(state("unlimited", 20, now = midnight + 1000).isQuotaExhausted)
+    }
+
+    @Test fun activeAdminExemptFromOfflineAndClockDrift() {
+        val adminOfflineEval = SubscriptionEntitlement.evaluateSubscriptionEntitlement(
+            SubscriptionEvaluationInput(
+                authenticated = true,
+                userRole = "admin",
+                userStatus = "active",
+                userTimeZone = "UTC",
+                wallNowMs = midnight + 86_400_000L,
+                isOnline = false,
+                anchor = OfflineClockAnchor(
+                    lastVerifiedServerMs = midnight - 60_000L,
+                    lastVerifiedWallMs = midnight + 10_000_000L,
+                    lastVerifiedElapsedMs = 5_000L,
+                    bootCount = 1
+                ),
+                elapsedNowMs = 1_000L,
+                bootCount = 1,
+                subscription = SubscriptionSnapshot(
+                    plan = "free",
+                    status = "UNLIMITED",
+                    expiresAt = null,
+                    offlineValidUntil = Instant.ofEpochMilli(midnight).toString(),
+                    policy = SubscriptionPolicy()
+                )
+            )
+        )
+        val adminState = SubscriptionUiState(adminOfflineEval, usedDailyReviews = 50)
+        assertEquals(SubscriptionPlan.UNLIMITED, adminOfflineEval.plan)
+        assertEquals(SubscriptionStatus.UNLIMITED, adminOfflineEval.status)
+        assertTrue(adminState.isFullAccess)
+        assertFalse(adminOfflineEval.needsOnlineVerification)
+        assertFalse(adminOfflineEval.clockUntrusted)
+        assertFalse(adminState.isOfflineExpired)
+        assertFalse(adminState.isOfflineGraceActive)
+        assertFalse(adminState.isQuotaExhausted)
+        assertNull(adminState.remainingDailyQuota)
     }
 
     @Test fun guestAndCustomPolicy() {

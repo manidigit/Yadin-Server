@@ -272,14 +272,23 @@ final class SubscriptionEvaluator
         $pausedRemainingSeconds = $pausedRemainingRaw !== null ? max(0, (int) $pausedRemainingRaw) : null;
 
         $status = 'FREE';
+        $effectivePlan = $plan;
         $isActive = false;
         $isUnlimited = false;
         $daysRemaining = 0;
         $offlineValidUntilTs = null;
 
         // Evaluation priority matches docs/SUBSCRIPTION_FEATURE_ROADMAP.md Section 2 exactly:
-        // 1. Active admin OR plan == unlimited -> UNLIMITED
-        if (($role === 'admin' && $userStatus === 'active') || $plan === self::PLAN_UNLIMITED) {
+        // 1a. Active admin -> UNLIMITED (fully exempt from offline lease and clock-drift restrictions)
+        if ($role === 'admin' && $userStatus === 'active') {
+            $effectivePlan = self::PLAN_UNLIMITED;
+            $status = 'UNLIMITED';
+            $isActive = true;
+            $isUnlimited = true;
+            $daysRemaining = null;
+            $offlineValidUntilTs = null;
+        } elseif ($plan === self::PLAN_UNLIMITED) {
+            // 1b. Regular unlimited plan -> UNLIMITED with offline lease verification
             $status = 'UNLIMITED';
             $isActive = true;
             $isUnlimited = true;
@@ -349,7 +358,7 @@ final class SubscriptionEvaluator
         }
 
         return [
-            'plan' => $plan,
+            'plan' => $effectivePlan,
             'status' => $status,
             'isActive' => $isActive,
             'isUnlimited' => $isUnlimited,

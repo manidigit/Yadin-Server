@@ -47,8 +47,18 @@ data class SubscriptionUiState(
     val isQuotaExhausted: Boolean get() = isBasic && remainingDailyQuota == 0
     val daysRemaining: Int? get() = evaluation.daysRemaining
     val isExpiringSoon: Boolean get() = evaluation.status == SubscriptionStatus.EXPIRING_SOON
-    val isOfflineExpired: Boolean get() = evaluation.needsOnlineVerification && evaluation.status == SubscriptionStatus.EXPIRED
-    val isOfflineGraceActive: Boolean get() = evaluation.needsOnlineVerification && evaluation.status != SubscriptionStatus.EXPIRED
+    val isOfflineExpired: Boolean get() = evaluation.needsOnlineVerification
+    val isOfflineGraceActive: Boolean
+        get() = !evaluation.isOnline &&
+            !evaluation.needsOnlineVerification &&
+            evaluation.isFullAccess &&
+            evaluation.offlineValidUntil != null
+    val offlineGraceDaysRemaining: Int?
+        get() {
+            val validUntilMs = SubscriptionEntitlement.parseUtcIsoMs(evaluation.offlineValidUntil) ?: return null
+            val remainingMs = validUntilMs - System.currentTimeMillis()
+            return if (remainingMs <= 0L) 0 else kotlin.math.ceil(remainingMs / SubscriptionEntitlement.MS_PER_DAY.toDouble()).toInt()
+        }
 
     companion object {
         fun unrestrictedDefault(): SubscriptionUiState {

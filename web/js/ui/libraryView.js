@@ -141,7 +141,14 @@ export function getLibraryToolbarActionSpecs(ctx, { personalActiveCount = 0 } = 
       icon: 'importList',
       desktopClass: 'btn btn-secondary btn-sm desktop-only',
       showOnMobileChip: true,
-      onClick: () => actions.openBatchImportModal(),
+      onClick: () => {
+        const entitlement = actions?.getCurrentEntitlement?.() || state?.subscriptionEntitlement || null;
+        if (!isAdmin && entitlement && entitlement.entitlements?.canBatchImport === false) {
+          actions.showToast?.('ورود گروهی کلمات نیازمند اشتراک فعال است.', 'error');
+          return;
+        }
+        actions.openBatchImportModal();
+      },
     },
     {
       id: 'category_manager',

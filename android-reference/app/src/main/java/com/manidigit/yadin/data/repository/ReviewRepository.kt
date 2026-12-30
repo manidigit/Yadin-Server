@@ -392,7 +392,7 @@ class ReviewRepository(
                     maxNewPublicStage = maxNewPublicStage,
                     practicedIds = practicedIds,
                     snapshot = snapshot
-                ).ordered.map { it.promptId }.take(filters.maxCards)
+                ).ordered.map { it.promptId }.take(filters.maxCards.coerceAtLeast(0))
             }
         } else {
             emptyList()

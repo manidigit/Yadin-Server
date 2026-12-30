@@ -86,7 +86,7 @@ fun SubscriptionStatusCard(
         SubscriptionStatus.GUEST_LOCAL -> stringResource(R.string.sub_status_guest)
         SubscriptionStatus.INVALID -> stringResource(R.string.sub_status_needs_sync)
         SubscriptionStatus.FREE -> stringResource(R.string.sub_plan_free)
-        SubscriptionStatus.UNLIMITED -> stringResource(R.string.sub_status_active)
+        SubscriptionStatus.UNLIMITED -> stringResource(R.string.sub_status_unlimited)
     }
 
     val statusColor = when (subscriptionState.evaluation.status) {
@@ -100,12 +100,13 @@ fun SubscriptionStatusCard(
 
     val daysRemaining = subscriptionState.evaluation.daysRemaining
     val isExpiringSoon = subscriptionState.evaluation.status == SubscriptionStatus.EXPIRING_SOON
-    val dailyQuotaLimit = subscriptionState.maxDailyReviews ?: 20
+    val dailyQuotaLimit = subscriptionState.dailyQuotaLimit
     val remainingQuota = subscriptionState.remainingDailyQuota ?: 0
     val isBasic = !subscriptionState.isFullAccess
     val maxFreeStage = subscriptionState.maxNewPublicStage
-    val isOfflineExpired = subscriptionState.evaluation.needsOnlineVerification && subscriptionState.evaluation.status == SubscriptionStatus.EXPIRED
-    val isOfflineGraceActive = subscriptionState.evaluation.needsOnlineVerification && subscriptionState.evaluation.status != SubscriptionStatus.EXPIRED
+    val isOfflineExpired = subscriptionState.isOfflineExpired
+    val isOfflineGraceActive = subscriptionState.isOfflineGraceActive
+    val offlineGraceDays = subscriptionState.offlineGraceDaysRemaining ?: daysRemaining
 
     YadinCard(
         modifier = Modifier.fillMaxWidth(),
@@ -169,6 +170,13 @@ fun SubscriptionStatusCard(
                         fontWeight = FontWeight.Medium,
                         color = if (isExpiringSoon) colors.warning else colors.onSurfaceVariant
                     )
+                } else if (daysRemaining != null && subscriptionState.evaluation.status == SubscriptionStatus.PAUSED) {
+                    Text(
+                        text = stringResource(R.string.sub_paused_fmt, daysRemaining.toString().formatDigits()),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.info
+                    )
                 }
             }
 
@@ -193,14 +201,17 @@ fun SubscriptionStatusCard(
                         color = colors.onSurfaceVariant
                     )
                     Text(
-                        text = if (subscriptionState.isFullAccess) {
-                            stringResource(R.string.sub_daily_quota_unlimited)
-                        } else {
-                            stringResource(
-                                R.string.sub_daily_quota_used_fmt,
-                                subscriptionState.usedDailyReviews.toString().formatDigits(),
-                                dailyQuotaLimit.toString().formatDigits()
-                            )
+                        text = when {
+                            !subscriptionState.evaluation.enforcementEnabled ->
+                                stringResource(R.string.sub_daily_quota_enforcement_off)
+                            subscriptionState.isFullAccess ->
+                                stringResource(R.string.sub_daily_quota_unlimited)
+                            else ->
+                                stringResource(
+                                    R.string.sub_daily_quota_remaining_fmt,
+                                    remainingQuota.toString().formatDigits(),
+                                    dailyQuotaLimit.toString().formatDigits()
+                                )
                         },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -245,6 +256,31 @@ fun SubscriptionStatusCard(
                 )
             }
 
+            // Expiration & Time Zone summary (Web parity)
+            val expiryLabel = if (subscriptionState.evaluation.isUnlimited || subscriptionState.evaluation.expiresAt.isNullOrBlank()) {
+                stringResource(R.string.sub_no_expiry)
+            } else {
+                val parsedMs = com.manidigit.yadin.domain.subscription.SubscriptionEntitlement.parseUtcIsoMs(
+                    subscriptionState.evaluation.expiresAt
+                )
+                if (parsedMs != null) {
+                    val zone = runCatching { java.time.ZoneId.of(subscriptionState.evaluation.timeZone) }
+                        .getOrDefault(java.time.ZoneOffset.UTC)
+                    java.time.Instant.ofEpochMilli(parsedMs).atZone(zone).toLocalDate().toString().formatDigits()
+                } else {
+                    subscriptionState.evaluation.expiresAt.formatDigits()
+                }
+            }
+            Text(
+                text = stringResource(
+                    R.string.sub_expires_at_tz_fmt,
+                    expiryLabel,
+                    subscriptionState.evaluation.timeZone
+                ),
+                fontSize = 10.5.sp,
+                color = colors.onSurfaceVariant
+            )
+
             // Offline lease warnings if applicable
             if (isOfflineExpired) {
                 Text(
@@ -253,9 +289,9 @@ fun SubscriptionStatusCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
-            } else if (isOfflineGraceActive && daysRemaining != null) {
+            } else if (isOfflineGraceActive && offlineGraceDays != null) {
                 Text(
-                    text = stringResource(R.string.sub_offline_grace_fmt, daysRemaining.toString().formatDigits()),
+                    text = stringResource(R.string.sub_offline_grace_fmt, offlineGraceDays.toString().formatDigits()),
                     color = colors.warning,
                     fontSize = 11.sp
                 )

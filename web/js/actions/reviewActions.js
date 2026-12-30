@@ -102,12 +102,25 @@ export function createReviewActions({
     state.reviewSetup.reviewType = state.settings.reviewAlgorithm === 'SM2'
       ? 'SM2'
       : state.settings.reviewAlgorithm === 'YADIN' ? 'DAILY' : 'FSRS';
+    state.reviewSetup.limit = state.settings.defaultSessionLimit || state.reviewSetup.limit || 20;
+    state.reviewSetup.onlyFocused = false;
+    state.reviewSetup.freePracticeFocus = false;
+    state.reviewSetup.categoryId = 'ALL';
+    state.reviewSetup.scope = 'ALL';
+    state.reviewSetup.entryTypeFilter = 'ALL';
+    state.reviewSetup.difficultyFilter = 'ALL';
     actions.startSession();
   },
 
   startFocusedReview: (freePractice = true) => {
     state.reviewSetup.onlyFocused = true;
     state.reviewSetup.freePracticeFocus = Boolean(freePractice);
+    state.reviewSetup.categoryId = 'ALL';
+    state.reviewSetup.scope = 'ALL';
+    state.reviewSetup.entryTypeFilter = 'ALL';
+    state.reviewSetup.difficultyFilter = 'ALL';
+    state.reviewSetup.practiceFilter = 'ALL';
+    state.reviewSetup.limit = state.settings.defaultSessionLimit || 20;
     actions.startSession();
   },
 

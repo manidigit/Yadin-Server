@@ -173,6 +173,7 @@ data class SubscriptionEvaluationResult(
     val pausedAt: String? = null,
     val pausedRemainingSeconds: Long? = null,
     val offlineValidUntil: String? = null,
+    val isOnline: Boolean = true,
     val policy: SubscriptionPolicy,
     val entitlements: SubscriptionCapabilities
 ) {
@@ -420,20 +421,24 @@ object SubscriptionEntitlement {
             isUnlimited: Boolean = false,
             needsOnlineVerification: Boolean = false,
             remainingSeconds: Long? = 0L,
-            daysRemaining: Int? = 0
+            daysRemaining: Int? = 0,
+            planOverride: SubscriptionPlan = plan,
+            planDaysOverride: Int? = planDays,
+            clockUntrustedOverride: Boolean = clockUntrusted,
+            offlineValidUntilOverride: String? = sub.offlineValidUntil
         ): SubscriptionEvaluationResult {
             val effectiveFull = if (!policyWithCap.enforcementEnabled) true else isFullAccess
             return SubscriptionEvaluationResult(
                 authenticated = true,
                 legacyUnmigrated = false,
-                plan = plan,
-                planDays = planDays,
+                plan = planOverride,
+                planDays = planDaysOverride,
                 status = status,
                 isFullAccess = effectiveFull,
                 isUnlimited = isUnlimited,
                 enforcementEnabled = policyWithCap.enforcementEnabled,
                 needsOnlineVerification = needsOnlineVerification,
-                clockUntrusted = clockUntrusted,
+                clockUntrusted = clockUntrustedOverride,
                 timeZone = effectiveTz,
                 serverTimeZone = sub.timeZone,
                 nextTzState = nextTzState,
@@ -444,7 +449,8 @@ object SubscriptionEntitlement {
                 expiresAt = sub.expiresAt,
                 pausedAt = sub.pausedAt,
                 pausedRemainingSeconds = sub.pausedRemainingSeconds,
-                offlineValidUntil = sub.offlineValidUntil,
+                offlineValidUntil = offlineValidUntilOverride,
+                isOnline = input.isOnline,
                 policy = policyWithCap,
                 entitlements = buildCapabilities(effectiveFull, effectiveDailyCap, policyWithCap.maxFreeStage, canSync = true)
             )
@@ -465,7 +471,22 @@ object SubscriptionEntitlement {
         val isActiveAdmin = input.userRole.equals("admin", ignoreCase = true) &&
             input.userStatus.equals("active", ignoreCase = true)
 
-        if (isActiveAdmin || plan == SubscriptionPlan.UNLIMITED) {
+        if (isActiveAdmin) {
+            return buildResult(
+                status = SubscriptionStatus.UNLIMITED,
+                isFullAccess = true,
+                isUnlimited = true,
+                needsOnlineVerification = false,
+                remainingSeconds = null,
+                daysRemaining = null,
+                planOverride = SubscriptionPlan.UNLIMITED,
+                planDaysOverride = null,
+                clockUntrustedOverride = false,
+                offlineValidUntilOverride = null
+            )
+        }
+
+        if (plan == SubscriptionPlan.UNLIMITED) {
             val leaseDeadlineMs = subOfflineValidMs ?: lastVerifiedServerMs?.plus(offlineLeaseMs)
             val offlineBlocked = !input.isOnline && (
                 clockUntrusted || (leaseDeadlineMs != null && evalNowMs > leaseDeadlineMs)

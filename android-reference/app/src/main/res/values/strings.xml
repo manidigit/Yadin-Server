@@ -975,7 +975,7 @@ libro: کتاب</string>
     <string name="sub_offline_expired">مهلت استفاده آفلاین به پایان رسیده است. جهت فعال‌سازی مجدد به اینترنت متصل شوید.</string>
     <string name="sub_refresh_btn">به‌روزرسانی وضعیت اشتراک</string>
     <string name="sub_refreshing">در حال بررسی وضعیت...</string>
-    <string name="sub_banner_quota_low">سهمیه مرور روزانه: %1$s مرور باقی‌مانده</string>
+    <string name="sub_banner_quota_low">سهمیه امروز: %1$s از %2$s باقی‌مانده</string>
     <string name="sub_banner_quota_finished">سهمیه امروز تمام شد. %1$s از %2$s مرور مصرف شده است. فردا سهمیه تازه می‌شود.</string>
     <string name="sub_banner_expiring_soon">اشتراک شما رو به اتمام است (%1$s روز باقی‌مانده).</string>
     <string name="sub_banner_upgrade_hint">برای دسترسی به همه ۲۰ مرحله و مرور نامحدود، اشتراک تهیه کنید.</string>
@@ -1049,4 +1049,13 @@ libro: کتاب</string>
         <item>دستور و کاربرد</item>
         <item>سایر کلمات مرتبط</item>
     </string-array>
+    <string name="sub_status_unlimited">نامحدود</string>
+    <string name="sub_daily_quota_remaining_fmt">باقیمانده امروز: %1$s از %2$s</string>
+    <string name="sub_daily_quota_enforcement_off">نامحدود (محدودیت غیرفعال)</string>
+    <string name="sub_no_expiry">بدون انقضا</string>
+    <string name="sub_expires_at_tz_fmt">تاریخ پایان: %1$s • منطقه زمانی: %2$s</string>
+    <string name="home_daily_goal_title">پیشرفت امروز حساب (همه جهت‌ها)</string>
+    <string name="home_daily_goal_progress_fmt">%1$s از %2$s تلاش (%3$s%%)</string>
+    <string name="settings_daily_goal_label">هدف مرور روزانه (%1$s کارت)</string>
+    <string name="settings_default_session_limit_label">سقف پیش‌فرض تعداد کارت هر جلسه (%1$s کارت)</string>
 </resources>

@@ -202,7 +202,7 @@ object SyncPayloadBuilder {
         val typedValue: Any = when (key) {
             "isDark", "showCategoryInReview", "ttsEnabled", "ttsAutoPlay" ->
                 rawStringValue.equals("true", ignoreCase = true)
-            "difficultyThreshold", "quizAutoAdvanceSeconds" ->
+            "difficultyThreshold", "quizAutoAdvanceSeconds", "dailyGoal", "defaultSessionLimit" ->
                 rawStringValue.toIntOrNull() ?: rawStringValue
             "ttsSpeechRate", "fsrsDesiredRetention" ->
                 rawStringValue.toDoubleOrNull() ?: rawStringValue

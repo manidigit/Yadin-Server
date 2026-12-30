@@ -93,9 +93,11 @@ export function renderSettingsView(ctx) {
   const browserTz = (() => {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
   })();
-  const planTitleWithDays = entitlement?.planDays
-    ? `${entitlement.planLabel} (${formatFaNumber(entitlement.planDays)} روزه)`
-    : (entitlement?.planLabel || 'پایه');
+  const planTitleWithDays = entitlement?.enforcementEnabled === false
+    ? 'دسترسی کامل (محدودیت غیرفعال)'
+    : entitlement?.planDays
+      ? `${entitlement.planLabel} (${formatFaNumber(entitlement.planDays)} روزه)`
+      : (entitlement?.planLabel || 'پایه');
 
   let subDetailText = 'حساب شما از دسترسی کامل برخوردار است.';
   if (entitlement?.needsOnlineVerification) {
@@ -113,7 +115,7 @@ export function renderSettingsView(ctx) {
   } else if (entitlement) {
     const capN = formatFaNumber(entitlement.entitlements?.maxDailyReviews ?? entitlement.policy?.dailyFreeCap ?? DEFAULT_POLICY.dailyFreeCap);
     const stageN = formatFaNumber(entitlement.entitlements?.maxNewPublicStage ?? entitlement.policy?.maxFreeStage ?? DEFAULT_POLICY.maxFreeStage);
-    subDetailText = `هم‌اکنون در حالت پایه هستید: تا ${capN} پاسخ روزانه (باقیمانده امروز: ${formatFaNumber(subQuota.remaining)})، معرفی کلمات عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور کلمات تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
+    subDetailText = `هم‌اکنون در حالت پایه هستید: باقیمانده امروز: ${formatFaNumber(subQuota.remaining)} از ${capN} پاسخ، معرفی کلمات عمومی تازه تا مرحله ${stageN}، و دسترسی باز به مرور کلمات تمرین‌شده، همگام‌سازی و پشتیبان‌گیری.`;
   }
 
   const subscriptionCard = entitlement
@@ -414,7 +416,7 @@ export function renderSettingsView(ctx) {
       )
     ),
     el('div', { className: 'stack', style: { gap: '6px' } },
-      el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } }, `هدف مرور روزانه (${formatFaNumber(s.dailyGoal ?? 20)} واژه)`),
+      el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } }, `هدف مرور روزانه (${formatFaNumber(s.dailyGoal ?? 20)} کارت)`),
       el('div', { className: 'seg-row-5' },
         ...[10, 20, 30, 50, 100].map((g) =>
           el('button', {
@@ -422,6 +424,18 @@ export function renderSettingsView(ctx) {
             className: `seg-btn ${Number(s.dailyGoal ?? 20) === g ? 'active' : ''}`,
             onClick: () => actions.updateSettingPatch({ dailyGoal: g }, { silent: true }),
           }, formatFaNumber(g))
+        )
+      )
+    ),
+    el('div', { className: 'stack', style: { gap: '6px' } },
+      el('div', { className: 'muted', style: { fontSize: '0.8rem', fontWeight: 700 } }, `سقف پیش‌فرض تعداد کارت هر جلسه (${formatFaNumber(s.defaultSessionLimit ?? 20)} کارت)`),
+      el('div', { className: 'seg-row-5' },
+        ...[10, 20, 30, 50, 100].map((n) =>
+          el('button', {
+            type: 'button',
+            className: `seg-btn ${Number(s.defaultSessionLimit ?? 20) === n ? 'active' : ''}`,
+            onClick: () => actions.updateSettingPatch({ defaultSessionLimit: n }, { silent: true }),
+          }, formatFaNumber(n))
         )
       )
     )

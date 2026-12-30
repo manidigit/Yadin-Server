@@ -67,6 +67,8 @@ fun SettingsScreen(
     ttsSpeechRate: Float = 1.0f,
     showCategoryInReview: Boolean = false,
     quizAutoAdvanceSeconds: Int = 5,
+    dailyGoal: Int = 20,
+    defaultSessionLimit: Int = 20,
     defaultReviewMode: com.manidigit.yadin.domain.model.ReviewMode = com.manidigit.yadin.domain.model.ReviewMode.FLASHCARD,
     defaultQuizLevel: com.manidigit.yadin.domain.model.QuizLevel = com.manidigit.yadin.domain.model.QuizLevel.BEGINNER,
     installedSeedVersion: String = SeedImporter.CURRENT_SEED_VERSION,
@@ -94,6 +96,8 @@ fun SettingsScreen(
     onSetTtsSpeechRate: (Float) -> Unit = {},
     onSetShowCategoryInReview: (Boolean) -> Unit = {},
     onSetQuizAutoAdvanceSeconds: (Int) -> Unit = {},
+    onSetDailyGoal: (Int) -> Unit = {},
+    onSetDefaultSessionLimit: (Int) -> Unit = {},
     onSetDefaultReviewMode: (com.manidigit.yadin.domain.model.ReviewMode) -> Unit = {},
     onSetDefaultQuizLevel: (com.manidigit.yadin.domain.model.QuizLevel) -> Unit = {},
     onPurgeInactiveWords: (onComplete: (Int) -> Unit) -> Unit = {},
@@ -231,10 +235,14 @@ fun SettingsScreen(
             defaultReviewMode = defaultReviewMode,
             defaultQuizLevel = defaultQuizLevel,
             quizAutoAdvanceSeconds = quizAutoAdvanceSeconds,
+            dailyGoal = dailyGoal,
+            defaultSessionLimit = defaultSessionLimit,
             onSetShowCategoryInReview = onSetShowCategoryInReview,
             onSetDefaultReviewMode = onSetDefaultReviewMode,
             onSetDefaultQuizLevel = onSetDefaultQuizLevel,
-            onSetQuizAutoAdvanceSeconds = onSetQuizAutoAdvanceSeconds
+            onSetQuizAutoAdvanceSeconds = onSetQuizAutoAdvanceSeconds,
+            onSetDailyGoal = onSetDailyGoal,
+            onSetDefaultSessionLimit = onSetDefaultSessionLimit
         )
 
         // Section: Purge Inactive Words

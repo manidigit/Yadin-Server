@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +65,7 @@ fun HomeScreen(
     difficultyCounts: Map<VocabularyDifficulty, Int>,
     activePair: String,
     focusedCount: Int = 0,
+    dailyGoal: Int = 20,
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     subscriptionUiState: com.manidigit.yadin.domain.subscription.SubscriptionUiState? = null,
     onOpenReviewSetup: (ReviewType) -> Unit,
@@ -224,7 +226,8 @@ fun HomeScreen(
                 } else {
                     stringResource(
                         R.string.sub_banner_quota_low,
-                        remainingQuota.toString().formatDigits()
+                        remainingQuota.toString().formatDigits(),
+                        subscriptionUiState.dailyQuotaLimit.toString().formatDigits()
                     )
                 }
 
@@ -266,6 +269,69 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // 1B. Today's Daily Goal Progress Card (Web parity)
+        item {
+            val safeGoal = dailyGoal.coerceAtLeast(1)
+            val todayAttempts = statistics.accountReviewedTodayCount.coerceAtLeast(0)
+            val goalPct = ((todayAttempts.toFloat() / safeGoal) * 100f).toInt().coerceIn(0, 100)
+            val goalProgress = (todayAttempts.toFloat() / safeGoal).coerceIn(0f, 1f)
+            YadinCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_daily_goal_card"),
+                backgroundColor = colors.surface
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = YadinIcons.streakFire,
+                                contentDescription = null,
+                                tint = colors.warning,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.home_daily_goal_title),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                R.string.home_daily_goal_progress_fmt,
+                                todayAttempts.formatDigits(),
+                                safeGoal.formatDigits(),
+                                goalPct.formatDigits()
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { goalProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = if (goalPct >= 100) colors.success else colors.warning,
+                        trackColor = colors.onSurfaceVariant.copy(alpha = 0.18f)
+                    )
                 }
             }
         }

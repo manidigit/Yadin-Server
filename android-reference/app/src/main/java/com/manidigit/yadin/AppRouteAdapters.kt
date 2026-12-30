@@ -324,11 +324,15 @@ internal fun SettingsRoute(
     val uiLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
     val reviewAlgorithm by viewModel.reviewAlgorithm.collectAsStateWithLifecycle()
     val fsrsDesiredRetention by viewModel.fsrsDesiredRetention.collectAsStateWithLifecycle()
+    val subscriptionUiState by viewModel.subscriptionUiState.collectAsStateWithLifecycle()
+    val pendingLeaveFsrsAlgorithm by viewModel.pendingLeaveFsrsAlgorithm.collectAsStateWithLifecycle()
     val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
     val ttsAutoPlay by viewModel.ttsAutoPlay.collectAsStateWithLifecycle()
     val ttsSpeechRate by viewModel.ttsSpeechRate.collectAsStateWithLifecycle()
     val showCategoryInReview by viewModel.showCategoryInReview.collectAsStateWithLifecycle()
     val quizAutoAdvanceSeconds by viewModel.quizAutoAdvanceSeconds.collectAsStateWithLifecycle()
+    val dailyGoal by viewModel.dailyGoal.collectAsStateWithLifecycle()
+    val defaultSessionLimit by viewModel.defaultSessionLimit.collectAsStateWithLifecycle()
     val defaultReviewMode by viewModel.defaultReviewMode.collectAsStateWithLifecycle()
     val defaultQuizLevel by viewModel.defaultQuizLevel.collectAsStateWithLifecycle()
     val installedSeedVersion by viewModel.installedSeedVersion.collectAsStateWithLifecycle()
@@ -348,11 +352,15 @@ internal fun SettingsRoute(
         uiLanguage = uiLanguage,
         reviewAlgorithm = reviewAlgorithm,
         fsrsDesiredRetention = fsrsDesiredRetention,
+        subscriptionUiState = subscriptionUiState,
+        pendingLeaveFsrsAlgorithm = pendingLeaveFsrsAlgorithm,
         ttsEnabled = ttsEnabled,
         ttsAutoPlay = ttsAutoPlay,
         ttsSpeechRate = ttsSpeechRate,
         showCategoryInReview = showCategoryInReview,
         quizAutoAdvanceSeconds = quizAutoAdvanceSeconds,
+        dailyGoal = dailyGoal,
+        defaultSessionLimit = defaultSessionLimit,
         defaultReviewMode = defaultReviewMode,
         defaultQuizLevel = defaultQuizLevel,
         installedSeedVersion = installedSeedVersion,
@@ -370,12 +378,18 @@ internal fun SettingsRoute(
         onSetLanguageDirection = { viewModel.setAppLanguageDirection(it) },
         onSetUiLanguage = { viewModel.setUiLanguage(it) },
         onSetReviewAlgorithm = { viewModel.setReviewAlgorithm(it) },
+        onRequestReviewAlgorithmChange = { viewModel.requestReviewAlgorithmChange(it) },
+        onConfirmLeaveFsrs = { viewModel.confirmLeaveFsrs() },
+        onDismissLeaveFsrs = { viewModel.dismissLeaveFsrs() },
+        onRefreshSubscription = { viewModel.refreshSubscription() },
         onSetFsrsDesiredRetention = { viewModel.setFsrsDesiredRetention(it) },
         onSetTtsEnabled = { viewModel.setTtsEnabled(it) },
         onSetTtsAutoPlay = { viewModel.setTtsAutoPlay(it) },
         onSetTtsSpeechRate = { viewModel.setTtsSpeechRate(it) },
         onSetShowCategoryInReview = { viewModel.setShowCategoryInReview(it) },
         onSetQuizAutoAdvanceSeconds = { viewModel.setQuizAutoAdvanceSeconds(it) },
+        onSetDailyGoal = { viewModel.setDailyGoal(it) },
+        onSetDefaultSessionLimit = { viewModel.setDefaultSessionLimit(it) },
         onSetDefaultReviewMode = { viewModel.setDefaultReviewMode(it) },
         onSetDefaultQuizLevel = { viewModel.setDefaultQuizLevel(it) },
         onPurgeInactiveWords = { onComplete -> viewModel.purgeInactiveWords(onComplete) },

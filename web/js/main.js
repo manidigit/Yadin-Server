@@ -228,6 +228,7 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
   if (!hasHydratedReviewSetup) {
     state.reviewSetup.mode = state.settings.defaultMode || 'FLASHCARD';
     state.reviewSetup.quizLevel = state.settings.defaultQuizLevel || 'BEGINNER';
+    state.reviewSetup.limit = state.settings.defaultSessionLimit || 20;
     state.reviewSetup.reviewType = state.settings.reviewAlgorithm === 'SM2'
       ? 'SM2'
       : state.settings.reviewAlgorithm === 'YADIN' ? 'DAILY' : 'FSRS';
