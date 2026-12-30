@@ -2,6 +2,19 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.1 — 2026-12-30
+
+<!-- android:7.1:fa -->
+یکسان‌سازی ترتیب نمایش کلمات مرتبط با قرارداد مشترک و ماژولارسازی شش فایل طولانی اندروید بدون تغییر رفتار
+<!-- /android -->
+
+<!-- android:7.1:en -->
+Unify related-word display ordering with shared contract tests and modularize six large Android Kotlin files with zero behavior change.
+<!-- /android -->
+
+- تثبیت منبع واحد رتبهٔ نمایش کلمات مرتبط در `DomainModels.kt` و `FlashcardFaces.kt` همراه با تست قرارداد `StudyRankTest.kt` (D118).
+- تفکیک `ReviewRepository.kt`، `VocabularyRepository.kt`، `SeedImporter.kt`، `SettingsScreen.kt`، `SpanishMorphology.kt` و `BackupScreen.kt` به ۱۰ فایل تخصصی هم‌پکیج در موج شانزدهم (D122) بدون تغییر رفتار و بدون حذف فایل‌ها.
+
 ## انتشار وب — 2026-12-29
 
 - برای رفع توقف FTPS و قطع اتصال HTTPS در GitHub Actions، اندازهٔ بسته‌های مسیر دو مقصد روی ماشین موقت محدود شد. شش بررسی زنده و اعتبارسنجی گواهی حفظ شدند. جزئیات در D117 ثبت شده است.
