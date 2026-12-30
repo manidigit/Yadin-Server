@@ -70,9 +70,9 @@ class ReviewQuotaRegressionTest {
                 isOnline = false,
                 anchor = OfflineClockAnchor(
                     lastVerifiedServerMs = midnight - 60_000L,
-                    lastVerifiedWallMs = midnight + 10_000_000L,
+                    lastVerifiedClientMs = midnight + 10_000_000L,
                     lastVerifiedElapsedMs = 5_000L,
-                    bootCount = 1
+                    lastVerifiedBootCount = 1
                 ),
                 elapsedNowMs = 1_000L,
                 bootCount = 1,
