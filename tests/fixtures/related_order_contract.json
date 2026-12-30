@@ -1,0 +1,17 @@
+{
+  "description": "Canonical related-word display section order shared by Web and Android (Spec Chapter 17 item 5).",
+  "sectionOrder": [
+    ["CONTRAST", "HOMOPHONE", "PARONYM_CONTRAST", "ORTHOGRAPHY"],
+    ["SYNONYM"],
+    ["ANTONYM"],
+    ["DERIVED_FROM", "ROOT_FAMILY", "MORPHOLOGY"],
+    ["INFLECTED_FORM", "INFLECTION"],
+    ["NEGATIVE_FORM"],
+    ["USED_IN", "COLLOCATION", "IDIOM"],
+    ["EXAMPLE_OF"],
+    ["GRAMMAR", "USAGE"],
+    ["RELATED_TO"]
+  ],
+  "fallbackRank": 9,
+  "unknownSample": "UNKNOWN"
+}

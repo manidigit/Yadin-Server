@@ -44,18 +44,6 @@ export function orderRelatedReview(queue, neighbors, priority, count = 3) {
 
 const CONFUSABLE_RELATION_TYPES = new Set(['SYNONYM', 'CONTRAST', 'HOMOPHONE', 'PARONYM_CONTRAST']);
 
-const RELATION_DISPLAY_RANK = Object.freeze({
-  CONTRAST: 0,
-  SYNONYM: 1,
-  ANTONYM: 2,
-  NEGATIVE_FORM: 3,
-  INFLECTED_FORM: 4,
-  DERIVED_FROM: 5,
-  EXAMPLE_OF: 6,
-  USED_IN: 7,
-  RELATED_TO: 8,
-});
-
 function sourceRank(source) {
   const s = String(source || '').toUpperCase();
   if (s === 'USER') return 0;
@@ -66,9 +54,8 @@ function sourceRank(source) {
 function compareRelationPriority(a, b) {
   const sDiff = sourceRank(a.source) - sourceRank(b.source);
   if (sDiff !== 0) return sDiff;
-  const rA = RELATION_DISPLAY_RANK[a.relationType] ?? 99;
-  const rB = RELATION_DISPLAY_RANK[b.relationType] ?? 99;
-  if (rA !== rB) return rA - rB;
+  const rDiff = sectionOf(a.relationType) - sectionOf(b.relationType);
+  if (rDiff !== 0) return rDiff;
   const incDiff = (a.isIncoming ? 1 : 0) - (b.isIncoming ? 1 : 0);
   if (incDiff !== 0) return incDiff;
   const confDiff = Number(b.confidence ?? 0) - Number(a.confidence ?? 0);

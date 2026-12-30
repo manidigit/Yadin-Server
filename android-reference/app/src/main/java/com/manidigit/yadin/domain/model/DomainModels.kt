@@ -224,17 +224,20 @@ data class VocabularyRelationEntry(
 fun VocabularyRelationEntry.otherConceptId(): String =
     if (isIncoming) sourceConceptId else targetConceptId
 
-fun RelationType.displaySpecificityRank(): Int = when (this) {
-    RelationType.CONTRAST -> 0
-    RelationType.SYNONYM -> 1
-    RelationType.ANTONYM -> 2
-    RelationType.NEGATIVE_FORM -> 3
-    RelationType.INFLECTED_FORM -> 4
-    RelationType.DERIVED_FROM -> 5
-    RelationType.EXAMPLE_OF -> 6
-    RelationType.USED_IN -> 7
-    RelationType.RELATED_TO -> 8
+fun relationDisplayRank(type: String): Int = when (type) {
+    "CONTRAST", "HOMOPHONE", "PARONYM_CONTRAST", "ORTHOGRAPHY" -> 0
+    "SYNONYM" -> 1
+    "ANTONYM" -> 2
+    "DERIVED_FROM", "ROOT_FAMILY", "MORPHOLOGY" -> 3
+    "INFLECTED_FORM", "INFLECTION" -> 4
+    "NEGATIVE_FORM" -> 5
+    "USED_IN", "COLLOCATION", "IDIOM" -> 6
+    "EXAMPLE_OF" -> 7
+    "GRAMMAR", "USAGE" -> 8
+    else -> 9
 }
+
+fun RelationType.displaySpecificityRank(): Int = relationDisplayRank(name)
 
 fun List<VocabularyRelationEntry>.deduplicateByRelatedConcept(): List<VocabularyRelationEntry> {
     if (isEmpty()) return emptyList()

@@ -1,54 +1,24 @@
 /**
  * Main controller for Yadin Web application.
  * Manages auth lifecycle, IndexedDB hydration, two-way /api/v1 sync, theming,
- * keyboard shortcuts during study, and view rendering.
+ * and route coordination. State initialization lives in core/appState.js,
+ * study keyboard shortcuts in core/studyShortcuts.js, and shell layout in ui/appLayoutRenderer.js.
  */
 
-import { clear, el, formatFaNumber, svgIcon } from './core/dom.js';
+import { clear, formatFaNumber } from './core/dom.js';
 import { ApiError, YadinApiClient } from './core/api.js';
 import { YadinLocalDb } from './core/db.js';
 import { YadinSyncManager } from './core/sync.js';
-import { indexLearningGroups, relatedScores } from './domain/learningGroups.js';
-import { sectionOf, deduplicateConceptRelations } from './domain/relatedReview.js';
+import { createInitialAppState, resetAppSessionState } from './core/appState.js';
+import { bindStudyKeyboardShortcuts } from './core/studyShortcuts.js';
+import { indexLearningGroups } from './domain/learningGroups.js';
 import { uuidV4 } from './domain/clock.js';
 import { buildBilingualCatalogIndex } from './domain/bilingualReview.js';
-import { buildGlobalEsDraftPayloadsFromPersianPlan } from './domain/unifiedLibraryAudit.js';
 import {
-  mergePersonalWordContents,
-  normalizeUserCardStateBackupRecord,
-  shouldApplyBackupProgressRecord,
-} from './domain/backupMerge.js';
-import {
-  buildReplacedImportContents,
-  createHeadwordIndex,
-  mergeImportConceptContents,
-} from './domain/batchImportIndex.js';
-import { buildVocabularyCsvContent } from './domain/vocabularyCsv.js';
-import {
-  canonicalKey,
-  deduplicatePersianTranslations,
-  parseVocabularyText,
-} from './domain/vocabularyParser.js';
-import {
-  analyzeSpanishHeadword,
-  formatPluralFormNote,
-  isSpanishMasculineFemininePair,
-  isSpanishPhrasePluralOf,
-  mergeNotesWithPluralSupport,
-  selectPreferredSpanishHeadwordFromStrings,
-  spanishGenderPartnerCandidateKeys,
-  spanishSingularCandidateKeys,
-} from './domain/spanishMorphology.js';
-import {
-  buildReviewSession,
   computeDashboardStats,
   computePerfectQuizCount,
-  DEFAULT_SETTINGS,
   evaluateAndQueueAchievements,
-  extractConceptTexts,
   mergeSettings,
-  recordReviewAnswer,
-  resolveEffectiveAlgorithm,
   resolveEffectiveV5CutoverMode,
 } from './core/reviewEngine.js';
 import {
@@ -77,14 +47,12 @@ import {
   renderSessionSummaryView,
   renderStudySessionView,
 } from './ui/reviewViews.js';
-import { buildAdminSubscriptionModal, renderAdminView } from './ui/adminView.js';
-import { buildAdminPanelButton } from './ui/viewConstants.js';
+import { renderAdminView } from './ui/adminView.js';
+import { renderAuthenticatedLayout } from './ui/appLayoutRenderer.js';
 import {
   evaluateWebEntitlement,
-  getRemainingDailyQuota,
   normalizeTimeZone,
 } from './domain/subscriptionEntitlement.js';
-
 import {
   deduplicateHistoryRecords,
   getBrowserTimeZone,
@@ -102,14 +70,11 @@ import { createSettingsActions } from './actions/settingsActions.js';
 import {
   applyTheme,
   createModalController,
-  createNavIcon,
   createToastNotifier,
-  getDesktopNavList,
-  getRouteTitle,
-  NAV_ITEMS,
   renderFatalErrorFallback as renderFatalErrorFallbackView,
   syncResponsiveNavAria,
 } from './ui/appShellChrome.js';
+
 const api = new YadinApiClient();
 const db = new YadinLocalDb();
 const syncManager = new YadinSyncManager(api, db);
@@ -134,149 +99,7 @@ function scheduleQuizAutoAdvance(callback, delayMs) {
   }, delayMs);
 }
 
-const state = {
-  route: 'home',
-  user: api.getUser(),
-  currentDeviceId: api.getDevice()?.id || null,
-  loginBusy: false,
-  loginError: null,
-  authConfig: { googleEnabled: false, googleClientId: null },
-  setupStatus: null,
-  setupMode: false,
-  setupBusy: false,
-  setupError: null,
-  setupResult: null,
-  setupDraft: {
-    bootstrapToken: '',
-    username: 'admin',
-    email: 'manidigit@gmail.com',
-    displayName: 'مدیر یادین',
-    password: generateStrongPassword(16),
-    showPassword: true,
-  },
-  syncing: false,
-  syncProgress: null,
-  globalRevision: 0,
-  pendingOpsCount: 0,
-  androidAppVersion: null,
-  androidAppVersionBusy: false,
-
-  categories: [],
-  globalConcepts: [],
-  personalConcepts: [],
-  allConcepts: [],
-  learningMap: new Map(),
-  difficultyMap: new Map(),
-  userCardStateMap: new Map(),
-  bilingualCatalog: null,
-  bilingualCatalogKey: null,
-  globalFaMetadata: [],
-  globalFaMetadataRev: 0,
-  focusMap: new Map(),
-  personalRelations: [],
-  relationsByConcept: new Map(),
-  learningGroupsByConcept: new Map(),
-  openDetailConceptId: null,
-  historyRows: [],
-  achievements: [],
-  settings: { ...DEFAULT_SETTINGS },
-  stats: computeDashboardStats({
-    concepts: [],
-    categories: [],
-    learningMap: new Map(),
-    difficultyMap: new Map(),
-    historyRows: [],
-    settings: DEFAULT_SETTINGS,
-  }),
-  progressChartDays: 7,
-
-  reviewSetup: {
-    reviewType: 'FSRS',
-    practiceFilter: 'ALL',
-    mode: 'FLASHCARD',
-    direction: 'NORMAL',
-    quizLevel: 'BEGINNER',
-    scope: 'ALL',
-    categoryId: 'ALL',
-    entryTypeFilter: 'ALL',
-    difficultyFilter: 'ALL',
-    onlyFocused: false,
-    freePracticeFocus: false,
-    limit: 20,
-  },
-  activeSession: null,
-  studyCardRevealed: false,
-  currentQuizQuestion: null,
-  lastSessionSummary: null,
-  lastAutoPlayedKey: null,
-
-  libraryFilter: {
-    query: '',
-    scope: 'ALL',
-    categoryId: 'ALL',
-    stage: 'ALL',
-    entryType: 'ALL',
-    onlyFocused: false,
-    direction: 'NORMAL',
-    difficulty: 'ALL',
-    page: 1,
-  },
-
-  devices: [],
-  adminUsers: [],
-  adminUsersSubscriptionFilter: 'all',
-  adminSubscriptionPolicy: null,
-  adminSubscriptionPolicyBusy: false,
-  adminMigrationPending: false,
-  adminMigrationStatusKnown: false,
-  adminMigrationError: null,
-  adminMigrationBusy: false,
-  adminSeedBusy: false,
-  adminDrafts: [],
-  adminDraftsMap: new Map(),
-  adminDraftMeta: null,
-  adminDraftsBusy: false,
-  adminPublishBusy: false,
-  adminStorageReport: null,
-  adminStorageBusy: false,
-  adminStorageError: null,
-  adminOptimizationDiagReport: null,
-  adminOptimizationDiagBusy: false,
-  adminOptimizationDiagError: null,
-  adminOptimizationBusy: false,
-  adminOptimizationResult: null,
-  adminOptimizationError: null,
-  adminPersianCatalog: null,
-  adminPersianCatalogQuery: {
-    q: '',
-    classification: 'unclassified',
-    stage: '',
-    difficulty: '',
-    ambiguity: 'all',
-    cursor: 0,
-    limit: 25,
-  },
-  adminPersianCatalogBusy: false,
-  adminPersianCatalogError: null,
-  adminPersianCatalogPreview: null,
-  adminPersianCatalogEdits: {},
-  adminPersianCatalogNote: '',
-
-  subscriptionEntitlement: null,
-  quotaTzState: null,
-  subscriptionRefreshing: false,
-  serverCutover: null,
-  shadowStats: {
-    questionsChecked: 0,
-    v5AvailableCount: 0,
-    v5FallbackCount: 0,
-    multiEquivalentCount: 0,
-    optionDiffCount: 0,
-    seenItemIds: new Set(),
-    lastMode: 'legacy',
-    lastUpdatedAt: null,
-  },
-};
+const state = createInitialAppState(api, { setupPassword: generateStrongPassword(16) });
 
 const appRoot = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -755,7 +578,7 @@ Object.assign(actions, {
   syncNow: async ({ startup = false } = {}) => {
     if (!state.user?.id || state.syncing) return;
     const owner = state.user.id;
-    const cache = startup ? {revision:state.globalRevision, concepts:state.globalConcepts} : null;
+    const cache = startup ? { revision: state.globalRevision, concepts: state.globalConcepts } : null;
     const quiet = startup && state.allConcepts.length > 0;
     state.syncing = true;
     state.initialLoadFailed = false;
@@ -809,10 +632,10 @@ Object.assign(actions, {
       }, cache);
       if (state.user?.id !== owner) return;
       const sameLibrary = cache && !result?.global?.updated && result?.global?.revision === cache.revision
-        && !result?.partialErrors?.some(e => e.stage === 'global_vocabulary');
+        && !result?.partialErrors?.some((e) => e.stage === 'global_vocabulary');
       await hydrateFromLocalDb(Boolean(sameLibrary));
       state.initialLoadFailed = !state.globalRevision && !state.allConcepts.length
-        && (result?.skipped || result?.partialErrors?.some(e=>e.stage==='global_vocabulary'));
+        && (result?.skipped || result?.partialErrors?.some((e) => e.stage === 'global_vocabulary'));
       state.libraryChecked = !state.initialLoadFailed;
       await reconcileAchievementsFromLocalDb({ pushIfChanged: !result?.skipped });
       if (!quiet && !state.initialLoadFailed && !result?.skipped && !result?.partialErrors?.length) {
@@ -832,8 +655,11 @@ Object.assign(actions, {
     if (!concept) return;
     const panel = modalRoot.firstElementChild;
     if (state.route === 'study' && state.openDetailConceptId && panel) {
-      detailStack.push({id: state.openDetailConceptId, panel,
-        scroll: [panel, ...panel.querySelectorAll('*')].filter(n => n.scrollTop).map(n => [n, n.scrollTop])});
+      detailStack.push({
+        id: state.openDetailConceptId,
+        panel,
+        scroll: [panel, ...panel.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]),
+      });
     }
     state.openDetailConceptId = concept.id;
     openModal(buildWordDetailModal({ state, actions }, concept));
@@ -898,7 +724,6 @@ Object.assign(actions, {
     }
     openModal(buildDifficultyCalibrationModal({ state, actions }));
   },
-
 });
 
 Object.assign(
@@ -985,84 +810,9 @@ Object.assign(
 
 function resetSessionState() {
   loadingLocalSession = false;
-  state.initialLoadFailed = false;
-  state.libraryChecked = false;
-  state.user = null;
-  state.currentDeviceId = null;
-  state.subscriptionEntitlement = null;
-  state.quotaTzState = null;
-  state.subscriptionRefreshing = false;
-  state.activeSession = null;
-  state.personalConcepts = [];
-  state.allConcepts = [];
-  state.bilingualCatalog = null;
-  state.bilingualCatalogKey = null;
-  state.globalFaMetadata = [];
-  state.globalFaMetadataRev = 0;
-  state.learningMap = new Map();
-  state.difficultyMap = new Map();
-  state.userCardStateMap = new Map();
-  state.focusMap = new Map();
-  state.personalRelations = [];
-  state.relationsByConcept = new Map();
-  state.learningGroupsByConcept = new Map();
-  detailStack.length = 0;
-  delete state.reviewSetup.relatedOwner;
-  state.reviewSetup.relatedReview = true;
-  state.openDetailConceptId = null;
-  state.historyRows = [];
-  state.achievements = [];
-  state.devices = [];
-  state.adminUsers = [];
-  state.adminRequest = state.adminDirectory = state.adminQuery = state.adminPanels = state.adminTab = null;
-  state.adminUsersSubscriptionFilter = 'all';
-  state.adminSubscriptionPolicy = null;
-  state.adminSubscriptionPolicyBusy = false;
-  state.adminMigrationPending = false;
-  state.adminMigrationStatusKnown = false;
-  state.adminMigrationError = null;
-  state.adminMigrationBusy = false;
-  state.adminDrafts = [];
-  state.adminDraftsMap = new Map();
-  state.adminDraftMeta = null;
-  state.adminStorageReport = null;
-  state.adminStorageBusy = false;
-  state.adminStorageError = null;
-  state.adminOptimizationDiagReport = null;
-  state.adminOptimizationDiagBusy = false;
-  state.adminOptimizationDiagError = null;
-  state.adminOptimizationBusy = false;
-  state.maintenanceRun = null;
-  state.adminOptimizationResult = null;
-  state.adminOptimizationError = null;
-  state.adminPersianCatalog = null;
-  state.adminPersianCatalogQuery = {
-    q: '',
-    classification: 'unclassified',
-    stage: '',
-    difficulty: '',
-    ambiguity: 'all',
-    cursor: 0,
-    limit: 25,
-  };
-  state.adminPersianCatalogBusy = false;
-  state.adminPersianCatalogError = null;
-  state.adminPersianCatalogPreview = null;
-  state.adminPersianCatalogEdits = {};
-  state.adminPersianCatalogNote = '';
-  state.shadowStats = {
-    questionsChecked: 0,
-    v5AvailableCount: 0,
-    v5FallbackCount: 0,
-    multiEquivalentCount: 0,
-    optionDiffCount: 0,
-    seenItemIds: new Set(),
-    lastMode: 'legacy',
-    lastUpdatedAt: null,
-  };
+  resetAppSessionState(state, { detailStack });
   hasHydratedReviewSetup = false;
   lastMeRefreshMs = 0;
-  state.route = 'home';
 }
 
 api.onSessionExpired(() => {
@@ -1072,36 +822,7 @@ api.onSessionExpired(() => {
   void loadAuthConfig();
 });
 
-// Keyboard shortcuts during study session
-window.addEventListener('keydown', (e) => {
-  if (state.route !== 'study' || !state.activeSession || modalRoot.classList.contains('open')) return;
-  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-
-  const session = state.activeSession;
-  if (session.mode === 'FLASHCARD') {
-    const isAlreadyAnswered = Boolean(session.answerRecords?.[session.currentPosition]);
-    if (e.code === 'Space' && (!state.studyCardRevealed || isAlreadyAnswered)) {
-      e.preventDefault();
-      state.studyCardRevealed = !state.studyCardRevealed;
-      render();
-    } else if (state.studyCardRevealed && !isAlreadyAnswered) {
-      const algo = resolveEffectiveAlgorithm(session, state.settings);
-      if (e.key === '1') actions.submitStudyAnswer('AGAIN');
-      else if (e.key === '2') actions.submitStudyAnswer(algo === 'YADIN' ? 'GOOD' : 'HARD');
-      else if (e.key === '3' && algo !== 'YADIN') actions.submitStudyAnswer('GOOD');
-      else if (e.key === '4' && algo !== 'YADIN') actions.submitStudyAnswer('EASY');
-    }
-  } else if (session.mode === 'QUIZ' && state.currentQuizQuestion) {
-    const q = state.currentQuizQuestion;
-    if (q.selectedIndex === null && ['1', '2', '3', '4'].includes(e.key)) {
-      const idx = Number(e.key) - 1;
-      if (idx < q.options.length) actions.selectQuizOption(idx);
-    } else if (q.selectedIndex !== null && (e.key === 'Enter' || e.code === 'Space')) {
-      e.preventDefault();
-      actions.advanceQuizNext();
-    }
-  }
-});
+bindStudyKeyboardShortcuts({ state, actions, modalRoot, onRender: render });
 
 function renderFatalErrorFallback(err, allowHomeReset = false) {
   renderFatalErrorFallbackView({ appRoot, state, render }, err, allowHomeReset);
@@ -1130,36 +851,6 @@ function render() {
       return;
     }
 
-    const desktopNavList = getDesktopNavList(state.user);
-    const mobileNavList = NAV_ITEMS; // Strictly 5 primary tabs on mobile bottom-nav (MOB-13)
-    const activeNavId = state.route === 'study' || state.route === 'session-summary' ? 'review-setup' : state.route;
-    const isMobileViewport = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
-
-    const sidebar = el('aside', {
-      className: 'sidebar',
-      'aria-label': 'ناوبری اصلی',
-      'aria-hidden': isMobileViewport ? 'true' : 'false',
-    },
-      el('div', { className: 'sidebar-brand' },
-        el('div', { className: 'brand-badge', 'aria-hidden': 'true' }, svgIcon('sparkles', 22)),
-        el('div', {},
-          el('strong', { style: { display: 'block', fontSize: '1.05rem' } }, 'یادین'),
-          el('span', { className: 'muted', style: { fontSize: '0.76rem' } }, 'اسپانیایی ← فارسی')
-        )
-      ),
-      ...desktopNavList.map((item) =>
-        el('button', {
-          type: 'button',
-          className: `nav-item ${activeNavId === item.id ? 'active' : ''}`,
-          onClick: () => actions.navigate(item.id),
-        }, createNavIcon(item.id), el('span', {}, item.label))
-      ),
-      el('div', { className: 'sidebar-footer' },
-        el('div', { style: { fontWeight: 700, color: 'var(--text)' } }, state.user.displayName || state.user.username),
-        el('div', {}, state.user.role === 'admin' ? 'مدیر سیستم' : 'کاربر یادین')
-      )
-    );
-
     let mainContent;
     switch (state.route) {
       case 'review-setup': mainContent = renderReviewSetupView(ctx); break;
@@ -1175,69 +866,8 @@ function render() {
         break;
     }
 
-    const topbar = el('header', { className: 'topbar' },
-      el('h1', { className: 'topbar-title' }, getRouteTitle(state.route)),
-      el('div', { className: 'topbar-actions' },
-        buildAdminPanelButton(ctx),
-        state.user?.role === 'admin' && state.adminDrafts.length > 0
-          ? el('button', {
-              type: 'button',
-              className: 'btn btn-draft-pill btn-sm',
-              onClick: () => { state.adminTab='content'; state.adminPanels={...state.adminPanels,queue:true}; actions.navigate('admin'); },
-            }, svgIcon('cloud', 16), `${formatFaNumber(state.adminDrafts.length)} تغییر آماده انتشار`)
-          : null,
-        el('button', {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          disabled: state.syncing,
-          onClick: () => actions.syncNow(),
-        }, svgIcon('sync', 16), state.syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی')
-      )
-    );
-
-    const bottomNav = el('nav', {
-      className: 'bottom-nav',
-      'aria-label': 'ناوبری موبایل',
-      'aria-hidden': isMobileViewport ? 'false' : 'true',
-    },
-      ...mobileNavList.map((item) =>
-        el('button', {
-          type: 'button',
-          className: `bottom-nav-btn ${activeNavId === item.id ? 'active' : ''}`,
-          onClick: () => actions.navigate(item.id),
-        },
-          el('span', { className: 'bottom-nav-pill' },
-            el('span', { className: 'bottom-nav-icon', 'aria-hidden': 'true' }, createNavIcon(item.id))
-          ),
-          el('span', {}, item.label)
-        )
-      )
-    );
-
-    const layout = el('div', { className: `layout ${state.route === 'study' ? 'is-study-route' : ''}`.trim() },
-      sidebar,
-      el('div', { className: 'main-area' },
-        topbar,
-        el('main', { className: 'content' }, mainContent)
-      ),
-      bottomNav
-    );
-
     const installPill = state.route !== 'study' ? buildAndroidTopInstallPill(state, actions) : null;
-    const previousCard = appRoot.querySelector('.flashcard');
-    const sameCard = previousCard && previousCard.dataset.studyId &&
-      previousCard.dataset.studyId === layout.querySelector('.flashcard')?.dataset.studyId;
-    const offsets = sameCard ? ['.content', '.main-area', '.flashcard'].map(selector =>
-      [selector, appRoot.querySelector(selector)?.scrollTop || 0]) : [];
-    const top = sameCard ? window.scrollY : 0;
-    clear(appRoot);
-    appRoot.appendChild(layout);
-    for (const [selector, y] of offsets) {
-      const node = layout.querySelector(selector);
-      if (node) node.scrollTop = y;
-    }
-    if (sameCard && top) window.scrollTo(0, top);
-    if (installPill) appRoot.appendChild(installPill);
+    renderAuthenticatedLayout({ state, actions, ctx, appRoot, mainContent, installPill });
   } catch (err) {
     renderFatalErrorFallback(err, api.isAuthenticated() && Boolean(state.user));
   }

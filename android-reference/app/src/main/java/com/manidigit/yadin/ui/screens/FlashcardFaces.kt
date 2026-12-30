@@ -52,6 +52,7 @@ import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.ReviewCard
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.otherConceptId
+import com.manidigit.yadin.domain.model.relationDisplayRank
 import com.manidigit.yadin.domain.model.toStringRes
 import com.manidigit.yadin.domain.text.TextUtilities
 import com.manidigit.yadin.ui.components.FocusStarButton
@@ -437,18 +438,7 @@ private data class StudyLink(
     val explanation: String? = null
 )
 
-internal fun studyRank(type: String): Int = when (type) {
-    "CONTRAST", "HOMOPHONE", "PARONYM_CONTRAST", "ORTHOGRAPHY" -> 0
-    "SYNONYM" -> 1
-    "ANTONYM" -> 2
-    "DERIVED_FROM", "ROOT_FAMILY", "MORPHOLOGY" -> 3
-    "INFLECTED_FORM", "INFLECTION" -> 4
-    "NEGATIVE_FORM" -> 5
-    "USED_IN", "COLLOCATION", "IDIOM" -> 6
-    "EXAMPLE_OF" -> 7
-    "GRAMMAR", "USAGE" -> 8
-    else -> 9
-}
+internal fun studyRank(type: String): Int = relationDisplayRank(type)
 
 @Composable
 private fun RelatedStudyList(
