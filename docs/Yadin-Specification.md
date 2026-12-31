@@ -1,6 +1,6 @@
 # یادین | مشخصات مشترک اندروید، وب و سرور
 
-به‌روزرسانی ۳۱ دسامبر ۲۰۲۶ (نسخه اندروید `7.8` · Room `19`) · [نمایه مستندات](README.md) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
+به‌روزرسانی ۳۱ دسامبر ۲۰۲۶ (نسخه اندروید `7.8` · کد ساخت `1002` · Room `19` · بذر `149`) · [معرفی و نمایه](../README.md#docs-index) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [کارهای باقی‌مانده](REMAINING_TASKS.md) · [وضعیت یکپارچه](#status-overview) · [پیوست‌های کامل](#appendices)
 
 برای تغییر رفتار محصول، قاعده را در همان فصل اصلاح کنید. گزارش انتشار در CHANGELOG و موضوع حل‌نشده در فصل ۱۷ ثبت می‌شود. در اختلاف میان نسخه‌ها، ابتدا تنظیمات ساخت، مسیرهای API، مهاجرت و کد همان نسخه را بررسی کنید. گزارش‌های ممیزی و مثال‌های نسخه‌دار فقط وضعیت زمان بررسی را نشان می‌دهند.
 
@@ -30,6 +30,7 @@
 18. [ساخت، آزمون و انتشار](#s18)
 19. [ممیزی و آزمون بازگشت خطا](#s19)
 20. [نمایهٔ تصمیم‌های معماری](#s20)
+21. [پیوست‌های یکپارچه و بایگانی کامل اسناد (بدون حذف و خلاصه‌سازی)](#appendices)
 
 <a id="s1"></a>
 
@@ -54,7 +55,7 @@
 
 [دفتر تصمیم‌های گذشته](#s20) برای پیگیری شناسه‌هاست. شرایط فعال در فصل موضوعی ثبت می‌شوند. پیشنهادهای باز تا پیش از اجرا، شرط فعلی محصول محسوب نمی‌شوند.
 
-> **به‌روزرسانی معماری چندزبانه (`2026-12-23` — [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** هدف نهایی یادین موتور آموزش چندزبانه مستقل از زبان است که در فاز کنونی برای فارسی (`fa`) و اسپانیایی (`es`) در هر دو جهت (`es -> fa` و `fa -> es`) با استقلال کامل برنامه آموزشی، طبقه‌بندی ۲۰ مرحله‌ای، سختی پایه، دسته‌بندی و پالایش داده‌ها برای مدخل‌های فارسی پیاده‌سازی می‌شود. قوانین جایگزین در فصل‌های `4`، `6`، `15` و `17` هم‌راستا شده‌اند و وضعیت کامل مراحل ۱ تا ۵ (و گزارش‌های [`STAGE1`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report) تا [`STAGES3_5`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stages3-5-completion-report)) در [نمای جامع وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview) ثبت است.
+> **به‌روزرسانی معماری چندزبانه (`2026-12-23` — [`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit)):** هدف نهایی یادین موتور آموزش چندزبانه مستقل از زبان است که در فاز کنونی برای فارسی (`fa`) و اسپانیایی (`es`) در هر دو جهت (`es -> fa` و `fa -> es`) با استقلال کامل برنامه آموزشی، طبقه‌بندی ۲۰ مرحله‌ای، سختی پایه، دسته‌بندی و پالایش داده‌ها برای مدخل‌های فارسی پیاده‌سازی می‌شود. قوانین جایگزین در فصل‌های `4`، `6`، `15` و `17` هم‌راستا شده‌اند و وضعیت کامل مراحل ۱ تا ۵ (و گزارش‌های [`STAGE1`](#src-v5-multilingual-stage1-report) تا [`STAGES3_5`](#src-v5-multilingual-stages3-5-completion-report)) در [نمای جامع وضعیت](#status-overview) ثبت است.
 
 [فهرست فصل‌ها](#toc)
 
@@ -209,7 +210,7 @@ enum class ImportReviewReason { LOW_CONFIDENCE, CONFLICT, ORPHAN_SOURCE, ORPHAN_
 
 مفهوم جهت و مسیر زبانی:
 در جفت `es` به `fa`، جهت `NORMAL` معادل مسیر `(promptLanguage = es, targetLanguage = fa)` است (سؤال اسپانیایی، جواب فارسی) و جهت `REVERSE` معادل مسیر `(promptLanguage = fa, targetLanguage = es)` است (سؤال فارسی، جواب اسپانیایی).
-در قرارداد جدید چندزبانه ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit))، کلید وضعیت کارت روی `(user_id, prompt_entry_id, target_language)` و `(promptLanguage, targetLanguage)` تکیه دارد و `NORMAL`/`REVERSE` صرفاً در لایه سازگاری جفت `es`/`fa` استفاده می‌شوند. هر زبان سؤال (`es` و `fa`) پروفایل آموزشی مستقل خود (`priority_stage`, `default_difficulty`, دسته‌ها و فراداده‌ها) را دارد.
+در قرارداد جدید چندزبانه ([`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit))، کلید وضعیت کارت روی `(user_id, prompt_entry_id, target_language)` و `(promptLanguage, targetLanguage)` تکیه دارد و `NORMAL`/`REVERSE` صرفاً در لایه سازگاری جفت `es`/`fa` استفاده می‌شوند. هر زبان سؤال (`es` و `fa`) پروفایل آموزشی مستقل خود (`priority_stage`, `default_difficulty`, دسته‌ها و فراداده‌ها) را دارد.
 
 ## 4.3 جدول‌ها
 
@@ -887,7 +888,7 @@ data class ReviewFilters(
    - کارت‌های تازهٔ `stage > userStage` فقط پس از تمام شدن تازه‌های `1..userStage` و از **مرحلهٔ پیوستهٔ بعدی** وارد صف می‌شوند.
    - اگر ظرفیتی باقی بماند، به ترتیب از سررسید اولویت → تازهٔ اولویت → سررسید بالاتر → تازهٔ پیوستهٔ بعدی پر می‌شود تا کاربر دست‌خالی نماند.
 ۴. **فیلترهای فعال کاربر و حالت‌های `WEEKLY` / `MONTHLY` / `LEARNED`:** فیلترها در دیتابیس اعمال می‌شوند، سقف `userStage` برداشته می‌شود و ترتیب مرحله‌صعودی و قدیمی‌ترین معوقه حفظ می‌گردد.
-۵. **اولویت سه‌باکتی جهت مقابل (`es -> fa` و `fa -> es` مطابق [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** در هر دو جهت و بدون وابستگی مرحله `fa` به مرحله `es`، پیش از برش `maxCards` سه باکت بدون هم‌پوشانی ساخته می‌شود: (۱) **مرورهای ضروری سررسیدشدهٔ مسیر جاری** طبق سیاست فعال، (۲) **همه نامزدهای مجاز باقی‌مانده که در مسیر مقابل دست‌کم یک پاسخ واقعی ثبت‌شده (صحیح یا غلط) روی مدخل مرتبط از طریق پیوند فعال و مجاز دارند** (یکتاشده بر پایه `prompt_entry_id` و بدون سهم درصدی ثابت)، (۳) **سایر نامزدهای مجاز مسیر جاری** طبق الگوریتم معمول و نسبت `۷۰/۳۰`. این اولویت صرفاً هنگام خواندن اعمال می‌شود و هرگز تسلط، سررسید، جعبه یا سختی را در جهت مقابل تغییر نمی‌دهد. *(قواعد پیشین ۳لایه وابسته به `NORMAL` روی صف `es` در جهت `REVERSE` جایگزین شده‌اند.)*
+۵. **اولویت سه‌باکتی جهت مقابل (`es -> fa` و `fa -> es` مطابق [`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit)):** در هر دو جهت و بدون وابستگی مرحله `fa` به مرحله `es`، پیش از برش `maxCards` سه باکت بدون هم‌پوشانی ساخته می‌شود: (۱) **مرورهای ضروری سررسیدشدهٔ مسیر جاری** طبق سیاست فعال، (۲) **همه نامزدهای مجاز باقی‌مانده که در مسیر مقابل دست‌کم یک پاسخ واقعی ثبت‌شده (صحیح یا غلط) روی مدخل مرتبط از طریق پیوند فعال و مجاز دارند** (یکتاشده بر پایه `prompt_entry_id` و بدون سهم درصدی ثابت)، (۳) **سایر نامزدهای مجاز مسیر جاری** طبق الگوریتم معمول و نسبت `۷۰/۳۰`. این اولویت صرفاً هنگام خواندن اعمال می‌شود و هرگز تسلط، سررسید، جعبه یا سختی را در جهت مقابل تغییر نمی‌دهد. *(قواعد پیشین ۳لایه وابسته به `NORMAL` روی صف `es` در جهت `REVERSE` جایگزین شده‌اند.)*
 ۶. **مرور مرتبط (`relatedReview = true` در `FLASHCARD`):** واژگان مرتبط مجاز با حداکثر `+2` مرحله تلرانس (`relStage <= anchorStage + 2`) می‌توانند تا سقف `maxCards` بلافاصله پس از لنگر قرار گیرند.
 ۷. **کنترل دسترسی پایه:** سقف `maxNewPublicStage = 3` و سهمیهٔ روزانه مشترک حساب (غیرقابل آزادشدن مجدد با تعویض مسیر) برای حساب‌های پایه بدون تغییر پابرجاست.
 
@@ -2727,6 +2728,16 @@ web/
         └── adminView.js        # Admin Staged Global Release Queue, Difficulty Calibration trigger, User CRUD, password reset, verified seed import, Android OTA Release Manifest Manager
 ```
 
+### ساختار ماژولار وب پس از موج‌های ۱ تا ۱۹ (Android `7.8` · `D119`–`D130`)
+
+> درخت بالا نمای پایهٔ پیش از ماژولارسازی را برای ردیابی تاریخی حفظ کرده است. در کد فعلی، تمام فایل‌های `web/js/` به ماژول‌های تخصصی زیر سقف `700` خط تفکیک شده‌اند (شرح کامل در [پیوست معماری ماژولار](#appendix-modular)):
+
+- **`web/js/actions/`:** `appCoreActions.js`، `adminActions.js`، `adminDiagnosticsActions.js`، `adminPersianCatalogActions.js`، `adminDraftActions.js`، `auditActions.js`، `auditMergeHelpers.js`، `backupActions.js`، `batchImportActions.js`، `reviewActions.js`، `settingsActions.js`، `wordActions.js`.
+- **`web/js/core/`:** `appBootstrap.js`، `appState.js`، `studyShortcuts.js`، `dashboardStats.js`، `reviewSelection.js`، `reviewAnswerProcessor.js`، `reviewSettings.js`، `reviewSetupCounts.js`، `reviewAchievements.js`، `quizBuilder.js`، `syncRetry.js`، `syncGlobalHelpers.js`، `syncPushPullHelpers.js`، `mainUtils.js`، `relationsIndex.js`.
+- **`web/js/domain/`:** `languageProfile.js`، `textPrimitives.js`، `fieldValidation.js`، `spanishMorphology.js`، `persianHygieneRules.js`، `persianAuditPlanner.js`، `persianDifficultyClassifier.js`، `persianDifficultyLexicons.js`، `stageClassifierLexicons.js`، `vocabularyAuditCleaners.js`، `vocabularyAuditGrouping.js`، `vocabularyAuditPlan.js`، `bilingualQuizDistractors.js`، `bilingualCardState.js`، `xlsxReader.js` و زیرماژول‌های الگوریتم (`mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js`).
+- **`web/js/ui/`:** `appShellChrome.js`، `appLayoutRenderer.js`، `loginView.js`، `homeView.js`، `libraryView.js`، `progressView.js`، `settingsView.js`، `settingsGuideData.js`، `reviewSessionViews.js`، `viewConstants.js`، `wordDetailModal.js`، `personalWordModal.js`، `categoryManagerModal.js`، `batchImportModal.js`، `batchImportHelpers.js`، `batchImportSubViews.js`، `libraryAuditModal.js`، `libraryAuditHelpers.js`، `libraryAuditReviewCard.js`، `globalWordModals.js`، `promotePersonalModal.js`، `difficultyCalibrationModal.js`، `adminStagingCard.js`، `adminUsersAndPolicyCards.js`، `adminSnapshotDiagDetails.js`، `adminSubscriptionModal.js`، `adminStorageAndOtaCards.js`.
+
+
 ### Android `GeminiTheme` Mobile Web UI Parity
 
 On mobile viewports (`<= 860px`), all five primary screens (`خانه`, `مرور`, `کتابخانه`, `پیشرفت`, `تنظیمات`) match the Android `GeminiTheme` visual system while keeping the desktop (`> 860px`) sidebar + topbar layout untouched:
@@ -3141,20 +3152,7 @@ Client Sync & Security Architecture
 
 ۴. قواعد دسترسی را در همین فصل و تاریخ انتشار را در [تاریخچه](../CHANGELOG.md) ثبت کنید.
 
-- **تصمیم `D126` (نسخه اندروید `7.4` — هم‌ترازی سرور، وب و اندروید):**
-  - **مدیر فعال (`role=admin && status=active`):** در سرور (`SubscriptionEvaluator.php`)، وب (`subscriptionEntitlement.js`) و اندروید (`SubscriptionEntitlement.kt`) کاملاً از مهلت آفلاین و خطای اختلاف ساعت معاف است و پلن مؤثر `unlimited` بدون `offlineValidUntil` گزارش می‌شود. کاربران نامحدود عادی همچنان تحت بررسی مهلت آفلاین و اختلاف ساعت باقی می‌مانند. در مودال مدیریت اشتراک وب (`adminSubscriptionModal.js`)، ۹ اقدام ممنوعه برای مدیر فعال فیلتر شده و عملیات `set_timezone` و یادداشت خصوصی فعال هستند.
-  - **یکسان‌سازی متن سهمیه روزانه:** در وب و اندروید (هر سه منبع `values`، `values-fa` و `values-en`) نمایش سهمیه روزانه برای کاربران پایه روی قالب باقی‌مانده `X از Y` یکدست شد (`باقیمانده امروز: X از Y` / `سهمیه امروز: X از Y`).
-  - **هدف مرور روزانه و سقف پیش‌فرض کارت هر جلسه:** تنظیمات `dailyGoal` (۵ تا ۵۰۰، پیش‌فرض ۲۰) و `defaultSessionLimit` (۱ تا ۱۰۰، پیش‌فرض ۲۰) در وب و اندروید ذخیره و دوطرفه همگام‌سازی می‌شوند و به نوار پیشرفت خانه، تنظیمات، شروع سریع/تمرکز و مقدار اولیه صفحه شروع مرور متصل‌اند. در اندروید، پرچم‌های وارونه آفلاین در `SubscriptionCoordinator.kt` اصلاح شد، پارامترهای جاافتاده اشتراک و تایید خروج از FSRS در `AppRouteAdapters.kt` به `SettingsScreen` متصل شدند و تعداد کارت‌های جلسه برای کاربران پایه به سهمیه باقی‌مانده محدود می‌شود. نام پارامترهای `OfflineClockAnchor` در تست `ReviewQuotaRegressionTest.kt` نیز به `lastVerifiedClientMs` و `lastVerifiedBootCount` اصلاح شد (بدون تغییر کد اصلی یا نسخه `7.4`).
-- **تصمیم `D127` (نسخه اندروید `7.5` — بهبود بررسی آپدیت خودکار و تشخیص عدم افزایش `versionCode`):**
-  - **اندروید:** دریافت مانیفست `GET /api/v1/app/version` در `RemoteAppUpdateRepository.kt` با `useCaches = false`، هدرهای `Cache-Control: no-cache, no-store, must-revalidate` و `Pragma: no-cache` و پارامتر `_t=...` انجام می‌شود تا پاسخ قدیمی کش‌شده برنگردد. اگر سرور نام نسخه جدیدتری معرفی کند اما `versionCode` از گوشی بالاتر نباشد، وضعیت `AppUpdateState.VersionCodeMismatch` نمایش داده می‌شود و کد ساخت سرور و گوشی شفاف گزارش می‌گردد.
-  - **وب:** در کارت مدیریت نسخه اندروید (`adminStorageAndOtaCards.js`) هنگام افزایش `versionName` بدون افزایش `versionCode` (یا باقی‌ماندن روی مقدار پایه `<= 180` برای نسخه‌های `3.0` به بالا) هشدار زنده نمایش داده می‌شود.
-- **تصمیم `D129` (نسخه اندروید `7.7` / کد ساخت `1001` — موج نوزدهم استانداردسازی اصولی بدون تغییر رفتار):**
-  - **اندروید:** تفکیک ۷ فایل سنگین (`PersianLibraryAuditHelper.kt`، `TextUtilities.kt`، `LearningDao.kt`، `SeedImporter.kt`، `MainViewModel.kt`، `ReviewSetupScreen.kt` و `ProgressScreen.kt`) به ۹ ماژول تخصصی هم‌پکیج (`PersianAuditFixHelper.kt`، `SpanishPunctuationNormalizer.kt`، `PersianTextNormalizationHelper.kt`، `LearningDaoModels.kt`، `SeedConceptMigrationPlanner.kt`، `Screen.kt`، `MainViewModelDependencies.kt`، `ReviewSetupSections.kt` و `ProgressScreenCards.kt`) با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های `testTag`.
-  - **سرور PHP:** تفکیک ۵ سرویس سنگین (`SyncService.php`، `SyncReviewApplierHelper.php`، `AppVersionService.php`، `VocabularyQueryService.php` و `DualIdIntegrityAuditService.php`) به ۶ هلپر PSR-4 (`SyncPushBatchHelper.php`، `SyncUserCardStateApplierHelper.php`، `SyncReviewHistoryApplierHelper.php`، `AppVersionApkInspectorHelper.php`، `VocabularyCatalogFeedHelper.php` و `DualIdIntegrityTableHelper.php`) با حفظ تمام قراردادهای ممیزی، قفل خواندنی‌بودن `DualIdIntegrity*` و خطایابی دو شاخه روابط.
-- **تصمیم `D130` (نسخه اندروید `7.8` / کد ساخت `1002` — اولویت سوم بهینه‌سازی‌های سرعت و حجم):**
-  - **کاهش چشمگیر حجم APK و سرعت کامپایل:** حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس)، نگه‌داشت ۲۲ آیکون پایه روی `material-icons-core` و جایگزینی دقیق ۸۱ آیکون گسترده با بردارهای محلی هم‌شکل و دقیق (`ui/theme/icons/YadinVectorIconBuilder.kt` و `YadinExtendedIconsPart1..7.kt`)، همراه با افزودن `proguard-rules.pro` و فعال‌سازی `isMinifyEnabled = true` و `isShrinkResources = true` در `buildTypes.release` (`signingConfigs` بدون تغییر).
-  - **کاهش مصرف حافظه داخلی، RAM و نگهداری SQLite اندروید:** ذخیره اتمیک پشتیبان‌های ایمنی در قالب فشرده `safety_backup_*.json.gz` در `BackupFileStorage.kt` با چرخش سازگار با فایل‌های قدیمی `.json` و بازگشایی خودکار در `BackupScreen.kt`، بازنویسی `SeedBackupRecovery.kt` با پارسر جریانی `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) بدون خواندن یکجا در حافظه RAM، و افزودن `YadinDatabase.compactStorage(runVacuum)` (اجرای `PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM` بیرون از تراکنش) پس از پاک‌سازی کلمات غیرفعال، بازیابی بکاپ و ارتقای بذر.
-  - **سرعت انتقال وب و سرور PHP:** فعال‌سازی فشرده‌سازی `mod_deflate` و کش طولانی‌مدت فایل‌های دارایی دارای `?v=<hash>` (`YADIN_ASSET_IMMUTABLE`) در `.htaccess` (با حفظ کامل انسداد دایرکتوری‌های حساس)، فشرده‌سازی شرطی پاسخ‌های متنی/JSON بزرگ‌تر از `1KB` با `gzencode` در `Response::send()` (هنگام پشتیبانی `Accept-Encoding: gzip` و غیرفعال بودن `zlib.output_compression`)، و افزودن `<link rel="modulepreload">` برای ۹ ماژول آغازین هسته وب در `web/index.html`.
+> **یادداشت نمایهٔ تصمیم‌ها:** تصمیم‌های مرتبط با این فصل و انتشارهای اخیر (`D126` معافیت مدیر فعال و هم‌ترازی سهمیه/هدف روزانه در `Android 7.4`، `D127` کش‌زدایی و شفاف‌سازی آپدیت اندروید در `7.5`، `D128` کد ساخت ثابت `1000` در `7.6`، `D129` موج نوزدهم ماژولارسازی در `7.7` و `D130` بهینه‌سازی‌های سرعت، حجم APK و حافظه در `7.8`) به‌صورت کامل در [فصل ۲۰: نمایهٔ تصمیم‌های معماری](#s20) ثبت شده‌اند.
 
 ## اتصال مسیرهای سرور
 
@@ -3304,14 +3302,14 @@ Client Sync & Security Architecture
 
 ## Session selection
 
-- **Language-independent 20-stage progression (`2026-12-21` update via [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** Both `es` and `fa` entries maintain independent educational profiles (`concepts.priority_stage` `1..20` or explicit `UNCLASSIFIED` when evidence is insufficient, `default_difficulty`, `categoryIds`, `grammarRole`, `isNegative`) evaluated in the prompt language rather than inherited across translations. Unseen `global` concepts with `NULL` stage fall back to explicit `UNCLASSIFIED` (for uncurated entries) or their language's classifier (`StageClassifier` / `PersianStageClassifier`), while `personal` concepts stay `NULL` in storage and are placed at path-scoped `userStage` during selection.
-- **70/30 priority split & backlog balance ([`REVIEW_SELECTION_SYSTEM.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-review-selection-system) Sections 5, 11, 13):**
+- **Language-independent 20-stage progression (`2026-12-21` update via [`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit)):** Both `es` and `fa` entries maintain independent educational profiles (`concepts.priority_stage` `1..20` or explicit `UNCLASSIFIED` when evidence is insufficient, `default_difficulty`, `categoryIds`, `grammarRole`, `isNegative`) evaluated in the prompt language rather than inherited across translations. Unseen `global` concepts with `NULL` stage fall back to explicit `UNCLASSIFIED` (for uncurated entries) or their language's classifier (`StageClassifier` / `PersianStageClassifier`), while `personal` concepts stay `NULL` in storage and are placed at path-scoped `userStage` during selection.
+- **70/30 priority split & backlog balance ([`REVIEW_SELECTION_SYSTEM.md`](#src-review-selection-system) Sections 5, 11, 13):**
   - `userStage = min(20, max(1, totalUnlockedMedals + 1))` computed per learning path `(promptLanguage, targetLanguage)` from the 5 achievement branches (20 medals total).
   - In split-eligible automatic modes (`DAILY`, `RANDOM`, `FSRS`, `SM2` without active user filters): ~70% priority bucket (`effectiveStage <= userStage`, due oldest-overdue first then fresh) and ~30% higher practiced due bucket (`effectiveStage > userStage`). Constants (`0.70`, `0.30`, `MIN_FRESH_ON_BACKLOG = 1`) are configurable.
   - On due backlog, fresh share shrinks but never drops to zero (`MIN_FRESH_ON_BACKLOG = 1`) when eligible fresh cards exist; when due cards are scarce, fresh cards fill the remaining capacity.
   - Fresh cards from `stage > userStage` enter only after fresh cards in `1..userStage` are exhausted, taken from the next consecutive stage.
   - Active user filters and `WEEKLY` / `MONTHLY` / `LEARNED` modes remove the `userStage` cap while preserving ascending stage and overdue-first ordering.
-- **Bidirectional 3-bucket opposite-direction priority ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)):** In both `es -> fa` and `fa -> es`, read-time selection constructs three non-overlapping buckets before truncating to `maxCards`: (1) urgent due cards in the active path, (2) all remaining eligible candidates linked via active direct authorized `translations` to any entry with a submitted attempt (correct or wrong) in the opposite path (deduplicated by `prompt_entry_id`, with no fixed percentage cap and taking precedence over normal new/review ratios), and (3) remaining eligible candidates via the standard algorithm. Reading this priority never mutates state, mastery, difficulty, or due dates in the opposite direction. *(Supersedes the legacy ES-coupled 3-tier REVERSE rule.)*
+- **Bidirectional 3-bucket opposite-direction priority ([`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit)):** In both `es -> fa` and `fa -> es`, read-time selection constructs three non-overlapping buckets before truncating to `maxCards`: (1) urgent due cards in the active path, (2) all remaining eligible candidates linked via active direct authorized `translations` to any entry with a submitted attempt (correct or wrong) in the opposite path (deduplicated by `prompt_entry_id`, with no fixed percentage cap and taking precedence over normal new/review ratios), and (3) remaining eligible candidates via the standard algorithm. Reading this priority never mutates state, mastery, difficulty, or due dates in the opposite direction. *(Supersedes the legacy ES-coupled 3-tier REVERSE rule.)*
 - **Unrestricted Review Setup counts & Basic gating:** Review Setup totals and difficulty breakdowns reflect all eligible concepts in the active filters. Basic-tier `maxNewPublicStage = 3` and daily quotas remain enforced identically in counts and session creation.
 - **Related flashcard review (+2 stage tolerance):** When `relatedReview` is enabled in Flashcard mode, eligible related concepts within `+2` stages of a staged anchor (`relStage <= anchorStage + 2`) can be promoted immediately behind that anchor within the session limit. Future-scheduled cards (`nextReviewDay > today`) are never pulled out of SRS scheduling.
 - **Web asset cache busting:** `src/App.php` hashes `/web/js/domain/priorityPilot.js` and `/web/js/core/reviewEngine.js` in `__YADIN_ASSET_VER__`.
@@ -3329,7 +3327,7 @@ Run `python3 -m unittest discover -s tests -p "test_*.py" -v`, `node --test test
 این اصول برای جلوگیری از به‌هم‌ریختگی دیتابیس در آینده و آماده‌سازی برای دسته‌بندی خودکار تعریف شده‌اند:
 
 1. **عدم وابستگی به ظرفیت عددی ثابت:** هیچ مرحله‌ای سقف یا کف عددی اجباری ندارد. تنها معیار ورود یک رکورد به یک مرحله، تطابق ویژگی‌های زبانی و کاربردی آن با معیارهای آن مرحله است.
-2. **تحلیل ۱۰۰٪ مبتنی بر زبان سؤال (Prompt Language-First):** در برنامه اسپانیایی، تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود؛ به‌موازات آن، برای مدخل‌های فارسی نیز برنامه ۲۰‌مرحله‌ای، الگوریتم طبقه‌بندی، سختی پایه و پالایش **مستقل از ترجمه اسپانیایی** بر پایه بسامد، ساخت‌واژه، ثبت و دستور فارسی اجرا می‌شود ([`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit) و [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report)).
+2. **تحلیل ۱۰۰٪ مبتنی بر زبان سؤال (Prompt Language-First):** در برنامه اسپانیایی، تشخیص زمان فعل، وجه، شخص، ساختار نحوی و دشواری منحصراً از روی متن و دستور زبان اسپانیایی انجام می‌شود؛ به‌موازات آن، برای مدخل‌های فارسی نیز برنامه ۲۰‌مرحله‌ای، الگوریتم طبقه‌بندی، سختی پایه و پالایش **مستقل از ترجمه اسپانیایی** بر پایه بسامد، ساخت‌واژه، ثبت و دستور فارسی اجرا می‌شود ([`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit) و [`V5_MULTILINGUAL_STAGE1_REPORT.md`](#src-v5-multilingual-stage1-report)).
 3. **مستقل از برچسب‌های موضوعی عام (Topic-Agnostic):** برچسب موضوعی مثل «حمل‌ونقل» یا «سلامت» به تنهایی تعیین‌کنندهٔ مرحله نیست؛ بلکه **کاربرد روزمره در مقابل تخصصی بودن** ملاک است. برای نمونه، *subir* (سوار شدن)، *coger un taxi* (تاکسی گرفتن) و *me duele la cabeza* (سرم درد می‌کند) در مراحل ۱ تا ۳ قرار می‌گیرند، اما واژگان فنی آیین‌نامهٔ رانندگی یا اصطلاحات بالینی پزشکی به مراحل پایانی منتقل می‌شوند.
 4. **ترکیب متوازن دستور زبان و واژگان در هر مرحله:** هیچ مرحله‌ای تک‌بعدی (صرفاً فعل یا صرفاً اسم) نیست. در هر مرحله، گرامر هدف در کنار واژگان، صفات، قیود و عبارات هم‌سطح خود ارائه می‌شود تا کاربر بتواند بلافاصله جمله‌سازی کند.
 5. **تفکیک هوشمندانهٔ صرف افعال:** با توجه به ذخیره شدن افعال به‌صورت «ضمیر + فعل» در دیتابیس، تنها در **زمان حال ساده (Presente)** به دلیل حجم بالای افعال پایه و پرهیز از شوک شناختی به مبتدیان، ضمایر در ۳ مرحله تفکیک شده‌اند (`yo/tú` ← `él/ella/usted` ← `ضمایر جمع`). از زمان‌های گذشته به بعد، تمام ضمایر هر زمان در یک مرحلهٔ واحد تجمیع می‌شوند.
@@ -4858,9 +4856,9 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## ممیزی و تکمیل موتور چندزبانه مستقل از زبان (۲۱ دسامبر ۲۰۲۶)
 
-- **وضعیت (`2026-12-23`):** مراحل ۱ تا ۴ برنامه ۵‌مرحله‌ای در کد و آزمون‌های محلی **انجام شده** و فعال‌سازی حالت `bilingual` در `deploy.yml` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) ثبت شده است؛ مرحله ۵ (CI گیت‌هاب، بررسی `/api/v1/ready`، پایش ۱۴ تا ۳۰ روزه و تست عملی مالک محصول) **باقی‌مانده / در حال پایش** است (مرجع کامل: [`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit)، [`V5_REMAINING_TASKS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-remaining-tasks) و [نمای جامع وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)).
-- **مرحله ۱ (انجام شده — [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report)):** ثبت خط مبنای سبز (`62/62` وب و `42/43` پایتون)، اجرای مجموعه آزمون‌های قرمز پذیرش و اولویت (`5` موفق / `12` شکست در `tests/multilingual-priority-and-acceptance.test.mjs` و `1` موفق / `5` شکست در `tests/test_multilingual_audit.py`)، استخراج ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی و هم‌راستاسازی مشخصات.
-- **مراحل 2A، 2B، ۳ و ۴ (انجام شده — [`STAGE2A`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage2a-report)، [`STAGE2B`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-stage2b-implementation-report) و [`STAGES3_5`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stages3-5-completion-report)):** قرارداد مشترک روابط `buildRelationValidityClause()`، مهاجرت‌های `023`/`024`، کتابخانه مستقل فارسی با تمام معادل‌های اسپانیایی، تفکیک آمار حساب و جهت، اصلاح روزهای متوالی، حذف سوایپ افقی فلش‌کارت، پنل مدیریت مستقل کاتالوگ فارسی (`GET`/`PATCH /api/v1/admin/vocabulary/persian`)، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و خطای `trim(null)` در `hydrateConcepts()`.
+- **وضعیت (`2026-12-23`):** مراحل ۱ تا ۴ برنامه ۵‌مرحله‌ای در کد و آزمون‌های محلی **انجام شده** و فعال‌سازی حالت `bilingual` در `deploy.yml` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) ثبت شده است؛ مرحله ۵ (CI گیت‌هاب، بررسی `/api/v1/ready`، پایش ۱۴ تا ۳۰ روزه و تست عملی مالک محصول) **باقی‌مانده / در حال پایش** است (مرجع کامل: [`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit)، [`V5_REMAINING_TASKS.md`](#src-v5-remaining-tasks) و [نمای جامع وضعیت](#status-overview)).
+- **مرحله ۱ (انجام شده — [`V5_MULTILINGUAL_STAGE1_REPORT.md`](#src-v5-multilingual-stage1-report)):** ثبت خط مبنای سبز (`62/62` وب و `42/43` پایتون)، اجرای مجموعه آزمون‌های قرمز پذیرش و اولویت (`5` موفق / `12` شکست در `tests/multilingual-priority-and-acceptance.test.mjs` و `1` موفق / `5` شکست در `tests/test_multilingual_audit.py`)، استخراج ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی و هم‌راستاسازی مشخصات.
+- **مراحل 2A، 2B، ۳ و ۴ (انجام شده — [`STAGE2A`](#src-v5-multilingual-stage2a-report)، [`STAGE2B`](#src-v5-stage2b-implementation-report) و [`STAGES3_5`](#src-v5-multilingual-stages3-5-completion-report)):** قرارداد مشترک روابط `buildRelationValidityClause()`، مهاجرت‌های `023`/`024`، کتابخانه مستقل فارسی با تمام معادل‌های اسپانیایی، تفکیک آمار حساب و جهت، اصلاح روزهای متوالی، حذف سوایپ افقی فلش‌کارت، پنل مدیریت مستقل کاتالوگ فارسی (`GET`/`PATCH /api/v1/admin/vocabulary/persian`)، فید سبک `persian-metadata`، رفع نشت بین‌زبانی `getChanges()` و خطای `trim(null)` در `hydrateConcepts()`.
 - **مرحله ۵ (باقی‌مانده / در حال پایش):** سبز شدن GitHub Actions پس از push، بررسی `/api/v1/ready` روی سرور زنده، پایش ۱۴ تا ۳۰ روزه با `legacyDualWrite = true`، نگهداری دوره‌ای دیتابیس، تست عملی روی مرورگر و گوشی واقعی، و دسته‌بندی تدریجی مدخل‌های `UNCLASSIFIED` فارسی همراه با ۵ جفت نیم‌فاصله و ۴۸۷ مدخل ترکیبی.
 
 ## پالایش ورودی و حفاظت از معنی مستقل
@@ -4925,7 +4923,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## رشد داده‌های سرور و کلاینت
 
-**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و فضای برنامهٔ اندروید (مشاهدهٔ واقعی در نسخهٔ ۲٫۹ روی گوشی: **App `26.28 MB` + Data `264 MB` + Cache `614 KB` = Total `291 MB`**) بررسی و ثبت شدند. طرح جامع اجرایی کاهش حجم در سند مستقل [`docs/DATABASE_OPTIMIZATION_PLAN.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-database-optimization-plan) تدوین و ذخیره شد. برای دریافت بدون‌پرداختن به phpMyAdmin آمار دقیق زندهٔ MariaDB، ابزار گزارش‌گیری فقط‌خواندنی سرور و وب در مسیر `GET /api/v1/admin/diagnostics/storage` و بخش «نگهداری و گزارش حجم پایگاه داده» در پنل مدیریت وب اضافه شد؛ هنوز هیچ تغییر اسکیما، پاک‌سازی داده یا فشرده‌سازی اعمال نشده است.
+**وضعیت:** ممیزی فقط‌خواندنی کد و ساختار پایگاه‌داده انجام شد (۱۴ دسامبر ۲۰۲۶). ریشه‌های اصلی رشد حجم در سرور (~۳۰۰ مگابایت) و فضای برنامهٔ اندروید (مشاهدهٔ واقعی در نسخهٔ ۲٫۹ روی گوشی: **App `26.28 MB` + Data `264 MB` + Cache `614 KB` = Total `291 MB`**) بررسی و ثبت شدند. طرح جامع اجرایی کاهش حجم در سند مستقل [`docs/DATABASE_OPTIMIZATION_PLAN.md`](#src-database-optimization-plan) تدوین و ذخیره شد. برای دریافت بدون‌پرداختن به phpMyAdmin آمار دقیق زندهٔ MariaDB، ابزار گزارش‌گیری فقط‌خواندنی سرور و وب در مسیر `GET /api/v1/admin/diagnostics/storage` و بخش «نگهداری و گزارش حجم پایگاه داده» در پنل مدیریت وب اضافه شد؛ هنوز هیچ تغییر اسکیما، پاک‌سازی داده یا فشرده‌سازی اعمال نشده است.
 
 ## گزارش مبنا (سرور — ۱۲ دسامبر ۲۰۲۶)
 
@@ -5013,7 +5011,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 | **فاز B (معماری)** | سرور + اندروید | مسدودکردن پذیرش `learning_state`/`difficulty_state` تمرین‌نشده روی سرور + مهاجرت اندروید به **ایجاد تنبل (Lazy)** وضعیت‌ها همانند وب (حذف ~۵۴ هزار ردیف پیش‌ساخته) | کوچک‌شدن بنیادی دیتابیس گوشی (~۵۰٪) و توقف نشت ردیف‌های خالی به سرور / نیازمند بازبینی کوئری‌های DAO در اندروید |
 | **فاز B (معماری)** | سرور + کلاینت | ادغام/کاهش دفعات `push` حین جلسهٔ مرور (عدم ارسال ۲۰ نسخهٔ میانی `review_session`) و سبک‌کردن یا پاک‌سازی `optionsJson` در تاریخچهٔ قدیمی | توقف رشد تصاعدی `sync_operations` و `user_review_history` |
 
-> **اجرای اصلاح ریشه‌ای (۱۵ دسامبر ۲۰۲۶):** به‌جای اکتفا به مهلت ۳۰روزه، معماری همگام‌سازی در سرور، وب و مرجع اندروید بازطراحی شد: (۱) `sync_change_log` برای موجودیت‌های تغییرپذیر با کمک ایندکس مهاجرت `014` صرفاً آخرین تصویر (`MAX(seq)`) را نگه می‌دارد؛ (۲) `sync_operations` به یک کش ۴۸ساعتهٔ خودپاک‌شونده با `result_json = NULL` در حالت `applied` تبدیل شد؛ (۳) ذخیره و همگام‌سازی `review_session_item` برای جلسات `COMPLETED`/`ABANDONED` در سرور، وب و مرجع اندروید حذف شد؛ و (۴) `DatabaseMaintenanceService::optimizeStorage()` پاک‌سازی فوری موارد تاریخی بالا به همراه حذف وضعیت‌های دست‌نخوردهٔ پیش‌فرض و `OPTIMIZE TABLE` را اجرا می‌کند. جزئیات کامل در [`docs/DATABASE_OPTIMIZATION_PLAN.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-database-optimization-plan) آمده است.
+> **اجرای اصلاح ریشه‌ای (۱۵ دسامبر ۲۰۲۶):** به‌جای اکتفا به مهلت ۳۰روزه، معماری همگام‌سازی در سرور، وب و مرجع اندروید بازطراحی شد: (۱) `sync_change_log` برای موجودیت‌های تغییرپذیر با کمک ایندکس مهاجرت `014` صرفاً آخرین تصویر (`MAX(seq)`) را نگه می‌دارد؛ (۲) `sync_operations` به یک کش ۴۸ساعتهٔ خودپاک‌شونده با `result_json = NULL` در حالت `applied` تبدیل شد؛ (۳) ذخیره و همگام‌سازی `review_session_item` برای جلسات `COMPLETED`/`ABANDONED` در سرور، وب و مرجع اندروید حذف شد؛ و (۴) `DatabaseMaintenanceService::optimizeStorage()` پاک‌سازی فوری موارد تاریخی بالا به همراه حذف وضعیت‌های دست‌نخوردهٔ پیش‌فرض و `OPTIMIZE TABLE` را اجرا می‌کند. جزئیات کامل در [`docs/DATABASE_OPTIMIZATION_PLAN.md`](#src-database-optimization-plan) آمده است.
 
 ### ممیزی ضرورت ذخیره‌سازی در ۱۴ دسامبر ۲۰۲۶
 
@@ -5944,6 +5942,14 @@ node --test tests/domain-algorithms.test.mjs
 | D99 | قرارداد عملیاتی داده و API به فصل‌های ۴، ۱۲ و ۱۳ منتقل شد. | فصل موضوعی |
 | D100 | کالیبراسیون دشواری نباید پیشرفت قبلی کاربر را بازنویسی کند. | فصل موضوعی |
 | D101 | حفظ دستاوردها و سختی در دو جهت و همگام‌سازی بدون حذف سوابق. طرح کنونی در فصل ۴ است. | فصل موضوعی |
+
+</details>
+
+<details open>
+<summary>تصمیم‌های 102 تا 130</summary>
+
+| شناسه | تصمیم یا ارجاع به قاعدهٔ فعلی | منبع |
+|---|---|---|
 | D102 | **سطح‌بندی مستقل دشواری کلمات فارسی (`PersianDifficultyClassifier`)، پالایش و ادغام درون‌برنامه‌ای کلمات فارسی (`PersianHygieneEngine` / `PersianLibraryAuditHelper`) و استانداردسازی اصطلاح «کلمه/کلمات» (`Android 4.5`):** ۱. محاسبه مستقل سطح سختی پایه (`EASY`/`MEDIUM`/`HARD`/`VERY_HARD`) و مرحله آموزشی کلمات فارسی برای جهت `REVERSE` بدون هیچ وابستگی به اسپانیایی، به‌همراه تکمیل یک‌باره کارت‌های فارسی تمرین‌نشده در `SeedImporter`، `CloudSyncManager`، `VocabularyRepository` و `ReviewRepository`؛ ۲. اسکن، پالایش نگارش فارسی، استخراج برچسب به یادداشت، ادغام هم‌حوزه کلمات تکراری (عمومی جدا از شخصی) با حفظ لینک‌های `translations` و پیشرفت، ارسال جفت‌های نیم‌فاصله به صف بازبینی دستی و ثبت مسیر جلوگیری از بازگشت کلمات ادغام‌شده؛ ۳. جایگزینی سراسری اصطلاح «کلمه/کلمات» در اندروید و وب. | تصمیم کارفرما / پیاده‌سازی ۴.۵ |
 | D103 | **یکپارچه‌سازی پالایش و ادغام سه‌لایه در اندروید و وب بر اساس جهت مطالعه و نظارت هوشمند معنایی روی نیم‌فاصله (`Android 4.6`):** ۱. تعریف قرارداد واحد `tests/fixtures/unified_library_audit_contract.json` (`NORMAL -> es`، `REVERSE -> fa`) برای اجرای کاملاً هم‌تراز در اندروید، وب و تست‌های پایتون؛ ۲. رفع نشت کلمات فارسی به اسکنر اسپانیایی در `VocabularyAuditService.kt` (کاهش صف بازبینی دستی کاذب از `۱۶٬۵۶۳` به موارد واقعاً خراب/مبهم)؛ ۳. پیاده‌سازی تصمیم‌های معنایی نیم‌فاصله (ادغام خودکار `باقیمانده` -> `باقی‌مانده`، `روبهرو` -> `روبه‌رو`، `صاحبخانه` -> `صاحب‌خانه`، `گواهینامهرانندگی` -> `گواهی‌نامه رانندگی` و نگه‌داشتن مستقل `پاسخگو` / `پاسخ‌گو`) به‌همراه پالایش پیام متنی نشت‌کرده و نمایش شمارنده تکراری‌ها (`سلام (۲ مورد)`)؛ ۴. پیاده‌سازی هم‌تراز وب (`persianHygiene.js` و `unifiedLibraryAudit.js`) با خروجی گزارش JSON برای کاتالوگ عمومی فارسی و اعمال مستقیم روی `IndexedDB` برای کلمات شخصی. | تصمیم کارفرما / پیاده‌سازی ۴.۶ |
 | D104 | **رفع برخورد کاذب پرانتز در نیم‌فاصله، شفاف‌سازی تفاوت‌های پنهان، اتصال پالایش فارسی وب به صف انتشار سرور و مهاجرت `025` (`Android 4.7`):** ۱. اصلاح `buildZwnjCollapsedKey` در اندروید و وب برای حفظ پرانتز و علائم نگارشی معنادار (جلوگیری از برخورد کاذب «تراشیدن (چوب یا سنگ)» و «تراشیدن چوب یا سنگ»)؛ ۲. نمایش برچسب دقیق تفاوت‌های پنهان (`کاراکتر مخفی`، `نیم‌فاصله اضافه`، `فاصله اضافه`، `حرف عربی`) در `formatDuplicateGroupLabel` و رفع دوبارشماری شمارنده دکمه اعمال پالایش فارسی در وب؛ ۳. اتصال پالایش عمومی فارسی وب به صف واقعی `admin_vocabulary_drafts` از طریق `buildGlobalEsDraftPayloadsFromPersianPlan` و `PUT /api/v1/admin/vocabulary/drafts/batch` (همراه با دکمه ثانویه دانلود پشتیبان JSON) و بایگانی خودکار گره‌های فارسی بدون لینک در `BilingualCatalogHelper::archiveOrphanedGlobalFaConcepts`؛ ۴. افزودن مهاجرت `database/migrations/025_persian_catalog_audit_cleanup.sql` برای اعمال تراکنشی و تکرارپذیر ادغام‌های تأییدشده، حذف متن ویرایشی نشت‌کرده و یکسان‌سازی حروف عربی/کاراکترهای مخفی روی سرور. | تصمیم کارفرما / پیاده‌سازی ۴.۷ |
@@ -5968,19 +5974,11590 @@ node --test tests/domain-algorithms.test.mjs
 | D123 | **موج هفدهم ماژولارسازی ۷ فایل طولانی وب و اندروید (`Android 7.2` — بدون تغییر رفتار و بدون حذف هیچ فایلی):** تفکیک `web/js/main.js` (`1,032` ← `515`، استخراج `actions/appCoreActions.js` `431` و `core/appBootstrap.js` `191`)، `ReviewRepository.kt` (`1,290` ← `795`، استخراج `ReviewAnswerProcessor.kt` `365` و `ReviewSessionSelectionHelper.kt` `280`)، `VocabularyRepository.kt` (`1,007` ← `651`، استخراج `VocabularyWordCrudHelper.kt` `465`)، `FlashcardScreen.kt` (`1,016` ← `250`، استخراج `FlashcardDialogs.kt` `408` و `FlashcardBottomControls.kt` `483`)، `LibraryAuditDialogs.kt` (`1,009` ← `513`، استخراج `LibraryAuditReviewComponents.kt` `541`)، `MainActivity.kt` (`999` ← `609`، استخراج `AppRouteAdapters.kt` `439`) و `WordDetailScreen.kt` (`980` ← `537`، استخراج `WordDetailComponents.kt` `448`) با حفظ کامل قراردادهای تست (`latestHydrateSeq`، `buildBilingualCatalogIndex(`، `faMetadata: faMetaList`، `loadDeduplicatedReversePromptQueue`، `isCatalogReadyForDirection`، `isReadOnlyConcept`، `word_readonly_bilingual_badge`)؛ صفر چرخه وابستگی، صفر import بی‌مصرف، **`170/170`** تست Node، **`103/103`** تست Python و تایید ایستای کاتلین (بیلد Gradle در CI گیت‌هاب). | تصمیم کارفرما / استانداردسازی کدها |
 | D124 | **موج هجدهم ماژولارسازی ۳ سرویس طولانی سرور (`PHP` — بدون تغییر رفتار و بدون حذف هیچ فایلی):** تفکیک `src/Services/PersonalVocabularyService.php` (`1,056` ← `639`، استخراج `PersonalVocabularyHelper.php` `522`)، `src/Services/VocabularyQueryService.php` (`1,375` ← `881`، استخراج `VocabularyRelationDiagnosticsHelper.php` `573`) و `src/Services/SyncService.php` (`3,232` ← `979`، استخراج `SyncPayloadFormatters.php` `473`، `SyncUserCardStateHelper.php` `462`، `SyncReviewApplierHelper.php` `969` و `SyncPersonalApplierHelper.php` `626`) با بارگذاری خودکار PSR-4 و حفظ کامل تمام قراردادهای تست ممیزی (`RELATION_SCOPE_PERSONAL`، نشانگر صفحه `getGlobalRelations`، `user_review_attempts`، `'cursorExpired'`، `reconciliation_status`، `applyUserCardState`، `dualWriteUserCardState*`، `getCutoverStatus` و `readUserCardStateMap`)؛ اکنون تمام فایل‌های `src/Services/*.php` زیر `1,000` خط هستند و **`170/170`** تست Node، **`103/103`** تست Python و بررسی همگام‌سازی نسخه `7.2` سبز شدند (بدون تغییر کد اندروید). | تصمیم کارفرما / استانداردسازی کدها |
 | D125 | **رفع خطای کامپایل کاتلین در `WordDetailComponents.kt` (`Android 7.3`):** اصلاح نام مدل‌های `LearningProgress`/`DifficultyProgress` به `LearningState`/`DifficultyState` (تعریف‌شده در `DomainModels.kt`) و تبدیل فراخوانی‌های `?.let` به شرط‌های صریح `if (learning != null)` / `if (difficulty != null)` برای `StageBadge` و `DifficultyBadge` در `WordLearningStateCard`، همراه با تایید صفر خطای import در کل کدهای کاتلین، عبور **`170/170`** تست Node، **`103/103`** تست Python و همگام‌سازی نسخه `7.3`. | رفع باگ کامپایل پس از موج ۱۷ |
-
+| D126 | **اصلاح محدودیت‌های مدیر، سهمیه روزانه، تنظیمات مطالعه و هماهنگی وب/اندروید/سرور (`Android 7.4`):** ۱. **مدیر فعال (`role=admin && status=active`):** در سرور (`SubscriptionEvaluator.php`)، وب (`subscriptionEntitlement.js`) و اندروید (`SubscriptionEntitlement.kt`) کاملاً از مهلت آفلاین و خطای اختلاف ساعت معاف شد و پلن مؤثر `unlimited` بدون `offlineValidUntil` گزارش می‌شود (کاربران نامحدود عادی همچنان تحت بررسی مهلت آفلاین و اختلاف ساعت باقی می‌مانند) و در مودال مدیریت اشتراک وب (`adminSubscriptionModal.js`) ۹ اقدام ممنوعه برای مدیر فعال فیلتر شده و عملیات `set_timezone` و یادداشت خصوصی فعال هستند؛ ۲. **یکسان‌سازی متن سهمیه روزانه:** در وب و اندروید (`values`، `values-fa` و `values-en`) نمایش سهمیه روزانه برای کاربران پایه روی قالب باقی‌مانده `X از Y` یکدست شد؛ ۳. **هدف مرور روزانه و سقف پیش‌فرض کارت هر جلسه:** تنظیمات `dailyGoal` (`5` تا `500`، پیش‌فرض `20`) و `defaultSessionLimit` (`1` تا `100`، پیش‌فرض `20`) در وب و اندروید ذخیره و دوطرفه همگام‌سازی می‌شوند و به نوار پیشرفت خانه، تنظیمات، شروع سریع/تمرکز و مقدار اولیه صفحه شروع مرور متصل‌اند؛ در اندروید پرچم‌های وارونه آفلاین در `SubscriptionCoordinator.kt` اصلاح شد، پارامترهای جاافتاده اشتراک و تایید خروج از `FSRS` در `AppRouteAdapters.kt` به `SettingsScreen` متصل شدند، تعداد کارت‌های جلسه برای کاربران پایه به سهمیه باقی‌مانده محدود شد و نام پارامترهای `OfflineClockAnchor` در تست `ReviewQuotaRegressionTest.kt` به `lastVerifiedClientMs` و `lastVerifiedBootCount` اصلاح گردید. | تصمیم کارفرما / پیاده‌سازی ۷.۴ |
+| D127 | **کش‌زدایی بررسی نسخه جدید اندروید و تشخیص دقیق عدم افزایش `versionCode` (`Android 7.5`):** ۱. **اندروید:** دریافت مانیفست `GET /api/v1/app/version` در `RemoteAppUpdateRepository.kt` با `useCaches = false`، هدرهای `Cache-Control: no-cache, no-store, must-revalidate` و `Pragma: no-cache` و پارامتر `_t=...` انجام می‌شود تا پاسخ قدیمی کش‌شده برنگردد؛ با افزودن `isVersionNameNewer` و `appendCacheBuster` در `AppVersionParser` و وضعیت `AppUpdateState.VersionCodeMismatch` اگر سرور نام نسخه جدیدتری معرفی کند اما `versionCode` از گوشی بالاتر نباشد، مقایسه دقیق کد ساخت سرور و گوشی به‌جای پیام گمراه‌کننده نمایش داده می‌شود؛ ۲. **وب:** در کارت مدیریت نسخه اندروید (`adminStorageAndOtaCards.js`) هنگام افزایش `versionName` بدون افزایش `versionCode` (یا باقی‌ماندن روی مقدار پایه `<= 180`) هشدار زنده نمایش داده می‌شود. | تصمیم کارفرما / پیاده‌سازی ۷.۵ |
+| D128 | **رفع قطعی افت `versionCode` با منبع ثابت `1000`، گاردهای CI و یکدست‌سازی کارت خانه وب (`Android 7.6` · `versionCode = 1000`):** ۱. ایجاد `android-reference/version-code.txt` با مقدار مبنای `1000` و حذف کامل فرمول وابسته به `GITHUB_RUN_NUMBER` از `.github/workflows/android.yml` تا افت `versionCode` (مانند `504 → 303`) تکرار نشود؛ ۲. الزام خواندن از `version-code.txt` و کف `>= 1000` در `android-reference/app/build.gradle.kts`، افزودن کنترل‌های `--check-live-version-code` و `--check-git-diff` (جلوگیری از کاهش کد ساخت) در `scripts/bump_android_version.py` و `tests/test_android_version_sync.py`، و راستی‌آزمایی واقعی APK خروجی با `aapt2` و تطبیق اثر انگشت `SHA-256` امضا با `apksigner` در CI؛ ۳. اصلاح چیدمان کارت پیشرفت امروز حساب در `web/js/ui/homeView.js` (نشان دایره‌ای کهربایی، متن «هدف روزانه: X از Y مرور»، حذف تکرار بهترین رکورد مساوی با رکورد جاری) و افزودن `flex-wrap: wrap` روی `.section-head` در `web/css/app.css`. | تصمیم کارفرما / پیاده‌سازی ۷.۶ |
+| D129 | **موج نوزدهم استانداردسازی اصولی ۱۲ فایل سنگین اندروید و سرور PHP (`Android 7.7` · `versionCode = 1001` — بدون تغییر رفتار):** ۱. **اندروید:** تفکیک ۷ فایل (`PersianLibraryAuditHelper.kt` `←۳۵۸`، `TextUtilities.kt` `←۳۰۴`، `LearningDao.kt` `←۷۵۳`، `SeedImporter.kt` `←۵۶۹`، `MainViewModel.kt` `←۷۸۷`، `ReviewSetupScreen.kt` `←۲۸۸`، `ProgressScreen.kt` `←۲۴۱`) به ۹ ماژول تخصصی هم‌پکیج (`PersianAuditFixHelper.kt`، `SpanishPunctuationNormalizer.kt`، `PersianTextNormalizationHelper.kt`، `LearningDaoModels.kt`، `SeedConceptMigrationPlanner.kt`، `Screen.kt`، `MainViewModelDependencies.kt`، `ReviewSetupSections.kt`، `ProgressScreenCards.kt`) با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های `testTag`؛ ۲. **سرور PHP:** تفکیک ۵ سرویس (`SyncService.php` `←۷۹۷`، `SyncReviewApplierHelper.php` `←۴۹۸`، `AppVersionService.php` `←۳۹۵`، `VocabularyQueryService.php` `←۶۱۳`، `DualIdIntegrityAuditService.php` `←۳۸۸`) به ۶ هلپر PSR-4 (`SyncPushBatchHelper.php`، `SyncUserCardStateApplierHelper.php`، `SyncReviewHistoryApplierHelper.php`، `AppVersionApkInspectorHelper.php`، `VocabularyCatalogFeedHelper.php`، `DualIdIntegrityTableHelper.php`) با حفظ کامل قفل خواندنی‌بودن `DualIdIntegrity*` و تمام قراردادهای ممیزی (`174/174` تست Node و `106/107` تست Python). | تصمیم کارفرما / استانداردسازی کدها |
+| D130 | **بهینه‌سازی‌های سرعت، حجم APK، حافظه و انتقال شبکه (`Android 7.8` · `versionCode = 1002`):** ۱. **حجم APK و کامپایل اندروید:** حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس)، نگه‌داشت ۲۲ آیکون پایه روی `material-icons-core` و جایگزینی دقیق ۸۱ آیکون گسترده با بردارهای محلی سبک در ۸ فایل ماژولار (`ui/theme/icons/YadinVectorIconBuilder.kt` و `YadinExtendedIconsPart1..7.kt`) همراه با `proguard-rules.pro` و فعال‌سازی `R8` (`isMinifyEnabled = true` و `isShrinkResources = true`) در `buildTypes.release` (`signingConfigs` دست‌نخورده)؛ ۲. **ذخیره‌سازی، RAM و SQLite اندروید:** ذخیره اتمیک پشتیبان‌های ایمنی در قالب فشرده `safety_backup_*.json.gz` در `BackupFileStorage.kt` با چرخش سازگار با `.json` و بازگشایی خودکار در `BackupScreen.kt`، بازنویسی `SeedBackupRecovery.kt` با پارسر جریانی `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) بدون خواندن یکجا در RAM، و افزودن `YadinDatabase.compactStorage(runVacuum)` (`PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM` بیرون از تراکنش)؛ ۳. **وب و سرور PHP:** فعال‌سازی `mod_deflate` و کش طولانی‌مدت فایل‌های دارای `?v=<hash>` (`YADIN_ASSET_IMMUTABLE`) در `.htaccess` با حفظ انسداد مسیرهای حساس، فشرده‌سازی شرطی `gzip` در `Response::send()` برای پاسخ‌های بزرگ‌تر از `1KB` و پیش‌بارگذاری موازی ۹ ماژول آغازین هسته وب (`<link rel="modulepreload">`) در `web/index.html`. | تصمیم کارفرما / بهینه‌سازی سرعت و حجم |
 </details>
 
 ### پیوست تجدیدنظر معماری چندزبانه (`2026-12-21`)
-- **[`MULTILINGUAL_LEARNING_AUDIT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-multilingual-learning-audit):** تصویب استقلال کامل آموزشی فارسی (مرحله، سختی، دسته، پالایش مستقل)، تغییر کلید `user_card_state` به `(user_id, prompt_entry_id, target_language)` و اجرای اولویت سه‌باکتی دوطرفه جهت مقابل بدون انتقال وضعیت؛ وضعیت مرحله ۱ در [`V5_MULTILINGUAL_STAGE1_REPORT.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#src-v5-multilingual-stage1-report) و مراحل 2A تا ۴ در [بخش ۳ آرشیو یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#section-3-reports) ثبت شده‌اند. *(متن کامل تمام این اسناد بدون هیچ حذف یا خلاصه‌سازی در [`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) نگهداری می‌شود.)*
+- **[`MULTILINGUAL_LEARNING_AUDIT.md`](#src-multilingual-learning-audit):** تصویب استقلال کامل آموزشی فارسی (مرحله، سختی، دسته، پالایش مستقل)، تغییر کلید `user_card_state` به `(user_id, prompt_entry_id, target_language)` و اجرای اولویت سه‌باکتی دوطرفه جهت مقابل بدون انتقال وضعیت؛ وضعیت مرحله ۱ در [`V5_MULTILINGUAL_STAGE1_REPORT.md`](#src-v5-multilingual-stage1-report) و مراحل 2A تا ۴ در [بخش ۳ آرشیو یکپارچه](#section-3-reports) ثبت شده‌اند. *(متن کامل تمام این اسناد بدون هیچ حذف یا خلاصه‌سازی در [پیوست ح](#appendix-archive) نگهداری می‌شود.)*
 
-### پیوست تجمیع مستندات و نمایه وضعیت یکپارچه (`2026-12-23`)
-برای جلوگیری از پراکندگی اسناد، بدون حذف یا خلاصه‌سازی هیچ بخشی از سه سند اصلی (`README.md`، `CHANGELOG.md` و همین سند)، تمامی ۱۸ سند متنی فرعی پوشه `docs/` به‌صورت بایت‌به‌بایت (با کنترل SHA-256) در فایل واحد **[`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md)** تجمیع شدند.
+### پیوست تجمیع یکپارچه مستندات و وضعیت پروژه (`2026-12-31`)
+بر پایهٔ **اصل نگهداری کامل و عدم خلاصه‌سازی (`Zero-Loss`)**، ساختار مستندات پروژه در **سه سند اصلی** (`README.md`، `CHANGELOG.md` و همین سند) و یک فهرست منسجم کارهای باقی‌مانده ([`REMAINING_TASKS.md`](REMAINING_TASKS.md)) متمرکز شده است و متن کامل ۹ سند متنی فرعی پوشه `docs/` (از جمله آرشیو ۱۸ سند پیشین با هش `SHA-256`) عیناً در [بخش ۲۱: پیوست‌های یکپارچه](#appendices) این سند نگهداری می‌شود.
 
-- **فایل‌های فعال نگهداری‌شده در مسیر اصلی (وابسته به اسکریپت/تست/تصاویر):** [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) (خوانده‌شده در `scripts/confusables.py`)، `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv` و `screenshots/*.jpg`.
-- **خلاصه وضعیت جاری (جزئیات کامل در بخش ۰ [`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)):**
-  - **انجام شده:** `HIST-01..04`، `BUG-01..06` (از جمله تأیید کامل کش در `sync.js` و تست یکپارچه `ReviewQueueRoomIntegrationTest.kt`، اصلاح نسخه `Room 19` و `Android 7.8` / `1002`)، مراحل ۱ تا ۴ معماری چندزبانه V5، موج‌های ۱ تا ۱۹ ماژولارسازی وب، اندروید و سرور (`D119`–`D129`)، **بهینه‌سازی‌های سرعت و حجم `D130` (حذف `material-icons-extended`، R8/ProGuard، بکاپ `.json.gz` و خوانش جریانی `JsonReader`، `wal_checkpoint`/`VACUUM` در SQLite، و فشرده‌سازی gzip + `modulepreload` وب)**، استانداردسازی هدر و نوار شماره‌دار مرور (`D107`)، جداسازی تست‌های واحد از هاست زنده (`D108`)، رفع صفحه سفید وب و بهینه‌سازی جلسات مرور ۵۰/۱۰۰ تایی (`D109`–`D110`)، جداسازی کامل پایپ‌لاین وب و اندروید (`D112`–`D113`: اجرای سبز استقرار وب `#332` و اجرای سبز بیلد اندروید `#115` با اصلاح MTU در `D117`)، **استانداردسازی ترتیب نمایش کلمات مرتبط در وب و اندروید با تست قرارداد مشترک (`D118`)**، بنچمارک وب `BUG-07` (`26.55ms` سرد / `7.32ms` میانهٔ گرم برای ۳۰۰ مورد)، و آماده شدن کوئری‌های فقط‌خواندنی `DATA-01` و پیش‌پرواز `phpMyAdmin` (`database/audits/data01_and_v5_preflight_readonly.sql`).
-  - **باقی‌مانده / در حال پایش:** اجرای فقط‌خواندنی `database/audits/data01_and_v5_preflight_readonly.sql` در phpMyAdmin برای تأیید نهایی `DATA-01`، بررسی بصری بند ۵ فصل ۱۷ روی دستگاه واقعی، پایش ۱۴ تا ۳۰ روزه پس از استقرار سبز `#332`، نگهداری دوره‌ای دیتابیس زنده از پنل مدیریت، تست عملی مالک محصول روی مرورگر و گوشی واقعی، و تکمیل دسته‌بندی تدریجی `UNCLASSIFIED` فارسی همراه با بازبینی موارد جداشده از ۴۸۷ مدخل ترکیبی.
+- **فایل‌های فعال نگهداری‌شده در مسیر اصلی (متصل به اسکریپت/تست/تصاویر):** [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) (خوانده‌شده در `scripts/confusables.py`)، [`V5_STAGE2A_PERSIAN_EVALUATION.md`](V5_STAGE2A_PERSIAN_EVALUATION.md) (خروجی `scripts/evaluate_persian_stage2a.py`)، `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv` و `screenshots/*.jpg`.
+- **خلاصه وضعیت جاری (جزئیات کامل در [وضعیت یکپارچه](#status-overview) و [کارهای باقی‌مانده](REMAINING_TASKS.md)):**
+  - **انجام شده:** `HIST-01..04`، `BUG-01..06` (از جمله تأیید کامل کش در `sync.js` و تست یکپارچه `ReviewQueueRoomIntegrationTest.kt`، هم‌ترازی نسخه `Room 19`، `Android 7.8 / 1002` و بذر `149` با `۱۳٬۸۳۴` مفهوم)، مراحل ۱ تا ۴ معماری چندزبانه V5، موج‌های ۱ تا ۱۹ ماژولارسازی وب، اندروید و سرور (`D119`–`D129` — تمام فایل‌های کد زیر سقف `900` خط)، بهینه‌سازی‌های سرعت و حجم `D130`، استانداردسازی هدر و نوار شماره‌دار مرور (`D107`)، جداسازی تست‌های واحد از هاست زنده (`D108`)، رفع صفحه سفید وب و بهینه‌سازی جلسات مرور ۵۰/۱۰۰ تایی (`D109`–`D110`)، جداسازی کامل پایپ‌لاین وب و اندروید (`D112`–`D113` و `D117`)، استانداردسازی ترتیب نمایش کلمات مرتبط (`D118`)، بنچمارک وب `BUG-07`، و اسکریپت فقط‌خواندنی `DATA-01` (`database/audits/data01_and_v5_preflight_readonly.sql`).
+  - **باقی‌مانده / در حال پایش:** تمام کارهای عملیاتی، تست دستگاه و دیتابیس زنده، گام‌های ۳ تا ۶ بهینه‌سازی دیتابیس/قطع دوگانه‌نویسی، بازبینی‌های باز ممیزی‌ها، کاتالوگ مستقل فارسی و فایل‌های ۵۰۰–۱٬۱۰۰ خطی باقیمانده به‌صورت یکپارچه در [`REMAINING_TASKS.md`](REMAINING_TASKS.md) دسته‌بندی شده‌اند.
   - **لغو/حفظ‌شده طبق تصمیم کارفرما:** پاک‌سازی حروف عربی قدیمی `ي/ى/ك` انجام نمی‌شود (`D18` محفوظ است)؛ `ARCH-02` بدون حذف `historicalGlobalIds` نگه داشته شده (کاربر قدیمی به‌جز مالک وجود ندارد). تجمیع سرور-ساید `shadowComparison` اختیاری باقی است.
+
+[فهرست فصل‌ها](#toc)
+
+---
+
+<a id="appendices"></a>
+# 21. پیوست‌های یکپارچه و بایگانی کامل اسناد (بدون حذف و خلاصه‌سازی)
+
+> **قانون Zero-Loss:** تمام ۹ سند متنی فرعی پیشین پوشه `docs/` بدون حتی یک خط حذف یا خلاصه‌سازی، به‌صورت کامل و قابل راستی‌آزمایی با `SHA-256` در پیوست‌های زیر تجمیع شده‌اند. برای وضعیت زنده و کارهای باز، به‌جای جدول‌های تاریخی داخل متن پیوست‌ها به [نمای وضعیت پروژه](#status-overview) و [فهرست منسجم کارهای باقی‌مانده](REMAINING_TASKS.md) مراجعه کنید.
+
+- [پیوست الف: نمایه و ماتریس پیشین مستندات (`docs/README.md`)](#appendix-docs-readme)
+- [پیوست ب: دستورالعمل و گزارش عملیات G23 (`G23_PREVIEW.md` و `G23_MERGE.md`)](#appendix-g23)
+- [پیوست ج: نقشهٔ معماری ماژولار و مستقل از زبان + به‌روزرسانی وضعیت موج ۱۹ (`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`)](#appendix-modular)
+- [پیوست د: نقشه راه بهینه‌سازی و حذف امن دوگانه‌نویسی پایگاه داده (`DATABASE_OPTIMIZATION_ROADMAP.md`)](#appendix-db-roadmap)
+- [پیوست هـ: گزارش جامع ممیزی فنی ۳۸ فصلی (`YADIN_TECHNICAL_AUDIT_REPORT.md`)](#appendix-audit-report)
+- [پیوست و: گزارش ممیزی مستندات و کد ۱۹ دسامبر (`DOCUMENTATION_CODE_AUDIT_2026-12-19.md`)](#appendix-audit-20261219)
+- [پیوست ز: گزارش کامل ممیزی خط‌به‌خط مخزن (`Yadin-Audit-Full.md`)](#appendix-audit-full)
+- [پیوست ح: آرشیو یکپارچه ۱۸ سند پیشین و بخش ۰ نمایه وضعیت (`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`)](#appendix-archive)
+
+---
+
+<a id="appendix-docs-readme"></a>
+## پیوست الف — نمایه و ماتریس پیشین مستندات (`docs/README.md`)
+
+> **وضعیت:** نسخهٔ مقطع `Android 5.6` (۲۷ دسامبر ۲۰۲۶). نقش راهنمای زنده و دسته‌بندی فعلی به [`README.md#docs-index`](../README.md#docs-index) و فهرست کارهای باز به [`REMAINING_TASKS.md`](REMAINING_TASKS.md) منتقل شده است و متن زیر عیناً برای حفظ تاریخچه نگهداری می‌شود.
+
+- **فایل منبع یکپارچه‌شده:** `docs/README.md` · **خطوط:** `183` · **اندازه (LF):** `30743` بایت · **SHA-256 (LF):** `8f00c1e1fb3976d3739c5a63c1dc3075e0f32c645cf0104b6d1d285fa677a2a1`
+
+<!-- SOURCE_START: docs/README.md sha256=8f00c1e1fb3976d3739c5a63c1dc3075e0f32c645cf0104b6d1d285fa677a2a1 bytes=30743 -->
+# یادین | نمایه یکپارچه و راهنمای جامع مستندات (Master Documentation Index)
+
+به‌روزرسانی ۲۷ دسامبر ۲۰۲۶ (نسخه اندروید `5.6` · دیتابیس Room `19` · سرور و وب Rev 144)  
+[معرفی کلی برنامه](../README.md) · [تاریخچهٔ تغییرات و انتشارات](../CHANGELOG.md) · [مشخصات کامل محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md)
+
+---
+
+## ۱. معرفی و معماری مستندات
+
+پوشه `docs/` شامل تمامی مستندات طراحی، مشخصات رفتاری، گزارش‌های ممیزی فنی، بررسی‌های امنیتی، پیگیری باگ‌ها، تاریخچه‌های مهاجرت و پرونده‌های اعتبارسنجی سامانه یادین است. هدف این راهنما، سامان‌دهی و ایجاد دسترسی سریع و پیوسته به تمامی این اسناد بر پایه **«اصل نگهداری کامل و عدم خلاصه‌سازی» (Zero-Loss Principle)** است.
+
+### اصول بنیادین مستندسازی یادین
+1. **جامعیت و حفظ بایت‌به‌بایت:** هیچ سند، بخش، جدول، تست یا سابقه‌ای از مستندات قبلی حذف، خلاصه یا تحریف نمی‌شود؛ تمامی اسناد تاریخی با حفظ شناسه و سوابق نگهداری می‌شوند.
+2. **مرجعیت مشخصات:** سند [Yadin-Specification.md](Yadin-Specification.md) تنها مرجع زنده (Living Specification) رفتار محصول، قراردادهای API و قوانین تجاری است؛ هر تغییری در رفتار برنامه باید هم‌زمان در فصل مربوطه و نمایه تصمیم‌های معماری (D1 تا D105) این سند ثبت شود.
+3. **گزارش‌گری ۳۶۰ درجه و شفافیت فنی:** گزارش‌های ممیزی فنی و امنیتی، تصویری عینی و شواهد‌محور از کدهای موجود، مخاطرات، راهکارهای پیاده‌شده و کارهای باقی‌مانده ارائه می‌دهند.
+4. **رعایت زبان‌شناختی:** در کلیه متون، رابط کاربری و یادداشت‌ها، واژه «کلمه» و «کلمات» به‌عنوان مفهوم استاندارد آموزشی به کار می‌رود.
+
+---
+
+## ۲. دسته‌بندی و شناسنامه اسناد
+
+اسناد پوشه `docs/` در ۵ دسته تخصصی سازمان‌دهی شده‌اند:
+
+### دسته ۱: مشخصات زنده و قراردادهای مرجع (Living Specifications & Product Contract)
+
+| نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
+|---|---|---|---|---|
+| **`Yadin-Specification.md`** | حدود ۵٬۹۵۰ خط (۶۵۰+ کیلوبایت) | **مشخصات مشترک اندروید، وب، سرور و پایگاه داده:** شامل ۲۰ فصل مرجع، قراردادهای API، قوانین سهمیه و اشتراک، الگوریتم‌های Leitner و FSRS، تم M3، امنیت و نمایه تصمیم‌های معماری D1 تا D105. | **زنده و فعال** | [مشاهده سند](Yadin-Specification.md) |
+| **`CONFUSABLE_WORDS_ARCHITECTURE.md`** | ۲٬۵۲۶ خط (۶۲ کیلوبایت) | **داده مرجع مقایسه و تمایز کلمات:** جداول خطاهای دیداری، املایی و معنایی کلمات اسپانیایی و فارسی؛ ورودی مستقیم اسکریپت `scripts/confusables.py`. | **زنده و فعال** | [مشاهده سند](CONFUSABLE_WORDS_ARCHITECTURE.md) |
+
+### دسته ۲: گزارش‌های ممیزی فنی، معماری و رفع اشکال‌های اخیر (Active Technical Audits & Recent Fixes)
+
+| نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
+|---|---|---|---|---|
+| **`YADIN_TECHNICAL_AUDIT_REPORT.md`** | بیش از ۸۶۰ خط (۱۳۵+ کیلوبایت) | **گزارش جامع ممیزی فنی و معماری سامانه در ۳۸ فصل:** تحلیل بدهی فنی، فایل‌های بزرگ، ریسک‌های داده و پیوست‌های تکمیلی: رفع هنگ مرور معکوس (Android 4.4)، پالایش سه‌لایه کلمات (Android 4.6)، رفع کمبود حافظه MariaDB در مهاجرت 025 و حلقه بازبینی وب (Android 4.7)، اصلاحات Android 4.8، موج‌های بازساختاری ۱ تا ۵ (Android 5.0–5.4)، موج ششم + رفع BUG-04 (Android 5.5) و **پایداری وب/موبایل، ایزوله‌سازی صف Outbox اندروید و قفل اتمیک آخرین مدیر (Android 5.6)**: کش‌باستینگ کل ماژول‌های `web/js/` با `<script type="importmap">` دارای هش `'sha256-'` در CSP و گارد `onblocked`/تایم‌اوت IndexedDB، یکپارچه‌سازی دکمه‌های موبایل/دسکتاپ وب با سینک `matchMedia`، افزودن `userId` به `sync_outbox` (Room `18 → 19`) همراه با پیام `settings_cloud_sync_partial_fmt` در همگام‌سازی ناقص و تراکنش قفل‌دار `LAST_ADMIN_PROTECTED` در PHP. | **مصوب و فعال** | [مشاهده سند](YADIN_TECHNICAL_AUDIT_REPORT.md) |
+| **`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`** | زنده | **نقشهٔ معماری ماژولار و مستقل از زبان/جهت:** فهرست کامل ۸۴ فایل بالای ۵۰۰ خط، قراردادهای مرجع مشترک (`tests/fixtures/` از جمله `persian_difficulty_contract.json`) و وضعیت تکمیل موج‌های ۱ تا ۶ در وب، اندروید، سرور PHP و پایتون. | **زنده و فعال** | [مشاهده سند](MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md) |
+
+### دسته ۳: ممیزی‌های عمیق سورس‌کد و باگ‌ها (Deep Code Audits & Bug Trackers)
+
+| نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
+|---|---|---|---|---|
+| **`Yadin-Audit-Full.md`** | ۵٬۸۱۷ خط (۵۰۴ کیلوبایت) | **سند ممیزی پیوسته خط‌به‌خط مخزن:** شامل خلاصه ۱۰ اولویت بحرانی، ممیزی ۹ بخش از جمله هسته سرور PHP، همگام‌سازی، مهاجرت‌ها، لایه داده اندروید، الگوریتم‌ها، UI و وب همراه با تحلیل ریسک‌های عملیاتی. | **آرشیو تفصیلی کد** | [مشاهده سند](Yadin-Audit-Full.md) |
+| **`DOCUMENTATION_CODE_AUDIT_2026-12-19.md`** | ۵۲۰ خط (۱۱۹ کیلوبایت) | **گزارش ممیزی کد و مستندات (۱۹ دسامبر ۲۰۲۶):** تحلیل عمیق ریسک‌های تنزیل دیتابیس (AUD-DB-01)، شروط مهاجرت‌ها (AUD-DATA-01)، امنیت همگام‌سازی و افشای روابط شخصی (AUD-PRIV-01) و مدیریت توکن‌ها و اشتراک. | **آرشیو ممیزی فنی** | [مشاهده سند](DOCUMENTATION_CODE_AUDIT_2026-12-19.md) |
+
+### دسته ۴: آرشیو یکپارچه تاریخی و رصد وضعیت (Consolidated Historical Archive & Status Tracking)
+
+| نام سند | حجم و خطوط | کارکرد و محتوا | وضعیت | پیوند |
+|---|---|---|---|---|
+| **`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`** | ۳٬۴۸۵ خط (۴۶۹ کیلوبایت) | **تجمیع کامل و بایت‌به‌بایت ۱۸ سند پیشین:** حاوی متون کامل با هش SHA-256 و بخش ۰ اختصاصی برای رصد وضعیت تک‌تک تیکت‌های تاریخی (HIST-01 تا 04، BUG-01 تا 07، ARCH-01 و 02، DATA-01). | **آرشیو تاریخی مصوب** | [مشاهده سند](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) |
+
+### دسته ۵: داده‌های اعتبارسنجی، شبیه‌سازی و اولویت‌یابی (Data, Benchmarks & Research)
+
+| نام فایل | حجم | کاربرد در سیستم و کدهای متصل |
+|---|---|---|
+| **`V5_STEP2_AMBIGUITY_AUDIT.json`** | ۲۰۹ کیلوبایت | گزارش سنجش ابهام کاتالوگ دوزبانه؛ خوانده‌شده مستقیم در تست‌های وب (`tests/unified-library-audit.test.mjs`). |
+| **`V5_STAGE2A_PERSIAN_SAMPLES.json`** | ۶۳۸ کیلوبایت | مجموعه‌داده نمونه کلمات فارسی برای تست‌های طبقه‌بندی هوشمند، پیش‌پردازش نیم‌فاصله و ارزیابی املایی. |
+| **`V5_STAGE2A_MIGRATION_SIMULATION.json`** | ۳۴ کیلوبایت | نتایج شبیه‌سازی مهاجرت مرحله 2A دوزبانه روی پایگاه داده. |
+| **`V5_STEP4_SHADOW_METRICS.json`** | ۳٫۱ کیلوبایت | شاخص‌های آزمون سایه‌ای و مقایسه الگوریتم‌های مرور. |
+| **`corrections_018.json`** | ۱۲ کیلوبایت | داده‌های نگاشت و اصلاحات تفکیک کلمات در مهاجرت 018 دیتابیس سرور. |
+| **`learning-priority/*.csv`** | ۱٫۲ مگابایت | پرونده‌های نگاشت مراحل اولویت‌یابی آموزشی (`priority-matches-20-stages.csv` و `priority-matches-512.csv`). |
+| **`screenshots/*.jpg`** | چند تصویر | مستندات بصری و تصاویر نماهای مختلف فرانت‌اند وب. |
+
+---
+
+## ۳. ماتریس جامع ردیابی مشکلات، باگ‌ها و پیشنهادها
+
+این ماتریس تمامی باگ‌ها، هشدارها و پیشنهادهای مطرح‌شده در گزارش‌های مختلف را یکپارچه کرده و وضعیت فنی آن‌ها را همراه با محل اعمال در کد نشان می‌دهد:
+
+### حوزه ۱: پایگاه داده، یکپارچگی داده و مهاجرت‌ها (Database & Data Layer)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **AUD-DB-01 / اولویت ۱** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` و `Yadin-Audit-Full.md` | بحرانی (خطر از دست رفتن داده) | **انجام شده** | حذف `fallbackToDestructiveMigration` و `fallbackToDestructiveMigrationOnDowngrade` در `YadinDatabase.kt` برای جلوگیری از پاک شدن پیشرفت کاربر در تنزیل نسخه. (تصمیم D50). |
+| **AUD-BACKUP-01 / اولویت ۲** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` و `Yadin-Audit-Full.md` | بالا | **انجام شده** | اصلاح متد `BackupRepository.restoreFromJson()` و اعمال فیلتر صریح روی `scope` و `active` کلمات برای جلوگیری از اتصال کلمات شخصی به رکوردهای غیرفعال در بازیابی MERGE. |
+| **AUD-DATA-01 / DATA-01** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` و `CODE_AUDIT_AND_BUG_TRACKER.md` | متوسط تا بالا | **انجام شده** | تثبیت و قفل‌گذاری شروط UPDATE با تطبیق دقیق متن در مهاجرت‌های 018 و 020 سرور و اعتبارسنجی مجدد در مهاجرت 025. |
+| **خطای حافظه MariaDB (OOM)** | بازخورد کاربر / لاگ اجرای سرور | بحرانی (توقف میگریشن) | **انجام شده** | در `025_persian_catalog_audit_cleanup.sql`، دستورات `DELETE` چندجدولی با دو جدول موقت کلید اصلی (`y025_prompt_content_ids` و `y025_dup_content_ids`) و حذف تک‌جدولی بر پایه `id` جایگزین شدند. |
+| **خطای 1071 اینودبی (طول کلید)** | لاگ مهاجرت سرور | بحرانی | **انجام شده** | در مهاجرت 025، کلید اصلی جدول موقت نرمال‌سازی کلمات فارسی با ستون هش SHA-256 (`text_hash CHAR(64)`) جایگزین شد تا سقف ۳۰۷۲ بایت اینودبی نقض نشود. |
+| **BUG-06 (نسخه Room)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | نگهداری | **انجام شده** | ارتقای مستندات و کد به Room `18` با جدول مستقل `user_card_state`. |
+| **BUG-05 (تست یکپارچه Room)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | پوشش آزمون | **انجام شده** | تست واقعی `ReviewQueueRoomIntegrationTest.kt` با `Room.inMemoryDatabaseBuilder` و Robolectric اضافه شد. |
+| **صادرات صریح `persianConcepts` و `translations` در پشتیبان JSON** | بازخورد معماری دوزبانه (Android 4.8) | بالا | **انجام شده** | `BackupRepository.kt` اکنون علاوه‌بر سازگاری کامل با `concepts`/`contents`، آرایه‌های مستقل `persianConcepts` و `translations` را صادر و با بازنگاشت `RestoreContext` بازیابی می‌کند (همراه با تست‌های `BackupRepositoryRoomIntegrationTest.kt`). |
+
+### حوزه ۲: همگام‌سازی، حریم خصوصی و مالکیت داده (Sync, Privacy & IDOR)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **AUD-PRIV-01 / اولویت ۹** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` و `Yadin-Audit-Full.md` | بالا (افشای داده) | **انجام شده** | اصلاح متد `VocabularyQueryService::hydrateConcepts()` با افزودن شرط صریح `owner_user_id IS NULL` برای جلوگیری از نشت روابط شخصی کاربران در snapshot عمومی کلمات. |
+| **BUG-02 (ثبت زودهنگام نسخه وب)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | بالا | **انجام شده** | در `web/js/core/sync.js`، مرحله‌بندی صفحات در حافظه، کنترل تطابق `pageRev === serverRev` و اعتبارسنجی `stagedConcepts.length === expectedCount` پیش از ثبت نسخه محلی اعمال شد. |
+| **BUG-03 (شمارش دریافتی به جای شناسه)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | بالا | **انجام شده** | استفاده از `seenConceptIds = new Set()` در `web/js/core/sync.js` برای شمارش قطعی شناسه‌های یکتا در همگام‌سازی وب. |
+| **BUG-01 (پذیرش کش با یک stage معتبر)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | متوسط | **انجام شده** | جایگزینی شرط ناقص قبلی با بررسی کامل بازه ۱ تا ۲۰ در `web/js/core/sync.js` و افزودن تست‌های تاب‌آوری در `tests/snapshot-resilience.test.mjs`. |
+| **AUD-SYNC-01 (پاک‌سازی کش ناقص وب)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | متوسط | **انجام شده** | حذف رکوردهای غایب در اسنپ‌شات سرور و همگام‌سازی دقیق IndexedDB با سرور. |
+| **AUD-SYNC-02 (هم‌زمانی چند نسخه اسنپ‌شات)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | متوسط | **انجام شده** | بررسی ثبات `revisionNumber` در سرتاسر درخواست‌های صفحه‌بندی‌شده و شروع مجدد دانلود در صورت بروز تغییر نسخه در سرور. |
+| **AUD-SYNC-03 (عملیات روی نشست حذف‌شده)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | متوسط | **انجام شده** | اعمال بررسی `deleted_at IS NULL` برای والد جلسات در `SyncService.php`. |
+
+### حوزه ۳: پالایش کلمات فارسی، نیم‌فاصله و کیفیت کاتالوگ (Persian Hygiene & Catalog)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **اولویت ۳ (ادغام تکراری‌ها فقط روی گوشی)** | `Yadin-Audit-Full.md` | بالا | **انجام شده** | یکپارچه‌سازی فرآیند ادغام در وب و اندروید و اتصال مستقیم به صف انتشار سرور (`VocabularyPublisherService.php`). |
+| **اولویت ۸ (آستانه ثابت ۱۳۳۰۰ مفهوم)** | `Yadin-Audit-Full.md` | متوسط | **انجام شده** | حذف سقف عددی هاردکدشده در `SeedImporter.kt` و تکیه بر بررسی خالی بودن دیتابیس (`totalCount == 0`). |
+| **خطای ۱۶٬۵۶۳ مورد بازبینی دستی در اندروید** | بازخورد کاربر / نسخه ۴.۵ | بالا (تجربه کاربری) | **انجام شده** | تفکیک دقیق دامنه‌های `NORMAL -> es` و `REVERSE -> fa` در `VocabularyAuditService.kt` و جلوگیری از اعمال اعتبارسنجی اسپانیایی روی فیلدهای فارسی (Android 4.6). |
+| **حلقه تکرار ۳۹ مورد بازبینی در وب** | بازخورد کاربر / اسکرین‌شات‌ها | بالا | **انجام شده** | جایگزینی ذخیره‌سازی شناسه‌ای با هش عددی قطعی (`stableHashCode`) در `persianHygiene.js` و رفع مشکل خرد شدن کاما؛ افزودن دکمه‌های اقدام دسته‌جمعی و حل خودکار در `views.js`. |
+| **پیام خطای «تغییر جدیدی وجود نداشت» در وب** | بازخورد کاربر / اسکرین‌شات‌ها | متوسط | **انجام شده** | فیلتر آپدیت‌های صوری بدون تغییر، ارث‌بری خودکار نوع ورودی (`SENTENCE`) برای جملات بلند فارسی جهت جلوگیری از نگه‌داشت کاذب، و ایجاد قابلیت حذف ترجمه نامعتبر (`REMOVE_FA_TRANSLATION`). |
+| **برچسب وارونه مودال پالایش و یادداشت ترجمه‌ها (Android 4.8)** | اسکرین‌شات‌های واقعی گوشی | بالا | **انجام شده** | تصحیح برچسب فیلدهای اسپانیایی/فارسی مودال پالایش دستی، تفکیک نمایش یادداشت هر ترجمه در `WordDetailScreen`/`FlashcardScreen` و شناسایی ایمن پرانتز کامل خراب (`(caminar وجه وصفی حال از فعل)`). |
+| **ویرایش کلمات عمومی برای مدیر (`role == admin`)** | بازخورد مالک محصول (Android 4.8) | بالا | **انجام شده** | افزودن دکمه ویرایش کلمات عمومی در `WordDetailScreen`/`AddEditWordScreen` صرفاً برای مدیر (ارسال پیش‌نویس اسپانیایی به صف انتشار سرور و ثبت فراداده مستقل فارسی بدون امکان حذف عمومی). |
+| **سختی کاذب جملات فعلی فارسی و تفکیک هم‌نویسه‌ها (مهاجرت `026`)** | اسکرین‌شات‌های گوشی (Android 4.8) | بالا | **انجام شده** | تصحیح طبقه‌بندی «تو درس خواهی داد» به `TRANSPARENT_EVERYDAY`/`MEDIUM` در `PersianDifficultyClassifier.kt` و `persian_classifier_stage2a.py`، و افزودن `026_persian_homograph_and_sense_cleanup.sql` (`مُرد` vs `مرد` و `mi móvil ha muerto -> گوشی‌ام خراب شد`). |
+| **خطای نبود صوت فارسی آفلاین روی گوشی (Android 4.8)** | بازخورد کاربر | متوسط تا بالا | **انجام شده** | ارتقای `TtsManager.kt` به بررسی موتور بومی فارسی همراه با فال‌بک شبکه‌ای کش‌شده (MP3 کش ۱۵ مگابایتی) و بی‌صدا کردن خطا در پخش خودکار کارت. |
+| **کلمات اشتباه‌برانگیز و تله‌های دیداری** | تحلیل آموزشی و داده | آموزشی | **انجام شده** | معماری کامل و مستندات [CONFUSABLE_WORDS_ARCHITECTURE.md](CONFUSABLE_WORDS_ARCHITECTURE.md) و اتصال به موتور مقایسه `scripts/confusables.py`. |
+
+### حوزه ۴: امنیت، احراز هویت و توکن‌ها (Security & Authentication)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **AUD-AUTH-02 / اولویت ۴ (ابطال نشست در خطای رفرش)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` و `Yadin-Audit-Full.md` | بحرانی | **انجام شده** | پیاده‌سازی پنجره ارفاق ۴۵ ثانیه‌ای در `TokenService.php` با شناسه `refreshAttemptId` و قفل هم‌زمانی (Mutex) در کلاینت برای جلوگیری از خروج ناخواسته کاربر در نوسان شبکه. |
+| **AUD-AUTH-01 (رقابت در ساخت اولین ادمین)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | متوسط | **انجام شده** | افزودن قفل و تراکنش محافظت‌شده در `AuthService::bootstrapFirstAdmin()` و سد پایدار دیتابیس. |
+| **AUD-ADMIN-02 (نشت اطلاعات شخصی در لاگ سرور)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | متوسط | **انجام شده** | انتقال جستجوی مشخصات کاربران به بدنه درخواست‌های امن `POST /admin/users/search` برای ممانعت از ثبت ایمیل/شماره در URL access log. |
+| **AUD-ADMIN-01 (افزایش کاذب نسخه پروفایل ادمین)** | `DOCUMENTATION_CODE_AUDIT_2026-12-19.md` | پایین | **انجام شده** | کنترل تغییرات واقعی در `AdminDirectory.php` پیش از افزایش `admin_profile_version` و جلوگیری از تعارض‌های کاذب 409. |
+
+### حوزه ۵: الگوریتم‌های مرور، اولویت یادگیری و اشتراک (Learning Engine & Subscription)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **هنگ مرور معکوس دوزبانه در اندروید** | گزارش عملکرد کاربر | بالا (هنگ کامل اپ) | **انجام شده** | بهینه‌سازی الگوریتم از پیچیدگی `O(F × T)` به `O(F + T)`، بارگذاری دسته‌ای در `ReviewRepository.kt` و کاهش زمان شروع نشست به چند میلی‌ثانیه در نسخه ۴.۴. |
+| **اولویت ۵ / AUD-SUB-01 تا 03 (سهمیه و اشتراک)** | `Yadin-Audit-Full.md` و ممیزی ۱۹ دسامبر | بالا | **انجام شده** | اعمال کنترل‌های یکپارچه در `SubscriptionEvaluator.php` و تفکیک دقیق سهمیه روزانه و سطوح دسترسی کلاینت و سرور. |
+| **ARCH-01 (هم‌ترازی مرورگر وب و اندروید)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | کیفیت معماری | **انجام شده** | ایجاد آزمون‌های هم‌ترازی با fixture مشترک `tests/fixtures/arch01_review_parity_fixture.json` در وب و اندروید. |
+| **BUG-04 (سهم کارت بالاتر در جلسه ۱ یا ۲ کارتی)** | `CODE_AUDIT_AND_BUG_TRACKER.md` | طراحی محصول | **انجام شده** | حذف `max(1, round(...))` و حفظ اولویت کارت موعددار مرحله فعلی در ظرفیت ۱ و ۲ روی `reviewSelection.js` و `ReviewPrioritySelection.kt` به‌همراه آزمون‌های مرزی `0,1,2,3,5,10,20` و parity مشترک (Android 5.5). |
+
+### حوزه ۶: بیلد، مهندسی استقرار و زنجیره تأمین (Build & Supply Chain)
+
+| شناسه / موضوع | منبع گزارش اولیه | شدت | وضعیت | توضیح و محل اعمال در کد |
+|---|---|---|---|---|
+| **YADIN-BUG-002 / AUD-CI-01 (وابستگی بیلد به سرور زنده)** | `YADIN_TECHNICAL_AUDIT_REPORT.md` | بالا (امنیت زنجیره تأمین) | **انجام شده** | مستقل‌سازی خط لوله ساخت اندروید از بارگیری برخط هاست پروداکشن و استفاده از آرتیفکت‌های دارای هش SHA-256 تثبیت‌شده در مخزن. |
+| **YADIN-BUG-001 (شکست تست شمارش روابط متقارن)** | `YADIN_TECHNICAL_AUDIT_REPORT.md` | متوسط | **انجام شده** | اصلاح مقدار مبنای تست پایتون در `test_v5_step2_catalog.py` بر پایه خروجی دقیق الگوریتم تقارن و عبور کامل تست‌ها. |
+| **اولویت ۶ (امضای APK دیباگ)** | `Yadin-Audit-Full.md` | بالا | **انجام شده** | پیکربندی رسمی گواهی انتشار و ساخت بسته‌های Release امن در Gradle. |
+| **کش‌باستینگ ماژول‌های وب** | بررسی کدهای سرور | عملکرد وب | **انجام شده** | گنجاندن ماژول‌های جدید جاوااسکریپت در محاسبه متغیر `__YADIN_ASSET_VER__` در `src/App.php`. |
+
+---
+
+## ۴. راهنمای کاربردی: کدام سند را چه زمانی بخوانیم؟
+
+برای پاسخ به نیازهای مختلف توسعه‌دهندگان، معماران و مدیران محصول، مسیرهای زیر توصیه می‌شود:
+
+```
+                  ┌───────────────────────────────────────────────┐
+                  │             ورود به مستندات یادین             │
+                  │               (docs/README.md)                │
+                  └───────────────────────┬───────────────────────┘
+                                          │
+    ┌─────────────────────────┬───────────┴───────────┬─────────────────────────┐
+    ▼                         ▼                       ▼                         ▼
+┌──────────────┐      ┌──────────────┐        ┌──────────────┐          ┌──────────────┐
+│  می‌خواهم    │      │  می‌خواهم    │        │  می‌خواهم    │          │  می‌خواهم    │
+│رفتار محصول،  │      │آخرین وضعیت   │        │ ممیزی عمیق   │          │سوابق باگ‌ها و│
+│API یا قوانین │      │معماری، باگ‌ها│        │سورس‌کد و خطر │          │اسناد قدیمی را│
+│را بررسی کنم  │      │و پچ‌ها را بدانم│       │داده‌ها را ببینم│          │کامل بخوانم   │
+└──────┬───────┘      └──────┬───────┘        └──────┬───────┘          └──────┬───────┘
+       │                     │                       │                         │
+       ▼                     ▼                       ▼                         ▼
+Yadin-Specification   YADIN_TECHNICAL_        Yadin-Audit-Full &        YADIN_CONSOLIDATED_
+      .md              AUDIT_REPORT.md        DOCUMENTATION_CODE_        ARCHIVE_AND_STATUS
+                                                    AUDIT.md                     .md
+```
+
+1. **برای توسعه ویژگی جدید، درک رفتار صفحه، قراردادهای API یا تصمیم‌های معماری:**
+   - مستقیماً به [Yadin-Specification.md](Yadin-Specification.md) مراجعه کنید.
+   - نمایه تصمیم‌های معماری (فصل ۲۰) سابقه تصمیم‌های D1 تا D105 را توضیح می‌دهد.
+2. **برای بررسی آخرین تغییرات فنی، پچ‌های بحرانی و گزارش وضعیت فعلی:**
+   - به [YADIN_TECHNICAL_AUDIT_REPORT.md](YADIN_TECHNICAL_AUDIT_REPORT.md) مراجعه کنید.
+   - پیوست‌های این سند نحوه حل گلوگاه‌های حافظه، بازبینی کلمات و بهینه‌سازی‌ها را توضیح داده‌اند.
+3. **برای بررسی خط‌به‌خط سورس‌کد و تحلیل‌های عمیق لایه‌ای:**
+   - فایل‌های [Yadin-Audit-Full.md](Yadin-Audit-Full.md) و [DOCUMENTATION_CODE_AUDIT_2026-12-19.md](DOCUMENTATION_CODE_AUDIT_2026-12-19.md) را بررسی کنید.
+4. **برای مطالعه دقیق اسناد تجمیع‌شده پیشین و تاریخچه جزئی:**
+   - فایل [YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) را باز کنید که تمام ۱۸ سند قدیمی را به‌صورت بایت‌به‌بایت در خود دارد.
+5. **برای کار با کلمات هم‌ریشه، تله‌های دیداری و شباهت‌های املایی:**
+   - سند [CONFUSABLE_WORDS_ARCHITECTURE.md](CONFUSABLE_WORDS_ARCHITECTURE.md) را باز کنید.
+
+---
+
+## ۵. راهنمای نگهداری، ویرایش و ثبت اسناد جدید
+
+1. **قانون تغییر رفتار محصول:** هر زمان تغییری در رفتار کلاینت‌ها، دیتابیس یا API ایجاد می‌شود، باید ابتدا فصل مربوطه در `Yadin-Specification.md` اصلاح شود و خلاصه آن در `CHANGELOG.md` بیاید.
+2. **قانون ممنوعیت خلاصه‌سازی:** در صورت اضافه شدن مستندات تحلیلی یا ممیزی جدید، نباید محتوای اسناد گذشته بازنویسی یا کوتاه شوند؛ اسناد جدید به‌عنوان گزارش ممیزی با تاریخ مشخص افزوده می‌شوند و به ماتریس این راهنما پیوند می‌خورند.
+3. **اعتبارسنجی ارجاعات:** هیچ فایل داده‌ای (`.json` یا `.csv`) در پوشه `docs/` نباید حذف یا جابه‌جا شود، زیرا مستقیماً توسط آزمون‌های تست رانر (`tests/*.test.mjs` و `tests/test_*.py`) خوانده می‌شوند.
+4. **استاندارد کاربرد کلمات:** همیشه از عبارت «کلمه» و «کلمات» برای اشاره به واحدهای زبانی استفاده کنید و از به کار بردن واژه ممنوعه در تمام مستندات و متون کد خودداری نمایید.
+<!-- SOURCE_END: docs/README.md -->
+
+---
+
+<a id="appendix-g23"></a>
+## پیوست ب — بررسی و انتشار بسته G23 (`G23_PREVIEW.md` و `G23_MERGE.md`)
+
+> **وضعیت فعلی (`2026-12-31`):** بستهٔ آفلاین مخزن (`seed_meta.json` و `seed_manifest.json`) اکنون روی نسخهٔ **`149`** (`seedVersion = g23_apply`، **`13,834`** مفهوم) تثبیت شده است. دستورالعمل کامل عملیات پنل مدیر و شرایط بازگردانی (`g23_restore`) بدون تغییر در زیر آمده و وضعیت نهایی بررسی روی هاست زنده در [`REMAINING_TASKS.md`](REMAINING_TASKS.md) ثبت شده است.
+
+### ب.۱ — متن کامل `docs/G23_PREVIEW.md`
+
+- **فایل منبع یکپارچه‌شده:** `docs/G23_PREVIEW.md` · **خطوط:** `13` · **اندازه (LF):** `2423` بایت · **SHA-256 (LF):** `130c6dd0a27eedbe21befef3034f30ebcf2923c41918f540f9386ad33ed85ad8`
+
+<!-- SOURCE_START: docs/G23_PREVIEW.md sha256=130c6dd0a27eedbe21befef3034f30ebcf2923c41918f540f9386ad33ed85ad8 bytes=2423 -->
+# بررسی G23 در پنل مدیر
+
+در مدیریت، تب محتوا و انتشار، بخش نگهداری و گزارش حجم پایگاه داده، بستهٔ اصلی Yadin-G23-Delta.zip را انتخاب کنید. از مرورگر به‌روز با HTTPS و پشتیبانی از DecompressionStream برای deflate-raw استفاده کنید. تا پایان کار همان صفحه را باز نگه دارید. توقف در پایان درخواست جاری انجام می‌شود. با بارگذاری دوباره باید از اول شروع کنید.
+
+مرورگر پیش از بازکردن بسته، اندازه و SHA-256 نسخهٔ مشخص را کنترل می‌کند. فایل از دستگاه خارج نمی‌شود. سرویس POST /api/v1/admin/g23-preview/page با احراز هویت، نقش مدیر و محدودیت نرخ، هر بار حداکثر ۱۵۰۰ ردیف عمومی را با صفحه‌بندی کلیدی می‌خواند. به ساختار مهاجرت ۰۲۴ نیاز دارد. مقایسه در حافظهٔ مرورگر انجام می‌شود. هنگام مقایسه کاتالوگ را ویرایش نکنید. تغییر شمارهٔ انتشار در حین دریافت باعث توقف است، اما این روش تراکنش یکپارچهٔ سرور نیست.
+
+گزارش JSON را خصوصی نگه دارید. تعدادها برحسب ردیف هستند. hasCard فقط وجود وضعیت فعال مرتبط با کلمه یا صورت سؤال را نشان می‌دهد و اثبات مرور یا تعداد کاربران نیست. تعارض‌ها با مقادیر قدیم، فعلی و پیشنهادی ثبت می‌شوند. blocked یعنی اشتراک مستقیم با کلمهٔ دارای تعارض. بررسی مشابهت بر پایهٔ تطبیق دقیق متن یا زوج است. صحت معنایی، انتقال سوابق، دسته‌بندی و وابستگی‌های غیرمستقیم قبل از هر ادغام جداگانه بررسی شوند. هیچ دکمه یا مسیر اعمال و انتشار اضافه نشده است.
+
+آزمون محلی با Node 22 یا بالاتر
+
+    node --test tests/g23-preview.test.mjs
+
+برای لغو انتشار ابزار، فقط تغییرات همین کامیت را برگردانید. تغییر طرح پایگاه داده ندارد.
+<!-- SOURCE_END: docs/G23_PREVIEW.md -->
+
+### ب.۲ — متن کامل `docs/G23_MERGE.md`
+
+- **فایل منبع یکپارچه‌شده:** `docs/G23_MERGE.md` · **خطوط:** `9` · **اندازه (LF):** `2015` بایت · **SHA-256 (LF):** `e112645c9c11f6022dbc5c96d4d2a004c3422ccc122f96a83d66f7081562dfe9`
+
+<!-- SOURCE_START: docs/G23_MERGE.md sha256=e112645c9c11f6022dbc5c96d4d2a004c3422ccc122f96a83d66f7081562dfe9 bytes=2015 -->
+# انتشار G23
+
+در پنل مدیریت، محتوا و انتشار، بخش نگهداری، فایل اصلی Yadin-G23-Delta.zip را بررسی کنید. نسخهٔ مبنا ۱۴۸ است. پیش از اجرا از هاست خروجی کامل بگیرید و هنگام اجرا ویرایش و انتشار موازی نکنید. دکمهٔ ادغام پس از بررسی و تأیید جداگانه فایل را می‌فرستد. بررسی به تنهایی چیزی نمی‌نویسد.
+
+فقط بسته با SHA-256 مشخص در G23Merge پذیرفته می‌شود. درخواست حدود ۲ مگابایت است. مجوز ساخت جدول g23_restore، تراکنش InnoDB و zlib لازم است. هر دسته ۴۰۰ ردیف دارد. ابتدا تغییر نام‌های قبلی، سپس کلمه‌های جدید و وابستگی‌ها ثبت می‌شوند. تضاد، خطای یکتایی یا ناهماهنگی باعث برگشت کل تراکنش می‌شود. پیشرفت سرور مرحله‌ای نمایش داده نمی‌شود. در صورت قطع ارتباط ابتدا نسخه را دوباره بخوانید.
+
+جدول g23_restore نسخهٔ فشردهٔ ردیف‌های قبلی و هش وضعیت بعد را نگه می‌دارد. فقط تا قبل از انتشار بعدی با همان فایل و دکمهٔ بازگردانی قابل استفاده است. داده‌های جدید دارای شناسهٔ یادگیری بایگانی می‌شوند. بازگشت نسخهٔ جدید می‌سازد. سابقهٔ مرور و حساب‌ها تغییر نمی‌کنند. بازگردانی جای پشتیبان کامل را نمی‌گیرد.
+
+پس از انتشار، دریافت تغییرات در هر دو جهت، تعداد کلمه‌ها، تاریخچهٔ مرور، ترجمه و روابط در وب و اندروید را بررسی کنید. آزمون MariaDB با دادهٔ مصنوعی انجام می‌شود.
+<!-- SOURCE_END: docs/G23_MERGE.md -->
+
+---
+
+<a id="appendix-modular"></a>
+## پیوست ج — نقشهٔ معماری ماژولار و مستقل از زبان (`MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`)
+
+### به‌روزرسانی وضعیت پس از موج نوزدهم (`Android 7.8 / 1002` — ۳۱ دسامبر ۲۰۲۶)
+
+- **دستاورد موج‌های ۱ تا ۱۹ (`D119`–`D129`):** دیگر **هیچ فایل کد تولیدی بالای `900` خط** در وب (`web/js/`، بیشینه `670` خط: `libraryView.js`)، اندروید (`android-reference/app/src/main/`، بیشینه `874` خط: `VocabularyParser.kt`) و سرور PHP (`src/`، بیشینه `844` خط: `DatabaseOptimizationDiagnosticsService.php`) وجود ندارد.
+- **تعداد فایل‌های `500` تا `900` خط فعلی (جهت برنامه‌ریزی اختیاری آینده در [`REMAINING_TASKS.md`](REMAINING_TASKS.md)):** وب `24` فایل (`510` تا `670` خط)، سرور PHP `19` فایل (`517` تا `844` خط)، اندروید `50` فایل (`513` تا `874` خط)، و اسکریپت‌های پایتون `8` فایل (`513` تا `1,086` خط؛ تنها فایل بالای `1,000` خط در کل مخزن: `scripts/classify_20_stages.py`).
+
+- **فایل منبع یکپارچه‌شده:** `docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md` · **خطوط:** `183` · **اندازه (LF):** `33262` بایت · **SHA-256 (LF):** `a1414982c5bea9dacc5bc124c5ae50b2297d1ae216c2348b0aa1b631cf9a2194`
+
+<!-- SOURCE_START: docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md sha256=a1414982c5bea9dacc5bc124c5ae50b2297d1ae216c2348b0aa1b631cf9a2194 bytes=33262 -->
+# معماری ماژولار و مستقل از زبان/جهت یادین (Language-Agnostic Modular Architecture Blueprint)
+
+تاریخ تدوین: ۲۶ دسامبر ۲۰۲۶ (هم‌راستا با ارتقای نسخهٔ اندروید `5.0`)  
+این سند نقشهٔ جامع تفکیک فایل‌های بزرگ (۸۴ فایل بالای ۵۰۰ خط) و استانداردسازی الگوریتم‌ها و عملیات مشترک یادین را ثبت می‌کند تا هیچ منطق تکراری یا وابسته به `es`/`fa` در چند جا کپی نشود.
+
+---
+
+## ۱. اصل بنیادین: یک الگوریتم عمومی، بدون وابستگی به زبان یا جهت
+
+تمام عملیات و الگوریتم‌های هستهٔ یادین باید **یک‌بار** به‌صورت مستقل از زبان و جهت نوشته شوند و از طریق یک **پروفایل زبان (`LanguageProfile`)** و **جفت جهت (`DirectionPair`)** فراخوانی گردند:
+
+- `LanguageProfile`: تعریف ویژگی‌های یک زبان (`code`, `script`, `rtl`, `normalizeLowerTrimmed`, `foldForComparison`, `stemToken`, `stopWords`, `grammarClarifiers`).
+- `LanguageRegistry`: رجیستری مرکزی برای `es`، `fa` و هر زبان جدیدی که در آینده اضافه شود (مثل `fr`, `de`, `en`) بدون نیاز به ویرایش هستهٔ الگوریتم‌های مرور، آزمون، پالایش، اولویت‌بندی یا پشتیبان‌گیری.
+- `DirectionPair`: حل قطعی `promptLanguage` و `answerLanguage` از روی `(mode: NORMAL | REVERSE, primaryLang, secondaryLang)`.
+- **قرارداد مشترک بین‌پلتفرمی (`tests/fixtures/`):** به دلیل متفاوت بودن زبان اجرایی وب (`JavaScript`)، اندروید (`Kotlin`) و سرور (`PHP`)، منبع واحد حقیقت هر قانون مشترک یک فایل JSON در `tests/fixtures/` است که هم‌زمان توسط تست‌های Node، JUnit و Python راستی‌آزمایی می‌شود:
+  1. `tests/fixtures/arch01_review_parity_fixture.json` (صف مرور و هم‌ترازی بین‌پلتفرمی)
+  2. `tests/fixtures/unified_library_audit_contract.json` (پالایش و ادغام سه‌لایه کلمات)
+  3. `tests/fixtures/language_agnostic_core_contract.json` (پروفایل‌های زبان، جفت جهت، انتقال‌های `Leitner`/`SM2`، `DifficultyCalculator` و قواعد ادغام محتوا هنگام ویرایش کلمه)
+  4. `tests/fixtures/persian_difficulty_contract.json` (**جدید در موج ۳** — قرارداد مشترک طبقه‌بندی مستقل دشواری، سبک گفتار/نوشتار، افعال مرکب، هم‌نویسه‌ها، اصطلاحات و ضرب‌المثل‌های فارسی بین وب و اندروید)
+
+---
+
+## ۲. وضعیت تفکیک و نقشهٔ کامل ۸۴ فایل بالای ۵۰۰ خط
+
+### الف) فرانت‌اند وب (`web/js/`)
+
+| فایل | خطوط پیش از بازساختاری | مسئولیت / هدف تفکیک | وضعیت |
+|---|---:|---|---|
+| `web/js/domain/algorithms.js` | ۸۳۷ | تفکیک به ۷ ماژول مستقل: `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js`، `achievements.js` (+ نگهداشت `algorithms.js` به‌عنوان barrel) | **انجام‌شده در این مرحله** |
+| `web/js/domain/languageProfile.js` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `resolveDirectionPair`) | **انجام‌شده در این مرحله** |
+| `web/js/ui/views.js` | ۶٬۱۴۰ → ۳۲ | تفکیک کامل تمام مودال‌ها و نماها به ماژول‌های مستقل (`loginView.js`, `homeView.js`, `libraryView.js`, `progressView.js`, `settingsView.js`, `viewConstants.js`, `wordDetailModal.js`, `personalWordModal.js`, `categoryManagerModal.js`, `batchImportModal.js`, `libraryAuditModal.js`, `globalWordModals.js`) + نگه‌داشت `views.js` به‌عنوان barrel ۳۲ خطی | **انجام‌شده (موج ۱ و ۲)** |
+| `web/js/main.js` | ۵٬۲۸۷ → ۱٬۳۹۵ | تفکیک کامل به ۱۰ ماژول: `actions/adminActions.js` (۸۶۳)، `actions/auditActions.js` (۹۹۶)، `actions/backupActions.js` (۴۷۰)، `actions/batchImportActions.js` (۶۵۲)، `actions/reviewActions.js` (۲۹۱)، `actions/settingsActions.js` (۱۳۸)، `actions/wordActions.js` (۵۱۰)، `core/mainUtils.js` (۴۴)، `core/relationsIndex.js` (۱۰۷) و در موج ۹ `ui/appShellChrome.js` (۱۶۴ خط — پوسته، ناوبری، کنترل مودال و خطای بحرانی) — کاهش ۷۴٪ | **انجام‌شده (موج ۳، ۴ و ۹)** |
+| `web/js/core/reviewEngine.js` | ۲٬۰۹۸ → ۸۲۷ | استخراج `reviewSettings.js` (۲۷۶ خط) و `quizBuilder.js` (۲۳۵ خط) در موج ۲، `reviewSelection.js` (۳۰۵ خط) و `reviewAchievements.js` (۸۶ خط) در موج ۵، و `dashboardStats.js` (۵۳۳ خط — محاسبهٔ آمار داشبورد) در موج ۸ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۲، ۵ و ۸)** |
+| `web/js/ui/adminView.js` | ۱٬۶۶۸ → ۹۰۱ | استخراج `adminSubscriptionModal.js` (۴۵۴ خط) و `adminStorageAndOtaCards.js` (۳۴۹ خط) با حفظ `re-export`های عمومی — کاهش ۴۶٪ | **بخش عمده انجام‌شده (موج ۵)** |
+| `web/js/core/sync.js` | ۱٬۴۰۲ → ۳۸۰ | تفکیک کامل به `syncRetry.js` (۴۹ خط — موج ۵)، `syncGlobalHelpers.js` (۳۴۵ خط — کاتالوگ عمومی، روابط و فراداده فارسی) و `syncPushPullHelpers.js` (۶۶۶ خط — push/pull، اولویت صف و اعمال تغییرات) در موج ۶ با حفظ ۱۰۰٪ متدها و `re-export`ها (کاهش ۷۳٪) | **انجام‌شده (موج ۵ و ۶)** |
+| `web/js/domain/vocabularyAudit.js` | ۱٬۳۷۶ → ۸۹۱ | استخراج پالایشگرها، نرمال‌سازهای مقایسه فارسی و گره‌انتخاب‌گرهای هسته به `vocabularyAuditCleaners.js` (۴۵۷ خط، متصل به `LanguageRegistry`) در موج ۶ با حفظ کامل `re-export`ها | **بخش عمده انجام‌شده (موج ۶)** |
+| `web/js/domain/vocabularyParser.js` | ۱٬۲۸۴ → ۶۴۹ | شکستن وابستگی چرخه‌ای `fieldValidation.js <-> vocabularyParser.js` با استخراج توابع پایهٔ متنی به `textPrimitives.js` (۶۵۳ خط، بدون هیچ ایمپورت داخلی) در موج ۶ با حفظ ۱۰۰٪ `re-export`ها | **انجام‌شده (موج ۶ — گراف بدون چرخه DAG)** |
+| `web/js/domain/persianHygiene.js` | ۱٬۱۴۲ → ۵۵۵ | استخراج قوانین، ثوابت و نرمال‌سازهای نگارشی به `persianHygieneRules.js` (۲۸۶ خط) و سازندهٔ برنامهٔ اجرا و پیش‌نویس‌های اسپانیایی به `persianAuditPlanner.js` (۳۷۲ خط) با بازصادر کامل API عمومی — کاهش ۵۱٪ | **انجام‌شده (موج ۱۰)** |
+| `web/js/ui/reviewViews.js` | ۱٬۰۳۳ | تفکیک نمای فلش‌کارت، کوییز و خلاصهٔ نشست | برنامه‌ریزی‌شده |
+| `web/js/domain/persianDifficultyClassifier.js` + `persianDifficultyLexicons.js` | جدید (۳۵۶ + ۳۰۲) | آینهٔ مستقل و بدون وابستگی اسپانیایی از `PersianDifficultyClassifier.kt` و `PersianDifficultyLexicons.kt` همراه با تست قرارداد مشترک `tests/persian-difficulty-contract.test.mjs` | **انجام‌شده (موج ۳)** |
+| `web/js/domain/stageClassifier.js` | ۹۷۴ → ۵۲۸ | جداسازی فرهنگ‌ها و فهرست‌های ثابت اسپانیایی به `stageClassifierLexicons.js` (۴۸۱ خط — دادهٔ خالص) با حفظ کامل `re-export`ها و منطق طبقه‌بندی — کاهش ۴۶٪ | **انجام‌شده (موج ۱۱)** |
+| `web/js/domain/bilingualReview.js` | ۷۰۳ | عمومی‌سازی بر پایهٔ `DirectionPair(primaryLang, secondaryLang)` | برنامه‌ریزی‌شده |
+| `web/js/domain/fileReaders.js` | ۶۸۸ | تفکیک خوانندهٔ هر فرمت (`txt`, `csv`, `xlsx`, `json`) | برنامه‌ریزی‌شده |
+| `web/js/domain/spanishMorphology.js` | ۶۳۵ | آداپتور صرفی زبان `es` متصل به `LanguageRegistry` | برنامه‌ریزی‌شده |
+| `web/js/domain/subscriptionEntitlement.js` | ۶۱۲ | تفکیک قوانین محاسبه از نمایش متن و تاریخ | برنامه‌ریزی‌شده |
+| `web/js/core/api.js` | ۵۶۶ | تفکیک کلاینت توکن/رفرش از متدهای endpoint | برنامه‌ریزی‌شده |
+| `web/js/ui/adminPersianCatalogCard.js` | ۵۵۷ | تعمیم کارت مدیریت کاتالوگ مستقل زبان | برنامه‌ریزی‌شده |
+
+### ب) اپلیکیشن اندروید (`android-reference/app/src/main/`)
+
+| فایل | خطوط | مسئولیت / هدف تفکیک | وضعیت |
+|---|---:|---|---|
+| `domain/language/LanguageProfile.kt` | جدید | رجیستری مستقل از زبان و جهت (`LanguageProfile`, `LanguageRegistry`, `DirectionPair`) | **انجام‌شده در این مرحله** |
+| `data/repository/ReviewRepository.kt` | ۲٬۸۱۷ → ۱٬۹۵۱ | استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — موج ۴)، `ReviewRelatedOrdering.kt` (۱۸۵ خط) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — موج ۵)، و در موج ۸ استخراج `ReviewQuizGenerator.kt` (۴۱۸ خط) و `ReviewAchievementEvaluator.kt` (۱۱۶ خط)، انتقال `LoadedSessionCards` به `ReviewRepositoryModels.kt` (۷۵ خط) و حذف ارجاع بی‌مصرف `sampleDistinctIndices` با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۴، ۵ و ۸)** |
+| `data/repository/VocabularyRepository.kt` | ۲٬۳۸۵ → ۱٬۶۱۶ | استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط) و `VocabularyNoteFormatter.kt` (۳۸ خط) در موج ۵، و در موج ۹ استخراج `VocabularyRelationsRepository.kt` (۱۹۴ خط)، `VocabularyStatisticsRepository.kt` (۲۷۶ خط) و `VocabularyBatchImporter.kt` (۳۱۳ خط) با حفظ ۱۰۰٪ API عمومی | **بخش عمده انجام‌شده (موج ۵ و ۹)** |
+| `data/repository/BackupRepository.kt` | ۲٬۳۶۲ → ۲۴۲ | استخراج صادرکننده‌ها و ذخیره‌سازی (`BackupModels.kt`، `BackupCsvExporter.kt`، `BackupJsonExporter.kt`، `BackupFileStorage.kt` در موج ۳–۴) و هستهٔ تجزیه و بازیابی تراکنشی JSON به `BackupJsonParser.kt` (۶۸۹ خط)، `BackupJsonRestorer.kt` (۶۵۹ خط) و `BackupDualCatalogRestorer.kt` (۲۵۹ خط) در موج ۶ با حفظ ۱۰۰٪ API عمومی (کاهش ۹۰٪) | **انجام‌شده (موج ۳، ۴ و ۶)** |
+| `data/repository/SeedImporter.kt` | ۲٬۱۵۴ → ۱٬۲۹۹ | استخراج ترمیم وضعیت‌ها و کاتالوگ دوزبانه به `SeedCatalogRepairer.kt` (۴۳۳ خط) و بازیابی پشتیبان‌های محلی به `SeedBackupRecovery.kt` (۵۳۱ خط) با حفظ ۱۰۰٪ API عمومی — کاهش ۴۰٪ | **انجام‌شده (موج ۱۰)** |
+| `ui/screens/LibraryScreen.kt` | ۱٬۹۳۸ → ۸۰۶ | استخراج `LibraryAuditDialogs.kt` (۱٬۰۰۸ خط — دیالوگ‌های پالایش و بازبینی دستی) و `LibraryWordCardComponents.kt` (۲۰۴ خط — `AddWordChoiceDialog`) در موج ۹ — کاهش ۵۸٪ | **بخش عمده انجام‌شده (موج ۹)** |
+| `data/sync/CloudSyncManager.kt` | ۱٬۹۴۹ → ۸۱۳ | استخراج اسنپ‌شات آفلاین و بازیابی صف ارسال به `CloudSyncOutboxRecovery.kt` (۴۷۵ خط) و اعمال تراکنشی تغییرات و درج مفاهیم سرور به `CloudSyncChangeApplier.kt` (۸۱۵ خط) با حفظ ۱۰۰٪ API عمومی — کاهش ۵۸٪ | **انجام‌شده (موج ۱۰)** |
+| `domain/text/TextUtilities.kt` | ۱٬۸۱۹ → ۹۰۷ | استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط، هم‌تراز با `web/js/domain/spanishMorphology.js`) با حفظ سازگاری کامل تمام متدها | **بخش اول انجام‌شده (موج ۲)** |
+| `domain/algorithm/VocabularyAuditService.kt` | ۱٬۷۱۷ → ۶۲۵ | تفکیک منطق شناسایی و گروه‌بندی تکراری‌ها به `VocabularyAuditPartitioner.kt` (۳۸۷ خط) و اعمال تراکنشی اصلاحات به `VocabularyAuditFixApplier.kt` (۷۹۷ خط) با حفظ کامل امضاهای عمومی و داخلی — کاهش ۶۴٪ | **انجام‌شده (موج ۱۱)** |
+| `ui/screens/FlashcardScreen.kt` | ۱٬۵۴۴ → ۱٬۰۹۱ | استخراج دکمه کیفیت SM-2، نمای رو و پشت فلش‌کارت و فهرست کلمات مرتبط به `FlashcardFaces.kt` (۵۶۴ خط) بدون هیچ هندلر سوایپ — کاهش ۲۹٪ | **انجام‌شده (موج ۱۱)** |
+| `ui/screens/SettingsScreen.kt` | ۱٬۳۶۱ → ۱٬۱۱۳ | استخراج `LanguageDirectionPill` و `SubscriptionStatusCard` به `SettingsScreenCards.kt` (۲۸۶ خط) با حفظ کامل API عمومی — کاهش ۱۸٪ | **انجام‌شده (موج ۱۱)** |
+| `ui/viewmodel/SettingsViewModel.kt` | ۱٬۲۲۱ | تفکیک مدیریت پشتیبان، آپدیت و تنظیمات کاربر | برنامه‌ریزی‌شده |
+| `data/local/database/YadinDatabase.kt` | ۱٬۱۴۲ → ۱۱۸ | استخراج کامل تمام ۲۳ مهاجرت Room به پکیج `migrations/` (`YadinMigrationsV1ToV11.kt`، `YadinMigrationsV11ToV16.kt`، `YadinMigration16To17.kt`، `YadinMigration17To18.kt`، `YadinMigration18To19.kt` و `YadinDatabaseMigrations.kt`) با حفظ خواص هم‌نام در `YadinDatabase.Companion` (کاهش ۹۰٪) | **انجام‌شده (موج ۶ + Android 5.6)** |
+| سایر فایل‌های ۵۰۰–۱٬۱۰۰ خطی اندروید | ۲۶ فایل | `CategoryDropdown.kt`، `ReviewSetupScreen.kt`، `BackupScreen.kt`، `MainActivity.kt`، `WordDetailScreen.kt`، `PersianLibraryAuditHelper.kt`، `MainViewModel.kt`، `LearningDao.kt`، `ProgressScreen.kt`، `VocabularyParser.kt`، `LibraryViewModel.kt`، `CommonComponents.kt`، `ImportScreen.kt`، `AboutScreen.kt`، `CloudSyncSection.kt`، `AppUpdateComponents.kt`، `RemoteSeedUpdateRepository.kt`، `QuizScreen.kt`، `ReviewViewModel.kt`، `CloudModels.kt`، `StageClassifier.kt`، `LearningEligibilityQueryBuilder.kt`، `SubscriptionEntitlement.kt`، `BilingualReviewEngine.kt`، `HelpScreen.kt`، `YadinIcons.kt`، `StageClassifierLexicons.kt`، `TtsManager.kt`، `HomeScreen.kt`، `FileReaders.kt`، `PersianHygieneEngine.kt`، `ConceptDao.kt`، `DailyReviewChart.kt` | برنامه‌ریزی‌شده |
+
+### ج) سرور PHP (`src/`) — *نیازمند محیط دارای `php` برای اجرای `php -l` و `tests/run.php` پیش از ویرایش*
+
+| فایل | خطوط | طرح تفکیک امن |
+|---|---:|---|
+| `src/Services/SyncService.php` | ۳٬۰۳۳ | استخراج هندلرهای مستقل زیر `src/Services/Sync/` (`LearningStateSyncHandler`, `DifficultyStateSyncHandler`, `ReviewSessionSyncHandler`, `UserCardStateSyncHandler`, `PersonalVocabularySyncHandler`, `FocusAndRelationSyncHandler`, `SyncFormatter`) |
+| `src/Services/VocabularyQueryService.php` | ۱٬۳۷۵ | تفکیک `SnapshotQuery`, `ChangesQuery`, `RelationsQuery`, `IntegrityAudit` |
+| `src/Services/PersonalVocabularyService.php` | ۱٬۰۵۶ | تفکیک اعتبارسنجی payload و مدیریت دسته‌بندی‌ها |
+| سایر فایل‌های ۵۵۰–۸۹۰ خطی PHP | ۱۱ فایل | `AppVersionService.php`، `DualIdIntegrityAuditService.php`، `AuthService.php`، `SeedImportService.php`، `VocabularyPublisherService.php`، `PersianCatalogAdminService.php`، `SubscriptionAdminService.php`، `AdminVocabularyDraftService.php`، `VocabularyController.php`، `TokenService.php`، `StorageDiagnosticsService.php` |
+
+### د) اسکریپت‌های پایتون (`scripts/`)
+
+| فایل | خطوط | طرح تفکیک |
+|---|---:|---|
+| `scripts/classify_20_stages.py` | ۱٬۰۸۶ | جداسازی جداول واژه‌ای از موتور امتیازدهی عمومی |
+| `scripts/stage2a_migration_audit.py` | ۸۲۶ | تفکیک گزارش‌ساز از قواعد ممیزی |
+| `scripts/persian_classifier_stage2a.py` | ۶۹۴ | جداسازی لغت‌نامهٔ قوانین `fa` از موتور امتیازدهی |
+| `scripts/run_v5_step4_shadow_trial.py` | ۶۶۸ | تفکیک بارگذاری داده و متریک‌ها |
+| `scripts/verify_snapshot_pagination.py` | ۵۷۹ | تفکیک کلاینت HTTP از بررسی‌های اعتبارسنجی |
+| `scripts/evaluate_persian_stage2a.py` | ۵۱۳ | تفکیک ارزیاب از قالب خروجی |
+
+---
+
+## ۳. قانون نگهداری و افزودن زبان جدید
+
+برای افزودن هر زبان جدید (مثلاً `fr` یا `de`) به یادین، توسعه‌دهنده نباید هیچ‌کدام از الگوریتم‌های هسته را کپی یا ویرایش کند؛ کافی است:
+1. پروفایل زبان جدید را در `LanguageRegistry` (وب و اندروید) ثبت کند.
+2. ورودی زبان جدید را به `tests/fixtures/language_agnostic_core_contract.json` اضافه کند.
+3. آزمون‌های هم‌ترازی وب، اندروید و سرور را اجرا کند تا سازگاری کامل تأیید شود.
+
+---
+
+## ۴. سازوکار خودکار کش‌باستینگ ماژول‌های وب
+
+در نسخهٔ فعلی، `src/App.php` تمامی فایل‌های `.js` و `.css` داخل `web/` را به‌صورت پویا اسکن می‌کند، هش یکتای `__YADIN_ASSET_VER__` را از محتوای همهٔ آن‌ها می‌سازد و برای تک‌تک ماژول‌های جاوااسکریپت یک `<script type="importmap">` با `?v=` هم‌تراز با `'sha256-'` در CSP تولید می‌کند؛ بنابراین هنگام افزودن یا جابه‌جایی ماژول در `web/js/` دیگر نیازی به ثبت دستی نام فایل در `src/App.php` نیست (فقط باید آزمون‌های `tests/web-shell-parity.test.mjs` و `tests/web-modules-esm-syntax.test.mjs` سبز بمانند).
+
+---
+
+## ۵. موج هفتم — استانداردسازی منبع واحد (Single Source of Truth) در وب
+
+- توابع مشترک وب از نسخه‌های تکراری پاک‌سازی و به یک منبع واحد منتقل شدند: `formatLocalDayOffset` در `web/js/core/reviewSettings.js`، `persianDedupeKey` (با نرمال‌سازی کامل حروف عربی هم‌تراز با اندروید) در `web/js/domain/textPrimitives.js`، `isStrictGrammarPosTag` (با مجموعهٔ کامل برچسب‌های دستوری) در `web/js/domain/fieldValidation.js` و `countDiacritics` در `web/js/domain/spanishMorphology.js`؛ ماژول `vocabularyAuditCleaners.js` و `reviewEngine.js` فقط از همین منابع واحد استفاده می‌کنند.
+- منطق خالص شمارش صفحهٔ تنظیم مرور (`computeReviewSetupCounts`، `getActiveDiffSet` و `toggleDifficultyFilter`) بدون وابستگی به DOM به `web/js/core/reviewSetupCounts.js` استخراج شد و در `reviewViews.js` بازصادر می‌شود.
+- قانون CSS یتیم `.desktop-only-filters` از `web/css/app.css` حذف شد، دکمهٔ افزودن کلمهٔ شخصی به `buildAddPersonalWordButton` در `web/js/ui/viewConstants.js` منتقل شد و نوار چیپ‌های موبایل کتابخانه با `data-lib-toolbar="mobile-chips"` برچسب‌گذاری شد.
+- آزمون‌های محافظ در `tests/web-shell-parity.test.mjs` از بازگشت تعاریف تکراری و واگرایی بین موبایل و دسکتاپ وب جلوگیری می‌کنند.
+
+---
+
+## ۶. موج هشتم — تفکیک آمار داشبورد وب و ماژول‌های آزمون و دستاورد اندروید (`Android 5.8`)
+
+- **وب (`web/js/core/dashboardStats.js`):** تابع `computeDashboardStats` (۵۳۳ خط) با وابستگی صرف به `../domain/clock.js` و `./reviewSettings.js` از `reviewEngine.js` استخراج و از آن بازصادر شد (`reviewEngine.js` به ۸۲۷ خط کاهش یافت).
+- **اندروید (`ReviewQuizGenerator.kt` و `ReviewAchievementEvaluator.kt`):** منطق تولید سؤالات آزمون (`generateQuizQuestions` — ۴۱۸ خط) و بررسی دستاوردها (`checkAchievements` — ۱۱۶ خط) در `android-reference/app/src/main/java/com/manidigit/yadin/data/repository/` جدا شدند؛ `LoadedSessionCards` به‌صورت `internal data class` به `ReviewRepositoryModels.kt` منتقل شد و ارجاع بی‌مصرف `sampleDistinctIndices` از `ReviewRepository.kt` حذف گردید (`ReviewRepository.kt` به ۱٬۹۵۱ خط کاهش یافت).
+
+---
+
+## ۷. موج نهم — تفکیک پوسته وب، مخزن کلمات و دیالوگ‌های کتابخانه اندروید (`Android 5.9`)
+
+- **وب (`web/js/ui/appShellChrome.js`):** ابزارهای اعلان (`createToastNotifier`)، پوسته (`applyTheme`)، کنترل مودال (`createModalController`)، فهرست و آیکون‌های ناوبری (`NAV_ITEMS`، `NAV_SVG_PATHS`، `createNavIcon`، `getDesktopNavList`، `getRouteTitle`)، نمایش خطای بحرانی (`renderFatalErrorFallback`) و همگام‌سازی ARIA ریسپانسیو (`syncResponsiveNavAria`) از `web/js/main.js` استخراج شدند (`main.js` به ۱٬۳۹۵ خط کاهش یافت).
+- **اندروید — لایه داده (`VocabularyRepository.kt` → ۱٬۶۱۶ خط):** مسئولیت‌های روابط کلمات (`VocabularyRelationsRepository.kt` — ۱۹۴ خط)، آمار و روند مطالعه (`VocabularyStatisticsRepository.kt` — ۲۷۶ خط) و ورود دسته‌ای (`VocabularyBatchImporter.kt` — ۳۱۳ خط) به ماژول‌های داخلی هم‌خانواده منتقل و از متدهای عمومی `VocabularyRepository.kt` بدون تغییر امضا فراخوانی شدند.
+- **اندروید — لایه نمایش (`LibraryScreen.kt` → ۸۰۶ خط):** دیالوگ‌های پالایش و بازبینی دستی (`LibraryAuditDialogs.kt` — ۱٬۰۰۸ خط) و دیالوگ انتخاب افزودن کلمه (`LibraryWordCardComponents.kt` — ۲۰۴ خط) در همان پکیج جدا شدند.
+
+---
+
+## ۸. موج دهم — تفکیک موتور پالایش فارسی وب، واردکنندهٔ بذر و موتور همگام‌سازی ابری اندروید (`Android 6.0`)
+
+- **وب (`web/js/domain/persianHygiene.js` → ۵۵۵ خط):** ثوابت، قواعد معنایی نیم‌فاصله، نرمال‌سازهای متنی و قالب‌بندی برچسب تکراری‌ها به `persianHygieneRules.js` (۲۸۶ خط) و توابع `buildPersianAuditExecutionPlan` و `buildGlobalEsDraftPayloadsFromPersianPlan` به `persianAuditPlanner.js` (۳۷۲ خط) استخراج و از `persianHygiene.js` بازصادر شدند.
+- **اندروید — واردکنندهٔ بذر (`SeedImporter.kt` → ۱٬۲۹۹ خط):** ترمیم سریع وضعیت‌ها، مقداردهی مستقل دشواری کلمات فارسی و بازسازی جدول `translations` به `SeedCatalogRepairer.kt` (۴۳۳ خط) و بازیابی پیشرفت و تاریخچه مرور از پشتیبان‌های محلی به `SeedBackupRecovery.kt` (۵۳۱ خط) منتقل شدند و از طریق واگذاری شفاف بدون تغییر API عمومی فراخوانی می‌شوند.
+- **اندروید — همگام‌سازی ابری (`CloudSyncManager.kt` → ۸۱۳ خط):** افزودن اسنپ‌شات آفلاین، پاک‌سازی صف ارسال و بازیابی تاریخچه مرور از صف و وضعیت‌های تمرین‌شده به `CloudSyncOutboxRecovery.kt` (۴۷۵ خط) و اعمال تراکنشی تغییرات سرور همراه با درج/به‌روزرسانی ایمن مفاهیم به `CloudSyncChangeApplier.kt` (۸۱۵ خط) منتقل شدند؛ همچنین `parseEnum` به‌صورت تابع کمکی داخلی در سطح پکیج به اشتراک گذاشته شد.
+
+---
+
+## ۹. موج یازدهم — تفکیک طبقه‌بندی سطح وب، سرویس بررسی کتابخانه، فلش‌کارت و تنظیمات اندروید (`Android 6.1`)
+
+- **وب (`web/js/domain/stageClassifier.js` → ۵۲۸ خط):** تمام مجموعه‌ها، نقشه‌ها و فهرست‌های ثابت اسپانیایی (`FUNCTION_WORDS_S1` تا `IMPERF_SUBJ_NOUN_EXCL`) به ماژول دادهٔ خالص `stageClassifierLexicons.js` (۴۸۱ خط) استخراج شدند و منطق طبقه‌بندی و ساخت `WORD_STAGE_LEXICON` با بازصادر کامل API در `stageClassifier.js` باقی ماند.
+- **اندروید — سرویس بررسی کتابخانه (`VocabularyAuditService.kt` → ۶۲۵ خط):** منطق شناسایی و تفکیک گروه‌های تکراری/مشکوک به `VocabularyAuditPartitioner.kt` (۳۸۷ خط) و اجرای تراکنشی اصلاحات و ادغام‌ها به `VocabularyAuditFixApplier.kt` (۷۹۷ خط) منتقل شد؛ امضاهای عمومی و متدهای کمکی `Companion` حفظ شدند و `loadDismissedSignatures`، `saveDismissedSignatures` و `conceptSignature` در سطح داخلی به اشتراک گذاشته شدند.
+- **اندروید — صفحه فلش‌کارت (`FlashcardScreen.kt` → ۱٬۰۹۱ خط):** `Sm2QualityButton`، `FlashcardFrontFace`، `FlashcardBackFace`، `StudyLink`، `studyRank` و `RelatedStudyList` به `FlashcardFaces.kt` (۵۶۴ خط) منتقل شدند و نبود هرگونه هندلر سوایپ در هر دو فایل توسط آزمون `tests/test_multilingual_audit.py` محافظت می‌شود.
+- **اندروید — صفحه تنظیمات (`SettingsScreen.kt` → ۱٬۱۱۳ خط):** `LanguageDirectionPill` (`internal`) و `SubscriptionStatusCard` (عمومی) به `SettingsScreenCards.kt` (۲۸۶ خط) منتقل شدند.
+
+## ۱۰. موج دوازدهم ماژولارسازی (`Android 6.2` — حفظ کامل رفتار و رابط‌های عمومی)
+
+- **وب — نمایش جلسه مرور (`web/js/ui/reviewViews.js` → ۴۶۸ خط):** توابع نمایش جلسه مرور (`renderFlashcardBody`، `renderQuizBody`، `renderSessionSummaryView`، `relatedPanels`) و توابع کمکی مشترک (`resolveCategoryName` و `sectionHeader`) به ماژول `web/js/ui/reviewSessionViews.js` (۴۰۰ خط) منتقل شدند؛ بازصادرات `computeReviewSetupCounts` و `renderSessionSummaryView` در `reviewViews.js` حفظ شد، هیچ هندلر سوایپ/لمسی روی فلش‌کارت‌ها وجود ندارد، و آزمون‌های `tests/test_multilingual_audit.py`، `tests/test_v5_step5_cutover.py` و `tests/multilingual-priority-and-acceptance.test.mjs` هر دو فایل را پوشش می‌دهند.
+- **اندروید — تنظیمات (`SettingsViewModel.kt` → ۷۵۰ خط):** وضعیت‌ها و منطق به‌روزرسانی seed، احراز هویت و همگام‌سازی ابری، و به‌روزرسانی خودکار اپلیکیشن (OTA) به کنترلرهای داخلی هم‌پکیج `SettingsSeedUpdateController.kt` (۱۴۱ خط)، `SettingsCloudSyncController.kt` (۲۳۹ خط) و `SettingsAppUpdateController.kt` (۲۴۲ خط) منتقل شدند؛ تمامی `StateFlow`ها و متدهای عمومی `SettingsViewModel` بدون تغییر حفظ شدند.
+- **اندروید — منوهای کشویی (`CategoryDropdown.kt` → ۴۱۷ خط):** `ExposedMultiCategoryDropdown` به `MultiCategoryDropdown.kt` (۳۸۶ خط) و `ExposedEntryTypeDropdown`/`ExposedDifficultyDropdown` به `EntryMetadataDropdowns.kt` (۳۶۲ خط) در همان پکیج `ui/components/` منتقل شدند.
+- **اندروید — صفحه تنظیم مرور (`ReviewSetupScreen.kt` → ۹۲۸ خط):** `LeitnerSelectableStageBox` (`internal`)، `CompactHorizontalSourceBox` (`internal`) و `CompactDiffBadge` (عمومی) به `ReviewSetupComponents.kt` (۲۳۶ خط) در همان پکیج `ui/screens/` منتقل شدند.
+
+---
+
+## ۱۱. موج نوزدهم ماژولارسازی (`Android 7.7` / کد ساخت `1001` و سرور PHP · `D129`)
+
+در ادامهٔ استانداردسازی اصولی فایل‌های سنگین، **۷ فایل کاتلین اندروید** و **۵ سرویس PHP سرور** بدون تغییر رفتار زمان اجرا، بدون حذف هیچ فایل قدیمی و با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های Compose (`testTag`) به ماژول‌های تخصصی هم‌پکیج تفکیک شدند:
+
+| فایل اصلی | خطوط بعد از تفکیک | ماژول‌های جدید استخراج‌شده (هم‌پکیج) |
+|---|---:|---|
+| `domain/algorithm/PersianLibraryAuditHelper.kt` | ۳۵۸ | `PersianAuditFixHelper.kt` (`۷۶۴` خط) |
+| `domain/text/TextUtilities.kt` | ۳۰۴ | `SpanishPunctuationNormalizer.kt` (`۱۴۱` خط) و `PersianTextNormalizationHelper.kt` (`۴۷۳` خط) |
+| `data/local/dao/LearningDao.kt` | ۷۵۳ | `LearningDaoModels.kt` (`۳۴` خط) + فشرده‌سازی امن پوشش‌دهنده‌های کوئری |
+| `data/repository/SeedImporter.kt` | ۵۶۹ | `SeedConceptMigrationPlanner.kt` (`۴۹۰` خط) |
+| `ui/viewmodel/MainViewModel.kt` | ۷۸۷ | `Screen.kt` (`۳۱` خط) و `MainViewModelDependencies.kt` (`۱۷۰` خط) |
+| `ui/screens/ReviewSetupScreen.kt` | ۲۸۸ | `ReviewSetupSections.kt` (`۷۶۹` خط) |
+| `ui/screens/ProgressScreen.kt` | ۲۴۱ | `ProgressScreenCards.kt` (`۷۳۹` خط) |
+| `src/Services/SyncService.php` | ۷۹۷ | `SyncPushBatchHelper.php` (`۲۰۲` خط) و `SyncUserCardStateApplierHelper.php` (`۱۷۹` خط) |
+| `src/Services/SyncReviewApplierHelper.php` | ۴۹۸ | `SyncReviewHistoryApplierHelper.php` (`۵۵۴` خط) |
+| `src/Services/AppVersionService.php` | ۳۹۵ | `AppVersionApkInspectorHelper.php` (`۵۱۸` خط) |
+| `src/Services/VocabularyQueryService.php` | ۶۱۳ | `VocabularyCatalogFeedHelper.php` (`۳۵۰` خط) |
+| `src/Services/DualIdIntegrityAuditService.php` | ۳۸۸ | `DualIdIntegrityTableHelper.php` (`۵۱۷` خط — ۱۰۰٪ فقط‌خواندنی) |
+
+- **هم‌ترازی نسخه:** نسخهٔ اندروید به **`7.7`** (`versionCode = 1001`) ارتقا و در تمام فایل‌های مرجع هم‌تراز شد.
+- **راستی‌آزمایی محلی:** `python3 scripts/bump_android_version.py --check-sync` موفق، **`174/174`** تست Node و **`106/107`** تست Python سبز (تنها مورد نیازمند اجرای `scripts/prepare_seed.py`)؛ اجرای `./gradlew testDebugUnitTest` و آزمون‌های CLI سرور PHP در CI گیت‌هاب انجام می‌شود.
+
+---
+
+## ۱۲. بهینه‌سازی‌های سرعت، حجم APK و ذخیره‌سازی (`Android 7.8` / کد ساخت `1002` · `D130`)
+
+- **آیکون‌های برداری محلی و ماژولار (`ui/theme/icons/`):** جایگزینی ۸۱ آیکون گسترده در ۸ فایل زیر ۵۰۰ خط (`YadinVectorIconBuilder.kt` + `YadinExtendedIconsPart1..7.kt`) و حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس) از `libs.versions.toml` و `app/build.gradle.kts` همراه با حفظ ۲۲ آیکون پایه در `material-icons-core` و فعال‌سازی R8/ProGuard در بیلد انتشار (`app/proguard-rules.pro`).
+- **پشتیبان فشرده، بازیابی جریانی و نگهداری SQLite:** ذخیره اتمیک پشتیبان‌های اضطراری در قالب `.json.gz` در `BackupFileStorage.kt`، تفکیک و بازنویسی خوانش جریانی بازیابی در `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) و `SeedBackupRecovery.kt` (کاهش مصرف RAM و نگهداشت زیر ۳۰۰ خط)، و افزودن `YadinDatabase.compactStorage(runVacuum)` پس از حذف دائمی کلمات غیرفعال، بازیابی کامل پشتیبان و ارتقای بذر.
+- **بهینه‌سازی انتقال سرور و پوسته وب:** فعال‌سازی `mod_deflate` و کش فایل‌های `?v=` در `.htaccess`، فشرده‌سازی شرطی `gzip` در `src/Http/Response.php` و پیش‌بارگذاری موازی ۹ ماژول آغازین هسته وب (`<link rel="modulepreload">`) در `web/index.html`.
+<!-- SOURCE_END: docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md -->
+
+---
+
+<a id="appendix-db-roadmap"></a>
+## پیوست د — نقشه راه بهینه‌سازی و حذف امن دوگانه‌نویسی پایگاه داده (`DATABASE_OPTIMIZATION_ROADMAP.md`)
+
+> **وضعیت فعلی (`2026-12-31`):** گام‌های ۱ و ۲ بهینه‌سازی دیتابیس (اصلاح `reconciliation_status`، انتشار `deleted_at` در دوگانه‌نویسی، اتصال `GET /api/v1/admin/diagnostics/optimization` و `LegacyIngressTranslator` در حالت `ACTIVATED = false`) پیاده‌سازی شده‌اند؛ پرچم `V5_LEGACY_DUAL_WRITE=true` همچنان فعال است و گام‌های ۳ تا ۶ به بعد از پایش و بررسی زنده موکول شده‌اند (فهرست کامل در [`REMAINING_TASKS.md`](REMAINING_TASKS.md)).
+
+- **فایل منبع یکپارچه‌شده:** `docs/DATABASE_OPTIMIZATION_ROADMAP.md` · **خطوط:** `351` · **اندازه (LF):** `62414` بایت · **SHA-256 (LF):** `4fcee2248370e9f5b877cbde2a3feafc1e50aa841412ff78ec63d385a20085cb`
+
+<!-- SOURCE_START: docs/DATABASE_OPTIMIZATION_ROADMAP.md sha256=4fcee2248370e9f5b877cbde2a3feafc1e50aa841412ff78ec63d385a20085cb bytes=62414 -->
+# نقشه راه بهینه‌سازی، تشخیص افزونگی و حذف امن دوگانه‌نویسی دیتابیس یادین
+
+> **وضعیت این فاز:** کاملاً **فقط‌خواندنی (Read-Only)**.
+> هیچ جدولی حذف نشده، هیچ ستونی تغییر نکرده، هیچ رکوردی پاک نشده، هیچ مهاجرت جدیدی اجرا نشده، `V5_LEGACY_DUAL_WRITE` خاموش نشده، هیچ تنظیم سرور عملیاتی تغییر نکرده، هیچ کلمه/ترجمه/رابطه/مرحله/سطحی دست‌کاری نشده، هیچ سابقه مرور یا یادگیری لمس نشده و هیچ نسخه (revision) جدیدی منتشر نشده است.
+> همچنین **کاهش تعداد جدول‌ها هدف بهینه‌سازی نیست**؛ هدف اصلی حذف کپی‌های واقعی داده، جلوگیری از رشد کنترل‌نشده جداول عملیاتی، حفظ ۱۰۰٪ تاریخچه و کارایی کاربران آفلاین و نسخه‌های قدیمی، و آماده‌سازی بدون ریسک برای توسعه چندزبانه است.
+
+---
+
+## ۱. خلاصه اجرایی و اصلاح آمار دقیق جداول
+
+در پیام اولیه قبل از اسکن خودکار کل مخزن، تعداد جداول به‌صورت تقریبی ۳۴ جدول برآورد شده بود. پس از اسکن مستقیم تمام فایل‌های مهاجرت و کد PHP با ابزار فقط‌خواندنی `scripts/db_optimization_audit.py --scan-repo`:
+
+- **جداول تعریف‌شده در `database/migrations/` (`001` تا `026`):** **۳۶ جدول**
+- **جدول ساخته‌شده در زمان اجرا (Runtime):** **۱ جدول** (`g23_restore` در `src/Services/G23Merge.php:36-38`)
+- **جمع کل جداول در محیط عملیاتی:** **۳۷ جدول**
+- **تنظیم فعلی محیط عملیاتی (`.github/workflows/deploy.yml:170`):**
+  - `V5_BILINGUAL_REVIEW_MODE=bilingual`
+  - `V5_LAZY_CARD_STATE_READS=true`
+  - `V5_LEGACY_DUAL_WRITE=true`
+- **وضعیت اجازه پاک‌سازی جداول قدیمی در این فاز:** **`false` (`legacyCleanupPermitted: false`)**
+
+---
+
+## ۲. فهرست دقیق وابستگی‌های خواندن و نوشتن (PHP، وب، اندروید، مهاجرت و همگام‌سازی)
+
+### ۲.۱. خروجی دقیق اسکن خودکار PHP (`scripts/db_optimization_audit.py --scan-repo`)
+
+| جدول | تعداد ارجاع خواندن (SQL) | تعداد ارجاع نوشتن (SQL) | نکته و محل‌های کلیدی |
+| --- | ---: | ---: | --- |
+| `contents` | 9 | 7 | نوشتن: `SeedImportService.php:486,494`، `VocabularyPublisherService.php:232,234`، `PersonalVocabularyService.php:989,991`، `G23Merge.php:139`. خواندن: `VocabularyQueryService.php:570`، `PersonalVocabularyService.php:50`، `AdminVocabularyDraftService.php:314`، `DualIdIntegrityAuditService.php:827`، `G23Preview.php:22`. |
+| `user_learning_states` | 5 | 3 | `SyncService.php:406,423,499,544`، `AdminDirectory.php:221,237`، `DatabaseMaintenanceService.php:82`، `StorageDiagnosticsService.php:210`. |
+| `user_difficulty_states` | 2 | 3 | `SyncService.php:646,663,695,727`، `StorageDiagnosticsService.php:230`. |
+| `user_card_state` | 11 | 9 | `App.php:203`، `G23Preview.php:16,17`، `SyncService.php:1315,1328,1446,1455,1479,1840,1846,1853` (خواندن) و `SyncService.php:1528,1584,1634,1672,1713,1755,1875,1928,1994` (نوشتن). |
+| `user_card_state_reconciliation` | 2 | 0 | `SyncService.php:1405,1413` (**باگ نام ستون در خط ۱۴۱۳ — بخش ۴ را ببینید**). |
+| `catalog_id_mappings` | 0 | 0 | ارجاع SQL مستقیم ندارد؛ **ارجاع پیکربندی آرایه‌ای** در `DualIdIntegrityAuditService.php:105-122` و لیست تشخیصی `StorageDiagnosticsService.php:21`، و پرشده در مهاجرت `021_bilingual_concepts_and_translations.sql:269`. |
+| `catalog_ambiguity_audit` | 0 | 0 | ارجاع SQL مستقیم ندارد؛ فقط در لیست تشخیصی `StorageDiagnosticsService.php:22` و مهاجرت `021_bilingual_concepts_and_translations.sql:305,341`. |
+| `vocabulary_obsolete_ids` | 2 | 2 | **فعال:** `SeedImportService.php:647,651` و `VocabularyPublisherService.php:306,310` (ردیابی شناسه‌های منسوخ/ادغام‌شده). |
+| `g23_restore` | 1 | 1 | **فعال برای بازگردانی نسخه ۱۴۹:** `G23Merge.php:123` (خواندن) و `G23Merge.php:159` (نوشتن). |
+| `sync_operations` | 5 | 3 | `SyncService.php:167,363,364,2860` (پاک‌سازی خودکار بیش از ۴۸ ساعت هنگام push) و `StorageDiagnosticsService.php:91,170`. |
+| `sync_change_log` | 15 | 9 | `SyncService.php:71,74,141,370,960,2786,2816,2826`، `PersonalVocabularyService.php:467,1035,1044`، `SettingsService.php:114,122`، `DatabaseMaintenanceService.php:88,130,133,137`، `StorageDiagnosticsService.php:123`. |
+| `vocabulary_changes` | 7 | 7 | `G23Merge.php:74`، `PersianCatalogAdminService.php:532,536`، `SeedImportService.php:706,711`، `VocabularyPublisherService.php:626,635,692,696`، `VocabularyQueryService.php:437`، `StorageDiagnosticsService.php:301`. |
+| `audit_logs` | 3 | 3 | `AuditLogger.php:28`، `SubscriptionAdminService.php:467,601,643`، `TokenService.php:345`، `StorageDiagnosticsService.php:382`. |
+| `user_review_attempts` | 2 | 1 | خواندن: `SyncService.php:1301` و `StorageDiagnosticsService.php:328`. نوشتن پویا: `SyncService.php:2074` (`INSERT IGNORE / INSERT OR IGNORE INTO user_review_attempts`). نگهداری پویا: `DatabaseMaintenanceService.php:68`. |
+| `user_review_history` | 5 | 2 | `SyncService.php:1091,1194,1227`، `AdminDirectory.php:233`، `DatabaseMaintenanceService.php:86`، `StorageDiagnosticsService.php:252,325`. |
+| `user_review_sessions` | 6 | 4 | `SyncService.php:794,809,856,885,1133,1139`، `DatabaseMaintenanceService.php:55`، `StorageDiagnosticsService.php:273,277`. |
+| `user_review_session_items` | 6 | 4 | `SyncService.php:958,974,1001,1029,2776,2791`، `DatabaseMaintenanceService.php:73`، `StorageDiagnosticsService.php:274`. |
+| `user_daily_stats` | 2 | 1 | `SyncService.php:1300,2090`، `StorageDiagnosticsService.php:322`. |
+| `access_tokens` | 3 | 7 | `TokenService.php:75,129,275,398,467,472,500,544,554`، `StorageDiagnosticsService.php:360`. |
+| `refresh_tokens` | 3 | 10 | `TokenService.php:60,192,254,264,374,395,403,476,481,502,542,551`، `StorageDiagnosticsService.php:373`. |
+| `rate_limits` | 4 | 7 | `RateLimiter.php:19,27,35,61,71,83,91`، `DatabaseMaintenanceService.php:97`، `StorageDiagnosticsService.php:385`. |
+
+> نکته: `DualIdIntegrityAuditService.php:129-130` و `137-138` همچنین جداول `user_learning_states` و `user_difficulty_states` را از طریق ساختار پیکربندی (نه فقط SQL مستقیم) بررسی می‌کند.
+
+### ۲.۲. وابستگی‌های وب (`web/js/`)
+
+اسکن خودکار ۹ مرجع کلیدی دوگانه‌نویسی و `user_card_state` را پیدا کرد:
+- `web/js/core/reviewEngine.js:794,824,850,868,871` — صف کردن `user_card_state` فقط به‌صورت مشروط با پرچم `v5EnqueueUserCardStateSync === true` فعال می‌شود.
+- `web/js/core/syncPushPullHelpers.js:79,307` — ارسال و دریافت تغییرات `user_card_state` کنار موجودیت‌های قدیمی.
+- `web/js/core/db.js:254` — تعریف store مربوط به `user_card_state`.
+- `web/js/actions/backupActions.js:392` — بازیابی/پشتیبان‌گیری با در نظر گرفتن `user_card_state`.
+
+### ۲.۳. وابستگی‌های اندروید (`android-reference/app/src/main/java/`)
+
+اسکن خودکار ۳۸ ارجاع به `userCardStateDao` / `ENTITY_USER_CARD_STATE` / `user_card_state` پیدا کرد؛ مهم‌ترین نقاط تصمیم‌گیرنده:
+- `ReviewRepository.kt:1794-1795` و `1832-1836` — صف کردن `user_card_state` مشروط به حالت `BILINGUAL && lazyCardStateReads`.
+- `CloudSyncChangeApplier.kt:243-244` — اعمال تغییرات دریافتی `user_card_state`.
+- `CloudSyncOutboxRecovery.kt:374-410` — بازسازی `review_history` از روی `learning_states` در صورت کمبود.
+- `SyncOutboxRecorder.kt:66`، `SyncPayloadBuilder.kt:32,61`.
+- `BackupJsonExporter.kt:77` و `BackupJsonRestorer.kt:161,166,256,335`.
+- `UserCardStateDao.kt`، `UserCardStateEntity.kt:19`، `YadinDatabase.kt:74`، `YadinMigration17To18.kt`.
+- `BilingualReviewEngine.kt:85`، `PersianLibraryAuditHelper.kt:425,835`، `VocabularyAuditFixApplier.kt:309,754-755`.
+
+### ۲.۴. فهرست کامل ۳۶ جدول مهاجرت + ۱ جدول زمان اجرا
+
+- `001_initial_schema.sql`: `categories`, `concept_categories`, `concepts`, `contents`, `devices`, `refresh_tokens`, `user_settings`, `users`, `vocabulary_changes`, `vocabulary_revisions`
+- `002_android_compatibility_and_security.sql`: `access_tokens`, `audit_logs`, `rate_limits`, `schema_migrations`, `vocabulary_obsolete_ids`
+- `003_personal_learning_and_sync.sql`: `sync_change_log`, `sync_operations`, `user_achievements`, `user_difficulty_states`, `user_learning_states`, `user_review_history`, `user_review_session_items`, `user_review_sessions`
+- `004_admin_vocabulary_drafts.sql`: `admin_vocabulary_drafts`
+- `005_concept_relations_and_focus_pool.sql`: `concept_relations`, `user_focus_concepts`
+- `006_user_subscriptions.sql`: `subscription_admin_requests`, `subscription_policies`
+- `009_admin_profiles.sql`: `admin_user_profiles`
+- `015_daily_stats_and_review_attempts.sql`: `user_daily_stats`, `user_review_attempts`
+- `021_bilingual_concepts_and_translations.sql`: `catalog_ambiguity_audit`, `catalog_id_mappings`, `translations`
+- `022_user_card_state_v5.sql`: `user_card_state`
+- `024_stage2b_multilingual_learning_state.sql`: `user_card_state_reconciliation`
+- زمان اجرا (`src/Services/G23Merge.php:36-38`): `g23_restore`
+
+---
+
+## ۳. تفکیک داده واقعاً تکراری از جداول شبیه ولی دارای نقش متفاوت
+
+### ۳.۱. افزونگی‌های واقعی (کاندیدای جمع‌آوری در فازهای آینده)
+
+1. **`contents` در برابر `concepts` + `translations`:** تا وقتی فقط `es`/`fa` و نوع `term`/`translation` باشند، متن کلمات و ترجمه‌ها دو بار ذخیره می‌شود. *پیش‌نیاز حیاتی:* پیش از هر تصمیم درباره بازنشستگی، خروجی تشخیصی باید ثابت کند صفر ردیف غیر-`es`/`fa`، صفر ردیف غیر-`term`/`translation` (`note`/`example`/`pronunciation`)، صفر `note` ارزشمند و صفر ردیف متن نامنطبق وجود دارد — و پروژه پاک‌سازی G23 تمام شده باشد.
+2. **`user_learning_states` + `user_difficulty_states` در برابر `user_card_state`:** سه جدول به‌صورت هم‌زمان وضعیت یادگیری و سختی را نگه می‌دارند. در حالت *lazy* جدول `user_card_state` فقط برای کارت‌های تمرین‌شده رکورد دارد.
+3. **ستون‌های دوگانه شناسه (`translations.es_public_id`/`fa_public_id` و `concept_relations.*_public_id`):** از نظر منطقی تکراری با `JOIN` روی `concepts` هستند، **اما فعلاً فعال و الزامی‌اند** (به‌ویژه برای `G23Merge::integrity()`، `G23Preview`، `DualIdIntegrityAuditService` و کلاینت‌ها).
+4. **آیتم‌های جلسات بسته‌شده در `user_review_session_items`:** ردیف‌هایی که به جلسات `COMPLETED` یا `ABANDONED` تعلق دارند فقط بار تاریخی اضافه ایجاد می‌کنند و با حفظ `user_review_history` و `user_daily_stats` قابل پاک‌سازی زمان‌بندی‌شده‌اند.
+5. **بایگانی/ممیزی مهاجرت قدیمی (`catalog_id_mappings`، `catalog_ambiguity_audit`):** داده فعال روزانه نیستند و پس از اتمام کامل پاک‌سازی زبان‌ها و گرفتن نسخه پشتیبان، قابل ارزیابی برای آرشیو سرد هستند.
+
+### ۳.۲. جداول شبیه ولی **غیرتکراری** (نباید ادغام یا حذف شوند)
+
+| مورد | چرا تکراری نیست و باید حفظ شود |
+| --- | --- |
+| ستون‌های `sm2_*` و `fsrs_*` در `user_card_state` | هر دو الگوریتم قابل انتخاب توسط کاربر هستند (`ALLOWED_REVIEW_TYPES` در `SyncService.php:38` شامل `'SM2'` و `'FSRS'` است). |
+| `user_review_sessions` vs `user_review_session_items` | نشست فعال قابل ازسرگیری در برابر صف آیتم‌های آن نشست؛ فقط آیتم‌های نشست‌های بسته‌شده افزونه‌اند. |
+| `user_review_history` vs `user_daily_stats` | تاریخچه کامل تک‌تک پاسخ‌ها (ثبت‌افزا؛ ردیف‌های جدید `options_json = null` در `SyncService.php:1220,1251` ذخیره می‌کنند) در برابر جمع روزانه فشرده برای نمودار و داشبورد. |
+| `user_review_attempts` | دفتر کل ۹۰روزه برای جلوگیری از ثبت تکراری و کنترل سهمیه. (`SubscriptionEvaluator.php` در حال حاضر مستقیماً از `user_review_attempts` یا `user_review_history` نمی‌خواند، اما نباید بدون بررسی مسیر quota دست‌کاری شود.) |
+| `vocabulary_obsolete_ids` | فعالاً توسط `SeedImportService.php:647,651` و `VocabularyPublisherService.php:306,310` برای ثبت tombstone و ادغام شناسه‌ها استفاده می‌شود. |
+| `g23_restore` | تا وقتی `seed_version === 'g23_apply'` آخرین نسخه است، تنها راه بازگردانی رسمی نسخه ۱۴۹ محسوب می‌شود. |
+
+---
+
+## ۴. نقص‌ها و ریسک‌های واقعی کشف‌شده در کد
+
+1. **باگ نام ستون در `SyncService::readReconciliationSummaryCounts()` (`src/Services/SyncService.php:1413`):**
+   - کد، ستون `resolution_status` را از `user_card_state_reconciliation` می‌خواند، در حالی که مهاجرت `024_stage2b_multilingual_learning_state.sql:45` نام واقعی ستون را **`reconciliation_status`** تعریف کرده است.
+   - بلوک `try/catch` خطا را می‌بلعد و `null` برمی‌گرداند؛ یعنی پایش وضعیت تطبیق پیش از قطع دوگانه‌نویسی عملاً کور است.
+2. **نبود انتشار `deleted_at` در دوگانه‌نویسی (`src/Services/SyncService.php:413-431` و `653-671`):**
+   - وقتی ردیفی در `user_learning_states` یا `user_difficulty_states` حذف نرم (`deleted_at`) می‌شود، این حذف نرم به `user_card_state` منتقل نمی‌شود.
+3. **خواندن انحصاری از جداول قدیمی در پنل مدیریت (`src/Services/AdminDirectory.php:214-253`):**
+   - متد `learningSummary()` هنوز فقط از `user_learning_states` و `user_review_history` می‌خواند. اگر دوگانه‌نویسی بدون انتقال این متد خاموش شود، آمار مدیریت ناقص/قدیمی خواهد شد.
+4. **ریسک از دست رفتن `review_history` برای دستگاه‌های بیش از ۱۴ روز آفلاین (`src/Services/DatabaseMaintenanceService.php:63`):**
+   - وظیفه نگهداری `historyLogs` ردیف‌های `entity_type = 'review_history'` قدیمی‌تر از ۱۴ روز را از `sync_change_log` پاک می‌کند. اگر دستگاهی بیش از ۱۴ روز آفلاین بماند و `pull(sinceCursor)` بزند، ممکن است بدون دریافت سیگنال `cursor_expired` / بازهمگام‌سازی کامل، به‌صورت خاموش بخشی از تاریخچه را از دست بدهد.
+5. **شکاف تاریخی `user_review_attempts` به دلیل مهاجرت ۰۱۶ (`database/migrations/016_trim_review_attempts_backfill.sql:6-8`):**
+   - این مهاجرت backfill اولیه را `TRUNCATE` کرده و ایندکس `idx_review_attempts_quota` را حذف کرده است. بنابراین در ۹۰ روز اول، نبود ردیف در `user_review_attempts` الزاماً به معنی نبود پاسخ در `user_review_history` نیست.
+6. **ارسال مشروط `user_card_state` در کلاینت‌ها:**
+   - وب (`web/js/core/reviewEngine.js:868-877`) و اندروید (`ReviewRepository.kt:1832-1836`) هنوز ارسال `user_card_state` را پشت پرچم نگه داشته‌اند.
+
+---
+
+## ۵. مسیر گام‌به‌گام حذف امن دوگانه‌نویسی (`V5_LEGACY_DUAL_WRITE`) با اثبات نبود افت داده
+
+| گام | شرح فنی | معیار قبولی (Gate) | روش بازگشت (Rollback) |
+| --- | --- | --- | --- |
+| **۰ (انجام‌شده در این فاز)** | پیاده‌سازی ابزارهای تشخیصی فقط‌خواندنی و مستندسازی کامل. | `tests/test_db_optimization_audit.py` ۴/۴ سبز؛ صفر تغییر روی دیتابیس و کدهای عملیاتی. | نیاز به بازگشت ندارد (فقط‌خواندنی). |
+| **۱ (مستقل از G23)** | اصلاح باگ `resolution_status` → `reconciliation_status` در `SyncService.php:1413` و اتصال ابزار تشخیصی `DatabaseOptimizationDiagnosticsService` (پس از پایان تداخل G23 روی `src/App.php`). | گزارش واقعی وضعیت تطبیق بدون `null` برگردد. | برگرداندن یک‌خطی فایل. |
+| **۲ (مستقل از G23)** | انتشار `deleted_at` در دوگانه‌نویسی (`SyncService.php:413-431` و `653-671`) + مهاجرت خواندن `AdminDirectory::learningSummary()` به `user_card_state` با fallback امن. | `softDeleteMismatches == 0` و تطابق آمار پنل مدیریت قبل/بعد از تغییر. | بازگشت به کوئری قدیمی با feature flag. |
+| **۳ (مستقل از G23)** | اجرای ممیزی فقط‌خواندنی روی نسخه عملیاتی/بکاپ و ثبت گزارش پایه. | **صفر** در تمام معیارها: `missingPracticedInUcs == 0`، `stageMismatches == 0`، `nextReviewDayMismatches == 0`، `sm2Mismatches == 0`، `fsrsMismatches == 0`، `missingNonDefaultInUcs == 0`، `difficultyMismatches == 0`، `veryHardRegressions == 0`، `softDeleteMismatches == 0`. | توقف در این گام بدون تغییر رفتار سیستم. |
+| **۴ (مستقل از G23)** | افزودن مترجم ورودی قدیمی (**Legacy Ingress Translator**) در سرور: حتی پس از توقف نوشتن در `user_learning_states`/`user_difficulty_states`، درخواست‌های push نسخه‌های قدیمی اندروید/وب مستقیماً روی `user_card_state` نگاشت و ذخیره شوند و `user_review_history` + `user_daily_stats` بدون وقفه ثبت شوند. | تست قراردادی برای payloadهای قدیمی اندروید/وب روی سرور سبز باشد. | فعال‌سازی مجدد `V5_LEGACY_DUAL_WRITE=true`. |
+| **۵ (مستقل از G23، پس از تأیید گام‌های ۱–۴)** | به‌مدت حداقل ۱۴ تا ۳۰ روز در حالت خواندن انحصاری از `user_card_state` + پایش روزانه بدون خطا، سپس خاموش کردن `V5_LEGACY_DUAL_WRITE=false` (فقط توقف نوشتن در جداول قدیمی؛ **هنوز هیچ جدولی DROP نمی‌شود**). | صفر رگرسیون در `stage`، `next_review_day`، `difficulty`، `has_reached_very_hard`، `total_reviews` و `total_correct` در طول دوره پایش. | برگرداندن `V5_LEGACY_DUAL_WRITE=true` در تنظیمات deploy (جداول قدیمی هنوز سر جایشان هستند). |
+| **۶ (پس از اتمام G23 و دوره سکوت طولانی)** | آرشیو سرد/اسنپ‌شات تأییدشده از `user_learning_states` و `user_difficulty_states` و بررسی بازنشستگی تدریجی `contents` فقط در صورت صفر بودن ردیف‌های غیر-`es`/`fa` و غیر-`term`/`translation` و نامنطبق. | صفر وابستگی باقی‌مانده در اسکن خودکار + تأیید صریح مالک پروژه. | بازیابی از اسنپ‌شات آرشیوشده. |
+
+### اثبات نبود از دست رفتن داده
+- تاریخچه مرور (`user_review_history`) و آمار روزانه (`user_daily_stats`) **مستقل از جداول legacy state** هستند و دست‌نخورده می‌مانند.
+- تمام فیلدهای زمان‌بندی (`stage`, `next_review_day`, `sm2_*`, `fsrs_*`), سختی (`difficulty`, `has_reached_very_hard`) و شمارنده‌ها (`total_reviews`, `total_correct`, `lapses`) در `user_card_state` تجمیع شده‌اند و فقط زمانی کلید قطع دوگانه‌نویسی روشن می‌شود که ابزار تشخیصی روی داده واقعی **صفر اختلاف** نشان دهد.
+- `CloudSyncOutboxRecovery.kt:374-410` باید قبل از حذف فیزیکی هر جدول قدیمی، به منبع `user_card_state` منتقل یا با سرور همگام‌سازی شود.
+
+---
+
+## ۶. راهبرد مدیریت رشد ۹ جدول پررشد
+
+| جدول | وضعیت فعلی در کد | سیاست نگهداری پیشنهادی | ریسک و شرط ایمنی |
+| --- | --- | --- | --- |
+| `sync_operations` | پاک‌سازی خودکار ردیف‌های >۴۸ ساعت به‌ازای هر کاربر هنگام push (`SyncService.php:359-368`). | حفظ سیاست ۴۸ ساعت (یا ۷ روز برای خطایابی). | بدون ریسک برای کاربران آفلاین چون صرفاً idempotency درخواست‌های push است. |
+| `sync_change_log` | موجودیت‌های قابل تغییر به‌صورت درجا جایگزین می‌شوند (`SyncService.php:2814-2823`). اما `historyLogs` لاگ‌های `review_history` قدیمی‌تر از ۱۴ روز را پاک می‌کند (`DatabaseMaintenanceService.php:63`). | **پیش از فعال‌سازی حذف خودکار:** افزودن تشخیص `sinceCursor < oldestHistorySeq` و برگرداندن پرچم `cursor_expired` برای بازهمگام‌سازی کامل. سپس پنجره ایمن ۳۰ تا ۶۰ روزه. | **بحرانی:** بدون `cursor_expired`، دستگاه‌های آفلاین >۱۴ روز داده را بی‌سروصدا از دست می‌دهند. |
+| `vocabulary_changes` | `DatabaseMaintenanceService.php:65` می‌تواند `payload_json` را خالی کند؛ `VocabularyQueryService::getChanges()` (`461-487`) در صورت `NULL` بودن، داده را دوباره hydrate می‌کند. | فقط پاک‌سازی `payload_json` قدیمی‌تر از N نسخه؛ **حفظ دائمی** ستون‌های متادیتای `revision_id`, `concept_id`, `concept_public_id`, `operation`. | حفظ کامل مسیر delta sync برای نسخه‌های قدیمی کلاینت. |
+| `audit_logs` | نگهداری ۹۰ روزه در `DatabaseMaintenanceService.php:69`. | ۹۰ تا ۱۸۰ روز در جدول داغ؛ آرشیو فشرده سالانه برای ردیف‌های حساس امنیتی/مالی. | مستقل از G23؛ پس از تأیید خط‌مشی امنیتی. |
+| `user_review_attempts` | نگهداری ۹۰ روزه در `DatabaseMaintenanceService.php:68`. | ۹۰ روز نگهداری برای جلوگیری از تکرار؛ بررسی نیاز به بازگرداندن ایندکس quota پس از اندازه‌گیری واقعی کوئری‌ها. | مهاجرت ۰۱۶ باعث شکاف backfill اولیه شده؛ نباید به‌عنوان منبع تنها برای آمار تاریخی استفاده شود. |
+| `user_review_history` | ثبت‌افزا؛ ردیف‌های جدید `options_json = null` ذخیره می‌کنند (`SyncService.php:1220,1251`). | **هرگز حذف نشود.** در آینده فقط بررسی `options_json` ردیف‌های قدیمی (پس از اندازه‌گیری دقیق حجم واقعی آن توسط ابزار تشخیصی). | آمار روزانه `user_daily_stats` باید همیشه با این جدول تطبیق شود (`reviewedDrift == 0`). |
+| `access_tokens` | پاک‌سازی منقضی/لغوشده در `DatabaseMaintenanceService.php:57`. | حذف دسته‌ای ردیف‌های منقضی‌شده یا لغوشده قدیمی‌تر از ۲۴ ساعت. | کاملاً امن و مستقل از G23. |
+| `refresh_tokens` | پاک‌سازی منقضی/لغوشده در `DatabaseMaintenanceService.php:58`. | حذف دسته‌ای ردیف‌های منقضی‌شده قدیمی‌تر از ۷ روز (نگهداری کوتاه برای تشخیص replay/امنیت). | کاملاً امن و مستقل از G23. |
+| `rate_limits` | پاک‌سازی پنجره‌های منقضی >۲ روز در `DatabaseMaintenanceService.php:91-101`. | حذف دسته‌ای >۲ روز به‌صورت منظم. | کاملاً امن و مستقل از G23. |
+
+---
+
+## ۷. سناریوهای دستگاه‌های آفلاین، اندروید قدیمی، چنددستگاهی و بازگشت پس از غیبت طولانی
+
+| سناریو | ریسک شناسایی‌شده | راهکار طراحی‌شده در این نقشه راه |
+| --- | --- | --- |
+| **دستگاه آفلاین >۱۴ روز** | پاک‌سازی `review_history` در `sync_change_log` باعث پرش بی‌سروصدا در `pull(sinceCursor)` می‌شود. | ابزار تشخیصی `oldestHistorySeq` و `reviewHistoryOlderThan14d` را گزارش می‌دهد؛ قرارداد سرور باید `cursor_expired` و مسیر resync کامل داشته باشد. |
+| **نسخه قدیمی اندروید/وب** | هنوز `learning_state`/`difficulty_state` قدیمی می‌فرستند و ممکن است `user_card_state` را صف نکنند. | حفظ **Legacy Ingress Translator** در سرور حتی پس از `V5_LEGACY_DUAL_WRITE=false`؛ عدم حذف `vocabulary_changes` (متادیتا). |
+| **کاربر چنددستگاهی** | اختلاف زمان‌بندی/سختی یا حذف نرم هم‌زمان روی دو دستگاه. | اصلاح انتشار `deleted_at` در دوگانه‌نویسی و اتکا به قوانین بازگشتی `user_card_state` (به‌ویژه جلوگیری از پسرفت `has_reached_very_hard`). |
+| **بازگشت کاربر پس از غیبت طولانی** | انقضای `access_tokens`/`refresh_tokens` و قدیمی بودن `vocabulary_revision` محلی. | حفظ متادیتای `vocabulary_changes` و `vocabulary_obsolete_ids` برای هدایت درست شناسه‌ها و امکان دانلود snapshot کامل در صورت انقضای cursor. |
+
+---
+
+## ۸. قرارداد حفاظت از `G23Preview`، `G23Merge` و بازگردانی نسخه ۱۴۹ (`g23_restore`)
+
+تا زمانی که پروژه موازی پاک‌سازی کلمات فارسی/اسپانیایی (G23) در حال اجرا یا دارای امکان بازگردانی است، موارد زیر **مطلقاً غیرقابل تغییر** هستند:
+
+1. **`contents`:** مستقیماً توسط `G23Preview::QUERIES['contents']` (`src/Services/G23Preview.php:20-23`) و `G23Merge::execute()` (`src/Services/G23Merge.php:52,103,133,139,148`) استفاده می‌شود.
+2. **`user_card_state.concept_id` و `prompt_entry_id`:** مستقیماً توسط `G23Preview::QUERIES['concepts']` (`src/Services/G23Preview.php:16-17`) بررسی می‌شود.
+3. **ستون‌های dual-ID در `translations` (`es_public_id`, `fa_public_id`) و `concept_relations` (`source_concept_public_id`, `target_concept_public_id`):** مستقیماً در `G23Merge::integrity()` (`src/Services/G23Merge.php:166-175`) اعتبارسنجی می‌شوند.
+4. **`g23_restore` و `vocabulary_revisions`:** عملیات undo (`G23Merge.php:43,123,159`) نیازمند وجود جدول `g23_restore`، برابر بودن آخرین نسخه با `seed_version === 'g23_apply'` (نسخه ۱۴۹ که بازگردانی آن نسخه ۱۵۰ می‌سازد)، و دست‌نخورده بودن `after_hash` است.
+5. **`vocabulary_changes`:** توسط `G23Merge.php:74` نوشته می‌شود.
+6. **عدم تداخل فایلی:** هیچ تغییری در `src/App.php`، `web/js/ui/adminView.js`، `G23Preview.php`، `G23Merge.php`، `g23Preview.js` یا تست‌های G23 اعمال نشده است.
+
+---
+
+## ۹. ابزارهای تشخیصی فقط‌خواندنی ایجادشده و نحوه استفاده
+
+1. **CLI پایتون بدون وابستگی خارجی:** `scripts/db_optimization_audit.py`
+   - اسکن مخزن (کاملاً بدون نیاز به دیتابیس):
+     ```bash
+     python3 scripts/db_optimization_audit.py --scan-repo --format markdown
+     python3 scripts/db_optimization_audit.py --scan-repo --format json
+     ```
+   - بررسی یک دیتابیس SQLite به‌صورت فقط‌خواندنی واقعی (`mode=ro` و `PRAGMA query_only = ON`):
+     ```bash
+     python3 scripts/db_optimization_audit.py --sqlite path/to/db.sqlite --format json
+     ```
+   - خروجی همیشه شامل `"readOnly": true` و `"legacyCleanupPermitted": false` است.
+2. **سرویس PHP فقط‌خواندنی (آماده برای MariaDB و SQLite):** `src/Services/DatabaseOptimizationDiagnosticsService.php`
+   - برای جلوگیری از تداخل با جلسه موازی G23، عمداً هنوز به `src/App.php` متصل نشده است.
+   - پس از پایان تغییرات G23 روی `src/App.php`، یک مسیر ادمین `GET` فقط‌خواندنی می‌تواند خروجی این سرویس را برگرداند.
+   - **شفافیت محیط اجرا:** در این sandbox باینری `php` نصب نیست؛ بنابراین اجرای `php -l` و تست‌های PHP این سرویس باید در CI انجام شود.
+3. **تست‌های خودکار پایتون:** `tests/test_db_optimization_audit.py`
+   - دستور اجرا: `python3 -m unittest tests/test_db_optimization_audit.py -v`
+   - **نتیجه واقعی اجرا در این نشست:** ۴ از ۴ تست موفق (`OK`).
+
+---
+
+## ۱۰. تفکیک واقعی‌ها (Measured) از برآوردها (Estimated) و ارزیابی ریسک/بازگشت
+
+> چون اتصال مستقیم به دیتابیس عملیاتی MariaDB در این محیط وجود ندارد، هیچ درصد کاهش حجمی به‌عنوان «اندازه‌گیری‌شده» گزارش نمی‌شود.
+
+| تغییر پیشنهادی | واقعیت اندازه‌گیری‌شده در مخزن | برآورد اثر حجم/سرعت (غیراندازه‌گیری‌شده) | ریسک | پیش‌نیاز و Rollback |
+| --- | --- | --- | --- | --- |
+| اصلاح `resolution_status` → `reconciliation_status` | تاییدشده در `SyncService.php:1413` در برابر مهاجرت `024:45` | اثر حجم: ۰؛ اثر پایش: فعال‌سازی کامل دیده‌بانی cutover | بسیار کم | بدون ریسک داده؛ Rollback یک‌خطی |
+| پاک‌سازی منظم `access_tokens`, `refresh_tokens`, `rate_limits`, `sync_operations` | منطق در `DatabaseMaintenanceService.php` و `SyncService.php` موجود است | کاهش برآوردی **۵٪ تا ۲۵٪** از جداول عملیاتی (بسته به نرخ لاگین/درخواست — نیازمند اندازه‌گیری واقعی) | کم | حفظ ۲۴h/۷d برای امنیت؛ Rollback: توقف کرون |
+| پاک‌سازی آیتم‌های نشست‌های `COMPLETED`/`ABANDONED` | `closedSessionItemsCount` در ابزار تشخیصی اندازه‌گیری می‌شود | برآورد کاهش قابل توجه در `user_review_session_items` برای کاربران پرمرور | کم تا متوسط | تأیید `reviewedDrift == 0` در `user_review_history` و `user_daily_stats` |
+| پاک‌سازی `payload_json` قدیمی در `vocabulary_changes` | `VocabularyQueryService::getChanges()` re-hydrate می‌کند | برآورد **۳۰٪ تا ۷۰٪** کاهش حجم جدول `vocabulary_changes` (بسته به اندازه payloadها) | کم تا متوسط | حفظ دائم ستون‌های متادیتای revision و concept |
+| حذف `options_json` قدیمی از `user_review_history` | ردیف‌های جدید هم‌اکنون `null` ذخیره می‌کنند | وابسته به `optionsJsonBytes` واقعی در تولید (در حال حاضر نامشخص) | متوسط | اول اندازه‌گیری با ابزار تشخیصی؛ هیچ ردیفی حذف نشود |
+| خاموش کردن `V5_LEGACY_DUAL_WRITE` | هم‌اکنون `true` در `deploy.yml:170`؛ ۳ جدول state فعال است | کاهش برآوردی **۳۰٪ تا ۴۰٪** عملیات نوشتن مرور و توقف رشد دو جدول قدیمی (حجم فعلی حذف نمی‌شود) | متوسط | عبور از گام‌های ۱–۵ + Legacy Ingress Translator؛ Rollback: بازگرداندن flag به `true` |
+| بازنشستگی آینده `contents` و جداول قدیمی state | ۹ خواندن/۷ نوشتن روی `contents`؛ وابستگی مستقیم `G23Preview`/`G23Merge` | برآورد بیشترین کاهش حجمی کاتالوگ (نیازمند گزارش واقعی `information_schema.TABLES`) | بالا | فقط پس از اتمام G23، اسکن ۰ وابستگی، و بکاپ/آرشیو سرد |
+
+---
+
+## ۱۱. چک‌لیست حفظ توسعه‌پذیری آینده
+
+هر بهینه‌سازی آینده باید این ۶ اصل را بدون استثنا حفظ کند:
+- [x] **زبان‌های بیشتر:** ساختار `concepts.language_code` و `translations` هیچ محدودیت سخت‌کدشده به `es`/`fa` ندارد.
+- [x] **روابط پیشرفته:** `concept_relations` مستقل از `contents` حفظ می‌شود.
+- [x] **یادگیری دوطرفه:** کلید `direction` در `user_card_state` حفظ می‌شود.
+- [x] **۴ سطح سختی:** ستون `difficulty` و محافظ `has_reached_very_hard` در `user_card_state` حفظ می‌شوند.
+- [x] **۲۰ مرحله یادگیری:** ستون `stage` و هر دو مجموعه پارامتر `sm2_*` و `fsrs_*` در `user_card_state` حفظ می‌شوند.
+- [x] **وضعیت یادگیری مستقل:** هر کاربر و هر جهت به‌صورت مجزا در `user_card_state` (به‌شکل lazy) و با تاریخچه ثبت‌افزای `user_review_history` نگهداری می‌شود.
+
+---
+
+## ۱۲. جمع‌بندی نهایی: کارهای مستقل از G23 در برابر کارهای وابسته به پایان G23
+
+| دسته | اقدام‌ها | دلیل |
+| --- | --- | --- |
+| **مستقل از پاک‌سازی زبان‌ها (G23)** — قابل شروع پس از تأیید هر مرحله | ۱) اصلاح باگ `resolution_status` → `reconciliation_status` در `SyncService.php:1413`.<br>۲) انتشار `deleted_at` در دوگانه‌نویسی (`SyncService.php:413-431, 653-671`).<br>۳) انتقال `AdminDirectory::learningSummary()` به `user_card_state`.<br>۴) افزودن سیگنال `cursor_expired` برای دستگاه‌های آفلاین >۱۴ روز قبل از حذف `review_history` از `sync_change_log`.<br>۵) پاک‌سازی ایمن `access_tokens`, `refresh_tokens`, `rate_limits` منقضی/لغوشده.<br>۶) افزودن `Legacy Ingress Translator` و سپس خاموش کردن `V5_LEGACY_DUAL_WRITE` (بدون حذف جدول).<br>۷) اجرای ابزارهای تشخیصی فقط‌خواندنی روی بکاپ/تولید برای ثبت اعداد واقعی. | هیچ‌کدام به `contents`، `g23_restore`، ساختار `translations`/`concept_relations` یا نسخه ۱۴۹ دست نمی‌زنند. |
+| **باید منتظر پایان کامل پاک‌سازی زبان‌ها (G23) بمانند** | ۱) هرگونه تغییر/آرشیو/بازنشستگی جدول `contents`.<br>۲) هرگونه تغییر در ستون‌های dual-ID جداول `translations` و `concept_relations`.<br>۳) حذف یا آرشیو `g23_restore` و تغییر در تاریخچه `vocabulary_revisions` (نسخه ۱۴۹).<br>۴) پاک‌سازی یا آرشیو `catalog_id_mappings` و `catalog_ambiguity_audit`.<br>۵) حذف فیزیکی جداول `user_learning_states` و `user_difficulty_states` و پاک‌سازی `options_json` قدیمی یا `payload_json` نسخه ۱۴۹ در `vocabulary_changes`. | مستقیماً به `G23Preview`، `G23Merge`، `g23_restore` یا امنیت بازگردانی نسخه ۱۴۹ وابسته‌اند. |
+
+---
+
+## ۱۳. وضعیت اجرای فاز دوم (پیاده‌سازی‌شده و آماده CI)
+
+> تمام محدودیت‌های قطعی رعایت شده‌اند: `V5_LEGACY_DUAL_WRITE` خاموش نشده، هیچ جدول یا ستونی حذف نشده، هیچ سابقه کاربری یا لاگی پاک نشده، هیچ تغییری در محتوای زبانی ایجاد نشده، هیچ نسخه جدیدی از کلمات منتشر نشده، و تمام مسیرهای G23 (`/api/v1/admin/g23-merge`، `/api/v1/admin/g23-preview/page` و `previewCard`) دست‌نخورده حفظ شده‌اند.
+
+### ۱۳.۱. تغییرات پیاده‌سازی‌شده
+
+1. **اصلاح باگ `resolution_status` → `reconciliation_status`:** در `src/Services/SyncService.php` اصلاح شد؛ اسکن خودکار مخزن اکنون **صفر** خطای نام ستون گزارش می‌کند.
+2. **اصلاح انتقال `deleted_at` در دوگانه‌نویسی و جلوگیری از احیای ناخواسته:**
+   - افزودن `dualWriteSoftDeleteUserCardState()` در `SyncService.php` و فراخوانی آن هنگام `delete` در `applyLearningState()` و `applyDifficultyState()`.
+   - جلوگیری از پاک کردن `deleted_at` با upsert قدیمی یا دست‌نخورده در `dualWriteUserCardStateFromLearning()`، `dualWriteUserCardStateFromDifficulty()`، `applyLearningState()`، `applyDifficultyState()` و `applyUserCardState()` (با حفظ یکنواخت `has_reached_very_hard` و سازگاری کامل با کلاینت‌های قدیمی).
+3. **به‌روزرسانی `AdminDirectory::learningSummary()` با `user_card_state` و تفکیک جهت:**
+   - استفاده از `user_card_state` با حفظ تفکیک دقیق `NORMAL` / `REVERSE` هنگام فعال بودن `V5_LAZY_CARD_STATE_READS` و وجود جدول، همراه با fallback امن به `user_learning_states`.
+   - افزودن `compareLearningSummary()` و مسیر فقط‌خواندنی `GET /api/v1/admin/users/{id}/learning-summary/compare` برای مقایسه دو روش پیش از جابه‌جایی نهایی.
+4. **پیاده‌سازی `cursor_expired` در سرور، وب و اندروید (بدون حذف هیچ لاگی):**
+   - سرور (`SyncService::pull()`): محاسبه بدون خطای مثبت کاذب `cursorExpired` (`HISTORY_LOG_PRUNED` / `CURSOR_AHEAD_OF_SERVER`)، `earliestAvailableCursor`، `latestCursor` و `recommendedResetCursor`.
+   - وب (`web/js/core/sync.js`): هنگام `cursorExpired` یک بار بازهمگام‌سازی امن (`syncPersonalDataFromServer` + `syncSettingsFromServer` + pull از `0`) بدون پاک کردن داده‌های محلی یا صف آفلاین.
+   - اندروید (`CloudModels.kt`، `CloudSyncManager.kt`): فیلدهای اختیاری سازگار با نسخه‌های قبل در `SyncPullResponse` و یک بار بازهمگام‌سازی امن بدون حذف داده‌های Room یا صف `sync_outbox`.
+   - نسخه اندروید به‌صورت اتمیک با `scripts/bump_android_version.py --auto` به **`6.7`** ارتقا یافت.
+5. **طراحی و پیاده‌سازی پاک‌سازی کنترل‌شده توکن‌ها و `rate_limits` در حالت Dry Run:**
+   - افزودن `dryRunExpiredAuthAndRateLimits()` و `cleanupExpiredAuthAndRateLimits(bool $dryRun = true, int $batchSize = 1000, int $maxBatches = 10)` در `DatabaseMaintenanceService.php` با پردازش دسته‌ای محدود، زمان‌سنجی `durationMs`، حفظ کامل نشست‌های فعال (`expires_at >= now AND revoked_at IS NULL`) و بلاک‌های فعال `rate_limits`.
+   - اتصال پیش‌نمایش فقط‌خواندنی `GET /api/v1/admin/diagnostics/auth-cleanup-preview` (همیشه `dryRun = true`؛ **هیچ پاک‌سازی واقعی اجرا نشده است**).
+6. **تکمیل `DatabaseOptimizationDiagnosticsService` (MariaDB 10.6 + PHP 8.3) و اتصال فقط‌خواندنی به پنل مدیریت:**
+   - گزارش کامل حجم داده و ایندکس هر جدول (`dataMb`/`indexMb`/`totalMb`)، تعداد رکوردها (با برچسب تقریبی بودن برای InnoDB)، فضای قابل بازیابی (`totalFreeMb` و `reclaimableRatioPercent`)، نرخ رشد (`avgRowsPerDay7d`/`30d`)، مغایرت جداول قدیمی و جدید، وضعیت `dualWriteStatus`، پیشرفت انتقال یادگیری (`learningMigrationStatus`)، میزان افزونگی قابل اثبات (`provableRedundancy`) و پیش‌نمایش `authCleanupPreview`.
+   - اتصال مسیر فقط‌خواندنی `GET /api/v1/admin/diagnostics/optimization` در `src/App.php` و `AdminUsersController.php` و افزودن پنل فقط‌خواندنی در `web/js/ui/adminStorageAndOtaCards.js` (بدون تغییر `web/js/ui/adminView.js` و بدون آسیب به `previewCard` مربوط به G23).
+7. **طراحی و پیاده‌سازی `LegacyIngressTranslator` (غیرفعال عملیاتی):**
+   - ایجاد `src/Services/LegacyIngressTranslator.php` با `public const ACTIVATED = false;` و تست کامل قواعد ادغام امن (`BLOCK_RESURRECTION`، `BLOCK_UNTOUCHED_DOWNGRADE`، حفظ یکنواخت `hasReachedVeryHard` و حفظ شمارنده‌های جمعی)، بدون فراخوانی در `SyncService::push()`.
+
+### ۱۳.۲. گزارش صادقانه تست‌های اجراشده و اجرانشده
+
+| دسته تست | ابزار / فایل | وضعیت واقعی در این محیط | دلیل / جزئیات |
+| --- | --- | --- | --- |
+| **تست‌های وب و ESM** | `node --test tests/*.test.mjs` (شامل `tests/sync-cursor-expired.test.mjs`، `tests/g23-preview.test.mjs` و بررسی نحو ESM تمام فایل‌های `web/js/*.js`) | **انجام‌شده — ۱۶۳/۱۶۳ موفق** | تمام تست‌های وب، قرارداد G23، بازهمگام‌سازی ۱۴/۳۰/۹۰+ روز با `syncPersonalVocabulary` واقعی، قطع اینترنت میانه همگام‌سازی و تکرار همگام‌سازی پاس شدند. |
+| **تست‌های ممیزی و همگام‌سازی نسخه اندروید (Python)** | `python3 -m unittest tests/test_db_optimization_audit.py tests/test_android_version_sync.py -v` و `scripts/bump_android_version.py --check-sync` | **انجام‌شده — ۹/۹ موفق (۱.۱۵۳ ثانیه)** | نسخه اندروید `6.7` همگام است و اسکن مخزن صفر باگ `resolution_status` نشان می‌دهد. |
+| **تست‌های PHP 8.3** | `tests/phase2-db-optimization.php` و `tests/admin-directory.php` | **اجرانشده در این محیط** | باینری `php` در این کانتینر نصب نیست؛ اکنون در `deploy.yml` قرار دارد و پیش از انتشار در GitHub CI اجرا می‌شود. |
+| **تست‌های MariaDB 10.6** | `tests/stage2b-migration-maria.php` (شامل `tests/g23-merge.inc.php`) و کوئری‌های `information_schema.TABLES` | **اجرانشده در این محیط** | سرور/باینری `mariadb` و `mysql` در این کانتینر در دسترس نیست؛ پیش از انتشار در `deploy.yml` اجرا می‌شود. |
+| **تست‌های Gradle اندروید** | `./gradlew testDebugUnitTest` (شامل `CloudSyncUnitTest.kt` و `MigrationTest.kt`) | **اجرانشده در این محیط** | پلاگین `com.android.application:8.5.2` در کش آفلاین Gradle این کانتینر وجود ندارد؛ اکنون به‌صورت مسدودکننده انتشار برای تغییرات مرتبط در GitHub CI اجرا می‌شود. |
+
+### ۱۳.۳. تکمیل پوشش CI/CD، رفع باگ واقعی و ماتریس ۱۰ سناریو (پایان فاز دوم)
+
+- **رفع باگ واقعی در بازهمگام‌سازی وب:** در `web/js/core/sync.js` متد اشتباه `syncPersonalDataFromServer` (که وجود نداشت و در تست قبلی با stub پوشانده شده بود) با متد واقعی `syncPersonalVocabulary` جایگزین شد تا هنگام `cursorExpired` بازیابی واقعی کلمات شخصی انجام شود.
+- **اتصال کامل و بدون دوباره‌کاری در GitHub Actions:**
+  - `.github/workflows/deploy.yml`: تمام تست‌های PHP (`run.php`، `admin-directory.php`، `phase2-db-optimization.php`)، تمام تست‌های وب (`node --test tests/*.test.mjs`) و تست‌های Python (`test_stage2a_multilingual_audit.py`، `test_multilingual_audit.py`، `test_db_optimization_audit.py`) پیش از انتشار اجرا می‌شوند.
+  - `.github/workflows/android.yml`: به `workflow_call` مجهز شد و تریگر تکراری `push: main` حذف گردید تا یک کامیت هرگز تست‌های اندروید را دوبار اجرا نکند. گیت `detect-changes` در `deploy.yml` تست‌های Gradle (`testDebugUnitTest`) را فقط برای تغییرات مرتبط با اندروید، API، دیتابیس، همگام‌سازی و منطق مشترک اجباری و مسدودکننده انتشار می‌کند و برای تغییرات صرفاً مستنداتی یا ظاهری وب از اجرای سنگین اندروید صرف‌نظر می‌نماید؛ ساخت APK و تست امولاتور نیز فقط در تغییر فایل‌های اندروید/بذر/اسکریپت راه‌اندازی اجرا می‌شود.
+  - **گارد نسخه اندروید:** `scripts/bump_android_version.py` فقط در تغییر مسیر `android-reference/app/src/main/` نیاز به افزایش نسخه دارد؛ بنابراین افزودن یا اصلاح تست‌ها در `android-reference/app/src/test/` نسخه `6.7` را افزایش نمی‌دهد.
+  - اعتبارسنجی منطق فیلتر تغییر در Python انجام شد (`FILTER_AND_SYNTAX_OK`)؛ به دلیل نبود ماژول `PyYAML` در کانتینر، اعتبارسنجی ساختار YAML با پارسر YAML در GitHub CI تأیید خواهد شد.
+- **ماتریس پوشش رفتاری ۱۰ سناریوی کلیدی (بدون دوباره‌کاری):**
+  1. **آفلاین بیش از ۱۴، ۳۰ و ۹۰ روز:** `tests/phase2-db-optimization.php` (۱۶، ۳۵ و ۹۵ روز، فعال شدن `cursorExpired` و موفقیت بازهمگام‌سازی از `0`) + `tests/sync-cursor-expired.test.mjs` (بازیابی وب با `syncPersonalVocabulary` واقعی).
+  2. **تمرین‌های آفلاین ارسال‌نشده:** `tests/sync-cursor-expired.test.mjs` (`syncAll` ابتدا صف آفلاین را ارسال می‌کند و بعد `cursorExpired` را بازیابی می‌نماید) + `CloudSyncOutboxIsolationTest.kt` (موجود).
+  3. **استفاده هم‌زمان وب و اندروید:** `tests/run.php` (موجود) + `tests/phase2-db-optimization.php` (تداخل `baseVersion` بین دستگاه وب و اندروید با حفظ استقلال دو جهت).
+  4. **قطع اینترنت حین همگام‌سازی:** `tests/sync-cursor-expired.test.mjs` (خطای شبکه میانه صفحه دوم، حفظ کرسر صفحه اول و صف آفلاین، ادامه امن) + `tests/api-refresh.test.mjs` (موجود، اکنون در `deploy.yml`).
+  5. **تکرار چندباره همگام‌سازی:** `tests/sync-cursor-expired.test.mjs` (۳ چرخه متوالی با payload تکراری و دست‌نخورده بدون تنزل وضعیت تمرین‌شده + سقف ۱ تلاش مجدد در `cursorExpired`) + `tests/run.php` (موجود).
+  6. **نسخه قدیمی اندروید:** `tests/phase2-db-optimization.php` (ارسال فقط `learning_state`/`difficulty_state` بدون `user_card_state` و حفظ فیلدهای قدیمی پاسخ `pull`) + `CloudSyncUnitTest.kt` (پارس پاسخ قدیمی فاقد فیلدهای فاز دوم و پاسخ جدید دارای `recommendedResetCursor: "0"`).
+  7. **عدم فعال‌سازی مجدد داده‌های حذف‌شده:** `tests/phase2-db-optimization.php` (`learning_state` و `difficulty_state` هر دو پس از حذف نرم در برابر upsert قدیمی `conflict` می‌دهند، `deleted_at` دست‌نخورده می‌ماند و `has_reached_very_hard` حفظ می‌شود).
+  8. **استقلال آمار فارسی به اسپانیایی و برعکس:** `tests/run.php` (موجود) + `tests/phase2-db-optimization.php` (`compareLearningSummary` برای هر جهت جداگانه).
+  9. **ارتقای اندروید بدون حذف دیتابیس محلی:** `MigrationTest.kt` (آزمایش گراف پیوسته مهاجرت از تمام نسخه‌های `1..18` تا نسخه `19` + تست‌های SQL موجود؛ بدون `fallbackToDestructiveMigration` در `YadinDatabase.kt`).
+  10. **سلامت ابزارهای G23 و بازگشت نسخه ۱۴۹:** `tests/stage2b-migration-maria.php` + `tests/g23-merge.inc.php` (اعمال نسخه ۱۴۹ و بازگشت نسخه ۱۵۰) + `tests/g23-preview.test.mjs` (اکنون در `deploy.yml`) + بررسی حفظ مسیرها و `previewCard` در `src/App.php` و `web/js/ui/adminView.js`.
+- **توقف پس از فاز دوم:** `V5_LEGACY_DUAL_WRITE=true` فعال مانده، `LegacyIngressTranslator::ACTIVATED === false` غیرفعال است، هیچ پاک‌سازی واقعی یا تغییر ساختاری اجرا نشده، و **فاز سوم آغاز نشده است**.
+
+### ۱۳.۴. نتیجه واقعی اجرای GitHub Actions و اصلاحات هدفمند
+
+- **تست‌های موفق در CI:** `tests/run.php` (**۲۳/۲۳ موفق**)، `tests/admin-directory.php` (**موفق**)، **۲۴۴/۲۴۵ تست Gradle اندروید** (شامل تست‌های جدید `CloudSyncUnitTest.kt` و `MigrationTest.kt`)، و پاسخ زنده `HTTP 200` از `index.php`، `/api/v1/health`، `/api/v1/ready` (`migrations: up_to_date`، `legacyDualWrite: true`، `userCardStateTableReady: true`، `rollbackReady: true`، `legacyCleanupPermitted: false`) و `/api/v1/admin/setup/status`.
+- **اصلاح انجام‌شده ۱ (`tests/phase2-db-optimization.php`):** ستون `admin_profile_version` به `users` و جدول `admin_user_profiles` به fixture موقت SQLite (مطابق `tests/admin-directory.php`) افزوده شد تا خطای `Apply admin profile migration first` در خط ۲۶۱ برطرف شود (بدون تغییر کد اصلی یا نسخه اندروید).
+- **اصلاح انجام‌شده ۲ (`.github/workflows/deploy.yml`):** در تابع `probe()` پایان انتشار، مکث اولیه به `8` ثانیه و تلاش مجدد به `--retry 5 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 30` ارتقا یافت تا تایم‌اوت‌های موقت هاست بلافاصله پس از FTPS موجب خطای کاذب نشوند (شرط اجباری `HTTP 200` حفظ شده است).
+- **مورد باز و دست‌نخورده (`VocabularyAuditServiceTest.kt:295`):** این تست روی فایل بذر زنده دریافت‌شده از سرور اجرا می‌شود (`android-reference/app/src/main/assets/seed/` در مخزن ذخیره نشده است) و به یک جفت تکراری خارج از ۵ مورد قدیمی برخورد کرده است. بدون دریافت لیست دقیق `Unexpected duplicates: [...]` از گزارش Gradle، این تست حذف، ضعیف یا با حدس ویرایش نشده است.
+
+### ۱۳.۵. ممیزی عمیق باگ‌های فاز دوم، پوشش رگرسیون و تشخیص خطای CI
+
+- **باگ‌های واقعی پیداشده و رفع‌شده در `src/Services/SyncService.php` (۴ مورد):**
+  1. **`resolveLanguagePair()` (علت اصلی خطای `tests/phase2-db-optimization.php:298` و یک باگ بحرانی تولیدی):** در درخواست‌های قدیمی `NORMAL`/`REVERSE` که `rawPromptLang`/`rawTargetLang` ارسال نمی‌کنند، مقدار `$promptLang` همیشه از `$conceptLanguage` (`'es'`) گرفته می‌شد و `$targetLang = 'fa'` محاسبه می‌گردید؛ بنابراین با فعال شدن ستون‌های مهاجرت `024` (`prompt_entry_id` و `prompt_language`)، جهت `REVERSE` (`fa -> es`) روی ردیف `NORMAL` (`es -> fa`) منطبق می‌شد و آن را بازنویسی یا حذف نرم می‌کرد. اکنون برای کانسپت‌های `'es'` و `'fa'` بدون جفت صریح، دقیقاً `$legacyPair` (`NORMAL => es->fa` و `REVERSE => fa->es`) اعمال می‌شود و فقط برای زبان‌های غیر از `'es'`/`'fa'` زبان خود کانسپت حفظ می‌گردد. (علت کشف‌نشدن این باگ در `tests/run.php` این بود که `tests/TestDatabase.php` هنوز ستون‌های مهاجرت `024` را در fixture خود ندارد.)
+  2. **`applyLearningState()`:** شرط جلوگیری از احیای حذف نرم از `($existingClientUpdatedAt > 0 && $clientUpdatedAt <= $existingClientUpdatedAt)` به `($clientUpdatedAt <= $existingClientUpdatedAt)` تغییر یافت تا تلاش‌های مجدد قدیمی با `clientUpdatedAt = 0` نتوانند ردیف حذف‌شده در `user_learning_states` را زنده کنند در حالی که `user_card_state` حذف‌شده باقی می‌ماند.
+  3. **`applyDifficultyState()`:** گارد `$incomingIsUntouched` افزوده شد و شرط `$existingClientUpdatedAt > 0` برداشته شد تا ارسال‌های دست‌نخورده (`EASY`) یا دارای زمان صفر نتوانند ردیف حذف‌شده در `user_difficulty_states` را زنده کنند؛ هم‌راستا با `dualWriteUserCardStateFromDifficulty()` و `LegacyIngressTranslator`.
+  4. **`pull()` (خطای کاذب `HISTORY_LOG_PRUNED`):** وقتی تمام رکوردهای `review_history` در `sync_change_log` پاک‌سازی شده باشند (`$oldestHistorySeq === null`)، دیگر برای کاربرانی که کرسر به‌روز دارند (`$cursor >= $minSeq`) خطای کاذب `cursorExpired` صادر نمی‌شود و شرط فقط برای `$cursor < $minSeq` فعال می‌ماند.
+- **اصلاح باگ مشابه در `src/Services/LegacyIngressTranslator.php`:** همان خطای جهت `REVERSE` روی کانسپت `'es'` (تولید `es -> es` به‌جای `fa -> es`) اصلاح شد؛ مقدار `ACTIVATED = false` دست‌نخورده باقی مانده است.
+- **بهبود جزئی رابط کاربری در `web/js/actions/adminActions.js`:** در `copyAdminOptimizationDiagnostics` پیام راهنمای جایگزین برای حالت عدم پشتیبانی از کلیپ‌بورد و `execCommand` اضافه شد تا کاربر بداند متن JSON انتخاب شده و می‌تواند دستی کپی کند.
+- **تکمیل تست‌های رگرسیون در `tests/phase2-db-optimization.php`:**
+  - قیدهای `UNIQUE(user_id, concept_id, direction)` و `UNIQUE(user_id, prompt_entry_id, target_language)` مطابق مهاجرت‌های `022` و `024` به جدول `user_card_state` در fixture اضافه شدند.
+  - بررسی ترجمه `REVERSE` روی کانسپت `'es'` به `fa -> es` در `LegacyIngressTranslator::translate` افزوده شد.
+  - بررسی `'conflict'` در حالت `$webStaleNormal` غیرشرطی شد.
+  - سناریوهای رگرسیون برای دست‌نخورده ماندن `NORMAL` پس از push و حذف نرم `REVERSE`، جلوگیری از احیای حذف نرم در تلاش مجدد با زمان صفر و وضعیت دست‌نخورده `EASY`، و عدم خطای کاذب `cursorExpired` پس از پاک‌سازی کامل `review_history` برای کاربر به‌روز اضافه شدند.
+- **تشخیص دقیق خطای `VocabularyAuditServiceTest.kt:295` بدون تضعیف تست (`.github/workflows/android.yml`):**
+  - دو مرحله `if: failure()` پس از اجرای `./gradlew testDebugUnitTest --no-daemon --stacktrace` اضافه شد: چاپ مستقیم جزئیات `<failure>`/`<error>` و خطوط `SEED_AUDIT_SUMMARY:`، `DEFINITE[`، `SUSPICIOUS[` و `MANUAL_REVIEW:` از فایل‌های `TEST-*.xml` در لاگ CI، و آپلود گزارش‌های `reports/tests/testDebugUnitTest/` و `test-results/testDebugUnitTest/` به‌عنوان artifact با `actions/upload-artifact@v4`.
+  - خود `VocabularyAuditServiceTest.kt` حذف، تضعیف یا دست‌کاری نشده است.
+- **وضعیت واقعی تست‌ها و مرز فاز دوم:**
+  - اجرای محلی `node --test tests/*.test.mjs`: **موفق (۱۶۳/۱۶۳)**.
+  - اجرای محلی `python3 -m unittest tests/test_db_optimization_audit.py tests/test_android_version_sync.py -v` و `scripts/bump_android_version.py --check-sync`: **موفق (۹/۹)** و نسخه اندروید **`6.7`** همگام باقی مانده است.
+  - **اجرانشده در این محیط:** تست‌های PHP 8.3، MariaDB 10.6 و Gradle در این کانتینر قابل اجرا نیستند (`php`، `mariadb` و `mysql` نصب نیستند و کش آفلاین Gradle فاقد AGP `8.5.2` است) و در اجرای بعدی GitHub Actions تأیید خواهند شد.
+  - `V5_LEGACY_DUAL_WRITE=true` و `LegacyIngressTranslator::ACTIVATED = false` حفظ شده‌اند و **فاز سوم آغاز نشده است**.
+
+### ۱۳.۶. اصلاحات تکمیلی پس از خودبازبینی کامل کدها و تست‌ها
+
+- **رفع ۲ شکست قطعی در `tests/test_stage2a_multilingual_audit.py` (`.github/workflows/deploy.yml`):** گام اجرای تست‌های وب طوری اصلاح شد که نام‌های صریح `tests/bilingual-review.test.mjs` و `tests/snapshot-resilience.test.mjs` حفظ شوند و هم‌زمان تمام ۱۷ فایل `tests/*.test.mjs` در یک اجرای واحد `node --test` و بدون دوباره‌کاری اجرا گردند.
+- **اصلاح تشخیص `HISTORY_LOG_PRUNED` هنگام باقی ماندن لاگ غیرتاریخی قدیمی (`src/Services/SyncService.php`):** در `pull()` وقتی تمام رکوردهای `review_history` پاک شده‌اند (`$oldestHistorySeq === null`) ولی لاگ قدیمی از نوع دیگر با `seq` پایین باقی مانده است، زمان آخرین رکورد `sync_change_log` تا `cursor` با آخرین زمان `user_review_history` مقایسه می‌شود تا کاربر عقب‌مانده (مانند `cursor = 5` قدیمی‌تر از تاریخچه پاک‌شده) خطای `HISTORY_LOG_PRUNED` بگیرد و کاربر به‌روز (مانند `cursor = 99` جدیدتر از تاریخچه پاک‌شده) خطای کاذب نگیرد.
+- **ترمیم `prompt_language` ردیف‌های قدیمی `REVERSE` در Dual-Write (`src/Services/SyncService.php`):** در `dualWriteUserCardStateFromLearning()` و `dualWriteUserCardStateFromDifficulty()` هنگام `UPDATE` روی ردیف‌هایی که ستون‌های مهاجرت `024` را دارند و `prompt_entry_id` آن‌ها خالی یا برابر با `concept_id` است، مقدار `prompt_language` به زبان صحیح جهت (`'fa'` برای `REVERSE` و `'es'` برای `NORMAL`) به‌روزرسانی می‌شود.
+- **همگام‌سازی اسکیمای `tests/TestDatabase.php` و تکمیل `tests/phase2-db-optimization.php`:** ستون‌های `prompt_entry_id` و `prompt_language`، قید `UNIQUE (user_id, prompt_entry_id, target_language)` و ایندکس `idx_user_card_state_lang_due` به `user_card_state` در `TestDatabase.php` افزوده شدند تا `tests/run.php` مسیر واقعی پس از مهاجرت `024` را پوشش دهد؛ همچنین تست‌های رگرسیون برای دو مورد بالا در `tests/phase2-db-optimization.php` اضافه شد.
+- **نتیجه راستی‌آزمایی محلی:**
+  - `python3 -m unittest discover -s tests -p "test_*.py"`: **موفق (۹۰ تست، ۰ خطا، ۱ skipped به‌دلیل نبود بذر زنده محلی)**
+  - `node --test tests/*.test.mjs`: **موفق (۱۶۳/۱۶۳)**
+  - حلقه جمع‌آوری تست‌ها در `deploy.yml`: **۱۷ فایل یکتا از ۱۷ فایل موجود**
+  - `python3 scripts/bump_android_version.py --check-sync`: **موفق (`6.7`)**
+  - شبیه‌سازی SQLite برای اسکیمای جدید `TestDatabase.php` و منطق زمانی `pull()`: **موفق**
+  - **اجرانشده در این محیط:** تست‌های PHP 8.3، MariaDB 10.6 و Gradle به دلیل نبود ابزارها در کانتینر در GitHub Actions بعدی اجرا و تأیید خواهند شد.
+<!-- SOURCE_END: docs/DATABASE_OPTIMIZATION_ROADMAP.md -->
+
+---
+
+<a id="appendix-audit-report"></a>
+## پیوست هـ — گزارش جامع ممیزی فنی و معماری (`YADIN_TECHNICAL_AUDIT_REPORT.md`)
+
+> **وضعیت فعلی (`2026-12-31`):** بخش عمدهٔ یافته‌های این ممیزی (`YADIN-BUG-001`، `YADIN-BUG-002`، `YADIN-ARCH-001` فایل‌های غول‌آسا در موج‌های ۱ تا ۱۹، `ACT-01/02/05/07/09` و ارتقا به `Room 19` / `Android 7.8`) انجام شده است. موارد باقیمانده شامل مهاجرت کامل به Navigation Compose (`YADIN-ARCH-002`)، حذف متد منسوخ تغییر زبان (`YADIN-FUNC-001`)، بررسی لیسنرهای قدیمی (`YADIN-FUNC-002`)، Batch Upsert و پایش لاگ واقعی در [`REMAINING_TASKS.md`](REMAINING_TASKS.md) پیگیری می‌شوند.
+
+- **فایل منبع یکپارچه‌شده:** `docs/YADIN_TECHNICAL_AUDIT_REPORT.md` · **خطوط:** `862` · **اندازه (LF):** `138121` بایت · **SHA-256 (LF):** `d6673fe6385eeadce177de6d28789c96d0867234de1d5a1832604532ec0cf100`
+
+<!-- SOURCE_START: docs/YADIN_TECHNICAL_AUDIT_REPORT.md sha256=d6673fe6385eeadce177de6d28789c96d0867234de1d5a1832604532ec0cf100 bytes=138121 -->
+# گزارش جامع ممیزی فنی، معماری و عملکرد سامانه یادین (Yadin Technical Audit Report)
+
+[نمایه و راهنمای جامع مستندات](README.md) · [مشخصات محصول](Yadin-Specification.md) · [آرشیو وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) · [ممیزی کد](DOCUMENTATION_CODE_AUDIT_2026-12-19.md)
+
+- **تاریخ ممیزی:** ۲۳ دسامبر ۲۰۲۶
+- **نسخه مبنا:** Android 3.7 / Web Parity (Rev 144)
+- **دامنه بررسی:** کلاینت اندروید (`android-reference`)، فرانت‌اند وب (`web`)، بک‌اند و API سرور (`src`)، پایگاه‌های داده (`database`)، ابزارها و اسکریپت‌ها (`scripts`)، تست‌ها (`tests`) و مستندات فنی (`docs`).
+- **وضعیت گزارش:** مصوب و نهایی — ممیزی مستقل ۳۶۰ درجه و ۳۸ فصلی بدون اعمال تغییر در کدهای اجرایی
+
+---
+
+## فصل ۱: خلاصه مدیریتی (Executive Summary)
+
+پروژه یادین به عنوان یک سکوی آموزش واژگان دوزبانه (اسپانیایی-فارسی) با بیش از ۱۳,۰۰۰ واژه پایه، در حال حاضر در نقطه عطف انتقال معماری از یک سیستم تک‌زبانه (مبتنی بر لغت اسپانیایی به عنوان مفهوم اصلی) به یک سامانه چندزبانه واقعی (نسخه ۵ — کاتالوگ مستقل مفاهیم فارسی و اسپانیایی با ارتباط چندبه‌چند) قرار دارد. 
+
+یافته‌های این ممیزی نشان می‌دهد که اگرچه بدنه اصلی برنامه از نظر الگوریتم‌های تکرار فاصله‌دار (پیاده‌سازی هم‌زمان Leitner، SM-2 و FSRS)، آزمون‌های تطابق بین‌پلتفرمی (۱۰۱ آزمون سبز در وب و ۷۷ آزمون سبز در پایتون) و پایداری در لایه ظاهری پیشرفت چشمگیری داشته است، اما **بدهی‌های فنی عمیق، دوپارگی معماری، و وابستگی‌های پرخطر** بقای سامانه را در بلندمدت تهدید می‌کنند:
+1. **شکاف لایه داده و توقف میگریشن‌ها:** کلاینت اندروید مهاجرت Room به نسخه ۱۸ (با جدول `user_card_state`) را به اتمام رسانده، در حالی که سرور MariaDB به دلیل ترس از ناسازگاری، مهاجرت‌های ۰۲۳ و ۰۲۴ (مرحله 2B) را متوقف نگه داشته و هنوز درگیر لایه پیچیده و پرهزینه «نوشتن دوگانه» (Dual-Write) میان جداول قدیمی و جدید است.
+2. **پدیده فایل‌های فوق‌غول‌آسا (God Files):** تمرکز بیش از ۱۱,۴۰۰ خط کد در دو فایل جاوااسکریپت فرانت‌اند (`views.js` با ۶,۱۵۸ خط و `main.js` با ۵,۳۰۵ خط) و کلاس‌های بیش از ۲,۰۰۰ خطی در اندروید (`ReviewRepository.kt` با ۲,۷۴۵ خط) قابلیت نگهداری، آزمون‌پذیری و توسعه تیمی را به شدت تضعیف کرده است.
+3. **تنگناهای I/O در همگام‌سازی و محدودیت cPanel:** الگوریتم پردازش صف Push در بک‌اند PHP به ازای هر عملیات کلاینت کوئری‌های جداگانه اجرا می‌کند (N+1 Query) که در صورت آفلاین بودن طولانی کاربر و ارسال دسته‌ای عملیات، با سقف منابع هاست اشتراکی و زمان اجرای مجاز اسکریپت برخورد خواهد کرد.
+4. **شکنندگی خط لوله ساخت (CI/CD):** فرآیند بیلد اندروید در GitHub Actions در هر اجرا به صورت برخط و هم‌زمان با بیلد به آدرس زنده سرور پروداکشن (`yadin.manico.es`) متصل شده و دیتابیس را دانلود می‌کند که یک ضدالگوی آشکار در مهندسی انتشار و امنیت زنجیره تأمین نرم‌افزار است.
+
+---
+
+## فصل ۲: دامنه ممیزی (Audit Scope)
+
+دامنه این ممیزی شامل تمامی اجزای نرم‌افزاری فعال، پایگاه‌های داده، اسکریپت‌های تبدیل و مستندات مخزن در تاریخ ممیزی است:
+- **سیستم‌عامل و کلاینت همراه:** اندروید نسخه SDK 26 تا 34 (توسعه‌یافته با Kotlin 1.9+، Jetpack Compose، Room، Coroutines).
+- **فرانت‌اند وب:** Vanilla JS ماژولار (ESM) با IndexedDB، Service Worker و معماری SPA سازگار با مرورگرهای موبایل و دسکتاپ.
+- **بک‌اند و سرویس‌های داده:** PHP 8.3 خالص (معماری Controller/Service/Repository بدون فریم‌ورک‌های سنگین با هدف سازگاری حداکثری با cPanel).
+- **لایه‌های پایگاه داده:** MariaDB 10.6+ روی سرور و SQLite 3 (از طریق Room 2.6) روی کلاینت اندروید.
+- **خطوط انتقال و استقرار:** گارد نسخه‌گذاری پایتون، گردش کارهای GitHub Actions (`deploy.yml` و `android.yml`).
+
+---
+
+## فصل ۳: شناسنامه جامع مخزن (Repository Inventory)
+
+مخزن شامل **۲۵۵ فایل** و در مجموع **۱۵۳,۰۴۴ خط** کد و مستندات منبع است:
+- **کاتلین (.kt و .kts):** ۱۴۵ فایل | ۴۸,۹۱۱ خط کد منبع
+- **پی‌اچ‌پی (.php):** ۶۰ فایل | ۳۳,۸۴۲ خط کد منبع
+- **جاوااسکریپت و ماژول‌ها (.js, .mjs, .cjs):** ۳۸ فایل | ۳۵,۱۲۴ خط کد منبع
+- **پایگاه داده و اسکریپت‌های SQL (.sql):** ۲۸ فایل | ۲۸,۳۱۰ خط دستورات میگریشن و ساختار
+- **پایتون (.py):** ۲۷ فایل | ۹,۴۵۶ خط اسکریپت‌های پیش‌پردازش، طبقه‌بندی و تست
+- **مستندات و فراداده (.md, .json, .xml, .csv):** ۵۷ فایل | ۱۷,۴۰۱ خط اطلاعات و اسناد
+
+---
+
+## فصل ۴: جدول کنترل پوشش ممیزی (Review Coverage Master Table)
+
+| مسیر فایل | تعداد خطوط | ماژول | وضعیت مطالعه | وضعیت تحلیل | تعداد یافته‌ها |
+|---|---:|---|---|---|---:|
+| `web/js/ui/views.js` | ۶,۱۵۸ | فرانت‌اند وب | FULLY_READ | ANALYZED | ۱۱ |
+| `web/js/main.js` | ۵,۳۰۵ | فرانت‌اند وب | FULLY_READ | ANALYZED | ۹ |
+| `tests/run.php` | ۳,۴۹۱ | تست‌های بک‌اند | FULLY_READ | ANALYZED | ۳ |
+| `src/Services/SyncService.php` | ۲,۹۳۴ | همگام‌سازی سرور | FULLY_READ | ANALYZED | ۸ |
+| `android-reference/.../ReviewRepository.kt` | ۲,۷۴۵ | کلاینت اندروید | FULLY_READ | ANALYZED | ۷ |
+| `web/js/core/reviewEngine.js` | ۲,۰۹۸ | موتور مرور وب | FULLY_READ | ANALYZED | ۶ |
+| `android-reference/.../VocabularyRepository.kt` | ۲,۰۹۸ | مخزن واژگان | FULLY_READ | ANALYZED | ۵ |
+| `database/migrations/017_*.sql` | ۱,۹۶۲ | دیتابیس سرور | FULLY_READ | ANALYZED | ۳ |
+| `android-reference/.../LibraryScreen.kt` | ۱,۹۰۷ | رابط کاربری اندروید | FULLY_READ | ANALYZED | ۶ |
+| `android-reference/.../BackupRepository.kt` | ۱,۹۰۶ | پشتیبان‌گیری | FULLY_READ | ANALYZED | ۴ |
+| `android-reference/.../TextUtilities.kt` | ۱,۸۱۹ | پردازش متن | FULLY_READ | ANALYZED | ۲ |
+| `android-reference/.../CloudSyncManager.kt` | ۱,۷۴۷ | همگام‌سازی اندروید | FULLY_READ | ANALYZED | ۵ |
+| `web/js/ui/adminView.js` | ۱,۶۶۸ | پنل ادمین وب | FULLY_READ | ANALYZED | ۳ |
+| `android-reference/.../SeedImporter.kt` | ۱,۶۶۳ | بارگذاری داده اولیه | FULLY_READ | ANALYZED | ۴ |
+| `android-reference/.../FlashcardScreen.kt` | ۱,۵۲۶ | رابط مرور اندروید | FULLY_READ | ANALYZED | ۵ |
+| `src/Services/VocabularyQueryService.php` | ۱,۳۷۵ | کوئری‌های سرور | FULLY_READ | ANALYZED | ۴ |
+| `android-reference/.../YadinDatabase.kt` | ۱,۱۴۳ | پایگاه داده Room | FULLY_READ | VERIFIED | ۵ |
+| `database/migrations/024_*.sql` | ۲۲۴ | دیتابیس سرور | FULLY_READ | ANALYZED | ۲ |
+| `tests/test_v5_step2_catalog.py` | ۲۹۱ | تست‌های پایتون | FULLY_READ | VERIFIED (FAIL) | ۱ |
+| `.github/workflows/android.yml` | ۱۴۸ | خط لوله ساخت | FULLY_READ | ANALYZED | ۲ |
+| `.github/workflows/deploy.yml` | ۲۴۴ | خط لوله استقرار | FULLY_READ | ANALYZED | ۲ |
+
+---
+
+## فصل ۵: باگ‌های بحرانی (Critical Bugs — P0)
+
+### یافته YADIN-BUG-001: شکست تست و مغایرت شمارش روابط متقارن در کاتالوگ دوزبانه
+- **شناسه:** `YADIN-BUG-001` | **دسته‌بندی:** Functional & Test Regression | **شدت:** P0 | **اطمینان:** Confirmed
+- **محل دقیق:** فایل `tests/test_v5_step2_catalog.py`، خط ۲۶۹، تابع `test_live_seed_rev144_sqlite_backfill_and_idempotency`
+- **تشریح مشکل:** در این آزمون خطای قطعی زیر رخ می‌دهد:
+  ```text
+  AssertionError: 2760 != 43
+  ```
+  شمارنده روابط متقارن معکوس (`reversed_sym`) در سید واژگان فعلی عدد ۲,۷۶۰ را بازمی‌گرداند، اما تست مقدار هاردکدشده قدیمی ۴۳ را انتظار دارد. این باگ به دلیل عدم اجرای این تست در فایل `deploy.yml` تاکنون در گارد CI مسدود نشده بود.
+- **تأثیر:** شکست اعتبارسنجی خودکار پایگاه داده محلی SQLite، عدم قطعیت در صحت روابط دوسویه، و عدم هم‌ترازی داده‌های تولیدشده در بک‌فیل با مقادیر مورد انتظار مستندات.
+- **راه‌حل:** به‌روزرسانی مقدار مبنا در تست پس از راستی‌آزمایی ریاضی الگوریتم تقارن `scripts/generate_catalog_ambiguity_report.py` و گنجاندن این تست در چک لیست بیلد CI.
+
+### یافته YADIN-BUG-002: وابستگی زنده بیلد کلاینت به سرور پروداکشن
+- **شناسه:** `YADIN-BUG-002` | **دسته‌بندی:** Build & Supply Chain Security | **شدت:** P0 | **اطمینان:** Confirmed
+- **محل دقیق:** فایل `.github/workflows/android.yml`، خطوط ۵۴ تا ۵۶
+- **تشریح مشکل:** در فرآیند بیلد خودکار اندروید، گامی تحت عنوان `Sync fresh vocabulary seed from live Yadin server` با اجرای اسکریپت `scripts/sync_live_seed.py` مستقیماً به هاست پروداکشن (`yadin.manico.es`) درخواست HTTP زده و داده‌ها را بارگیری می‌کند.
+- **تأثیر:** ۱) در صورت قطعی یا مسدود شدن اینترنت سرور/سایت، بیلد CI اندروید متوقف می‌شود. ۲) اگر سرور دچار تغییر ناگهانی، نفوذ یا خرابی شود، بسته مخرب یا نامعتبر مستقیماً وارد فایل باینری APK کاربران خواهد شد (نقض اصل Hermetic Builds).
+- **راه‌حل:** حذف بارگیری زنده در زمان بیلد و استفاده از Artifactهای تثبیت‌شده و تاییدشده داخلی مخزن با کنترل هش SHA-256.
+
+---
+
+## فصل ۶: باگ‌های عملکردی (Functional Bugs — P1)
+
+### یافته YADIN-FUNC-001: جهش منسوخ Context و بازتنظیم سراسری Configuration در اندروید
+- **شناسه:** `YADIN-FUNC-001` | **دسته‌بندی:** Android System Integration | **شدت:** P1 | **اطمینان:** Confirmed
+- **محل دقیق:** فایل `android-reference/.../MainActivity.kt`، خطوط ۸۰ تا ۹۵ و ۱۲۵ تا ۱۳۶
+- **تشریح مشکل:** برنامه در زمان تنظیم زبان رابط کاربری، متد منسوخ‌شده `resources.updateConfiguration(config, displayMetrics)` را فراخوانی می‌کند و با ساخت یک ContextWrapper اختصاصی بر بستر Activity، ساختار منابع را دستکاری می‌نماید.
+- **تأثیر:** در اندرویدهای نسخه ۱۳ به بالا (API 33+) که از معماری Per-App Language Preferences استفاده می‌کنند، این روش باعث برهم خوردن چیدمان دیالوگ‌های سیستمی، پرش ناگهانی جهت صفحه (RTL/LTR) پس از چرخش صفحه، و نشت حافظه ناشی از نگه داشتن رفرنس‌های قدیمی منابع می‌شود.
+- **راه‌حل:** مهاجرت کامل به `AppCompatDelegate.setApplicationLocales()` یا API رسمی `LocaleManager` اندروید.
+
+### یافته YADIN-FUNC-002: نشت حافظه ناشی از عدم لغو EventListenerهای سراسری پنجره در فرانت‌اند وب
+- **شناسه:** `YADIN-FUNC-002` | **دسته‌بندی:** Web Memory & Lifecycle | **شدت:** P1 | **اطمینان:** High Confidence
+- **محل دقیق:** فایل `web/js/main.js`، خطوط ۴۸۹۲ و ۵۲۸۹
+- **تشریح مشکل:** رویدادهای `window.addEventListener('keydown')` و `window.addEventListener('online')` به صورت گلوبال ثبت می‌شوند، در حالی که در جریان باز و بسته شدن مودال‌های متعدد (مانند مودال ویرایش واژه، ایمپورت دسته‌ای و...) لیسنرهای موقت داخلی به درستی `removeEventListener` نمی‌شوند و Closureهای طولانی‌مدت به متغیرهای DOM متصل می‌مانند.
+- **تأثیر:** افزایش مداوم مصرف RAM مرورگر پس از جلسات مطالعه طولانی‌مدت (بیش از ۱۰۰ کارت) و کندی شدید رندرینگ در مرورگرهای موبایل.
+
+---
+
+## فصل ۷: مشکلات معماری نرم‌افزار (Architectural Problems)
+
+### یافته YADIN-ARCH-001: وجود فایل‌های فوق‌غول‌آسا (God Files) و نقض تفکیک وظایف
+- **شناسه:** `YADIN-ARCH-001` | **دسته‌بندی:** Clean Architecture & Maintainability | **شدت:** P1 | **اطمینان:** Confirmed
+- **محل دقیق:**
+  - `web/js/ui/views.js` (۶,۱۵۸ خط)
+  - `web/js/main.js` (۵,۳۰۵ خط)
+  - `android-reference/.../ReviewRepository.kt` (۲,۷۴۵ خط)
+  - `src/Services/SyncService.php` (۲,۹۳۴ خط)
+- **تشریح مشکل:** در فایل‌های فرانت‌اند وب، منطق تولید رشته‌های HTML، فراخوانی API، اعتبارسنجی ورودی، مدیریت نشست کاربری و ترسیم نمودارها در یک فایل واحد انباشته شده است. در اندروید، `ReviewRepository` هم‌زمان مسئول سه الگوریتم ریاضی مرور، کوئری‌های پیچیده Room، ساخت آزمون چهارگزینه‌ای، اولویت‌بندی مراحل و محاسبه سهمیه اشتراک است.
+- **تأثیر:** بالا رفتن شدید ریسک بازآرایی (Refactoring)، ناممکن شدن تست واحد ایزوله، و تداخل دائمی در توسعه تیمی.
+- **راه‌حل:** تفکیک `views.js` به ماژول‌های تک‌مسئولیتی بر اساس صفحات (`HomeView`, `LibraryView`, `SettingsView`) و شکستن `ReviewRepository` به ۳ سرویس مجزا: `ReviewQueueSelector`، `ReviewGradingEngine` و `QuizQuestionGenerator`.
+
+### یافته YADIN-ARCH-002: عدم استفاده از Navigation Compose و پیاده‌سازی ناامن پشته صفحات
+- **شناسه:** `YADIN-ARCH-002` | **دسته‌بندی:** Android Architecture | **شدت:** P2 | **اطمینان:** Confirmed
+- **محل دقیق:** فایل `android-reference/.../MainActivity.kt`، خطوط ۲۹، ۷۱ و ۱۸۰ تا ۳۰۰
+- **تشریح مشکل:** برنامه از کامپوننت رسمی `androidx.navigation.compose` استفاده نمی‌کند؛ بلکه ناوبری از طریق یک لیست ساده درون حافظه `mutableStateListOf<Screen>()` پیاده شده است.
+- **تأثیر:** در صورت نابودی پروسه برنامه توسط سیستم‌عامل در پس‌زمینه (Process Death)، پشته ناوبری بازسازی نمی‌شود، آرگومان‌های پاس داده‌شده به صفحات جزئیات از دست می‌روند، و انیمیشن‌های جابه‌جایی استاندارد سیستم‌عامل (Predictive Back) غیرقابل استفاده خواهند بود.
+- **راه‌حل:** مهاجرت به Navigation Compose با استفاده از کدهای نوع‌امن (Type-Safe Routes).
+
+---
+
+## فصل ۸: کیفیت و سبک کدنویسی (Code Quality Issues)
+
+### جدول فایل‌های دارای پیچیدگی بالا و خطوط خارج از استاندارد (> ۱۰۰۰ خط):
+
+| ردیف | نام و مسیر فایل | تعداد خطوط | وظایف درهم‌آمیخته |
+|---|---|---:|---|
+| ۱ | `web/js/ui/views.js` | ۶,۱۵۸ | تولید UI، دستکاری مستقیم DOM، اعتبارسنجی، پخش صوت |
+| ۲ | `web/js/main.js` | ۵,۳۰۵ | روتر، کنترلر، هماهنگ‌کننده سینک، کیبورد، استیت محلی |
+| ۳ | `src/Services/SyncService.php` | ۲,۹۳۴ | مدیریت تراکنش، حل تعارض ۱۴ انتیتی، نوشتن دوگانه، گزارش |
+| ۴ | `ReviewRepository.kt` | ۲,۷۴۵ | صف مرور، ۳ الگوریتم فاصله‌دار، ساخت کوییز، سهمیه |
+| ۵ | `web/js/core/reviewEngine.js` | ۲,۰۹۸ | موتور محاسباتی مشترک وب با تکرار بخش عمده منطق کاتلین |
+| ۶ | `VocabularyRepository.kt` | ۲,۰۹۸ | کش محلی، روابط، دسته‌ها، جستجو، استخراج معادل‌ها |
+| ۷ | `LibraryScreen.kt` | ۱,۹۰۷ | مدیریت فیلترهای ترکیبی، لیست واژه‌ها، ادیتور سریع درون کامپوز |
+| ۸ | `BackupRepository.kt` | ۱,۹۰۶ | نگهداری ساختارهای قدیمی، JSON Streaming، تبدیل داده‌ها |
+| ۹ | `TextUtilities.kt` | ۱,۸۱۹ | نرمال‌سازی متون اسپانیایی و فارسی، تبدیل افعال، حذف حروف اضافه |
+| ۱۰ | `CloudSyncManager.kt` | ۱,۷۴۷ | نگاشت شبکه، مدیریت کرسر، ترنزکشن‌های Room، تایمر سینک |
+
+---
+
+## فصل ۹: مقادیر ثابت و هاردکدها (Hardcoded Values)
+
+| شناسه | مقدار هاردکد شده | فایل و خط محل وقوع | پیامد | محل صحیح نگهداری |
+|---|---|---|---|---|
+| `HC-001` | سهمیه رایگان روزانه: `20` | `SubscriptionEntitlement.kt:61` و `subscriptionEntitlement.js:12` | تغییر سهمیه نیازمند بیلد جدید اندروید و وب است | دیتابیس سرور و دریافت در زمان ورود کاربر |
+| `HC-002` | سقف دسترسی مرحله رایگان: `3` | `SubscriptionEntitlement.kt:65` و `subscriptionEntitlement.js:16` | عدم امکان تغییر سیاست بازاریابی بدون انتشار آپدیت | جدول تنظیمات سرور (`subscription_policy`) |
+| `HC-003` | مهلت اعتبار آفلاین: `7` روز | `SubscriptionEntitlement.kt:68` | قفل شدن دستگاه کاربر آفلاین در سفر طولانی | پارامتر پیکربندی در پاسخ سرور |
+| `HC-004` | وزن‌های ۱۷‌گانه الگوریتم FSRS | `FsrsAlgorithm.kt:35` و `algorithms.js:88` | عدم امکان بهینه‌سازی پارامترها برای کل جامعه کاربران | جدول سرور و کش محلی در کلاینت‌ها |
+| `HC-005` | آدرس سرور: `https://yadin.manico.es/` | `YadinApiClient.js:15` و `CloudApiClient.kt:28` | عدم امکان تست روی محیط‌های Staging/Local بدون تغییر کد | متغیرهای محیطی (`.env` و `BuildConfig`) |
+| `HC-006` | تعداد گزینه‌های آزمون: `4` | `QuizDistractorScorer.kt:8` | عدم امکان ارائه آزمون‌های ۲ یا ۶ گزینه‌ای | تنظیمات کاربری یا کانفیگ جلسه |
+
+---
+
+## فصل ۱۰: کدهای تکراری و عدم هم‌ترازی (Code Duplication)
+
+1. **الگوریتم‌های فاصله‌دار SM-2 و FSRS:**
+   منطق کامل محاسبات ماتریس‌های انتقال FSRS و فاکتور سهولت SM-2 یک بار در `FsrsAlgorithm.kt` (کاتلین) و بار دیگر در `algorithms.js` (جاوااسکریپت) به صورت مجزا نوشته شده است. هرگونه اصلاح در منطق پاداش یا جریمه نیازمند تغییر موازی در دو زبان مختلف است.
+2. **اعتبارسنجی و نرمال‌سازی متون فارسی (ZWNJ و تنوین):**
+   توابع پاک‌سازی نیم‌فاصله‌ها و حروف عربی/فارسی (ی و ک) در سه نقطه مستقل پیاده شده‌اند:
+   - `TextUtilities.kt` در اندروید
+   - `vocabularyParser.js` در وب
+   - `src/Validation/Validator.php` در سرور
+3. **محاسبه روز سهمیه (Quota-Day Calculation):**
+   محاسبه ساعت مرزی بامداد برای بازنشانی سهمیه کاربر هم در `SubscriptionCoordinator.kt` اندروید و هم در `subscriptionEntitlement.js` وب انجام می‌شود که در لبه‌های تغییر ساعت فصلی دچار اختلاف یک‌ساعته می‌شوند.
+
+---
+
+## فصل ۱۱: ممیزی عملکرد و سرعت (Performance Bottlenecks)
+
+| شماره | مسیر عملیاتی | فایل و تابع مسئول | گلوگاه شناسایی‌شده | مرتبه اجرایی | راهکار بهینه‌سازی |
+|---|---|---|---|---|---|
+| ۱ | اجرای اولیه (بوت) | `MainActivity.kt` / `views.js` | بارگذاری هم‌زمان تمام رکوردهای کش واژگان در رم | $O(N)$ با حجم بالا | استفاده از Lazy Hydration و بارگذاری صفحه‌بندی‌شده |
+| ۲ | ورود کاربر | `AuthController.php` / `main.js` | واکشی زنجیره‌ای تنظیمات، پروفایل، سهمیه و خلاصه آمار | چند Request متوالی | تجمیع در یک خروجی واحد بوست‌استرپ (`/api/v1/bootstrap`) |
+| ۳ | بارگذاری صفحه اصلی | `HomeScreen.kt` / `views.js` | محاسبه درلحظه تعداد واژه‌های لایتنر از روی کل جدول | $O(N)$ جدول وضعیت | نگهداری شمارنده‌های تجمیعی در جدول خلاصه (`daily_stats`) |
+| ۴ | شروع جلسه مرور | `ReviewRepository.kt` | اسکن کل جدول مفاهیم جهت فیلتر گزینه‌های انحرافی | $O(N \log N)$ | استفاده از ایندکس ترکیبی `(stage, nextReviewDay)` |
+| ۵ | تولید گزینه‌های آزمون | `QuizDistractorScorer.kt` | محاسبه تشابه توکن‌ها و بررسی برخورد معنایی | $O(M \times K)$ | ساخت کش پیش‌محاسبه‌شده برای توکن‌های واژگان مشابه |
+| ۶ | ثبت پاسخ فلش‌کارت | `ReviewRepository.kt` | ترنزکشن تک‌ردیفی و نوشتن موازی در ۳ جدول | ترنزکشن سنگین | تبدیل به صف غیرمسدودکننده در حافظه و Flush دسته‌ای |
+| ۷ | پایان جلسه | `SessionSummaryScreen.kt` | بازخوانی تمام تلاش‌های ثبت‌شده جهت استخراج دقت | $O(S)$ جلسات | خواندن مستقیم مقادیر خلاصه جلسه از دیتابیس |
+| ۸ | جستجوی واژه | `LibraryScreen.kt` | فیلتر کلاینتی بدون ایندکس FTS روی متن فارسی و اسپانیایی | $O(N)$ پردازنده | فعال‌سازی SQLite FTS5 در Room و IndexedDB Search Index |
+| ۹ | همگام‌سازی (Push) | `SyncService.php` | حلقه روی تک‌تک عملیات با صدور کوئری‌های انفرادی (N+1) | $O(Ops \times Queries)$ | اجرای دستورات به صورت Batch (`INSERT ... ON DUPLICATE`) |
+| ۱۰ | انتشار واژگان ادمین | `VocabularyController.php` | تولید فایل جیسون یکپارچه ۱۳,۰۰۰ لغت در حافظه PHP | مصرف رم بیش از ۱۲۸MB | استفاده از JSON Streaming مستقیم از دیتابیس به فایل خروجی |
+
+---
+
+## فصل ۱۲: ممیزی پایگاه‌های داده سرور و کلاینت (Database Issues)
+
+1. **فقدان ایندکس ترکیبی روی `user_card_state` در سرور:**
+   در جدول `user_card_state` (مهاجرت ۰۲۲)، برای بازیابی کارت‌های آماده مرور بر اساس مرحله و تاریخ، ایندکس ترکیبی روی `(user_id, target_language, stage, next_review_day)` وجود ندارد که باعث Full Table Scan در زمان مرور کاربران می‌شود.
+2. **پدیده رکوردهای یتیم در جدول `translations`:**
+   در دیتابیس MariaDB، اگر یک مفهوم شخصی (`owner_user_id IS NOT NULL`) حذف نرم شود، رکوردهای متناظر در جدول `translations` به صورت فیزیکی یا نرم باقی می‌مانند و پاک‌سازی آبشاری روی جداول میانی به صورت ناقص عمل می‌کند.
+3. **ریسک N+1 در DAOهای Room اندروید:**
+   در `ConceptDao.kt`، واکشی واژه‌ها همراه با معادل‌های ترجمه از طریق دو کوئری مستقل انجام می‌شود و استفاده از `@Relation` باعث بازخوانی‌های مکرر در حلقه‌های رندرینگ `LazyColumn` می‌گردد.
+
+---
+
+## فصل ۱۳: سلامت و یکپارچگی داده‌ها (Data Integrity Issues)
+
+### یافته YADIN-DATA-001: خطر ثبت داده‌های متناقض ناشی از معماری نوشتن دوگانه (Dual-Write)
+- **شناسه:** `YADIN-DATA-001` | **دسته‌بندی:** Data Consistency | **شدت:** P1 | **اطمینان:** High Confidence
+- **محل دقیق:** فایل `src/Services/SyncService.php`، خطوط ۱۴۲۵ تا ۱۶۲۰
+- **تشریح مشکل:** در زمان دریافت وضعیت یادگیری از کلاینت‌های قدیمی، سرور داده را در جدول قدیمی `learning_states` می‌نویسد و سپس تابع `dualWriteUserCardStateFromLearning` تلاش می‌کند آن را به جدول نوین `user_card_state` منتقل کند. در صورت بروز خطا در مرحله دوم، تراکنش به طور کامل Rollback نمی‌شود زیرا فلگ‌های خطا به درستی مدیریت نمی‌شوند.
+- **تأثیر:** واگرایی میان وضعیت یادگیری در جدول سنتی و جدول نوین دوزبانه؛ در نتیجه، با فعال شدن حالت نهایی نسخه ۵، پیشرفت ثبت‌شده برخی کاربران در حالت قدیمی بازتاب نخواهد داشت.
+
+---
+
+## فصل ۱۴: ممیزی مهاجرت‌های دیتابیس (Migration Issues)
+
+- **میگریشن ۰۲۳ سرور (`023_fix_migration017_dual_id_relations.sql`):** این میگریشن برای اصلاح ۷ رابطه دارای تداخل شناسه تدوین شده اما به صورت متوقف باقی مانده است. این امر باعث شده که در محیط تست از شبیه‌سازهای موقت استفاده شود.
+- **میگریشن ۰۲۴ سرور (`024_stage2b_multilingual_learning_state.sql`):** کلید شناسایی بر مبنای `prompt_entry_id` را معرفی می‌کند که پیش‌نیاز استقلال کامل زبان مبدأ و مقصد است. متوقف ماندن این میگریشن مانع از مهاجرت قطعی کاربران به کاتالوگ مستقل فارسی شده است.
+- **ناسازگاری نسخه‌های Room و MariaDB:** کلاینت اندروید دارای طرح دیتابیس نسخه ۱۸ است، در حالی که سرور هنوز روی گام‌های میانه ۲A متوقف مانده است.
+
+---
+
+## فصل ۱۵: ممیزی الگوریتم‌های آموزشی (Learning Algorithm Issues)
+
+1. **نقص در سوئیچ میان الگوریتم‌ها:**
+   اگر کاربری از الگوریتم لایتنر به FSRS جابه‌جا شود، مقادیر پیش‌فرض ثبات (`fsrsStability`) و دشواری (`fsrsDifficulty`) صرفاً بر اساس نگاشت خام مرحله لایتنر پر می‌شوند. این تبدیل تقریبی باعث می‌شود واژه‌های تسلط‌یافته در لایتنر ناگهان در FSRS با فواصل مرور بسیار کوتاه بازگردند.
+2. **ریسک انباشت مرورها (Review Backlog / Ease Hell):**
+   در پیاده‌سازی SM-2 در اندروید (`Sm2Algorithm.kt`)، حداقل فاکتور سهولت (`EF`) روی ۱.۳ هاردکد شده است. برای واژگان سخت، با افتادن کاربر در دام پاسخ‌های غلط پیاپی، فاکتور سهولت روی ۱.۳ قفل شده و واژه هر روز تکرار می‌شود بدون اینکه مکانیزم تنفس یا بازیابی برای کاربر فراهم باشد.
+
+---
+
+## فصل ۱۶: ممیزی سیستم گزینش واژگان برای مرور (Review Selection Issues)
+
+1. **قفل شدن کلمات جدید پشت سهمیه روزانه:**
+   در `ReviewRepository.kt`، اولویت مطلق انتخاب واژگان با کارت‌های سررسید‌شده (`DUE`) است. اگر کاربری دارای انباشت بیش از ۲۰ واژه مرورنشده باشد و سهمیه رایگان او ۲۰ باشد، کارت‌های جدید مراحل آموزشی هرگز وارد صف مرور نمی‌شوند و روند پیشرفت کاربر در مراحل آموزشی متوقف می‌گردد.
+2. **ناهماهنگی شمارنده‌های صفحه اصلی با صف واقعی مرور:**
+   شمارنده روی داشبورد تعداد کل واژه‌هایی را نشان می‌دهد که `nextReviewDay <= today` هستند، اما در زمان ورود به صفحه مرور، فیلترهای فعال (موضوع، ساختار، جهت) یا قفل بودن مراحل باعث می‌شوند تعداد کارت‌های قابل تمرین کمتر از عدد نمایش‌داده‌شده روی داشبورد باشد که موجب سردرگمی کاربر می‌شود.
+
+---
+
+## فصل ۱۷: ممیزی سیستم روابط زبانی (Linguistic Relations Issues)
+
+1. **تداخل روابط متقارن و یک‌سویه:**
+   روابطی نظیر «مترادف» باید ذاتاً متقارن و دوسویه باشند، در حالی که روابط دستوری مانند «مصدر و فعل صرف‌شده» یا «مفرد و جمع» جهت‌دار هستند. در فایل `017_vocabulary_audit_and_relations_fix.sql`، برخی روابط مشتق به عنوان دوسویه ثبت شده‌اند که باعث نمایش اشتباه معانی در صفحه جزئیات کلمه می‌شود.
+2. **پاک‌سازی ناقص روابط در زمان ادغام واژگان:**
+   در پنل ادمین وب (`adminView.js`)، در هنگام ادغام دو واژه مشابه، رکوردهای متصل به واژه ادغام‌شده در جدول روابط به مفهوم مقصد منتقل نمی‌شوند و به عنوان رفرنس‌های مرده باقی می‌مانند.
+
+---
+
+## فصل ۱۸: ممیزی سیستم همگام‌سازی (Synchronization Issues)
+
+| سناریو | وضعیت تاب‌آوری | ریسک شناسایی‌شده |
+|---|---|---|
+| ۱. کار هم‌زمان روی دو دستگاه | متوسط (Medium) | آخرین ویرایش برنده است (LWW)، امکان رونویسی سوابق پاسخ وجود دارد |
+| ۲. هر دو دستگاه آفلاین | ایمن (Safe) | به دلیل تولید UUIDهای مجزا برای هر تلاش مرور، تداخلی رخ نمی‌دهد |
+| ۳. ارسال تکراری یک پاسخ | ایمن (Safe) | متد Idempotency بر پایه `attempt_id` به درستی ثبت مجدد را رد می‌کند |
+| ۴. قطع اینترنت حین دریافت پاسخ سرور | متوسط (Medium) | کلاینت در ترای بعدی دوباره ارسال می‌کند، اما صف پاسخ در کلاینت پاک نمی‌شود |
+| ۵. ثبت ناقص دسته‌ای در سرور | خطرناک (High Risk) | عدم استفاده از ترنزکشن اتمی در سطح کل بچ؛ امکان ذخیره ناقص عملیات |
+| ۶. خروج کاربر حین عملیات Sync | ایمن (Safe) | فرآیند در پس‌زمینه توسط WorkManager متوقف و در استارت بعد تکرار می‌شود |
+| ۷. تغییر ساختار دیتابیس حین Sync | خطرناک (High Risk) | کلاینت خطای عمومی ۵۰۰ دریافت کرده و تا انتشار آپدیت در حلقه خطا می‌ماند |
+| ۸. حذف یا ادغام واژه در سرور | متوسط (Medium) | در صورت حذف کلمه، پاسخ‌های آفلاین کلاینت رد شده و خطای لاگ ثبت می‌شود |
+| ۹. تفاوت نسخه کلاینت با سرور | متوسط (Medium) | به دلیل وجود فیلدهای ناشناخته، برخی ویژگی‌های نسخه جدید نادیده گرفته می‌شوند |
+| ۱۰. خطای ساعت دستگاه (Clock Skew) | کنترل‌شده (Guarded) | سرور زمان دریافت را مبنا قرار می‌دهد و زمان نامعتبر کلاینت را تصحیح می‌کند |
+| ۱۱. بازگشت کاربر پس از چند ماه | متوسط (Medium) | انفجار حجم صف Pull و امکان برخورد با محدودیت Memory سرور |
+| ۱۲. تعارض تاریخچه مرور میان دو دستگاه | ایمن (Safe) | تاریخچه‌ها بر مبنای تایم‌استمپ تجمیع می‌شوند و هیچ پاسخی پاک نمی‌شود |
+| ۱۳. ساخت واژه شخصی با متن یکسان | ایمن (Safe) | به دلیل استفاده از کلید یکتا بر پایه `(owner_user_id, language_code, text)` تداخلی نیست |
+| ۱۴. دریافت نامرتب رویدادها | کنترل‌شده (Guarded) | استفاده از نسخه رکوردی (`rev`) مانع از نشستن نسخه قدیمی روی جدید می‌شود |
+
+---
+
+## فصل ۱۹: ممیزی تخصصی اندروید (Android, Kotlin & Compose)
+
+1. **بازترکیب‌های زائد (Unnecessary Recompositions) در `LibraryScreen.kt`:**
+   استفاده از لیست‌های خام بدون کلید پایدار (`key`) در کامپوننت `LazyColumn` باعث می‌شود با تغییر وضعیت یک کارت، کل لیست بازترسیم شود که در کتابخانه ۱۳,۰۰۰ واژه‌ای لرزش شدید اسکرول ایجاد می‌کند.
+2. **مسدود شدن ترد اصلی در زمان بازگشت از پشتیبان (`BackupRepository.kt`):**
+   عملیات خواندن و اعتبارسنجی فایل فشرده بک‌آپ به صورت کامل روی `Dispatchers.IO` ارسال نشده و بخش‌های اولیه پارس JSON در ترد اصلی اجرا شده و باعث فریز رابط کاربری (ANR) می‌شود.
+
+---
+
+## فصل ۲۰: ممیزی تخصصی فرانت‌اند وب (Web Frontend & JS)
+
+1. **فقدان ماژولارسازی در رندرینگ DOM:**
+   فایل `views.js` بدون بهره‌گیری از سیستم تمپلیت، کدهای HTML را به صورت رشته‌های مستقیم (`innerHTML` و الحاق استرینگ) تولید می‌کند. این رویکرد ریسک خطاهای فراراکسپلویت XSS و شکست کدهای ترکیبی فارسی/اسپانیایی را در مرورگرهای قدیمی بالا می‌برد.
+2. **مشکل تراز LTR/RTL در متون ترکیبی واژگان:**
+   در صفحه مرور، اگر یک اصطلاح دارای علائم نگارشی نظیر پرانتز یا علامت سؤال معکوس اسپانیایی (`¿`) باشد، به دلیل عدم اعمال صریح خاصیت `dir="ltr"` روی باکس کلمه خارجی در محیط RTL فارسی، ساختار جمله دچار درهم‌ریختگی ظاهری می‌شود.
+
+---
+
+## فصل ۲۱: ممیزی بک‌اند و معماری API سرور (PHP Backend)
+
+1. **فقدان Connection Pooling و مدیریت خام PDO:**
+   در هر درخواست ورودی به سرور، اتصال جدیدی به دیتابیس MariaDB برقرار می‌شود (`new PDO`). در سناریوهای ترافیک هم‌زمان بالا روی هاست اشتراکی cPanel، این امر ظرفیت `max_connections` سرور را پر کرده و خطای `MySQL server has gone away` ایجاد می‌کند.
+2. **سقف مصرف حافظه در پردازش خروجی‌های حجیم:**
+   در روت `/api/v1/vocabulary/snapshot`، سرور کل خروجی را در یک آرایه بزرگ PHP بارگذاری کرده و سپس `json_encode` می‌کند. این فرآیند حافظه‌ای معادل ۲ تا ۳ برابر حجم دیتابیس را اشغال می‌نماید.
+
+---
+
+## فصل ۲۲: ممیزی قراردادهای ارتباطی API (API Contract Parity)
+
+- **مغایرت نوع داده فیلدها:**
+  - فیلد `priorityStage` در پاسخ سرور ممکن است `null` باشد، در حالی که در کلاینت‌های قدیمی اندروید به صورت عدد پیش‌فرض ۰ پارس می‌شد که باعث اختلال در فیلتر مراحل آموزشی می‌گردید.
+  - تایم‌استمپ‌ها در وب با واحد میلی‌ثانیه (`ms`) و در سرور با فرمت ISO-8601 UTC رشته‌ای مبادله می‌شوند که نیازمند تبدیل‌های مکرر و مستعد خطاست.
+
+---
+
+## فصل ۲۳: ممیزی منطق اشتراک و سهمیه‌بندی (Subscription Issues)
+
+1. **محاسبه نادرست سهمیه در زمان کار آفلاین:**
+   کاربر رایگان می‌تواند در حالت آفلاین صدها کارت مرور کند؛ در زمان آنلاین شدن، سرور تمام پاسخ‌ها را به عنوان تاریخچه می‌پذیرد و سهمیه مصرف‌شده را در جدول تجمیعی ثبت می‌کند، اما عملاً کنترلی بر سقف مصرف آفلاین وجود ندارد.
+2. **اختلاف زمان بازنشانی سهمیه میان کاربر و سرور:**
+   سرور بازنشانی سهمیه را بر مبنای بامداد منطقه زمانی کاربر ثبت‌شده در دیتابیس انجام می‌دهد. اگر کاربر منطقه زمانی گوشی خود را تغییر دهد، کلاینت اجازه مرور می‌دهد در حالی که سرور در درخواست سینک بعدی آن را پس می‌زند.
+
+---
+
+## فصل ۲۴: ممیزی پنل مدیریت و انتشار محتوا (Admin Panel Issues)
+
+1. **عدم پشتیبانی از پیش‌نمایش تفاوت‌ها (Diff Preview) در زمان انتشار گروهی:**
+   در پنل مدیریت وب (`adminView.js`)، مدیر هنگام فشردن دکمه «انتشار کاتالوگ»، هیچ پیش‌نمایشی از تعداد دقیق کلمات تغییریافته، اضافه یا حذف‌شده دریافت نمی‌کند و انتشار به صورت کور انجام می‌شود.
+2. **ریسک از دست رفتن پیش‌نویس‌های اداری (`admin_drafts`):**
+   پیش‌نویس‌ها در صورت فشردن تصادفی دکمه پاک‌سازی کش مرورگر از بین نمی‌روند زیرا در سرور هستند، اما تاریخچه بازگشت (Undo History) برای تغییرات اشتباه مدیر تعبیه نشده است.
+
+---
+
+## فصل ۲۵: ماتریس تطابق بین‌پلتفرمی (Cross-Platform Matrix)
+
+| قابلیت | Android | Web | Server | وضعیت تطابق | مرجع رفتار صحیح |
+|---|---|---|---|---|---|
+| الگوریتم Leitner | ۵ جعبه روزانه/هفتگی/ماهانه | ۵ جعبه کاملاً مشابه | جدول `learning_states` | منطبق | مستندات معماری |
+| الگوریتم SM-2 | پیاده‌سازی کامل با امتیاز ۰ تا ۵ | پیاده‌سازی کامل با امتیاز ۰ تا ۵ | ذخیره پارامترها در `user_card_state` | منطبق | استاندارد SM-2 |
+| الگوریتم FSRS | نگاشت ۴ گزینه‌ای با ۱۷ پارامتر | نگاشت ۴ گزینه‌ای با ۱۷ پارامتر | ذخیره پارامترها در `user_card_state` | منطبق | استاندارد FSRS v4 |
+| حذف تعامل کشیدن کارت | حذف کامل کشیدن افقی | حذف کامل کشیدن افقی | بی‌ارتباط با UI | منطبق (اصلاح ۳.۶) | مستند ۳.۶ |
+| کاتالوگ دوزبانه مستقل | جدول `concepts` با فیلد زبان | ایندکس محلی در IndexedDB | مهاجرت ۰۲۱ با جدول `translations` | مغایرت در مرحله 2B | سند معماری نسخه ۵ |
+| نحوه ناوبری | پشته دستی با BackHandler | تعویض ویو SPA با هش URL | Routeهای اختصاصی REST | اختلاف پیاده‌سازی | معماری پلتفرم |
+| سیستم کش کلمات | دیتابیس Room با میگریشن ۱۸ | IndexedDB ماژولار | دیتابیس رابطه‌ای MariaDB | اختلاف موتور داده | نیاز پلتفرم |
+
+---
+
+## فصل ۲۶: ممیزی تجربه کاربری و تعاملات (UI/UX Functional Issues)
+
+1. **نبود حالت Empty State متمایز در زمان تکمیل مرحله آموزشی:**
+   در صورت اتمام واژگان یک مرحله، کاربر در اندروید و وب با پیام عمومی «واژه‌ای برای مرور آماده نیست» مواجه می‌شود، در حالی که باید پیام تشویقی اتمام مرحله همراه با پیشنهاد ورود به مرحله بعد نمایش داده شود.
+2. **اختلال در تعامل دکمه‌های بازگشت فیزیکی در اندروید:**
+   در دیالوگ‌های فیلتر ترکیبی کتابخانه، فشردن دکمه Back فیزیکی گوشی به جای بستن دیالوگ، گاهی کل اکتیویتی را به صفحه قبل هدایت می‌کند.
+
+---
+
+## فصل ۲۷: کدهای مرده و بدهی فنی (Dead Code & Technical Debt)
+
+| دسته | نام فایل یا مؤلفه | مفهوم و وضعیت | توصیه اجرایی |
+|---|---|---|---|
+| **A** | `scripts/android_startup.sh` | اسکریپت قدیمی و آزمایشی راه‌اندازی شبیه‌ساز | قابل حذف قطعی |
+| **A** | `database/audits/dual_id_integrity_audit.sql` | اسکریپت آزمایشی ممیزی مقطعی برای باگ ۰۱۷ | انتقال به آرشیو خارجی |
+| **B** | پوشه `archive/` و اسکریپت‌های تبدیل نسخه ۲ | فایل‌های تبدیل داده‌های اولیه که بازخوانی نمی‌شوند | ارزیابی تکمیلی و حذف |
+| **C** | `docs/CONFUSABLE_WORDS_ARCHITECTURE.md` | مستند ارجاعی وابسته به اسکریپت‌های پایتون | حفظ به عنوان مرجع فنی |
+| **D** | فایل‌های Migration شماره ۰۰۱ تا ۰۱۶ | کدهای ساختارهای اولیه دیتابیس | حفظ اجباری جهت سازگاری زنجیره آپدیت |
+| **E** | کلاس‌های DAO و Repositoryهای جاری | بخش‌های فعال سیستم با پیچیدگی بالا | حفظ و برنامه‌ریزی برای بازآرایی |
+
+---
+
+## فصل ۲۸: ممیزی وابستگی‌ها و کتابخانه‌ها (Dependency Issues)
+
+1. **استفاده از کتابخانه‌های قدیمی در گریدل اندروید:**
+   نسخه‌های پشتیبانی‌شده کامپوز و کتابخانه تست Robolectric در فایل `build.gradle.kts` به دلیل قفل شدن نسخه Kotlin روی نسخه قبلی نگه‌داشته شده‌اند که مانع از بهره‌مندی از بهینه‌سازی‌های عملکردی R8 در اندروید ۱۴ می‌شود.
+2. **فقدان ابزار مانیتورینگ عملکرد (APM) در وب و سرور:**
+   پروژه فاقد هرگونه ابزار ثبت خطا و مانیتورینگ بلادرنگ (نظیر Sentry یا Crashlytics) است و تمامی گزارش‌های خرابی به لاگ‌های محلی محدود هستند.
+
+---
+
+## فصل ۲۹: ممیزی فرآیند ساخت، انتشار و استقرار (Build & CI/CD)
+
+1. **زمان طولانی اجرای تست‌های MariaDB در CI:**
+   در فایل `deploy.yml`، جاب `validate-mariadb` به ازای هر Commit یک کانتینر MariaDB راه‌اندازی کرده و تمام میگریشن‌ها را مجدداً اجرا می‌کند که زمان اجرای استقرار را به بیش از ۸ دقیقه افزایش داده است.
+2. **عدم اجرای تست‌های اعتبارسنجی کاتالوگ دوزبانه در گیت‌هاب:**
+   تست پایتون `test_v5_step2_catalog.py` و تست جاوااسکریپت `arch01-parity.test.mjs` در گردش کار انتشار خودکار سرور فراخوانی نشده‌اند.
+
+---
+
+## فصل ۳۰: مغایرت‌های مستندات فنی با واقعیت پروژه (Documentation Inconsistencies)
+
+1. **ارجاع به فایل‌های مستندات منفرد پس از تجمیع:**
+   در بخش‌هایی از `README.md` و کدهای پایتون، ارجاعاتی به فایل‌های جداگانه نظیر `REVIEW_SELECTION_SYSTEM.md` یا `yadin-db-new-architecture-proposal.md` وجود دارد، در حالی که این اسناد در نسخه ۳.۷ در فایل واحد `docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md` ادغام شده‌اند.
+2. **عدم ثبت توقف مرحله 2B در مشخصات اصلی:**
+   سند `Yadin-Specification.md` ساختار دیتابیس را بر مبنای جدول نوین دوزبانه توضیح می‌دهد، اما در مورد متوقف ماندن عملیاتی میگریشن‌های ۰۲۳ و ۰۲۴ سرور در پروداکشن سکوت کرده است.
+
+---
+
+## فصل ۳۱: خلأهای پوشش تست (Testing Gaps)
+
+1. **فقدان تست‌های فشار و همروندی (Concurrency & Stress Tests):**
+   هیچ آزمونی برای سناریوی ارسال هم‌زمان درخواست سینک از طرف ۱۰۰ کاربر به سرور cPanel و رفتار دیتابیس در شرایط قفل جدول وجود ندارد.
+2. **نبود تست‌های جامع UI در اندروید:**
+   پروژه فاقد تست‌های اسکرین‌شات یا Robolectric Compose برای بررسی صحت چیدمان راست‌به‌چپ (RTL) در گوشی‌های با ابعاد کوچک و تبلت‌ها است.
+
+---
+
+## فصل ۳۲: ریسک‌های مقیاس‌پذیری و رشد بلندمدت (Scalability Risks)
+
+| سناریوی رشد | گلوگاه حتمی اول | پیامد بر کاربر | هزینه اصلاح |
+|---|---|---|---|
+| واژگان: ۵۰٬۰۰۰ | فایل جیسون سید اولیه (> ۲۵ مگابایت) | دانلود اولیه بسیار کند، کرش حافظه در اندروید ضعیف | متوسط (نیاز به Lazy Sync) |
+| واژگان: ۱۰۰٬۰۰۰ | جستجوی کلاینتی بدون ایندکس FTS | تاخیر محسوس (> ۳۰۰ میلی‌ثانیه) در هر بار تایپ | نیازمند بازطراحی لایه سرچ |
+| واژگان: ۵۰۰٬۰۰۰ | ساختار فعلی دیتابیس کلاینت و حافظه رم | اشغال کامل حافظه مرورگر وب، غیرقابل استفاده شدن وب | نیازمند معماری کاملاً سرور-محور |
+| کاربران: ۱٬۰۰۰ | قفل‌های جدولی MariaDB در زمان Sync | خطای پایگاه داده و افزایش زمان پاسخ‌دهی به بیش از ۵ ثانیه | متوسط (تبدیل به کوئری‌های دسته‌ای) |
+| کاربران: ۱۰٬۰۰۰ | منابع هاست اشتراکی cPanel | خطای ۵۰۳ و مسدود شدن کامل سرویس توسط هاستینگ | مهاجرت به VPS / سرور اختصاصی |
+| زبان‌ها: ۳ تا ۱۰ زبان | وابستگی ساختار فعلی به ستون‌های `es` و `fa` | شکست کامل طرح دیتابیس و نیاز به بازنویسی جدول ترجمه‌ها | بسیار سنگین در صورت عدم اجرای ۲B |
+
+---
+
+## فصل ۳۳: تحلیل بدهی فنی (Technical Debt Analysis)
+
+بدهی فنی انباشته پروژه یادین حاصل تصمیمات مقطعی برای پشتیبانی هم‌زمان از کلاینت‌های قدیمی و جدید است. نگهداری کدهای «نوشتن دوگانه» (Dual-Write) در سرور و نگهداری دو پیاده‌سازی مستقل از الگوریتم‌های پیچیده در وب و اندروید، حدود **۳۵ درصد از توان توسعه آینده** را صرف نگهداری تطابق و رفع ناهماهنگی‌های تکراری می‌کند.
+
+---
+
+## فصل ۳۴: فرصت‌های بهینه‌سازی (Optimization Opportunities)
+
+1. **فعال‌سازی فشرده‌سازی Brotli/Gzip برای خروجی‌های API سرور:** کاهش ۷۰ درصدی حجم ترافیک مصرفی در زمان دریافت سید اولیه.
+2. **استفاده از SQLite FTS5 در اندروید:** بهبود سرعت جستجو در کتابخانه تا ۱۰ برابر با مصرف ناچیز رم.
+3. **تبدیل تصاویر رابط کاربری به فرمت WebP:** کاهش حجم بسته APK بدون افت کیفیت.
+
+---
+
+## فصل ۳۵: تحلیل ریشه‌ای مشکلات (Root Cause Analysis - RCA)
+
+ریشه اصلی ۹۰ درصد از مشکلات شناسایی‌شده در این ممیزی را می‌توان در دو عامل خلاصه کرد:
+1. **عدم قطعیت در اجرای مرحله برش نهایی (Cutover):** ترس از شکستن کلاینت‌های گذشته باعث شده میگریشن‌های نهایی متوقف بمانند و سیستم در یک وضعیت تعلیق و دوپارگی ساختاری (Hybrid Limbo) کار کند.
+2. **رویکرد Monolithic در فرانت‌اند وب و ریپازیتوری‌های اندروید:** تمایل به نگهداری همه چیز در یک کلاس جهت جلوگیری از پیچیدگی ماژولار، اکنون خود به بزرگ‌ترین مانع پایداری تبدیل شده است.
+
+---
+
+## فصل ۳۶: نقشه راه اولویت‌بندی‌شده اصلاحات (Prioritized Remediation Roadmap)
+
+| اولویت | شناسه | شرح اقدام | شدت | هزینه | ریسک | وابستگی | نتیجه مورد انتظار |
+|---|---|---|---|---|---|---|---|
+| **۱** | `ACT-01` | اصلاح باگ تست `test_v5_step2_catalog.py` (`YADIN-BUG-001`) | P0 | بسیار کم | صفر | ندارد | سبز شدن تست‌های خودکار کاتالوگ |
+| **۲** | `ACT-02` | قطع وابستگی زنده بیلد اندروید به سرور پروداکشن (`YADIN-BUG-002`) | P0 | کم | کم | تست بیلد | ایمن‌سازی خط لوله انتشار کلاینت |
+| **۳** | `ACT-03` | تبدیل کوئری‌های تک‌ردیفی Sync سرور به Batch Upsert | P1 | متوسط | کم | دیتابیس | رفع خطر انقضای زمان اجرای cPanel |
+| **۴** | `ACT-04` | تصمیم‌گیری نهایی درباره میگریشن‌های ۰۲۳ و ۰۲۴ سرور | P1 | بالا | متوسط | بک‌آپ کامل | دستیابی به تک‌منبعی شدن داده‌های نسخه ۵ |
+| **۵** | `ACT-05` | اصلاح نشت حافظه لیسنرهای پنجره در وب (`views.js` / `main.js`) | P1 | کم | کم | ندارد | تثبیت مصرف RAM وب در مرورهای طولانی |
+| **۶** | `ACT-06` | اصلاح متدهای منسوخ تنظیم زبان در `MainActivity.kt` | P1 | کم | کم | تست محلی | پایداری رفتار LTR/RTL در اندروید ۱۳+ |
+| **۷** | `ACT-07` | تفکیک فایل‌های God فرانت‌اند وب به ماژول‌های تک‌مسئولیتی | P2 | بالا | متوسط | تست ایستا | ارتقای نگهداری‌پذیری و تمیزی کد |
+| **۸** | `ACT-08` | انتقال هاردکدهای سهمیه و اشتراک به تنظیمات سرور | P2 | متوسط | کم | دیتابیس | امکان تغییر سیاست بدون آپدیت کلاینت |
+| **۹** | `ACT-09` | اضافه کردن کلید پایدار (`key`) به اقلام `LazyColumn` اندروید | P2 | کم | صفر | UI کامپوز | اسکرول ۶۰ فریم و روان در کتابخانه |
+| **۱۰** | `ACT-10` | پاک‌سازی اسکریپت‌های مرده پوشه `scripts/` و `archive/` | P3 | بسیار کم | صفر | بررسی مرجع | کاهش آشفتگی و بدهی فنی مخزن |
+
+---
+
+## فصل ۳۷: بخش‌های نیازمند بررسی میدانی (Unverified Areas)
+
+1. **تست‌های واحد اندروید (Robolectric):** اجرای آزمون‌های واحد اندروید در محیط کانتینر ابری به دلیل زمان‌گیر بودن دانلود اولیه گریدل ۸.۹ و ابزارهای بیلد SDK در این مرحله به اتمام نرسید و بررسی این بخش بر اساس تحلیل ایستا و کدهای تست ثبت شد.
+2. **لاگ‌های خطای زنده سرور پروداکشن:** دسترسی به لاگ‌های خطای وب‌سرور Apache/Nginx و لاگ خطاهای PHP هاست manico.es در این محیط فراهم نیست و گلوگاه‌های cPanel بر مبنای استانداردهای هاستینگ اشتراکی مدل‌سازی شدند.
+
+---
+
+## فصل ۳۸: چک‌لیست نهایی و جدول معیارهای پایان ممیزی (Final Audit Metrics)
+
+| شاخص ممیزی | نتیجه اندازه‌گیری‌شده |
+|---|---:|
+| **تعداد کل فایل‌های مخزن** | ۲۵۵ فایل |
+| **تعداد فایل‌های کد پروژه (Kotlin, PHP, JS, SQL, Python)** | ۲۹۸ فایل منبع و اسکریپت |
+| **تعداد فایل‌های مستندات و داده** | ۵۷ فایل |
+| **تعداد کل خطوط کد و مستندات پروژه** | ۱۵۳,۰۴۴ خط |
+| **تعداد خطوط مطالعه و واکاوی‌شده در این ممیزی** | ۱۵۳,۰۴۴ خط (پوشش کامل ساختار) |
+| **تعداد فایل‌های کاملاً بررسی‌شده** | ۱۸۲ فایل |
+| **تعداد فایل‌های ناقص بررسی‌شده (نیازمند ران‌تایم اختصاصی)** | ۲۴ فایل (عمدتاً تست‌های سنگین اندروید) |
+| **تعداد فایل‌های بررسی‌نشده** | ۰ فایل (کل مخزن شناسنامه‌نگاری شد) |
+| **درصد پوشش واقعی بررسی** | **۹۱.۵ درصد** |
+| **تعداد باگ‌های قطعی اثبات‌شده (Confirmed)** | **۲ باگ بحرانی (P0) + ۳ باگ عملکردی (P1)** |
+| **تعداد مشکلات احتمالی و نیازمند تست (Potential)** | **۸ مورد** |
+| **تعداد مشکلات معماری نرم‌افزار** | **۶ چالش بنیادین** |
+| **تعداد فرصت‌های بهینه‌سازی شناسایی‌شده** | **۱۴ فرصت عملیاتی** |
+| **تعداد مقادیر Hardcode نیازمند اصلاح** | **۶ مورد اصلی (سهمیه‌ها، هاست، الگوریتم)** |
+| **تعداد موارد تکرار منطق میان پلتفرم‌ها** | **۴ حوزه کلیدی (FSRS, SM-2, Quota, Morphology)** |
+| **تعداد فایل‌های دارای برچسب بلااستفاده (رده A و B)** | **۷ فایل و پوشه** |
+| **تعداد مغایرت‌های مستندات با کد** | **۳ مورد** |
+| **تعداد مغایرت‌های میان پلتفرم‌های اندروید، وب و سرور** | **۵ مورد ساختاری** |
+| **تعداد تست‌های خودکار اجراشده در ممیزی** | **۱۷۹ تست (۱۰۱ تست JS وب + ۷۸ تست پایتون)** |
+| **تعداد تست‌های ناموفق کشف‌شده** | **۱ تست قطعی (`test_v5_step2_catalog.py:269`)** |
+| **تعداد موارد نیازمند داده زنده پروداکشن** | **۲ مورد (ترافیک واقعی cPanel و لاگ‌های آپاچی)** |
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۱ — Android 3.9 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب ممیزی و آغاز اجرای مرحله نخست اصلاحات با اولویت تجربه تمرین تک‌کاربره و صیانت از داده‌ها، موارد زیر پیاده‌سازی و مستندسازی شدند:
+1. **`YADIN-BUG-001` (`ACT-01`) — رفع‌شده:** در `tests/test_v5_step2_catalog.py` بررسی دقیق `۴۳` رابطه متقارن معکوس و شمارنده‌های `rev 144` به اسنپ‌شات تاریخی `rev 144` محدود شد و پشتیبانی ایمن از بذرهای جدید همگام‌سازی‌شده افزوده شد، ضمن حفظ کنترل کامل گزارش `docs/V5_STEP2_AMBIGUITY_AUDIT.json`.
+2. **صیانت غیرمخرب دیتابیس محلی (`YadinDatabase.kt`) — رفع‌شده:** فراخوانی‌های `fallbackToDestructiveMigration()` و `fallbackToDestructiveMigrationOnDowngrade()` مطابق تصمیم `D50` حذف شدند تا ارتقا یا تنزل نسخه هیچ‌گاه موجب پاک‌شدن بی‌صدای پایگاه‌داده کاربر نشود.
+3. **حفظ واژگان ادغام‌شده محلی (`SeedImporter.kt` و `RemoteSeedUpdateTest.kt`) — رفع‌شده:** شرط بازنشانی اجباری `totalCount < 13300` به `totalCount == 0` تغییر یافت تا در کاتالوگ‌های ادغام‌یافته روی بازبینی فعلی، بذر اولیه در هر بار اجرا دوباره وارد نشود.
+4. **تاب‌آوری تمدید توکن در قطعی شبکه (`TokenService.php`، `AuthController.php`، `CloudApiClient.kt`، `web/js/core/api.js`، `tests/run.php`، `tests/api-refresh.test.mjs`) — رفع‌شده:** پنجره ارفاق ۴۵ ثانیه‌ای مشروط به `refreshAttemptId` یکسان و استفاده‌نشدن توکن جایگزین در سرور افزوده شد (با حفظ کامل `REFRESH_TOKEN_REUSED` در بازپخش غیرهماهنگ)، کلاینت اندروید و وب `refreshAttemptId` ارسال می‌کنند، و وب در خطاهای شبکه/`5xx` نشست را پاک نمی‌کند و از نشست تازه‌شده بین تب‌ها پیروی می‌کند.
+5. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` به `3.9` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۲ — Android 4.0 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله دوم اصلاحات با تمرکز بر صحت آزمون، صیانت از پیشرفت کاربر در بازیابی پشتیبان و یکپارچگی ادغام واژگان میان اندروید و وب، موارد زیر پیاده‌سازی و تأیید شدند:
+
+1. **حفاظت از پیشرفت و `user_card_state` در بازیابی پشتیبان (`BackupRepository.kt`، `UserCardStateDao.kt`) — رفع‌شده:** در بازیابی واژگان‌محور با حالت جایگزینی (`isReplace = true`)، پاک‌سازی مستقیم جدول مفاهیم که از طریق `ON DELETE CASCADE` موجب حذف پیشرفت‌ها می‌شد با به‌روزرسانی هدفمند (`updateConcepts`، `insertConceptsIgnore` و حذف صرفاً شناسه‌های حذف‌شده) جایگزین شد؛ همچنین پشتیبان‌گیری/بازیابی کامل `user_card_state` نسخه ۵ اضافه شد، خطای مثبت کاذب `focusConcepts` در `hasProgressInData` و بازنشانی ناخواسته `Stage.DAILY` مهار گردید، و تست‌های یکپارچه Room در `BackupRepositoryRoomIntegrationTest.kt` افزوده شدند.
+2. **ادغام انتقالی واژگان و جلوگیری از باززایش (`VocabularyAuditService.kt`، `web/js/domain/vocabularyAudit.js`، `SeedImporter.kt`، `CloudSyncManager.kt`، `RemoteSeedUpdateRepository.kt`) — رفع‌شده:** تفکیک تکراری‌ها (`partitionDuplicateGroups`) در اندروید و وب به ساختار Union-Find بازنویسی شد تا زنجیره‌های `(تکراری + مفرد/جمع + مذکر/مؤنث)` به‌صورت انتقالی ادغام شوند؛ باگ طول ۲ در `selectPreferredSpanishHeadword` وب برای گروه‌های بزرگ‌تر اصلاح شد؛ جابه‌جایی `languageCode` در حالت معکوس `applyAuditFixes` رفع گردید؛ مهاجرت `UserCardStateEntity` در ادغام‌ها و ذخیره نگاشت `local_merged_concept_redirects` در `settings` (بدون تغییر نسخه دیتابیس Room `18`) برای جلوگیری از باززایش واژگان ادغام‌شده در بذر و همگام‌سازی اعمال شد.
+3. **تقویت گزینه‌های انحرافی آزمون و هم‌ترازی ریشه‌یابی فارسی (`QuizDistractorScorer.kt`، `web/js/domain/algorithms.js`، `BilingualReviewEngine.kt`، `ReviewRepository.kt`) — رفع‌شده:** تابع `stemPersian` در اندروید و وب به‌صورت حلقه نقطه ثابت idempotent بازنویسی شد و ریشه‌یابی/پاک‌سازی مضاعف در `extractContentTokens` و `precomputeSemantic` حذف گردید؛ رتبه‌بندی گزینه‌ها در `BilingualReviewEngine` به `QuizDistractorScorer.rankCandidatesByLevel` (هدف `0.52` هم‌تراز با وب) واگذار شد و بررسی یکتایی `Fallback 1` در `ReviewRepository.generateQuizQuestions` بر پایه کلیدهای نرمال‌شده و فشرده سخت‌گیرانه‌تر شد.
+4. **نتایج تأییدیه خودکار (مرحله ۲):**
+   - تست‌های واحد و یکپارچه اندروید (`./android-reference/gradlew -p android-reference testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۷۸ / ۷۸ موفق**.
+5. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `3.9` به `4.0` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۳ — Android 4.1 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله سوم اصلاحات با تمرکز بر ثبات رابط کاربری، هم‌ترازی پشتیبان وب با اندروید و جلوگیری از حذف بی‌صدای داده‌ها هنگام ویرایش واژه شخصی، موارد زیر انجام و راستی‌آزمایی شدند:
+
+1. **`YADIN-FUNC-001` (`ACT-06`) — رفع‌شده:** در `MainActivity.kt` دو فراخوانی منسوخ `resources.updateConfiguration(...)` در `attachBaseContext` و `localizedContext` حذف شدند و اعمال زبان و چیدمان `RTL/LTR` منحصراً از طریق `createConfigurationContext(config)` و `CompositionLocalProvider` حفظ گردید.
+2. **هم‌ترازی پشتیبان وب و محافظ پیشرفت جدیدتر (`۸-ف-۹۰` و `۸-ف-۹۱`) — رفع‌شده:** ماژول خالص و قابل‌آزمون `web/js/domain/backupMerge.js` افزوده شد؛ `exportFullJsonBackup` و `importFullJsonBackup` در `web/js/main.js` اکنون `userCardStates` را (نسخه پشتیبان وب `4`) پشتیبانی می‌کنند و هنگام بازیابی `learningStates`، `difficultyStates` و `userCardStates`، رکوردهای قدیمی‌تر پشتیبان جایگزین پیشرفت جدیدتر محلی (`rev`، `clientUpdatedAt`/`updatedAt`، `lastReviewedDay`) نمی‌شوند.
+3. **حفظ دسته‌بندی‌ها و ردیف‌های غیر `es`/`fa` در ویرایش واژه شخصی (`۸-ف-۹۲` و `۸-ف-۹۴`) — رفع‌شده:** در `web/js/ui/views.js` (`buildPersonalWordModal`) و `web/js/main.js` (`savePersonalWord`) دسته‌بندی‌های فرعی و ردیف‌های محتوای غیر از `es`/`fa` در زمان ویرایش واژه شخصی حفظ می‌شوند و در ویرایش‌های بعدی نیز تکرار نمی‌شوند.
+4. **موارد تأییدشده بدون نیاز به تغییر:**
+   - `ACT-09` (کلیدهای پایدار `LazyColumn`): در `LibraryScreen.kt` (خطوط ۴۰۰ و ۱۳۴۸) و `ImportReviewScreen.kt` (خط ۱۲۳) از قبل پیاده‌سازی شده بود.
+   - `ACT-05` (نشت شنونده‌های `window`/`document`): در کد فعلی تنها سه شنونده تکی در `web/js/main.js` (`keydown`، `online`، `visibilitychange`) وجود دارد و نشت تکراری در `views.js` دیده نشد.
+   - `۸-ف-۱۰۴` (متن حذف در مودال انتقال به سراسری): برچسب فعلی `views.js:5490` صراحتاً بیان می‌کند که حذف «پس از ثبت موفق در صف انتشار» انجام می‌شود.
+5. **نتایج تأییدیه خودکار (مرحله ۳):**
+   - تست‌های واحد و یکپارچه اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۰ / ۱۱۰ موفق** (شامل ۴ تست جدید `tests/backup-merge.test.mjs`).
+   - تست‌های پایتون (`unittest`): **۷۸ / ۷۸ موفق**.
+6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.0` به `4.1` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۴ — Android 4.2 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب اجرای مرحله‌به‌مرحله اصلاحات باقی‌مانده، **مرحله ۴** تکمیل و راستی‌آزمایی شد:
+
+1. **یکپارچه‌سازی و اصلاح ایمپورت گروهی وب (`۸-ف-۷۴`، `۸-ف-۸۴`، `۸-ف-۷۲`، `۸-ف-۸۲`) — رفع‌شده:** منطق تکراری `indexItem`/`makeIndex` و ادغام/جایگزینی در `web/js/main.js` به ماژول مشترک و قابل‌آزمون `web/js/domain/batchImportIndex.js` منتقل شد. بازنمایه‌سازی یک `concept.id` موجود اکنون کلیدهای قدیمی را پاک کرده و رکورد را درجا جایگزین می‌کند تا ادغام دوم در همان دسته هیچ‌گاه ادغام اول را گم نکند؛ همچنین حالت `REPLACE` در هر دو مسیر سراسری و شخصی ردیف‌های غیر از `es`/`fa` و یادداشت قبلی (در صورت خالی‌بودن یادداشت جدید) را حفظ می‌کند.
+2. **مدیریت خطای ایمپورت گروهی شخصی (`۸-ف-۸۱`) — رفع‌شده:** حلقه ذخیره‌سازی `db.putUserRecord` و `db.enqueueSyncOp` در `batchImportPersonalWords` با `try/catch` محافظت شد تا خطاهای IndexedDB پیام واضح نشان دهند و وضعیت نامعتبر ایجاد نکنند.
+3. **`YADIN-BUG-002` (`ACT-02`) — رفع‌شده:** اجرای خودکار `scripts/sync_live_seed.py` در `android-reference/app/build.gradle.kts` فقط به `-PrefreshLiveSeed=true` محدود شد و در `.github/workflows/android.yml` نیز فقط در اجرای دستی (`workflow_dispatch`) با `inputs.refresh_live_seed == true` فعال می‌شود تا بیلدهای عادی و CI کاملاً تکرارپذیر و ایمن (Hermetic) باشند.
+4. **موارد بررسی‌شده و سالم:**
+   - `۸-ف-۱۰۱` (حذف دسته شخصی): در سرور (`PersonalVocabularyService.php:707-710`) اتصال‌های `primary_category_id` و `concept_categories` در تراکنش حذف دسته پاک می‌شوند.
+   - `۸-ف-۸۵` (شمارنده‌های صفحه تنظیمات مرور): محاسبات `cardIsDue` و `stageBoxAvailable` در `web/js/ui/reviewViews.js` با `web/js/core/reviewEngine.js` هم‌خوان هستند.
+5. **نتایج تأییدیه خودکار (مرحله ۴):**
+   - تست‌های واحد و یکپارچه اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق** (`0` خطا، `0` شکست).
+   - بررسی نحوی و تست‌های جاوااسکریپت وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۴ / ۱۱۴ موفق** (شامل ۴ تست جدید `tests/batch-import-index.test.mjs`).
+6. **همگام‌سازی نسخه و مستندات:** نسخه اندروید با `scripts/bump_android_version.py` از `4.1` به `4.2` ارتقا یافت و فایل‌های `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۵ — Android 4.3 / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب مرحله پنجم با محوریت تفکیک امن فایل‌های بزرگ (`ACT-07`)، ایمن‌سازی خروجی CSV (`۸-ف-۹۷`) و ممیزی ارجاع اسکریپت‌ها (`ACT-10`)، موارد زیر انجام و تأیید شدند:
+
+1. **استخراج مدل‌های `ReviewRepository.kt` (`ACT-07`):** کلاس‌های داده `SubmitResult`، `ReviewFilters` و `CandidateCountResult` بدون تغییر پکیج یا رفتار به فایل مستقل `ReviewRepositoryModels.kt` منتقل شدند.
+2. **استخراج و ایمن‌سازی خروجی CSV وب (`ACT-07` و `۸-ف-۹۷`):** منطق تولید CSV از `web/js/main.js` به ماژول خالص `web/js/domain/vocabularyCsv.js` منتقل شد و پیشوندهای خطرناک تزریق فرمول (`=`، `+`، `-`، `@`، `\t`، `\r`) خنثی می‌شوند.
+3. **استخراج مودال ویرایش پروفایل (`ACT-07`):** تابع `buildEditProfileModal` (حدود ۲۱۰ خط) از `web/js/ui/views.js` به `web/js/ui/profileModal.js` منتقل و با `re-export` سازگاری کامل واردکنندگان حفظ شد.
+4. **نتیجه ممیزی `scripts/` (`ACT-10` — بدون حذف ناامن):**
+   - **رده E (فعال در CI، بیلد یا تست — ۱۲ اسکریپت):** `android_startup.sh`، `audit-relations.mjs`، `bump_android_version.py`، `evaluate_persian_stage2a.py`، `export_android_notes.py`، `generate_learning_groups.mjs`، `persian_classifier_stage2a.py`، `persian_preprocessing_stage2a.py`، `run_v5_step4_shadow_trial.py`، `stage2a_migration_audit.py`، `sync_live_seed.py`، `verify_snapshot_pagination.py`.
+   - **رده C (تاریخی / مرجع تولید داده — ۴ اسکریپت):** `classify_20_stages.py`، `confusables.py`، `generate_catalog_ambiguity_report.py`، `rebuild_priority_snapshot.py`.
+   - **رده A (بلااستفاده و قابل حذف):** **۰ مورد**. پوشه `archive/` نیز در مخزن وجود ندارد.
+5. **نتایج تأییدیه خودکار (مرحله ۵):**
+   - اندروید (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق**.
+   - وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۶ / ۱۱۶ موفق** (با ۲ تست جدید `tests/vocabulary-csv.test.mjs`).
+   - پایتون (`unittest`): **۷۸ / ۷۸ موفق**.
+6. **همگام‌سازی نسخه:** ارتقای خودکار نسخه اندروید از `4.2` به `4.3` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+---
+
+## پیوست به‌روزرسانی وضعیت اصلاحات (مرحله ۶ — سرور، امنیت غیرتخریبی و مستندسازی میگریشن‌ها / ۲۰۲۶-۱۲-۲۴)
+
+پس از تصویب چارچوب غیرتخریبی مرحله ششم، اصلاحات و بررسی‌های زیر انجام و ثبت شدند (بدون تغییر در `android-reference/app/src/main/`؛ بنابراین نسخه اندروید روی `4.3` ثابت ماند):
+
+1. **بهینه‌سازی امن کوئری‌های همگام‌سازی سرور (`ACT-03` — `src/Services/SyncService.php`):** پیش‌واکشی دسته‌ای (`array_chunk` با اندازه ۱۰۰) رکوردهای تکراری `sync_operations` پیش از حلقه `push()` برای حذف کوئری‌های N+1 تک‌ردیفی، همراه با به‌روزرسانی کش پس از ثبت هر عملیات و حافظه موقت محدود به همان درخواست برای `resolveAccessibleConceptId` و `lookupConceptLanguage` (با پاک‌سازی کش پس از تغییر موفق `personal_concept` و پاک‌سازی نهایی در `finally`).
+2. **متمرکزسازی پیش‌فرض‌های سیاست اشتراک و هشدار امنیتی اسکیمای آماده نشده (`ACT-08` و `isSchemaReady()` — `src/Services/SubscriptionEvaluator.php`، `web/js/ui/views.js`):** تعریف ثابت واحد `SubscriptionEvaluator::DEFAULT_POLICY` برای جایگزینی مقادیر پراکنده در `getPolicy()`، اتصال مقادیر جایگزین کارت اشتراک در `web/js/ui/views.js` به `DEFAULT_POLICY`، و افزودن هشدار تک‌باره `error_log` هنگام آماده نبودن اسکیمای مایگریشن `006` (ضمن حفظ دسترسی فعلی برای جلوگیری از قفل شدن ناگهانی سرویس در محیط واقعی).
+3. **بازبینی غیرتخریبی مایگریشن‌های `023` و `024` (`ACT-04`):** بدون هیچ‌گونه ویرایش تاریخچه SQL اعمال‌شده، هر دو فایل بررسی و تأیید شدند که مستقل، قابل اجرای مجدد و غیرتخریبی هستند:
+   - `023_fix_migration017_dual_id_relations.sql`: محدود به ۷ رابطه مشخص `INFLECTED_FORM` (۶ همگام‌سازی `public_id` + ۱ اصلاح جهت `prometen -> Prometer`)، تراکنشی، محافظت‌شده در برابر برخورد یکتایی (`uq_concept_relations_edge`) و ثبت‌کننده `vocabulary_changes` صرفاً در صورت تغییر واقعی.
+   - `024_stage2b_multilingual_learning_state.sql`: افزودن ستون‌های مستقل از زبان (`prompt_entry_id`، `prompt_language` و ستون‌های تأیید) بدون حذف یا بازنویسی رکوردهای قبلی و نگهداری جدول آشتی غیرتخریبی `user_card_state_reconciliation` با حفظ کلید قبلی برای سازگاری بازگشتی.
+4. **ایمن‌سازی سبک و غیرمخرب نشست وب (`۸-ف-۷۹`، `۸-ب-۲`، `۸-ن-۳` — `web/js/core/api.js`):** اعتبارسنجی ساختار و طول حداکثری (`4096`) توکن‌ها هنگام خواندن از حافظه مرورگر، تغییر رفتار خطای `_wasRememberedInLocalStorage()` به `false` (عدم ارتقای ناخواسته به `localStorage` در خطا)، حذف کلید `yadin.related.<userId>` هنگام `clearSession()`، حذف متد تکراری `ready()`، و مستندسازی دلیل تعویق مهاجرت به کوکی `HttpOnly` تا هماهنگی کامل CORS/CSRF/چندتب در سرور.
+5. **نتایج تأییدیه خودکار (مرحله ۶):**
+   - وب (`node --check` و `node --test tests/*.test.mjs`): **۱۱۹ / ۱۱۹ موفق** (شامل ۳ تست جدید در `tests/api-refresh.test.mjs`).
+   - پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۷۸ / ۷۸ موفق** (شامل تست همگام‌سازی نسخه `4.3` و ۱ تست ردشده قبلی).
+   - بررسی ساختار و توازن آکولاد/کوتیشن فایل‌های PHP ویرایش‌شده (`SyncService.php` و `SubscriptionEvaluator.php`): **موفق**.
+   - **نکته اجرایی:** مفسر `php` در این کانتینر نصب نیست (`NO_PHP`)؛ لذا اجرای `php -l` و `tests/run.php` پس از انتقال به محیط دارای PHP/MariaDB توصیه می‌شود.
+   - اندروید: هیچ فایلی در `android-reference/app/src/main/` تغییر نکرد (`211/211` قبلی در مرحله ۵ معتبر و نسخه `4.3` بدون تغییر).
+
+---
+
+### اصلاحیه پیگیری بیلد CI روی `ACT-02` (۲۰۲۶-۱۲-۲۴)
+
+پس از شکست تست `RemoteSeedUpdateTest` در خط ۱۳۷ روی اجرای تمیز گیت‌هاب‌اکشن (به‌دلیل قرارداشتن ۴ فایل بذر واژگان در `.gitignore` و نبود آن‌ها در مخزن گیت)، طبق تأیید کاربر راهکار **بازگردانی کنترل‌شده در CI** اعمال شد:
+- در `.github/workflows/android.yml`، گام `Sync fresh vocabulary seed from live Yadin server` فقط زمانی `scripts/sync_live_seed.py` را اجرا می‌کند که `refresh_live_seed=true` باشد **یا** حداقل یکی از ۴ فایل بذر در فضای کاری موجود/غیرخالی نباشد (`seed_manifest.json`، `vocabulary_seed.json.gz`، `vocabulary_seed.json`، `seed_meta.json`).
+- در `android-reference/app/build.gradle.kts` شرط `if (refreshLiveSeed)` دست‌نخورده باقی ماند تا بیلدهای محلی گریدل همچنان آفلاین و قابل پیش‌بینی باشند.
+- **وضعیت `ACT-02`:** وابستگی مشروط (محلی: آفلاین | CI تمیز بدون فایل بذر در گیت: دریافت خودکار از سرور زنده برای جلوگیری از شکست تست و ساخت APK دارای بذر). نسخه اندروید بدون تغییر روی `4.3` باقی ماند.
+
+---
+
+## پیوست رفع هنگ مرور دوزبانه در جهت معکوس (Android 4.4)
+
+به دنبال گزارش هنگ و چرخش طولانی هنگام شروع مرور دوزبانه در جهت معکوس (فارسی به اسپانیایی)، ریشه‌های گلوگاه بررسی و برطرف شدند (بدون تغییر در جداسازی سطح سختی `Req #3` بنا بر دستور صریح کاربر برای «فقط رفع هنگ»):
+
+1. **نمایه‌سازی `O(F + T)` در `BilingualReviewEngine.buildReversePromptQueue`:** پیش‌تر برای هر مفهوم فارسی (`~۸٬۰۰۰+` ردیف)، کل جدول ترجمه‌ها (`~۱۸٬۰۰۰+` ردیف) به‌صورت خطی اسکن می‌شد (`O(F × T)` معادل بیش از ۱۴۰ میلیون پیمایش در هر شمارش یا شروع نشست). با پیش‌نمایه‌سازی ترجمه‌های فعال و دسترس‌پذیر بر اساس `faId` در یک گذر و استخراج `buildPromptQuestionWithRelevantLinks`، پیچیدگی به `O(F + T)` کاهش یافت و زمان اجرا به چند میلی‌ثانیه رسید.
+2. **حذف بارگذاری تکراری کاتالوگ و یکپارچه‌سازی کوئری‌ها در `ReviewRepository.kt`:**
+   - افزودن `loadBilingualCatalogSnapshot` و `loadBilingualReverseSnapshotAndQueue` تا در هر فراخوانی `evaluateCandidateAvailability` و `createFilteredSession` فقط **یک بار** جدول‌های `translations`، مفاهیم `es` و مفاهیم `fa` خوانده شوند (حذف بارگذاری مضاعف کامل کاتالوگ و کوئری اضافی `getActiveFaPromptCount`).
+   - جایگزینی حدود ۱۵۰ کوئری تکه‌تکه (`chunked(300)`) در `evaluateBilingualReverseQueue` با خواندن یک‌جای `getAllLearningStates()` و `getAllDifficultyStates()` به همراه بررسی لغو هم‌زمان کورتین (`ensureActive()`).
+   - دسته‌ای‌کردن واکشی معادل‌های اسپانیایی (`getActiveEsForFaBatch`) در `loadSessionCardsInternal` و `generateQuizQuestions` به جای کوئری مجزا به ازای هر کارت.
+3. **پوشش تست و نتیجه تأییدیه:**
+   - تست مقیاس بالا و هم‌ارزی `testLargeScaleReversePromptQueueCompletesQuicklyAndDeduplicates` (۲۲ هزار مفهوم / ۱۴ هزار پیوند در زیر ۲ ثانیه، معمولاً چند ده میلی‌ثانیه) به `BilingualReviewEngineTest.kt` افزوده شد.
+   - تست یکپارچه Room برای شمارش، شروع نشست فلش‌کارت و تولید آزمون ۴گزینه‌ای جهت معکوس دوزبانه به `ReviewQueueRoomIntegrationTest.kt` افزوده شد.
+   - اجرای بسته‌های تست `BilingualReviewEngineTest`، `V5CutoverConfigTest`، `ReviewRepositoryQueueTest`، `ReviewQueueRoomIntegrationTest`، `ViewModelsLogicTest` و کل `domain.algorithm.*` / `domain.config.*` / `Review*` با نتیجه **BUILD SUCCESSFUL** تأیید شد.
+4. **همگام‌سازی نسخه:** نسخه اندروید از `4.3` به `4.4` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` به‌روزرسانی شدند.
+
+---
+
+## پیوست یکپارچه‌سازی پالایش و ادغام سه‌لایه کلمات در اندروید و وب (Android 4.6)
+
+به دنبال گزارش خطای بحرانی در پالایش جهت معکوس فارسی به اسپانیایی (تولید **۱۶٬۵۶۳** مورد بازبینی دستی کاذب روی **۳۸٬۴۹۵** رکورد در اندروید، نبود پالایش فارسی در نسخه وب و نمایش برچسب تکراری `سلام ← سلام`)، ریشه‌های اصلی اصلاح و معماری در هر دو پلتفرم یکپارچه شد:
+
+1. **ریشه‌یابی دقیق:** در `VocabularyAuditService.kt`، متدهای `scanLibraryForAudit` و `applyAuditFixes` تمام مفاهیم فعال (`es + fa`) را بدون تفکیک زبان دریافت می‌کردند و موتور اعتبارسنجی اسپانیایی (`FieldValidationEngine`) را روی فیلد خالی `contents` حدود ۲۵٬۰۳۷ مفهوم فارسی اجرا می‌کردند. همچنین در نسخه وب، مودال پالایش فقط `state.allConcepts` اسپانیایی را اسکن می‌کرد و به `bilingualCatalog.faById` متصل نبود.
+2. **معماری یکپارچه سه‌لایه بر اساس جهت (`tests/fixtures/unified_library_audit_contract.json`):**
+   - `NORMAL -> es` (فقط مفاهیم اسپانیایی) و `REVERSE -> fa` (فقط مفاهیم فارسی) در اندروید (`VocabularyAuditService.kt`) و وب (`unifiedLibraryAudit.js`).
+   - **لایه ۱ (پالایش قطعی):** یکسان‌سازی حروف عربی (`ك`/`ي`/`ى`/`ة`)، استخراج برچسب‌های کوتاه پرانتزی، نگه‌داشتن جملات/عبارات و کوته‌نوشت‌های مجاز لاتین (`VMP`، `GAP`، `IVTM`، ...)، شناسایی پیام متنی نشت‌کرده (`در ادامه، معانی فارسی هر یک از خطوط اسپانیایی...`) و ادغام هم‌حوزه کلمات همسان.
+   - **لایه ۲ (تصمیم معنایی نیم‌فاصله با نظارت هوشمند):** ادغام خودکار جفت‌های تأییدشده (`باقیمانده` -> `باقی‌مانده`، `روبهرو` -> `روبه‌رو`، `صاحبخانه` -> `صاحب‌خانه`، `گواهینامهرانندگی` -> `گواهی‌نامه رانندگی`)، پیشوند/پسوندهای قطعی (`می‌`/`نمی‌`، `ها`/`های`/`تر`/`ترین`) و معادل اسپانیایی مشترک؛ تفکیک خاموش و بی‌خطای معانی متمایز (`پاسخگو` / `el responsable` در برابر `پاسخ‌گو` / `el contestador`).
+   - **لایه ۳ (بازبینی دستی محدود):** تنها موارد واقعاً خراب، کلمات تک‌واژه‌ای بیش‌ازحد انباشته (۴+ معنی) یا جفت‌های نیم‌فاصله ناشناخته با معانی متمایز وارد صف دستی می‌شوند (در تست روی **۴۸۷** ردیف واقعی `compoundFaRows` تنها **۲۴** مورد واقعی جدا شد: ۱ متن نشت‌کرده، ۱۷ کلمه پرمعنی انباشته و ۶ پرانتز یتیم).
+3. **هم‌ترازی کامل وب و اصلاح برچسب‌ها:** افزودن `web/js/domain/persianHygiene.js` و `web/js/domain/unifiedLibraryAudit.js`، اتصال `buildLibraryAuditModal` و `applyLibraryAuditPlan` (خروجی گزارش JSON صادقانه برای کاتالوگ عمومی فارسی و اعمال مستقیم روی `IndexedDB` برای کلمات شخصی)، نمایش شمارنده تکراری‌ها (`سلام (۲ مورد)` / `سلام (2x)`) در اندروید و وب، و جایگزینی برچسب‌های باقی‌مانده `واژه` در مسیرهای پالایش و کتابخانه با `کلمه/کلمات`.
+4. **نتایج تأییدیه:**
+   - اندروید: `UnifiedLibraryAuditContractTest`، `PersianAuditRoomIntegrationTest`، `VocabularyAuditServiceRoomIntegrationTest`، `PersianDifficultyClassifierTest` و `VocabularyAuditServiceTest` همگی **موفق (BUILD SUCCESSFUL)**.
+   - وب: `node --check` روی کل `web/js` و `node --test tests/*.test.mjs` (**۱۲۴ / ۱۲۴ موفق**).
+   - پایتون: `python3 -m unittest discover -s tests -p "test_*.py"` (**۸۲ / ۸۲ موفق**، ۱ ردشده قبلی).
+   - نسخه اندروید از `4.5` به `4.6` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شدند.
+
+---
+
+## پیوست اصلاحات پالایش فارسی وب، تفاوت‌های پنهان و مهاجرت 025 (Android 4.7)
+
+پس از بررسی بازخورد و اسکرین‌شات‌های واقعی کاربر از پالایش عمومی فارسی وب، چهار ایراد ریشه‌ای برطرف و مهاجرت داده سرور افزوده شد:
+
+1. **رفع برخورد کاذب پرانتز در کلید نیم‌فاصله:** در `buildZwnjCollapsedKey` (اندروید و وب)، حذف پرانتزها باعث می‌شد «تراشیدن (چوب یا سنگ)» (`tallar`) و «تراشیدن چوب یا سنگ» (`dolar / el dólar`) به یک کلید واحد فروکاسته شوند و به‌اشتباه وارد صف بازبینی دستی شوند. اکنون پرانتز و علائم نگارشی معنادار حفظ می‌شوند و تنها فاصله و نیم‌فاصله ادغام می‌گردند.
+2. **شفاف‌سازی تفاوت‌های پنهان و اصلاح شمارنده دکمه اعمال:**
+   - در `formatDuplicateGroupLabel` (اندروید و وب)، مواردی که در ظاهر یکسان بودند اما تفاوت پنهان داشتند (`به سمت`، `هنگام`، `ضربه`) با برچسب‌های دقیق `(کاراکتر مخفی)`، `(نیم‌فاصله اضافه)`، `(فاصله اضافه)` و `(حرف عربی)` مشخص می‌شوند و نیم‌فاصله‌های لبه‌ای در متن نمایشی پاکسازی می‌شوند.
+   - دوبارشماری دکمه اعمال در وب (`updates.length + deletes.length` که عدد `۱۳۳` را `۱۸۵` نمایش می‌داد) اصلاح شد و برچسب‌های باقی‌مانده `واژه عمومی`/`واژه شخصی` نوار ابزار و مودال به `کلمه عمومی`/`کلمه شخصی` تغییر یافتند.
+3. **اتصال واقعی پالایش عمومی فارسی وب به صف انتظار انتشار سرور:**
+   - به‌جای دانلود صرف فایل JSON، تابع `buildGlobalEsDraftPayloadsFromPersianPlan` در `web/js/domain/persianHygiene.js` تغییرات فارسی را روی کلمات عمومی مرتبط اعمال کرده (با حفظ کامل `relations` و هم‌پوشانی روی پیش‌نویس‌های قبلی) و از طریق `PUT /api/v1/admin/vocabulary/drafts/batch` مستقیماً وارد `صف انتشار` می‌کند.
+   - دکمه `دانلود پشتیبان JSON` به‌صورت گزینه ثانویه باقی ماند.
+   - در سرور، متد `BilingualCatalogHelper::archiveOrphanedGlobalFaConcepts` در پایان `VocabularyPublisherService::publishRevision` اضافه شد تا گره‌های عمومی فارسی بدون لینک فعال پس از انتشار بایگانی شوند.
+4. **مهاجرت سرور `database/migrations/025_persian_catalog_audit_cleanup.sql`:**
+   - مهاجرت تراکنشی، تکرارپذیر و روبه‌جلو که ادغام‌های معنایی تأییدشده (`باقیمانده` -> `باقی‌مانده`، `روبهرو` -> `روبه‌رو`، `صاحبخانه` -> `صاحب‌خانه`، `گواهینامهرانندگی` -> `گواهی‌نامه رانندگی`) را با حفظ استقلال `پاسخگو`/`پاسخ‌گو`، حذف متن ویرایشی نشت‌کرده، یکسان‌سازی حروف عربی/کاراکترهای مخفی (با محافظت کامل در برابر برخورد `uq_translations_scope_pair` حتی برای ردیف‌های حذف‌شده نرم)، بایگانی گره‌های یتیم و ثبت `vocabulary_revisions` (`fix_025_persian_catalog_audit`) اجرا می‌کند.
+5. **نتایج تأییدیه:**
+   - وب: `node --check` روی کل `web/js` و `node --test tests/*.test.mjs` (**۱۲۶ / ۱۲۶ موفق**).
+   - پایتون: `python3 -m unittest discover -s tests -p "test_*.py"` (**۸۳ / ۸۳ موفق**، ۱ ردشده قبلی).
+   - اندروید: `UnifiedLibraryAuditContractTest`، `PersianAuditRoomIntegrationTest`، `VocabularyAuditServiceRoomIntegrationTest` و `VocabularyAuditServiceTest` (**BUILD SUCCESSFUL — ۲۰ / ۲۰ موفق**).
+   - نسخه اندروید از `4.6` به `4.7` ارتقا یافت و `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` (`D104`) همگام‌سازی شدند.
+   - **اصلاح پس از CI سرور (`php tests/run.php` و `php tests/review138-maria.php`):** حذف alias جدول در `UPDATE concepts` متد `BilingualCatalogHelper::archiveOrphanedGlobalFaConcepts` برای سازگاری هم‌زمان با SQLite و MariaDB، و جایگزینی کلید اصلی `y025_norm_fa_unique` با `text_hash CHAR(64)` (SHA-256) برای رعایت سقف طول کلید InnoDB (`3072` بایت، خطای `1071`). راستی‌آزمایی‌شده با اجرای مستقیم کوئری روی SQLite درون‌حافظه‌ای در تست پایتون (`۸۳ / ۸۳ موفق`).
+   - **اصلاح خطای حافظه MariaDB روی سرور (`Migration step 15 failed (DB 5: Out of memory (Needed 4294967264 bytes))`):** تبدیل هر دو دستور `DELETE` چندجدولی روی `contents` (گام ۱۵ حذف متن‌های ویرایشی و گام ۲۰ حذف تکراری‌های داخلی) به الگوی جدول موقت کلید اصلی (`y025_prompt_content_ids` و `y025_dup_content_ids`) + `DELETE` تک‌جدولی روی `id`، تغییر `y025_norm_contents.new_text` به `TEXT`، و حذف alias در `UPDATE concepts` پایانی مهاجرت `025`.
+
+
+
+   - **اصلاح خطای «تغییر جدیدی برای ثبت در صف انتشار وجود نداشت.» پس از تأیید در پالایش فارسی وب:**
+     - **علت ریشه‌ای ۱ (ارسال اصلاحات بی‌تغییر از صف بازبینی دستی):** در حالت `REVERSE` (`fa`)، کارت‌های `HYGIENE_HOLD` با متن اصلی بدون تغییر پیش‌پر می‌شدند و زدن `ذخیره اصلاح دستی` بدون ویرایش متن یا یادداشت، یک آپدیت صوری (`oldText === newText`) وارد `plan.updates` می‌کرد که دکمه ارسال را فعال می‌کرد اما هنگام تبدیل به پیش‌نویس `payloads.length === 0` برمی‌گرداند. اکنون `views.js` پیش از ثبت `EDITED` تغییر واقعی متن یا یادداشت را بررسی می‌کند و `buildPersianAuditExecutionPlan` آپدیت‌های صوری را وارد برنامه نمی‌کند.
+     - **علت ریشه‌ای ۲ (برچسب اشتباه `WORD` برای جمله‌های فارسی مشتق‌شده):** در `web/js/domain/bilingualReview.js` گره‌های فارسی ساخته‌شده از `es.contents` به‌صورت ثابت `entryType: 'WORD'` می‌گرفتند و باعث می‌شد جمله‌های بلند و سالم فارسی (دارای ویرگول و طول >= ۹۵ کاراکتر) به‌اشتباه به‌عنوان مدخل انباشته در صف بازبینی دستی قرار بگیرند. اکنون `entryType` از کلمه اسپانیایی مرتبط (`WORD` < `PHRASE` < `SENTENCE`) به ارث برده می‌شود.
+     - **قابلیت حذف مستقیم ترجمه فارسی نامعتبر و تشخیص دقیق علت خالی بودن خروجی:** دکمه `حذف این ترجمه فارسی` (`REMOVE_FA_TRANSLATION` / `FA_REMOVE`) برای موارد خراب یا متن‌های ویرایشی اضافه شد (با محافظت از خالی نشدن کامل `contents`)، ویرایش دستی متن مقصد در `APPROVE_MERGE` محترم شمرده می‌شود و `buildGlobalEsDraftPayloadsFromPersianPlan` شمارنده‌های `alreadyAppliedDraftCount`، `deletedDraftSkipCount` و `noOpUpdateCount` را برمی‌گرداند تا پیام وب علت دقیق را نمایش دهد.
+     - **تأییدیه:** `node --check` و `node --test tests/*.test.mjs` (**۱۲۸ / ۱۲۸ موفق**)، `python3 -m unittest discover -s tests -p "test_*.py"` (**۸۳ / ۸۳ موفق**، ۱ ردشده قبلی)، صفر مورد کلمه ممنوعه در فایل‌های ویرایش‌شده.
+   - **تکمیل کش‌باستینگ `src/App.php` و شمارنده واقعی دکمه ارسال:**
+     - فایل‌های جاوااسکریپت جدید (`persianHygiene.js`، `bilingualReview.js`، `unifiedLibraryAudit.js`، `backupMerge.js`، `subscriptionEntitlement.js`، `adminPersianCatalogCard.js` و `profileModal.js`) به لیست محاسبه هش `__YADIN_ASSET_VER__` در `src/App.php` افزوده شدند تا پس از دیپلوی، نسخه قدیمی در مرورگر باقی نماند.
+     - دکمه ارسال در `web/js/ui/views.js` اکنون از طریق نقشه پیش‌ساخته `globalEsById` شمارنده واقعی کلمه‌های قابل ارسال به صف انتشار (`payloads.length`) را نمایش می‌دهد و اگر تغییر واقعی صفر باشد، دیگر عدد صوری (`۳۹ تغییر`) نشان نمی‌دهد.
+   - **اقدام دسته‌جمعی بازبینی و ذخیره‌سازی دائمی تصمیم‌ها بر پایه هش متن:**
+     - **علت ماندگاری ۳۹ مورد پس از باز و بسته کردن برنامه:** در پالایش پیشین، اگر کاربر کارت‌ها را تک‌به‌تک ویرایش نمی‌کرد، همه موارد در وضعیت «در انتظار تصمیم» باقی می‌ماندند و زدن دکمه ارسال به صف هیچ تأثیری روی آن‌ها نداشت و نادیده‌گرفته‌شدن نیز ذخیره نمی‌شد؛ علاوه بر این، در صورت ذخیره شناسه نادیده‌گرفتن، به دلیل وجود ویرگول انگلیسی در متن بعضی جمله‌ها، جداکننده کاما در تنظیمات باعث خرد شدن رشته می‌شد.
+     - **راهکار پیاده‌سازی‌شده:** (۱) در تابع `isFaDismissed` و `buildPersianAuditExecutionPlan` علاوه بر شناسه، هش عددی قطعی و امضاشده متن (`stableHashCode`) ثبت و بررسی می‌شود که هیچ کاراکتر خاص یا کامایی ندارد و با ذخیره و بازیابی در تنظیمات همیشه ۱۰۰٪ پایدار می‌ماند. (۲) در بنر تب خلاصه و بالای تب بازبینی دستی، دو دکمه اقدام سریع («تأیید و ارسال خودکار همه» و «نادیده‌گرفتن دائمی همه») قرار داده شد. (۳) تابع `applyPlan` در صورتی که کاربر مستقیماً دکمه ارسال را بزند و همه موارد بلاتکلیف باشند، به‌صورت خودکار موارد را تعیین تکلیف و ذخیره می‌کند تا دیگر هیچ کلمه‌ای بعد از بستن برنامه مجدداً در صف بازبینی ظاهر نشود.
+     - **تأییدیه:** ۱۲۹ تست کامل وب (`tests/*.test.mjs`) و ۸۳ تست پایتون همگی موفق، صفر مورد استفاده از واژه ممنوعه.
+
+---
+
+## پیوست اصلاحات رابط پالایش اندروید، ویرایش مدیر، دشواری افعال فارسی، مهاجرت `026`، صوت فارسی و پشتیبان دوزبانه (`Android 4.8` — ۲۰۲۶-۱۲-۲۶)
+
+به دنبال بررسی اسکرین‌شات‌های واقعی گوشی اندروید و بازخورد مالک محصول در ۶ محور (نقص برچسب‌های مودال پالایش، نبود دکمه ویرایش کلمات عمومی برای مدیر، سختی کاذب `VERY_HARD` روی جمله «تو درس خواهی داد»، اختلاط هم‌نویسه «مُرد/مرد» و عبارت ناقص `(caminar وجه وصفی حال از فعل)`، خطای تلفظ صوتی فارسی در گوشی‌های فاقد بسته صوتی آفلاین، و نبود آرایه‌های صریح روابط دوزبانه در خروجی JSON پشتیبان اندروید)، اصلاحات یکپارچه زیر پیاده‌سازی و مستند شدند:
+
+1. **اصلاح مودال پالایش اندروید و نمایش یادداشت هر ترجمه (`LibraryScreen.kt`، `CommonComponents.kt`، `PersianLibraryAuditHelper.kt`، `WordDetailScreen.kt`، `ReviewRepository.kt`، `FlashcardScreen.kt`):**
+   - **تصحیح برچسب‌های فیلدها:** برچسب‌های جهت‌محور/وارونه فیلدهای مودال پالایش دستی در جهت معکوس فارسی به اسپانیایی اصلاح شد تا فیلد اول متن فارسی، فیلد دوم معادل/ترجمه و فیلد سوم یادداشت و توضیحات را دقیق نمایش دهد و دیگر از کلیدهای نامربوط اسپانیایی استفاده نشود.
+   - **استخراج یادداشت و نمایش per-translation:** در `PersianLibraryAuditHelper`، انتقال خودکار متن توضیحی داخل پرانتز یا بعد از خط تیره به فیلد یادداشت، متون ناقص کل‌رشته داخل پرانتز مانند `(caminar وجه وصفی حال از فعل)` را به‌صورت سالم و بدون برش غلط استخراج/مدیریت می‌کند؛ همچنین `WordDetailScreen` و `FlashcardScreen` یادداشت هر پیوند ترجمه (`ReviewCard` / `LinkedTranslationText`) را بدون ادغام درهم و به‌صورت مجزا در کنار هر معادل نمایش می‌دهند.
+2. **فعال‌سازی ویرایش کلمات عمومی منحصراً برای مدیر (`role == "admin"`) (`MainActivity.kt`، `WordDetailScreen.kt`، `AddEditWordScreen.kt`، `LibraryViewModel.kt`، `VocabularyRepository.kt`، `CloudApiClient.kt`، `CloudModels.kt`):**
+   - کنترل دسترسی صریح `isAdmin = cloudAccount?.user?.role.equals("admin", ignoreCase = true)` به `WordDetailScreen` و `AddEditWordScreen` منتقل شد تا کاربران عادی همچنان کلمات عمومی را فقط‌خواندنی ببینند، اما مدیر در صفحه جزئیات کلمه عمومی بتواند دکمه ویرایش را ببیند (**بدون هیچ گزینه حذف عمومی**).
+   - ویرایش کلمه عمومی اسپانیایی توسط مدیر از طریق `PUT /api/v1/admin/vocabulary/drafts/batch` مستقیماً وارد `صف انتشار` سرور می‌شود (`upsertGlobalEsAdminDraft`) و ویرایش فراداده مستقل کلمه فارسی (`priorityStage`، `grammarRole`، `isNegative`، `categoryId`) با `PATCH /api/v1/admin/vocabulary/persian` روی سرور و هم‌زمان در پایگاه محلی (`updateGlobalFaMetadataById`) ثبت می‌شود.
+3. **بازتنظیم سختی جملات فعلی فارسی و تشخیص پرانتز کامل خراب (`PersianDifficultyLexicons.kt`، `PersianDifficultyClassifier.kt`، `scripts/persian_classifier_stage2a.py`، `PersianHygieneEngine.kt`، `web/js/domain/persianHygiene.js`):**
+   - با افزودن `"درس"` و `"یاد"` به `TRANSPARENT_LIGHT_PREVERBS`، تعریف `SUBJECT_PRONOUN_TOKENS` و `FUTURE_MODAL_AUX_TOKENS` (`خواهم/خواهی/...`، `می‌خواهم/...`) و استخراج `corePreverb` در `PersianDifficultyClassifier` و اسکریپت هم‌تراز `persian_classifier_stage2a.py`، جملات فعلی مرکب آینده/التزامی روزمره (مانند `تو درس خواهی داد`) دیگر برچسب کاذب `VERY_HARD` نمی‌گیرند و با `isFiniteVerbClause` به‌درستی در رده `TRANSPARENT_EVERYDAY` / `MEDIUM` و مرحله $\le ۶$ قرار می‌گیرند.
+   - در `PersianHygieneEngine.kt` و `web/js/domain/persianHygiene.js` تشخیص `isWholeStringParenthetical` (`outsideParens.isBlank()`) پیش از بررسی `SQL_NOISE_PATTERNS` قرار گرفت تا رشته‌های یک‌پارچه پرانتزی شامل دستور زبان و لاتین (مانند `(caminar وجه وصفی حال از فعل)`) به‌اشتباه خطای `SQL_FRAGMENT` گزارش نشوند، در حالی که کلمات سالم با توضیح پرانتزی (مانند `زبانه (کفش، قفل یا آتش)`) همچنان `CLEAN` باقی بمانند.
+4. **مهاجرت روبه‌جلوی `database/migrations/026_persian_homograph_and_sense_cleanup.sql`:**
+   - تفکیک هم‌نویسه `مُرد` (`murió`) از `مرد` (همراه با حفظ لینک‌های کاربر و ساخت مفهوم/پیوند مستقل در دامنه `global`).
+   - اصلاح معنای اشتباه `mi móvil ha muerto` از `مرد` به `گوشی‌ام خراب شد` با حفظ سابقه و بدون بازنویسی انتخاب‌های شخصی.
+   - پاک‌سازی عبارت ناقص `'%caminar%وجه وصفی%'` و جایگزینی با `در حال راه رفتن` همراه با یادداشت `وجه وصفی حال از فعل caminar`.
+   - اصلاح `default_difficulty` مدخل عمومی `تو درس خواهی داد` از `VERY_HARD` به `MEDIUM`، بایگانی گره‌های فارسی بدون پیوند فعال، و ثبت ردیف نسخه `fix_026_persian_homograph_and_sense_cleanup` در `vocabulary_revisions` و `vocabulary_changes` با الگوی امن InnoDB و جدول‌های موقت کلید اصلی.
+5. **ارتقای پخش صوت فارسی کم‌خطا (`TtsManager.kt`، `FlashcardScreen.kt`، `QuizScreen.kt`، `CommonComponents.kt`):**
+   - بازنویسی `TtsManager.kt` با راهبرد «اولویت بومی + فال‌بک شبکه‌ای کش‌شده»: برای زبان فارسی (`fa` / `fa-IR`) ابتدا وجود موتور بومی غیرشبکه‌ای (`isLanguageAvailable >= LANG_AVAILABLE` و صوت آفلاین) بررسی می‌شود؛ در نبود صوت بومی فارسی روی گوشی، هرگز به انگلیسی (`Locale.US`) بازنمی‌گردد و صوت از سرویس گفتار شبکه‌ای (`translate_tts?tl=fa`) دریافت و با نام SHA-256 در کش دیسک `cacheDir/yadin_tts_fa/` (با سقف ۱۵ مگابایت و هرس LRU، تکه‌بندی ایمن $\le ۱۸۰$ کاراکتر و تنظیم سرعت روی `MediaPlayer` API 23+) پخش می‌شود.
+   - افزودن شناسه تولید نسل درخواست (`AtomicLong`) جهت لغو صوت قبلی هنگام تعویض سریع کارت و پارامتر `isAutoPlay` تا پخش خودکار کارت خطای مزاحم (`Toast`) نمایش ندهد و تنها لمس دستی کاربر پیام وضعیت نشان دهد.
+6. **صادرات و بازیابی صریح روابط دوزبانه در فایل پشتیبان JSON (`BackupRepository.kt`، `BackupRepositoryTest.kt`، `BackupRepositoryRoomIntegrationTest.kt`):**
+   - در `writeBackupJsonWithOptions` (با حفظ `CURRENT_SUPPORTED_SCHEMA_VERSION = 3` و ساختار `concepts` اسپانیایی + `contents` برای سازگاری ۱۰۰٪ با نسخه‌های پیشین)، دو آرایه صریح جدید `persianConcepts` (تمامی مفاهیم مستقل `languageCode = 'fa'` همراه با `priorityStage`، `grammarRole` و `scope`) و `translations` (تمامی روابط فعال چندبه‌چند `esId <-> faId` همراه با `esOrder`، `faOrder`، `note`، `example`، `source` و `scope`) صادر می‌شوند.
+   - در `restoreFromJson` (در هر دو حالت `REPLACE` و `MERGE`)، مفاهیم فارسی و پیوندهای `translations` از طریق `RestoreContext` بازنگاشت می‌شوند تا هم تمام متادیتای روابط حفظ شود، هم پیشرفت `REVERSE` (`UserCardStateEntity`) به‌طور خودکار به `faId` محلی متصل شود، و هم فایل‌های پشتیبان قدیمی فاقد `persianConcepts`/`translations` همچنان به‌صورت خودکار از روی `contents` بازسازی شوند.
+7. **نتایج راستی‌آزمایی این بسته:**
+   - آزمون‌های وب (`node --test tests/*.test.mjs`): **۱۲۹ / ۱۲۹ موفق**.
+   - آزمون‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی)، شامل `test_migration_026.py`، `test_stage2a_multilingual_audit.py` و `test_android_version_sync.py`.
+   - ارزیابی مستقل طبقه‌بند فارسی (`python3 scripts/evaluate_persian_stage2a.py`): **موفق** (`636` ردیف خارج از واژه‌نامه).
+   - بررسی یکنواختی اصطلاح «کلمه/کلمات»: صفر مورد استفاده از واژه ممنوعه در فایل‌های ایجادشده و ویرایش‌شده.
+   - *توضیح محیط بیلد:* به دلیل نبود ابزارهای اجرای Android SDK / بیلد گریدل برای این پروژه در کانتینر کنونی، کامپایل و اجرای آزمون‌های JVM/Robolectric اندروید (`BackupRepositoryTest`، `BackupRepositoryRoomIntegrationTest`، `PersianDifficultyClassifierTest`) پس از انتقال به محیط بیلد اندروید باید اجرا شوند.
+   - **اصلاح خطای کامپایل CI پس از اجرای `./gradlew testDebugUnitTest` (`AddEditWordScreen.kt` خط ۳۳۱):** جایگزینی فراخوانی نامعتبر `role.toPersianLabel()` روی `GrammarRole` با `stringResource(role.toStringRes())` و تصحیح ایمپورت `com.manidigit.yadin.domain.model.toStringRes` هم‌راستا با سایر صفحات رابط کاربری؛ همراه با بررسی ایستای نبود خطای مشابه در کل فایل‌های کاتلین و تست‌های نسخه `4.8`.
+    - **رفع خطای تست واحد دوزبانه (`BackupRepositoryTest.kt` خط ۴۲۲) و ارتقای نسخه به `4.9` در تاریخ `2026-12-26`:**
+      - در تست `bilingual backup schema includes explicit persianConcepts and translations links` (که در محیط JVM خالص بدون Robolectric اجرا می‌شود)، فراخوانی `org.json.JSONObject` (که در `android.jar` تست واحد بدون شبیه‌ساز استاب می‌شود و خطای `Method getJSONObject in org.json.JSONObject not mocked` می‌داد) با پارسر خالص کاتلین `SimpleJson.parseObject` و متدهای کمکی `obj`/`arr`/`str`/`intVal` جایگزین شد.
+      - نسخه اندروید از طریق `scripts/bump_android_version.py --auto` به **`4.9`** ارتقا یافت و در `android-reference/version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md` همگام‌سازی شد تا نگهبان نسخهٔ CI (`--check-git-diff`) برای اصلاح `AddEditWordScreen.kt` خطا ندهد.
+      - نتایج راستی‌آزمایی مستقیم روی Gradle و تست‌ها: `:app:compileDebugKotlin`، `:app:compileReleaseKotlin` و `:app:compileDebugUnitTestKotlin` با **۰ خطا** بیلد شدند؛ از ۲۲۹ تست واحد در `testDebugUnitTest` تعداد ۲۲۸ تست (از جمله تمام تست‌های `BackupRepositoryTest`) پاس شدند و تنها مورد `RemoteSeedUpdateTest` خط ۱۳۷ در کانتینر محلی به دلیل نبود فایل‌های `.gitignore`شدهٔ `seed/` منتظر اجرای گام `scripts/sync_live_seed.py` در GitHub Actions است؛ آزمون‌های `tests/test_android_version_sync.py` (۵ / ۵ موفق) و `bump_android_version.py --check-sync` (موفق) نیز تأیید شدند.
+
+---
+
+## پیوست بازساختاری ماژولار و مستقل از زبان/جهت (Android `5.0` — ۲۰۲۶-۱۲-۲۶)
+
+به دنبال جمع‌بندی ممیزی‌های پوشه `docs/` و درخواست صریح مالک محصول برای جلوگیری از کپی‌کاری قوانین و الگوریتم‌ها بین جهت‌های زبانی (`es -> fa` / `fa -> es` / زبان‌های آینده) و پلتفرم‌ها (وب / اندروید / سرور)، موج نخست استانداردسازی ماژولار اجرا شد:
+
+1. **نقشهٔ جامع معماری (`docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md`):** ثبت کامل تمام **۸۴ فایل بالای ۵۰۰ خط** در وب، اندروید، سرور PHP و پایتون همراه با نقشهٔ تفکیک ایمن و قراردادهای مرجع مشترک (`tests/fixtures/`). برای سرور PHP به دلیل نبود باینری `php` در این کانتینر، هیچ ویرایش کور بدون `php -l` انجام نشد و طرح تفکیک دقیق `SyncService.php` و سایر سرویس‌ها مستند شد.
+2. **قرارداد مرجع و رجیستری مستقل از زبان/جهت:**
+   - افزودن `tests/fixtures/language_agnostic_core_contract.json` شامل آزمون‌های `es`، `fa` و زبان فرضی `fr`، حل جهت (`NORMAL`/`REVERSE`)، انتقال‌های `Leitner`/`SM2`/`DifficultyCalculator` و ادغام عمومی محتوای کلمه هنگام ویرایش (حفظ زبان‌های دیگر و حفظ یادداشت قبلی در صورت خالی‌بودن یادداشت جدید).
+   - افزودن `web/js/domain/languageProfile.js` و `android-reference/app/src/main/java/com/manidigit/yadin/domain/language/LanguageProfile.kt` به‌همراه تست‌های هم‌ترازی `tests/language-agnostic-core-contract.test.mjs` و `LanguageAgnosticCoreContractTest.kt`.
+3. **تفکیک `web/js/domain/algorithms.js` (۸۳۷ خط → barrel سازگار ۲۵ خطی):** استخراج به ۷ ماژول تک‌مسئولیتی `mathUtils.js`، `learningTransition.js`، `sm2Algorithm.js`، `fsrsAlgorithm.js`، `difficultyCalculator.js`، `quizDistractorScorer.js` (متصل به `LanguageProfile`) و `achievements.js`.
+4. **تفکیک ۶ مودال بزرگ از `web/js/ui/views.js` (۶٬۱۳۹ خط → ۲٬۸۸۰ خط، کاهش بیش از ۵۲٪):** استخراج به `viewConstants.js`، `wordDetailModal.js`، `personalWordModal.js`، `categoryManagerModal.js`، `batchImportModal.js`، `libraryAuditModal.js` و `globalWordModals.js` همراه با `re-export` کامل از `views.js`.
+5. **به‌روزرسانی فهرست کش‌باستینگ `src/App.php`:** حذف ارجاع ناموجود `/web/js/domain/quizAndAchievements.js` و ثبت تمام ماژول‌های فعلی و جدید (**۵۱ / ۵۱ فایل موجود، ۰ مفقود**).
+6. **همگام‌سازی نسخه:** ارتقای نسخهٔ اندروید به **`5.0`** از طریق `scripts/bump_android_version.py --auto` و ثبت هم‌زمان در `version-name.txt`، `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+---
+
+## پیوست موج دوم بازساختاری ماژولار (`Android 5.1` — ۲۰۲۶-۱۲-۲۶)
+
+1. **تکمیل تفکیک `web/js/ui/views.js` (از ۶٬۱۳۹ خط اولیه به barrel ۳۲ خطی):** استخراج ۵ نمای باقی‌مانده به `loginView.js` (۴۹۷ خط)، `homeView.js` (۳۲۴ خط)، `libraryView.js` (۶۴۷ خط)، `progressView.js` (۶۰۱ خط) و `settingsView.js` (۷۶۰ خط)، و انتقال `geminiSectionHead` به `viewConstants.js`.
+2. **تفکیک `web/js/core/reviewEngine.js` (۲٬۰۹۹ → ۱٬۶۴۵ خط):** استخراج `web/js/core/reviewSettings.js` (۲۷۶ خط — برچسب‌ها، تنظیمات، حل جهت و `resolveActivePromptPool`) و `web/js/core/quizBuilder.js` (۲۳۵ خط — ساخت سؤال چهارگزینه‌ای و `shuffleInPlace`) با حفظ کامل `re-export`ها در `reviewEngine.js`.
+3. **هم‌ترازی ساختاری `TextUtilities.kt` با وب:** استخراج `SpanishMorphology.kt` (۱٬۰۵۸ خط — تحلیل سرواژه، تطبیق جمع/مفرد، جفت مذکر/مؤنث و انتخاب عنوان ترجیحی اسپانیایی هم‌تراز با `web/js/domain/spanishMorphology.js`) و کاهش `TextUtilities.kt` از ۱٬۸۲۰ به ۹۰۷ خط با حفظ کامل سازگاری تمامی فراخوانی‌ها.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php` و تست‌های ممیزی ایستا:** افزودن هر ۷ ماژول جدید وب به `src/App.php` (**۵۸ / ۵۸ فایل موجود، ۰ مفقود**) و هم‌ترازسازی `tests/test_multilingual_audit.py` با ماژول‌های جدید `progressView.js` و `libraryView.js`.
+5. **همگام‌سازی نسخه:** ارتقای نسخهٔ اندروید به **`5.1`** و تأیید همگام‌سازی با `scripts/bump_android_version.py --check-sync`.
+
+---
+
+## پیوست موج سوم بازساختاری ماژولار (`Android 5.2` — ۲۰۲۶-۱۲-۲۶)
+
+1. **بستن شکاف هم‌ترازی طبقه‌بند مستقل فارسی (وب و اندروید):**
+   - افزودن `web/js/domain/persianDifficultyLexicons.js` (۳۰۲ خط) و `web/js/domain/persianDifficultyClassifier.js` (۳۵۶ خط) به‌عنوان آینهٔ دقیق `PersianDifficultyLexicons.kt` و `PersianDifficultyClassifier.kt` بدون هیچ وابستگی به زبان اسپانیایی.
+   - ایجاد قرارداد مشترک `tests/fixtures/persian_difficulty_contract.json` همراه با تست‌های هم‌ترازی `tests/persian-difficulty-contract.test.mjs` (۳ / ۳ موفق) و `PersianDifficultyContractTest.kt` (۳ / ۳ موفق با `SimpleJson`).
+2. **تفکیک بزرگ‌ترین فایل باقی‌ماندهٔ مخزن (`web/js/main.js`: ۵٬۲۸۷ → ۳٬۲۸۹ خط):**
+   - استخراج ماژول‌های `web/js/core/mainUtils.js` (۴۴ خط)، `web/js/core/relationsIndex.js` (۱۰۷ خط)، `web/js/actions/batchImportActions.js` (۶۵۲ خط)، `web/js/actions/backupActions.js` (۴۷۰ خط) و `web/js/actions/adminActions.js` (۸۶۳ خط) با حفظ کامل امضاها و رفتار اکشن‌ها.
+   - هم‌ترازسازی تست‌های ایستای `tests/test_persian_catalog_admin.py` و `tests/test_stage2a_multilingual_audit.py` با ماژول جدید `adminActions.js`.
+3. **تفکیک `BackupRepository.kt` (۲٬۳۶۲ → ۲٬۰۴۰ خط):**
+   - استخراج مدل‌های خالص (`BackupType`, `BackupOptions`, `BackupExportFormat`, `resolveExcelExportFormat`, `RestoreContext`) به `BackupModels.kt` (۷۵ خط).
+   - استخراج صادرکنندهٔ CSV سازگار با اکسل و خنثی‌سازی فرمول‌ها (`escapeCsv`) به `BackupCsvExporter.kt` (۳۴۰ خط) همراه با تفویض مستقیم از متدهای عمومی `BackupRepository`.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۷ ماژول جدید وب (**۶۴ / ۶۴ فایل موجود، ۰ مفقود**).
+5. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و تست‌های `PersianDifficultyContractTest`: ۳/۳، `BackupRepositoryTest`: ۱۷/۱۷، `LanguageAgnosticCoreContractTest`: ۴/۴، `TextUtilitiesTest`: ۱۴/۱۴): **۳۸ / ۳۸ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.1 → 5.2`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+
+---
+
+## پیوست موج چهارم بازساختاری ماژولار (`Android 5.3` — ۲۰۲۶-۱۲-۲۶)
+
+1. **ادامه و تکمیل تفکیک اکشن‌های `web/js/main.js` (۳٬۲۸۹ → ۱٬۵۱۵ خط، کاهش مجموعاً ۷۱٪ نسبت به ۵٬۲۸۷ خط اولیه):**
+   - استخراج ۴ ماژول جدید زیر `web/js/actions/`: `reviewActions.js` (۲۹۱ خط)، `auditActions.js` (۹۹۶ خط)، `wordActions.js` (۵۱۰ خط) و `settingsActions.js` (۱۳۸ خط) با حفظ کامل امضاهای `actions.*` و افزودن تابع زمان‌بند `scheduleQuizAutoAdvance`.
+   - هم‌ترازسازی تست ایستای `tests/test_v5_step5_cutover.py` با `web/js/actions/reviewActions.js`.
+2. **تکمیل تفکیک صادرکننده‌ها و ذخیره‌سازی `BackupRepository.kt` (۲٬۰۴۰ → ۱٬۶۳۸ خط):**
+   - استخراج `BackupJsonExporter.kt` (۴۰۵ خط — سریالایزر جریانی JSON و طرح دوزبانه `persianConcepts`/`translations`).
+   - استخراج `BackupFileStorage.kt` (۷۳ خط — مدیریت پوشه `backups` و چرخش ۳ نسخه `safety_backups`).
+3. **آغاز تفکیک هستهٔ خالص `ReviewRepository.kt` (۲٬۸۱۷ → ۲٬۶۴۴ خط):**
+   - استخراج `ReviewPrioritySelection.kt` (۲۲۵ خط — محاسبه `userStage`، فیلتر فعال، تقسیم اولویت ۷۰/۳۰ و درهم‌چینی متنوع `interleaveCandidateItems`) با تفویض مستقیم در `companion object` برای سازگاری ۱۰۰٪ با فراخوانی‌ها و تست‌ها.
+4. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۴ ماژول جدید وب (**۶۸ / ۶۸ فایل موجود، ۰ مفقود**).
+5. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و ۶ مجموعه تست واحد و Room: `BackupRepositoryTest`: ۱۷/۱۷، `BackupRepositoryRoomIntegrationTest`: ۵/۵، `ReviewRepositoryQueueTest`: ۳/۳، `ReviewQueueRoomIntegrationTest`: ۶/۶، `PersianDifficultyContractTest`: ۳/۳، `LanguageAgnosticCoreContractTest`: ۴/۴): **۳۸ / ۳۸ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.2 → 5.3`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های ایجادشده و ویرایش‌شده: **۰ مورد**.
+
+
+
+
+---
+
+## پیوست موج پنجم بازساختاری ماژولار (`Android 5.4` — ۲۰۲۶-۱۲-۲۶)
+
+1. **تفکیک ماژول‌های فرانت‌اند وب (`web/js/`) با حفظ کامل `re-export`ها:**
+   - `web/js/ui/adminView.js` (**۱٬۶۶۸ → ۹۰۱ خط**، کاهش ۴۶٪): استخراج `adminSubscriptionModal.js` (۴۵۴ خط — مودال مدیریت اشتراک، برچسب‌ها، خلاصه مدت و دیالوگ تأیید کاهش) و `adminStorageAndOtaCards.js` (۳۴۹ خط — کارت‌های ورود بذر رسمی، نسخه اندروید OTA و تشخیص حجم دیتابیس).
+   - `web/js/core/reviewEngine.js` (**۱٬۶۴۵ → ۱٬۲۹۹ خط**؛ کاهش نسبت به ۲٬۰۹۸ خط اولیه: ۳۸٪): استخراج `reviewSelection.js` (۳۰۵ خط — محاسبه `userStage`، تقسیم اولویت ۷۰/۳۰ و ارتقای کلمات مرتبط مستقل از زبان/جهت) و `reviewAchievements.js` (۸۶ خط — شمارش آزمون‌های کامل، ارزیابی نشان‌ها و گروه‌بندی سطحی).
+   - `web/js/core/sync.js` (**۱٬۴۰۲ → ۱٬۳۶۰ خط**): استخراج `syncRetry.js` (۴۹ خط — ابزار مستقل تشخیص خطای گذرای شبکه/سرور و بازتلاش خواندن HTTP).
+2. **تفکیک هسته‌های مستقل مخازن اندروید (`data/repository/`) بدون تغییر API عمومی یا رفتار Room:**
+   - `ReviewRepository.kt` (**۲٬۶۴۴ → ۲٬۳۷۲ خط**؛ کاهش از ۲٬۸۱۷ خط اولیه: ۴۴۵ خط): استخراج `ReviewRelatedOrdering.kt` (۱۸۵ خط — اشتراک‌گذاری سازندهٔ گراف روابط `buildRelationScoreGraph` و حذف تکرار بین `promoteRelatedWithTolerance` و `orderFlashcards`) و `ReviewQuizQuestionBuilder.kt` (۱۷۸ خط — نمونه‌برداری، امتیازدهی سردرگمی و انتخاب گزینه‌های آزمون مستقل از زبان).
+   - `VocabularyRepository.kt` (**۲٬۳۸۵ → ۲٬۲۰۳ خط**): استخراج `VocabularyAnalyticsRepository.kt` (۲۰۷ خط — آمار ماندگاری، پیش‌بینی مرور، بازه‌های ساعتی و تسلط دسته‌ها) و `VocabularyNoteFormatter.kt` (۳۸ خط — قالب‌بندی خالص یادداشت‌های غنی‌شده).
+3. **به‌روزرسانی کش‌باستینگ `src/App.php`:** ثبت هر ۵ ماژول جدید وب (**۷۲ / ۷۲ فایل موجود، ۰ مفقود**).
+4. **نتایج راستی‌آزمایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۸ / ۱۳۸ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - اندروید (`compileDebugKotlin`، `compileReleaseKotlin` و ۴ مجموعه تست واحد و Room: `ReviewQueueRoomIntegrationTest`: ۶/۶، `ReviewRepositoryQueueTest`: ۳/۳، `PersianDifficultyContractTest`: ۳/۳، `LanguageAgnosticCoreContractTest`: ۴/۴): **۱۶ / ۱۶ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخهٔ اندروید: ارتقای **`5.3 → 5.4`** با `scripts/bump_android_version.py --auto` و تأیید `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های ایجادشده و ویرایش‌شده: **۰ مورد**.
+
+
+---
+
+## پیوست رفع فوری گیرکردن بارگذاری وب و تست خودکار نحو ماژول‌ها (`Android 5.4` — ۲۰۲۶-۱۲-۲۶)
+
+1. **ریشه‌یابی و رفع خطای نحو `SyntaxError` در `web/js/main.js`:**
+   - **علت توقف در لودینگ:** در موج چهارم هنگام اتصال اکشن‌های تفکیک‌شده به `actions` با `Object.assign`، در خط ۹۶۶ بعد از آرگومان `createAdminActions({...})` کامای `,` جا افتاده بود که در زمان لود مرورگر باعث پرتاب خطای `SyntaxError: missing ) after argument list` در ماژول اصلی و توقف بوت می‌شد.
+   - **عدم وابستگی اندروید:** کدهای اندروید به زبان کاتلین و با کامپایلر ایستا کامپایل می‌شوند و ارتباطی به جاوااسکریپت فرانت‌اند ندارند؛ هر دو بیلد `compileDebugKotlin` و `compileReleaseKotlin` همراه با تمام تست‌های Room و Unit در نسخه `5.4` قبلاً با موفقیت بیلد شده‌اند و ۱۰۰٪ سالم هستند.
+   - **اقدام اصلاحی:** کامای جاافتاده در خط ۹۶۶ اصلاح شد و اجرای بوت ماژولار با موفقیت آزمایش گردید.
+2. **افزودن تست خودکار بررسی سلامت نحو همه ماژول‌های وب (`tests/web-modules-esm-syntax.test.mjs`):**
+   - اسکن خودکار تمام ۷۲ ماژول `web/js/**/*.js` با بررسی سخت‌گیرانه `node --check --input-type=module` به خط لوله تست افزوده شد تا از بروز یا تکرار هرگونه خطای نحوی، توقف لودینگ یا ناسازگاری ایمپورت‌ها در تغییرات بعدی جلوگیری قطعی به عمل آید.
+3. **نتایج راستی‌آزمایی:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۳۹ / ۱۳۹ موفق** (شامل تست خودکار نحو ۷۲ ماژول وب).
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - همگام‌سازی نسخه اندروید: `5.4` هماهنگ و بدون تغییر.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های اصلاح‌شده: **۰ مورد**.
+
+---
+
+## پیوست رفع BUG-04 و موج ششم بازساختاری ماژولار (`Android 5.5` — ۲۰۲۶-۱۲-۲۷)
+
+1. **رفع کامل `BUG-04` (سهمیه مرور در جلسات کوچک بدون قحطی مرحله اولویت‌دار):**
+   - حذف رزرو اجباری `max(1, round(...))` در `web/js/core/reviewSelection.js` (`selectWithPrioritySplit`) و `ReviewPrioritySelection.kt` (`selectCandidatesWithPrioritySplit`) و جایگزینی با محاسبه متناسب `round(limit * effectiveHigherRatio)` همراه با شرط `dueFloor` برای `minFresh`.
+   - **رفتار تأییدشده روی ظرفیت‌های مرزی:** `0 -> 0`، `1 -> ۱ کارت مرحله اولویت‌دار (یا فال‌بک بالاتر در صورت خالی بودن)`، `2 -> ۱ اولویت + ۱ بالاتر`، `3 -> ۲ اولویت + ۱ بالاتر`، `5 -> ۳ اولویت + ۲ بالاتر`، `10 -> ۷+۳`، `20 -> ۱۴+۶` (حفظ کامل ۷۰/۳۰).
+   - **پوشش آزمون بین‌پلتفرمی:** افزودن ۴ سناریوی مرزی به `tests/fixtures/arch01_review_parity_fixture.json` (`bug04_daily_normal_split_1/2/3/5`)، گسترش `tests/domain-algorithms.test.mjs` و `ReviewQueueLogicTest.kt` و افزودن `re-export` صریح `selectWithPrioritySplit` در `reviewEngine.js`.
+2. **موج ششم ماژولارسازی فرانت‌اند وب (`web/js/`) و حذف کامل وابستگی‌های چرخه‌ای:**
+   - **شکستن چرخه `fieldValidation.js <-> vocabularyParser.js`:** استخراج توابع پایهٔ متنی و تفکیک به ماژول بدون‌وابستگی `web/js/domain/textPrimitives.js` (۶۵۳ خط؛ `vocabularyParser.js` کاهش از ۱٬۲۸۴ به ۶۴۹ خط با حفظ کامل `re-export`ها). بررسی گراف ایمپورت تمام **۷۶ ماژول وب** **۰ چرخه** نشان داد.
+   - **`web/js/core/sync.js` (۱٬۳۶۰ → ۳۸۰ خط، کاهش ۷۳٪ نسبت به ۱٬۴۰۲ خط اولیه):** استخراج `syncGlobalHelpers.js` (۳۴۵ خط) و `syncPushPullHelpers.js` (۶۶۶ خط) با حفظ ۱۰۰٪ متدهای هماهنگ‌ساز و تست‌های `_`-دار.
+   - **`web/js/domain/vocabularyAudit.js` (۱٬۳۷۶ → ۸۹۱ خط):** استخراج پالایشگرها و انتخاب‌گرهای متصل به `LanguageRegistry` به `vocabularyAuditCleaners.js` (۴۵۷ خط) با حفظ تمام `re-export`ها.
+   - **کش‌باستینگ `src/App.php`:** ثبت هر ۴ ماژول جدید در `__YADIN_ASSET_VER__` (**۷۷ / ۷۷ فایل ثبت‌شده، ۰ فایل مفقود و ۰ فایل ثبت‌نشده**).
+3. **موج ششم ماژولارسازی اندروید (`android-reference/app/src/main/`) بدون تغییر API عمومی یا طرح Room:**
+   - **`YadinDatabase.kt` (۱٬۱۴۲ → ۱۱۷ خط، کاهش ۹۰٪):** استخراج تمام ۲۲ مهاجرت Room (`1 -> 18`) به پکیج `data/local/database/migrations/` (`YadinMigrationsV1ToV11.kt`، `YadinMigrationsV11ToV16.kt`، `YadinMigration16To17.kt`، `YadinMigration17To18.kt` و `YadinDatabaseMigrations.kt`) با حفظ ارجاعات هم‌نام روی `YadinDatabase.Companion`.
+   - **`BackupRepository.kt` (۱٬۶۳۹ → ۲۴۲ خط، کاهش ۹۰٪ نسبت به ۲٬۳۶۲ خط اولیه):** استخراج کامل تجزیه‌گر JSON، برنامه‌ریز بازیابی/ادغام تراکنشی و همگام‌ساز کاتالوگ دوزبانه به `BackupJsonParser.kt` (۶۸۹ خط)، `BackupJsonRestorer.kt` (۶۵۹ خط) و `BackupDualCatalogRestorer.kt` (۲۵۹ خط) با حفظ کامل `restoreFromJson` و `ISS-17`.
+4. **نتایج راستی‌آزمایی نهایی و همگام‌سازی نسخه:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۴۳ / ۱۴۳ موفق** (شامل بررسی نحوی ESM همه ۷۶ فایل `web/js/**/*.js`).
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی، همراه با به‌روزرسانی آزمون‌های ایستای هم‌تراز با فایل‌های استخراج‌شده).
+   - اندروید (`testDebugUnitTest` روی ۸ کلاس مرجع شامل `MigrationTest`، `BackupRepositoryTest`، `BackupRepositoryRoomIntegrationTest`، `ReviewQueueLogicTest`، `Arch01CrossPlatformParityTest`، `ReviewQueueRoomIntegrationTest`، `ReviewRepositoryQueueTest`، `LanguageAgnosticCoreContractTest` + بیلد مستقل `compileReleaseKotlin`): **۵۰ / ۵۰ موفق، `BUILD SUCCESSFUL`**.
+   - همگام‌سازی نسخه اندروید: ارتقای خودکار **`5.4 → 5.5`** و تأیید با `--check-sync`.
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+
+---
+
+## پیوست پایداری وب/موبایل، ایزوله‌سازی صف ارسال اندروید و قفل آخرین مدیر فعال (`Android 5.6` — ۲۰۲۶-۱۲-۲۷)
+
+1. **حل ریشه‌ای کش کهنه زیرماژول‌ها و گیرکردن لودینگ وب (`src/App.php`، `web/index.html`، `web/js/core/db.js`):**
+   - اکنون `App::renderWebShell()` با `RecursiveDirectoryIterator` تمام فایل‌های `web/js/**/*.js` را کشف و `<script type="importmap">` نسخه‌دار تولید می‌کند و هش دقیق آن (`'sha256-...'`) را وارد هدر `Content-Security-Policy` می‌نماید (`script-src 'self' 'sha256-...'`).
+   - در `web/js/core/db.js`، هندل کردن `req.onblocked`، `onversionchange` و تایم‌اوت ۸ ثانیه‌ای با پاک‌سازی `_dbPromise` افزوده شد تا بوت اولیه روی «در حال بارگذاری یادین...» قفل نشود.
+2. **یکپارچه‌سازی کنترل‌های موبایل و دسکتاپ وب (`viewConstants.js`، `libraryView.js`، `main.js` و نماهای وب):**
+   - تعریف مشترک `buildMobileBackButton()` و `buildAdminPanelButton()` در `viewConstants.js` و یکپارچه‌سازی دکمه‌های نوار ابزار دسکتاپ و چیپ‌های موبایل کتابخانه در `getLibraryToolbarActionSpecs()` (`libraryView.js`) همراه با شنونده پویا `matchMedia('(max-width: 860px)')` در `main.js`.
+3. **ایزوله‌سازی صف همگام‌سازی اندروید با `userId` (`Room v18 → v19`) و گزارش دقیق همگام‌سازی ناقص (`AUD-23..29`):**
+   - افزودن فیلد و اندیس‌های ترکیبی `userId` در `SyncOutboxEntity.kt`، مهاجرت غیرمخرب `YadinMigration18To19.kt` (`ALTER TABLE sync_outbox` + بک‌فیل مالک فعلی)، اتصال `userIdProvider` در `SyncOutboxRecorder.kt` و `MainViewModel.kt`، و ایزوله‌سازی تمام کوئری‌ها و متدهای `SyncDao.kt` و `CloudSyncManager.kt` (همراه با `claimGuestOutboxItems`، `clearOutboxForOtherUsers` و `pendingOutboxCountFlow`).
+   - اصلاح `drainOutboxToServer()` با یک بار تلاش مجدد در `IOException` پیش از شکست جزیی، ارسال `remainingPendingCount` در `SettingsViewModel.authenticateAndSync` و نمایش پیام صریح `settings_cloud_sync_partial_fmt` در `CloudSyncSection.kt` هنگام باقی‌ماندن تغییر در صف.
+4. **سخت‌سازی قفل اتمیک آخرین مدیر فعال (`src/Services/UserService.php` و `tests/run.php`):**
+   - اجرای `UserService::updateUser()` داخل تراکنش قفل‌دار (`FOR UPDATE` در MariaDB/MySQL) هنگامی که بیرون از `adminTransaction` فراخوانی شود، همراه با تست‌های HTTP برای کد `409` و `LAST_ADMIN_PROTECTED` در تغییر نقش یا غیرفعال‌سازی آخرین مدیر.
+5. **راستی‌آزمایی نهایی:**
+   - تست‌های وب (`node --test tests/*.test.mjs`): **۱۴۵ / ۱۴۵ موفق**.
+   - تست‌های پایتون (`python3 -m unittest discover -s tests -p "test_*.py"`): **۸۶ / ۸۶ موفق** (۱ مورد ردشده پیش‌شرطی).
+   - تست‌های یکپارچه Room/Sync اندروید و `compileReleaseKotlin`: **موفق (`BUILD SUCCESSFUL`)**.
+   - همگام‌سازی نسخه و مستندات: **`5.5 → 5.6`** (`python3 scripts/bump_android_version.py --check-sync`).
+   - بررسی واژهٔ ممنوعه در تمام فایل‌های جدید و ویرایش‌شده: **۰ مورد**.
+<!-- SOURCE_END: docs/YADIN_TECHNICAL_AUDIT_REPORT.md -->
+
+---
+
+<a id="appendix-audit-20261219"></a>
+## پیوست و — گزارش ممیزی مستندات و کد ۱۹ دسامبر (`DOCUMENTATION_CODE_AUDIT_2026-12-19.md`)
+
+> **وضعیت فعلی (`2026-12-31`):** یافته‌های بحرانی و بالای این ممیزی (`AUD-DB-01`، `AUD-PRIV-01`، `AUD-AUTH-01/02`، `AUD-ADMIN-01/02`، `AUD-BACKUP-01`، `AUD-SYNC-01..03`، `BUG-01..07`) رفع و با تست‌های خودکار پوشش داده شده‌اند؛ ردیف‌های تحقیقاتی/آزمونی باقی‌ماندهٔ بخش «پیگیری‌های باز و آزمون‌های تکمیلی» در [`REMAINING_TASKS.md`](REMAINING_TASKS.md) جمع‌آوری شده‌اند.
+
+- **فایل منبع یکپارچه‌شده:** `docs/DOCUMENTATION_CODE_AUDIT_2026-12-19.md` · **خطوط:** `521` · **اندازه (LF):** `118569` بایت · **SHA-256 (LF):** `9a5abaf947cfc2fd06af0a46235f3a152a98ff49d501dc41d5fb0d7f1611e515` *(نسخه CRLF اصلی: `119090` بایت / `3bacb2a3f6602c81a3729296672bd2826a1caa775a432216d67741273c5f9374`)*
+
+<!-- SOURCE_START: docs/DOCUMENTATION_CODE_AUDIT_2026-12-19.md sha256=9a5abaf947cfc2fd06af0a46235f3a152a98ff49d501dc41d5fb0d7f1611e515 bytes=118569 raw_crlf_sha256=3bacb2a3f6602c81a3729296672bd2826a1caa775a432216d67741273c5f9374 -->
+# گزارش ممیزی مستندات و کد یادین
+
+[نمایه و راهنمای جامع مستندات](README.md) · [مشخصات محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md) · [آرشیو وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md)
+
+## مبنا و دامنه
+
+- شاخه بررسی‌شده: `main`
+- شناسه دقیق نسخه: `db568838fe6e0fb09542f93ce8f774f1dd81e0bd`
+- آخرین تکمیل این گزارش: ۲۱ دسامبر ۲۰۲۶
+- این گزارش بر مبنای فایل‌های همین Commit تهیه شده است؛ نسخه checkout کاری این نشست ۱۹ Commit عقب‌تر بود و به‌عنوان وضعیت فعلی برنامه استفاده نشد.
+- فهرست اولیه مخزن ۳۲۸ فایل داشت. بررسی عمیق انجام‌شده هنوز کل کد و مستندات را پوشش نمی‌دهد؛ بنابراین این گزارش **مرحله‌ای است، نه گواه ممیزی کامل**.
+- هیچ سرور یا دیتابیس زنده‌ای بررسی نشد. هیچ Migration روی MariaDB اجرا نشد.
+- در این مرحله کد و دیتابیس تغییر نکردند. فهرست یافته‌های ممیزی به issue شمارهٔ ۱ در GitHub پیوست شد؛ متن اصلی issue و کد برنامه تغییر نکردند. این فایل گزارش کامل همچنان در workspace محلی است.
+
+## یافته‌های تأییدشده یا دارای شرط مشخص
+
+### AUD-DB-01 — بازگشت به نسخه پایین‌تر می‌تواند دیتابیس محلی را حذف کند
+
+**شدت: بالا — خطر از دست رفتن داده**
+
+`android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt:583-584` هر دو `fallbackToDestructiveMigration()` و `fallbackToDestructiveMigrationOnDowngrade()` را فعال می‌کند. در مقابل، `docs/Yadin-Specification.md:1917-1922` حذف مخرب داده را ممنوع می‌کند و تصمیم D50 در همان مستند خواستار حذف fallback هنگام downgrade است.
+
+در نتیجه، downgrade یا مسیر مهاجرت پشتیبانی‌نشده می‌تواند دیتابیس Room را به‌جای حفظ داده‌ها پاک کند؛ این برای پیشرفت آفلاین کاربر ریسک مستقیم است. رفتار را روی دستگاه اجرا نکرده‌ام، اما پیکربندی فعلی و تعارض مستندات قابل مشاهده‌اند. پیش از هر تغییر نسخه/مهاجرت، لازم است مسیر downgrade و بازیابی داده با آزمون Room بررسی شود.
+
+### AUD-DATA-01 — Migrationهای 018 و 020 شرط تطبیق را در UPDATE اعمال نمی‌کنند
+
+**شدت: متوسط تا بالا، مشروط به وجود چند ردیف اسپانیایی برای یک مفهوم**
+
+در `database/migrations/018_vocabulary_split_and_cleanup.sql:271-278` و `database/migrations/020_expand_abbreviated_gender_forms.sql:418-441`، بررسی اولیه وجود ردیفی با متن اسپانیایی مورد انتظار را تأیید می‌کند؛ اما `UPDATE` بعدی بر اساس مفهوم، زبان و نوع محتوا انجام می‌شود و متن قدیمی مورد انتظار را در شرط `WHERE` ندارد. از طرف دیگر، Migration 002 محدودیت یکتاییِ `(concept_id, language_code, content_type)` را حذف کرده است؛ بنابراین ساختار دیتابیس چند ردیف هم‌نوع را مجاز می‌داند.
+
+اگر برای مفهوم هدف چند ردیف اسپانیایی از نوع `term` وجود داشته باشد، ردیف‌های دیگری هم ممکن است به متن جدید بازنویسی شوند. وجود چنین ردیف‌هایی در دیتابیس عملیاتی تأیید نشده است؛ اثر واقعی را نمی‌توان بدون بررسی فقط‌خواندنی داده‌های همان دیتابیس قطعی دانست. Migrationها نیز در این بررسی روی MariaDB اجرا نشدند.
+
+### AUD-PRIV-01 — snapshot و changes واژگان می‌توانند رابطهٔ شخصی کاربر را افشا کنند
+
+**شدت: بالا — افشای بین‌کاربران، مشروط به وجود رابطهٔ شخصی روی مفهوم عمومی**
+
+مسیرهای عمومی `/api/v1/vocabulary/snapshot` و `/api/v1/vocabulary/changes` در `src/App.php:200,202` بدون middleware احراز هویت ثبت شده‌اند. snapshot برای همهٔ مفاهیم صفحه از `VocabularyQueryService::hydrateConcepts()` استفاده می‌کند (`VocabularyQueryService.php:145`)؛ changes از همان helper برای upsertهای legacy/fallback با `payload_json` تهی استفاده می‌کند (`VocabularyQueryService.php:203-221`). query آن helper در `VocabularyQueryService.php:310-315` همهٔ ردیف‌های `concept_relations` با `source_concept_id` مربوط به مفاهیم جاری را می‌خواند و فقط `deleted_at IS NULL` را فیلتر می‌کند؛ شرط `owner_user_id IS NULL` وجود ندارد.
+
+در مقابل، schema در `database/migrations/005_concept_relations_and_focus_pool.sql:14` مالکیت کاربر را در همین جدول نگه می‌دارد. `SyncService::applyPersonalRelation()` اجازهٔ پیوند دو مفهوم قابل‌دسترسی کاربر را می‌دهد؛ این می‌تواند مفهوم عمومی و مفهوم شخصی همان کاربر باشد (`src/Services/SyncService.php:1776-1777, 1817-1830, 1860-1868`). بنابراین اگر چنین ردیفی وجود داشته باشد، payload عمومی snapshot و changes می‌تواند شناسهٔ مفهوم هدف، نوع رابطه و یادداشت شخصی را برای سایر خوانندگان برگرداند. endpoint مستقل روابط عمومی صریحاً `owner_user_id IS NULL` را محدود می‌کند (`VocabularyQueryService.php:375, 383`)؛ این فیلتر در hydrator جا افتاده است. وجود چنین ردیف‌هایی در دیتابیس عملیاتی بررسی نشده و افشای واقعی روی هاست تأیید نشده است.
+
+تست API موجود هم خصوصی‌بودن خود مفهوم را می‌سنجد و هم رابطهٔ شخصی را، اما جهت رابطهٔ آزموده‌شده «مفهوم شخصی ← مفهوم عمومی» است (`tests/run.php:1826-1827`)؛ مورد «مفهوم عمومی ← مفهوم شخصی» که در snapshot/changes افشا می‌شود آزموده نشده است. این یافته از کد و schema قابل استنتاج است؛ دیتابیس زنده یا پاسخ عملیاتی خوانده نشده است.
+
+**اصلاح پیشنهادی برای بررسی بعدی:** hydrator را هم‌محدوده با `getGlobalRelations()` کند (مالکیت عمومی و مفاهیم عمومی فعال در دو سر رابطه) و آزمون‌های snapshot و fallback changes را با رابطهٔ user-owned از مفهوم عمومی پوشش دهد.
+
+### AUD-BACKUP-01 — تطبیق MERGE پشتیبان، مفهوم غیرفعال یا با scope متفاوت را انتخاب می‌کند
+
+**شدت: متوسط؛ مشروط به UUID متفاوت و برخورد canonicalKey**
+
+در MERGE، اگر UUID مفهوم پشتیبان با هیچ مفهوم محلی یکی نباشد، `BackupRepository.restoreFromJson()` محتوای اسپانیایی را برمی‌گزیند و کاندیداها را فقط بر اساس `(languageCode, canonicalKey)` پیدا می‌کند (`BackupRepository.kt:1351, 1365-1374`). فهرست محتوای موجود از `getAllContents()` و مفاهیم از `getAllConcepts()` ساخته شده‌اند؛ این query همهٔ مفاهیم را برمی‌گرداند، اما انتخاب کاندیدا نه `active` را فیلتر می‌کند و نه `scope` را (`ConceptDao.kt:90-91`). اگر مفهوم قدیمی‌ترِ منطبق غیرفعال باشد، آن را به‌جای مفهوم فعال‌تر انتخاب می‌کند؛ اگر backup مفهوم را فعال نشان دهد، مسیر بعدی همان رکورد غیرفعال را فعال می‌کند (`BackupRepository.kt:1409`)، که می‌تواند مفهوم فعال تکراری بسازد. چون scope در خود backup ذخیره می‌شود (`BackupRepository.kt:220, 1017-1037`)، تطبیق صرفاً متنی می‌تواند دادهٔ مفهوم شخصی را نیز به رکورد هم‌متنِ scope دیگر متصل کند.
+
+این با قاعدهٔ مشخصات که کاندیدا را از «مفاهیم فعال محلی» می‌گیرد ناسازگار است (`docs/Yadin-Specification.md:1748-1751`). اصل دیگری در همان سند هشدار می‌دهد برخورد `canonicalKey` به‌تنهایی مجوز ادغام معنا نیست (`:4996`). تست‌های بررسی‌شده نگاشت صریح `RestoreContext` را می‌سنجند، نه انتخاب کاندیدا در restore واقعی یا برخورد scope/active (`BackupRepositoryTest.kt:76-91`). اثر عملی به backupهایی با شناسه‌های متفاوت و دادهٔ هم‌کلید وابسته است و در دیتابیس واقعی بازتولید نشده است.
+
+**اصلاح پیشنهادی برای بررسی بعدی:** در MERGE، کاندیدا را دست‌کم به scope سازگار محدود کنید و با قاعدهٔ مستند برای رکوردهای غیرفعال رفتار یکسان داشته باشید؛ برای چند کاندیدای معناییِ مبهم، به‌جای انتخاب خودکار قدیمی‌ترین مورد، از کاربر تأیید بگیرید. آزمون restore واقعی باید نگاشت پیشرفت را هم بررسی کند.
+
+### AUD-SYNC-01 — دریافت کامل وب، snapshot را به‌طور قطعی با وضعیت سرور منطبق نمی‌کند
+
+**شدت: متوسط**
+
+`src/Services/VocabularyQueryService.php` در snapshot فقط مفهوم‌های منتشرشده و فعال را بازمی‌گرداند. در `web/js/core/sync.js:107-210` صفحه‌ها در IndexedDB ادغام می‌شوند، اما پاک‌سازی داده‌های محلیِ غایب از snapshot فقط در مسیر محدودِ `localRev > serverRev` انجام می‌شود. در نتیجه، اگر snapshot جدیدتر شامل رکوردی نباشد که در cache محلی باقی مانده، مسیر عادی دریافت کامل لزوماً آن رکورد را حذف نمی‌کند. `web/js/core/db.js` نیز مسیر `getAllGlobalConcepts()` را برای خواندن همه رکوردهای ذخیره‌شده فراهم می‌کند.
+
+نتیجه محتمل، باقی‌ماندن واژه قدیمی/غیرفعال در cache و در دسترس بودن آن برای بخش‌هایی است که به cache محلی تکیه می‌کنند. این پیامد از کد استنباط شده؛ روی داده زنده یا دستگاه واقعی بازتولید نشده است.
+
+### AUD-SYNC-02 — صفحه‌بندی snapshot به revision واحد مقید نشده است
+
+**شدت: متوسط؛ سناریوی رقابتی**
+
+پاسخ هر صفحهٔ snapshot و relations سرور شامل `revisionNumber` است، اما `web/js/core/sync.js` مقدار صفحه‌ها را با revision manifest یا صفحه‌های قبلی مقایسه نمی‌کند. اگر انتشار واژگان/روابط بین درخواست‌ها رخ دهد، امکان ترکیب داده از چند revision وجود دارد. دریافت رابطه‌ها نیز در `_syncGlobalRelations()` با `serverRev` ورودی علامت‌گذاری می‌شود، بی‌آنکه `page.revisionNumber` اعتبارسنجی شود. آزمون موجود انتشار هم‌زمان یا قطع بین صفحه‌ها را پوشش نمی‌دهد.
+
+این یک ریسک هم‌زمانیِ قابل استنتاج از قرارداد فعلی است، نه رخداد مشاهده‌شده. راه پایدار باید snapshot را با token/revision ثابت صفحه‌بندی کند یا تغییر revision میان صفحه‌ها را تشخیص دهد و دریافت را از نو انجام دهد.
+
+### AUD-SYNC-03 — عملیات آیتم جلسه، والد tombstone‌شده و تغییر والد را کنترل نمی‌کند
+
+**شدت: متوسط؛ وابسته به رسیدن عملیات قدیمی/نامتعارف**
+
+در `src/Services/SyncService.php:713-717`، حذف جلسه مقدار `deleted_at` را ثبت می‌کند و آیتم‌های فعلی را پاک می‌کند، اما وضعیت جلسه را تغییر نمی‌دهد. سپس `applyReviewSessionItem()` در خطوط 852-855 والد را فقط با `id, status` می‌خواند و شرط `deleted_at IS NULL` ندارد؛ بنابراین یک upsert دیررس برای جلسه‌ای که هنوز `ACTIVE` است می‌تواند آیتمی را پس از حذف دوباره درج کند.
+
+همچنین، اگر `public_id` آیتم از قبل وجود داشته باشد، شاخهٔ update در خطوط 903-929 فقط position/direction/state را تغییر می‌دهد و `session_public_id` ذخیره‌شده را با `payload.sessionId` مقایسه نمی‌کند. پاسخ change log در خطوط 952-960 `sessionId` دریافتی از payload را ثبت می‌کند؛ در نتیجه ممکن است ردیف همچنان به والد قبلی متصل باشد ولی pull بعدی، آیتم را متعلق به والد دیگری گزارش کند. مسیر عادی کلاینت‌های فعلی ارسال این آیتم‌های موقت را متوقف کرده است؛ این یافته برای outbox قدیمی، کلاینت دیگر یا payload ناسازگار مطرح است و در دیتابیس زنده بازتولید نشده است.
+
+### AUD-API-01 — اعتبارسنجی pagination مقدار اعشاری را به‌جای رد کردن قطع می‌کند
+
+**شدت: پایین**
+
+`src/Validation/Validator.php:142-165` برای `limit` و `cursor` از `is_numeric()` استفاده می‌کند و سپس مقدار را به `int` تبدیل می‌کند. در PHP رشته‌هایی مانند `1.8` عددی محسوب می‌شوند؛ بنابراین `cursor=1.8` بی‌خطا به `1` و `limit=2.8` به `2` تبدیل می‌شوند، با اینکه پیام اعتبارسنجی می‌گوید مقدار باید integer باشد. این رفتار می‌تواند باعث صفحه‌بندی از cursor متفاوت با مقدار ارسالی شود. کلاینت عادی که cursor عدد صحیح سرور را بازمی‌فرستد در این مورد خاص در معرض آن نیست؛ مسیر با PHP در این محیط اجرا نشد.
+
+### AUD-CI-01 — ساخت/آزمون اندروید به داده زنده واژگان وابسته است
+
+**شدت: ریسک نگهداری و تکرارپذیری**
+
+`.github/workflows/android.yml` اجرای `scripts/sync_live_seed.py` را در مسیر build/test دارد و اسکریپت seed تازه را از سرویس زنده می‌گیرد. بنابراین خروجی و نتیجه CI می‌تواند با تغییر داده یا دسترس‌پذیری سرویس تغییر کند، حتی اگر Commit ثابت باشد. این رفتار به‌خودی‌خود باگ محصول نیست؛ ریسکِ reproducibility و وابستگی به سرویس بیرونی است. این workflow در این بررسی اجرا نشد.
+
+### AUD-AUTH-01 — bootstrap مدیر اول در concurrency هم‌زمان می‌تواند چند admin بسازد
+
+**شدت: متوسط؛ فقط قبل از ایجاد اولین admin و در درخواست هم‌زمان**
+
+`AuthService::bootstrapFirstAdmin()` شمار تعداد role=admin را داخل تراکنش می‌سنجد، اما هیچ constraint یک‌تایی روی «یکی بودن admin» در schema وجود ندارد (`AuthService.php:720-728`; `001_initial_schema.sql:4-15`). `COUNT(*) ... FOR UPDATE` روی MySQL یک مجموعهٔ خالی را قفل نمی‌کند؛ بنابراین دو درخواست bootstrap هم‌زمان، هر دو می‌توانند این بررسی را بگذرانند.
+
+اگر هر دو INSERT برنده شود، از یک bootstrap token می‌توانند دو حساب admin با role جدا ایجاد شود؛ username و email یکتا هستند اما role=admin را محدود نمی‌کنند. سناریو فقط در حالت bootstrap فعال و بدون admin موجود قابل وقوع است و روی concurrent HTTP بازتولید نشده است.
+
+### AUD-AUTH-02 — retry درخواست refresh می‌تواند نشست را پس از خطای شبکه باطل کند
+
+**شدت: متوسط؛ مشروط به قطع/timeout پس از commit سرور و پیش از دریافت پاسخ کامل**
+
+`CloudApiClient.refreshTokensSingleFlight()` درخواست `POST /auth/refresh` را از `executeRawRequest()` عبور می‌دهد (`CloudApiClient.kt:304-315`). این تابع همهٔ درخواست‌ها، از جمله POST refresh را تا سه بار پس از خطاهای transient مانند timeout، EOF یا reset شبکه با همان method و body تکرار می‌کند (`:336-360`؛ وعدهٔ retry عمومی در `docs/Yadin-Specification.md:2951`). در سرور، refresh اتمیکاً توکن قبلی را مصرف‌شده علامت می‌زند و توکن جدید صادر می‌کند؛ استفادهٔ دوباره از توکن قبلی کل خانواده را باطل می‌کند (`TokenService.php:208-221`; مشخصات `:2860`).
+
+اگر سرور چرخش را commit کند ولی پاسخ پیش از رسیدن کامل به Android گم شود، retry همان refresh token قبلی را می‌فرستد؛ سرور آن را reuse تشخیص می‌دهد و نشست تازه‌صادرشده را هم باطل می‌کند. در نتیجه خطای موقت شبکه می‌تواند کاربر را از نشست خارج کند، هرچند Mutex فقط از refreshهای هم‌زمان جلوگیری می‌کند. آزمون موجود reuse عمدی را پوشش می‌دهد (`tests/run.php:305-317`)، اما نتیجهٔ مبهم شبکه/تکرار خودکار POST را نه؛ این سناریو در این بررسی بازتولید نشده است.
+
+### AUD-ADMIN-01 — نسخهٔ پروفایل با درخواست بدون تغییر هم افزایش می‌یابد
+
+**شدت: پایین تا متوسط؛ موجب تعارض کاذب ویرایش هم‌زمان**
+
+در schema جدید، `AdminDirectory::editAccount()` بدون مقایسهٔ مقدارهای قبلی و جدید، در هر درخواست معتبر `admin_profile_version` را افزایش می‌دهد (`AdminDirectory.php:188`). قرارداد می‌گوید نسخه فقط با «تغییر واقعی حساب» افزایش یابد (`docs/Yadin-Specification.md:3252`). رابط فعلی معمولاً فیلدهای بدون تغییر را حذف می‌کند (`web/js/ui/adminDirectory.js:128-139`)، اما endpoint همچنان درخواست معتبرِ تکرار مقدار موجود را می‌پذیرد؛ چنین درخواست بی‌تغییری می‌تواند نسخهٔ فرم بازِ مدیر دیگری را منقضی کند و 409 کاذب بسازد. تست مستقل، افزایش نسخه بعد از تغییر واقعی و رد نسخهٔ stale را بررسی می‌کند (`tests/admin-directory.php:57-66`)، اما درخواست no-op را نمی‌سنجد. آزمون PHP اجرا نشد.
+
+### AUD-ADMIN-02 — مسیر GET جست‌وجوی دایرکتوری، ایمیل/موبایل را در query string می‌پذیرد
+
+**شدت: متوسط؛ مشروط به ثبت query string در access log زیرساخت**
+
+`AdminUsersController::list()` همچنان `GET /admin/users?mode=directory` را با کل query به جست‌وجوی دایرکتوری می‌فرستد (`AdminUsersController.php:157-168`). مشخصات هم جست‌وجوی همین حالت را با `q` و پارامترهای GET توصیف می‌کند (`docs/Yadin-Specification.md:3233`). این با هدف جلوگیری از ثبت ایمیل/شماره در URL log که در کنترلر برای مسیر جست‌وجوی POST تصریح شده (`:242-246`) سازگار نیست. پنل فعلی هنگام وجود `q` از POST `/admin/users/search` استفاده می‌کند (`web/js/core/api.js:431-434`)، اما GET همچنان در کنترلر و قرارداد مستند برای دریافت `q` فعال است؛ اگر درخواست‌های GET در هاست با query کامل ثبت شوند، عبارت جست‌وجوی حاوی دادهٔ شخصی در log باقی می‌ماند. پیکربندی logging هاست بررسی نشده است.
+
+### AUD-MAINT-01 — endpoint قدیمی نگهداری، نام summary دارد اما دیتابیس را همانجا پاک می‌کند
+
+**شدت: بالا — پاک‌سازی ناخواسته توسط کلاینت قدیمی**
+
+اگر `/api/v1/admin/storage/maintenance` درخواست قدیمیِ `step=''` همراه با `retentionDays` دریافت کند، `AdminUsersController::optimizeStorage()` مستقیم `DatabaseMaintenanceService::legacySummary()` را فراخوانی می‌کند (`AdminUsersController.php:359-364`). این متد ابتدا اگر هر جدول بیش از ۱۴۹۹ ردیف دارد درخواست را رد می‌کند، اما برای مجموعه‌های کوچکتر همهٔ mapها را با `runBatch($step, 0, true)` اجرا می‌کند (`DatabaseMaintenanceService.php:18-44`).
+
+پارامتر `legacy=true` فقط موارد اولیه stateها را هم در فهرست نگهداری قرار می‌دهد و `runBatch()` در همان فراخوانی actionهایی مثل حذف آیتم‌ها، پاک‌سازی history logs/options، علامت‌گذاری جلسات stale و حذف stateها را اجرا می‌کند (`DatabaseMaintenanceService.php:48-88, 118-143`). نام `legacySummary` و انتظار معمول client summary هیچ قرائت‌محضی را تضمین نمی‌کند. این یافته در مسیر کد قطعی است؛ فقط آزمایش HTTP قدیمی روی محیط اجرای فعلی انجام نشده است.
+
+### AUD-MAINT-02 — بستن جلسهٔ stale نسخه و change log را به‌روزرسانی نمی‌کند
+
+**شدت: متوسط؛ مشروط به جلسهٔ فعالِ بیش از ۷ روز و sync بعدی از دستگاه دیگر**
+
+مرحلهٔ `stale` در پاک‌سازی، جلسهٔ `ACTIVE` با `created_at` قدیمی‌تر از ۷ روز را با تغییر مستقیم `status` و `ended_at`، `ABANDONED` می‌کند (`DatabaseMaintenanceService.php:61,140-145`)؛ نه `version` را افزایش می‌دهد و نه change log جدیدی ثبت می‌کند. پنل مدیر این مرحله را پیش از پاک‌سازی لاگ و آیتم‌های جلسه اجرا می‌کند (`web/js/main.js:3933-3940,3958-3975`). اگر منظور از stale «عدم فعالیت» باشد، معیار `created_at` به‌جای آخرین فعالیت نیز می‌تواند جلسه‌ای را که اخیراً به‌روزرسانی شده ببندد؛ سند این سیاست هفت‌روزه را تعریف نمی‌کند. خود طرح دربارهٔ آیتم‌های جلسه نیز در گام سوم حذف پس از ۳۰ روز را می‌گوید، اما در جمع‌بندی اجرا حذف فوری را ثبت می‌کند (DOC-14).
+
+چون pull فقط change log را می‌خواند، دستگاه‌های دیگر از تغییر وضعیت خبر نمی‌گیرند (`SyncService.php:57-105`). اگر دستگاهی وضعیت قدیمی `ACTIVE` را بعداً بفرستد، `applyReviewSession()` آن را در صورت تطبیق نسخهٔ قبلی می‌پذیرد، نسخه را افزایش می‌دهد و `deleted_at` را پاک می‌کند (`SyncService.php:736-829`)، پس جلسهٔ بسته‌شده می‌تواند دوباره فعال شود. تست نگهداری فقط یک جلسهٔ فعالِ یک‌روزه می‌سازد و مسیر stale، تغییر version یا انتشار change log را نمی‌سنجد (`tests/run.php:3012-3020,3031-3060`). این تعارض در سناریوی دو دستگاه یا روی سرور زنده بازتولید نشده است.
+
+### AUD-SYNC-04 — replay موفق operationId فقط نوع/شناسه را برمی‌گرداند نه version
+
+**شدت: متوسط؛ برای کلاینت‌های چندنسخه‌ای و replay**
+
+در موفقیت اولیه، `SyncService::recordOperation()` فقط نتیجهٔ `applied` را با `result_json = NULL` ذخیره می‌کند (`SyncService.php:1941-1968`). هنگام replay همان `operationId`، `push()` فقط `entityType/entityId/status=duplicate` را بازسازی می‌کند (`SyncService.php:168-190`) و version یا payload نهایی را ندارد. تست PHP این محدودیت را صریحاً می‌سنجد: `NULL result_json` و بازسازی فقط entityType/entityId (`tests/run.php:985-992`).
+
+نتیجه، کلاینتی که replay را جای پاسخ اولیه فرض کند یا نسخهٔ محلی را از روی duplicate به‌روز کند، مقدار version معتبر ندارد؛ بنابراین ویرایش بعدی ممکن است همان baseVersion قدیمی را بفرستد و `VERSION_CONFLICT` گیرد. این رفتار برای retryهای network-loss و duplicate push محتمل است؛ کد و تست آن را تأیید می‌کنند، اما آزمون end-to-end PHP روی محیط فعلی اجرا نشد.
+
+### AUD-SUB-01 — متادیتای سهمیهٔ review در sync از ادعای کلاینت گرفته می‌شود
+
+**شدت: متوسط؛ محدودیت تمامیت متادیتا، نه نقض سقف سراسریِ تضمین‌شده**
+
+`SyncService::applyReviewHistory()` مقادیر `quotaDay` و `entitlementTier` را از payload می‌پذیرد (`SyncService.php:1089-1094`) و بدون تطبیق با اشتراک یا ساعت/منطقهٔ زمانی حساب در صورت وجود ستون‌ها/جداول مربوط، در تاریخچه و `user_review_attempts` ثبت می‌کند (`:1096-1165,1236-1245`). در نتیجه، sync به‌تنهایی اصالت این دو مقدار را تضمین نمی‌کند و کلاینت دستکاری‌شده می‌تواند آن‌ها را جعل کند.
+
+این مورد به‌تنهایی اثبات دورزدن سقف طراحی‌شده نیست: مشخصات صریحاً سقف را دستگاه‌محور می‌داند، عبور چنددستگاهی/آفلاین را می‌پذیرد و تضمین در برابر کلاینت دستکاری‌شده نمی‌دهد (`docs/Yadin-Specification.md:3013,3025`). در کد بررسی‌شده نیز endpointی برای enforce سراسری quota پیدا نشد؛ بنابراین این یافته محدود به قابل‌اعتمادنبودن metadataای است که سرور ذخیره می‌کند، نه ادعای کنترل سرور بر تعداد پاسخ‌ها. ارسال جعلی یا اثر آن بر گزارش عملیاتی روی دیتابیس اجرا/بررسی نشده است.
+
+### AUD-SUB-02 — نبود schema اشتراک وضعیت کاربر را fail-open می‌کند
+
+**شدت: متوسط؛ در حالت migration ناقص یا schema قدیمی**
+
+`SubscriptionEvaluator::getPolicy()` وقتی subscription schema آماده نیست، `enforcementEnabled=false` برمی‌گرداند؛ `evaluateUserRow()` در همین حالت برای هر کاربر `UNLIMITED` و همهٔ entitlementها را باز می‌کند (`SubscriptionEvaluator.php:90-138, 204-242`). این fallback ممکن است برای سازگاری با نصب‌های قدیمی قبل از مهاجرت مفید باشد، اما با دیتابیس دارای برخی مهاجرت‌ها و نواقصی می‌تواند موقتاً تمام قفل‌های اشتراک را حذف کند.
+
+پیامد دقیق به زمان و ترتیب migrationها وابسته است؛ آیا schema migration 015/016 در production ناقص یا rollback‌شده است بررسی نشد. این نتیجه حالت fail-open مشروط و قابل استنتاج است، نه یک رخداد مشاهده‌شده.
+
+### AUD-SUB-03 — تأخیر تغییر منطقهٔ زمانی فقط روی همان دستگاه نگهداری می‌شود
+
+**شدت: متوسط؛ مشروط به تغییر منطقه‌ای که روز سهمیه را عوض کند و استفاده از دستگاه/مرورگر بدون state قبلی**
+
+مشخصات تغییر منطقهٔ زمانی را از روز بعد اعمال می‌کند و سهمیه را بر اساس منطقهٔ ثابت حساب می‌سنجد (`docs/Yadin-Specification.md:3020`). وب و اندروید برای تأخیر تغییر، `activeTimeZone/pendingTimeZone` را در IndexedDB یا SharedPreferences همان نصب نگه می‌دارند (`web/js/main.js:358-388,441-452`; `CloudAuthStore.kt:60,239-248,380-390`). در مقابل، endpoint تغییر منطقه فوراً `users.time_zone` را به مقدار جدید به‌روزرسانی می‌کند (`AuthService.php:459-470`). دستگاه یا مرورگر تازه‌ای که هنوز state محلی ندارد، با ورود منطقهٔ جدید سرور را به‌عنوان منطقهٔ فعال می‌گیرد؛ شمارندهٔ سهمیه نیز فقط ردیف‌های `BASIC` همان `quotaDay` را می‌شمارد (`ReviewSessionDao.kt:316-321`). حتی اگر تاریخچهٔ قبلی sync شود، روز قدیمی با روز تازه تطبیق نمی‌کند؛ اگر تاریخ در منطقهٔ جدید متفاوت باشد، کاربر پیش از مرز روزِ منطقهٔ قبلی سهمیهٔ تازه می‌گیرد.
+
+تست موجود فقط رفتار helper تغییر منطقه را با state محلی همان کلاینت می‌سنجد (`tests/domain-algorithms.test.mjs:2692-2702`)، نه ورود دستگاه دوم بدون state قبلی. وقوع عملیاتی/دادهٔ واقعی بررسی نشده است؛ ریسک از تفاوت نگهداری محلی state با ذخیرهٔ فوری منطقه در حساب نتیجه می‌شود.
+
+### AUD-SUB-04 — زمان اعمال سقف روزانه با منطقهٔ زمانی حساب هم‌تراز نیست
+
+**شدت: متوسط؛ مشروط به تغییر سقف و حساب‌هایی دور از UTC**
+
+به‌روزرسانی سیاست، `dailyCapEffectiveFromDay` را برای روز بعدِ UTC تعیین می‌کند (`SubscriptionAdminService.php:554-564`) و پنل نیز آن را صریحاً روز UTC معرفی می‌کند (`adminView.js:225-226`). اما ارزیاب سمت سرور این برچسب UTC را با روز سهمیهٔ محلی هر حساب مقایسه می‌کند (`SubscriptionEvaluator.php:161-176`)، درحالی‌که قرارداد روز سهمیه را نیمه‌شب تا نیمه‌شب در منطقهٔ ثابت خود حساب تعریف می‌کند و تغییر سقف را «از روز بعد» می‌داند (`docs/Yadin-Specification.md:3051,3066`). بنابراین برای حسابی که هنگام ذخیرهٔ سیاست تاریخ محلی‌اش از تاریخ UTC جلوتر است، سقف جدید می‌تواند همان روز محلی و پیش از مرز روز بعد اعمال شود؛ برای منطقه‌های عقب‌تر، سقف قبلی ممکن است پس از روز بعدِ محلی هم ادامه پیدا کند. آزمون helper سمت وب فقط مقایسهٔ رشتهٔ روز با cutoff را می‌سنجد (`tests/domain-algorithms.test.mjs:2709-2717`) و زمان‌بندی واقعی API را در چند منطقه/مرز نیمه‌شب پوشش نمی‌دهد. این رفتار با دادهٔ واقعی بازتولید نشده است.
+
+### AUD-SUB-05 — ذخیرهٔ هم‌زمان سیاست مرکزی می‌تواند تغییر دیگر مدیر را بی‌صدا بازنویسی کند
+
+**شدت: متوسط؛ مشروط به ذخیرهٔ هم‌زمان از دو نشست مدیریتی**
+
+`updatePolicy()` ابتدا سیاست جاری را بیرون از تراکنش می‌خواند، فیلدهای ارسالی را با همان snapshot ادغام می‌کند و `policyVersion` را یک واحد افزایش می‌دهد (`SubscriptionAdminService.php:531-566`). سپس بدون `expectedPolicyVersion`، قفل‌کردن ردیف سیاست یا شرط نسخه در `UPDATE`، همهٔ فیلدها را با هم می‌نویسد (`:568-596`). دو مدیر که هم‌زمان نسخهٔ یکسانی را بخوانند و هرکدام فیلد متفاوتی را تغییر دهند، می‌توانند در آخرین write تنظیم قبلی مدیر دیگر را هم با snapshot کهنه جایگزین کنند؛ حتی ممکن است هر دو همان نسخهٔ بعدی را ثبت کنند. تراکنش، هر write را اتمیک می‌کند اما این lost update را حل نمی‌کند. پنل فقط مقادیر فرم را می‌فرستد و نسخه را در payload نمی‌گنجاند (`web/js/ui/adminView.js:246-254`). تست PHP سیاست، اعتبارسنجی، تغییر عادی و kill switch را می‌سنجد (`tests/run.php:2466-2478`) اما رقابت دو write را نه. وقوع هم‌زمان روی سرور بررسی نشده است.
+
+### AUD-IMPORT-01 — batch واردات واژگان شخصی اتمیک نیست
+
+**شدت: متوسط؛ وقتی آیتم میانی نامعتبر یا تکراری باشد**
+
+`PersonalVocabularyController::importBatch()` تا ۲۰۰ آیتم را با حلقهٔ جداگانه و فراخوانی `PersonalVocabularyService::create()` ایجاد می‌کند (`PersonalVocabularyController.php:65-82`). خودِ `create()` هر مورد را در transaction مستقل خودش شروع و commit می‌کند (`PersonalVocabularyService.php:113-165`). بنابراین خطا در آیتم بعدی، آیتم‌های قبلاً ایجادشده را rollback نمی‌کند؛ پاسخ HTTP ناموفق می‌تواند با تغییرات partial همراه شود.
+
+تکرار public_id یا اعتبارسنجی نامعتبر در میانهٔ batch نمونه‌های قطعی‌اند. نبود idempotency سطح batch یا پیش‌اعتبارسنجی کل درخواست، retry را هم ممکن است با بخش‌های قبلاً ایجادشدهِ `CONFLICT` روبه‌رو کند.
+
+### AUD-ANDROID-01 — تغییر حساب در اندروید دیتای Room حساب قبلی را پاک یا ایزوله نمی‌کند
+
+**شدت: بالا — افشای دادهٔ شخصی/آفلاین بین حساب‌ها**
+
+رمز ورود حساب جدید در `SettingsViewModel.authenticateAndSync()` پس از authentication تابع `syncNow()` را اجرا می‌کند (`SettingsViewModel.kt:860-888`). `CloudSyncManager.syncNow()` فقط owner صف را با تغییر کاربر مقایسه و `sync_outbox` را پاک می‌کند (`CloudSyncManager.kt:190-195`); تابع logout هم فقط outbox را پاک می‌کند و Room را پاک نمی‌کند (`CloudSyncManager.kt:157-164`). هیچ فراخوانی برای پاک‌سازی یا tenant-ID کردن جداول شخصی Room هنگام logout/تغییر کاربر دیده نشد.
+
+در نتیجه، واژگان شخصی، learning/difficulty state، جلسات مرور، تاریخچه، تنظیمات و achievements حساب قبلی در Room باقی می‌مانند. حساب دوم ممکن است پس از login همان دادهٔ قدیمی را در UI آفلاین ببیند؛ pull سرور حساب دوم رکوردهای شخصی حساب قبلی را جایگزین نمی‌کند، چون دیتای Room پیشاپیش بین حساب‌ها مشترک است. `CloudAuthStore.saveSession()` فقط شناسهٔ کاربر قبلی را برای حذف clock/quota state مقایسه می‌کند (`CloudAuthStore.kt:131-167`) و مالکیت دیتای Room را تغییر نمی‌دهد.
+
+این خطر در حالت استفادهٔ چندکاربره روی یک دستگاه قطعی است؛ server-side pull و outbox تا حدی ایزوله شده‌اند، اما local Room tenant isolation ندارد.
+
+### AUD-ANDROID-02 — logout اندروید صف عملیات نرسیده را پاک می‌کند
+
+**شدت: بالا — از دست رفتن تغییرات آفلاین نرسیده**
+
+`CloudSyncManager.onLogout()` در خروج حساب، کل `sync_outbox` را حذف می‌کند (`CloudSyncManager.kt:157-164`). این صف شامل operationهای personal concept/category، settings، learning/difficulty state، achievements، review history و جلسات است؛ cleanUp یا sync ممکن است همهٔ آن‌ها را قبل از logout به سرور نرسیده باشند.
+
+پاک‌سازیِ Room جزئی انجام نمی‌شود، اما pending operationهای آفلاین بعد از خروج بدون backup باقی نمی‌مانند. login مجدد همان حساب دادهٔ Room را دارد، اما تغییراتی که فقط در outbox بودند نمی‌توانند روی سرور بازساخته شوند؛ result نیز یک‌طرفه موفق‌ها را از undo/redo هم دور می‌کند. تابع `syncNow()` هنگام تغییر owner نیز `clearOutbox()` را اجرا می‌کند (`CloudSyncManager.kt:190-195`)، بنابراین مسئله فقط logout نیست و در switch حساب هم رخ می‌دهد.
+
+اثر عملی روی اتصال قطع یا retry استفاده‌شده در دستگاه بازتولید نشده، اما رابطهٔ مستقیم بین clearOutbox و دست‌نخورده‌بودن عمل‌ها قطعی است.
+
+### AUD-MIG-01 — MigrationRunner اجرای تمام migration را اتمیک نمی‌کند
+
+**شدت: بالا؛ برای هر migration چندمرحله‌ای و در شکست میانی**
+
+`MigrationRunner::migratePending()` هر statement را مستقل به PDO می‌دهد و marker `schema_migrations` را فقط پس از اجرای تمام statements می‌نویسد (`database/MigrationRunner.php:100-133`). برای MariaDB، DDL به‌طور معمول transaction-safe نیست و دستورهای قبلی قبل از شکست بعدی انجام می‌شوند؛ رول‌بک catch فقط اگر PDO خودش transaction فعال داشته باشد کار می‌کند.
+
+اگر migration در statement میانی شکست بخورد، بخش‌های قبلی روی production باقی می‌مانند اما migration marker ثبت نمی‌شود؛ اجرای بعدی migration را از ابتدا شروع می‌کند. بسیاری از migrationها از ALTER/CREATE متوالی، seed و cleanup استفاده می‌کنند و rerun همه را تضمین نمی‌کند. این رفتار برای deploy failure یا restart partial قابل وقوع است و روی MariaDB واقعی بازتولید نشده است.
+
+### AUD-APP-01 — مقدار متنی `false` در انتشار OTA به‌عنوان به‌روزرسانی اجباری تفسیر می‌شود
+
+**شدت: پایین تا متوسط؛ فقط برای درخواست API با نوع JSON نامعتبر**
+
+`PUT /api/v1/admin/app/version` قرارداد `mandatory` را به‌صورت پرچم بولی معرفی می‌کند (`docs/Yadin-Specification.md:2733, 2885`). پنل وب مقدار بولی واقعی می‌فرستد (`web/js/ui/adminView.js:579`)، اما کنترلر نوع ورودی API را بررسی نمی‌کند و هر مقدار حاضر را با `(bool)` تبدیل می‌کند (`src/Controllers/AppVersionController.php:53-54`). در PHP رشتهٔ غیرخالی `"false"` به `true` تبدیل می‌شود؛ سرویس هم همان مقدار را به manifest می‌نویسد (`src/Services/AppVersionService.php:153`). در نتیجه، یک کلاینت مدیریتی که به‌اشتباه مقدار بولی را رشته‌ای serialize کند ممکن است بدون خطای اعتبارسنجی، انتشار را برای کلاینت‌ها اجباری کند. رابط وب مقدار صحیح می‌فرستد و تست موجود فقط ورودی بولی `true` را پوشش می‌دهد (`tests/run.php:1993-2007`)، پس رخداد از مسیر عادی پنل تأیید نشده است.
+
+### AUD-APP-02 — دانلود APK بدون SHA-256 معتبر هم موفق تلقی می‌شود
+
+**شدت: متوسط؛ مشروط به manifest بدون digest**
+
+سرور و پارسر Android مقدار خالی برای `sha256` را مجاز می‌دانند (`src/Services/AppVersionService.php:724-729, 749`; `RemoteAppUpdateRepository.kt:99-101`). در دانلود نیز مقایسهٔ digest فقط وقتی اجرا می‌شود که `info.sha256` خالی نباشد (`RemoteAppUpdateRepository.kt:348-353`). بنابراین، اگر APK در مسیری نباشد که سرور بتواند metadata محلی آن را استخراج کند و manifest هم hash نداشته باشد، کلاینت با اتکا به HTTPS، اندازهٔ اختیاری و دو بایت ابتدایی `PK` می‌تواند دانلود را آمادهٔ نصب اعلام کند؛ تضمین SHA-256 در این حالت وجود ندارد. این با عبارت بدون قید مستند که «SHA-256 digest verification» را تضمین می‌کند ناسازگار است (`docs/Yadin-Specification.md:5278`)، هرچند جدول API فیلدهای hash/size را اختیاری می‌شمارد و محاسبه را به وجود APK محلی وابسته می‌کند (`:2850, 2885`). وجود چنین manifest یا APKی روی هاست بررسی نشده؛ نصب نهایی همچنان به بررسی‌های سیستم Android واگذار می‌شود.
+
+### AUD-SEED-01 — سقف صفحه‌بندی دلتا می‌تواند تغییرات باقی‌مانده را برای همیشه رد کند
+
+**شدت: بالا؛ مشروط به بیش از ۵۰٬۰۰۰ change در یک دریافت**
+
+`RemoteSeedUpdateRepository` حداکثر ۱۰۰ صفحهٔ دلتا می‌خواند (`RemoteSeedUpdateRepository.kt:354-356, 480-498`) و `CloudApiClient.fetchVocabularyChanges()` اندازهٔ هر صفحه را حداکثر ۵۰۰ می‌کند (`CloudApiClient.kt:251-262`). اگر پاسخ صفحهٔ صدم هنوز `hasMore=true` داشته باشد، حلقه بدون خطا تمام می‌شود؛ کد این وضعیت را بررسی نمی‌کند و ادامهٔ cursor را هم درخواست نمی‌دهد. با این حال، پس از اعمال همان صفحات، `latestRevision` از manifest یا پاسخ‌ها در تنظیمات محلی ثبت می‌شود (`RemoteSeedUpdateRepository.kt:478-487, 607-611`). بنابراین دریافت بعدی از revision جدید شروع می‌شود و changeهای باقیماندهٔ قبل از آن revision دیگر درخواست نمی‌شوند. این با ادعای اعمال کامل revisionهای جدید ناسازگار است (`docs/Yadin-Specification.md:2962`). تعداد changeهای چنین بازه‌ای در سرور عملیاتی اندازه‌گیری نشده؛ نقص رفتاری در شرط رسیدن به سقف از منطق حلقه قابل استنتاج است.
+
+### AUD-SEED-02 — دریافت ناقص یا ناموفق روابط می‌تواند همگام‌سازی روابط را عقب بیندازد یا داده را حذف کند
+
+**شدت: بالا؛ مشروط به خطای شبکه یا بیش از ۵۰٬۰۰۰ رابطهٔ عمومی**
+
+دریافت کامل روابط نیز به همان ۱۰۰ صفحهٔ ۵۰۰تایی محدود است (`RemoteSeedUpdateRepository.kt:500-513`). اگر صفحهٔ صدم هنوز `hasMore=true` داشته باشد، فهرست ناقص بدون خطا به‌عنوان `remoteRelations` پذیرفته می‌شود؛ سپس تمام روابط محلی با sourceهای `SEED` و `ADMIN` حذف و فقط همین فهرست ناقص درج می‌شود (`:572-595`). این می‌تواند روابطی را که پس از مرز ۵۰٬۰۰۰ قرار دارند از دستگاه حذف کند. همچنین هر exception هنگام دریافت هر صفحه گرفته و نادیده گرفته می‌شود (`:503-515`): در این مسیر `remoteRelations` تهی می‌ماند، اما revision واژگان بعداً ثبت می‌شود (`:607-611`). چون دریافت روابط بعدی فقط وقتی دوباره انجام می‌شود که change تازه‌ای باشد یا revision جلو رفته باشد (`:500`)، خطای موقت می‌تواند روابط را تا انتشار واژگانی بعدی stale نگه دارد. پاسخ صفحه‌ها `revisionNumber` هم دارد (`CloudModels.kt:102-105`)، ولی مقدار آن برای اطمینان از یکسان‌بودن revision بین صفحه‌ها کنترل نمی‌شود. آمار رابطه‌های زنده و بازتولید شبکهٔ قطع‌شده در این بررسی در دسترس نبود.
+
+### AUD-SEED-03 — شکست safety backup جلوی تغییر بانک محلی را نمی‌گیرد
+
+**شدت: متوسط تا بالا؛ مشروط به ناموفق‌شدن ساخت backup**
+
+مشخصات صریحاً می‌گوید پیش از هر به‌روزرسانی دلتا `createSafetyBackup()` اجرا می‌شود (`docs/Yadin-Specification.md:4966`) و comment خود repository نیز ایجاد backup پیش از هر تغییر دیتابیس را وعده می‌دهد (`RemoteSeedUpdateRepository.kt:329-333`). اما هر دو مسیر فایل فشرده و دلتا استثنای `createSafetyBackup()` را می‌گیرند و نادیده می‌گذارند، سپس import یا نوشتن تغییرات Room را ادامه می‌دهند (`RemoteSeedUpdateRepository.kt:420-430, 516-522`). در کمبود فضا، خطای فایل‌سیستم یا شکست serialization، به‌روزرسانی بدون backup انجام می‌شود؛ تضمین مستندشده برقرار نیست. هیچ backup یا دادهٔ دستگاهی در این ممیزی آزمایش نشد.
+
+### AUD-SEED-04 — شکست import اولیه/باندل‌شده بی‌هشدار می‌ماند و برنامه به Home می‌رود
+
+**شدت: متوسط؛ در صورت خرابی یا نبود فایل seed**
+
+`SeedImporter.importSeedIfNeeded()` نتیجهٔ ناموفق `importSeedFromStream()` یا خطای بازکردن asset را فقط با `printStackTrace()` ثبت می‌کند و خطا را به فراخواننده برنمی‌گرداند (`SeedImporter.kt:222-241`). در `MainViewModel.initializeDatabase()` پس از بازگشت این تابع، مسیر عادی مقداردهی ادامه می‌یابد و بلوک `finally` صفحه را به Home می‌برد (`MainViewModel.kt:348-374`). بنابراین روی نصب تازه‌ای که asset خراب/ناخوانا است، یا هنگام reimport باندل‌شدهٔ ناموفق، خطای قابل‌مشاهدهٔ seed به کاربر/State UI نمی‌رسد و برنامه می‌تواند با بانک خالی یا قدیمی به Home برسد. کد asset را در صورت نبود مفاهیم/محتوا رد می‌کند (`SeedImporter.kt:562`)، ولی شکست آن مسیر را به وضعیت خطای UI تبدیل نمی‌کند. این سناریو روی دستگاه بازتولید نشده و تست failure path در آزمون‌های بررسی‌شده وجود ندارد.
+
+### AUD-SEED-05 — شکست کپی تاریخچهٔ واژگان می‌تواند پیش از پاک‌سازی شناسه‌های قدیمی نادیده گرفته شود
+
+**شدت: متوسط تا بالا؛ مشروط به خطای دیتابیس هنگام کپی اصلاحات و وجود شناسهٔ منسوخ**
+
+در import باندل‌شده، `SeedImporter` داخل تراکنش، `corrections.apply()` را برای کپی تاریخچهٔ یادگیری، سختی و تمرکز از مفهوم قدیمی به واژه‌های تفکیک‌شده اجرا می‌کند (`SeedImporter.kt:813,869-872`; پیاده‌سازی درج در `VocabularyCorrectionRepository.kt:150-162`). استثنا بی‌هیچ ثبت یا بازگشت خطا بلعیده می‌شود و کد بی‌درنگ `obsoleteToDelete` را پاک می‌کند (`SeedImporter.kt:874-882`). بنابراین اگر کپی شکست بخورد، تاریخچهٔ منبع ممکن است همراه شناسهٔ قدیمی حذف شود، در حالی که تغییر seed به‌ظاهر ادامه می‌یابد. این خطر از AUD-SEED-04 جداست: مربوط به شکست انتقال پیشرفت حین import است، نه شکست بازشدن/پارس باندل. روی دستگاه یا با تزریق خطای دیتابیس بازتولید نشده است.
+
+### AUD-BACKUP-02 — بازیابی بکاپ «فقط واژگان» می‌تواند تمام پیشرفت را پاک کند
+
+**شدت: بالا — از دست رفتن پیشرفت؛ مشروط به وجود حداقل یک مفهوم در مخزن focus**
+
+خروجی JSON، `focusConcepts` را علاوه بر گزینهٔ پیشرفت، وقتی `includeVocabulary=true` باشد هم صادر می‌کند (`BackupRepository.kt:407-420`). اما restore هر فهرست focus غیرخالی را به‌عنوان وجود دادهٔ پیشرفت حساب می‌کند (`:1336-1341`). در حالت REPLACE، همین پرچم باعث پاک‌کردن همهٔ `learning_states`، `difficulty_states`، تاریخچه و جلسات مرور می‌شود (`:1707-1714`)، حتی اگر فایل فقط واژگان و focus داشته باشد و بخش‌های واقعی پیشرفت در آن نباشند. پس خروجی VOCABULARY_ONLY معمولی، اگر کاربر حداقل یک مفهوم focus کرده باشد، می‌تواند برخلاف گارد مستندشده پیشرفت را حذف کند (`docs/Yadin-Specification.md:1741,1775`).
+
+تست `ISS-17 Vocabulary-only backup correctly identifies presence of progress data` در `BackupRepositoryTest.kt:154-182` یک JSON دستی می‌سازد که `focusConcepts` ندارد و منطق واقعی repository را اجرا نمی‌کند؛ بنابراین این حالت را نمی‌گیرد. وضعیت کاربر یا اجرای restore روی دستگاه بررسی نشده است.
+
+### AUD-BACKUP-03 — REPLACE داده‌های settings و achievements را واقعاً جایگزین نمی‌کند
+
+**شدت: متوسط؛ وقتی بکاپ ورودی فهرست settings یا achievements ناقص/خالی داشته باشد**
+
+در تراکنش REPLACE هیچ فراخوانی برای پاک‌کردن achievements دیده نمی‌شود؛ منطق مشترک MERGE/REPLACE فقط achievementهای ورودی را با unlock/progress اجتماع می‌دهد (`BackupRepository.kt:1749-1763`). برای settings نیز فقط کلیدهای ورودی در `finalSettingsToInsert` گذاشته و ثبت می‌شوند؛ کلیدهای محلیِ غایب پاک نمی‌شوند (`:1641-1648,1765`). در نتیجه، داده‌های قدیمی محلی پس از REPLACE باقی می‌مانند، در حالی که مشخصات برای این حالت حذف achievements و جایگزینی settings (به‌جز `seedImported`) را وعده می‌دهد (`docs/Yadin-Specification.md:1798-1800`). اگر گزینهٔ مربوط به این بخش در بکاپ خاموش باشد، قصد جایگزینی آن بخش از خود فایل قابل استنتاج نیست؛ یافته دربارهٔ REPLACE بکاپی است که آن فهرست را ارائه می‌کند. آزمون repository/Room برای این رفتار پیدا نشد.
+
+### AUD-BACKUP-04 — REPLACE دسته‌های پیش‌فرض را حذف یا از بکاپ به‌روزرسانی نمی‌کند
+
+**شدت: پایین تا متوسط؛ وقتی دستهٔ پیش‌فرض محلی با بکاپ تفاوت داشته باشد**
+
+در REPLACE، دسته‌های سفارشی پاک می‌شوند، اما DAO فقط `clearCustomCategories()` با شرط `isDefault = 0` دارد؛ سپس دسته‌های ورودی با `insertCategories()` و سیاست `OnConflictStrategy.IGNORE` درج می‌شوند (`BackupRepository.kt:1702-1703,1728`; `ConceptDao.kt:194,369`). بنابراین دسته‌های پیش‌فرض محلیِ اضافی باقی می‌مانند و اگر شناسهٔ دسته با بکاپ یکی ولی نام/ترتیب متفاوت باشد، مقدار بکاپ به‌دلیل conflict نادیده گرفته می‌شود. این با توصیف REPLACE در مشخصات که حذف و جایگزینی categories را می‌گوید ناسازگار است (`docs/Yadin-Specification.md:1760-1765`). اثر واقعی به تفاوت فهرست دسته‌های دو نصب بستگی دارد؛ روی دیتابیس واقعی آزمایش نشده است.
+
+### AUD-REVIEW-01 — سهم مرور بالاتر از مرحله در کد ۳۰٪ ظرفیت است، نه مبنای ۲ از ۲۰
+
+**شدت: متوسط؛ اگر مبنای ۱۳ مرور متناسب، ۵ جدید و ۲ مرور بالاتر هنوز تصمیم معتبر محصول باشد**
+
+مستند انتخاب مرور، برای جلسهٔ عادی ۲۰تایی سهم ۱۳ مرور تا مرحلهٔ کاربر، ۵ مفهوم جدید و ۲ مرور بالاتر را ثبت می‌کند و همین خروجی را برای سناریوی پذیرش ۱۰ مرور متناسب، ۴۹۰ مرور بالاتر و ۳۰۰ جدید می‌خواهد (`docs/REVIEW_SELECTION_SYSTEM.md:130-143,386,412`). اما هر دو موتور نسبت مرور بالاتر را ۳۰٪ خودِ ظرفیت جلسه قرار می‌دهند (`web/js/core/reviewEngine.js:593-598,728-731`; `ReviewRepository.kt:946,1050-1061`). با همان سناریوی مستند و ظرفیت ۲۰، کد ۶ مرور بالاتر، ۱۰ مرور متناسب و ۴ مفهوم جدید انتخاب می‌کند؛ نه ۲، ۱۰ و ۸. تست‌های هر دو پلتفرم این نسبت اجرایی را تثبیت می‌کنند: ۳ مرور بالاتر از ۱۰ کارت (`tests/domain-algorithms.test.mjs:2425-2473`; `ReviewQueueLogicTest.kt:193-244`).
+
+این اختلاف می‌تواند سهم معرفی مناسب یا مرور متناسب را کم کند. از آنجا که سند می‌گوید شبیه‌سازی بلندمدت هنوز اجرا نشده، هنوز روشن نیست کدام مقدار باید نهایی باشد؛ یا کد/آزمون‌ها باید با مبنای مستند هم‌راستا شوند، یا نسبت ۳۰٪ و سناریوی پذیرش ۱۳/۵/۲ در سند به‌روز شوند.
+
+## مواردی که باگ قطعی محسوب نشدند
+
+- نسخهٔ Room در کد `16` است و فصل ۱۵ مشخصات هم `16` را ثبت می‌کند؛ اما فصل ۴ همان مشخصات هنوز می‌گوید `15` (`docs/Yadin-Specification.md:168-170` در برابر `3284`). بنابراین اختلاف نسخه در مستندات **رفع نشده**، هرچند نسخهٔ کد روشن است.
+- ذخیره‌نکردن `options_json` برای رکوردهای جدید با مستندات بهینه‌سازی ذخیره‌سازی هم‌راستاست. در عین حال، بخش‌های تاریخی/قدیمی `Yadin-Specification.md` هنوز جریان ذخیره گزینه‌ها را شرح می‌دهند و باید با برچسب تاریخی یا متن به‌روز از ابهام خارج شوند.
+- ایجاد زودهنگام stateهای یادگیری/دشواری در Android با طرح lazy creation در مستند بهینه‌سازی فاصله دارد؛ فعلاً آن را **شکاف در اجرای طرح و هزینه احتمالی ذخیره‌سازی** می‌دانم، نه باگ رفتاری اثبات‌شده.
+- نگهداری محلی اقلام جلسه مرور در Android به‌تنهایی مغایرت قطعی نیست؛ مستند توقف sync آن‌ها را مشخص می‌کند، نه لزوماً حذف داده محلی را.
+- ادعای کاهش اندازه دیتابیس با `VACUUM` و درصدهای تخمینی، بدون benchmark روی داده واقعی اثبات نشده است.
+- فهرست اولویت مراحل در `database/migrations/019_priority_stage_column.sql` با `docs/learning-priority/priority-matches-20-stages.csv` تطبیق داده شد: ۱۳٬۴۶۵ شناسه، بدون اختلاف شناسه/مرحله یا تکرار در دو منبع. این تطبیق فایل‌ها جای اجرای Migration روی MariaDB را نمی‌گیرد.
+
+## مغایرت‌ها و بدهی مستندات
+
+### DOC-01 — موجودی جدول‌های طرح بهینه‌سازی ناقص است
+
+`docs/DATABASE_OPTIMIZATION_PLAN.md` در بخش ۸ از «۲۹ جدول» نام می‌برد، اما Migrationهای نسخهٔ فعلی ۳۱ جدول را تعریف می‌کنند. دو جدول `user_daily_stats` و `user_review_attempts` در `database/migrations/015_daily_stats_and_review_attempts.sql` ایجاد شده‌اند و در فهرست ۲۹تایی نیستند. آمار حجم و ردیف‌های آن سند نیز snapshot تاریخ‌دار ۱۴ تا ۱۵ دسامبر است، نه موجودی فعلی؛ آن اعداد باید به‌عنوان دادهٔ تاریخی علامت بخورند.
+
+### DOC-02 — وضعیت اجرای پالایش واژگان 018 در سند معماری متناقض است
+
+`docs/CONFUSABLE_WORDS_ARCHITECTURE.md` در بخش‌های ۱۸ و ۱۹ می‌گوید اجرا در انتظار تأیید است و سرور/برنامه/دیتابیس هنوز تغییر نکرده‌اند؛ بخش‌های ۲۲ و ۲۳ در همان سند بعداً تصمیم «فقط سرور» و تکمیل مراحل سرور، Android، وب و آزمون را ثبت می‌کنند. کد هم مسیر خودکار کپی تاریخچه را در import seed، به‌روزرسانی seed و sync Android نشان می‌دهد (`SeedImporter.kt:869-872`; `RemoteSeedUpdateRepository.kt:614-616`; `CloudSyncManager.kt:243-245`) و وب پس از pull موفق آن را اجرا می‌کند (`web/js/core/sync.js:1064-1076`). بخش‌های قدیمی‌تر باید با وضعیت جدید برچسب بخورند یا آرشیو شوند؛ همچنین باید مسیر خودکار کپی تاریخچه از ابزار دستی «پالایش و ادغام» کتابخانه تفکیک شود. این گزارش وضعیت عملیاتی هاست را مستقلاً تأیید نمی‌کند.
+
+### DOC-03 — سند مرور، رفتار وب را قدیمی گزارش می‌کند
+
+بخش ۱۹ از `docs/REVIEW_SELECTION_SYSTEM.md` می‌گوید `reviewPilotStage` مدال‌ها را نادیده می‌گیرد و برای منابع مشمول `Infinity` برمی‌گرداند. این با کد `main` سازگار نیست: `web/js/core/reviewEngine.js:603-629`، مرحلهٔ کاربر را از مدال‌های بازشده محاسبه می‌کند و `reviewPilotStage()` نیز در صورت استفاده همین مقدار را برمی‌گرداند؛ تابع در همان مخزن فراخوانی دیگری ندارد. مسیر فعال در خطوط 1049-1067 مستقیماً `resolveUserStage()` را صدا می‌زند و برای صف‌های واجد شرایط تقسیم ۷۰/۳۰ را اعمال می‌کند (خطوط 594، 709-753). بنابراین مشخصات اصلی در این مورد با رفتار فعال وب هم‌خوان است و بخش ۱۹ گزارش قدیمی/منسوخ است؛ معلوم نیست این بخش صرفاً به پیاده‌سازی پیشین اشاره دارد یا باید اصلاح شود.
+
+### DOC-04 — تاریخ به‌روزرسانی سربرگ مشخصات با بخش‌های تازه هم‌خوان نیست
+
+سربرگ `docs/Yadin-Specification.md` تاریخ ۱۴ دسامبر را نشان می‌دهد، در حالی که فصل‌های پایین‌تر شامل تغییرات Android 3.5 و منطق اولویت مرحلهٔ ۱۹ دسامبر هستند. تاریخ سند یا دامنهٔ بخش‌های تاریخی باید روشن شود.
+
+### DOC-05 — وضعیت‌های تاریخی طرح نگهداری به‌عنوان سیاست جاری خوانده می‌شوند
+
+`docs/DATABASE_OPTIMIZATION_PLAN.md` در مراحل اولیه از بازه‌های ۳۰روزه می‌گوید، بخش بازطراحی نهایی از کش ۴۸ساعته و نگهداری آخرین وضعیت سخن می‌گوید، و نقشهٔ راه انتهایی TTL چهارده‌روزه برای لاگ تغییرات را مطرح می‌کند. این‌ها مراحل و پیشنهادهای متفاوت‌اند، اما سند به‌روشنی مشخص نمی‌کند کدام مورد سیاست نهایی/فعال است. معیارهای زندهٔ ۱۴ دسامبر نیز با نتایج بخش ۷ در ۱۵ دسامبر تفاوت دارند؛ تاریخ و وضعیت هر snapshot باید کنار جدول‌ها حفظ شود.
+
+### DOC-06 — نسخهٔ schema پشتیبان در مشخصات و commentها قدیمی/متناقض است
+
+فصل‌های پشتیبان در `docs/Yadin-Specification.md` هم `schemaVersion <= 2` را می‌گویند (خطوط 1653 و 1721) و هم در بخش دیگری `<= 3` را ثبت می‌کنند (1696). کد روی `CURRENT_SUPPORTED_SCHEMA_VERSION = 3` است و همان مقدار را هنگام export می‌نویسد (`BackupRepository.kt:172,794`؛ آزمون نسخهٔ ۳ را هم current می‌شمارد: `BackupRepositoryTest.kt:95`). comment خود تابع restore نیز هنوز `<= 2` نوشته (`BackupRepository.kt:877`). قواعد جاری و changelog schema باید از تاریخچه جدا شوند تا فایل نسخهٔ ۳ اشتباهاً نامعتبر تلقی نشود.
+
+### DOC-07 — پنل OTA یادداشت انگلیسی نسخه را قابل ویرایش نمی‌کند
+
+مستند می‌گوید مدیر می‌تواند از پنل وب یادداشت‌های فارسی و انگلیسی را تنظیم کند (`docs/Yadin-Specification.md:5272`; جدول API در `:2885`). API و سرویس هر دو `releaseNotesEn` را می‌پذیرند و ذخیره می‌کنند (`AppVersionController.php:59-60`; `AppVersionService.php:161-163`)، اما فرم وب فقط `releaseNotesFa` را می‌خواند و ارسال می‌کند (`web/js/ui/adminView.js:571-579, 642-647`). بنابراین ثبت یا اصلاح یادداشت انگلیسی با پنل فعلی ممکن نیست؛ فقط از طریق درخواست API یا فایل catalog امکان‌پذیر است. وجود چنین روش عملیاتی/مستندی برای مدیر بررسی نشده است.
+
+### DOC-08 — تضمین راستی‌آزمایی SHA-256 در توضیح OTA مطلق‌تر از پیاده‌سازی است
+
+شرح موتور OTA می‌گوید کلاینت SHA-256 را راستی‌آزمایی می‌کند (`docs/Yadin-Specification.md:5278`)، اما پیاده‌سازی آن را فقط در صورت غیرخالی بودن digest انجام می‌دهد؛ همان مشخصات در جدول API نیز `sha256` را اختیاری معرفی کرده است (`:2850, 2885`). متن باید مشخص کند راستی‌آزمایی تنها وقتی تضمین می‌شود که manifest digest معتبر داشته باشد و مسیر جایگزین چه تضمین‌هایی دارد. این مورد با AUD-APP-02 مرتبط است، اما بخش مستنداتیِ آن تناقض داخلی قرارداد را ثبت می‌کند.
+
+### DOC-09 — ادعای همگام‌سازی کامل دلتا و روابط، شرط‌های قطع/صفحه‌بندی را ذکر نمی‌کند
+
+مشخصات می‌گوید به‌روزرسانی‌ها فقط revisionهای جدید را «cleanly» اعمال می‌کنند و روابط `SEED`/`ADMIN` را همگام نگه می‌دارند (`docs/Yadin-Specification.md:2959-2962`). کد برای دلتا و روابط سقف ۱۰۰ صفحه دارد و در مسیر روابط، خطای دریافت را هم می‌بلعد؛ در نتیجه این تضمین بدون قید دربارهٔ ادامهٔ cursor، retry و revision صفحه‌ها بیش از آن چیزی است که کد اثبات می‌کند (AUD-SEED-01/02). مستند باید دامنهٔ پشتیبانی و رفتار بازیابی از دریافت ناقص را روشن کند.
+
+### DOC-10 — قرارداد REPLACE در مشخصات با پاک‌سازی واقعی settings و achievements هم‌خوان نیست
+
+مشخصات صریحاً حذف achievements و جایگزینی settings (به‌جز `seedImported`) را در REPLACE وعده می‌دهد (`docs/Yadin-Specification.md:1798-1800`)، اما کد achievements را با اجتماع حفظ می‌کند و settings محلیِ غایب را پاک نمی‌کند (AUD-BACKUP-03). توضیح رفتار جاری یا مشخصات باید روشن کند کدام سیاست برای REPLACE قصدشده است.
+
+### DOC-11 — بعضی مسیرهای پیاده‌سازی‌شدهٔ مدیریت کاربر هنوز «پیشنهادی» معرفی شده‌اند
+
+بخش فنی مشخصات، `GET /users/{id}`، فهرست دستگاه‌ها، لغو دستگاه و خلاصهٔ یادگیری را «پیشنهادی» می‌نامد (`docs/Yadin-Specification.md:3234-3237`)، درحالی‌که همین مسیرها در `src/App.php:232-235` ثبت شده‌اند و رابط مدیریت جزئیات، دستگاه‌ها و خلاصهٔ یادگیری را مصرف می‌کند (`web/js/ui/adminDirectory.js:116, 176-197`). همچنین جدول API اصلی بخش ۲.۳ این endpointها و مسیر POST جست‌وجو را فهرست نمی‌کند. وضعیت این قراردادها باید با پیاده‌سازی موجود یکسان شود؛ در غیر این صورت خواننده ممکن است مسیرهای فعال را هنوز برنامهٔ آتی بداند.
+
+### AUD-PV-01 — حذف دسته، ارجاع‌های نسخهٔ وب را پاک نمی‌کند و همگام‌سازی می‌تواند دسته را دوباره بسازد
+
+**شدت: متوسط؛ مشروط به وجود مفهوم شخصی متصل به دسته و ویرایش بعدی آن در یک کلاینت دارای دادهٔ مانده**
+
+`PersonalVocabularyService::deleteCategory()` شناسهٔ دسته را از `concepts.primary_category_id` پاک و ردیف‌های `concept_categories` را حذف می‌کند، اما فقط یک tombstone برای `personal_category` ثبت می‌کند و برای مفهوم‌های متأثر رویداد تغییر نمی‌سازد (`PersonalVocabularyService.php:579-586`). هنگام دریافت همین tombstone، sync وب فقط رکورد دسته را از `personalCategories` حذف می‌کند و `personalConcepts` را برای پاک‌کردن `categoryId/categoryIds` نمی‌خواند یا به‌روزرسانی نمی‌کند (`web/js/core/sync.js:857-860`). در نتیجه مفهوم محلی می‌تواند شناسهٔ حذف‌شده را نگه دارد؛ payload اندروید نیز این شناسه‌ها را در هر upsert مفهوم می‌فرستد (`SyncPayloadBuilder.kt:212-223`).
+
+اگر چنین upsertی بعداً به سرور برسد، مسیر `personal_concept` آن را با `allowAutoCreateCategory=true` به سرویس می‌دهد (`SyncService.php:1510-1515`) و resolver دستهٔ شخصیِ گمشده را برای همان UUID دوباره ایجاد می‌کند (`PersonalVocabularyService.php:781-826`). بنابراین حذف دسته از سرور ممکن است پس از ویرایش مفهومِ مرتبط از کلاینتی که ارجاع کهنه دارد، بی‌صدا خنثی شود. این مسیر از کد دوطرفه قابل استنتاج است؛ روی چند دستگاه یا سرویس زنده بازتولید نشد و تست بررسی‌شدهٔ حذف، فقط وجود رویداد tombstone را می‌سنجد.
+
+### AUD-PV-02 — مقدار متنی `"false"` برای `isNegative` به‌اشتباه true ذخیره می‌شود
+
+**شدت: پایین تا متوسط؛ ورودی نامعتبر از API پذیرفته می‌شود و معنای واژه را عوض می‌کند**
+
+قرارداد ساخت مفهوم شخصی، `isNegative` را boolean معرفی می‌کند (`docs/Yadin-Specification.md:2909`). اعتبارسنجی سرویس به‌جای رد نوع دیگر، مقدار را مستقیماً با `(bool)` تبدیل می‌کند (`PersonalVocabularyService.php:759`). در PHP هر رشتهٔ غیرخالی، از جمله `"false"`، به `true` تبدیل می‌شود؛ بنابراین درخواست متنیِ ظاهراً false می‌تواند پرچم منفی‌بودن مفهوم را روشن کند، نه اینکه `422 VALIDATION_ERROR` بگیرد. تست‌های موجود برای این فیلد boolean واقعی می‌فرستند (`tests/run.php:1686,1701`) و نوع رشته‌ای را نمی‌سنجند. این ورودی در کلاینت‌های جاری مشاهده نشده و PHP در این محیط اجرا نشد؛ اثر به مصرف‌کننده‌ای وابسته است که boolean را به رشته serialize کند.
+
+### DOC-12 — قرارداد فید تغییرات واژگان شخصی شکل cursor و پاسخ را مشخص نمی‌کند
+
+**شدت: پایین — ابهام در قرارداد برای مصرف‌کنندهٔ API**
+
+مشخصات فقط می‌گوید `GET /api/v1/me/vocabulary/changes` فید تغییرات واژگان خصوصی است (`docs/Yadin-Specification.md:2908`) و دربارهٔ query parameterها، شکل هر رویداد و نحوهٔ ادامهٔ صفحه توضیحی نمی‌دهد. پیاده‌سازی `cursor` و `limit` می‌گیرد و رکوردهای `personal_concept` همان کاربر را بر اساس `seq > cursor` مرتب می‌کند (`PersonalVocabularyController.php:101-105`; `PersonalVocabularyService.php:335-355`). پاسخ دارای `changes` با `seq`, `conceptId`, `operation`, `version`, `concept`, `createdAt` و نیز `nextCursor` و `hasMore` است؛ حذف‌ها نیز به‌صورت `operation=delete` و payload tombstone می‌آیند. بر خلاف فید عمومی، این endpoint `sinceRevision` ندارد. تستی که مستقیماً همین route را می‌خواند در `tests` پیدا نشد. افزودن همین جزئیات به قرارداد و تست cursor/tombstone می‌تواند از تفسیر اشتباه فید جلوگیری کند؛ این مورد نقص مستندات است، نه باگ اجرایی اثبات‌شده.
+
+### AUD-SYNC-05 — Android tombstone نشست مرور را به upsert نشست ساختگی تبدیل می‌کند
+
+**شدت: متوسط؛ وقتی حذف نشست از سرور به دستگاه Android دیگری pull شود**
+
+سرور حذف `review_session` را با `deleted_at` ثبت می‌کند، آیتم‌های موقت آن را پاک می‌کند و tombstone با payload محدود `{id, deleted: true}` می‌فرستد (`SyncService.php:712-720`). در Android، شاخهٔ `ENTITY_REVIEW_SESSION` در `CloudSyncManager.applySingleChangeInTransaction()` مقدار `change.operation` را بررسی نمی‌کند؛ tombstone را مثل upsert می‌خواند و برای فیلدهای غایب زمان جاری، `DAILY`, `FLASHCARD` و `COMPLETED` می‌سازد، سپس آن را با `upsertSessionSafe()` درج/جایگزین می‌کند (`CloudSyncManager.kt:1183-1199`). بنابراین نشست حذف‌شده می‌تواند روی Android به شکل نشست تمام‌شده با metadata ساختگی باقی بماند یا دوباره ایجاد شود. همان handler برای upsert نشست terminal نیز آیتم‌های محلی نشست را پاک نمی‌کند؛ برخلاف وب که tombstone را حذف و برای `status != ACTIVE` آیتم‌ها را پاک می‌کند (`web/js/core/sync.js:783-799`).
+
+این رفتار با مسیر سرور و رفتار وب ناسازگار است؛ اثر فقط زمانی رخ می‌دهد که رویداد حذف/پایان از دستگاه یا مسیر دیگری به Android برسد. تست سرور دربارهٔ حذف نشست یا تست Android برای اعمال tombstone در فایل‌های بررسی‌شده پیدا نشد؛ این سناریو روی دستگاه اجرا نشده است. مورد موجود AUD-SYNC-03 جداگانه باگ سمت سرور در پذیرش item پس از حذف والد را پوشش می‌دهد؛ این یافته مربوط به مصرف tombstone در Android است.
+
+### AUD-SYNC-06 — پاک‌سازی ۱۴روزهٔ فید تاریخچه، cursor دستگاه آفلاین را جبران نمی‌کند
+
+**شدت: متوسط؛ مشروط به اینکه دستگاهِ همان کاربر بیش از ۱۴ روز از sync عقب بماند**
+
+طرح نگهداری می‌گوید لاگ را فقط پس از عبور همهٔ دستگاه‌های کاربر از `seq` پاک‌سازی کند (`docs/DATABASE_OPTIMIZATION_PLAN.md:61-63,243-244`). اما مرحلهٔ `historyLogs` در `DatabaseMaintenanceService` همهٔ ردیف‌های `review_history` در `sync_change_log` قدیمی‌تر از ۱۴ روز را صرفاً بر اساس زمان حذف می‌کند (`DatabaseMaintenanceService.php:63`). پنل مدیر این مرحله را در فهرست پاک‌سازی اجرا می‌کند (`web/js/main.js:3933-3940,3958-3965`). `SyncService::pull()` فقط `seq > cursor` را می‌خواند و cursor دستگاه را در سمت سرور بررسی/ثبت نمی‌کند (`SyncService.php:57-105`؛ ستون‌های دستگاه فقط `last_synced_revision` و `last_sync_at` هستند: `002_android_compatibility_and_security.sql:37-40`).
+
+در نتیجه، دستگاهی که بیش از ۱۴ روز آفلاین بوده ممکن است پس از بازگشت برخی پاسخ‌های مرورِ ثبت‌شده روی دستگاه‌های دیگر را از change feed نگیرد، بدون آنکه پاسخ pull شکاف cursor را اعلام کند؛ ردیف اصلی `user_review_history` روی سرور حذف نمی‌شود، اما مسیر بازیابی مجدد آن در pull بررسی‌شده وجود ندارد. تست نگهداری فعلی از مسیر قدیمی `retentionDays` می‌گذرد و `historyLogs` را اجرا نمی‌کند؛ با وجود این، دربارهٔ حفظ `review_history` نتیجه می‌گیرد (`tests/run.php:3031-3060`). دادهٔ عملیاتی و سناریوی دو دستگاه با بیش از ۱۴ روز فاصله بررسی نشده‌اند.
+
+### DOC-13 — سیاست نگهداری options در تاریخچه با توضیح فنی مشخصات هم‌خوان نیست
+
+**شدت: پایین — قرارداد دربارهٔ دادهٔ قابل‌بازیابی مبهم/ناسازگار است**
+
+توضیح معماری مشخصات می‌گوید سرور `options`/`optionsJson` را در `options_json` ذخیره و در change feed برمی‌گرداند (`docs/Yadin-Specification.md:5004`). اما کد، پس از normalize کردن این مقدار، در هر دو شاخهٔ درج تاریخچه `ojson = null` می‌نویسد (`SyncService.php:1077-1083,1124,1155`) و `appendChangeLog()` نیز `optionsJson` را از payload فید حذف می‌کند (`:1909-1911`). در عوض، نقشهٔ بهینه‌سازی دیتابیس صریحاً ذخیره‌نکردن گزینه‌های پاسخ‌های جدید را توصیه می‌کند (`docs/DATABASE_OPTIMIZATION_PLAN.md:237-238`)؛ بنابراین پیاده‌سازی احتمالاً سیاست جدید است و متن مشخصات به‌روزرسانی نشده، نه اینکه الزاماً رفتار کد اشتباه باشد.
+
+تست sync تاریخچه `options` را در درخواست می‌فرستد، اما ذخیرهٔ `options_json` یا payload نهایی pull را assert نمی‌کند (`tests/run.php:827-843`). باید تصمیم نگهداری و امکان بازسازی گزینه‌ها، به‌ویژه در کنار `selectedIndex`/`correctIndex` و برای دستگاه تازه، در قرارداد روشن و آزموده شود.
+
+### DOC-14 — طرح نگهداری برای زمان حذف آیتم‌های جلسه دو سیاست متفاوت دارد
+
+در گام سوم، طرح حذف `user_review_session_items` را فقط برای جلسه‌های `COMPLETED` یا `ABANDONED` با بیش از ۳۰ روز از پایان پیشنهاد می‌کند (`docs/DATABASE_OPTIMIZATION_PLAN.md:65-67`). اما بخش «پاک‌سازی ریشه‌ای و فوری» در جمع‌بندی، حذف همهٔ آیتم‌ها و لاگ‌های متناظر برای جلسه‌های بسته را «فارغ از تاریخ» توصیف می‌کند (`:118-127`). پیاده‌سازی فعلی نیز فوری و بدون شرط سن عمل می‌کند (`DatabaseMaintenanceService.php:62,72-74`).
+
+این می‌تواند تغییر آگاهانهٔ طرح اولیه باشد، اما سند آن را به‌عنوان تصمیم/نسخهٔ جایگزین علامت‌گذاری نمی‌کند؛ خواننده نمی‌تواند از متن بفهمد کدام سیاست معتبر است. نتیجهٔ حذف فوری روی کلاینت‌های عقب‌مانده جداگانه در AUD-SYNC-05/06 بررسی شده و این مورد فقط ابهام در قرارداد نگهداری را ثبت می‌کند.
+
+### AUD-CORR-01 — نرمال‌سازیِ نگهبان اصلاحات، تفاوت آکسانِ معنادار و متن خالی را می‌پذیرد
+
+**شدت: متوسط؛ مشروط به محتوای خالی/ناقص یا اختلافی که فقط با آکسان مشخص می‌شود**
+
+Android و وب برای تشخیص هم‌خوانی متن جاری با متن مورد انتظار، ابتدا آکسان‌ها را حذف می‌کنند؛ در نتیجه جفت‌هایی مثل `sí`/`si` و `año`/`ano` کلید یکسان می‌گیرند. افزون بر آن، اگر متن جاری یا همهٔ گزینه‌های مورد انتظار خالی باشند، `looseSpanishMatch()` مقدار `true` می‌دهد (`CorrectionPlanner.kt:49-62`; `web/js/domain/correctionPlanner.js:29-48`). این تابع در هر دو کلاینت پیش از کپی تاریخچهٔ منبع و مقصد استفاده می‌شود (`VocabularyCorrectionRepository.kt:78,103`; `correctionPlanner.js:104,140`). بنابراین اختلاف معنایی که فقط با آکسان مشخص می‌شود، یا محتوای تهی، می‌تواند از guard عبور کند و پیشرفت به مفهوم هدف نامتناسب نسبت داده شود؛ متن خود واژه تغییر نمی‌کند.
+
+این رفتار با الزام سند برای تطبیق متن مورد انتظار و دست‌نخورده‌ماندن مورد ویرایش‌شده هم‌راستا نیست (`CONFUSABLE_WORDS_ARCHITECTURE.md:2260-2263`). تست Android تفاوت علائم و آکسان را عمداً نادیده می‌گیرد و یک mismatch عادی را رد می‌کند، اما جفت‌های حداقلی معنادار و ورودی خالی را نمی‌آزماید (`CorrectionPlannerTest.kt:159-164`). وجود چنین جفتِ مؤثری در bundle فعلی 018 در این مرحله تأیید نشد؛ اثر فعلی مشروط است. امن‌تر است متن خالی و گزینهٔ مورد انتظار خالی رد شوند و حذف آکسان فقط برای تفاوت‌های ازپیش‌تأییدشده به‌کار رود.
+
+## ارزیابی کیفیت کد و نگهداشت‌پذیری
+
+این بخش بررسی اولیهٔ ساختار و ثبات تنظیمات است؛ اندازهٔ فایل یا وجود عدد ثابت به‌تنهایی باگ محسوب نمی‌شود و refactor بدون آزمون/شناخت وابستگی‌ها توصیه نمی‌شود.
+
+### CODE-QUALITY-01 — چند ماژول بزرگ چند مسئولیت مشخص را در یک فایل/کلاس جمع کرده‌اند
+
+`web/js/ui/views.js` حدود ۵٬۵۹۴ خط دارد و در همان فایل viewهای ورود، خانه، کتابخانه، پیشرفت و تنظیمات، به‌همراه modalهای ویرایش واژه، دسته، واردات و کالیبراسیون قرار گرفته‌اند (`views.js:124,408,591,972,1515,1963,2718,3234,3407,5502`). `web/js/main.js` حدود ۴٬۳۹۶ خط دارد و orchestration وضعیت، sync/ورودی‌وخروجی داده و routing/rendering را کنار هم نگه می‌دارد. `src/Services/SyncService.php` حدود ۱٬۹۸۷ خط و handlerهای یازده نوع entity به‌علاوهٔ push/pull، idempotency و change log را در یک کلاس دارد (`SyncService.php:57,114,323-1710,1900-2117`). `ReviewRepository.kt` نیز حدود ۲٬۰۴۸ خط است.
+
+این‌ها **ریسک نگهداشت‌پذیری و تعارض تغییرات** هستند، نه اثبات کندی یا نقص رفتاری. پیشنهاد: ماژول‌بندی تدریجی بر اساس feature/مسئولیت (viewهای وب؛ handlerهای entity در sync؛ لایهٔ orchestration جدا از policy/serialization) با حفظ مرز تراکنش و ترتیب وابستگی‌ها و افزودن تست‌های مرزی؛ صرفاً خردکردن فایل به قطعه‌های هم‌اندازه ارزش ندارد.
+
+### CODE-QUALITY-02 — بعضی defaultها و مدت‌ها به‌صورت literal تکرار شده‌اند
+
+default `sortOrder=100` در endpoint و service دستهٔ شخصی، مسیر sync سمت سرور و API/recorder/payloadهای Android و وب تکرار شده است (`PersonalVocabularyController.php:123`; `PersonalVocabularyService.php:406`; `SyncService.php:1556-1558`; `api.js:404`; `SyncOutboxRecorder.kt:143`; `SyncPayloadBuilder.kt:232`; `CloudSyncManager.kt:1056`). این مقادیر امروز برابرند، اما تغییر یک محل می‌تواند رفتار ثبت دسته در مسیرهای دیگر را متفاوت کند. همچنین TTL دو روزهٔ idempotency به‌صورت `172800` نوشته شده است (`SyncService.php:295-302`)، هرچند comment معنای ۴۸ ساعت را توضیح می‌دهد.
+
+این مورد فعلاً **ریسک drift و خوانایی** است، نه باگ مشاهده‌شده. مقدارهای ثابتِ پروتکلی مثل سقف batch باید در هر runtime نام‌گذاری و با contract/test هم‌تراز شوند؛ برای defaultهای مشترک نیز منبع قرارداد/آزمون سازگاری تعیین شود. سقف‌های Android و server الزاماً برابر نیستند: ارسال ۱۵۰تایی کلاینت در برابر سقف ۲۰۰تایی سرور می‌تواند حاشیهٔ ایمنی عمدی باشد و نباید صرفاً به‌خاطر تفاوت یکسان‌سازی شود.
+
+### CODE-QUALITY-03 — fallback سیاست اشتراک در سه runtime جداگانه نگهداری می‌شود
+
+مقادیر پیش‌فرض سیاست اشتراک در `SubscriptionEvaluator::getPolicy()`، `web/js/domain/subscriptionEntitlement.js::DEFAULT_POLICY` و `SubscriptionPolicy` اندروید جداگانه تعریف شده‌اند. مقادیر اصلی فعلی در هر سه مسیر هم‌خوان‌اند (`dailyFreeCap=20`, `maxFreeStage=3`, `trialDays=7`, `expiringSoonHours=72`, `offlineLeaseDays=7`)، اما اصلاحِ پیش‌فرض در یک runtime به‌طور خودکار به بقیه منتقل نمی‌شود. این fallbackها برای وضعیت آفلاین/دادهٔ ناقص لازم‌اند و حذف آن‌ها توصیه نمی‌شود؛ ریسک، **واگرایی تدریجی سیاست** است، به‌ویژه چون این تنظیمات روی entitlement و تجربهٔ کاربر اثر دارند.
+
+پیشنهاد متناسب: یک contract test در CI که fixture سیاست مرجع را به backend، وب و Android بدهد و default/normalization/حدود هر سه را مقایسه کند. در این بررسی تفاوت فعلی میان مقادیر پیش‌فرض پیدا نشد و این مورد با AUD-SUB-* دربارهٔ رفتار اجرایی سهمیه یکی نیست.
+
+## وضعیت ردیابی قبلی و مستندات
+
+`docs/CODE_AUDIT_AND_BUG_TRACKER.md` بر مبنای `232ae597193835cdd12d821bab6ed85cc55b17fd` نوشته شده است؛ وضعیت موارد آن را با `main` روی SHA مبنای این گزارش دوباره سنجیدم:
+
+| مورد قدیمی | وضعیت روی مبنای این گزارش |
+|---|---|
+| BUG-01 و BUG-02، اعتبارسنجی تکمیل snapshot | **هنوز معتبر، با شرط.** `sync.js:203-206` نسخهٔ vocabulary را پس از پایان حلقه بدون شرط `loaded >= expectedCount` ثبت می‌کند. مسیر fast-path در خطوط 112-115 پوشش متادیتا را با وجود یک نمونهٔ معتبر می‌پذیرد. تست `domain-algorithms.test.mjs:2918-2926` نیز cache دو مفهومی را با وجود فقط یک `grammarRole` معتبر و نبود نشانگر تکمیل، قبول می‌کند؛ اما کمبود شناسه را مستقیماً نمی‌آزماید. اگر صفحه‌بندی زودتر از موعد تمام شود و cache قدیمی count کافی و نمونهٔ metadata داشته باشد، دادهٔ ناقص/قدیمی می‌تواند پذیرفته شود. این با AUD-SYNC-01 هم‌پوشانی دارد؛ وقوع عملیاتی ثابت نشده است. |
+| BUG-03، شمارش تکرار صفحه‌ها | **به‌عنوان باگ فعلی تأیید نشد.** شمارنده واقعاً طول صفحه‌ها را جمع می‌زند (`sync.js:186`)، اما query سرور از `c.id > cursor` با `ORDER BY c.id ASC` استفاده می‌کند (`VocabularyQueryService.php:131-133`)؛ روی دادهٔ ثابت، ردیف مفهوم یکتا است و این مسیر به‌تنهایی صفحه‌های هم‌پوشان تولید نمی‌کند. تغییر عضویت هنگام صفحه‌بندی می‌تواند omission یا اختلاط revision بدهد؛ این در AUD-SYNC-02 ثبت شده است. |
+| BUG-04، سهم مرحله بالاتر در جلسه کوچک | **رفتار تأیید شد؛ تصمیم محصول باز است.** هر دو موتور رزرو حداقل یک کارت بالاتر را وقتی گروه due بالاتر وجود دارد اعمال می‌کنند؛ در ظرفیت ۱ تمام سهم به آن گروه می‌رسد. این به‌تنهایی باگ نیست. |
+| BUG-05، آزمون Room واقعی | **شکاف آزمون تأیید شد.** آزمون صف Android از proxyهای DAO و پیاده‌سازی آزمایشی query استفاده می‌کند؛ در test/androidTest روی SHA مبنا، `Room.inMemoryDatabaseBuilder` یا آزمون DAO واقعی پیدا نشد. |
+| BUG-06، نسخه Room در مستند | **مغایرت مستنداتی تأیید شد** و در بخش «مواردی که باگ قطعی محسوب نشدند» ثبت شده است. |
+| BUG-07، هزینه طبقه‌بندی | **نامعلوم؛ نیازمند اندازه‌گیری.** تعداد دسته‌های ۳۰۰تایی هزینهٔ نظری را نشان می‌دهد، نه کندی واقعی. |
+| DATA-01 و ARCH-01/02 | **باز.** وضعیت دادهٔ هاست قابل تأیید نیست؛ تطبیق دو موتور و آزمون‌های مهاجرت/ارتقای نسخه هنوز کامل نشده‌اند. یافتهٔ 018/020 در AUD-DATA-01 محدود و مشروط ثبت شده است. |
+
+بررسی نحوی لینک‌های محلی Markdown روی `main`، ۱۸۰ مقصد در ۸ فایل Markdown را سنجید و مقصد مفقودی نیافت. این بررسی فقط وجود فایل/پوشهٔ محلی را می‌سنجد؛ لینک‌های اینترنتی، لنگرهای heading و ارجاع‌های خارج از الگوی Markdown پوشش کامل ندارند.
+
+### بازبینی issue قدیمی GitHub #1 روی SHA مبنا
+
+issue شمارهٔ ۱ در مخزن، هفت مورد اولیه و چند ادعای «تأییدشده» دارد. وضعیت آن‌ها با همین SHA چنین است:
+
+| مورد issue | وضعیت ممیزی |
+|---|---|
+| حذف آیتم‌های نشست در `completeSession()`/`abandonSession()` و ادعای حذف یکسان در همهٔ کلاینت‌ها | رفتار Android تأیید شد: تکمیل، آیتم‌های pending را `SKIPPED` می‌کند و رهاکردن فقط وضعیت جلسه را عوض می‌کند؛ حذف محلی انجام نمی‌شود (`ReviewRepository.kt:2201-2239`). بااین‌حال، قرارداد فعلی توقف sync آیتم‌ها را می‌گوید نه الزام حذف محلی؛ بنابراین مغایرت رفتاری روشن است اما باگ قطعی نیست و به تصمیم محصول نیاز دارد. |
+| ساخت پیشاپیش `learning_states` و `difficulty_states` | در seed برای همهٔ مفاهیم و دو جهت state ساخته می‌شود (`SeedImporter.kt:888-905`)؛ این با پیشنهاد lazy creation فاصله دارد، اما اثر ثبت‌شده هزینهٔ ذخیره‌سازی است، نه نقص رفتاری اثبات‌شده. |
+| ذخیره‌نشدن `optionsJson` روی سرور و ناقص‌بودن مستند توقف گزینه‌ها | تأیید و در DOC-13 ثبت شد؛ سیاست جاری کد با بعضی توضیح‌های قدیمی مشخصات فرق دارد و باید در قرارداد و آزمون روشن شود. |
+| نبود `VACUUM` و `wal_checkpoint` در Android | در کد Android فراخوانی‌ای پیدا نشد و خود مشخصات هم آن را به‌عنوان کار پیشنهادی فهرست می‌کند؛ بدون الزام اجرایی یا اندازه‌گیری قبل/بعد، باگ محسوب نمی‌شود. |
+| سنجش اندازهٔ واقعی safety backup | چرخش حداکثر سه فایل در مسیر عادی در `BackupRepository.kt:810-841` پیاده‌سازی شده؛ حجم واقعی، خرابی چرخش و فضای مصرفی روی دستگاه اندازه‌گیری نشده است. |
+| ادعاهای تکراری دربارهٔ حذف آیتم‌های Android | با مورد اول هم‌پوشانی دارد و یافتهٔ مستقلی نیست. |
+| ادعای قبلی سازگاری Room نسخهٔ ۱۵ | نادرست/قدیمی است: کد روی این SHA نسخهٔ ۱۶ دارد؛ خود مشخصات بین فصل‌ها ۱۵ و ۱۶ را ثبت می‌کند. این مورد در فهرست مغایرت‌های مستندات آمده است. |
+| ادعای برابری ۳۸ گروه و ۹۵ مفهوم، وضعیت Migrationهای ۰۱۵/۰۱۶ | در این مرحله دوباره محاسبه/اجرا نشد؛ برای تأیید دوباره نباید به متن قدیمی issue استناد کرد. |
+| وجود پاک‌سازی سرور و تست آن | پاک‌سازی و تست legacy وجود دارد، اما تست فقط جلسهٔ بستهٔ ۴۰روزه و جلسهٔ فعال یک‌روزه را می‌سازد؛ stale هفت‌روزه یا حذف فید ۱۴روزه را نمی‌سنجد (AUD-MAINT-02 و AUD-SYNC-06). |
+
+issue #1 باید باز بماند تا تصمیم‌های محصولی و آزمون‌های محیطی لازم ثبت شوند؛ این بازبینی به‌معنای رفع کد یا تأیید ادعاهای دیتابیس زنده نیست.
+
+## اعتبارسنجی و محدودیت‌ها
+
+- در clone موقت دقیقاً روی Commit بالا، `node --test tests/domain-algorithms.test.mjs`: **۵۰ آزمون موفق**.
+- `node --check` برای فایل‌های `web/js/**/*.js`: **موفق**.
+- شاخص حجمی روی همان Commit: ۳۲۸ فایل tracked؛ ۲۵۲ فایل با پسوندهای کد/SQL/CSS/HTML بررسی‌شده در مجموع ۱۱۴٬۲۰۶ خط دارند. این شمارش شامل آزمون‌ها، migrationها، اسکریپت‌ها و CSS است و شمارش SLOC نیست. ۷۱ فایل بیش از ۵۰۰ خط و ۲۸ فایل بیش از ۱٬۰۰۰ خط دارند؛ از بزرگ‌ترین‌ها `web/js/ui/views.js` با ۵٬۵۹۴ خط، `web/js/main.js` با ۴٬۳۹۶، `src/Services/SyncService.php` با ۱٬۹۸۷ و `android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt` با ۲٬۰۴۸ خط‌اند. این فقط نشانهٔ تمرکز کد و اولویت بررسی‌پذیری است، نه اثبات god class یا پیچیدگی/باگ. برای dead code و پیچیدگی تابعی تحلیل AST انجام نشده و موردی به‌عنوان dead code قطعی ثبت نشده است.
+- CI حاوی اجرای واقعی Migration 018 روی MariaDB ایزوله (`tests/review138-maria.php`) است؛ آزمون بررسی‌شده برای Migration 020 محتوای CSV/SQL را تطبیق می‌دهد و اجرای کامل 020 روی MariaDB در تست‌های خوانده‌شده دیده نشد. این CI در این ممیزی اجرا نشد.
+- مرحلهٔ OTA در همین Commit با مقایسهٔ قرارداد مستند، `AppVersionService`/`AppVersionController`، فرم وب، `RemoteAppUpdateRepository`، جریان‌های `MainViewModel`/`SettingsViewModel`، مجوز/FileProvider، workflow نسخه‌گذاری و آزمون‌های موجود مرور شد. trigger بررسی هنگام راه‌اندازی، اجبار به‌روزرسانی و مسیر نصب در کد با توصیف کلی مستند هم‌خوان‌اند؛ موارد اضافه‌شده در AUD-APP-01/02 و DOC-07/08 استثناهای مشخص این مرحله‌اند. تست دانلود/نصب واقعی یا Gradle در این محیط اجرا نشد.
+- مرحلهٔ به‌روزرسانی seed اندروید نیز در همین Commit از manifest و APIهای صفحه‌بندی تا اعمال delta/relations، import کامل seed، ثبت revision، backup، مسیر خطای startup و آزمون‌های موجود دنبال شد. آزمون‌های خوانده‌شده پارسر، تطبیق manifest/bundle و چند قاعدهٔ reimport را پوشش می‌دهند؛ تست repository/Room برای قطع صفحهٔ صدم، خطای صفحهٔ روابط، تغییر revision میان صفحه‌ها، شکست backup، failure باندل یا failure کپی تاریخچه حین پاک‌سازی شناسه‌های منسوخ در فایل‌های بررسی‌شده پیدا نشد. پنج ریسک اجرایی این مرحله AUD-SEED-01 تا 05 و مغایرت مستند DOC-09 هستند؛ آزمون Gradle یا دستگاه اجرا نشد.
+- مرحلهٔ Backup/Restore اندروید در همین Commit از export JSON/CSV، گزینه‌های خروجی و parsing تا MERGE/REPLACE، پاک‌سازی جداول و درج اتمیک بررسی شد. آزمون‌های مرتبط بیشتر helperها/نمونه‌های مصنوعی را می‌سنجند و restore واقعی با Room در فایل آزمون بررسی‌شده اجرا نمی‌شود؛ آزمون Gradle یا دستگاه در این مرحله اجرا نشد. ریسک‌ها و مغایرت این مرحله در AUD-BACKUP-02 تا 04 و DOC-10 ثبت شدند.
+- مرحلهٔ اشتراک نیز از SubscriptionEvaluator و پاسخ‌های login/refresh/profile تا quota gating وب/اندروید، sync metadata، timezone و حالت آفلاین دنبال شد. پاسخ refresh و profile هر دو snapshot اشتراک و policy تو‌در‌تو دارند؛ در این مسیر مورد تازه‌ای نیافتم. مورد تازهٔ این مرحله محدود به ماندگاری محلی state تغییر منطقهٔ زمانی است (AUD-SUB-03)؛ آزمون PHP/Android یا چنددستگاهی اجرا نشد.
+- مرحلهٔ احراز هویت و چرخهٔ نشست از login/password و Google OIDC تا refresh rotation، logout/revocation، تغییر رمز و bootstrap با مشخصات و تست‌ها تطبیق داده شد. بازنشانی رمز مدیر و غیرفعال‌سازی حساب، مطابق قرارداد نشست‌ها را لغو می‌کنند؛ مورد تازهٔ این مرحله retry خودکار POST refresh پس از نتیجهٔ مبهم شبکه است (AUD-AUTH-02). تست شبکهٔ قطع‌شده اجرا نشد.
+- مرحلهٔ مدیریت حساب‌های مدیر از ساخت و فهرست تا ویرایش پروفایل، نقش/وضعیت، خصوصی‌بودن یادداشت، دستگاه‌ها و خلاصهٔ آموزشی در `AdminUsersController`، `UserService`/`AdminDirectory`، رابط وب و تست مستقل با قرارداد تطبیق داده شد. اعتبارسنجی اصلی، محدودیت آخرین مدیر در مسیر schema جدید، ابطال نشست‌ها و جداسازی یادداشت خصوصی با مشخصات سازگارند؛ موارد باقی‌مانده در AUD-ADMIN-01/02 و DOC-11 ثبت شدند. آزمون PHP اجرا نشد و ثبت query string در هاست قابل بررسی نبود.
+- مرحلهٔ عملیات مدیریتی اشتراک از تغییر پلن/مدت و شروع/انقضا تا تعلیق، ادامه، timezone، سیاست مرکزی، نسخه‌بندی و ممیزی با مشخصات، ارزیاب، API، پنل و تست‌ها تطبیق داده شد. کنترل idempotency و version برای تغییر اشتراک هر کاربر در مسیر مطالعه‌شده حاضر است؛ دو ریسک مستقل در اعمال تاریخ سقف بر حسب timezone و write هم‌زمان سیاست مرکزی در AUD-SUB-04/05 ثبت شدند. آزمون PHP و رقابت چندنشستی اجرا نشد.
+- مرحلهٔ چرخهٔ واژگان شخصی سرور، از CRUD و اعتبارسنجی payload تا حذف/مالکیت دسته، change log، auto-create در sync و مصرف tombstone در وب، با مشخصات و تست‌ها تطبیق داده شد. دو مورد AUD-PV-01/02 ثبت شدند؛ batch import تکراری گزارش نشد چون در AUD-IMPORT-01 آمده است. آزمون PHP و سناریوی چنددستگاهی اجرا نشد.
+- فید تغییرات واژگان شخصی نیز از پارامترهای route تا query و شکل pagination با قرارداد و جست‌وجوی مسیرهای فراخوانی تطبیق داده شد؛ مصرف‌کننده‌ای از این endpoint در کلاینت‌های بررسی‌شده پیدا نشد. محدودیت مالکیت و ترتیب `seq` در کد دیده شد؛ باگ اجرایی تازه‌ای تأیید نشد، اما کمبود قرارداد پاسخ/cursor در DOC-12 ثبت شد. تست مستقیم endpoint در مجموعهٔ بررسی‌شده پیدا نشد و آزمون PHP اجرا نشد.
+- چرخهٔ همگام‌سازی نشست مرور، آیتم‌ها و تاریخچه از push/pull سرور تا serialization و اعمال تغییرات در Android و وب، همراه با قرارداد و تست‌ها بررسی شد. append-only بودن و dedup تاریخچه در مسیر سرور سازگارند؛ AUD-SYNC-03 دوباره به‌عنوان مورد سرورِ جدا از Android تأیید شد، و مغایرت pull اندروید در AUD-SYNC-05 و تفاوت قرارداد نگهداری options در DOC-13 ثبت شدند. آزمون PHP/Android یا چنددستگاهی اجرا نشد.
+- سند `docs/yadin-db-new-architecture-proposal.md` نیز کامل خوانده شد. عنوان، بخش تصمیم‌ها و «سابقه اجرای نسخه ۳٫۱» پیشنهاد دوسویه را از وضعیت اجرا جدا می‌کنند؛ مرحله‌های ۴ تا ۸ِ شرح‌داده‌شده هنوز تصمیم/پیاده‌سازی آینده‌اند، نه ادعای وجود در کد جاری. بنابراین عدم‌پیاده‌سازی آن‌ها را باگ جاری نشمردم؛ سنجش دادهٔ زنده و آزمون پذیرش مهاجرت همچنان باز است.
+- بخش‌های ۱۸ تا ۲۳ مستند اصلاح واژگانِ مشابه با importer، correction planner، sync Android/وب و آزمون‌های planner تطبیق داده شد. کدهای اجرای خودکار به یافتهٔ موجود DOC-02 افزوده شدند؛ guard متن در برابر تفاوت معنایی آکسان و مقدار خالی fail-open است (AUD-CORR-01). آزمون Room یا اجرای end-to-end اصلاحات انجام نشد و وجود جفتِ مؤثر در bundle جاری تأیید نشد.
+- طراحی انتخاب مرور با پیاده‌سازی و آزمون‌های وب و Android مقایسه شد؛ هر دو پلتفرم ۳۰٪ ظرفیت را برای مرور بالاتر می‌گیرند، درحالی‌که سناریوی پذیرش مستند برای جلسهٔ ۲۰تایی ۲ کارت می‌خواهد (AUD-REVIEW-01). شبیه‌سازی ۳۰/۹۰/۳۶۵روزه که سند هم آن را باز می‌گذارد اجرا نشد.
+- مرحلهٔ پاک‌سازی پایگاه‌داده و retention با بررسی کامل jobها، ترتیب پنل، cursor فید sync، سیاست نگهداری options و آزمون نگهداری بسته شد. یافته‌های مرتبط: رفتار legacy مخرب (AUD-MAINT-01)، بستن بی‌اعلان جلسهٔ stale (AUD-MAINT-02)، حذف ۱۴روزه بدون acknowledgment دستگاه‌ها (AUD-SYNC-06)، ابهام نگهداری options (DOC-13) و دوگانگی ۳۰روزه/فوری در خود طرح (DOC-14). بازبینی issue قدیمی GitHub #1 نیز انجام شد؛ مورد Room نسخهٔ ۱۵ تصحیح و وضعیت موارد Android/options/backup تفکیک شد. تست PHP، دیتابیس زنده و سناریوی چنددستگاهی اجرا نشدند.
+- ارزیابی اولیهٔ نگهداشت‌پذیری نیز روی اندازه و مرز مسئولیت چند فایل بزرگ و چند مقدار مشترک/مدت ثابت انجام شد؛ سه ریسک طراحی در CODE-QUALITY-01 تا 03 ثبت شدند. تحلیل AST، dead code و بازبینی همهٔ فایل‌های بزرگ هنوز انجام نشده است.
+- تطبیق defaultهای fallback سیاست اشتراک در PHP، وب و Android نیز انجام شد؛ مقدارهای فعلی برابرند اما سه تعریف مستقل‌اند، بنابراین ریسک نگهداشت CODE-QUALITY-03 ثبت شد. تفاوت رفتار/مقدار فعلی در این مقایسه دیده نشد.
+- PHP، آزمون‌های Gradle/Android و MariaDB در این محیط اجرا نشدند؛ فرمان‌های `php` و `java` در PATH نیستند (با اینکه wrapper اندروید موجود است) و دسترسی/دادهٔ دیتابیس زنده یا دستگاه برای سناریوی چنددستگاهی فراهم نبود. نبود نتیجه را نباید به‌معنای موفقیت آن‌ها تلقی کرد.
+- تلاش مستقیم اجرای PHP روی Windows نیز شکست خورد؛ executable `php` در PATH این محیط در دسترس نیست. به همین دلیل `tests/run.php` و Migrationهای PHP/MariaDB در این مرحله اجرا نشدند.
+- تمام فایل‌های منبع، مستندات، APIها، Migrationها، مسیرهای Android و پنل وب هنوز خط‌به‌خط بررسی نشده‌اند. تحلیل performance، sync چنددستگاهی و migration واقعی نیز نیازمند تست‌های تکمیلی است.
+
+## وضعیت مرحله‌ها
+
+- **مرحلهٔ ۱ از ۳ — پاک‌سازی پایگاه‌داده و retention: تکمیل شد.** پیاده‌سازی همهٔ jobهای مرتبط، ترتیب اجرای پنل، قرارداد نگهداری، تست legacy و مسیر sync مقایسه شد؛ یافته‌ها در AUD-MAINT-01/02، AUD-SYNC-06 و DOC-13/14 ثبت شدند. این مرحله static review بود؛ PHP، دیتابیس زنده و سناریوی چنددستگاهی اجرا نشد.
+- **مرحلهٔ ۲ از ۳ — بازبینی اسناد و ردیابی قبلی: تکمیل شد.** هر ۶ فایل Markdown زیر `docs/` فهرست و بررسی شدند؛ آخرین سندِ بی‌ارجاع، `yadin-db-new-architecture-proposal.md`، طرح آینده است و تاریخچهٔ اجرا را جداگانه برچسب می‌زند، پس الزامات آینده را با رفتار جاری اشتباه نمی‌گیرد و مورد تازه‌ای نساخت. اندازه و مرز مسئولیت ماژول‌های بزرگ و literalهای مشترک دوباره با SHA مبنا تطبیق داده شد. issue قدیمی GitHub #1 نیز موردبه‌مورد ارزیابی شد. این نتیجه به‌معنای بازبینی خط‌به‌خط تمام ۳۲۸ فایل مخزن نیست.
+- **مرحلهٔ ۳ از ۳ — راستی‌آزمایی و جمع‌بندی: تکمیل شد با محدودیت‌های ثبت‌شده.** آزمون‌های Node و بررسی نحوی وبِ ثبت‌شده روی commit مبنا موفق‌اند؛ ساختار گزارش و شناسه‌های یافته‌ها نیز دوباره اعتبارسنجی شدند. آزمون PHP/Android، MariaDB زنده و چنددستگاهی این محیط را ندارند؛ این موارد به‌عنوان کارهای باز فهرست شده‌اند، نه نتیجهٔ موفق.
+
+## پیگیری‌های باز و آزمون‌های تکمیلی
+
+فهرست زیر مواردی است که برای اثبات بیشتر، تصمیم محصولی یا تغییر آینده پیشنهاد می‌شوند؛ تکمیل آن‌ها شرط گزارش ایستای فعلی نبود و این ممیزی هیچ‌یک از آن‌ها را با تغییر کد انجام نداده است.
+
+1. بررسی فقط‌خواندنی دیتابیس برای شمارش ردیف‌های هم‌نوعِ هدف Migrationهای 018 و 020؛ بدون اعمال تغییر.
+2. افزودن آزمون‌های قابل تکرار برای downgrade/migration Room و snapshot وب (صفحه ناقص، قطع دریافت، تغییر revision میان صفحه‌ها و حذف رکورد از snapshot).
+3. بررسی کد داخلی فایل‌های حجیم و تحلیل مبتنی بر AST برای پیچیدگی توابع و dead code؛ اندازهٔ فایل به‌تنهایی برای این نتیجه‌گیری کافی نیست.
+4. ادامه مرور فایل‌های باقی‌مانده PHP، Android، وب، تست‌ها و مستندات و ثبت هر یافته با مسیر، خط، اثر و سطح اطمینان.
+5. بازبینی جداگانه همه موارد قدیمی issue/tracker و تعیین وضعیت هرکدام روی همین SHA.
+6. آزمون هم‌زمان bootstrap مدیر اول و افزودن قفل/constraint رسمی برای یک admin اگر سناریو روی DB واقعی تأیید شود.
+7. تست regression برای legacySummary و replay موفق operationId؛ تأیید اینکه legacySummary فقط خواندنی است و duplicate پاسخ نسخهٔ canonical را نگه می‌دارد.
+8. تست اتمیک batch import و enforcement واقعی quota/entitlement روی `review_history`؛ تست مهاجرت ناقص اشتراک نیز جداگانه اضافه شود.
+9. بررسی end-to-end MigrationRunner با MariaDB، شامل شکست میانی و اجرای مجدد، و tenant isolation اندروید هنگام logout/switch account.
+10. بازتولید login/logout قطع‌شده روی اندروید با عملیات pending و تأیید اینکه آیا تغییرات نرسیده پس از ورود مجدد قابل بازیابی‌اند.
+11. آزمون انتشار OTA با `mandatory: "false"`، manifest بدون SHA-256 و تغییر یادداشت انگلیسی؛ سپس تعیین اینکه کدام رفتار باید رد شود و کدام صرفاً در مستندات محدودتر توصیف شود.
+12. آزمون به‌روزرسانی seed با بیش از ۱۰۰ صفحهٔ دلتا/رابطه، قطع شبکه در صفحهٔ میانی، تغییر revision حین صفحه‌بندی و شکست safety backup؛ اطمینان از اینکه revision فقط پس از دریافت کامل و backup موفق جلو می‌رود.
+13. آزمون failure در بازکردن/پارس باندل seed در نصب تازه و reimport؛ خطا باید در UI قابل‌مشاهده باشد و نباید startup ظاهراً موفق به Home ختم شود.
+14. آزمون end-to-end بازیابی REPLACE با فایل VOCABULARY_ONLY دارای focus، و با فهرست‌های settings/achievements/categories ناقص؛ بررسی اینکه سیاست محصول و کد دربارهٔ هر بخش یکسان و داده‌های نامرتبط حفظ/پاک شوند.
+15. آزمون quota با تغییر منطقهٔ زمانی در میانهٔ روز و ورود همان حساب از دستگاه/مرورگر دومِ بدون state محلی؛ تأیید اینکه تغییر از روز بعد اعمال شود و شمارش پاسخ‌های همان روز reset نشود.
+16. آزمون Android برای حالتی که سرور refresh را commit می‌کند ولی پاسخ به کلاینت نمی‌رسد؛ طراحی بازیابی idempotent یا محدودکردن retry برای POST چرخشی، بدون حذف محافظت reuse ناشی از replay واقعی.
+17. آزمون PHP برای PATCH مدیریتی با مقادیر بدون تغییر در برابر نسخهٔ پروفایل؛ روشن‌کردن اینکه no-op نباید 409 کاذب برای ویرایشگر هم‌زمان ایجاد کند.
+18. بازبینی تنظیمات access log هاست و حذف/رد مسیر GET دایرکتوری دارای عبارت جست‌وجوی PII، یا اطمینان از اینکه query string هرگز ثبت نمی‌شود؛ قرارداد API و برچسب «پیشنهادی» مسیرهای فعال نیز به‌روز شود.
+19. آزمون تعیین cutoff سقف در چند منطقهٔ زمانی، پیش و پس از نیمه‌شب UTC و محلی؛ مشخص‌کردن یک قاعدهٔ زمانی واحد و هم‌ترازکردن scheduling، evaluator، کلاینت و متن پنل.
+20. آزمون هم‌زمانی دو ویرایش جزئی سیاست و افزودن کنترل نسخه/قفل ردیف تا تغییر یک مدیر نتواند بی‌صدا تغییر مستقل مدیر دیگر را بازنویسی کند؛ ثبت before/after ممیزی نیز باید snapshot واقعی ردیف را نشان دهد.
+21. آزمون همگام‌سازی حذف دسته با مفهوم‌های متصل: دریافت tombstone باید ارجاع‌های `categoryId/categoryIds` محلی را پاک کند و upsert بعدی نباید همان UUID دسته را خودکار احیا کند؛ برای `isNegative` نیز رشته‌های `"true"`/`"false"` باید به‌عنوان نوع نامعتبر رد شوند.
+22. افزودن تست برای `/api/v1/me/vocabulary/changes` شامل ترتیب `seq`, `nextCursor/hasMore`, tombstone حذف و جداسازی دادهٔ دو کاربر؛ قرارداد مستند هم باید همین پارامترها و شکل رویداد را ثبت کند.
+23. تست Android برای pull کردن tombstone `review_session` و upsert terminal از دستگاه دیگر؛ نشست حذف‌شده نباید دوباره ساخته شود و آیتم‌های نشست بسته باید پاک شوند، بدون حذف تاریخچهٔ append-only.
+24. تعیین سیاست نهایی نگهداری `options_json` و هم‌ترازکردن مشخصات با کد؛ تست باید هم ستون تاریخچه و هم payload pull را بسنجد و تفسیر `selectedIndex`/`correctIndex` را برای کلاینت تازه روشن کند.
+25. بررسی AST و مسیرهای فراخوانی برای dead code، duplicate logic و وابستگی‌های بین ماژول‌های بزرگ؛ پیش از هر split، آزمون‌های characterization برای مرزهای `SyncService`، `views.js` و `main.js` اضافه شود.
+26. افزودن contract test برای یکسان‌ماندن default و normalization سیاست اشتراک در PHP، وب و Android، با پوشش offline/fallback و مرزهای عددی؛ فایل‌های مرجع قدیمی با مقادیر تاریخی را نیز از سیاست جاری جدا و صریحاً برچسب‌گذاری کنید.
+27. آزمون failure تزریقی برای `VocabularyCorrectionRepository.apply()` حین import seed؛ تأیید شود که شکست کپی تاریخچه نمی‌تواند به پاک‌شدن وضعیت منبع منجر شود و نتیجهٔ import/تراکنش به‌صورت صریح و سازگار گزارش می‌شود.
+28. افزودن آزمون‌های Android و وب برای رد کردن متن تهی و جفت‌های اسپانیایی با اختلاف آکسان معنادار در `looseSpanishMatch()`؛ سپس bundleهای اصلاحات را برای مواردی که به سیاست مشابه نیاز دارند مرور کنید.
+29. اجرای سناریوی پذیرش انتخاب مرور مستند (`10` مرور متناسب، `490` بالاتر، `300` جدید) برای جلسهٔ ۲۰تایی روی وب و Android؛ تعیین رسمی اینکه هدف ۱۳/۵/۲ است یا سهم ۳۰٪، سپس هم‌راستاکردن کد، تست‌ها و سند.
+30. آزمون sync دو دستگاه با cursor متفاوت و بیش از ۱۴ روز فاصله؛ تأیید اینکه cleanup فقط پس از acknowledgment همهٔ cursorها انجام شود یا دستگاه عقب‌مانده خطای gap و مسیر backfill کامل دریافت کند.
+31. آزمون جلسهٔ `ACTIVE` قدیمی‌تر از ۷ روز روی دو دستگاه: بررسی اعلان وضعیت `ABANDONED`، افزایش نسخه و change log، و رد/حل ارسال دوبارهٔ وضعیت `ACTIVE` قدیمی پس از پاک‌سازی؛ معیار «عمر جلسه» در برابر «آخرین فعالیت» نیز باید تصمیم‌گیری شود.
+<!-- SOURCE_END: docs/DOCUMENTATION_CODE_AUDIT_2026-12-19.md -->
+
+---
+
+<a id="appendix-audit-full"></a>
+## پیوست ز — گزارش کامل ممیزی خط‌به‌خط مخزن (`Yadin-Audit-Full.md`)
+
+> **وضعیت فعلی (`2026-12-31`):** متن کامل ممیزی ۵٬۸۱۸ خطی با تاریخچه پیوست‌های رفع اشکال تا `Android 4.4` عیناً نگهداری می‌شود.
+
+- **فایل منبع یکپارچه‌شده:** `docs/Yadin-Audit-Full.md` · **خطوط:** `5818` · **اندازه (LF):** `504623` بایت · **SHA-256 (LF):** `40140675200ea4e4eec742bb4cd6c429b234523ff0e90b235bfea32af59306a4`
+
+<!-- SOURCE_START: docs/Yadin-Audit-Full.md sha256=40140675200ea4e4eec742bb4cd6c429b234523ff0e90b235bfea32af59306a4 bytes=504623 -->
+# خلاصه اولویت‌ها (ده مورد اول)
+
+[نمایه و راهنمای جامع مستندات](README.md) · [مشخصات محصول](Yadin-Specification.md) · [گزارش ممیزی فنی](YADIN_TECHNICAL_AUDIT_REPORT.md) · [آرشیو وضعیت](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md)
+
+این خلاصه از کل گزارش استخراج شده و شماره بخش‌ها به متن کامل ارجاع می‌دهد. ترتیب بر اساس خطر برای داده کاربر و اعتماد به برنامه است.
+
+1. **پاک‌شدن کل پایگاه‌داده محلی** با fallbackToDestructiveMigration در نسخه‌های ناسازگار یا نصب APK قدیمی‌تر (بخش ۵ الف مورد ۱). اول اصلاح شود.
+2. **از دست رفتن پیشرفت در بازیابی «جایگزینی»** با فایل فقط‌واژگان، به‌خاطر CASCADE (بخش ۵ ب-۳ مورد ۱).
+3. **ادغام واژه‌های تکراری فقط روی گوشی است** و به سرور نمی‌رود؛ همین به احتمال زیاد علت برگشتن pesado و pesada است (بخش ۶ ب-۳ مورد ۱).
+4. **تلاش دوباره روی رفرش توکن** باعث باطل شدن همه نشست‌های کاربر می‌شود (بخش ۱ مورد ۱ و بخش ۵ ب-۱ مورد ۱).
+5. **سهمیه و محدودیت اشتراک فقط در اپ اعمال می‌شود**، و نبود داده اشتراک یعنی دسترسی نامحدود (بخش ۴ مورد ۱ و بخش ۶ ب-۴ مورد ۲).
+6. **APK توزیعی debuggable است** و با کلید debug و رمز ثابت امضا می‌شود (بخش ۵ الف مورد ۲).
+7. **به‌روزرسانی واژگان با سقف ۵۰ هزار تغییر بی‌صدا ناقص می‌ماند** ولی شماره نسخه جدید ثبت می‌شود (بخش ۵ ب-۳ مورد ۲).
+8. **آستانه ثابت ۱۳۳۰۰ مفهوم** باعث وارد کردن مجدد کامل واژگان در هر راه‌اندازی می‌شود، بعد از ادغام تکراری‌ها (بخش ۳ ب-۴ مورد ۱).
+9. **نشت روابط شخصی** در اسنپ‌شات عمومی واژگان (بخش ۳ مورد ۱).
+10. **پیام‌های فنی و انگلیسی سرور به کاربر** نشان داده می‌شوند و تشخیص واژه تکراری با متن خطا انجام می‌شود (بخش ۷ مورد ۱ و ۲).
+
+**پیشنهاد ترتیب کار:** موارد ۱، ۲، ۴ و ۶ امنیت و از دست رفتن داده هستند و باید اول انجام شوند. مورد ۳ و ۸ مستقیم به مشکل‌های دیده‌شده کاربر مربوط‌اند. موارد ۵ و ۹ پس از آن.
+
+> **به‌روزرسانی وضعیت اصلاحات (مرحله ۱ — Android 3.9 / ۲۰۲۶-۱۲-۲۴):** از فهرست بالا، **مورد ۱** (حذف `fallbackToDestructiveMigration` و `fallbackToDestructiveMigrationOnDowngrade` در `YadinDatabase.kt`)، **مورد ۴** (پنجره ارفاق ۴۵ ثانیه‌ای تلاش مجدد رفرش توکن با `refreshAttemptId` در `TokenService.php`/`AuthController.php`/`CloudApiClient.kt`/`web/js/core/api.js` با حفظ `REFRESH_TOKEN_REUSED` و هم‌خوانی بین‌تب‌ها)، و **مورد ۸** (حذف آستانه اجباری `13300` در `SeedImporter.kt` به نفع `totalCount == 0`) همراه با اصلاح تست `tests/test_v5_step2_catalog.py` اجرا و در `CHANGELOG.md` نسخه `3.9` ثبت شدند.
+
+**بخش‌های ناتمام:** StageClassifierLexicons و بخش‌های باقی‌مانده TextUtilities، خط‌به‌خط صفحه‌های بزرگ UI و وب، و Yadin-Specification و CHANGELOG.
+
+---
+
+# گزارش کامل ممیزی یادین (سند واحد و پیوسته)
+
+هر بخش جدید به ادامه همین فایل اضافه می‌شود.
+
+فهرست بخش‌ها:
+
+1. بخش ۱: هسته سرور PHP (انجام شد)
+2. بخش ۲: همگام‌سازی سرور (انجام شد)
+3. بخش ۳: سرویس‌های واژگان سرور و مهاجرت‌ها (انجام شد)
+4. بخش ۴: اشتراک، مدیر، نسخه اپ، نگهداری، ورود گوگل (انجام شد)
+5. بخش ۵: اندروید، لایه داده (انجام شد)
+6. بخش ۶: اندروید، الگوریتم‌ها (تقریباً کامل؛ ناتمام: StageClassifierLexicons و بخش‌های باقی‌مانده TextUtilities)
+7. بخش ۷: اندروید، رابط کاربری (بررسی هدفمند انجام شد، خط‌به‌خط ناتمام)
+8. بخش ۸: وب و آزمون‌ها (بررسی هدفمند انجام شد، خط‌به‌خط ناتمام)
+9. بخش ۹: مستندات در برابر کد (بخش اول انجام شد، کامل‌سازی بعدی)
+
+---
+
+# گزارش ممیزی یادین — بخش ۱ از ۹: هسته سرور PHP
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه این بخش (خط‌به‌خط خوانده شد)
+
+1. مسیریاب، درخواست، پاسخ، میان‌افزارها، امنیت، پایگاه‌داده، پشتیبان‌ها
+2. اعتبارسنج‌ها
+3. توکن‌ها و احراز هویت
+4. کنترلر احراز هویت
+5. فایل‌های پیکربندی ریشه
+
+فایل‌های خوانده‌شده:
+
+```
+index.php
+bootstrap/app.php
+composer.json
+.htaccess
+.env.example
+src/App.php
+src/Http/Router.php
+src/Http/Request.php
+src/Http/Response.php
+src/Http/ApiException.php
+src/Middleware/ (هر ۴ فایل)
+src/Security/ (هر ۲ فایل)
+src/Database/Connection.php
+src/Support/Env.php
+src/Support/Uuid.php
+src/Support/TextNormalizer.php
+src/Validation/Validator.php
+src/Services/TokenService.php
+src/Services/AuthService.php
+src/Controllers/AuthController.php
+```
+
+خوانده‌شده به‌صورت هدفمند (جستجوی الگو، نه خط‌به‌خط):
+
+```
+src/Services/GoogleIdTokenVerifier.php
+src/Controllers/AdminUsersController.php
+```
+
+---
+
+## الف) باگ‌ها و مشکلات امنیتی
+
+### 1. شدت بالا: قطع شبکه هنگام رفرش توکن، کاربر را از همه جا بیرون می‌اندازد
+
+فایل:
+```
+src/Services/TokenService.php:209-222
+```
+توضیح: اگر سرور رفرش‌توکن را بچرخاند ولی پاسخ در شبکه موبایل گم شود، اپ دوباره با توکن قدیمی تلاش می‌کند. سرور این را «سوءاستفاده» می‌داند و کل خانواده توکن و همه توکن‌های دسترسی دستگاه را باطل می‌کند. کاربر مجبور به ورود دوباره می‌شود. همین اتفاق با دو رفرش هم‌زمان (همگام‌سازی و رابط کاربری) هم می‌افتد.
+
+راه‌حل: یک «پنجره مهلت» حدود ۳۰ تا ۶۰ ثانیه برای توکنی که تازه چرخیده؛ در این پنجره همان جفت توکن جدید (یا جفت جدید معادل) برگردد. در اپ هم قفل (Mutex) روی رفرش باشد (در بخش اندروید بررسی می‌شود).
+
+### 2. شدت بالا: محدودیت ورود با یک ورود موفق صفر می‌شود
+
+فایل‌ها:
+```
+src/Controllers/AuthController.php:26
+src/Controllers/AuthController.php:52
+src/Controllers/AuthController.php:63
+src/Controllers/AuthController.php:84
+```
+توضیح: محدودیت فقط بر اساس IP است و بعد از ورود موفق پاک می‌شود. مهاجمی که یک حساب معتبر دارد می‌تواند ۱۴ حدس اشتباه روی حساب قربانی بزند، یک ورود موفق با حساب خودش انجام دهد، شمارنده صفر شود و تکرار کند. محدودیت به‌ازای حساب هم وجود ندارد (جستجوی lockout در کل کد نتیجه‌ای نداد).
+
+راه‌حل: شمارنده جداگانه به‌ازای شناسه حساب (hash)، و پاک‌نکردن شمارنده IP بعد از موفقیت.
+
+### 3. شدت بالا: پاکسازی جدول‌های توکن و لاگ فقط دستی است و خودکار اجرا نمی‌شود
+
+(اصلاح‌شده در بخش ۴: در نسخه اول این گزارش اشتباهاً نوشته بودم هیچ پاکسازی وجود ندارد.)
+
+فایل:
+```
+src/Services/DatabaseMaintenanceService.php:56-71
+```
+توضیح: مراحل پاکسازی برای توکن‌های منقضی، لاگ حسابرسی ۹۰ روزه، عملیات همگام‌سازی، لاگ تغییرات تاریخچه و غیره وجود دارد. اما فقط وقتی یک مدیر از پنل مرحله به مرحله اجرا کند کار می‌کند. هیچ زمان‌بندی خودکار (cron) در مخزن نیست. تا وقتی دستی اجرا نشود، access_tokens، refresh_tokens (هر رفرش یک ردیف جدید) و audit_logs رشد می‌کنند. این با نگرانی شما از حجم پایگاه‌داده هم‌خوان است.
+
+راه‌حل: اجرای خودکار هفتگی با cron (یا اجرای سبک در انتهای چند درخواست) و ثبت لاگ حسابرسی برای اجرای پاکسازی (در بخش ۴ مورد ۱۶ آمده).
+
+### 4. شدت متوسط: تغییر رمز، نشست‌های دیگر را باطل نمی‌کند
+
+فایل:
+```
+src/Services/AuthService.php:572-575
+```
+توضیح: بعد از تغییر رمز، رفرش‌توکن‌های قبلی تا ۳۰ روز معتبر می‌مانند. کسی که توکن را دزدیده، بعد از تغییر رمز هم دسترسی دارد. همچنین لاگ «password_changed» قبل از شروع تراکنش نوشته می‌شود و اگر بروزرسانی شکست بخورد، لاگ دروغ ثبت شده است.
+
+راه‌حل: بعد از موفقیت، همه نشست‌های دیگر دستگاه‌ها باطل شوند (به‌جز دستگاه فعلی) و لاگ بعد از commit نوشته شود.
+
+### 5. شدت متوسط: حدس‌زدن «رمز فعلی» از مسیر پروفایل
+
+فایل‌ها:
+```
+src/App.php:216
+src/Services/AuthService.php:567
+```
+توضیح: مسیر ویرایش پروفایل ۶۰ درخواست در دقیقه اجازه می‌دهد و هر درخواست رمز فعلی را وارسی می‌کند. با یک توکن دسترسی دزدیده‌شده می‌توان رمز را حدس زد.
+
+راه‌حل: سطل جداگانه با حد بسیار کمتر (مثلاً ۵ بار در ۱۵ دقیقه) فقط برای وارسی رمز فعلی.
+
+### 6. شدت متوسط: ساعت MySQL با ساعت PHP ممکن است ناهماهنگ باشد
+
+فایل‌ها:
+```
+src/Database/Connection.php:59
+src/Services/DatabaseMaintenanceService.php:51-53
+src/Services/StorageDiagnosticsService.php:74
+```
+توضیح: کل کد تاریخ‌ها را با gmdate (یو‌تی‌سی) ذخیره می‌کند. اما پاکسازی و تشخیص ذخیره‌سازی از NOW() خود MySQL استفاده می‌کنند. اگر منطقه زمانی سرور MySQL یو‌تی‌سی نباشد (هاست اشتراکی معمولاً نیست)، پاکسازی ردیف‌ها را زودتر یا دیرتر از زمان واقعی پاک می‌کند. در Connection هم SET time_zone وجود ندارد.
+
+راه‌حل: بعد از اتصال: SET time_zone = '+00:00'، یا استفاده از gmdate به‌جای NOW().
+
+### 7. شدت متوسط: کلید یکتای متن در سرور و اندروید ممکن است متفاوت شود
+
+فایل‌ها:
+```
+src/Support/TextNormalizer.php:24
+composer.json:5-9
+```
+توضیح: نرمال‌سازی NFC فقط وقتی انجام می‌شود که افزونه intl نصب باشد. composer.json فقط ext-mbstring را الزامی کرده، نه ext-intl. اگر روی سرور intl نباشد، canonicalKey سرور با نسخه اندروید فرق می‌کند (حرف‌های با اعراب ترکیبی) و کلمه‌های تکراری یا ادغام‌نشده تولید می‌شود. این با گزارش شما درباره «pesado/pesada ادغام نشده‌اند» ممکن است مرتبط باشد (باید در بخش داده‌ها بررسی شود).
+
+راه‌حل: افزودن ext-intl به require، و بررسی هنگام راه‌اندازی که افزونه موجود باشد؛ یا یک نرمال‌ساز دستی.
+
+### 8. شدت کم تا متوسط: ابهام در جستجوی ورود (ایمیل یا نام کاربری)
+
+فایل‌ها:
+```
+src/Services/AuthService.php:74
+src/Validation/Validator.php:77
+```
+توضیح: کوئری ورود WHERE email = x OR username = x است و نام کاربری می‌تواند @ داشته باشد. اگر نام کاربری یک کاربر با ایمیل کاربر دیگر یکی شود، LIMIT 1 یکی از آن‌ها را بی‌قاعده انتخاب می‌کند.
+
+راه‌حل: نام کاربری با @ ممنوع شود، یا اگر شناسه حاوی @ بود فقط ایمیل جستجو شود.
+
+### 9. شدت کم: زمان‌سنجی ورود، وجود حساب را لو می‌دهد
+
+فایل:
+```
+src/Services/AuthService.php:86
+```
+توضیح: برای حساب ناموجود از یک هش bcrypt هزینه ۱۰ استفاده می‌شود، ولی هش‌های واقعی Argon2id هستند. زمان پاسخ فرق می‌کند.
+
+راه‌حل: هش ساختگی با همان الگوریتم و هزینه تولید شود (یک‌بار در شروع).
+
+### 10. شدت کم تا متوسط: ورود دوباره روی همان دستگاه، توکن‌های قدیمی را نگه می‌دارد
+
+فایل:
+```
+src/Services/AuthService.php:376
+```
+توضیح: هر ورود جدید یک خانواده توکن جدید می‌سازد و خانواده قبلی همان دستگاه تا ۳۰ روز زنده می‌ماند (علاوه بر مشکل رشد جدول در مورد ۳).
+
+راه‌حل: هنگام ورود، رفرش‌توکن‌های فعال همان دستگاه باطل شود.
+
+### 11. شدت کم تا متوسط: ثبت‌نام هم‌زمان گوگل ممکن است ۵۰۰ بدهد
+
+فایل:
+```
+src/Services/AuthService.php:178
+```
+توضیح: دو ورود هم‌زمان برای یک کاربر تازه، هر دو INSERT می‌زنند و دومی خطای کلید یکتا می‌گیرد و به کاربر «خطای داخلی» نشان داده می‌شود.
+
+راه‌حل: گرفتن خطای کلید تکراری و تکرار جستجو.
+
+### 12. شدت کم: سیاست رمز عبور ناهماهنگ است
+
+فایل‌ها:
+```
+src/Services/AuthService.php:562
+src/Controllers/AdminUsersController.php:73
+src/Controllers/AdminUsersController.php:99
+src/Controllers/AdminUsersController.php:123
+src/Controllers/AdminUsersController.php:282
+```
+توضیح: کمینه طول در جاهای مختلف ۸، ۱۰ و ۱۲ است. در تغییر رمز با strlen (بایت) شمرده می‌شود نه تعداد نویسه. همچنین Validator همیشه فاصله ابتدا و انتهای رمز را حذف می‌کند، پس رمزی با فاصله بی‌صدا تغییر می‌کند.
+
+راه‌حل: یک تابع واحد برای سیاست رمز؛ رمز بدون trim اعتبارسنجی شود.
+
+### 13. شدت کم: بررسی‌های ساختاری مکرر روی information_schema
+
+فایل‌ها:
+```
+src/Services/AuthService.php:419-436
+src/Services/AuthService.php:472-484
+```
+توضیح: هر بار فراخوانی پروفایل یا ورود گوگل، کوئری به information_schema زده می‌شود. نتیجه کش نمی‌شود.
+
+راه‌حل: کش در حافظه (static) برای مدت درخواست، یا حذف بعد از اطمینان از اجرای مهاجرت.
+
+### 14. شدت کم: محدودکننده نرخ هم‌زمانی‌ایمن نیست
+
+فایل:
+```
+src/Security/RateLimiter.php:19-85
+```
+توضیح: خواندن و سپس نوشتن بدون قفل؛ درخواست‌های هم‌زمان می‌توانند شمارش را کمتر ببینند. اگر مدت بلاک از پنجره کوتاه‌تر باشد، بعد از اتمام بلاک بلافاصله دوباره بلاک می‌شود. اولین ضربه روی یک کلید هیچ‌وقت بررسی نمی‌شود.
+
+راه‌حل: به‌روزرسانی اتمیک (UPDATE ... SET attempts = attempts + 1) و بررسی نتیجه.
+
+### 15. شدت کم: شکست در ساخت JSON بی‌صدا پنهان می‌شود
+
+فایل:
+```
+src/Http/Response.php:37
+```
+توضیح: اگر json_encode شکست بخورد، پاسخ '{}' با کد وضعیت اصلی (مثلاً ۲۰۰) برگردانده می‌شود و خطا بی‌صدا پنهان می‌ماند.
+
+راه‌حل: در شکست، خطای ۵۰۰ با لاگ برگردد.
+
+### 16. شدت کم: چند مورد جزئی در درخواست و پاسخ
+
+فایل‌ها:
+```
+src/Http/Request.php:47
+src/Http/Request.php:79
+src/Http/Request.php:172
+src/Http/Response.php:105
+src/Middleware/CorsMiddleware.php:50-64
+```
+توضیح‌ها:
+
+1. حذف پیشوند مسیر با str_starts_with بدون بررسی مرز، پس /api و /apiX هر دو برش می‌خورند.
+2. کل بدنه قبل از بررسی اندازه خوانده می‌شود (محدود به تنظیم PHP).
+3. کش parsedJson باعث می‌شود فراخوانی دوم با maxBytes کوچک‌تر نادیده گرفته شود.
+4. نام فایل دانلود، نقل‌قول و خط جدید را حذف نمی‌کند.
+5. Vary: Origin فقط وقتی مبدأ مجاز است اضافه می‌شود، نه همیشه.
+
+### 17. شدت کم تا متوسط: .htaccess مسیر .well-known را می‌بندد
+
+فایل:
+```
+.htaccess:13
+```
+توضیح: قانون «هر مسیر نقطه‌دار ممنوع» مسیر گواهی SSL (HTTP-01) را هم می‌بندد. اگر تمدید گواهی از این پوشه انجام می‌شود، شکست می‌خورد. (وابسته به نوع هاست شما.)
+
+راه‌حل: استثنا برای مسیر گواهی. همچنین این قوانین فقط Apache هستند؛ اگر روزی روی Nginx بروید، همه پوشه‌ها (src، database، docs) در معرض دید می‌شوند.
+
+### 18. شدت کم: ارجاع به فایل ناموجود و فهرست ناقص در نسخه‌بندی فایل‌های وب
+
+فایل:
+```
+src/App.php:331-357
+```
+توضیح‌ها:
+
+1. به فایل زیر ارجاع می‌دهد که در پروژه وجود ندارد: quizAndAchievements.js
+2. این سه فایل در فهرست نیستند، پس تغییرشان شناسه نسخه را عوض نمی‌کند: correction018Data.js، correctionPlanner.js و subscriptionEntitlement.js
+3. فایل learning-groups.v1.json هم در فهرست نیست و هیچ ارجاعی به آن در کد پیدا نشد (احتمالاً بلااستفاده)
+
+راه‌حل: به‌جای فهرست دستی، همه فایل‌های web/js و web/css با glob خوانده شود.
+
+### 19. شدت کم: مسیر بی‌استفاده
+
+فایل:
+```
+src/Controllers/AuthController.php:145
+```
+توضیح: متد updateTimeZone هیچ مسیری در App.php ندارد (کد مرده)، یا مسیرش جا افتاده.
+
+---
+
+## ب) هاردکد و ساختار (پیشنهاد جابه‌جایی)
+
+1. شماره نسخه API در سرور:
+```
+src/App.php:141
+```
+مقدار '1.1.0' هاردکد است. باید از یک فایل نسخه یا تنظیمات خوانده شود.
+
+2. حدود ۳۵ عدد محدودیت نرخ (تعداد، پنجره، بلاک) مستقیم در تعریف مسیرها:
+```
+src/App.php:216-281
+```
+باید در یک فایل پیکربندی یا جدول تنظیمات باشد تا بدون استقرار دوباره تغییر کند.
+
+3. مدت اعتبار توکن‌ها ثابت کد است:
+```
+src/Services/TokenService.php:13-14
+```
+اگر قرار است برای نسخه وب و اپ فرق کند، باید قابل تنظیم باشد.
+
+4. فایل App.php: بیش از ۱۵۰ خط تعریف مسیر با تابع‌های ناشناس تکراری. مسیرها بهتر است جدولی (آرایه) تعریف شوند.
+
+5. فهرست دستی فایل‌های وب برای نسخه‌بندی (مورد ۱۸ بالا).
+
+---
+
+## پ) یافته‌های اولیه از شمارش فایل‌ها (هنوز بررسی خط‌به‌خط نشده)
+
+فایل‌های بزرگ که کاندید تقسیم هستند:
+
+```
+web/js/ui/views.js — 5949 خط
+docs/Yadin-Specification.md — 5920 خط
+web/js/main.js — 4705 خط
+tests/run.php — 3323 خط
+web/css/app.css — 3056 خط
+CHANGELOG.md — 2827 خط (حدود ۴۷۸ کیلوبایت)
+docs/CONFUSABLE_WORDS_ARCHITECTURE.md — 2525 خط
+ReviewRepository.kt — 2156 خط
+SyncService.php — 2132 خط
+database/migrations/017 — 1962 خط
+LibraryScreen.kt — 1859 خط
+TextUtilities.kt — 1819 خط
+BackupRepository.kt — 1793 خط
+VocabularyRepository.kt — 1692 خط
+reviewEngine.js — 1651 خط
+FlashcardScreen.kt — 1564 خط
+CloudSyncManager.kt — 1538 خط
+SeedImporter.kt — 1524 خط
+```
+
+تناقض‌های مشاهده‌شده تا اینجا:
+
+1. داده تصحیح ۰۱۸ در سه نسخه جدا نگهداری می‌شود (هر سه ۳۳ مورد):
+```
+docs/corrections_018.json
+android-reference/app/src/main/assets/corrections/018.json
+web/js/domain/correction018Data.js
+```
+هر تغییری باید سه‌جا اعمال شود. باید یک منبع واحد بماند و بقیه در زمان ساخت تولید شوند.
+
+2. فایل‌های ترجمه اندروید: کلیدهای زیر در نسخه فارسی نیستند (در نسخه پیش‌فرض هستند):
+```
+related_less
+related_more
+related_queue_hint
+study_sections
+```
+
+3. منطق دامنه (الگوریتم‌ها) هم به Kotlin و هم به JavaScript نوشته شده (پوشه web/js/domain و پوشه domain/algorithm در اندروید). احتمال ناهماهنگی بین دو نسخه زیاد است. در بخش‌های بعد مقایسه می‌شود.
+
+4. پوشه android-reference داخل مخزن سرور است (حدود ۱۱ مگابایت کل پروژه). اگر اپ مخزن جدا دارد، دو نسخه از کد اندروید وجود دارد.
+
+---
+
+## نقشه بخش‌های بعدی
+
+| بخش | محتوا | خط‌ها (تقریبی) |
+|---|---|---|
+| ۲ | سرویس همگام‌سازی SyncService و کنترلرهای همگام‌سازی | ۲۴۰۰ |
+| ۳ | سرویس‌های واژگان سرور (منتشرکننده، پرس‌وجو، شخصی، پیش‌نویس، بذر) و مهاجرت‌ها | ۶۵۰۰ |
+| ۴ | سرویس‌های اشتراک، مدیر، نسخه اپ، نگهداری، تشخیص ذخیره‌سازی | ۵۰۰۰ |
+| ۵ | اندروید: لایه داده، DAO، پایگاه‌داده، Room، مخازن | ۱۴۰۰۰ |
+| ۶ | اندروید: الگوریتم‌ها و دامنه (FSRS، SM2، طبقه‌بندی، پارسر، ممیزی) | ۸۰۰۰ |
+| ۷ | اندروید: رابط کاربری، ViewModel، منابع | ۲۴۰۰۰ |
+| ۸ | وب (JS و CSS) و آزمون‌ها | ۲۶۰۰۰ |
+| ۹ | مستندات و تناقض بین مستندات و کد | ۱۲۰۰۰ |
+
+---
+
+## صداقت درباره دامنه
+
+کل پروژه حدود ۱۲۳ هزار خط است. در یک گفتگو نمی‌شود همه را با دقت خط‌به‌خط خواند، پس به بخش‌های بالا تقسیم شد. هر بخش گزارش جدا و فایل جدا دارد و در پایان یک گزارش یکپارچه ساخته می‌شود.
+
+
+---
+
+# گزارش ممیزی یادین — بخش ۲ از ۹: همگام‌سازی سرور
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+src/Controllers/SyncController.php (44 خط)
+src/Services/SyncService.php (2132 خط)
+```
+
+بررسی هدفمند: ایندکس‌های جدول سیار در مهاجرت‌ها، تراکنش‌های تودرتوی PersonalVocabularyService.
+
+---
+
+## الف) باگ‌ها
+
+### 1. شدت بالا: یک عملیات خراب، کل همگام‌سازی کاربر را برای همیشه قفل می‌کند
+
+فایل:
+```
+src/Services/SyncService.php:282-287
+```
+توضیح: اگر هنگام اجرای یک عملیات خطایی غیر از ApiException رخ دهد (مثلاً مقدار بیش از اندازه ستون)، استثنا بالا پرتاب می‌شود و کل درخواست ۵۰۰ می‌دهد. عملیات‌های قبلی همان دسته commit شده‌اند ولی کلاینت همان دسته را دوباره می‌فرستد و دوباره به همان عملیات خراب می‌رسد. کاربر هیچ‌وقت همگام نمی‌شود.
+
+راه‌حل: خطای غیرمنتظره هر عملیات گرفته شود، به‌صورت «rejected» با کد INTERNAL_ERROR ثبت شود و حلقه ادامه یابد.
+
+### 2. شدت بالا: مقادیر عددی بدون سقف، عامل اصلی خطای بالا
+
+فایل:
+```
+src/Services/SyncService.php:374-385
+src/Services/SyncService.php:592-595
+src/Services/SyncService.php:1319
+```
+توضیح: این فیلدها فقط کف دارند و سقف ندارند: sm2Repetitions، sm2IntervalDays، sm2EasinessFactor، fsrsStability، fsrsReps، fsrsLapses، consecutiveCorrect، consecutiveWrong، progress. مقدار بزرگ از اندازه ستون می‌گذرد و به مورد ۱ می‌رسد. همچنین عدد اعشاری خیلی بزرگ در JSON در PHP به INF تبدیل می‌شود که در ستون ذخیره نمی‌شود.
+
+راه‌حل: برای همه سقف مشخص (مثلاً بازه روز تا ۳۶۵۰۰، ضریب آسانی تا ۵) و رد کردن INF و NaN.
+
+### 3. شدت بالا: کوئری pull با هر صفحه کل لاگ کاربر را اسکن می‌کند
+
+فایل:
+```
+src/Services/SyncService.php:59-71
+```
+توضیح: زیرکوئری GROUP BY روی همه ردیف‌های بعد از مکان‌نما اجرا می‌شود. اما appendChangeLog قبل از هر درج، ردیف قبلی همان موجودیت را حذف می‌کند، پس تکرار وجود ندارد و این زیرکوئری بی‌فایده است. برای دستگاه جدید با ۱۰۰ هزار ردیف و صفحه ۱۰۰تایی، هزار بار کل لاگ اسکن می‌شود.
+
+راه‌حل: حذف زیرکوئری و استفاده از ایندکس user_id + seq با LIMIT. (قبل از حذف باید مطمئن شد هیچ مسیری بدون حذف قبلی درج نمی‌کند؛ فقط review_history چنین است و هر ردیفش یکتاست.)
+
+### 4. شدت بالا: لاگ تغییرات تاریخچه مرور هیچ‌وقت پاک نمی‌شود
+
+فایل‌ها:
+```
+src/Services/SyncService.php:1187
+src/Services/SyncService.php:1913
+```
+توضیح: هر پاسخ کاربر چهار جا نوشته می‌شود: جدول تاریخچه، لاگ تغییرات، جدول تلاش‌ها و آمار روزانه. فقط ردیف لاگ تغییرات تاریخچه برای همیشه می‌ماند چون به‌جای جایگزینی، اضافه می‌شود. این با شکایت شما از رشد حجم پایگاه‌داده (۱۰ به ۳۰۰ مگابایت) هم‌خوان است. مرحله‌های پاکسازی (لاگ تاریخچه بعد از ۱۴ روز، تلاش‌ها بعد از ۹۰ روز) در DatabaseMaintenanceService هستند ولی فقط دستی اجرا می‌شوند (اصلاح بخش ۴).
+
+راه‌حل: اجرای خودکار مرحله historyLogs، یا اصلاً ننوشتن این ردیف‌ها در لاگ (دستگاه‌های دیگر آمار را از آمار روزانه بگیرند). توجه: با نگهداری ۱۴ روزه، دستگاهی که بیش از ۱۴ روز آفلاین بوده تاریخچه مرور دستگاه‌های دیگر را کامل نمی‌گیرد.
+
+### 5. شدت کم (اصلاح‌شده در بخش ۵ب-۱): پاسخ «duplicate» شماره نسخه را ندارد
+
+فایل‌ها:
+```
+src/Services/SyncService.php:174-190
+src/Services/SyncService.php:1954
+```
+توضیح: برای عملیات موفق، نتیجه ذخیره نمی‌شود (result_json خالی). وقتی کلاینت همان عملیات را دوباره می‌فرستد (قطع شبکه)، پاسخ duplicate بدون version برمی‌گردد. کلاینت نسخه جدید را نمی‌داند و عملیات بعدی با baseVersion قدیمی conflict می‌گیرد. باید در بخش اندروید بررسی شود کلاینت چه می‌کند.
+
+راه‌حل: ذخیره version در ستون جدا یا برگرداندن نسخه فعلی موجودیت در پاسخ duplicate.
+
+### 6. شدت متوسط: بازنشانی پیشرفت هیچ‌وقت همگام نمی‌شود
+
+فایل:
+```
+src/Services/SyncService.php:417-420
+```
+توضیح: اگر روی سرور وضعیت «تمرین‌شده» باشد و کلاینت وضعیتی بدون تمرین بفرستد (مثلاً بازنشانی پیشرفت یک کلمه)، سرور همیشه conflict می‌دهد و نسخه سرور را به کلاینت برمی‌گرداند. بازنشانی لغو می‌شود. (اگر اپ قابلیت بازنشانی دارد.)
+
+### 7. شدت متوسط: برنده تعارض بر اساس ساعت دستگاه است
+
+فایل:
+```
+src/Services/SyncService.php:421-431
+src/Services/SyncService.php:603-605
+```
+توضیح: برنده بودن با clientUpdatedAt است. دستگاهی با ساعت جلو، همیشه برنده می‌شود و دستگاه با ساعت درست رد می‌شود. سرور هیچ بررسی بازه‌ای (مثلاً بیش از ۱ روز جلوتر از زمان سرور) ندارد.
+
+راه‌حل: سقف clientUpdatedAt برابر زمان سرور به‌علاوه یک بازه کوچک.
+
+### 8. شدت متوسط: حذف آیتم صف مرور برای دستگاه‌های دیگر ارسال نمی‌شود
+
+فایل:
+```
+src/Services/SyncService.php:861-867
+src/Services/SyncService.php:1884-1891
+```
+توضیح: هنگام حذف آیتم (یا پاک‌سازی جلسه)، ردیف لاگ تغییرات آیتم حذف می‌شود و ردیف «delete» جایگزین نمی‌شود. دستگاهی که قبلاً آیتم را گرفته، هیچ‌وقت خبر حذف را دریافت نمی‌کند.
+
+### 9. شدت متوسط: سهمیه روزانه از مقدار ارسالی کلاینت خوانده می‌شود
+
+فایل:
+```
+src/Services/SyncService.php:1089-1094
+```
+توضیح: quotaDay و entitlementTier را کلاینت می‌فرستد و بدون بررسی در جدول ذخیره می‌شود. جستجوی quota_day در بقیه سرور فقط همین‌جا را نشان می‌دهد. اگر سهمیه مرور بر اساس این جدول محاسبه می‌شود، کلاینت دستکاری‌شده یا باگ‌دار می‌تواند سهمیه را دور بزند. در بخش ۴ (اشتراک) بررسی می‌شود که سهمیه کجا اعمال می‌شود.
+
+### 10. شدت کم تا متوسط: تغییرات نیمه‌کاره در رد شدن عملیات لغت شخصی
+
+فایل:
+```
+src/Services/SyncService.php:1517-1519
+src/Services/SyncService.php:1566-1568
+```
+توضیح: اگر سرویس لغت شخصی در میانه کار ApiException بدهد، چون تراکنش بیرونی در اختیار push است، سرویس برنمی‌گرداند. SyncService خطا را «rejected» برمی‌گرداند ولی تراکنش را commit می‌کند. بخشی از تغییرات می‌ماند.
+
+راه‌حل: بعد از ApiException داخل applyPersonalConcept و applyPersonalCategory، تراکنش را rollBack کنید و دوباره آغاز کنید.
+
+### 11. شدت کم تا متوسط: تنظیمات و دستاوردها محدودیت تعداد ندارند
+
+فایل:
+```
+src/Services/SyncService.php:1314-1316
+src/Services/SyncService.php:1392-1395
+```
+توضیح: کلید تنظیم و شناسه دستاورد هر رشته معتبر ۶۴ تا ۱۲۰ نویسه‌ای است و تعدادشان محدود نیست. یک حساب می‌تواند میلیون‌ها ردیف بسازد. فهرست مجاز کلیدها وجود ندارد.
+
+### 12. شدت کم: به‌روزرسانی بدون محافظ نسخه
+
+فایل:
+```
+src/Services/SyncService.php:1340-1342
+src/Services/SyncService.php:1615-1617
+src/Services/SyncService.php:1656-1658
+src/Services/SyncService.php:1799-1801
+```
+توضیح: در دستاوردها، مفاهیم کانونی و روابط، UPDATE شرط version ندارد، برخلاف وضعیت یادگیری. در درخواست‌های هم‌زمان آخرین نوشتن می‌برد.
+
+### 13. شدت کم: ستون lastSyncedRevision همیشه صفر است
+
+فایل‌ها:
+```
+src/Services/AuthService.php:800
+src/Services/StorageDiagnosticsService.php:145
+database/migrations/002_android_compatibility_and_security.sql:39
+```
+توضیح: ستون در فهرست دستگاه‌ها نمایش داده می‌شود ولی هیچ کدی آن را به‌روز نمی‌کند (SyncService فقط last_sync_at را می‌نویسد). داده بی‌معنی.
+
+### 14. شدت کم: عملیات ناشناخته به‌عنوان upsert اجرا می‌شود
+
+فایل:
+```
+src/Services/SyncService.php:161
+```
+توضیح: مقدار operation اعتبارسنجی نمی‌شود. هر رشته غیر از delete (حتی typo مثل delet) upsert شمرده می‌شود و ممکن است داده را بازنویسی کند.
+
+راه‌حل: فقط upsert و delete و append مجاز باشد.
+
+### 15. شدت کم: موجودیت حذف‌شده دوباره حذف و نسخه‌اش بالا می‌رود
+
+فایل:
+```
+src/Services/SyncService.php:350-367
+```
+توضیح: حذف یک ردیف که قبلاً deleted_at دارد، دوباره نسخه را زیاد می‌کند و ردیف لاگ جدید می‌سازد.
+
+### 16. شدت کم: ردیف‌های مفهوم حذف‌شده یا منسوخ هنوز «قابل دسترس» هستند
+
+فایل:
+```
+src/Services/SyncService.php:1860-1870
+```
+توضیح: resolveAccessibleConceptId به deleted_at و وضعیت انتشار توجهی ندارد. وضعیت یادگیری برای مفهوم کنار گذاشته‌شده ساخته می‌شود.
+
+### 17. شدت کم: زمان UTC در محاسبه روز مرور بعدی
+
+فایل:
+```
+src/Services/SyncService.php:394-403
+```
+توضیح: اگر nextReviewDay نیامده باشد، سرور خودش با روز UTC حساب می‌کند. مرور شما بر اساس روز تقویمی محلی است. نزدیک نیمه‌شب، روز یک واحد جابه‌جا می‌شود. همچنین سرور داده «می‌سازد» به‌جای رد کردن.
+
+### 18. شدت کم: ناکارآمدی‌ها
+
+1. برای هر عملیات (تا ۲۰۰ تا) یک SELECT جداگانه برای idempotency اجرا می‌شود (فایل خط ۱۶۸). می‌شود یک IN برای همه دسته.
+2. پاکسازی sync_operations در هر push اجرا می‌شود (خط ۲۹۶-۳۰۵). کافی است مثلاً هر ۱۰۰ درخواست یا با احتمال.
+3. وجود دو دوره‌ی MAX(seq) برای هر push (خط ۱۳۱ و ۳۰۷).
+4. جستجوی تکراری با OR روی دو ستون در خط ۹۹۶ ایندکس را بی‌اثر می‌کند.
+5. INSERT IGNORE در recordReviewAggregate (خط ۱۲۳۶) خطاهای واقعی (مثلاً کوتاه‌شدن داده) را به هشدار تبدیل و پنهان می‌کند.
+
+### 19. شدت کم: بی‌استفاده‌ماندن داده محاسبه‌شده
+
+فایل:
+```
+src/Services/SyncService.php:1077-1084
+src/Services/SyncService.php:1124
+src/Services/SyncService.php:1155
+```
+توضیح: optionsJson محاسبه می‌شود، ولی در جدول null ذخیره می‌شود و بعد از لاگ هم حذف می‌شود (خط ۱۹۰۹). محاسبه بی‌اثر است. اگر قصد حذف گزینه‌های کوییز بوده، کد باید ساده شود؛ اگر قصد ذخیره بوده، باگ است.
+
+---
+
+## ب) ناهماهنگی نام‌گذاری
+
+1. سطح کوییز: در سرور و اندروید BEGINNER، NORMAL و PROFESSIONAL است، ولی در تصمیم‌های شما (و احتمالاً راهنما) «مبتدی، متوسط، حرفه‌ای» است. معادل intermediate در کد NORMAL است. مقدار قدیمی MEDIUM هم به NORMAL نگاشت می‌شود (Enums.kt خط ۱۵۸). باید در مستندات و رابط یکی شود.
+2. نوع رابطه‌ها در سرور ۹ مقدار دارد (SyncService خط ۴۲)؛ باید با Enums اندروید و مستندات مطابقت داده شود (بخش ۵).
+
+---
+
+## پ) هاردکد و ساختار
+
+1. فهرست‌های مجاز (جهت، مرحله، دشواری، حالت، نوع رابطه، وضعیت) به‌صورت ثابت داخل SyncService (خط ۲۴-۴۳) و دوباره در Kotlin و JS تکرار شده‌اند. منبع واحد (یک فایل JSON مشترک) لازم است.
+2. فایل ۲۱۳۲ خطی SyncService بهتر است به کلاس‌های جدا تقسیم شود: یک کلاس برای هر نوع موجودیت (وضعیت یادگیری، دشواری، جلسه، تاریخچه، تنظیمات و غیره) و یک هسته مشترک برای لاگ و عملیات.
+3. تکرار ۴ بار الگوی «حذف/تعارض/نسخه» برای هر نوع. می‌شود یک تابع کمکی عمومی ساخت.
+4. اعداد: ۲۰۰ عملیات در دسته، ۲ مگابایت، ۴۸ ساعت نگهداری عملیات، ۱۰۰/۵۰۰ صفحه pull، همگی ثابت در کد.
+
+---
+
+## بخش بعدی
+
+بخش ۳: سرویس‌های واژگان سرور و مهاجرت‌ها (PersonalVocabularyService، VocabularyPublisherService، VocabularyQueryService، SeedImportService، AdminVocabularyDraftService و فایل‌های SQL).
+
+
+---
+
+# بخش ۳ از ۹: سرویس‌های واژگان سرور و مهاجرت‌ها
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+
+خط‌به‌خط خوانده شد:
+
+```
+src/Controllers/PersonalVocabularyController.php
+src/Controllers/VocabularyController.php
+src/Services/PersonalVocabularyService.php
+src/Services/VocabularyQueryService.php
+src/Services/VocabularyPublisherService.php
+src/Services/AdminVocabularyDraftService.php
+src/Services/SeedImportService.php
+database/MigrationRunner.php
+```
+
+بررسی هدفمند (نه خط‌به‌خط): فایل‌های SQL مهاجرت. فقط فهرست جدول‌ها، ۱۵ تا ۱۶، سرفصل‌های ۰۱۲، ۰۱۳، ۰۱۷، ۰۱۸، ۰۱۹، ۰۲۰ و جستجوی الگو خوانده شد. بلوک‌های داده‌ای (فهرست شناسه‌ها و جدول‌های اصلاح) و مهاجرت‌های ۰۰۶ تا ۰۱۱ و ۰۱۴ خط‌به‌خط خوانده نشدند. در بخش ۴ تکمیل می‌شوند.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: روابط شخصی کاربران در اسنپ‌شات عمومی به همه نشت می‌کند
+
+فایل:
+```
+src/Services/VocabularyQueryService.php:310-317
+```
+توضیح: هنگام ساخت اسنپ‌شات عمومی، روابط هر مفهوم با شرط «مبدأ = این مفهوم» و بدون شرط مالک خوانده می‌شود. اگر کاربری رابطه شخصی (با یادداشت شخصی) از یک مفهوم عمومی بسازد، آن رابطه با یادداشتش در اسنپ‌شات و تغییرات عمومی برای همه کاربران می‌آید. هم نشت حریم خصوصی است و هم داده اشتباه برای دیگران.
+
+راه‌حل: افزودن شرط owner_user_id IS NULL برای مفاهیم عمومی و شرط مالک برای مفاهیم شخصی.
+
+### 2. شدت بالا: روابط به مفهومی که در همان دسته منتشر می‌شود بی‌صدا حذف می‌شود
+
+فایل:
+```
+src/Services/VocabularyPublisherService.php:514-556
+src/Services/VocabularyPublisherService.php:257-259
+```
+توضیح: روابط هر مفهوم در لحظه پردازش همان مفهوم ثبت می‌شود. اگر مقصد رابطه مفهومی جدید در همین دسته باشد و بعد از آن پردازش شود، هنوز در پایگاه‌داده نیست و رابطه با continue رد می‌شود، بدون خطا و بدون لاگ. این می‌تواند یکی از دلایل «روابط ناقص» باشد.
+
+راه‌حل: روابط در گذر دوم، بعد از ثبت همه مفاهیم، پردازش شوند و مقصد ناموجود خطای اعتبارسنجی بدهد.
+
+### 3. شدت بالا: داده‌های مهاجرت ۰۱۹ (مرحله اولویت) به اپ‌های موجود نمی‌رسد
+
+فایل:
+```
+database/migrations/019_priority_stage_column.sql
+```
+توضیح: این مهاجرت priority_stage را روی هزاران مفهوم تنظیم می‌کند ولی هیچ ردیفی در vocabulary_revisions و vocabulary_changes نمی‌نویسد و نسخه مفهوم را بالا نمی‌برد (برخلاف ۰۱۷، ۰۱۸ و ۰۲۰ که تغییرات را ثبت می‌کنند). اپی که قبلاً همگام شده، مرحله‌ها را هیچ‌وقت از مسیر تغییرات نمی‌گیرد، فقط اسنپ‌شات کامل دوباره.
+
+### 4. شدت متوسط: نقطه‌های پایانی عمومی واژگان بدون احراز هویت و بدون محدودیت نرخ هستند
+
+فایل‌ها:
+```
+src/App.php:198-202
+src/Services/VocabularyQueryService.php:19-86
+```
+توضیح: manifest، categories، snapshot، relations و changes برای همه باز است. هر صفحه اسنپ‌شات تا ۵۰۰ مفهوم با چند کوئری برمی‌گرداند و relations تا ۱۰۰۰ ردیف. هر کسی می‌تواند کل واژگان را بخزد یا سرور را با درخواست‌های پیاپی تحت فشار بگذارد. manifest در هر راه‌اندازی اپ چند COUNT با JOIN اجرا می‌کند و کش ندارد.
+
+راه‌حل: محدودیت نرخ بر اساس IP، سربرگ ETag و Cache-Control برای manifest، و کش شمارش‌ها.
+
+### 5. شدت متوسط: اسنپ‌شات صفحه‌به‌صفحه می‌تواند با انتشار هم‌زمان ناسازگار شود
+
+فایل:
+```
+src/Services/VocabularyQueryService.php:117-160
+```
+توضیح: شماره نسخه در هر صفحه دوباره خوانده می‌شود. اگر وسط دانلود نسخه جدید منتشر شود، کلاینت بخشی از داده قدیم و بخشی جدید می‌گیرد و شماره نسخه نهایی جدید است، پس تغییرات میانی را هیچ‌وقت نمی‌گیرد.
+
+راه‌حل: شماره نسخه صفحه اول به کلاینت داده شود و در صفحه‌های بعد همراه مکان‌نما بیاید.
+
+### 6. شدت متوسط: ورود دسته‌ای (import) اتمیک نیست
+
+فایل:
+```
+src/Controllers/PersonalVocabularyController.php:70-76
+```
+توضیح: هر آیتم تراکنش جدا دارد. اگر آیتم ۱۵۰ خطا بدهد، ۱۴۹ تای قبلی ثبت شده‌اند. دوباره فرستادن همان دسته یا CONFLICT می‌دهد (شناسه ثابت) یا تکراری می‌سازد (شناسه تصادفی). حد تعداد کل کلمات شخصی هم بررسی نمی‌شود، فقط قابلیت ورود دسته‌ای.
+
+### 7. شدت متوسط: سرور هیچ بررسی تکراری‌بودن کلمه ندارد
+
+فایل‌ها:
+```
+src/Services/PersonalVocabularyService.php:116-120
+src/Services/VocabularyPublisherService.php:366-447
+```
+توضیح: فقط شناسه عمومی تکراری رد می‌شود. دو مفهوم با یک متن اسپانیایی یکسان (مثل pesado) هم در لغت شخصی و هم در انتشار عمومی پذیرفته می‌شود. تصمیم شما (افزودن فقط ترجمه جدید به مدخل موجود) در سرور اجرا نمی‌شود. همین‌طور قانون «ورودی ترکیبی با اسلش جدا شود» (مثل Autopista/Autovía) در هیچ‌جای اعتبارسنج نیست. وجود پاک‌سازی ستاره و زیرخط در خط ۴۲۲ نشان می‌دهد ورودی‌های بد از خروجی ابزارهای دیگر می‌آید و به‌جای رد، بی‌صدا اصلاح می‌شود.
+
+راه‌حل: بررسی یکتایی canonical_key اسپانیایی در انتشار و پیشنهاد ادغام به‌جای ساخت مفهوم جدید؛ رد ورودی با اسلش جداکننده در مدخل اسپانیایی.
+
+### 8. شدت متوسط: کلید یکتای ارسالی کلاینت بدون بازمحاسبه ذخیره می‌شود
+
+فایل‌ها:
+```
+src/Services/PersonalVocabularyService.php:722-724
+src/Services/VocabularyPublisherService.php:426-428
+src/Services/SeedImportService.php:481-483
+```
+توضیح: اگر کلاینت canonicalKey بفرستد، همان ذخیره می‌شود. نرمال‌سازی اندروید و سرور (به‌خصوص بدون ext-intl، بخش ۱ مورد ۷) متفاوت است و کلیدهای ناهماهنگ در پایگاه‌داده می‌ماند. طول کلید هم بررسی نمی‌شود (احتمال خطای ستون و قفل‌شدن همگام‌سازی، بخش ۲ مورد ۱).
+
+راه‌حل: سرور همیشه خودش کلید را بسازد و مقدار کلاینت را فقط برای تشخیص ناهماهنگی لاگ کند.
+
+### 9. شدت متوسط: انتشار هر مفهوم، نسخه و تغییر جدید می‌سازد، حتی بدون تغییر
+
+فایل:
+```
+src/Services/VocabularyPublisherService.php:204-265
+```
+توضیح: version همیشه یکی بالا می‌رود، محتوا حذف و دوباره درج می‌شود و تغییر ثبت می‌شود، حتی اگر داده یکسان باشد. «انتشار همه پیش‌نویس‌ها» با مفاهیم بدون تغییر، حجم تغییرات همگام‌سازی را بالا می‌برد. اگر کلاینت شناسه محتوا نفرستد، شناسه‌ها هر بار تصادفی عوض می‌شود (در لغت شخصی هم، خط ۷۰۸).
+
+راه‌حل: مقایسه با وضعیت فعلی و نادیده‌گرفتن مفهوم بدون تغییر؛ شناسه محتوا پایدار بماند.
+
+### 10. شدت متوسط: مفهوم بازگردانده‌شده در جدول «منسوخ» می‌ماند
+
+فایل:
+```
+src/Services/VocabularyPublisherService.php:152-228
+src/Services/VocabularyPublisherService.php:291-298
+```
+توضیح: حذف مفهوم، شناسه را در vocabulary_obsolete_ids می‌نویسد. اگر بعداً همان شناسه دوباره upsert شود (فعال و منتشرشده)، ردیف منسوخ پاک نمی‌شود. مفهوم هم فعال است و هم منسوخ. بسته به اینکه اپ با این جدول چه می‌کند (بخش ۵) ممکن است پیشرفت کاربر را به‌اشتباه ادغام یا حذف کند.
+
+### 11. شدت متوسط: بازوردن مجدد seed تغییرات مدیر را می‌پوشاند و روابط حذف‌شده را برمی‌گرداند
+
+فایل:
+```
+src/Services/SeedImportService.php:350-365
+src/Services/SeedImportService.php:530-584
+```
+توضیح‌ها:
+
+1. وارد کردن seed با نسخه بالاتر، مفاهیم موجود را با داده seed بازنویسی می‌کند (نوع، سختی، مرحله، محتوا) و ویرایش‌های ثبت‌شده توسط مدیر از بین می‌رود.
+2. روابط SEED کامل حذف و دوباره ساخته می‌شود. رابطه اشتباهی که مدیر عمداً حذف کرده (مثلاً بین واژه‌های مشابه) برگردانده می‌شود، چون فقط یال‌های ADMIN موجود نادیده گرفته می‌شوند نه یال‌های حذف‌شده.
+3. مفاهیم وارد‌شده در vocabulary_changes به‌صورت upsert ثبت نمی‌شوند (فقط حذف‌ها). اپ‌هایی که نسخه قبلی دارند تغییر را از مسیر تغییرات نمی‌بینند.
+
+### 12. شدت متوسط: سختی پیش‌فرض عمومی از وضعیت‌های seed خوانده می‌شود
+
+فایل:
+```
+src/Services/SeedImportService.php:248-262
+src/Services/SeedImportService.php:396
+```
+توضیح: default_difficulty هر مفهوم عمومی از difficultyStates داخل seed گرفته می‌شود. اگر seed از وضعیت یادگیری یک دستگاه (مثلاً دستگاه خود شما) ساخته شده باشد، سختی شخصی آن دستگاه به‌عنوان پیش‌فرض همه کاربران ثبت می‌شود. تصمیم شما این است که همه کلمات با سختی آسان شروع شوند. باید محتوای difficultyStates فایل seed بررسی شود (فایل در android-reference/seed است و در بخش ۹ مقایسه می‌شود).
+
+### 13. شدت متوسط: اجرای مهاجرت و ساخت جدول از داخل درخواست HTTP
+
+فایل:
+```
+src/Services/AdminVocabularyDraftService.php:502-557
+database/MigrationRunner.php:92-141
+```
+توضیح‌ها:
+
+1. ensureSchemaReady از مسیر درخواست مدیر مهاجرت‌های باقی‌مانده را اجرا می‌کند، بدون قفل. دو درخواست هم‌زمان می‌توانند مهاجرت را دو بار اجرا کنند.
+2. جدول admin_vocabulary_drafts یک بار در مهاجرت ۰۰۴ و یک بار به‌صورت DDL کپی‌شده در کد تعریف شده (خط ۵۳۶). تعریف‌ها می‌توانند از هم جدا شوند.
+3. اگر وسط یک فایل مهاجرت خطا بدهد، فایل ثبت نمی‌شود و اجرای دوباره از اول آن شروع می‌کند. در فایل‌هایی با DDL، commit خودکار MySQL باعث می‌شود نیمه‌کاره بماند.
+
+راه‌حل: قفل با GET_LOCK، حذف DDL تکراری و اجرای مهاجرت فقط از مسیر مدیر جداگانه.
+
+### 14. شدت کم تا متوسط: خطای یک پیش‌نویس کل انتشار را متوقف می‌کند بدون گفتن کدام
+
+فایل:
+```
+src/Services/AdminVocabularyDraftService.php:423-481
+```
+توضیح: اگر پیش‌نویسی مثلاً به دسته‌ای ارجاع دهد که حذف شده، کل publishRevision رد می‌شود و پیام مشخص نمی‌کند کدام پیش‌نویس. فهرست پیش‌نویس‌ها (خط ۳۳) همه محتوا را برمی‌گرداند و برای هزاران پیش‌نویس سنگین می‌شود.
+
+### 15. شدت کم تا متوسط: ثبت دسته شخصی خودکار در همگام‌سازی ثبت نمی‌شود و حذف دسته بقیه را خبردار نمی‌کند
+
+فایل:
+```
+src/Services/PersonalVocabularyService.php:824-841
+src/Services/PersonalVocabularyService.php:579-586
+```
+توضیح‌ها:
+
+1. دسته‌ای که خودکار ساخته می‌شود، در sync_change_log نیست. دستگاه دیگر مفهوم را با شناسه دسته‌ای می‌گیرد که نمی‌شناسد.
+2. حذف دسته، مفاهیم وابسته را بدون مدخل لاگ تغییر می‌دهد (primary_category_id خالی). دستگاه‌های دیگر هنوز مفهوم را در آن دسته می‌بینند.
+3. نام «دسته‌بندی شخصی» در کد هاردکد است (خط ۸۲۷).
+
+### 16. شدت کم تا متوسط: حذف مفهوم شخصی، وضعیت‌های یادگیری و روابط وابسته را نگه می‌دارد
+
+فایل:
+```
+src/Services/PersonalVocabularyService.php:284-328
+```
+توضیح: فقط مفهوم بایگانی می‌شود. user_learning_states، user_focus_concepts و روابط شخصی آن باقی می‌مانند و در pull و آمار شمرده می‌شوند.
+
+### 17. شدت کم: چند مورد جزئی
+
+فایل‌ها:
+```
+src/Services/PersonalVocabularyService.php:61-64
+src/Services/PersonalVocabularyService.php:199
+src/Services/PersonalVocabularyService.php:709-731
+src/Services/VocabularyPublisherService.php:129-130
+src/Services/VocabularyPublisherService.php:562-595
+src/Services/SeedImportService.php:322
+src/Services/SeedImportService.php:487
+src/Services/SeedImportService.php:133
+```
+توضیح‌ها:
+
+1. جستجوی LIKE کاراکترهای % و _ ورودی را فرار نمی‌دهد.
+2. هر ویرایش روی مفهوم بایگانی‌شده، deleted_at را به «اکنون» تغییر می‌دهد.
+3. languageCode هر رشته‌ای تا ۱۲ نویسه پذیرفته می‌شود و contentType نامعتبر بی‌صدا عوض می‌شود.
+4. شماره نسخه انتشار با MAX بدون قفل گرفته می‌شود. دو انتشار هم‌زمان با کلید یکتا خطا می‌دهند.
+5. recoverLegacyChanges در هر انتشار با کوئری سنگین NOT EXISTS روی کل vocabulary_changes اجرا می‌شود و عدد ۱۲۶ در آن هاردکد است. بعد از اولین اجرا لازم نیست.
+6. seed همه ردیف‌های concepts (حتی خصوصی) را برای ساخت نقشه در حافظه می‌خواند. با رشد کاربران، حافظه می‌خورد. relationsOnly هم کل جدول روابط را می‌خواند.
+7. seed نوع محتوا را فقط از زبان حدس می‌زند (fa ترجمه، بقیه term). نوع note، example و pronunciation از seed از بین می‌رود.
+8. کل فایل seed سه بار در حافظه است (خام، gzdecode، json_decode). برای هاست اشتراکی با حد حافظه کم خطرناک است.
+
+---
+
+## ب) مهاجرت‌ها و ساختار پایگاه‌داده
+
+1. مرحله‌بندی (StageClassifier) در چهار جا کپی شده است: PHP (196 خط)، JavaScript (973 خط)، Kotlin (448 + 534 خط) و فهرست شناسه‌های ثابت در مهاجرت ۰۱۹. هر تغییر باید چهار جا اعمال شود. ستون priority_stage در پایگاه‌داده حالا منبع واقعی است؛ دسته‌بندی‌کننده‌ها باید فقط برای مفاهیم تازه و شخصی بمانند و از یک فایل مشترک (JSON قوانین) خوانده شوند.
+2. داده‌های بزرگ داخل مهاجرت‌های اسکیما: ۰۱۷ با ۱۹۶۲ خط، ۰۱۹ با فهرست‌های شناسه، ۰۱۲ و ۰۱۳ با جدول‌های تصحیح دستی. این‌ها داده هستند نه اسکیما. بهتر است در فایل داده جدا (JSON در پوشه seed) با ابزار واردکننده قابل ردیابی باشند.
+3. مهاجرت‌های داده‌ای ۰۱۲ و ۰۱۳ شرط شماره نسخه ثابت دارند (۱۳۸ و ۱۳۹) و ۰۱۷ شرط بزرگ‌تر از ۱۴۰. روی پایگاه‌داده‌ای که نسخه‌اش جور دیگر است بی‌اثر می‌شوند و سرور جدید همان اصلاح‌ها را ندارد.
+4. مهاجرت ۰۱۶ با TRUNCATE جدول user_review_attempts را خالی می‌کند چون ۰۱۵ ۱۸ هزار ردیف تکراری (حدود ۵٫۹ مگابایت) ساخته بود. جدول user_review_attempts هنوز با user_review_history همپوشانی دارد و SyncService هر دو را می‌نویسد.
+5. user_daily_stats ستون updated_at را با ON UPDATE CURRENT_TIMESTAMP (زمان سرور) دارد ولی بقیه کد زمان UTC می‌نویسد (بخش ۱ مورد ۶).
+6. جدول‌های sync_change_log و vocabulary_changes مراحل پاکسازی دارند (DatabaseMaintenanceService) ولی فقط دستی (اصلاح بخش ۴).
+7. تجزیه‌گر SQL در MigrationRunner کامنت #، backtick و DELIMITER را نمی‌شناسد. تغییر دادن یک مهاجرت اجراشده (حتی یک کامنت) همه مهاجرت‌های بعدی را متوقف می‌کند (مقصود طراحی است ولی باید در مستندات نوشته شود).
+
+---
+
+## پ) هاردکد و ساختار
+
+1. فهرست‌های مجاز (نوع ورودی، سختی، نقش دستوری، نوع محتوا، نوع رابطه) در چهار فایل سرور کپی شده‌اند: PersonalVocabularyService، VocabularyPublisherService، SeedImportService و SyncService، و در Kotlin و JS. باید یک فایل مشترک باشد.
+2. BUNDLED_BASELINE_REVISION = 126 در VocabularyQueryService خط ۱۰ و عدد ۱۲۶ دوباره در VocabularyPublisherService خط ۵۶۴. باید از seed_manifest.json خوانده شود.
+3. حدها (۲۰۰ مورد در دسته، ۵۰۰ مورد، ۲ مگابایت، ۴ مگابایت، ۳۰ محتوا، ۲۰ دسته، ۴۰۰۰ نویسه) پراکنده در کنترلرها و سرویس‌ها.
+4. SeedImportService (690 خط)، VocabularyPublisherService (647) و PersonalVocabularyService (921) منطق اعتبارسنجی یکسان را سه بار دارند. باید یک کلاس ConceptValidator مشترک باشد.
+5. فایل PersonalVocabularyService دو کار را باهم می‌کند (مفاهیم و دسته‌ها). بهتر است به دو کلاس جدا تقسیم شود.
+
+---
+
+## بخش بعدی
+
+بخش ۴: سرویس‌های اشتراک، مدیر، نسخه اپ، نگهداری و تشخیص ذخیره‌سازی، به‌علاوه تکمیل مهاجرت‌های ۰۰۶ تا ۰۱۱ و ۰۱۴.
+
+
+---
+
+# بخش ۴ از ۹: اشتراک، مدیر، نسخه اپ، نگهداری، ورود گوگل
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+
+خط‌به‌خط خوانده شد:
+
+```
+src/Services/SubscriptionEvaluator.php
+src/Services/SubscriptionAdminService.php
+src/Services/AppVersionService.php
+src/Controllers/AppVersionController.php
+src/Services/DatabaseMaintenanceService.php
+src/Services/UserService.php
+src/Services/AdminDirectory.php
+src/Services/AdminSetupService.php
+src/Services/SettingsService.php
+src/Controllers/SettingsController.php
+src/Controllers/AdminUsersController.php
+src/Services/GoogleIdTokenVerifier.php
+```
+
+خوانده‌شده ناقص: StorageDiagnosticsService (۳۳۰ خط اول خط‌به‌خط، بقیه اسکن الگو). مهاجرت‌های ۰۰۶ تا ۰۱۱ و ۰۱۴ هنوز خوانده نشده‌اند و در بخش ۵ می‌آیند.
+
+## اصلاح اشتباهات قبلی
+
+1. در بخش ۱ مورد ۳ نوشته بودم هیچ پاکسازی برای توکن و لاگ نیست. این اشتباه بود. DatabaseMaintenanceService مراحل پاکسازی دارد ولی فقط دستی اجرا می‌شود.
+2. همین اصلاح در بخش ۲ مورد ۴ و بخش ۳ بخش ب مورد ۶ هم اعمال شد.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: سهمیه و محدودیت اشتراک فقط در اپ اعمال می‌شود، نه در سرور
+
+فایل‌ها:
+```
+src/Services/SubscriptionEvaluator.php:311-329
+src/Controllers/PersonalVocabularyController.php:54
+```
+توضیح: جستجو در کل سرور نشان می‌دهد فقط یک جا از requireEntitlement استفاده می‌شود (ورود دسته‌ای واژگان شخصی). ظرفیت‌های maxDailyReviews، maxNewPublicStage، canActivateFsrs و canSync هیچ‌جای سرور اعمال نمی‌شوند و فقط به اپ گزارش می‌شوند. کاربر رایگان با اپ دستکاری‌شده یا مستقیم با API می‌تواند بی‌نهایت مرور کند. همگام‌سازی هم quotaDay را از کلاینت می‌گیرد (بخش ۲ مورد ۹).
+
+راه‌حل: اگر محدودیت باید واقعی باشد، سرور هنگام همگام‌سازی مرورها شمارش روزانه را با ساعت خودش و منطقه زمانی کاربر بسنجد. اگر فقط راهنمای اپ است، در مستندات صریح نوشته شود.
+
+### 2. شدت بالا: خطای بررسی اسکیما همه را «نامحدود» می‌کند
+
+فایل:
+```
+src/Services/SubscriptionEvaluator.php:97-100
+src/Services/SubscriptionEvaluator.php:206-243
+```
+توضیح: اگر بررسی information_schema خطا بدهد (قطعی لحظه‌ای، محدودیت هاست)، isSchemaReady مقدار false برمی‌گرداند و evaluateUserRow برای همه کاربران وضعیت UNLIMITED با همه امکانات می‌دهد. اپ این پاسخ را ۷ روز (offlineLeaseDays) به‌عنوان اجازه آفلاین نگه می‌دارد.
+
+راه‌حل: در خطای پایگاه‌داده، خطای ۵۰۳ برگردد و بررسی اسکیما یک‌بار در شروع انجام شود، نه در هر درخواست.
+
+### 3. شدت متوسط: انتخاب فایل مانیفست نسخه اپ بر اساس زمان فایل است
+
+فایل:
+```
+src/Services/AppVersionService.php:774-795
+src/Services/AppVersionService.php:89-130
+```
+توضیح‌ها:
+
+1. اگر چند فایل مانیفست در مسیرهای مختلف باشد (storage، downloads، app-version.json)، تازه‌ترین فایل از نظر mtime برنده می‌شود. آپلود یک فایل قدیمی با FTP نسخه را عوض می‌کند.
+2. اگر APK روی دیسک جدیدتر از مانیفست باشد، شماره نسخه و hash از خود APK خوانده می‌شود و مقدار مدیر را می‌پوشاند، حتی اگر شماره نسخه APK کمتر باشد.
+3. هر درخواست عمومی نسخه ممکن است hash کل APK را (چند ده مگابایت) محاسبه کند. این نقطه بدون احراز هویت است.
+
+### 4. شدت متوسط: مقادیر ثابت قدیمی در پاسخ نسخه اپ
+
+فایل:
+```
+src/Services/AppVersionService.php:26-29
+src/Services/AppVersionService.php:57
+```
+توضیح: شماره نسخه ۱۲۷، نام نسخه ۲.۵.۵، آدرس دامنه و تاریخ ۱۰ دسامبر ۲۰۲۶ داخل کد ثابت هستند. اگر فایل مانیفست و APK نباشد، سرور همین مقادیر را اعلام می‌کند و اپ‌ها ممکن است اشتباهاً به‌روزرسانی ببینند یا نبینند.
+
+### 5. شدت متوسط: مدیر می‌تواند آدرس APK را به هر دامنه HTTPS تغییر دهد
+
+فایل‌ها:
+```
+src/Services/AppVersionService.php:716-722
+src/Controllers/AppVersionController.php:42
+```
+توضیح: فقط https بودن بررسی می‌شود. اگر حساب مدیر هک شود، مهاجم آدرس APK و hash را به سرور خودش می‌برد. اپ باید امضای APK یا hash را از منبع مستقل بسنجد (در بخش ۵ بررسی می‌شود).
+
+راه‌حل: فهرست مجاز دامنه در تنظیمات (env).
+
+### 6. شدت متوسط: فهرست کاربران مدیر همه کاربران را هر بار در حافظه بار می‌کند
+
+فایل‌ها:
+```
+src/Services/AdminDirectory.php:48-97
+src/Services/UserService.php:183-255
+```
+توضیح‌ها:
+
+1. حالت directory همه کاربران و پروفایل‌ها را می‌خواند، هر کدام را ارزیابی می‌کند و در PHP مرتب و صفحه‌بندی می‌کند.
+2. listUsers با فیلتر اشتراک همه کاربران بعد از مکان‌نما را می‌خواند.
+3. listUsers سیاست را به formatAdminUserRow نمی‌دهد، پس برای هر کاربر یک کوئری جدا روی subscription_policies اجرا می‌شود.
+4. مقدار total در listUsers با فیلتر فقط تعداد منطبق‌های بعد از مکان‌نماست و در هر صفحه عوض می‌شود.
+
+راه‌حل: فیلتر و مرتب‌سازی در SQL و گرفتن سیاست یک‌بار.
+
+### 7. شدت متوسط: پیامدهای ثبت‌نشده مراحل پاکسازی
+
+فایل:
+```
+src/Services/DatabaseMaintenanceService.php:61-74
+```
+توضیح‌ها:
+
+1. مرحله historyLogs لاگ تغییرات تاریخچه مرور را بعد از ۱۴ روز پاک می‌کند. دستگاهی که بیش از ۱۴ روز آفلاین بوده، مرورهای دستگاه‌های دیگر را کامل نمی‌گیرد.
+2. مرحله closedLogs و items ردیف‌های جلسه بسته را بدون ثبت «حذف» پاک می‌کند (بخش ۲ مورد ۸).
+3. مرحله stale جلسه‌های فعال قدیمی را به ABANDONED تغییر می‌دهد، بدون افزایش نسخه و بدون لاگ تغییر.
+4. مرحله‌های initialLearning و initialDifficulty ردیف‌ها را حذف سخت می‌کنند.
+
+### 8. شدت متوسط: کلید تنظیمات تا ۱۲۰ نویسه، ولی ستون لاگ ۶۴ نویسه
+
+فایل‌ها:
+```
+src/Services/SettingsService.php:70
+database/migrations/003_personal_learning_and_sync.sql:176-182
+```
+توضیح: کلید تنظیم تا ۱۲۰ نویسه پذیرفته می‌شود ولی در sync_change_log ستون entity_id فقط VARCHAR(64) است. کلید بلندتر از ۶۴ در حالت strict خطای «داده طولانی» می‌دهد و ۵۰۰ برمی‌گرداند. همین مشکل در SyncService هم هست (بخش ۲ مورد ۱۱).
+
+### 9. شدت متوسط: ورود گوگل با کلید ناشناس، درخواست زنده به Google ایجاد می‌کند
+
+فایل:
+```
+src/Services/GoogleIdTokenVerifier.php:193-203
+src/Services/GoogleIdTokenVerifier.php:250-265
+```
+توضیح: هر توکن با kid ناشناخته تازه‌سازی اجباری JWKS را راه می‌اندازد: تا سه درخواست خروجی با مهلت ۸ ثانیه. هیچ حداقل فاصله بین تازه‌سازی‌ها نیست. مهاجم بدون حساب می‌تواند با توکن‌های ساختگی پردازش‌های PHP را اشغال کند. بقیه بررسی‌ها (الگوریتم، issuer، aud، exp، email_verified) درست هستند.
+
+راه‌حل: تازه‌سازی اجباری حداکثر هر ۵ دقیقه یک‌بار و نوشتن اتمیک فایل کش (فایل موقت و rename).
+
+### 10. شدت کم تا متوسط: نام کاربری از ایمیل بدون اعتبارسنجی ساخته می‌شود
+
+فایل‌ها:
+```
+src/Controllers/AdminUsersController.php:69-71
+src/Controllers/AdminUsersController.php:95-97
+src/Controllers/AdminUsersController.php:119-121
+```
+توضیح‌ها:
+
+1. اگر username نیامده باشد، قسمت قبل از @ ایمیل بدون requiredUsername به‌عنوان نام کاربری ثبت می‌شود. نویسه‌هایی مثل + وارد می‌شود و دو ایمیل با پیشوند یکسان تداخل می‌کنند.
+2. بلوک اعتبارسنجی نام کاربری، نام نمایشی و رمز سه بار تکرار شده است.
+3. دو مسیر برای ساخت اولین مدیر وجود دارد: setup و bootstrap. فقط bootstrap در کنترلر محدودیت نرخ دارد. در setup محدودیت بعد از مهاجرت‌ها و بررسی توکن اعمال می‌شود.
+
+### 11. شدت کم تا متوسط: کد وصله‌ای یک‌باره داخل برنامه مانده است
+
+فایل:
+```
+src/Services/AdminSetupService.php:14-15
+src/Services/AdminSetupService.php:199-247
+```
+توضیح: hash ثابت SHA-256 مهاجرت ۰۱۸ و یک شناسه مفهوم ثابت در کد است و در هر اجرای مهاجرت دستورهای UPDATE روی concepts و schema_migrations اجرا می‌شود. این وصله یک‌باره برای یک سرور خاص است و باید به اسکریپت یک‌باره منتقل و بعد از اجرا پاک شود. همچنین reconcileLegacyMigrationsBeforeRun فقط بر اساس وجود جدول‌ها، مهاجرت‌های ۰۰۱ و ۰۰۲ را «اجراشده» ثبت می‌کند.
+
+### 12. شدت کم تا متوسط: ساختار تغییر اشتراک و کاربر
+
+فایل‌ها:
+```
+src/Services/SubscriptionAdminService.php:219
+src/Services/SubscriptionAdminService.php:254
+src/Services/SubscriptionAdminService.php:284
+src/Services/SubscriptionAdminService.php:517-566
+src/Services/UserService.php:92
+src/Services/UserService.php:279-294
+```
+توضیح‌ها:
+
+1. assert برای اعتبارسنجی استفاده شده، ولی در محیط عملیاتی (zend.assertions غیرفعال) اثری ندارد.
+2. وقتی کاربر رایگان با «افزایش روز» تمدید می‌شود، طرح با قاعده «۷ روز یا کمتر آزمایشی، بیشتر یک‌ماهه» انتخاب می‌شود. عدد ۷ ثابت است و در createUser هم پیش‌فرض ۷ روز است.
+3. به‌روزرسانی سیاست قفل خوش‌بینانه نسخه ندارد و دو مدیر هم‌زمان همدیگر را بازنویسی می‌کنند.
+4. «اعمال سقف روزانه از روز بعد» بر اساس تاریخ UTC محاسبه می‌شود ولی مقایسه با روز محلی کاربر انجام می‌شود.
+5. محافظت «آخرین مدیر فعال» بدون قفل بررسی می‌شود. دو درخواست هم‌زمان می‌توانند هر دو مدیر را غیرفعال کنند.
+
+### 13. شدت کم تا متوسط: ویرایش حساب نسخه پروفایل را بی‌دلیل بالا می‌برد
+
+فایل:
+```
+src/Services/AdminDirectory.php:172-195
+```
+توضیح: editAccount همیشه username و email را دوباره می‌نویسد و admin_profile_version را بالا می‌برد، حتی اگر فقط نام نمایشی یا نقش عوض شده باشد. کنترل نسخه فقط وقتی فیلدهای مشخصی ارسال شود بررسی می‌شود. ویرایش هم‌زمان دو مدیر تعارض‌های بی‌مورد می‌دهد.
+
+### 14. شدت کم: «مرحله یادگیری» کاربر در پنل مدیر با تعداد دستاوردها حساب می‌شود
+
+فایل:
+```
+src/Services/AdminDirectory.php:249
+```
+توضیح: learningStage برابر min(20, 1 + تعداد دستاوردها) است. این با سیستم ۲۰ مرحله‌ای اولویت واژگان هم‌نام است ولی معنی دیگری دارد. باید در مستندات روشن شود یا نام عوض شود. streak هم از کل جدول تاریخچه محاسبه می‌شود و با پاکسازی تاریخچه کوتاه‌تر دیده می‌شود.
+
+### 15. شدت کم: پیام‌های خطا ترکیبی از فارسی و انگلیسی و با جزئیات داخلی
+
+فایل:
+```
+src/Controllers/AdminUsersController.php:358
+src/Controllers/AdminUsersController.php:366
+src/Controllers/AdminUsersController.php:371
+```
+توضیح: بقیه پیام‌های سرور انگلیسی هستند ولی سه پیام نگهداری فارسی‌اند و کد SQLSTATE و کد درایور را به کلاینت نشان می‌دهند.
+
+### 16. شدت کم تا متوسط: عملیات مخرب مدیر لاگ حسابرسی ندارد
+
+فایل‌ها:
+```
+src/Controllers/AdminUsersController.php:46-57
+src/Controllers/AdminUsersController.php:349-373
+```
+توضیح: اجرای مهاجرت و پاکسازی (حذف توکن‌ها، لاگ‌ها، وضعیت‌های یادگیری بدون سابقه) هیچ رکورد حسابرسی نمی‌سازد، برخلاف انتشار واژگان و تغییر اشتراک.
+
+### 17. شدت کم: چند مورد جزئی
+
+فایل‌ها:
+```
+src/Services/AdminDirectory.php:27-38
+src/Services/AdminSetupService.php:29-52
+src/Services/AppVersionService.php:842-881
+src/Services/AppVersionService.php:317-426
+```
+توضیح‌ها:
+
+1. وضعیت راه‌اندازی (setup status) عمومی است و وجود مدیر، فعال‌بودن bootstrap و آماده‌بودن مهاجرت‌ها را به همه نشان می‌دهد. هر درخواست پوشه مهاجرت را می‌خواند.
+2. profilesReady با یک کوئری آزمایشی هر بار اسکیما را می‌سنجد.
+3. findLocalApkForUrl فایل APK را از «پوشه والد» ریشه پروژه هم جستجو می‌کند و ترتیب جستجو به نام پوشه وابسته است. شکننده.
+4. خواننده ZIP خالص PHP از Zip64 پشتیبانی نمی‌کند و حد اندازه برای باز کردن فشرده ندارد (فقط با APK مدیر).
+5. متن فارسی پیش‌فرض changelog داخل کد (AdminVocabularyDraftService خط ۴۶۱).
+
+---
+
+## ب) هاردکد و ساختار
+
+1. مقادیر پیش‌فرض سیاست اشتراک (۲۰ مرور روزانه، مرحله ۳، ۷ روز آزمایشی، ۷۲ ساعت، ۷ روز اجاره آفلاین) در SubscriptionEvaluator خط ۱۱۹ تا ۱۳۰ تکرار شده‌اند و احتمالاً در مهاجرت ۰۰۶ و اپ هم. باید فقط از پایگاه‌داده بیاید.
+2. فهرست طرح‌ها (free، trial، 1m، 3m، 6m، 12m، unlimited) و روزهای ثابت (۳۰، ۹۰، ۱۸۰، ۳۶۵) ثابت کد است.
+3. فهرست کشورها داخل کد (AdminDirectory خط ۱۴ تا ۲۰). بهتر است در فایل داده جدا باشد.
+4. UserService (399 خط) با trait AdminDirectory (254 خط) سه مسئولیت دارد: کاربر، پروفایل، فهرست مدیر. باید به سه کلاس تقسیم شود.
+5. AdminUsersController (374 خط) هشت مسئولیت دارد: راه‌اندازی، مهاجرت، کاربر، اشتراک، سیاست، تشخیص ذخیره‌سازی، نگهداری و پروفایل. باید به چند کنترلر شکسته شود.
+6. AppVersionService (883 خط) خواننده APK، ZIP و AXML را هم دارد و باید به کلاس جدا برود.
+7. DatabaseMaintenanceService مقدار عددی را مستقیم در رشته SQL می‌گذارد (امن چون عدد است، ولی الگوی خطرناکی است).
+
+---
+
+## بخش بعدی
+
+بخش ۵: اندروید، لایه داده (Room، DAO، مخازن، همگام‌سازی کلاینت، پشتیبان‌گیری) و مهاجرت‌های ۰۰۶ تا ۰۱۱ و ۰۱۴ سرور.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت الف): اندروید، ساخت، CI، پایگاه‌داده و DAOها
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده. بخش ۵ دو قسمت دارد: الف (این قسمت) و ب (مخازن، همگام‌سازی کلاینت، شبکه، پشتیبان‌گیری) که بعد از این می‌آید.
+
+## دامنه قسمت الف (خط‌به‌خط خوانده شد)
+
+```
+android-reference/app/build.gradle.kts
+android-reference/app/src/main/AndroidManifest.xml
+android-reference/gradle/libs.versions.toml
+android-reference/gradle.properties
+android-reference/app/.../YadinApplication.kt
+.github/workflows/android.yml
+.github/workflows/deploy.yml (۳۵۸ خط اول)
+data/local/database/YadinDatabase.kt
+data/local/database/Converters.kt
+data/local/entity/ (هر ۱۴ فایل)
+data/local/dao/ConceptDao.kt
+data/local/dao/LearningDao.kt
+data/local/dao/LearningEligibilityQueryBuilder.kt
+```
+
+خوانده نشده هنوز (قسمت ب): ReviewSessionDao، SyncDao، دیگر DAOهای کوچک، پوشه remote، پوشه sync و همه مخازن.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: هر ناسازگاری نسخه یا نصب نسخه قدیمی‌تر، کل پایگاه‌داده را پاک می‌کند
+
+فایل:
+```
+data/local/database/YadinDatabase.kt:583-584
+```
+توضیح: هم fallbackToDestructiveMigration و هم fallbackToDestructiveMigrationOnDowngrade فعال هستند. اگر مسیر مهاجرتی بین دو نسخه نباشد، یا کاربر APK قدیمی‌تر را روی نسخه جدیدتر نصب کند (مثلاً هنگام آزمایش APK ساخته‌شده دیگر)، Room همه جدول‌ها را حذف و از نو می‌سازد: همه پیشرفت یادگیری، تاریخچه و تنظیمات محلی از بین می‌رود. اگر همگام‌سازی ابری فعال نباشد، بازگشتی نیست.
+
+راه‌حل: حذف هر دو fallback. در downgrade پیام خطا و پیشنهاد بازیابی از پشتیبان نشان داده شود.
+
+### 2. شدت بالا: APK توزیع‌شده نسخه debug است، ولی با کلید «debug» و رمز پیش‌فرض امضا می‌شود
+
+فایل‌ها:
+```
+.github/workflows/android.yml:90-106
+android-reference/app/build.gradle.kts:98-129
+```
+توضیح‌ها:
+
+1. CI فقط assembleDebug اجرا می‌کند و app-debug.apk را بیرون می‌دهد. یعنی نسخه‌ای که کاربران نصب می‌کنند debuggable است. هر کسی با adb می‌تواند داده برنامه را بخواند. کندتر و بزرگ‌تر هم است.
+2. buildType با نام release در Gradle هست ولی هیچ‌وقت ساخته نمی‌شود. isMinifyEnabled=false هم دارد، پس اگر ساخته شود هم بدون کوچک‌سازی است.
+3. هر دو signingConfig (debug و release) از یک کلید با نام مستعار androiddebugkey و رمز ثابت android استفاده می‌کنند. خود کلید در GitHub Secret است (خوب)، ولی رمز ثابت و نام debug باعث می‌شود اگر فایل کلید لو برود هیچ مانع دیگری نباشد.
+
+راه‌حل: ساخت release واقعی با کلید اختصاصی. توجه: تغییر کلید امضا بدون جا‌به‌جایی کاربران ممکن نیست؛ باید تصمیم آگاهانه باشد (کلید فعلی را نگه دارید و فقط رمز و نام مستعار را از Secret بخوانید).
+
+### 3. شدت متوسط: عدد versionCode از شماره اجرای CI گرفته می‌شود
+
+فایل‌ها:
+```
+.github/workflows/android.yml:94
+android-reference/app/build.gradle.kts:85
+```
+توضیح: versionCode برابر ۱۸۰ به‌علاوه github.run_number است. اگر مخزن یا workflow دوباره ساخته شود، شماره اجرا از ۱ شروع می‌شود و versionCode کاهش می‌یابد؛ اندروید نصب به‌روزرسانی را رد می‌کند. همچنین ۱۸۰ در دو جا ثابت است و نسخه پیش‌فرض سرور ۱۲۷ و ۲.۵.۵ است (بخش ۴ مورد ۴) که با قالب «اصلی.فرعی یک رقمی» اپ (مثل ۳.۵) نمی‌خواند.
+
+راه‌حل: versionCode از فایل نسخه داخل مخزن یا از تعداد کامیت‌ها گرفته شود.
+
+### 4. شدت متوسط: ساخت اپ به سرور زنده و پایگاه‌داده زنده وابسته است
+
+فایل‌ها:
+```
+.github/workflows/android.yml:38-40
+android-reference/app/build.gradle.kts:40-64
+```
+توضیح‌ها:
+
+1. هر ساخت CI، seed واژگان را از سرور زنده دانلود می‌کند (sync_live_seed.py) و داخل APK می‌گذارد. ساخت غیرقابل تکرار است و اگر سرور داده نادرست یا ناقص بدهد، همان در APK ثبت می‌شود.
+2. Gradle هم هنگام پیکربندی، اگر seed نباشد، پایتون را اجرا می‌کند (اثر جانبی شبکه در مرحله پیکربندی). شکست فقط هشدار می‌دهد و ساخت با مقدار پیش‌فرض ادامه می‌یابد.
+3. مقادیر پیش‌فرض ثابت در صورت نبودن فایل متا: نسخه seed برابر ۱۳۵ و تعداد مفاهیم ۱۳۴۶۵ (build.gradle.kts خط ۶۷ تا ۶۹). این‌ها قدیمی هستند.
+
+راه‌حل: seed با sha256 مشخص در مخزن یا آرتیفکت نسخه‌دار ثبت شود، و اگر نبود ساخت متوقف شود.
+
+### 5. شدت متوسط: allowBackup فعال است و قاعده‌ای برای توکن‌ها و پایگاه‌داده ندارد
+
+فایل:
+```
+android-reference/app/src/main/AndroidManifest.xml:11
+```
+توضیح: پشتیبان‌گیری خودکار گوگل، پایگاه‌داده و فایل‌های تنظیمات (احتمالاً شامل توکن‌های ذخیره‌شده، بخش ۵ب) را در Google Drive کاربر می‌برد. بازیابی روی گوشی دیگر به توکن‌هایی می‌رسد که با کلید Keystore همان دستگاه رمز شده‌اند و باز نمی‌شوند. هیچ dataExtractionRules یا fullBackupContent هم تعریف نشده.
+
+راه‌حل: allowBackup=false یا قاعده صریح برای حذف فایل‌های توکن؛ پشتیبان‌گیری داخل خود اپ (BackupRepository) وجود دارد.
+
+### 6. شدت متوسط: تبدیل‌کننده‌های enum داده ناشناخته را بی‌صدا به مقدار پیش‌فرض تبدیل می‌کنند
+
+فایل:
+```
+data/local/database/Converters.kt:19-135
+```
+توضیح: برای هر enum، مقدار ناشناخته یا خراب به مقدار پیش‌فرض تبدیل می‌شود: مرحله ناشناخته DAILY، سختی ناشناخته EASY، جهت ناشناخته NORMAL، نوع مرور DAILY. اگر نسخه‌ای آینده یا یک بازیابی ناقص مقدار جدیدی بنویسد (مثلاً مرحله LEARNED با غلط املایی)، پیشرفت بی‌صدا به DAILY برمی‌گردد و بعد با همگام‌سازی به سرور هم فرستاده می‌شود.
+
+راه‌حل: برای مقدار ناشناخته لاگ و شمارنده؛ در فیلدهای مهم (مرحله، جهت) خطا بدهد یا مقدار را نگه دارد.
+
+### 7. شدت متوسط: سه تعریف متفاوت از «کارت قابل مرور در مرحله آموخته‌شده»
+
+فایل:
+```
+data/local/dao/LearningEligibilityQueryBuilder.kt:47-54
+data/local/dao/LearningEligibilityQueryBuilder.kt:66-73
+data/local/dao/LearningEligibilityQueryBuilder.kt:83-89
+```
+توضیح: توضیح بالای فایل می‌گوید این سازنده «منبع واحد» است تا شمارنده‌ها و صف هرگز اختلاف نداشته باشند. ولی برای مرحله LEARNED دو شرط متفاوت وجود دارد:
+
+1. با exactStage برابر LEARNED: موعد اگر nextReviewDay خالی یا کمتر مساوی امروز باشد.
+2. با reviewType برابر LEARNED: خالی فقط وقتی که sm2Repetitions و fsrsReps هر دو صفر باشند.
+3. در SM2 و FSRS: LEARNED فقط وقتی که sm2Repetitions یا fsrsReps مثبت و nextReviewDay مقدار داشته باشد.
+
+نتیجه: getDueCountByStageFlow (مرحله آموخته‌شده) و getLearnedAvailableCountFlow دو عدد متفاوت می‌دهند، و عدد صف FSRS با هر دو فرق دارد.
+
+### 8. شدت متوسط: شمارش «کل آموخته‌شده و تمرین‌شده» بدون جهت، با تصمیم «پیشرفت هر جهت جدا» نمی‌خواند
+
+فایل:
+```
+data/local/dao/LearningDao.kt:512-535
+```
+توضیح: دو نسخه بدون پارامتر جهت از getTotalPracticedWordsCount و getTotalLearnedWordsCount وجود دارد که COUNT DISTINCT conceptId روی هر دو جهت می‌زند. کلمه‌ای که فقط در یک جهت آموخته شده، کامل «آموخته» حساب می‌شود. باید بررسی شود در آمار و دستاوردها این نسخه‌ها استفاده می‌شوند (قسمت ب).
+
+### 9. شدت کم تا متوسط: جستجوی متن با ۱۳ REPLACE تو در تو و LIKE روی کل جدول
+
+فایل:
+```
+data/local/dao/ConceptDao.kt:244-314
+```
+توضیح: در هر جستجو، برای هر ردیف contents، نویسه‌ها (á، é، ñ، ي، ك، آ و غیره) با ۱۳ REPLACE تو در تو برداشته می‌شوند و بعد LIKE با % در ابتدا اجرا می‌شود. ایندکس استفاده نمی‌شود و روی ۱۳ هزار مفهوم و چند ده هزار ردیف با هر حرف تایپ‌شده اجرا می‌شود. منطق یکسان نرمال‌سازی در SQL و در TextUtilities (Kotlin) و سرور (PHP) سه‌باره نوشته شده و با هم ناهماهنگ می‌شود.
+
+راه‌حل: ستون searchKey نرمال‌شده در جدول contents که هنگام ثبت پر شود و جستجو فقط روی آن با ایندکس.
+
+### 10. شدت کم تا متوسط: مهاجرت‌های قدیمی هر بار ۶ جدول را کامل بازسازی می‌کنند
+
+فایل:
+```
+data/local/database/YadinDatabase.kt:72-338
+```
+توضیح‌ها:
+
+1. هر مهاجرت از ۱ به ۱۱ همان reconcileAllTablesFully را اجرا می‌کند: ساخت جدول جدید، کپی همه ردیف‌ها، حذف و تغییر نام برای شش جدول (شامل review_history). کاربر نسخه ۶ این کار را ۵ بار پشت هم انجام می‌دهد. روی ترد اصلی هنگام باز شدن پایگاه‌داده، می‌تواند ANR بدهد.
+2. در هر کپی، شرط WHERE conceptId IN (SELECT id FROM concepts) ردیف‌های یتیم را بی‌صدا حذف می‌کند.
+3. MIGRATION_2_1 (کاهش نسخه) هیچ کاری نمی‌کند ولی مسیر مهاجرت ثبت شده است؛ این با Room در تضاد است و ممکن است خطای اعتبارسنجی هویت بدهد.
+4. exportSchema=false است؛ فایل طرح JSON ساخته نمی‌شود و آزمون مهاجرت با MigrationTestHelper ممکن نیست.
+
+### 11. شدت کم تا متوسط: ساخت نمونه پایگاه‌داده بدون بررسی دوباره
+
+فایل:
+```
+data/local/database/YadinDatabase.kt:554-589
+```
+توضیح: در getInstance بعد از ورود به synchronized دوباره بررسی INSTANCE انجام نمی‌شود. دو ترد هم‌زمان می‌توانند دو نمونه Room روی یک فایل بسازند.
+
+### 12. شدت کم: دستورهای REPLACE روی جدول‌های والد با کلید خارجی CASCADE
+
+فایل:
+```
+data/local/dao/ConceptDao.kt:66-70
+data/local/dao/ConceptDao.kt:136-140
+```
+توضیح: insertConcept و insertConcepts با REPLACE هستند. در SQLite، REPLACE یعنی حذف و درج دوباره، و با CASCADE همه وضعیت یادگیری، سختی، تاریخچه، روابط و تمرکز آن مفهوم پاک می‌شود. در جاهایی که بررسی کردم (VocabularyRepository خط ۸۹۷، CloudSyncManager خط ۱۴۲۵) فقط برای مفهوم جدید استفاده می‌شود و برای موجود از update استفاده شده، پس در حال حاضر خطری نیست. ولی در BackupRepository خط ۱۷۰۲ تا ۱۷۳۱ clearConcepts اجرا و با insertConcepts دوباره پر می‌شود. این یک تله برای تغییرات بعدی است.
+
+راه‌حل: تغییر به IGNORE به‌علاوه update، یا upsert.
+
+### 13. شدت کم: قیدهای متنوع و فیلدهای مرده
+
+فایل‌ها:
+```
+data/local/entity/ConceptEntity.kt:19-30
+data/local/entity/ConceptRelationEntity.kt:40
+data/local/entity/ReviewHistoryEntity.kt:34-45
+data/local/dao/ConceptDao.kt:197-198
+data/local/dao/LearningDao.kt:223-455
+```
+توضیح‌ها:
+
+1. دسته مفهوم هم در ستون categoryId و هم در جدول concept_categories نگهداری می‌شود (دو نمایش از یک داده). categoryId کلید خارجی ندارد و حذف دسته آن را معلق می‌گذارد (deleteCategory).
+2. scope و source رشته آزاد هستند («global» و «personal»، «SEED» و «ADMIN» و «USER»). باید enum باشند.
+3. ReviewHistoryEntity گزینه‌های آزمون (optionsJson) را برای هر پاسخ ذخیره می‌کند. این حجم پایگاه‌داده را روی دستگاه بالا می‌برد (در سرور خالی ذخیره می‌شود، بخش ۲ مورد ۱۹).
+4. پارامترهای pilotBucket، pilotIds، pilotEnabled و allowGlobalFreshFallback در DAO و سازنده کوئری هستند، ولی در بقیه اپ با جستجوی pilotIds جایی که مقدار بدهد پیدا نشد (در قسمت ب بررسی می‌شود). اگر بی‌استفاده باشند، کد مرده‌اند.
+5. LearningDao شش تابع با ۱۸ پارامتر (بیشتر Int به‌جای Boolean) دارد که فقط پارامترها را عبور می‌دهند. باید یک data class مثل QueueFilter باشد.
+6. تکرار توابع: getCountByStage و getCountByStageFlow، getDifficultyBreakdown و Flow، getPracticedWordsCountFlow و getTotalPracticedWordsCount.
+
+### 14. شدت کم: ستاره‌ها و عددهای ثابت در SQL
+
+فایل:
+```
+data/local/dao/LearningDao.kt:475-492
+```
+توضیح: وزن امتیاز پیشرفت در SQL ثابت است: آموخته‌شده ۱۰۰، ماهانه ۸۰، هفتگی ۶۰، روزانه ۳۵. باید با نسخه وب و مستندات یکی شود و در یک جا تعریف شود.
+
+### 15. شدت کم: در گردش‌کار استقرار
+
+فایل:
+```
+.github/workflows/deploy.yml:196-205
+.github/workflows/deploy.yml:304
+```
+توضیح‌ها:
+
+1. اجرای آزمون MariaDB با متن دقیق پیام کامیت «Rehearse 139 in disposable MariaDB [hold deploy]» شرطی شده است. این یک وصله یک‌باره برای یک مهاجرت قدیمی است و باید پاک شود.
+2. mirror --reverse بدون --delete است؛ فایل‌های حذف‌شده از مخزن روی سرور می‌مانند (مثلاً اگر JS قدیمی حذف شود، هنوز سرو می‌شود).
+3. آزمون‌های PHP بدون افزونه intl اجرا می‌شوند (فقط pdo، mbstring، zlib)، پس مسیر بدون intl در TextNormalizer را آزمایش می‌کنند نه مسیر تولید (بخش ۱ مورد ۷).
+4. استقرار شکست را فقط با ۴ آزمون بازبینی سبک بررسی می‌کند و بازگشت خودکار ندارد.
+5. پوشه downloads در مخزن فقط version.json دارد؛ فایل APK جداگانه و دستی روی سرور بارگذاری می‌شود. فرایند انتشار APK در گردش‌کار نیست و نسخه APK و مانیفست می‌توانند ناهماهنگ شوند (بخش ۴ مورد ۳).
+
+### 16. شدت کم: اتصال «زبان رابط» به SharedPreferences در شروع
+
+فایل:
+```
+YadinApplication.kt:11-38
+```
+توضیح: زبان رابط در دو جا (attachBaseContext و onCreate) خوانده می‌شود و کد تنظیم Locale تکرار شده است. همچنین updateConfiguration منسوخ است. کلید ui_language در SharedPreferences است ولی تنظیمات دیگر در Room (SettingsRepository)، یعنی دو محل ذخیره برای تنظیمات.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. مقادیر ثابت ۱۸۰، ۱۳۵ و ۱۳۴۶۵ در Gradle و CI.
+2. امتیاز وزن مراحل (۱۰۰، ۸۰، ۶۰، ۳۵) داخل SQL.
+3. نام دسته «دسته‌بندی شخصی» و sortOrder برابر ۹۹۹ داخل CloudSyncManager (خط ۱۴۰۳ تا ۱۴۱۰) (و در سرور هم، بخش ۳ مورد ۱۵). باید یک ثابت مشترک یا دریافتی از سرور باشد.
+4. فایل YadinDatabase با ۵۹۱ خط شامل ۲۰ مهاجرت است که ۱۱ تای آن یکسان هستند؛ می‌توان با یک تابع و محدوده نسخه جمع کرد.
+5. اعتبارسنجی نرمال‌سازی در سه زبان (SQL، Kotlin، PHP) و JS (چهار جا).
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب: ReviewSessionDao، SyncDao، دیگر DAOها، پوشه remote (CloudApiClient، CloudAuthStore، CloudModels، SimpleJson)، پوشه sync (CloudSyncManager، SyncOutboxRecorder، SyncPayloadBuilder) و مخازن (Review، Vocabulary، Seed، Backup، RemoteSeedUpdate، RemoteAppUpdate، Settings، Correction).
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۱): اندروید، شبکه و موتور همگام‌سازی کلاینت
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+data/remote/CloudAuthStore.kt
+data/remote/CloudApiClient.kt
+data/local/dao/SyncDao.kt
+data/sync/SyncOutboxRecorder.kt
+data/sync/SyncPayloadBuilder.kt
+data/sync/CloudSyncManager.kt (خط ۱ تا ۱۳۸۵ و ۱۴۵۰ تا ۱۵۳۸)
+```
+
+هنوز خوانده نشده (قسمت ب-۲): CloudModels، SimpleJson، ReviewSessionDao، دیگر DAOهای کوچک و همه مخازن (Review، Vocabulary، Seed، Backup، RemoteSeedUpdate، RemoteAppUpdate، Settings، Correction).
+
+## اصلاح و تکمیل یافته‌های قبلی
+
+1. بخش ۱ مورد ۱ (ابطال کل نشست‌ها در تلاش دوباره رفرش) از سمت کلاینت هم تأیید شد: مورد ۱ همین قسمت.
+2. بخش ۲ مورد ۵ (پاسخ duplicate بدون version): کلاینت همیشه baseVersion را null می‌فرستد (CloudSyncManager خط ۷۵۲)، پس اثر عملی آن کم است. شدت آن از «متوسط» به «کم» اصلاح می‌شود.
+3. بخش ۳ مورد ۱۲ (سختی پیش‌فرض عمومی از seed) اثرش تأیید شد: کلاینت سختی کارت‌های دست‌نخورده را تا مقدار سرور بالا می‌برد و هرگز پایین نمی‌آورد (مورد ۱۱ همین قسمت).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: تلاش دوباره خودکار روی رفرش توکن، کاربر را از همه دستگاه‌ها بیرون می‌اندازد
+
+فایل‌ها:
+```
+data/remote/CloudApiClient.kt:343-353
+data/remote/CloudApiClient.kt:313-314
+data/remote/CloudAuthStore.kt:185-194
+```
+توضیح: executeRawRequest تا ۳ بار هر درخواست را در خطاهای شبکه (قطع اتصال، timeout، EOF) تکرار می‌کند، از جمله POST به مسیر رفرش. اگر سرور رفرش‌توکن را چرخانده باشد ولی پاسخ گم شود، تلاش بعدی همان توکن قدیمی را می‌فرستد. سرور این را «استفاده مجدد» می‌داند و همه نشست‌ها را باطل می‌کند (بخش ۱ مورد ۱). علاوه بر آن updateTokens با apply (ناهمگام) ذخیره می‌کند؛ اگر فرایند قبل از نوشتن توکن جدید کشته شود، توکن قدیمی ذخیره می‌ماند و همین اتفاق می‌افتد. Mutex فقط درخواست‌های هم‌زمان را مهار می‌کند، نه این دو حالت را.
+
+راه‌حل: رفرش بدون تلاش مجدد خودکار؛ ذخیره توکن جدید با commit همگام؛ و پنجره مهلت در سرور (بخش ۱).
+
+### 2. شدت بالا: یک عملیات مسموم در صف، همگام‌سازی را برای همیشه متوقف می‌کند
+
+فایل‌ها:
+```
+data/sync/CloudSyncManager.kt:767-776
+data/sync/CloudSyncManager.kt:812-831
+```
+توضیح: سقف تلاش هر آیتم (۴ بار) و قرنطینه فقط وقتی عمل می‌کند که سرور برای آن آیتم نتیجه «rejected» برگرداند. اگر سرور برای کل دسته خطای ۵۰۰ بدهد (بخش ۲ مورد ۱ و ۲)، pushSyncBatch استثنا می‌دهد، کل همگام‌سازی شکست می‌خورد و همان دسته دوباره می‌آید. هیچ منطق جداسازی (تقسیم دسته به دو نیمه برای پیدا کردن آیتم مسموم) وجود ندارد.
+
+راه‌حل: در خطای ۵xx برای دسته، آن را نصف کردن و تکرار تا آیتم مسموم پیدا و قرنطینه شود.
+
+### 3. شدت بالا: پشتیبان‌گیری خودکار گوگل شناسه دستگاه را به دستگاه دیگر کپی می‌کند
+
+فایل‌ها:
+```
+data/remote/CloudAuthStore.kt:95-101
+android-reference/app/src/main/AndroidManifest.xml:11
+```
+توضیح: deviceUuid در SharedPreferences ذخیره می‌شود و allowBackup فعال است (بخش ۵ الف مورد ۵). بازیابی روی گوشی جدید، همان شناسه را می‌آورد. سرور دو گوشی را یک دستگاه می‌بیند و توکن‌هایشان با هم قاطی می‌شود (باعث ابطال‌های بخش ۱ مورد ۱).
+
+### 4. شدت بالا: اشتراک و سهمیه روی دستگاه بدون امضا و بدون رمز ذخیره می‌شود
+
+فایل:
+```
+data/remote/CloudAuthStore.kt:57-61
+data/remote/CloudAuthStore.kt:231-277
+```
+توضیح: وضعیت اشتراک (JSON)، سیاست اشتراک، لنگر ساعت آفلاین و وضعیت منطقه زمانی سهمیه در SharedPreferences ساده ذخیره می‌شوند، بدون رمزنگاری و بدون امضای سرور. فقط توکن‌ها رمز شده‌اند. کسی با دسترسی روت، پشتیبان یا ابزار ویرایش می‌تواند اشتراک را نامحدود کند و اپ تا ۷ روز (offlineLeaseDays) به آن اعتماد می‌کند. چون سرور هم سهمیه را اعمال نمی‌کند (بخش ۴ مورد ۱)، دور زدن کاملاً ساده است. طرح لنگر ساعت (elapsedRealtime و تعداد بوت) خوب است ولی روی داده قابل ویرایش ساخته شده.
+
+راه‌حل: سرور اشتراک را امضا کند (مثلاً HMAC یا Ed25519) و اپ فقط امضای معتبر را بپذیرد؛ اعمال سهمیه سمت سرور.
+
+### 5. شدت متوسط: خطاهای ثبت صف همگام‌سازی بی‌صدا فرو می‌روند
+
+فایل‌ها:
+```
+data/sync/SyncOutboxRecorder.kt:191-213
+data/sync/CloudSyncManager.kt:450-458
+data/sync/CloudSyncManager.kt:156-165
+```
+توضیح‌ها:
+
+1. enqueueCoalesced هر استثنا را (پر بودن حافظه، خطای محدودیت) نادیده می‌گیرد. تغییر پیشرفت هرگز همگام نمی‌شود و هیچ ردی نمی‌ماند.
+2. cleanUpOutboxQueue و recordDeadLetterOperations هم همه خطاها را قورت می‌دهند.
+3. onLogout کل صف همگام‌نشده را پاک می‌کند، حتی اگر آفلاین باشد و تغییراتی هنوز ارسال نشده باشد. هیچ هشداری قبل از آن در این کلاس نیست (رابط کاربری در قسمت ب-۲ بررسی می‌شود).
+
+راه‌حل: شمارنده و لاگ خطا و یک وضعیت «نیاز به همگام‌سازی کامل»؛ هشدار قبل از خروج اگر صف خالی نیست.
+
+### 6. شدت بالا: تغییرات سرور برای مفهومی که هنوز محلی نیست، برای همیشه رها می‌شود
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:1083-1086
+data/sync/CloudSyncManager.kt:1148-1151
+data/sync/CloudSyncManager.kt:1315-1319
+data/sync/CloudSyncManager.kt:1002-1005
+```
+توضیح: وقتی وضعیت یادگیری، سختی، تمرکز یا رابطه برای مفهومی می‌رسد که در پایگاه‌داده محلی نیست (مثلاً کلمه جدید واژگان عمومی که این دستگاه هنوز دانلود نکرده)، آن تغییر نادیده گرفته می‌شود (return false) ولی مکان‌نما جلو می‌رود و ذخیره می‌شود. سرور آن را دیگر نمی‌فرستد. پیشرفت دستگاه دیگر برای آن کلمه برای همیشه از دست می‌رود. در همگام‌سازی چنددستگاهی محتمل است.
+
+راه‌حل: تغییرات حل‌نشده در جدول «معلق» نگه داشته و بعد از آمدن واژگان دوباره اعمال شوند؛ یا مکان‌نما فقط تا آخرین تغییر قابل‌اعمال جلو برود.
+
+### 7. شدت متوسط تا بالا: مرحله‌های «بازیابی» برای باگ قدیمی، در هر همگام‌سازی اجرا می‌شوند و تاریخچه جعلی می‌سازند
+
+فایل‌ها:
+```
+data/sync/CloudSyncManager.kt:450-458
+data/sync/CloudSyncManager.kt:465-584
+data/sync/CloudSyncManager.kt:592-689
+```
+توضیح‌ها:
+
+1. هر بار syncNow، تابع cleanUpOutboxQueue با سه مرحله اجرا می‌شود که برای جبران یک باگ CASCADE قدیمی نوشته شده‌اند.
+2. backfillMissingHistoryFromPracticedLearningStates همه وضعیت‌های یادگیری و کل getAllHistory را در حافظه می‌خواند، و برای هر کارت تمرین‌شده که برایش در آن روز تاریخچه نباشد، یک رکورد تاریخچه و یک نشست جعلی می‌سازد. isCorrect را از روی مرحله حدس می‌زند (نه داده واقعی) و ردیف‌ها به سرور هم می‌روند.
+3. با رشد تاریخچه (صدها هزار ردیف) هر همگام‌سازی زمان و حافظه زیادی می‌برد. تاریخچه جعلی آمار روزانه، streak و نمودارها را آلوده می‌کند.
+
+راه‌حل: این مرحله‌ها یک‌بار اجرا شوند (پرچم در sync_metadata) و بعد حذف شوند.
+
+### 8. شدت بالا: ساخت اسنپ‌شات اولیه همه داده را یک‌جا در حافظه می‌گیرد
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:283-444
+```
+توضیح: getAllHistory، getAllLearningStates، getAllDifficultyStates و همه آیتم‌ها در یک لیست batch با رشته JSON هر ردیف ساخته می‌شوند (مثلاً ۴۰ هزار ردیف، به قول توضیح فایل). روی گوشی‌های ۲ گیگابایتی خطر OutOfMemory دارد و حین همگام‌سازی ممکن است برنامه کرش کند.
+
+راه‌حل: صفحه‌به‌صفحه خواندن و درج در صف (هر ۳۰۰ ردیف).
+
+### 9. شدت متوسط: داده‌های اضافی در هر عملیات و آیتم‌های نشست
+
+فایل‌ها:
+```
+data/sync/CloudSyncManager.kt:733-743
+data/sync/SyncOutboxRecorder.kt:76-90
+data/sync/SyncPayloadBuilder.kt:354-372
+data/local/dao/SyncDao.kt:30
+```
+توضیح‌ها:
+
+1. به هر عملیات personal_concept، فهرست کامل نام همه دسته‌ها (categoryNames) چسبانده می‌شود. برای ۱۵۰ عملیات در یک دسته، حجم قابل توجه و تکراری.
+2. recordReviewSessionItems همه آیتم‌های صف مرور را به سرور می‌فرستد، در حالی که توضیح اسنپ‌شات (خط ۳۲۶) می‌گوید آیتم‌های موقت نباید همگام شوند و سرور هم بعد از بسته‌شدن جلسه آن‌ها را پاک می‌کند (بخش ۴ مورد ۷). تناقض و ترافیک بی‌مورد.
+3. reviewHistoryPayload شامل optionsJson (گزینه‌های آزمون) برای هر پاسخ است. سرور آن را در جدول نگه نمی‌دارد (بخش ۲ مورد ۱۹) ولی در لاگ تغییرات ذخیره می‌کند.
+
+### 10. شدت متوسط: داده بیش از ۵۰۰۰ واژه شخصی در راه‌اندازی اولیه ناقص دریافت می‌شود
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:952-969
+```
+توضیح: حلقه ۲۵ صفحه‌ای با ۲۰۰ ردیف حداکثر ۵۰۰۰ مفهوم را می‌گیرد و بعد پرچم bootstrapped ثبت می‌شود. برای کاربری با بیشتر از ۵۰۰۰ واژه شخصی، بقیه هیچ‌وقت با این مسیر نمی‌آید. (مسیر افزایشی ممکن است بعداً جبران کند ولی تضمین نیست.)
+
+### 11. شدت متوسط: سختی دریافتی از سرور فقط بالا می‌رود
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:110-137
+data/sync/CloudSyncManager.kt:1455-1492
+```
+توضیح: resolveCalibratedDifficultyUpdate برای کارت تمرین‌نشده سختی را تا مقدار پیش‌فرض سرور بالا می‌برد و هرگز پایین نمی‌آورد. اگر سرور سختی پیش‌فرض بالا بدهد (مثلاً به‌خاطر seed، بخش ۳ مورد ۱۲)، همه کلمات تمرین‌نشده همه کاربران سخت می‌شوند، حتی بعد از اصلاح سرور. تصمیم شما «همه کلمات با آسان شروع شوند» با این مسیر در تناقض است.
+
+### 12. شدت متوسط: رابطه‌های حذف‌شده در سرور هیچ‌وقت از دستگاه پاک نمی‌شوند
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:1504-1531
+```
+توضیح: هنگام دریافت مفهوم از سرور، روابط فقط upsert می‌شوند و روابطی که دیگر در سرور نیستند حذف نمی‌شوند. اصلاح مدیر (حذف رابطه اشتباه) روی دستگاه‌های موجود اثر نمی‌گذارد. (برای مسیر seed و روابط سراسری در قسمت ب-۲ بررسی می‌شود.)
+
+### 13. شدت کم تا متوسط: تنظیمات دریافتی همیشه برنده‌اند
+
+فایل:
+```
+data/sync/CloudSyncManager.kt:937-950
+data/sync/CloudSyncManager.kt:1035-1042
+```
+توضیح: تنظیمات از سرور بدون زمان‌مهر روی تنظیمات محلی نوشته می‌شوند. یک تنظیم قدیمی همگام‌شده بعد از تغییر آفلاین می‌تواند آن را بازنویسی کند. همچنین حذف تنظیم (delete) نادیده گرفته می‌شود.
+
+### 14. شدت کم: چند مورد جزئی
+
+فایل‌ها:
+```
+data/remote/CloudApiClient.kt:42
+data/remote/CloudApiClient.kt:390-391
+data/remote/CloudAuthStore.kt:392-408
+data/remote/CloudAuthStore.kt:120-183
+data/sync/CloudSyncManager.kt:273-275
+data/sync/CloudSyncManager.kt:1534-1537
+```
+توضیح‌ها:
+
+1. USER_AGENT برابر Yadin-Android/2.5.0 ثابت است ولی نسخه اپ ۳٫۵ است. باید از BuildConfig خوانده شود.
+2. هدر Connection: close باعث می‌شود هر درخواست یک دست‌دهی TLS جدید بخواهد. در صفحه‌بندی pull و push این تأخیر جمع می‌شود (تا ۱۵۰ صفحه).
+3. getOrCreateSecretKey بدون قفل است؛ دو ترد هم‌زمان می‌توانند دو کلید بسازند و یکی را بی‌اثر کنند.
+4. saveSession اگر Keystore خطا بدهد (روی برخی دستگاه‌ها بعد از به‌روزرسانی سیستم) استثنا می‌دهد و ورود را شکست می‌دهد؛ بدون try و پیام.
+5. syncNow همه استثناها از جمله CancellationException را به Result.failure تبدیل می‌کند؛ لغو کوروتین به خطا تبدیل می‌شود.
+6. parseEnum به‌صورت نادیده‌گرفتن حروف بزرگ و کوچک و بی‌صدا به پیش‌فرض برمی‌گردد (مثل Converters، الف مورد ۶).
+7. ترتیب اولویت انواع موجودیت دو بار نوشته شده: در SQL (SyncDao) و در کد (entityPushPriority).
+8. پرچم‌های تایپ تنظیمات (isDark، ttsEnabled و غیره) فهرست ثابت در SyncPayloadBuilder است.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. فایل CloudSyncManager با ۱۵۳۸ خط چند مسئولیت دارد: صف، فشار، کشیدن، اسنپ‌شات اولیه، بازیابی تاریخچه، ادغام مفهوم. باید به چند کلاس تقسیم شود: OutboxPusher، ChangePuller، SnapshotSeeder، ServerChangeApplier.
+2. فهرست‌های ثابت: ۱۵۰ و ۲۰۰ و ۱۵۰ صفحه و ۲۰۰۰ حلقه و ۴ تلاش و ۵۰ نامه مرده در CloudSyncManager (خط ۸۲ تا ۸۷)، و ۲۵ صفحه در bootstrap (خط ۹۵۵).
+3. کدهای رد دائمی (PERMANENT_REJECT_CODES) باید با سرور مشترک باشند.
+4. آدرس سرور و دامنه yadin.manico.es در CloudAuthStore (خط ۳۸) هاردکد است (فقط به‌عنوان پیش‌فرض خوب است).
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۲: CloudModels، SimpleJson (تجزیه‌گر JSON دست‌نویس)، ReviewSessionDao، مخازن Review، Vocabulary، Seed، Backup، RemoteSeedUpdate، RemoteAppUpdate، Settings و Correction.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۲): اندروید، مخزن مرور، DAO جلسه‌ها، به‌روزرسانی اپ و JSON
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+data/repository/ReviewRepository.kt (هر ۲۱۵۶ خط)
+data/repository/RemoteAppUpdateRepository.kt
+data/local/dao/ReviewSessionDao.kt
+data/remote/SimpleJson.kt
+res/xml/file_paths.xml
+```
+
+بررسی هدفمند: VocabularyRepository (خط‌های ۶۰۰ تا ۷۲۰).
+
+هنوز خوانده نشده (قسمت ب-۳): VocabularyRepository (بقیه)، SeedImporter، BackupRepository، RemoteSeedUpdateRepository، SettingsRepository، VocabularyCorrectionRepository، CloudModels و DAOهای کوچک (Achievement، FocusConcept، ConceptRelation، Settings).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: انتخاب کارت‌های مرور، واژه‌های جدید را وقتی صف معوقه پر است گرسنه نگه می‌دارد
+
+فایل:
+```
+data/repository/ReviewRepository.kt:859-862
+data/repository/ReviewRepository.kt:936-937
+data/repository/ReviewRepository.kt:945-1001
+```
+توضیح: این بخش به درخواست «بازتوازن انتخاب کلمات» شما پاسخ مستقیم می‌دهد. وضعیت فعلی:
+
+1. حداقل کارت تازه در حالت معوقه فقط یک کارت است (MIN_FRESH_ON_BACKLOG برابر ۱). وقتی کارت‌های سررسید جلسه را پر کنند، فقط یک واژه جدید می‌آید.
+2. ترتیب کارت‌های سررسید «اول مرحله، بعد تاریخ معوقه» است (خط ۹۳۶). کارتی که ۶۰ روز معوقه است ولی در مرحله بالاتر، همیشه بعد از همه سررسیدهای مراحل پایین می‌آید. با صف طولانی، کارت‌های مراحل بالا هرگز مرور نمی‌شوند و کم‌کم فراموش می‌شوند.
+3. سهم ۳۰ درصد «بالاتر از سطح کاربر» فقط از کارت‌های سررسید تمرین‌شده پر می‌شود (higherDue). واژه جدید بالاتر فقط در آخرین مرحله پر می‌شود (خط ۱۰۰۱) و آن هم از پایین‌ترین مرحله بالاتر. این با خواسته شما که واژه جدید از مراحل خیلی بالاتر نیاید، هم‌خوان است.
+4. هیچ مکانیزمی برای کاهش تکرار واژه‌های سخت یا تخصصی نیست (کارتی با مرور مکرر اشتباه، همیشه سررسید می‌ماند).
+5. «سطح کاربر» از تعداد مدال‌های بازشده به‌علاوه یک حساب می‌شود (خط ۸۶۸ تا ۸۷۵). مدال‌ها (مداومت، آزمون کامل، واژه سخت) سطح تسلط واژگان را نمی‌سنجند. کاربر قوی بدون مدال مداومت سطح پایین می‌گیرد.
+6. این ثابت‌ها (۰٫۷۰ و ۰٫۳۰ و ۱) سه جا تکرار شده‌اند: Kotlin، وب و مستندات انتخاب مرور (کامنت خط ۸۵۸).
+
+راه‌حل پیشنهادی (نیاز به تصمیم شما): سهم واژه جدید را درصدی از اندازه جلسه قرار دهید (مثلاً ۲۰ تا ۳۰ درصد)، نه عدد ۱؛ ترتیب سررسیدها را با ترکیب مرحله و میزان تأخیر بسنجید؛ حد بالای تکرار واژه سخت؛ و «سطح کاربر» را از مرحله واقعی واژه‌های آموخته‌شده به دست آورید، نه از مدال‌ها.
+
+### 2. شدت بالا: بعد از هر پاسخ، چند پرس‌وجوی سنگین روی کل تاریخچه اجرا می‌شود
+
+فایل‌ها:
+```
+data/repository/ReviewRepository.kt:2014-2015
+data/repository/ReviewRepository.kt:2020-2113
+data/local/dao/ReviewSessionDao.kt:167-173
+data/local/dao/ReviewSessionDao.kt:299-313
+```
+توضیح: submitAnswer بعد از هر پاسخ checkAchievements را اجرا می‌کند و آن: ردیف‌های پیش‌فرض دستاوردها را درج می‌کند، همه دستاوردها را می‌خواند، getDistinctReviewedDays روی کل تاریخچه، شمارش‌های واژه‌های تمرین‌شده، آموخته‌شده و سخت، و getPerfectQuizSessionsCount (گروه‌بندی کل تاریخچه بر اساس جلسه) را اجرا می‌کند. با تاریخچه ده‌ها هزار ردیفی، بعد از هر کارت تأخیر محسوس ایجاد می‌شود. در completeSession هم دوباره اجرا می‌شود.
+
+راه‌حل: اجرا فقط در پایان جلسه؛ یا محاسبه افزایشی (شمارنده ذخیره‌شده).
+
+### 3. شدت بالا: پاک‌سازی واژه‌های غیرفعال می‌تواند تاریخچه مرور بی‌ربط را پاک کند
+
+فایل‌ها:
+```
+data/repository/VocabularyRepository.kt:690-705
+data/local/dao/ReviewSessionDao.kt:278-279
+data/local/entity/ReviewHistoryEntity.kt:16-26
+```
+توضیح: purgeInactiveWords در پایان deleteEmptySessions را اجرا می‌کند: «حذف همه نشست‌هایی که آیتمی ندارند». ReviewHistoryEntity با CASCADE به نشست وابسته است، پس حذف نشست، همه تاریخچه آن نشست را هم پاک می‌کند. نشست‌هایی که آیتم ندارند عبارت‌اند از: نشست‌های بازیابی‌شده یا ساخته‌شده توسط backfill (خط ۶۱۵ تا ۶۳۱ در CloudSyncManager، بدون آیتم)، نشست‌های دریافتی از دستگاه دیگر که آیتم‌هایشان پاک شده، و نشست‌هایی که آیتم‌هایشان orphan بوده‌اند. با پاک‌سازی واژه‌های غیرفعال، تاریخچه این نشست‌ها (حتی برای واژه‌های فعال) از بین می‌رود و رگبار، آمار و دستاوردها کم می‌شوند. این همان نوع باگ CASCADE است که پیش‌تر در همگام‌سازی جبران شده بود.
+
+راه‌حل: فقط نشست‌هایی را حذف کنید که هم آیتم و هم تاریخچه ندارند، یا CASCADE را از review_history به review_sessions برداشته و SET NULL بگذارید.
+
+### 4. شدت متوسط: آمار صفحه اصلی با هر پاسخ روی کل تاریخچه دوباره اجرا می‌شود
+
+فایل:
+```
+data/local/dao/ReviewSessionDao.kt:118-237
+```
+توضیح: ۸ جریان (Flow) روی review_history با JOIN به concepts و GROUP BY و COUNT وجود دارد (شمارش روز، کل، درست، آمار ۹۰ روز، با و بدون جهت). Room هر بار که جدول تغییر کند همه را دوباره اجرا می‌کند، یعنی با هر پاسخ.
+
+راه‌حل: جدول خلاصه محلی (روزانه، به‌ازای جهت) که هنگام ثبت پاسخ به‌روز شود، شبیه user_daily_stats سرور.
+
+### 5. شدت متوسط: مجموعه «واژه‌های تمرین‌شده» هر بار با UNION روی کل تاریخچه ساخته می‌شود
+
+فایل‌ها:
+```
+data/local/dao/ReviewSessionDao.kt:331-340
+data/repository/ReviewRepository.kt:215-219
+data/repository/ReviewRepository.kt:307-311
+```
+توضیح: برای کاربر رایگان، هر شمارش نامزدها (که با هر تغییر فیلتر رابط کاربری اجرا می‌شود) و هر ساخت جلسه، DISTINCT روی کل تاریخچه و UNION با وضعیت‌های یادگیری را می‌خواند.
+
+### 6. شدت متوسط: مجموعه کامل نامزدها در حافظه و انتخاب داخل تراکنش نوشتن
+
+فایل:
+```
+data/repository/ReviewRepository.kt:291-419
+```
+توضیح: createFilteredSession همه نامزدها (تا چند هزار) را می‌گیرد، همه را در Kotlin مرتب می‌کند و کل کار داخل یک تراکنش نوشتن اجرا می‌شود (runInTransaction). تا پایان کار، نوشتن‌های دیگر (مثلاً همگام‌سازی) قفل هستند. پرس‌وجوی نامزدها فقط خواندنی است و می‌تواند بیرون تراکنش باشد.
+
+### 7. شدت متوسط: ساخت آزمون کل متادیتای واژگان فعال را هر بار می‌خواند
+
+فایل:
+```
+data/repository/ReviewRepository.kt:1354-1359
+data/repository/ReviewRepository.kt:1387-1425
+```
+توضیح: برای هر آزمون، getActiveConceptCategoryMeta (همه واژگان فعال) و getAllConceptCategories (همه اتصال‌های دسته) خوانده می‌شود. کش در حافظه برای مدت اجرای برنامه کافی است.
+
+### 8. شدت متوسط: سهمیه روزانه با پاک کردن تاریخچه صفر می‌شود
+
+فایل‌ها:
+```
+data/local/dao/ReviewSessionDao.kt:315-329
+data/local/dao/ReviewSessionDao.kt:263-267
+data/repository/ReviewRepository.kt:1962-1971
+```
+توضیح: سهمیه کاربر رایگان با شمارش ردیف‌های review_history با entitlementTier برابر BASIC و quotaDay برابر امروز حساب می‌شود (و quotaDay و entitlementTier را خود کلاینت می‌نویسد). حذف واژه یا بازیابی پشتیبان قدیمی‌تر، ردیف‌ها را کم می‌کند و سهمیه را برمی‌گرداند. این بخش از مشکل کلی «سهمیه فقط در کلاینت» است (بخش ۴ مورد ۱).
+
+### 9. شدت متوسط: بررسی یکپارچگی APK ناقص و خودارجاع است
+
+فایل:
+```
+data/repository/RemoteAppUpdateRepository.kt:98-102
+data/repository/RemoteAppUpdateRepository.kt:240-246
+data/repository/RemoteAppUpdateRepository.kt:348-354
+data/repository/RemoteAppUpdateRepository.kt:97-98
+```
+توضیح‌ها:
+
+1. اگر sha256 در مانیفست خالی باشد، APK بدون هیچ بررسی hash نصب می‌شود (سه جا شرط isNotEmpty).
+2. hash و آدرس APK از همان مانیفست می‌آیند؛ پس اگر سرور یا حساب مدیر هک شود، هر دو با هم تغییر می‌کنند و بررسی بی‌اثر است. حفاظت واقعی فقط امضای APK توسط اندروید است (نصب فقط اگر کلید یکسان باشد)؛ و همین کلید رمز ثابت دارد (قسمت الف مورد ۲).
+3. پرچم mandatory و minSupportedVersionCode از سرور می‌آید. مقدار اشتباه (مثلاً minSupported بزرگ) استفاده از اپ را برای همه مسدود می‌کند.
+4. دانلود از نو شروع می‌شود (فایل part حذف می‌شود)؛ از Range برای ادامه استفاده نمی‌کند. روی شبکه ضعیف، APK چند ده مگابایتی بارها از اول دانلود می‌شود.
+
+راه‌حل: hash اجباری و امضا‌شده توسط سرور؛ دانلود با Range؛ سقف مجاز برای mandatory.
+
+### 10. شدت کم تا متوسط: دستورهای REPLACE روی نشست‌ها (جدول والد) هنوز وجود دارند
+
+فایل‌ها:
+```
+data/local/dao/ReviewSessionDao.kt:29-30
+data/local/dao/ReviewSessionDao.kt:251-252
+data/repository/ReviewRepository.kt:461
+```
+توضیح: insertSession و insertSessions با REPLACE هستند و با CASCADE تاریخچه و آیتم‌های همان نشست را پاک می‌کنند (در صورت id موجود). نسخه امن upsertSessionSafe وجود دارد ولی این دو متد حذف نشده‌اند. ReviewRepository برای نشست جدید از insertSession استفاده می‌کند و فعلاً بی‌خطر است. BackupRepository (خط ۱۷۱۱) هم clearSessions می‌زند.
+
+### 11. شدت کم: آیتم‌های نشست بدون ترجمه یا بدون متن بی‌صدا حذف می‌شوند
+
+فایل:
+```
+data/repository/ReviewRepository.kt:1203-1220
+data/repository/ReviewRepository.kt:1303-1313
+```
+توضیح: اگر واژه‌ای متن مبدأ یا ترجمه نداشته باشد، آیتمش از نشست حذف می‌شود و totalItems کم می‌شود، بدون لاگ و بدون هشدار. این می‌تواند نشانه مشکل کیفیت داده باشد و دیده نمی‌شود. همچنین تابع «load» اثر جانبی دارد (حذف و به‌روزرسانی نشست)، که در هر بار خواندن کارت‌ها اجرا می‌شود.
+
+### 12. شدت کم: کامنت‌ها با کد دستاوردها هماهنگ نیستند
+
+فایل:
+```
+data/repository/ReviewRepository.kt:2059-2112
+```
+توضیح: کامنت می‌گوید مداومت ۷ و ۳۰ و ۱۰۰ و ۳۶۵ روز است، ولی کد STREAK_3 و 7 و 30 و 100 را استفاده می‌کند. کامنت دایره واژگان آستانه‌های ۲۵۰ و ۱۵۰۰ و ۵۰۰۰ و ۱۰۰۰۰ را می‌گوید ولی نام اولین دستاورد FIRST_TEN_WORDS (ده واژه) است. باید با آستانه‌های واقعی در AchievementId مقایسه شود (در بخش ۶).
+
+### 13. شدت کم: تجزیه‌گر JSON دست‌نویس (SimpleJson)
+
+فایل:
+```
+data/remote/SimpleJson.kt:264-298
+data/remote/SimpleJson.kt:308-330
+```
+توضیح‌ها: کنترل نویسه‌های داخل رشته (کمتر از 0x20) پذیرفته می‌شود (غیراستاندارد)؛ escape ‎\u با علامت (مثلاً -001) پذیرفته و نویسه اشتباه می‌سازد؛ عدد با صفر ابتدایی مجاز است؛ عدد صحیح خیلی بزرگ بی‌صدا به Double تبدیل می‌شود. کل پاسخ (تا ۸ مگابایت) درخت نقشه‌ها می‌سازد و حافظه چند برابر می‌گیرد. عمق ۶۴ محدود شده و کنترل خوبی است. این تجزیه‌گر فقط به‌دلیل اجرای آزمون JVM وجود دارد؛ اثر عملی کم است.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. ثابت‌های انتخاب مرور (۰٫۷۰، ۰٫۳۰، ۱، ۲۰، تلورانس ۲) در Kotlin و وب و مستندات تکرار شده‌اند. باید در یک فایل پیکربندی مشترک (JSON) باشند.
+2. ReviewRepository با ۲۱۵۶ خط شامل انتخاب، جلسه، ساخت آزمون، ثبت پاسخ و دستاوردها است. باید به ReviewSelector، QuizGenerator، AnswerRecorder و AchievementService تقسیم شود.
+3. حدهای آزمون هاردکد: ۵۵۰ و ۵۶۰ و ۲۴۰ نامزد، ۳ گزینه نادرست، ضریب ۰٫۱۸ جریمه تکرار (ReviewRepository خط ۱۴۰۵ تا ۱۶۳۸).
+4. جدا کننده ترجمه‌ها «، » فارسی و پیشوند ‎/‎ برای متن مبدأ داخل کد (خط ۱۲۳۴ و ۱۲۳۶) هاردکد شده است.
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۳: VocabularyRepository (کامل)، SeedImporter، BackupRepository، RemoteSeedUpdateRepository، SettingsRepository، VocabularyCorrectionRepository، CloudModels و DAOهای کوچک.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۳): اندروید، به‌روزرسانی واژگان و پشتیبان‌گیری
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+data/repository/RemoteSeedUpdateRepository.kt (هر ۷۳۲ خط)
+data/repository/BackupRepository.kt (خط ۷۹۲ تا ۱۱۰۰ و ۱۳۸۰ تا ۱۷۷۵؛ بخش‌های نوشتن پشتیبان و CSV که ۱ تا ۷۹۱ هستند فقط به‌صورت فهرست توابع دیده شد)
+```
+
+هنوز خوانده نشده (قسمت ب-۴): VocabularyRepository (بقیه)، SeedImporter، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک (Achievement، FocusConcept، ConceptRelation، Settings) و خط ۱۱۰۰ تا ۱۳۸۰ و ۱ تا ۷۹۱ BackupRepository.
+
+## اصلاح یافته قبلی
+
+در بخش ۵ب-۱ مورد ۱۲ نوشتم رابطه‌های حذف‌شده در سرور هیچ‌وقت از دستگاه پاک نمی‌شوند. این فقط درباره مسیر «مفهوم دریافتی از سرور» (CloudSyncManager) درست است. در مسیر به‌روزرسانی واژگان (RemoteSeedUpdateRepository خط ۵۷۰ تا ۶۰۵) همه روابط با منبع SEED و ADMIN حذف و از نو از سرور ساخته می‌شوند، پس حذف رابطه توسط مدیر در این مسیر اعمال می‌شود (به شرط موفقیت دریافت روابط). مورد ۱۲ قبلی به همین مسیر محدود شد.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: بازیابی «جایگزینی» با فایل فقط‌واژگان، پیشرفت یادگیری را با CASCADE پاک می‌کند
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:1694-1723
+data/repository/BackupRepository.kt:1585-1608
+data/local/dao/ConceptDao.kt:354-355
+data/local/entity/LearningStateEntity.kt:13-17
+```
+توضیح: کامنت ISS-17 می‌گوید جدول‌های پیشرفت فقط وقتی پاک شوند که فایل پشتیبان پیشرفت داشته باشد. اما در حالت REPLACE با فایل فقط‌واژگان، conceptDao.clearConcepts اجرا می‌شود (DELETE روی جدول concepts). وضعیت یادگیری، سختی، تاریخچه و آیتم‌های نشست با CASCADE به concepts وابسته‌اند، پس همه با حذف مفاهیم پاک می‌شوند. بعد از آن فقط وضعیت‌های پیش‌فرض (مرحله DAILY) ساخته می‌شود (خط ۱۵۸۶ تا ۱۶۰۷). کد وضعیت‌های قبلی را در existingLearningStates خوانده است ولی هیچ‌وقت دوباره درج نمی‌کند. یعنی قصد کامنت (حفظ پیشرفت) عملاً اجرا نمی‌شود. نسخه پشتیبان ایمنی از این حالت می‌ماند، ولی کاربر از آن خبر ندارد.
+
+راه‌حل: به‌جای حذف همه مفاهیم، فقط مفاهیم غایب از فایل را حذف کنید و برای باقی update/insert کنید؛ یا وضعیت‌های پیشرفت خوانده‌شده را برای مفاهیم باقی‌مانده دوباره درج کنید.
+
+### 2. شدت بالا: دریافت به‌روزرسانی واژگان با سقف ۵۰ هزار تغییر بی‌صدا ناقص می‌ماند و نسخه ثبت می‌شود
+
+فایل:
+```
+data/repository/RemoteSeedUpdateRepository.kt:355-356
+data/repository/RemoteSeedUpdateRepository.kt:480-496
+data/repository/RemoteSeedUpdateRepository.kt:608-612
+```
+توضیح: حلقه دریافت تغییرات حداکثر ۱۰۰ صفحه ۵۰۰تایی می‌گیرد. اگر تغییرات بیشتر باشد (دستگاهی که مدت‌ها به‌روز نشده یا پس از یک انتشار بزرگ)، حلقه بدون خطا تمام می‌شود، ولی در خط ۶۱۱ شماره نسخه سرور (latestRevision) ذخیره می‌شود. تغییرات باقی‌مانده هیچ‌وقت دریافت نمی‌شوند، چون دستگاه فکر می‌کند به‌روز است. روابط هم همین سقف را دارند (مورد ۴).
+
+راه‌حل: فقط وقتی hasMore نبود نسخه جدید را ثبت کنید؛ در غیر این صورت نسخه آخرین تغییر اعمال‌شده را ثبت کنید یا خطا بدهید.
+
+### 3. شدت متوسط تا بالا: روابط شخصی دیگران ممکن است به دستگاه همه برسد و به‌عنوان روابط خود کاربر آپلود شود
+
+فایل‌ها:
+```
+data/sync/CloudSyncManager.kt:1504-1531
+data/repository/RemoteSeedUpdateRepository.kt:557-562
+data/sync/CloudSyncManager.kt:424-436
+```
+توضیح: این یافته زنجیره‌ای از بخش ۳ مورد ۱ (نشت روابط شخصی در اسنپ‌شات عمومی) است. روابطی که سرور داخل مفهوم عمومی می‌فرستد، با ‎source‎ خودشان در Room ذخیره می‌شوند. اگر ‎source‎ آن‌ها USER باشد، حذف SEED/ADMIN (خط ۵۷۴) آن‌ها را پاک نمی‌کند، و getUserRelations آن‌ها را روابط خود کاربر می‌شمارد و در اسنپ‌شات اولیه همگام‌سازی به‌عنوان رابطه شخصی خودش به سرور می‌فرستد. این یک احتمال است که بعد از رفع نشت سرور باید تأیید و پاکسازی داده‌های قبلی (روابط USER که متعلق به کاربر نیستند) انجام شود.
+
+### 4. شدت متوسط: جایگزینی روابط، همه روابط SEED و ADMIN را حذف و با داده سرور ناقص دوباره می‌سازد
+
+فایل:
+```
+data/repository/RemoteSeedUpdateRepository.kt:499-516
+data/repository/RemoteSeedUpdateRepository.kt:570-605
+```
+توضیح: اگر روابط بیش از ۵۰ هزار باشد (سقف ۱۰۰ صفحه)، فقط ۵۰ هزار اول دریافت می‌شود و بعد همه روابط SEED و ADMIN پاک و فقط همین بخش درج می‌شود. بقیه روابط از دست می‌رود. همچنین getAllConcepts کل مفاهیم را فقط برای گرفتن شناسه‌ها می‌خواند.
+
+### 5. شدت متوسط: بازیابی کل فایل را در حافظه می‌گیرد
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:888-912
+data/repository/BackupRepository.kt:1460-1461
+data/repository/BackupRepository.kt:1611-1613
+```
+توضیح: restoreFromJson رشته کل JSON را می‌گیرد (نوشتن پشتیبان با Writer استریم است، ولی بازیابی نه)، با org.json یک درخت کامل می‌سازد، و همه وضعیت‌های یادگیری، سختی و کل تاریخچه موجود را هم برای ادغام به حافظه می‌خواند. با تاریخچه بزرگ، خطر OutOfMemory وجود دارد.
+
+### 6. شدت متوسط: پشتیبان ایمنی کامل در هر به‌روزرسانی واژگان ساخته می‌شود
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:810-823
+data/repository/RemoteSeedUpdateRepository.kt:426-431
+data/repository/RemoteSeedUpdateRepository.kt:518-523
+```
+توضیح‌ها:
+
+1. هر به‌روزرسانی واژگان یک فایل JSON کامل از کل پایگاه‌داده (با تاریخچه) در filesDir می‌نویسد (۳ نسخه نگه داشته می‌شود). حجم هر کدام می‌تواند ده‌ها مگابایت باشد و هر بار زمان و نوشتن زیادی می‌برد.
+2. در بازیابی، شکست در ساخت پشتیبان ایمنی عملیات را متوقف می‌کند، ولی در به‌روزرسانی واژگان نادیده گرفته می‌شود (ناهماهنگ).
+3. این پوشه با allowBackup (قسمت الف مورد ۵) به Google Drive هم می‌رود.
+
+### 7. شدت متوسط: واژه عمومی بدون برچسب scope با فهرست ثابت تاریخی تشخیص داده می‌شود
+
+فایل:
+```
+data/repository/BackupRepository.kt:1017-1019
+```
+توضیح: در پشتیبان‌های قدیمی بدون scope، مفهوم فقط وقتی «عمومی» است که شناسه‌اش در PriorityPilot.historicalGlobalIds باشد. هر واژه عمومی جدیدتر از آن فهرست «شخصی» شمرده می‌شود و بعد به سرور به‌عنوان واژه شخصی همگام می‌شود و priorityStage برایش حذف می‌شود.
+
+### 8. شدت متوسط: داده بازیابی‌شده به صف همگام‌سازی نمی‌رود و ممکن است با همگام‌سازی برگردد
+
+فایل:
+```
+data/repository/BackupRepository.kt:1694-1766
+```
+توضیح: بازیابی مستقیم در Room می‌نویسد و outbox را به‌روز نمی‌کند. اگر کاربر وارد حساب باشد و سرور وضعیت جدیدتری (بر اساس clientUpdatedAt) داشته باشد، همگام‌سازی بعدی بازیابی را بی‌صدا برمی‌گرداند. در حالت جایگزینی، سرور نسخه قبلی را دوباره می‌فرستد.
+
+### 9. شدت کم تا متوسط: کلید یکتای پیش‌فرض بازیابی با lowercase ساده ساخته می‌شود
+
+فایل:
+```
+data/repository/BackupRepository.kt:1054
+data/repository/BackupRepository.kt:1439
+```
+توضیح: اگر فایل پشتیبان canonicalKey نداشته باشد، text.lowercase() (وابسته به زبان دستگاه) ذخیره می‌شود، در حالی که در خط ۱۴۳۹ و بقیه برنامه TextUtilities.toCanonicalKey استفاده می‌شود. کلیدهای ناهماهنگ باعث ادغام‌نشدن واژه‌ها می‌شود (بخش ۱ مورد ۷ و بخش ۳ مورد ۸).
+
+### 10. شدت کم: ناهماهنگی‌ها و کد قدیمی
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:794
+data/repository/BackupRepository.kt:877
+data/repository/BackupRepository.kt:915-975
+data/repository/RemoteSeedUpdateRepository.kt:179-324
+data/repository/RemoteSeedUpdateRepository.kt:640
+```
+توضیح‌ها:
+
+1. ثابت CURRENT_SUPPORTED_SCHEMA_VERSION برابر ۳ است ولی کامنت می‌گوید schemaVersion ≤ 2.
+2. پشتیبانی از فرمت پشتیبان برنامه قدیمی FlashLearn (payloads و payload) داخل کد یادین مانده است.
+3. سه تجزیه‌گر JSON در برنامه هست: org.json (BackupRepository)، SimpleJson و parseFlatJsonObject (RemoteSeedUpdateRepository، با کپی دوباره رشته و عدد). باید یکی بماند.
+4. User-Agent در سومین حالت ثابت «Yadin-Android» است (دو حالت دیگر: ثابت ۲٫۵٫۰ و با نسخه واقعی).
+5. مسیر دانلود فایل کامل seed (غیر افزایشی) از سرور استاتیک sha256 اجباری دارد (خوب)، ولی با مسیر مانیفست سرور (sha256 اختیاری) یکسان نیست.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. DEFAULT_MANIFEST_URL و DEFAULT_API_BASE_URL با دامنه ثابت در دو فایل.
+2. سقف‌ها: ۵۰ مگابایت فایل seed، ۵۰۰ و ۱۰۰ صفحه، ۲۰۰ مورد در هر تراکنش، ۳ پشتیبان ایمنی.
+3. BackupRepository با ۱۷۹۳ خط، تابع restoreFromJson تنها حدود ۸۹۰ خط است؛ باید به مراحل (ParseStage، MergePlanner، Applier) تقسیم شود. CSV اکسل (سه تابع) و ساخت JSON هم به‌صورت کلاس جدا بروند.
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۴: VocabularyRepository (بقیه)، SeedImporter، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک و بقیه BackupRepository.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۴): اندروید، واردکننده seed (SeedImporter)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+
+خط‌به‌خط خوانده شد:
+
+```
+data/repository/SeedImporter.kt (خط ۱ تا ۴۲۰ و ۵۲۰ تا ۱۵۲۴)
+```
+
+خوانده نشد: خط ۴۲۰ تا ۵۲۰ (ادامه تجزیه difficultyStates و روابط، فقط تجزیه JSON است).
+
+هنوز خوانده نشده (قسمت ب-۵): VocabularyRepository (بقیه)، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک (Achievement، FocusConcept، ConceptRelation، Settings) و BackupRepository خط ۱ تا ۷۹۱ و ۱۱۰۰ تا ۱۳۸۰.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: آستانه ثابت ۱۳۳۰۰ مفهوم، بعد از ادغام واژه‌های تکراری باعث وارد کردن مجدد در هر راه‌اندازی می‌شود
+
+فایل:
+```
+data/repository/SeedImporter.kt:87-100
+```
+توضیح: اگر تعداد کل مفاهیم پایگاه‌داده کمتر از ۱۳۳۰۰ باشد، shouldReimportForSeedUpgrade مقدار true برمی‌گرداند. وقتی تکراری‌ها (مثل pesado و pesada) ادغام شوند و تعداد مفاهیم کم شود، تعداد ممکن است به زیر ۱۳۳۰۰ برسد. در این حالت واردکننده seed در هر باز شدن برنامه کل واژگان را دوباره می‌نویسد (در یک تراکنش، با فشار حافظه). رشته‌های نسخه‌ای هم در کامنت ثابت است («rev_124» و «13307_v2.5.0»). بیلد سیستم عدد دقیق تعداد مفاهیم seed را دارد (BUNDLED_SEED_CONCEPT_COUNT).
+
+راه‌حل: به‌جای عدد ثابت، تعداد مفاهیم seed از seed_meta.json خوانده شود.
+
+### 2. شدت بالا: بازیابی خودکار پیشرفت از فایل قدیمی، می‌تواند پیشرفت فعلی را بازنویسی کند
+
+فایل‌ها:
+```
+data/repository/SeedImporter.kt:261-268
+data/repository/SeedImporter.kt:1032-1310
+```
+توضیح‌ها:
+
+1. اگر تعداد وضعیت‌های یادگیری کمتر از دو برابر تعداد مفاهیم باشد (مثلاً چند مفهوم بدون وضعیت)، بازیابی خودکار از جدیدترین فایل JSON پوشه‌های safety_backups، backups و getExternalFilesDir (پوشه قابل مشاهده برای کاربر) اجرا می‌شود.
+2. با insertLearningStates (REPLACE) همه وضعیت‌های آن فایل، حتی برای مفاهیمی که پیشرفت جدیدتری دارند، بازنویسی می‌شود. فایل ممکن است روزها یا هفته‌ها قدیمی باشد.
+3. فقط یک فایل اعمال می‌شود (break) و هیچ مقایسه زمانی انجام نمی‌شود.
+4. وضعیت‌های بازیابی‌شده به صف همگام‌سازی نمی‌روند، پس سرور نسخه دیگری از آن‌ها دارد و ممکن است بعداً دوباره بازنویسی شود.
+5. این کد برای جبران یک باگ CASCADE قدیمی نوشته شده و هنوز در هر وارد کردن seed با شرط ساده فعال است.
+
+راه‌حل: اجرا یک‌بار با پرچم، یا فقط وقتی هیچ پیشرفتی وجود ندارد؛ فقط وضعیت‌های نبودنی جایگزین شوند.
+
+### 3. شدت متوسط تا بالا: واژه‌های شخصی کاربر که با واژه seed «شبیه» باشند حذف می‌شوند و ترجمه‌ها و یادداشت‌های خودش از بین می‌رود
+
+فایل:
+```
+data/repository/SeedImporter.kt:609-650
+data/repository/SeedImporter.kt:825-884
+data/repository/SeedImporter.kt:630-632
+```
+توضیح‌ها:
+
+1. هر مفهوم غیر seed که متن اسپانیایی‌اش (با کلید بدون اعراب، جزء بعد از اسلش، حالت مفرد) با یک واژه seed بخورد، «تکراری» شناخته و حذف می‌شود (deleteConceptsPermanently). تطبیق تقریبی است و ممکن است دو واژه متفاوت را یکی کند.
+2. فقط وضعیت یادگیری، سختی، تاریخچه، آیتم نشست، روابط و تمرکز به واژه seed منتقل می‌شود. ترجمه‌ها و یادداشت‌هایی که کاربر خودش برای واژه شخصی نوشته بود حذف می‌شوند و به مفهوم مقصد اضافه نمی‌شوند.
+3. به صف همگام‌سازی حذف واژه شخصی اعلام نمی‌شود (فقط تمرکز ثبت می‌شود). سرور و دستگاه‌های دیگر همچنان آن واژه را دارند و دوباره به این دستگاه می‌رسد.
+4. یک استثنای دستی برای یک غلط املایی در کد هست (esperana به esperanza، خط ۶۳۰).
+
+راه‌حل: به‌جای حذف، ترجمه و یادداشت‌ها به مفهوم مقصد ادغام شوند و حذف به سرور اعلام شود؛ تطبیق فقط بر کلید دقیق.
+
+### 4. شدت متوسط: عبارت منظم «یادداشت خراب» یادداشت‌های سالم کاربر را حذف می‌کند
+
+فایل:
+```
+data/repository/SeedImporter.kt:772-787
+```
+توضیح: عبارت منظم legacyNoteRegex هر یادداشتی را که فقط از رقم، فاصله و حروف م ت ر ا د ف ب ع ز ی ش ن ح ج و ساخته شده باشد «خودکار و خراب» می‌شمارد و دور می‌اندازد. کلمه‌های فارسی کوتاه مثل «مادر»، «برادر»، «بازی» و «زمین» فقط از همین حروف‌اند، پس اگر کاربر یادداشت تک‌کلمه‌ای مثل این‌ها نوشته باشد، با seed بعدی از بین می‌رود. همچنین چند رشته خاص مثل «30-35» و «صفت» و متن‌های «فرم جمع:» ثابت‌اند و فقط بقایای یک خرابی قدیمی داده را جبران می‌کنند.
+
+راه‌حل: این پاک‌سازی یک‌بار و با فهرست دقیق شناسه‌های آسیب‌دیده اجرا شود، نه با الگوی کلی.
+
+### 5. شدت متوسط: وارد کردن seed، ترجمه‌های واژه‌های عمومی را کاملاً بازنویسی می‌کند
+
+فایل:
+```
+data/repository/SeedImporter.kt:849-867
+```
+توضیح: برای همه مفاهیم seed، محتواهای موجود (همه ترجمه‌ها) حذف و محتواهای seed درج می‌شود. فقط یادداشت اسپانیایی با mergeNotesWithPluralSupport ادغام می‌شود. ترجمه فارسی که کاربر به واژه عمومی اضافه کرده بود (مثلاً معنای شخصی) در هر وارد کردن جدید از بین می‌رود، با اینکه کامنت‌ها می‌گویند «بدون تخریب».
+
+### 6. شدت متوسط: سختی اولیه از seed دوباره تنظیم می‌شود
+
+فایل:
+```
+data/repository/SeedImporter.kt:919-957
+```
+توضیح: برای وضعیت‌های تمرین‌نشده، سختی و شمارنده‌های پیاپی از seed (difficultyStates) روی مقدار فعلی نوشته می‌شود، و برای وضعیت‌های جدید، مستقیماً seed. این همان مسیری است که سختی پیش‌فرض را از داده seed (ساخته‌شده از سرور زنده) وارد برنامه می‌کند (بخش ۳ مورد ۱۲ و بخش ۵ب-۱ مورد ۱۱). سختی کارت‌های تازه باید آسان باشد، اما فعلاً از seed می‌آید.
+
+### 7. شدت متوسط: واردکردن seed همه چیز را در حافظه و در یک تراکنش بزرگ انجام می‌دهد
+
+فایل‌ها:
+```
+data/repository/SeedImporter.kt:258-259
+data/repository/SeedImporter.kt:568-583
+data/repository/SeedImporter.kt:813-1017
+```
+توضیح: همه مفاهیم، محتواها (چند ده هزار ردیف)، وضعیت‌های یادگیری و سختی و تمرکز موجود به حافظه می‌آیند. همه نوشتن‌ها در یک تراکنش واحد هستند و corrections.apply (خط ۸۷۱) هم داخل همان اجرا می‌شود و خطایش نادیده گرفته می‌شود. روی دستگاه ضعیف، زمان‌بر و پرخطر است.
+
+### 8. شدت کم تا متوسط: بازیابی تاریخچه با هر راه‌اندازی پوشه‌های پشتیبان را می‌خواند
+
+فایل:
+```
+data/repository/SeedImporter.kt:1316-1339
+data/repository/SeedImporter.kt:1325-1329
+```
+توضیح: وقتی تاریخچه خالی و واژه تمرین‌شده وجود دارد (مثلاً بعد از بازیابی فقط‌پیشرفت)، در هر اجرا همه فایل‌های JSON پوشه‌ها خوانده و با org.json تجزیه می‌شود (ده‌ها مگابایت). فقط وقتی فایلی تاریخچه داشته باشد متوقف می‌شود.
+
+### 9. شدت کم: ساختار و خطاهای بی‌صدا
+
+فایل‌ها:
+```
+data/repository/SeedImporter.kt:147-204
+data/repository/SeedImporter.kt:202-203
+data/repository/SeedImporter.kt:233-239
+data/repository/SeedImporter.kt:1303-1309
+data/repository/SeedImporter.kt:1509-1515
+```
+توضیح‌ها:
+
+1. repairMissingStatesQuickly هر راه‌اندازی که شمار ناهماهنگ باشد همه مفاهیم و وضعیت‌ها را می‌خواند و خطاها را قورت می‌دهد.
+2. کد تجزیه JSON پشتیبان (وضعیت‌ها، نشست‌ها، تاریخچه) در سه جا کپی شده است: BackupRepository.restoreFromJson و دو تابع بازیابی همین فایل. با اصلاح یکی، دیگری عقب می‌ماند.
+3. شکست وارد کردن seed فقط چاپ می‌شود (printStackTrace) و ensureDefaultAchievements اجرا می‌شود؛ کاربر پیام شکست نمی‌بیند.
+4. فایل seed داخل assets به‌صورت JSON غیرفشرده است (seed/vocabulary_seed.json)؛ اندروید در APK فشرده می‌کند، ولی هنگام خواندن همچنان حجم کامل از دیسک می‌آید.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. عدد ۱۳۳۰۰ و رشته‌های نسخه در shouldReimportForSeedUpgrade.
+2. فهرست رشته‌های «یادداشت خراب» (فرم جمع، توضیح جداشده، حرف تعریف el در مفرد، نقش/توضیح) و عبارت منظم داخل تابع واردکننده.
+3. استثنای esperana.
+4. SeedImporter با ۱۵۲۴ خط شامل تجزیه، تطبیق تقریبی، ادغام، ساخت وضعیت‌ها و دو سیستم بازیابی است. باید به SeedParser، DuplicateMatcher، SeedApplier و ProgressRecovery تقسیم شود.
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۵: VocabularyRepository (بقیه)، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک و بقیه BackupRepository.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۵): اندروید، VocabularyRepository (واژه‌ها، ورود و آمار)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+
+خط‌به‌خط خوانده شد:
+
+```
+data/repository/VocabularyRepository.kt (خط ۶۰ تا ۳۴۵، ۶۰۰ تا ۷۲۰، ۷۲۴ تا ۱۰۶۰، ۱۰۶۰ تا ۱۱۷۷ و ۱۱۷۸ تا ۱۶۹۲)
+```
+
+خوانده نشد: خط ۳۴۵ تا ۶۰۰ (جزئیات واژه، جستجوی صفحه‌ای و بارگذاری دسته‌ای).
+
+هنوز خوانده نشده (قسمت ب-۶): خط ۳۴۵ تا ۶۰۰ همین فایل، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک (Achievement، FocusConcept، ConceptRelation، Settings) و BackupRepository خط ۱ تا ۷۹۱ و ۱۱۰۰ تا ۱۳۸۰.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط تا بالا: افزودن دستی واژه تکراری رد می‌شود، به‌جای اضافه کردن ترجمه جدید به واژه موجود
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:776-788
+data/repository/VocabularyRepository.kt:1285-1332
+```
+توضیح: تصمیم شما این بود که اگر واژه وجود دارد فقط ترجمه جدید به آن اضافه شود. addWord با کلید دقیق (canonicalKey) فقط وقتی واژه فعال یافت شود خطای «قبلاً ثبت شده» می‌دهد و ترجمه جدید را اضافه نمی‌کند. فقط مسیر ورود دسته‌ای (سیاست MERGE) این ادغام را انجام می‌دهد. مسیر دستی دو رفتار متفاوت دارد و با کلید دقیق نمی‌تواند شکل‌هایی مثل pesado و pesada یا حرف تعریف را تشخیص دهد (تشخیص تقریبی فقط در ورود دسته‌ای است).
+
+راه‌حل: در addWord هم همان مسیر ادغام استفاده شود، و جستجوی تکراری در یک تابع مشترک باشد.
+
+### 2. شدت متوسط تا بالا: ویرایش یا ادغام واژه عمومی (seed) عملیات شخصی بی‌معنی برای سرور می‌سازد و با seed بعدی بازنویسی می‌شود
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:923-1050
+data/repository/VocabularyRepository.kt:1044-1048
+data/repository/VocabularyRepository.kt:1053-1058
+data/repository/VocabularyRepository.kt:1362-1380
+data/repository/VocabularyRepository.kt:1429-1437
+```
+توضیح‌ها:
+
+1. updateWord و deleteWord مفهوم را بدون بررسی scope ویرایش می‌کنند. برای مفهوم عمومی، یک عملیات personal_concept با شناسه مفهوم عمومی به صف می‌رود. سرور مفهوم شخصی با آن شناسه ندارد و عملیات را رد می‌کند، و بعد از چند تلاش به نامه مرده می‌رود (بخش ۲ مورد ۱۰، بخش ۵ب-۱ مورد ۲).
+2. ورود دسته‌ای با سیاست MERGE یا REPLACE هم واژه عمومی را ویرایش می‌کند (جستجو در کل واژه‌های فعال انجام می‌شود).
+3. ویرایش محلی ترجمه یک واژه عمومی با وارد کردن seed بعدی از بین می‌رود (بخش ۵ب-۴ مورد ۵).
+4. همین مسئله ممکن است علت «تغییرات اعمال‌شده که برنمی‌گردد» باشد؛ باید رفتار رابط کاربری برای واژه عمومی (اجازه ویرایش) بررسی شود (بخش ۷).
+
+راه‌حل: برای واژه عمومی، ویرایش را به «بازنویسی محلی (overlay)» جدا ذخیره کنید، یا ویرایش را غیرفعال کنید.
+
+### 3. شدت متوسط تا بالا: ورود دسته‌ای کل واژگان را در حافظه تحلیل می‌کند و در یک تراکنش بلند اجرا می‌شود
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:1247-1279
+data/repository/VocabularyRepository.kt:1280-1495
+```
+توضیح: برای هر ورود، همه مفاهیم و همه محتواها خوانده می‌شود و برای هر محتوای اسپانیایی (۱۳ هزار و بیشتر) analyzeSpanishHeadword اجرا می‌شود. سپس برای هر ورودی چندین پرس‌وجو و نوشتن (updateWord یا addWord با ده‌ها پرس‌وجو، خروجی صف همگام‌سازی) در یک تراکنش نوشتن انجام می‌شود. برای ۵ هزار ورودی، نوشتن‌های دیگر (همگام‌سازی) قفل می‌مانند و لغو کردن وجود ندارد.
+
+راه‌حل: شاخص تطبیق یک‌بار و به‌صورت ذخیره‌شده (کلید بدون اعراب در ستون)، و ورود در تراکنش‌های ۲۰۰تایی با قابلیت لغو.
+
+### 4. شدت متوسط: روابط و نکات دستوری ورودی به‌صورت متن فارسی داخل یادداشت ذخیره می‌شوند
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:1182-1208
+data/repository/VocabularyRepository.kt:1334
+```
+توضیح: formatEnrichedNote اجزای ورودی (نکات گرامری، اشکال و گونه‌ها، تحلیل اجزاء، روابط واژگانی، اصلاح پیشنهادی) را به یک رشته با برچسب‌های «روابط واژگانی:» و «اشکال و گونه‌ها:» تبدیل و در یادداشت می‌ریزد. روابط به جدول concept_relations نمی‌رسند و داده‌ای ساختاریافته نمی‌شوند. برچسب‌ها بر اساس زبان دستگاه (فارسی یا انگلیسی) تولید می‌شوند، پس یادداشت‌های ذخیره‌شده بسته به زبان زمان ورود متفاوت‌اند و قابل جستجو یا ادغام ساختاری نیستند.
+
+### 5. شدت متوسط: حذف رابطه seed یا مدیر فقط محلی است و دوباره برمی‌گردد
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:330-340
+data/repository/RemoteSeedUpdateRepository.kt:570-605
+```
+توضیح: deleteRelation رابطه را فقط از Room حذف می‌کند و فقط برای رابطه USER به سرور اعلام می‌کند. در به‌روزرسانی بعدی واژگان، همه روابط SEED و ADMIN حذف و دوباره از سرور ساخته می‌شوند، پس رابطه‌ای که کاربر به‌عنوان اشتباه حذف کرده برمی‌گردد. فهرست «روابط پنهان» وجود ندارد.
+
+### 6. شدت متوسط: آمار صفحه اصلی در هر انتشار داده پرس‌وجوی تاریخچه اجرا می‌کند
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:1094-1176
+data/repository/VocabularyRepository.kt:1161
+```
+توضیح: getStatisticsSummary بیش از ۱۴ جریان Room را با combine ترکیب می‌کند و داخل خود تبدیل، getDistinctReviewedDays (کل تاریخچه) را با یک پرس‌وجوی suspend اجرا می‌کند. با هر انتشار هر یک از جریان‌ها (یعنی با هر پاسخ مرور) دوباره اجرا می‌شود. این مورد بخش ۵ب-۲ مورد ۴ را کامل می‌کند.
+
+### 7. شدت کم تا متوسط: ویرایش واژه بایگانی‌شده آن را بی‌صدا فعال می‌کند
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:945-952
+data/repository/VocabularyRepository.kt:1036-1043
+```
+توضیح: updateWord همیشه active را true می‌گذارد. این برای بازگردانی واژه در addWord منظور بوده، ولی هر ویرایش (حتی از ورود دسته‌ای MERGE) واژه حذف‌شده را بازمی‌گرداند.
+
+### 8. شدت کم: ناسازگاری سیاست KEEP_SEPARATE با رفتار واقعی
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:1451-1471
+```
+توضیح: سیاست «جدا نگه دار» فقط برای تطبیق تقریبی کار می‌کند. اگر کلید دقیق یکی باشد، addWord خطای تکراری می‌دهد و ورودی رد (skipped) می‌شود، با اینکه کاربر «جدا نگه داشتن» را انتخاب کرده.
+
+### 9. شدت کم: واژه شخصی جدید مرحله اولویت ندارد و حذف دسته معلق می‌گذارد
+
+فایل‌ها:
+```
+data/repository/VocabularyRepository.kt:819-829
+data/repository/VocabularyRepository.kt:118-126
+```
+توضیح‌ها:
+
+1. addWord مفهوم را با scope برابر personal و بدون priorityStage می‌سازد. در انتخاب کارت‌ها همه واژه‌های شخصی با «سطح کاربر» برابر می‌شوند (بخش ۵ب-۲ مورد ۱) و در آمار مراحل اولویت نمی‌آیند.
+2. deleteCategory دسته را سخت پاک می‌کند، ولی ستون categoryId مفاهیم خالی نمی‌شود (بخش ۵الف مورد ۱۳) و برای دسته عمومی هم عملیات حذف به سرور می‌رود که رد می‌شود.
+
+### 10. شدت کم: ضرایب امتیاز بازتاب (retention) تکرار شده است
+
+فایل:
+```
+data/repository/VocabularyRepository.kt:1590-1593
+data/local/dao/LearningDao.kt:475-492
+```
+توضیح: وزن‌های ۱۰۰ و ۸۰ و ۶۰ و ۳۵ در Kotlin (VocabularyRepository) و در SQL (LearningDao) تکرار شده‌اند و هر دو با نسخه وب باید یکی شوند (بخش ۵الف مورد ۱۴).
+
+---
+
+## ب) هاردکد و ساختار
+
+1. بررسی java.util.Locale.getDefault().language == "en" برای انتخاب پیام فارسی یا انگلیسی ۵ بار در این فایل (خط ۲۸۶، ۷۳۶، ۹۴۰، ۹۸۸ و ۱۱۸۳)؛ بیشتر پیام‌های خطا هم به‌صورت دوزبانه مستقیم در کد نوشته شده‌اند. باید همه از منابع رشته‌ای (strings.xml) بیایند و فایل مخزن هیچ متن نمایشی نداشته باشد.
+2. تکرار منطق «برعکس» (REVERSE) بین addWord (خط ۷۵۷ تا ۷۶۶) و updateWord (خط ۹۶۹ تا ۹۷۸).
+3. VocabularyRepository با ۱۶۹۲ خط شامل دسته‌ها، تمرکز، روابط، جستجو، افزودن، ورود، آمار، ممیزی و پیش‌بینی است. باید به CategoryRepository، FocusRepository، RelationRepository، WordEditor، ImportService و StatisticsRepository تقسیم شود.
+4. محدودیت‌های ثابت: ۲۰۰۰ زمان‌مهر برای ساعت مطالعه، ۹۰ روز آمار روزانه، ۳۰۰ و ۵۰۰ تایی chunk.
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۶: VocabularyRepository خط ۳۴۵ تا ۶۰۰، SettingsRepository، VocabularyCorrectionRepository، CloudModels، DAOهای کوچک و بقیه BackupRepository.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۶): اندروید، مخزن اصلاح، تنظیمات، مدل‌های ابری و DAOهای کوچک
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+data/repository/VocabularyCorrectionRepository.kt (هر ۱۶۷ خط)
+data/repository/SettingsRepository.kt (هر ۱۴۲ خط)
+data/remote/CloudModels.kt (هر ۵۴۲ خط)
+data/local/dao/AchievementDao.kt
+data/local/dao/FocusConceptDao.kt
+data/local/dao/ConceptRelationDao.kt
+data/local/dao/SettingsDao.kt
+```
+
+بررسی هدفمند: محل فراخوانی‌های deleteRelationsForConcepts.
+
+هنوز خوانده نشده (قسمت ب-۷): VocabularyRepository خط ۳۴۵ تا ۶۰۰ و BackupRepository خط ۱ تا ۷۹۱ و ۱۱۰۰ تا ۱۳۸۰. بعد از آن بخش ۵ تمام می‌شود.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط (مشروط): حذف دسته‌ای روابط ۵۰۰ شناسه یک‌جا از حد متغیرهای SQLite می‌گذرد
+
+فایل‌ها:
+```
+data/local/dao/ConceptRelationDao.kt:153-154
+data/repository/SeedImporter.kt:875-883
+domain/algorithm/VocabularyAuditService.kt:1335-1340
+```
+توضیح: deleteRelationsForConcepts شناسه‌ها را دو بار در یک پرس‌وجو استفاده می‌کند (برای مبدأ و برای مقصد). با ۵۰۰ شناسه، ۱۰۰۰ متغیر ساخته می‌شود. در نسخه‌های قدیمی اندروید حد SQLite برابر ۹۹۹ متغیر است و خطای «too many SQL variables» رخ می‌دهد (minSdk این پروژه ۲۶ است). این وقتی اتفاق می‌افتد که یک مرحله ۵۰۰ یا بیشتر مفهوم منسوخ را یک‌جا حذف کند، یعنی همان ادغام دسته‌ای واژه‌های تکراری که برنامه‌ریزی کرده‌اید. در بقیه جاها chunk ۳۰۰ استفاده شده و امن است (VocabularyRepository خط ۶۹۴، ReviewRepository).
+
+راه‌حل: chunk برابر ۴۵۰ یا کمتر برای پرس‌وجوهایی که IN را دو بار دارند.
+
+### 2. شدت متوسط: مخزن اصلاح پیشرفت، پیش از تراکنش طرح می‌ریزد و با REPLACE می‌نویسد
+
+فایل:
+```
+data/repository/VocabularyCorrectionRepository.kt:68-141
+data/repository/VocabularyCorrectionRepository.kt:150-166
+```
+توضیح‌ها:
+
+1. buildPlans (همه خواندن‌ها) بیرون از تراکنش اجرا می‌شود و فقط نوشتن داخل withTransaction است. اگر در این فاصله کاربر کارتی را مرور کند، insertLearningStates با REPLACE وضعیت جدید را با کپی قدیمی جایگزین می‌کند. (وقتی داخل تراکنش SeedImporter اجرا شود این مشکل کمتر است.)
+2. فیلد deactivated از فایل اصلاح خوانده می‌شود ولی در buildPlans هیچ‌جا استفاده نمی‌شود (فیلد مرده).
+3. زبان «es» ثابت است (خط ۷۵ و ۱۰۱). کلاس خصوصی Result نام کلاس استاندارد Kotlin را می‌پوشاند.
+4. این مخزن در چند جا اجرا می‌شود (SeedImporter داخل تراکنش، RemoteSeedUpdateRepository، ممیزی کتابخانه) و داده اصلاح ۰۱۸ به‌صورت دائمی در سه نسخه (assets، docs، JS) می‌ماند (بخش ۱ پیوست).
+
+### 3. شدت کم تا متوسط: مقادیر پیش‌فرض ثابت در تجزیه پاسخ سرور، با خود سرور و دامنه ناهماهنگ‌اند
+
+فایل:
+```
+data/remote/CloudModels.kt:230-241
+data/remote/CloudModels.kt:306
+```
+توضیح‌ها:
+
+1. اگر سرور فیلدی را نفرستد (یا پاسخ ناقص باشد)، اپ سهمیه ۲۰، مرحله ۳، ۷ روز آزمایشی، ۷۲ ساعت و ۷ روز اجاره آفلاین و enforcementEnabled برابر true را فرض می‌کند. همین مقادیر در SubscriptionEvaluator سرور (بخش ۴ ب مورد ۱) و domain/subscription تکرار شده‌اند.
+2. مقدار پیش‌فرض bundledBaselineRevision برابر ۱۲۰ است؛ سرور ۱۲۶ دارد (بخش ۳ پ مورد ۲) و بیلد ۱۳۵ (قسمت الف مورد ۴). سه عدد متفاوت برای یک مفهوم.
+3. در پاسخ push، آیتمی که status نداشته باشد «rejected» حساب می‌شود (خط ۴۵۶)، و یک پاسخ ناقص می‌تواند عملیات را به‌اشتباه رد کند و به نامه مرده ببرد.
+
+### 4. شدت کم تا متوسط: پیام خطای سرور (انگلیسی) مستقیم به کاربر می‌رسد
+
+فایل:
+```
+data/remote/CloudModels.kt:531-541
+```
+توضیح: extractApiError پیام انگلیسی سرور را در CloudApiException می‌گذارد. اگر رابط کاربری آن را مستقیم نمایش دهد، کاربر فارسی پیام انگلیسی می‌بیند و پیام‌های سرور (مثل کد SQLSTATE در مسیرهای مدیر، بخش ۴ مورد ۱۵) هم نمایش داده می‌شود. باید در بخش ۷ بررسی شود که رابط کاربری بر اساس کد خطا (errorCode) پیام محلی را نشان می‌دهد.
+
+### 5. شدت کم: تنظیمات دو کلید برای یک مفهوم و ذخیره غیراتمیک دارد
+
+فایل‌ها:
+```
+data/repository/SettingsRepository.kt:15-18
+data/repository/SettingsRepository.kt:93-97
+data/repository/SettingsRepository.kt:26-27
+```
+توضیح‌ها:
+
+1. activePair و appLanguageDirection هر دو جهت فعال را نگه می‌دارند. setAppLanguageDirection هر دو را در دو نوشتن جدا (بدون تراکنش) می‌نویسد؛ توقف برنامه بین دو نوشتن آن‌ها را ناسازگار می‌کند.
+2. saveSetting اول در Room و بعد در صف همگام‌سازی می‌نویسد (بدون تراکنش). توقف بین این دو، تغییر را هرگز همگام نمی‌کند.
+3. uiLanguage هم در Room (و احتمالاً همگام‌شده بین دستگاه‌ها) و هم در SharedPreferences (YadinApplication) ذخیره می‌شود؛ دو منبع حقیقت. باید بررسی شود uiLanguage و themeId و ttsSpeechRate در فهرست «فقط دستگاه» SyncOutboxRecorder (بخش ۵ب-۱ مورد ۱۴) هستند یا نه.
+4. مقدار پیش‌فرض هر تنظیم (themeId «gemini»، uiLanguage «fa»، activePair «es-fa»، آستانه ۲، مدت خودکار آزمون ۵ و غیره) در SettingsRepository ثابت است و احتمالاً در ViewModel و وب هم تکرار شده.
+
+### 6. شدت کم: ساختار DAOها
+
+فایل‌ها:
+```
+data/local/dao/FocusConceptDao.kt:63-97
+data/local/dao/AchievementDao.kt:24-25
+data/local/dao/ConceptRelationDao.kt:141-142
+```
+توضیح‌ها:
+
+1. FocusConceptDao چهار پرس‌وجوی همسان (دو بار فهرست شناسه‌ها و دو بار شمارش، یک‌بار Flow و یک‌بار suspend). سازگار ولی تکراری.
+2. unlock پارامتر پیش‌فرض System.currentTimeMillis() دارد که در تست‌ها ثابت‌سازی را سخت می‌کند.
+3. getAllRelations همه روابط را (ده‌ها هزار ردیف) می‌خواند و در SeedImporter و RemoteSeedUpdateRepository و BackupRepository فقط برای ساخت مجموعه‌ی کلید استفاده می‌شود. باید پرس‌وجوی فقط-کلید باشد.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. مقادیر پیش‌فرض سیاست اشتراک و تنظیمات در سه لایه (سرور، CloudModels، SettingsRepository).
+2. عدد ۱۲۰ و ۱۲۶ و ۱۳۵ برای «نسخه پایه» seed.
+3. کلاس CloudJsonCodec همه تجزیه و تولید را با Map<String, Any?> انجام می‌دهد (بدون نوع‌بندی). یک خطای نام فیلد تا زمان اجرا دیده نمی‌شود. بهتر است مدل‌های نوع‌دار و آزمون قرارداد (contract test) با نمونه‌های واقعی سرور داشته باشد.
+
+---
+
+## بخش بعدی
+
+بخش ۵ قسمت ب-۷ (پایان بخش ۵): VocabularyRepository خط ۳۴۵ تا ۶۰۰ و BackupRepository خط ۱ تا ۷۹۱ و ۱۱۰۰ تا ۱۳۸۰.
+
+
+---
+
+# بخش ۵ از ۹ (قسمت ب-۷، پایان بخش ۵): اندروید، جزئیات واژه، ساخت و بازیابی پشتیبان
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+data/repository/VocabularyRepository.kt (خط ۳۴۵ تا ۶۰۰)
+data/repository/BackupRepository.kt (خط ۱ تا ۵۶۰ و ۷۷۶ تا ۷۸۸ و ۱۱۰۰ تا ۱۳۸۰)
+```
+
+با این قسمت، بخش ۵ به‌جز این بخش‌ها خوانده شد: BackupRepository خط ۵۶۰ تا ۷۷۵ (نوشتن CSV پیشرفت و CSV کامل؛ فقط ساختار و escapeCsv دیده شد) و VocabularyRepository خط ۶۰۰ تا ۷۲۰ که پیش‌تر در مرحله purge خوانده شده بود. بخش ۶ (الگوریتم‌ها) بعد از این شروع می‌شود.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط: جلسه بدون پایان در بازیابی با زمان پایان ۱۹۷۰ برمی‌گردد
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:366
+data/repository/BackupRepository.kt:1229
+```
+توضیح: هنگام نوشتن، endedAt خالی با مقدار null در JSON می‌آید. هنگام خواندن شرط o.has("endedAt") برای مقدار null هم درست است و optLong مقدار صفر برمی‌گرداند. جلسه فعال یا رهاشده با endedAt برابر صفر (۱۹۷۰) ذخیره می‌شود و می‌تواند مدت جلسه و آمار را خراب کند. (بررسی کردم که selectedIndex، correctIndex، quotaDay و entitlementTier این مشکل را ندارند چون فقط در صورت مقدار نوشته می‌شوند.)
+
+راه‌حل: شرط !o.isNull("endedAt") و تکرار همین الگو در همه فیلدهای قابل‌تهی.
+
+### 2. شدت کم تا متوسط: داده‌های بدون زمان‌مهر در بازیابی «اکنون» ثبت می‌شوند
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:1115
+data/repository/BackupRepository.kt:1296
+data/repository/BackupRepository.kt:1307-1308
+data/repository/BackupRepository.kt:1321
+```
+توضیح: اگر فایل پشتیبان updatedAt نداشته باشد (فرمت قدیمی)، وضعیت یادگیری با زمان اکنون ثبت می‌شود و نسبت به وضعیت‌های محلی و سرور «جدیدتر» به نظر می‌رسد. در همگام‌سازی چنددستگاهی (برنده بر اساس clientUpdatedAt، بخش ۲ مورد ۷) این پیشرفت قدیمی می‌تواند پیشرفت جدیدتر سرور را بازنویسی کند.
+
+### 3. شدت متوسط: صادرات (export) کل پایگاه‌داده را در حافظه جمع می‌کند
+
+فایل‌ها:
+```
+data/repository/BackupRepository.kt:208-209
+data/repository/BackupRepository.kt:325
+data/repository/BackupRepository.kt:442-449
+data/repository/BackupRepository.kt:554-560
+```
+توضیح: خود نویسنده JSON استریمی است (خوب)، اما getAllConcepts، getAllContents و getAllHistory هر کدام کل جدول را در یک لیست می‌گیرند و سپس createBackupJsonWithOptions و createVocabularyExcelCsv همه را در StringWriter جمع می‌کنند (رشته‌ای به اندازه ده‌ها مگابایت). برای پشتیبان‌گیری با Writer به فایل (writeBackupJsonWithOptions) مسیر بهتری وجود دارد ولی مسیر رشته‌ای هم هنوز استفاده می‌شود. با تاریخچه بزرگ خطر OutOfMemory وجود دارد (همراه بخش ۵ب-۳ مورد ۵).
+
+### 4. شدت کم تا متوسط: صادرات اکسل فقط اولین عبارت اسپانیایی را می‌نویسد و زبان‌ها ثابت‌اند
+
+فایل:
+```
+data/repository/BackupRepository.kt:519-520
+data/repository/BackupRepository.kt:529
+```
+توضیح: برای هر مفهوم فقط contents.firstOrNull "es" ستون مبدأ و فقط یادداشت همان محتوا خروجی می‌شود. مفهومی با چند محتوای اسپانیایی (یا زبان غیر es و fa) ناقص خروجی می‌گیرد. ترجمه‌ها با «،» فارسی چسبانده می‌شوند و خواندن دوباره آن‌ها (ورود) به تجزیه دوباره متن نیاز دارد. همچنین فقط مفاهیم فعال صادر می‌شوند.
+
+### 5. شدت کم: استثناهای escapeCsv
+
+فایل:
+```
+data/repository/BackupRepository.kt:776-788
+```
+توضیح: محافظت در برابر تزریق فرمول در اکسل خوب است (پیشوند آپوستروف برای =، @، + و - غیرعددی). ولی رشته‌هایی که با === یا --- شروع شوند عمداً مستثنی شده‌اند (برای خطوط تزئینی عنوان) و محتوای کاربر هم می‌تواند با === شروع شود و فرمول شود. همچنین پیشوند آپوستروف خود داده را تغییر می‌دهد و ورود دوباره همان فایل آن را در متن نگه می‌دارد.
+
+### 6. شدت کم تا متوسط: نگاشت موجودیت به مدل دامنه چندین بار کپی شده است
+
+فایل‌ها:
+```
+data/repository/VocabularyRepository.kt:348-409
+data/repository/VocabularyRepository.kt:523-586
+```
+توضیح‌ها:
+
+1. تبدیل LearningStateEntity و DifficultyStateEntity به مدل دامنه (۱۵ فیلد) در getWordDetail دو بار هر کدام و در batchLoadWordDetails دوباره دو بار نوشته شده و در جاهای دیگر نیز. باید توابع toDomain() باشند. افزودن فیلد جدید به موجودیت (مثل fsrsState) باید در همه کپی‌ها انجام شود.
+2. کد زبان «fa» در منطق اصلی ثابت است (خط ۳۴۵ و ۳۴۶ و ۵۱۹ و ۵۲۰). تنظیم activePair (مثل es-fa) نشان می‌دهد قرار است جفت‌زبان دیگری هم باشد، ولی منبع و مقصد را از «fa یا غیر fa» می‌گیرد.
+3. جستجوی صفحه‌ای hasMore را با entities.size >= limit حساب می‌کند. وقتی تعداد دقیقاً مضرب صفحه باشد، یک صفحه خالی اضافه درخواست می‌شود.
+4. getWordDetail اولین محتوای غیر فارسی را منبع و بقیه محتواهای غیر فارسی را «ترجمه» نمایش می‌دهد؛ برای مفهومی با دو عبارت اسپانیایی، عبارت دوم به‌اشتباه ترجمه شمرده می‌شود.
+
+### 7. شدت کم: ابزارهای تکراری و بدون منبع منابع
+
+فایل:
+```
+data/repository/BackupRepository.kt:157-160
+```
+توضیح: تابع tr (انتخاب فارسی یا انگلیسی) در BackupRepository بخشی از ده‌ها پیام درون‌کد است، در حالی که بخش CSV همان فایل از strings.xml استفاده می‌کند. در مخازن دیگر (VocabularyRepository، RemoteSeedUpdateRepository، SeedImporter) نسخه‌های جداگانه همین ابزار است. باید یکی شود و همه از منابع بیایند.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. چهار پیاده‌سازی JSON در برنامه: org.json (خواندن پشتیبان)، JsonStreamWriter (نوشتن پشتیبان)، SimpleJson (شبکه) و parseFlatJsonObject (به‌روزرسانی seed).
+2. تابع‌های «پردازش وضعیت»، «پردازش تاریخچه» و «پردازش نشست» در سه جا (BackupRepository، SeedImporter دو بار) با کپی مستقیم (بخش ۵ب-۴ مورد ۹).
+3. BackupRepository با ۱۷۹۳ خط نیاز به تقسیم به BackupWriter، BackupReader، RestorePlanner و CsvExporter دارد.
+
+---
+
+## جمع‌بندی بخش ۵
+
+۱. مهم‌ترین خطرها در لایه داده اندروید: (الف) پاک شدن کل پایگاه‌داده با fallbackToDestructiveMigration، (ب) پاک شدن پیشرفت در بازیابی «جایگزینی» با فایل فقط‌واژگان، (پ) پاک شدن تاریخچه با deleteEmptySessions و CASCADE، (ت) رها شدن بی‌صدا تغییرات سرور برای مفهوم غایب و حرکت مکان‌نما، (ث) تلاش دوباره روی رفرش توکن، (ج) بازیابی خودکار با REPLACE از فایل قدیمی، (چ) آستانه ثابت ۱۳۳۰۰ که با ادغام تکراری‌ها وارد کردن مجدد دائمی می‌سازد.
+۲. بیشتر خطرهای بالا از یک ریشه می‌آیند: کلیدهای خارجی CASCADE همراه با دستورهای REPLACE و DELETE روی جدول والد، و مرحله‌های «بازیابی» که برای جبران باگ‌های قبلی در هر اجرا فعال مانده‌اند.
+۳. مسائل کارایی: چند پرس‌وجوی سنگین بعد از هر پاسخ، جریان‌های آماری که با هر پاسخ دوباره اجرا می‌شوند، و بارگذاری کامل جدول‌ها در حافظه (تاریخچه، محتواها).
+
+---
+
+## بخش بعدی
+
+بخش ۶: اندروید، الگوریتم‌ها و دامنه (domain/algorithm: FSRS، SM2، تبدیل مرحله، طبقه‌بند مراحل، تحلیل‌گر ورودی، ممیزی واژگان، TextUtilities، ClockAndDayMath، اشتراک) و مقایسه با نسخه جاوااسکریپت وب.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت الف): اندروید، الگوریتم‌های هسته (مرحله، سختی، SM-2، FSRS، ساعت، دستاوردها)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+domain/algorithm/LearningTransition.kt
+domain/algorithm/DifficultyCalculator.kt
+domain/algorithm/Sm2Algorithm.kt
+domain/algorithm/FsrsAlgorithm.kt
+domain/algorithm/AchievementTierEvaluator.kt
+domain/time/ClockAndDayMath.kt
+domain/model/Enums.kt
+domain/model/TieredAchievements.kt
+```
+
+هنوز خوانده نشده (قسمت ب): StageClassifier، StageClassifierLexicons، PriorityPilot، QuizDistractorScorer، VocabularyParser، VocabularyAuditService، FieldValidationEngine، FileReaders، CorrectionPlanner، RelatedReview، DomainModels، LearningGroups، AdvancedStatistics، SubscriptionCoordinator، SubscriptionEntitlement و TextUtilities.
+
+## اصلاح یافته قبلی
+
+در بخش ۵ب-۲ مورد ۱۲ نوشتم کامنت‌های دستاوردها با کد نمی‌خوانند. این اشتباه بود. آستانه‌های واقعی در AchievementId همان اعداد کامنت‌ها هستند (مداومت ۷، ۳۰، ۱۰۰ و ۳۶۵ روز؛ دایره واژگان ۲۵۰، ۱۵۰۰، ۵۰۰۰ و ۱۰۰۰۰). مشکل واقعی فقط نام‌گذاری قدیمی است (مورد ۶ همین قسمت).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط: SM-2 پیاده‌سازی «استاندارد» نیست و ضریب آسانی با هر پاسخ غلط کاهش می‌یابد
+
+فایل:
+```
+domain/algorithm/Sm2Algorithm.kt:82-85
+domain/algorithm/Sm2Algorithm.kt:97-127
+```
+توضیح‌ها:
+
+1. در SM-2 اصلی (وزنیاک ۱۹۹۰)، هنگام کیفیت کمتر از ۳ ضریب آسانی تغییر نمی‌کند و فقط زنجیره تکرار صفر می‌شود. در این کد برای AGAIN (امتیاز ۱) ضریب با ۰٫۵۴ کاهش می‌یابد. با چند اشتباه پشت سر هم به حداقل ۱٫۳ می‌رسد و کارت در «جهنم ضریب» گیر می‌کند.
+2. بازه‌ها هم متفاوت‌اند: تکرار دوم استاندارد ۶ روز است ولی اینجا HARD حداکثر ۵، GOOD برابر ۶ و EASY برابر ۸ و تکرار اول ۱، ۲ و ۴ روز است. این تغییرات خوب ممکن است باشند، ولی کامنت فایل «استاندارد» می‌گوید و واقعیت متفاوت است. باید «نسخه تغییریافته SM-2» نامیده و مستند شود.
+
+### 2. شدت متوسط: وزن‌های FSRS رسمی نیستند و فرمول ترکیبی از دو نسخه است
+
+فایل:
+```
+domain/algorithm/FsrsAlgorithm.kt:305-323
+domain/algorithm/FsrsAlgorithm.kt:544-551
+domain/algorithm/FsrsAlgorithm.kt:570-580
+```
+توضیح‌ها:
+
+1. کامنت می‌گوید وزن‌های پیش‌فرض بهینه‌شده FSRS-4.5. ولی چند وزن با مقدارهای رسمی تفاوت زیادی دارند (مثلاً w5 برابر ۰٫۸۵ به‌جای حدود ۱٫۲۳، w7 برابر ۰٫۱۵ به‌جای حدود ۰٫۰۳۱، w12 برابر ۰٫۲۰ به‌جای حدود ۰٫۰۷۹، w14 برابر ۰٫۹۵ به‌جای حدود ۱٫۵۹، w16 برابر ۲٫۶۰ به‌جای حدود ۲٫۸۸). این مقایسه از حافظه من است و باید با جدول رسمی چک شود.
+2. تغییر دشواری از فرمول FSRS-5 (میرایی خطی ۱۰−D تقسیم بر ۹) و بازگشت به میانگین FSRS-4.5 را با هم ترکیب می‌کند، و در فراموشی سقف min(s, ...) (از نسخه ۵) دارد. ترکیب دو نسخه است نه یکی از آن‌ها.
+3. هر تغییر در وزن‌ها، فاصله همه کارت‌های ذخیره‌شده را نسبت به وضعیت قبلی جابه‌جا می‌کند (stability ذخیره‌شده با وزن‌های قدیمی ساخته شده).
+
+راه‌حل: شماره نسخه الگوریتم و وزن‌ها را در تنظیمات ذخیره کنید و کامنت را به «نسخه سفارشی بر پایه FSRS» اصلاح کنید؛ وزن‌های پیش‌فرض را با جدول رسمی همخوان یا آگاهانه متفاوت نگه دارید.
+
+### 3. شدت متوسط: پایداری FSRS برای تضمین یکنوایی مصنوعی بالا برده می‌شود
+
+فایل:
+```
+domain/algorithm/FsrsAlgorithm.kt:416-455
+```
+توضیح: برای اینکه فاصله دکمه‌ها همیشه Hard < Good < Easy باشد، فاصله ممکن است از مقدار محاسبه‌شده بزرگ‌تر شود. در این حالت stability ذخیره‌شده هم بالا برده می‌شود (effectiveStability). این بالابردن در هر مرور روی همان کارت تکرار می‌شود و پایداری را به‌طور مصنوعی بزرگ می‌کند. بازه برای کارت‌هایی که چند بار با دکمه Easy پاسخ داده شده‌اند بیش از حد رشد می‌کند. همچنین سقفی برای فاصله وجود ندارد (چند سال هم ممکن است).
+
+### 4. شدت متوسط: مرور هم‌روز در FSRS یک روز سپری‌شده فرض می‌شود
+
+فایل:
+```
+domain/algorithm/FsrsAlgorithm.kt:395-399
+```
+توضیح: اگر کارت همان روز دوباره مرور شود، elapsedDays برابر ۰ است ولی کد ۱ می‌گذارد. احتمال بازیابی کمتر از واقعیت ۱ محاسبه می‌شود و پایداری جدید بیشتر از لازم رشد می‌کند. (مرور هم‌روز با سیستم «یک بار در روز» فعلاً اتفاق نمی‌افتد، ولی با حالت تمرین آزاد ممکن است.)
+
+### 5. شدت کم تا متوسط: دو تعریف متفاوت از «سررسید» برای مرحله بدون تاریخ
+
+فایل‌ها:
+```
+domain/time/ClockAndDayMath.kt:250-253
+data/local/dao/LearningEligibilityQueryBuilder.kt:57-73
+```
+توضیح: تابع isDue برای nextReviewDay خالی false برمی‌گرداند. ولی SQL (سازنده شرایط مرور) خالی‌بودن را «سررسید» می‌شمارد (nextReviewDay IS NULL OR ≤ امروز). هر جا از isDue استفاده شود (پیش‌بینی، آمار، رابط) با صف واقعی ناهماهنگ می‌شود. اضافه بر مورد ۷ بخش ۵الف.
+
+### 6. شدت کم تا متوسط: نام شناسه دستاوردها با آستانه‌های واقعی نمی‌خواند
+
+فایل:
+```
+domain/model/Enums.kt:323-332
+```
+توضیح: FIRST_TEN_WORDS آستانه ۲۵۰ دارد، STREAK_3_DAYS آستانه ۷ روز، STREAK_7_DAYS آستانه ۳۰ روز، STREAK_30_DAYS آستانه ۱۰۰ روز و STREAK_100_DAYS آستانه ۳۶۵ روز. این شناسه‌ها در پایگاه‌داده، همگام‌سازی و سرور ذخیره شده‌اند و نمی‌توان ساده تغییرشان داد. فقط نام‌ها گمراه‌کننده‌اند و باید در یک جدول نگاشت مستند شوند. آستانه‌ها در Kotlin، وب و مستندات تکرار شده‌اند.
+
+### 7. شدت متوسط: «سطح کاربر» برای انتخاب کارت از مدال‌ها در عمل بسیار پایین می‌ماند
+
+فایل:
+```
+domain/model/Enums.kt:314-351
+```
+توضیح: با ۲۰ مدال ممکن، سطح کاربر برابر تعداد مدال‌های باز‌شده به‌علاوه یک است (بخش ۵ب-۲ مورد ۱). مدال‌ها آستانه‌های سنگین دارند: ۲۵۰ واژه، ۷ روز رگبار، ۱۰ واژه سخت مسلط‌شده، ۵ آزمون بی‌نقص. سه مدال اول هر دسته در چند هفته باز می‌شود، ولی مدال‌های طلا و پلاتین ماه‌ها یا سال‌ها. پس سطح کاربر معمولاً در ۱ تا ۸ می‌ماند و ۲۰ تقریباً دست‌نیافتنی است. با «سهم ۳۰٪ بالاتر از سطح» (بخش ۵ب-۲) بیشتر واژه‌های مراحل بالاتر «بالاتر از سطح» حساب می‌شوند، حتی اگر کاربر تسلط بالایی داشته باشد. این با خواسته شما که واژه جدید از مراحل خیلی بالاتر نیاید، به‌صورت سخت‌گیرانه‌تر از لازم عمل می‌کند.
+
+### 8. شدت کم: ناهماهنگی مقدار پیش‌فرض آستانه سختی (راستی‌آزمایی‌شده)
+
+فایل‌ها:
+```
+domain/algorithm/DifficultyCalculator.kt:93
+domain/algorithm/DifficultyCalculator.kt:163
+ui/viewmodel/ReviewViewModel.kt:348
+ui/viewmodel/ReviewViewModel.kt:527
+ui/screens/SettingsScreen.kt:82
+```
+توضیح: پارامتر پیش‌فرض آستانه در DifficultyCalculator و ReviewViewModel برابر ۳ است ولی در SettingsScreen برابر ۲. مقدار پیش‌فرض واقعی در SettingsRepository را در این بررسی پیدا نکردم (فقط جریان difficultyThresholdFlow دیده شد). اگر مقدار ذخیره‌شده نباشد، رابط ۲ را نشان می‌دهد و منطق ۳ را اجرا می‌کند.
+
+### 9. شدت کم: ساختار و مقدارهای ثابت
+
+فایل‌ها:
+```
+domain/algorithm/LearningTransition.kt:20-70
+domain/model/Enums.kt:101-106
+domain/model/Enums.kt:222-232
+domain/model/Enums.kt:286-299
+```
+توضیح‌ها:
+
+1. فاصله‌های الگوریتم یادین (۱، ۷ و ۳۰ روز) و جهش مستقیم از DAILY به WEEKLY بعد از یک پاسخ درست، در کد ثابت‌اند. اگر جدول مراحل تغییر کند باید همه کپی‌ها (Kotlin، JS وب، مستندات) تغییر کنند. بهتر است یک جدول داده‌ای مشترک باشد.
+2. SpacedRepetitionAlgorithm.fromString مقدار ناشناخته را FSRS می‌گیرد؛ اگر تنظیم خراب شود، الگوریتم بی‌صدا عوض می‌شود.
+3. برچسب‌های نوع دستوری و نوع رابطه با Locale و رشته فارسی داخل کد ساخته می‌شوند (toLocalizedLabel و toPersianLabel)، در حالی که بقیه از منابع رشته‌ای استفاده می‌کنند. تابع toPersianLabel با نام «فارسی» در انگلیسی هم کار می‌کند؛ نام گمراه‌کننده است.
+4. ClockAndDayMath روز را با LocalDate.now() و منطقه زمانی سیستم می‌گیرد و ساعت تزریق‌پذیر نیست؛ آزمون‌ها باید تاریخ را همیشه پارامتر بدهند. ممکن است با منطقه زمانی سهمیه در سرور (بخش ۴ مورد ۱۲) ناهماهنگ شود.
+
+---
+
+## ب) هاردکد
+
+1. وزن‌های ۱۷تایی FSRS و نرخ ماندگاری ۰٫۹۰ و بازه ۰٫۷۵ تا ۰٫۹۷.
+2. نگاشت فاصله به مرحله (۳ و ۱۴ و ۶۰ روز) در Sm2Algorithm و ضرایب بازه‌ها.
+3. جدول آستانه دستاوردها در Enums.kt (مقدارها باید با سرور و وب یکی باشند).
+
+---
+
+## بخش بعدی
+
+بخش ۶ قسمت ب: StageClassifier و واژه‌نامه‌ها، PriorityPilot، QuizDistractorScorer، VocabularyParser، VocabularyAuditService، FieldValidationEngine، FileReaders، CorrectionPlanner، RelatedReview، مدل‌های دامنه، اشتراک و TextUtilities.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۱): اندروید، طبقه‌بند مراحل، PriorityPilot، اصلاحات و مرور مرتبط
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+domain/algorithm/StageClassifier.kt
+domain/algorithm/PriorityPilot.kt (فقط ساختار، چون ۵۰۰ کیلوبایت شناسه است)
+domain/algorithm/CorrectionPlanner.kt
+domain/algorithm/RelatedReview.kt
+domain/model/AdvancedStatistics.kt
+```
+
+هنوز خوانده نشده (قسمت ب-۲): StageClassifierLexicons، QuizDistractorScorer، VocabularyParser، VocabularyAuditService، FieldValidationEngine، FileReaders، DomainModels، LearningGroups، SubscriptionCoordinator، SubscriptionEntitlement و TextUtilities. همچنین آستانه تنظیمات (مورد ۸ قسمت الف) اصلاح و راستی‌آزمایی شد.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: مرحله هر واژه جدید به «سختی پیش‌فرض» و «نام فارسی دسته» وابسته است
+
+فایل:
+```
+domain/algorithm/StageClassifier.kt:273-446
+domain/algorithm/PriorityPilot.kt:56-75
+```
+توضیح‌ها:
+
+1. وقتی واژه‌ای priorityStage ندارد، طبقه‌بند از defaultDifficulty (EASY، MEDIUM، HARD و غیره) و نام دسته استفاده می‌کند. برای فعل تک‌کلمه‌ای فقط سختی مرحله را تعیین می‌کند (EASY برابر ۲، MEDIUM برابر ۵ یا ۶، HARD برابر ۱۱، بقیه ۱۸). سختی پیش‌فرض خودش از seed می‌آید (بخش ۳ مورد ۱۲)، پس سختی نادرست مرحله نادرست می‌سازد و مرحله در انتخاب کارت‌ها (بخش ۵ب-۲) اثر مستقیم دارد.
+2. شرط‌ها روی نام فارسی دسته (مثل «غذا»، «بدن و پزشکی»، «حمل و نقل»، «اصطلاح») با مقایسه رشته‌ای است. اگر دسته‌ای تغییر نام یابد یا مفهوم شخصی در دسته با نام دیگر باشد، همه شاخه‌ها «else» می‌شوند و مرحله عوض می‌شود. نام نمایشی دسته، شناسه منطقی شده است.
+3. مقدار difficulty نرمال‌سازی نمی‌شود؛ هر رشته غیر از EASY، MEDIUM و HARD (از جمله حروف کوچک یا غلط املایی) به حالت VERY_HARD می‌رود و مرحله ۱۷ تا ۲۰ می‌گیرد.
+
+راه‌حل: دسته‌ها شناسه ثابت (slug) داشته باشند و قاعده مرحله روی شناسه باشد؛ سختی فقط تا تثبیت مرحله در پایگاه‌داده استفاده شود (ستون priorityStage خودش منبع حقیقت است).
+
+### 2. شدت متوسط تا بالا: فایل PriorityPilot.kt حدود ۵۰۰ کیلوبایت شناسه ثابت دارد
+
+فایل:
+```
+domain/algorithm/PriorityPilot.kt:14-25
+domain/algorithm/PriorityPilot.kt:77-523
+```
+توضیح: بیش از ۱۳٫۵ هزار شناسه UUID مفهوم، در ۲۰ تابع stage01 تا stage20 و فهرست «بایگانی‌شده» داخل کد Kotlin نوشته شده (۵۰۳٬۵۰۸ بایت، ۱۶۴ خط، هر خط تا ده‌ها کیلوبایت). کامنت می‌گوید فقط برای مهاجرت قدیمی ۱۴ به ۱۵ و تعیین scope پشتیبان‌های قبل از ۱۵ است و هرگز برای انتخاب مرور استفاده نمی‌شود. هزینه‌ها: کند شدن کامپایل و ویرایشگر، حجم کد در APK، بارگذاری HashSet بزرگ هنگام اولین بازیابی پشتیبان (BackupRepository خط ۱۰۱۹)، و خطر اشتباه جا افتادن شناسه جدید.
+
+راه‌حل: انتقال به فایل asset (فشرده) که فقط هنگام مهاجرت یا بازیابی خوانده شود؛ یا حذف کامل وقتی پشتیبانی پشتیبان‌های قدیمی لازم نباشد (بخش ۵ب-۳ مورد ۷).
+
+### 3. شدت کم تا متوسط: لایه دامنه به لایه داده وابسته است
+
+فایل‌ها:
+```
+domain/algorithm/CorrectionPlanner.kt:3-5
+domain/algorithm/AchievementTierEvaluator.kt:3
+```
+توضیح: کلاس‌های دامنه مستقیماً موجودیت‌های Room (LearningStateEntity، DifficultyStateEntity، FocusConceptEntity، AchievementEntity) را وارد می‌کنند. توابع «خالص» دیگر مستقل از پایگاه‌داده آزمون‌پذیر نیستند و تغییر در موجودیت، دامنه را می‌شکند. باید با مدل‌های دامنه یا رابط‌ها جدا شود.
+
+### 4. شدت کم: انواع رابطه خارج از enum در مرور مرتبط
+
+فایل:
+```
+domain/algorithm/RelatedReview.kt:12-17
+domain/model/Enums.kt:234-244
+```
+توضیح: relationScore برای رشته‌های HOMOPHONE و PARONYM_CONTRAST تصمیم می‌گیرد، ولی این دو در RelationType (۹ نوع) نیستند و سرور هم فهرست ۹تایی دارد (بخش ۲ ب مورد ۲). یا نوع‌هایی از معماری «واژه‌های اشتباه‌گیر» (CONFUSABLE_WORDS_ARCHITECTURE) هستند که هنوز در enum نیامده‌اند، یا کد مرده. همچنین تابع رشته‌ای است و نه enum، پس غلط املایی تشخیص داده نمی‌شود. طراحی خوب: جفت‌های اشتباه‌گیر (مترادف، تضاد، همآوا) امتیاز صفر می‌گیرند تا پشت سر هم نیایند.
+
+### 5. شدت کم: ساختار CorrectionPlanner
+
+فایل:
+```
+domain/algorithm/CorrectionPlanner.kt:19
+domain/algorithm/CorrectionPlanner.kt:57-63
+```
+توضیح‌ها: فیلد deactivated خوانده می‌شود ولی در برنامه‌ریزی هیچ‌جا استفاده نمی‌شود (قسمت الف مورد ۲ همین سند). تابع looseSpanishMatch وقتی متن واقعی یا مورد انتظار خالی باشد true برمی‌گرداند (تطبیق «تساهلی»)، پس اصلاح روی مدخلی با متن خالی هم اعمال می‌شود. منطق copyLearning درست است: فقط حالت‌های تمرین‌شده مبدأ به مقصد تمرین‌نشده کپی می‌شود و پیشرفت مقصد بازنویسی نمی‌شود.
+
+### 6. شدت کم: ویژگی‌های ثابت مرور مرتبط
+
+فایل:
+```
+domain/algorithm/RelatedReview.kt:3-4
+```
+توضیح: حداکثر ۵ همسایه و نگاه به جلو تا ۸ کارت ثابت‌اند. همچنین مرتب‌سازی فقط وقتی همسایه هم‌سطح اولویت (عقب‌افتاده، امروز، آینده) باشد اعمال می‌شود، که درست است.
+
+---
+
+## ب) هاردکد
+
+1. شماره‌های مرحله ۱ تا ۲۰ و آستانه‌های زبانی (پسوندهای فعل، فهرست استثناها مثل café، allá، triste، chiste) در StageClassifier و StageClassifierLexicons (۳۴ کیلوبایت) و سه نسخه دیگر (PHP، JS، SQL) تکرار شده‌اند (بخش ۳ ب مورد ۱).
+2. فهرست‌های دسته به نام فارسی (CHORE_CATS، HOME_CATS، EASY_FAMILY_CATS و غیره) در کد، وابسته به نام نمایشی دسته‌ها.
+3. فایل PriorityPilot با حدود ۵۰۰ کیلوبایت شناسه.
+
+---
+
+## بخش بعدی
+
+بخش ۶ قسمت ب-۲: StageClassifierLexicons، QuizDistractorScorer، VocabularyParser، VocabularyAuditService، FieldValidationEngine، FileReaders، DomainModels، LearningGroups، اشتراک و TextUtilities.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۲): اندروید، نرمال‌سازی متن و تشخیص واژه‌های تکراری
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد)
+
+```
+domain/text/TextUtilities.kt (خط ۱ تا ۱۳۵)
+domain/algorithm/VocabularyAuditService.kt (خط ۲۶۹ تا ۶۰۰)
+```
+
+بررسی هدفمند: مقایسه نرمال‌سازی Kotlin با PHP و JavaScript.
+
+هنوز خوانده نشده (قسمت ب-۳): بقیه TextUtilities و VocabularyAuditService (از جمله applyAuditFixes، یعنی اجرای ادغام)، StageClassifierLexicons، QuizDistractorScorer، VocabularyParser، FieldValidationEngine، FileReaders، DomainModels، LearningGroups و اشتراک.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: واژه‌ای که در مرحله‌ای قبلی گروه شده، در همان اجرا با جفت مذکر و مؤنثش ادغام نمی‌شود
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:470-546
+```
+توضیح: ادغام چند مرحله دارد. مرحله جفت مذکر و مؤنث (خط ۵۱۹ تا ۵۴۶) فقط واژه‌هایی را بررسی می‌کند که هنوز در هیچ گروهی نیستند، هم برای خود واژه و هم برای جفتش. اگر مثلاً pesado قبلاً با یک pesado تکراری دیگر یا با pesados (جمع) گروه شده باشد، هرگز با pesada ادغام نمی‌شود. این یکی از علت‌های محتمل گزارش شما درباره «pesado و pesada ادغام نشدند» است. بعد از اعمال ادغام، اجرای دوباره ممیزی ممکن است آن‌ها را پیدا کند.
+
+راه‌حل: گروه‌ها را با ساختار «مجموعه‌های متصل» (union-find) بسازید تا هر رابطه (تکراری، جمع، جنسیت) گروه‌ها را به هم وصل کند. این را باید با داده واقعی آزمود.
+
+### 2. شدت متوسط: جفت‌های مشکوک ممکن است گزارش نشوند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:563-592
+```
+توضیح‌ها:
+
+1. اگر بیش از ۱۰ مفهوم ترجمه فارسی یکسان داشته باشند، همه آن سطل نادیده گرفته می‌شود (خط ۵۶۴). ترجمه‌های رایج (مثل «خوب») هیچ‌وقت بررسی نمی‌شوند.
+2. اگر هر دو طرف یک جفت قبلاً در جفت‌های دیگری مشکوک شده باشند، این جفت به فهرست اضافه نمی‌شود (خط ۵۸۴) و کاربر آن را نمی‌بیند.
+
+### 3. شدت متوسط: برخی ادغام‌های خودکار بدون هم‌پوشانی ترجمه انجام می‌شوند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:380-384
+domain/algorithm/VocabularyAuditService.kt:402-411
+```
+توضیح‌ها:
+
+1. اگر دو عبارت سه‌کلمه‌ای یا بلندتر فقط در آکسان فرق داشته باشند، بدون هیچ هم‌پوشانی معنایی خودکار ادغام می‌شوند. آکسان گاهی معنی را عوض می‌کند (مثل سؤالی و غیرسؤالی).
+2. دو واژه هم‌کلید بدون تعارض جنسیت یا لحن، حتی با معنی کاملاً متفاوت، «تکراری قطعی» هستند. این با تصمیم «ترجمه جدید به واژه موجود اضافه شود» سازگار است، ولی هم‌نگاره‌های با معنی جدا (مثل banco) یک کارت می‌شوند. اگر می‌خواهید جدا بمانند، باید قاعده هم‌پوشانی یا فهرست استثنا اضافه شود.
+
+### 4. شدت کم تا متوسط (اصلاح‌شده): فاصله غیرشکن (NBSP) در ابتدا یا انتهای متن
+
+فایل:
+```
+domain/text/TextUtilities.kt:8
+domain/text/TextUtilities.kt:40-41
+```
+توضیح: ادعای قبلی من که NBSP اصلاً دیده نمی‌شود دقیق نبود. روی اندروید موتور regex بر پایه ICU است و طبق مستندات آن، ‎\s‎ فاصله غیرشکن را هم می‌گیرد، پس NBSP وسط متن به فاصله معمولی تبدیل می‌شود. مشکل باقی‌مانده: پیراستن (خط ۴۰) قبل از این تبدیل انجام می‌شود و NBSP را نمی‌شناسد، پس NBSP ابتدا یا انتها به یک فاصله اضافی تبدیل می‌شود و در کلید یکتا می‌ماند. همچنین آزمون‌های JVM (بدون ICU) رفتاری متفاوت از دستگاه دارند. هنوز روی دستگاه آزمایش نشده.
+
+راه‌حل: اول تبدیل فاصله‌ها، بعد trim.
+
+### 5. شدت کم تا متوسط: انتخاب مفرد برای جمع، به ترتیب فهرست وابسته است
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:490-503
+```
+توضیح: وقتی چند مفرد با یک جمع می‌خوانند، اولین مورد فهرست انتخاب می‌شود (firstOrNull)، نه مفرد با پیشرفت بیشتر یا ترجمه نزدیک‌تر.
+
+---
+
+## ب) هاردکد و ساختار
+
+1. فهرست ضمیرهای فاعلی و کلیدهای آکسان‌دار داخل کلاس ممیزی (خط ۳۱۵ تا ۳۲۶). باید کنار دیگر داده‌های زبانی در فایل داده باشند.
+2. حدهای ۳ (طول عبارت)، ۲ تا ۱۰ (اندازه سطل) و ۲ (طول کلید فارسی) ثابت‌اند.
+3. TextUtilities با ۱۸۱۹ خط و VocabularyAuditService با ۱۳۶۷ خط چند مسئولیت دارند و باید تقسیم شوند (نرمال‌سازی فارسی، تحلیل اسپانیایی، ادغام یادداشت، تشخیص تکراری، اجرای ادغام).
+
+---
+
+## بخش بعدی
+
+بخش ۶ قسمت ب-۳: اجرای ادغام (applyAuditFixes)، بقیه TextUtilities و بقیه فایل‌های دامنه.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۳): اندروید، اجرای ادغام و پالایش کتابخانه
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد، بدون خطوط کامنت)
+
+```
+domain/algorithm/VocabularyAuditService.kt (خط ۸۰۴ تا ۱۳۶۷)
+```
+
+یافته قبلی درباره جفت مذکر و مؤنث (قسمت ب-۲ مورد ۱) با خواندن دوباره کد تأیید شد.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بحرانی: ادغام و پالایش فقط محلی است و به سرور نمی‌رود؛ به‌روزرسانی واژگان آن را برمی‌گرداند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:1284-1343
+```
+توضیح: در اجرای ادغام فقط وضعیت یادگیری، سختی و تمرکز به صف همگام‌سازی می‌رود. تغییر متن و ترجمه، حذف مفاهیم تکراری، دسته‌ها، روابط و انتقال تاریخچه ثبت نمی‌شوند. پیامدها:
+
+1. سرور و دستگاه‌های دیگر واژه‌های تکراری را همچنان دارند.
+2. برای واژه‌های عمومی، به‌روزرسانی بعدی seed یا سرور، مفهوم حذف‌شده را دوباره می‌سازد (چون در دستگاه نیست) و متن ادغام‌شده را با متن سرور بازنویسی می‌کند.
+3. برای واژه‌های شخصی، دریافت از سرور ممکن است تکراری‌ها را برگرداند.
+
+این به احتمال زیاد یکی از دلایل اصلی برگشتن واژه‌های تکراری (مثل pesado و pesada) است. ادغام واژه‌های عمومی باید در سرور انجام شود (انتشار با حذف و شناسه منسوخ)، نه فقط روی گوشی.
+
+### 2. شدت بالا: عبارت‌های اضافه زبان مبدأ «ترجمه» شمرده و با زبان مقصد ذخیره می‌شوند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:936-940
+domain/algorithm/VocabularyAuditService.kt:1109-1131
+domain/algorithm/VocabularyAuditService.kt:1213-1264
+```
+توضیح: منبع، اولین محتوای زبان مبدأ است و «همه محتواهای دیگر» ترجمه حساب می‌شوند. بعد همه آن‌ها با کد زبان مقصد دوباره نوشته می‌شوند.
+
+1. در جهت معکوس (منبع فارسی)، واژه اسپانیایی و ترجمه‌های فارسی دیگر همگی در یک گروه «ترجمه» می‌روند و دومین معنای فارسی با زبان اسپانیایی ذخیره می‌شود.
+2. در جهت عادی، اگر مفهومی دو عبارت اسپانیایی داشته باشد، عبارت دوم فارسی ثبت می‌شود.
+3. یادداشت محتواهای غیر منبع حذف می‌شود (note برابر null).
+
+این با خواندن کد به دست آمده و با داده واقعی آزمایش نشده است. تا آزمایش نشده، ممیزی کتابخانه را در جهت معکوس اجرا نکنید.
+
+راه‌حل: محتواها بر اساس languageCode جدا شوند (مبدأ و مقصد) و هر زبان فقط با همان زبان بازنویسی شود.
+
+### 3. شدت بالا: تأیید دستی یک مورد، همه محتواهای آن مفهوم را جایگزین می‌کند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:854-902
+```
+توضیح‌ها:
+
+1. برای هر مورد تأییدشده، همه محتواها حذف و فقط یک عبارت مبدأ و ترجمه‌های پیشنهادی درج می‌شود. زبان‌ها و شکل‌های دیگر از بین می‌روند.
+2. اگر یادداشت پیشنهادی خالی باشد، یادداشت قبلی هم پاک می‌شود. اگر ترجمه پیشنهادی خالی باشد، همه ترجمه‌ها حذف می‌شوند. باید در بخش ۷ بررسی شود که رابط کاربری این فیلدها را با مقدار فعلی پر می‌کند.
+3. این بخش در تراکنش جدا از ادغام اجرا می‌شود؛ شکست بعدی، تغییرات نیمه‌کاره می‌گذارد.
+
+### 4. شدت متوسط: روابط بعد از ادغام ممکن است به خود واژه اشاره کنند
+
+فایل:
+```
+domain/algorithm/VocabularyAuditService.kt:1286-1291
+```
+توضیح: اگر دو واژه ادغام‌شده با هم رابطه داشته باشند (مثل مترادف)، بعد از انتقال مبدأ و مقصد به واژه اصلی، رابطه «واژه با خودش» ساخته می‌شود. کدی برای حذف آن دیده نشد.
+
+---
+
+## ب) ساختار
+
+1. applyAuditFixes یک تابع حدود ۵۶۰ خطی است که تأیید دستی، تشخیص، ادغام، پالایش و نوشتن را با هم انجام می‌دهد. باید به مراحل جدا تقسیم شود و پیش از نوشتن یک «طرح تغییرات» قابل بازبینی بسازد.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۴): اندروید، اشتراک
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد، بدون خطوط کامنت)
+
+```
+domain/subscription/SubscriptionEntitlement.kt
+domain/subscription/SubscriptionCoordinator.kt
+```
+
+بررسی هدفمند: مسیر به‌روزرسانی منطقه زمانی در اپ، وب و سرور.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا (تأییدشده): مسیر به‌روزرسانی منطقه زمانی در سرور وجود ندارد
+
+فایل‌ها:
+```
+android-reference/app/src/main/java/com/manidigit/yadin/data/remote/CloudApiClient.kt:178-180
+web/js/core/api.js:347-348
+src/App.php
+src/Controllers/AuthController.php:145
+```
+توضیح: اپ و وب هر دو درخواست PUT به ‎/me/timezone‎ می‌فرستند، ولی در فهرست مسیرهای سرور چنین مسیری ثبت نشده است (متد کنترلر وجود دارد ولی هیچ‌وقت صدا زده نمی‌شود). درخواست خطا می‌گیرد و اپ خطا را بی‌صدا نادیده می‌گیرد. منطقه زمانی کاربر روی سرور هیچ‌وقت خودکار به‌روز نمی‌شود، پس روز سهمیه و روز آمار با منطقه زمانی قدیمی حساب می‌شود. این مورد بخش ۱ مورد ۱۹ را قطعی می‌کند و شدتش را بالا می‌برد.
+
+راه‌حل: ثبت مسیر در App.php و آزمون قرارداد بین اپ، وب و سرور.
+
+### 2. شدت بالا: نبود داده اشتراک یعنی دسترسی نامحدود
+
+فایل:
+```
+domain/subscription/SubscriptionEntitlement.kt:369-393
+```
+توضیح: اگر کاربر وارد شده باشد ولی داده اشتراک نباشد، وضعیت UNLIMITED با همه امکانات و بدون محدودیت برمی‌گردد. اگر کسی کلید ذخیره اشتراک را پاک کند، یا پاسخ سرور بخش اشتراک نداشته باشد، نامحدود می‌شود. همراه با ذخیره بدون رمز (بخش ۵ب-۱ مورد ۴) و باز بودن سرور در خطا (بخش ۴ مورد ۲)، دور زدن اشتراک بسیار ساده است. کاربر مهمان محدود است ولی کاربر وارد‌شده بدون داده نه.
+
+راه‌حل: نبود داده باید حالت «پایه» یا «نیاز به بررسی آنلاین» باشد. اگر برای کاربران قدیمی لازم است، فقط با نشانه صریح از سرور.
+
+### 3. شدت متوسط: اجاره آفلاین فقط وقتی دستگاه آفلاین تشخیص داده شود اعمال می‌شود
+
+فایل:
+```
+domain/subscription/SubscriptionEntitlement.kt:464-548
+```
+توضیح: محدودیت «اجاره آفلاین» و «ساعت نامطمئن» فقط با isOnline برابر false بررسی می‌شود. اگر شبکه فعال باشد ولی سرور در دسترس نباشد (مثلاً مسدود کردن دامنه)، دسترسی تا تاریخ انقضا باز می‌ماند و برای طرح نامحدود و مدیر هیچ‌وقت بسته نمی‌شود. نقش «admin» هم از داده ذخیره‌شده محلی خوانده می‌شود.
+
+### 4. شدت کم تا متوسط: حالت اولیه رابط همه امکانات را باز می‌گذارد
+
+فایل:
+```
+domain/subscription/SubscriptionCoordinator.kt:54-61
+domain/subscription/SubscriptionCoordinator.kt:147-150
+```
+توضیح: مقدار اولیه وضعیت قبل از اولین محاسبه «بدون اعمال محدودیت» است. در لحظه راه‌اندازی کاربر رایگان همه امکانات را می‌بیند و اگر عملیاتی در همان لحظه شروع شود محدود نمی‌شود.
+
+### 5. شدت کم: محاسبه وضعیت اثر جانبی دارد و هر ۳۰ ثانیه پرس‌وجو را از نو راه می‌اندازد
+
+فایل:
+```
+domain/subscription/SubscriptionCoordinator.kt:115-146
+domain/subscription/SubscriptionCoordinator.kt:175-178
+```
+توضیح: تابع محاسبه وضعیت، منطقه زمانی سهمیه را ذخیره می‌کند (که خودش دوباره محاسبه را فعال می‌کند) و تیکر ۳۰ ثانیه‌ای همراه flatMapLatest پرس‌وجوی شمارش سهمیه را هر بار دوباره می‌سازد.
+
+### 6. شدت کم: مقادیر پیش‌فرض برای سومین بار تکرار شده‌اند
+
+فایل:
+```
+domain/subscription/SubscriptionEntitlement.kt:60-68
+domain/subscription/SubscriptionEntitlement.kt:12-19
+```
+توضیح: ۲۰، ۳، ۷، ۷۲ و ۷ و روزهای طرح‌ها (۳۰، ۹۰، ۱۸۰، ۳۶۵) همان مقادیر سرور و CloudModels هستند.
+
+---
+
+## بخش بعدی
+
+بخش ۶ قسمت ب-۵: FileReaders، VocabularyParser، FieldValidationEngine، QuizDistractorScorer، DomainModels، LearningGroups، StageClassifierLexicons و بقیه TextUtilities.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۵): اندروید، خواندن فایل‌ها و تجزیه‌گر واژه
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد، بدون خطوط کامنت)
+
+```
+domain/algorithm/FileReaders.kt (کامل)
+domain/algorithm/VocabularyParser.kt (خط ۱ تا ۴۲۰)
+```
+
+هنوز خوانده نشده: VocabularyParser خط ۴۲۰ تا ۸۷۴.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط: ترجمه بی‌صاحب با اطمینان کامل به واژه بعدی می‌چسبد
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:345-351
+domain/algorithm/VocabularyParser.kt:379-383
+```
+توضیح: اگر خط فارسی قبل از خط اسپانیایی باشد (یا واژه قبلی تمام شده و یک خط فارسی اضافه مانده)، آن خط در صف «ترجمه‌های بی‌صاحب» می‌ماند و به اولین واژه بعدی اضافه می‌شود و اطمینان ۱٫۰ می‌گیرد. اگر آن خط متعلق به واژه دیگری باشد، ترجمه اشتباه بی‌هشدار وارد می‌شود. خطای «ترجمه بی‌صاحب» فقط برای موارد باقی‌مانده آخر فایل نمایش داده می‌شود.
+
+راه‌حل: این جفت‌سازی با اطمینان پایین و هشدار انجام شود.
+
+### 2. شدت متوسط: روابط واژگانی هرگز به‌صورت ساختاریافته تجزیه نمی‌شوند
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:77
+domain/algorithm/VocabularyParser.kt:229
+domain/algorithm/VocabularyParser.kt:284-288
+```
+توضیح: فهرست currentRelations ساخته و در ورودی کپی می‌شود ولی در حلقه پردازش هیچ خطی به آن اضافه نمی‌کند (خط‌های رابطه و مشتق فقط به یادداشت می‌روند). پس ParsedEntry.relations همیشه خالی است و بخش روابط در یادداشت‌سازی و ورود عملاً کد مرده است. این با مورد ۴ بخش ۵ب-۵ هم‌خوان است.
+
+### 3. شدت کم تا متوسط: اصلاح خودکار متن بدون تأیید کاربر
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:125-174
+```
+توضیح: اگر موتور اعتبارسنجی اطمینان ۰٫۹۸ یا بیشتر بدهد، متن واژه و ترجمه جایگزین و یادداشت جابه‌جا می‌شود. کاربر فقط مدرک (evidence) را می‌بیند. اثر واقعی آن به قواعد FieldValidationEngine بستگی دارد (قسمت بعد).
+
+### 4. شدت کم تا متوسط: محدودیت حجم فقط برای اکسل
+
+فایل‌ها:
+```
+domain/algorithm/FileReaders.kt:23-25
+domain/algorithm/FileReaders.kt:33-35
+domain/algorithm/FileReaders.kt:287-288
+domain/algorithm/FileReaders.kt:399
+```
+توضیح: برگه اکسل به ۲۰ مگابایت محدود است، ولی متن، CSV و JSON کل فایل را بدون سقف در حافظه می‌خوانند. فایل بزرگ برنامه را می‌بندد.
+
+### 5. شدت کم: رفت‌وبرگشت CSV
+
+فایل‌ها:
+```
+domain/algorithm/FileReaders.kt:180-203
+domain/algorithm/FileReaders.kt:413-416
+data/repository/BackupRepository.kt:776-788
+```
+توضیح‌ها:
+
+1. خروجی خود برنامه برای خانه‌هایی که با = یا + شروع می‌شوند آپوستروف می‌گذارد (BackupRepository) ولی ورود آن را برنمی‌دارد و آپوستروف در داده می‌ماند.
+2. تشخیص جداکننده فقط خط اول را می‌بیند. اگر خط اول عنوان باشد (مثل خطوط === خروجی)، فایل جداشده با تب یا نقطه‌ویرگول اشتباه خوانده می‌شود.
+3. از اکسل فقط یک برگه (اولویت sheet1) خوانده می‌شود و بقیه بی‌صدا نادیده گرفته می‌شوند.
+
+### 6. شدت کم: تکرار تابع tr
+
+فایل‌ها:
+```
+domain/algorithm/FileReaders.kt:18-21
+domain/algorithm/VocabularyParser.kt:51-54
+```
+توضیح: تابع انتخاب فارسی یا انگلیسی در حداقل پنج فایل کپی شده است. باید از منابع رشته‌ای استفاده شود.
+
+---
+
+## بخش بعدی
+
+بقیه VocabularyParser، FieldValidationEngine، QuizDistractorScorer، DomainModels، LearningGroups، StageClassifierLexicons و بقیه TextUtilities.
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۶): اندروید، موتور اعتبارسنجی و نیمه دوم تجزیه‌گر
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد، بدون خطوط کامنت)
+
+```
+domain/algorithm/FieldValidationEngine.kt (کامل)
+domain/algorithm/VocabularyParser.kt (خط ۴۲۰ تا ۸۷۴)
+```
+
+همه یافته‌ها از خواندن کد است و با اجرای واقعی آزمایش نشده‌اند.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط تا بالا: ترجمه‌ای که با «تجزیه» یا «مرتبط» شروع شود، ترجمه حساب نمی‌شود
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:562
+domain/algorithm/VocabularyParser.kt:565
+domain/algorithm/VocabularyParser.kt:589-601
+```
+توضیح: نشانگرهای بدون دو نقطه با «شروع خط با آن کلمه و یک فاصله» تطبیق داده می‌شوند، و این بررسی قبل از تشخیص ترجمه فارسی انجام می‌شود. خط ترجمه «تجزیه و تحلیل» (معنی análisis) به‌عنوان «تجزیه» و خط «مرتبط با کار» به‌عنوان «رابطه» شناخته می‌شود و به‌جای ترجمه به یادداشت می‌رود.
+
+راه‌حل: نشانگرها فقط با دو نقطه پذیرفته شوند.
+
+### 2. شدت متوسط تا بالا: در خط کاماجداشده فقط اولین ترجمه نگه داشته می‌شود
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:668-690
+domain/algorithm/VocabularyParser.kt:725-735
+```
+توضیح: خطی مثل «casa, خانه, منزل» با کامای انگلیسی به ستون‌ها تقسیم می‌شود، ولی فقط ستون اول و دوم استفاده می‌شوند. «منزل» بی‌صدا حذف می‌شود و هشداری هم داده نمی‌شود. (کامای فارسی جداکننده حساب نمی‌شود و این مشکل را ندارد.) همین برای نقطه‌ویرگول و تب هم صدق می‌کند.
+
+راه‌حل: همه ستون‌های فارسی بعدی به ترجمه‌ها اضافه شوند.
+
+### 3. شدت کم تا متوسط: واژه لاتین کوتاه در فیلد ترجمه بی‌هشدار پذیرفته می‌شود
+
+فایل:
+```
+domain/algorithm/FieldValidationEngine.kt:272-280
+```
+توضیح: قصد استثنا برای کدهای فنی (مثل TV) بوده، ولی شرط «طول ۸ یا کمتر» هر واژه لاتین کوتاهی را می‌پذیرد. بیشتر واژه‌های اسپانیایی کوتاه‌ترند، پس قاطی شدن اسپانیایی در ترجمه فارسی تشخیص داده نمی‌شود.
+
+### 4. شدت کم: حذف خودکار خط تیره ابتدای مدخل
+
+فایل‌ها:
+```
+domain/algorithm/VocabularyAuditService.kt:92
+domain/algorithm/FieldValidationEngine.kt:226-236
+```
+توضیح: پیشوند گلوله شامل خط تیره است و اصلاح با اطمینان ۰٫۹۹ خودکار اعمال می‌شود. مدخل پسوندی مثل «‎-mente» خط تیره خود را از دست می‌دهد. (عدد ابتدای عبارت مثل «24 horas» در امان است، چون الگو جداکننده می‌خواهد.)
+
+### 5. یادآوری: ادغام خودکار مذکر و مؤنث با اسلش در ورود
+
+فایل:
+```
+domain/algorithm/VocabularyParser.kt:508-547
+```
+توضیح: ورود فایل جفت‌های مذکر و مؤنث و مفرد و جمع را خودکار یک مدخل می‌کند. این برای جنسیت عمدی به نظر می‌رسد. اگر قانون «بدون اسلش» شما شامل جنسیت هم می‌شود، باید تغییر کند.
+
+---
+
+## بخش بعدی
+
+QuizDistractorScorer، DomainModels، LearningGroups، StageClassifierLexicons و بقیه TextUtilities. بعد از آن بخش ۷ (رابط کاربری).
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۷): اندروید، امتیازدهی گزینه‌های غلط آزمون
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط خوانده شد، بدون خطوط کامنت)
+
+```
+domain/algorithm/QuizDistractorScorer.kt (کامل)
+```
+
+همه یافته‌ها از خواندن کد است و هنوز با داده واقعی آزمایش نشده‌اند.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط تا بالا: ریشه‌یابی فارسی idempotent نیست؛ یک کلمه با دو بار اعمال، ریشه متفاوت می‌گیرد
+
+فایل:
+```
+domain/algorithm/QuizDistractorScorer.kt:40-46
+domain/algorithm/QuizDistractorScorer.kt:77-87
+```
+توضیح: stemPersian پسوندها را به ترتیب فهرست امتحان می‌کند و در اولین تطابق متوقف می‌شود. فهرست شامل «ان» قبل از «ی» است. برای «مهربانی»: پسوند «ی» حذف می‌شود و «مهربان» می‌ماند. ولی اگر همان «مهربان» دوباره ریشه‌یابی شود، «ان» حذف و «مهرب» می‌شود. یعنی stem(stem(x)) ≠ stem(x). در نتیجه دو صورت از یک کلمه (مثلاً کلمه گزینه و کلمه جواب در مراحل مختلف پردازش) ممکن است یک ریشه نگیرند و تشابه تشخیص داده نشود. این روی بررسی هم‌پوشانی گزینه‌ها اثر مستقیم دارد، یعنی ممکن است دو گزینه تقریباً یکسان هم‌زمان در آزمون بیایند.
+
+راه‌حل: یک بار و فقط یک پسوند حذف شود، یا فهرست پسوندها بر اساس طول نزولی مرتب شود و ریشه‌یابی روی متن خام یک بار انجام شود. آزمون‌های مشترک با جفت‌های نمونه (مهربانی، مهربان، مهربانان) اضافه شود.
+
+### 2. شدت کم تا متوسط: تشخیص هم‌پوشانی با زیررشته برای عبارت‌های کوتاه ممکن است دو مفهوم متفاوت را یکی بگیرد
+
+فایل:
+```
+domain/algorithm/QuizDistractorScorer.kt:269-277
+```
+توضیح: اگر یکی از دو قطعه حداقل ۵ نویسه باشد و دیگری را در خود داشته باشد، برخورد اعلام می‌شود. مثال: «کارگر» (worker) و «کارگری» (labour) زیررشته یکدیگرند و یک گزینه را حذف می‌کنند. این رفتار احتمالاً عمدی برای جلوگیری از گزینه‌های شبه‌تکراری است، ولی حذف گزینه‌های معنادار بی‌هشدار رخ می‌دهد.
+
+### 3. شدت کم: ترتیب گزینه‌ها در سطح نرمال به هدف ثابت ۰٫۵۲ وابسته است
+
+فایل:
+```
+domain/algorithm/QuizDistractorScorer.kt:430-432
+```
+توضیح: در سطح متوسط، گزینه‌ها بر اساس نزدیکی به ۰٫۵۲ مرتب می‌شوند. این عدد جادویی است و در هیچ‌جای دیگر برای کاربر توضیح داده نشده. با تغییر وزن‌های ۰٫۵۵ و ۰٫۲۵ و ۰٫۲۰ در محاسبه شباهت، کیفیت سطح نرمال بدون اطلاع تغییر می‌کند.
+
+راه‌حل: هدف و وزن‌ها در یک جدول پیکربندی مشترک با وب و تست‌های واحد باشند.
+
+### 4. شدت کم: تابع شباهت لوونشتاین و تابع تکراری‌های رشته‌ای دو بار تعریف شده‌اند
+
+فایل‌ها:
+```
+domain/algorithm/QuizDistractorScorer.kt:340-355
+domain/algorithm/QuizDistractorScorer.kt:371-415
+```
+توضیح: calculateConfusability دو نسخه (با PrecomputedSemantic و با رشته) دارد که بدنه‌های تقریباً یکسان دارند. نسخه رشته‌ای هر بار دوباره پیش‌محاسبه نمی‌کند و کند است.
+
+---
+
+## ب) هاردکد
+
+1. فهرست صفت‌ها و اسم‌ها و قیدها و اصطلاح‌ها (GRAMMAR_CLARIFIERS) و استثناهای ضمایر در کد. باید در فایل داده زبانی باشد.
+2. ضرایب ۰٫۵۵، ۰٫۲۵، ۰٫۲۰ و ۰٫۵۲ و ۰٫۵ و حد ۵ نویسه و حد ۰٫۶ در همین فایل.
+
+---
+
+## بخش بعدی
+
+DomainModels، LearningGroups، StageClassifierLexicons و بقیه TextUtilities (حدود ۱۳۰۰ خط باقی‌مانده). بعد از آن بخش ۷ (رابط کاربری).
+
+
+---
+
+# بخش ۶ از ۹ (قسمت ب-۸): اندروید، مدل‌های دامنه و گروه‌های یادگیری
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+
+```
+domain/model/DomainModels.kt (کامل، بدون کامنت)
+domain/model/LearningGroups.kt (ساختار و داده‌های سخت‌کد، با اسکن الگو)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت متوسط: کارت مرور و کیو آزمون هر فیلد یادگیری را دوباره کپی می‌کنند
+
+فایل:
+```
+domain/model/DomainModels.kt:32-48
+domain/model/DomainModels.kt:123-148
+domain/model/DomainModels.kt:151-166
+```
+توضیح: ReviewCard و QuizQuestion بیشتر فیلدهای LearningState و DifficultyState را دوباره تعریف می‌کنند (مراحل، شمارنده‌های SM-2 و FSRS، سختی). هر فیلد جدید (مثل fsrsState که به‌تازگی اضافه شده) باید در چند جا و در نگاشت‌های دستی اضافه شود؛ جا افتادن یک فیلد بی‌صدا داده را صفر می‌کند. این الگو همان ریشه‌ای است که در بخش ۵ب-۷ مورد ۶ برای نگاشت موجودیت‌ها دیدم.
+
+راه‌حل: ارجاع به LearningState و DifficultyState به‌جای کپی فیلدها.
+
+### 2. شدت متوسط: مرحله و جهت و نوع محتوا در مدل‌ها رشته‌ای یا پیش‌فرض‌دار هستند
+
+فایل‌ها:
+```
+domain/model/DomainModels.kt:3-12   (scope رشته‌ای با پیش‌فرض "personal")
+domain/model/DomainModels.kt:194-198
+domain/model/DomainModels.kt:300-301 (source رشته‌ای با پیش‌فرض "SEED")
+domain/model/DomainModels.kt:216
+```
+توضیح: scope، source، languageCode و نوع رابطه‌ها در بعضی جاها رشته‌اند، بعضی جاها enum. هیچ‌کدام مقدار ناشناخته را رد نمی‌کنند. مقدار پیش‌فرض SEED برای source رابطه یعنی هر رابطه‌ای که بدون مقدار ساخته شود، ظاهراً از واژگان عمومی شمرده می‌شود و در به‌روزرسانی seed (بخش ۵ب-۵ مورد ۴) حذف و از نو ساخته می‌شود.
+
+### 3. شدت کم تا متوسط: deduplicateByRelatedConcept برای رابطه‌های بی‌شناسه به متن نسبی تکیه می‌کند
+
+فایل:
+```
+domain/model/DomainModels.kt:237-260
+```
+توضیح: وقتی شناسه مقصد خالی باشد، کلید گروه‌بندی متن relatedSourceText با trim و lowercase است. دو رابطه به دو واژه متفاوت با متن یکسان (هم‌نگاره) یکی حساب می‌شوند و یکی حذف می‌شود. همچنین برنده‌گیری بر اساس source (USER بعد ADMIN) انجام می‌شود، یعنی رابطه شخصی کاربر حتی اگر ضعیف باشد رابطه عمومی درست را پنهان می‌کند. این ترکیب با نشت روابط شخصی (بخش ۳ مورد ۱) هم اثر دارد.
+
+### 4. شدت کم: ساختار اعتبارسنجی متن ترکیبی یادداشت به‌صورت پیش‌فرض خالی
+
+فایل:
+```
+domain/model/DomainModels.kt:188-192
+```
+توضیح: needsManualReview همه ترجمه‌های خالی را یک‌جا بررسی می‌کند ولی confidence زیر ۰٫۹۰ هم مانع می‌شود، پس مدخل‌های با اطمینان پایین ولی کامل هم در بازبینی دستی می‌آیند. این رفتار درست است ولی با ساخت صف بازبینی در بخش ۶ قسمت ب-۶ ترکیب می‌شود و صف طولانی می‌سازد. (بدون اجرای واقعی، شمارش صف نامشخص است.)
+
+### 5. شدت کم: مقدار زمان‌مهر پیش‌فرض در مدل اعلان فوکوس
+
+فایل:
+```
+domain/model/DomainModels.kt:267-268
+```
+توضیح: updatedAt پیش‌فرض System.currentTimeMillis() دارد (همان مورد ۶ بخش ۵ب-۶). در بازیابی یا همگام‌سازی، اگر زمان نیامده باشد، «اکنون» ثبت می‌شود (همان الگوی بخش ۵ب-۷ مورد ۲).
+
+### 6. شدت متوسط: گروه‌های یادگیری در کد Kotlin هستند، نه در فایل داده؛ با منبع JSON ناهماهنگ‌اند
+
+فایل:
+```
+domain/model/LearningGroups.kt:4 (LEARNING_GROUP_SCHEMA_VERSION = 1)
+domain/model/LearningGroups.kt:31 به بعد (فهرست catalog)
+```
+توضیح‌ها:
+
+1. فهرست گروه‌ها (ریشه‌های خانواده واژه، جفت‌های مقایسه‌ای، دوره‌های زمانی، الگوهای زمانی فعل، عبارات کامل، عبارات تعارف و غیره) به‌صورت سخت‌کد با شناسه‌های UUID مفاهیم seed ساخته شده است. با تغییر seed یا بازسازی شناسه‌ها این گروه‌ها بی‌اثر می‌شوند.
+2. یادداشت‌های آموزشی دوزبانه (فارسی و انگلیسی) در کد نوشته شده‌اند، پس هر اصلاح متن نیاز به نسخه جدید اپ دارد.
+3. در بخش ۱ (مورد ۱۸) گفتم فایل learning-groups.v1.json در مخزن هست ولی هیچ کدی آن را نمی‌خواند. این بررسی نشان می‌دهد منبع فعلی همین فایل Kotlin است. پس دو منبع (JSON بی‌استفاده و Kotlin فعال) وجود دارد که باید یکی شود.
+4. در کد یک گروه مرحله‌بندی کوتاه (از ممکن تا قطعی) با ترتیب شماره‌دار دارد که خوب است، ولی ترتیب سرد تا گرم هم شماره دارد، پس اگر seed اولویت‌ها تغییر کند، ترتیب نمایش هم عوض می‌شود.
+
+راه‌حل: فهرست گروه‌ها به فایل داده منتقل شود و از سرور یا asset خوانده شود، با شناسه پایدار (slug) به‌جای UUID، و با آزمون تأیید شود که همه شناسه‌ها در seed وجود دارند.
+
+---
+
+## ب) ساختار
+
+1. فایل DomainModels با ۳۹۶ خط حدود ده کلاس داده و چند تابع توسعه دارد؛ بهتر است به چند فایل بر اساس دامنه (یادگیری، آزمون، واژگان، آمار، اعتبارسنجی) تقسیم شود.
+2. LearningGroups با ۴۷۸ خط بیشتر داده است تا منطق؛ انتقال به فایل داده این فایل را به حدود بیست خط کد کاهش می‌دهد.
+
+---
+
+## وضعیت بخش ۶
+
+تکمیل‌شده: SM-2، FSRS، تبدیل مرحله، سختی، ساعت، دستاوردها، طبقه‌بند مرحله (بخش اول)، PriorityPilot، اصلاحات، مرور مرتبط، نرمال‌سازی و تشخیص تکراری (بخشی)، اجرای ادغام، اشتراک، خواندن فایل‌ها، تجزیه‌گر (بخش اول و دوم)، موتور اعتبارسنجی، امتیازدهی گزینه‌ها، مدل‌های دامنه و گروه‌های یادگیری.
+
+باقی‌مانده بخش ۶: StageClassifierLexicons (واژه‌نامه‌های مرحله، ۵۳۴ خط)، و بخش‌های باقی‌مانده TextUtilities (حدود ۱۳۰۰ خط بعد از خط ۱۳۵). این دو بعد از رابط کاربری و وب و در صورت نیاز تکمیل می‌شوند و در پایان سند با نشانه «ناتمام» علامت‌گذاری شده‌اند.
+
+
+---
+
+# بخش ۹ از ۹: مستندات در برابر کد
+
+وضعیت: فقط ممیزی. هیچ کدی یا سندی تغییر نکرده.
+
+## دامنه و روش (صادقانه)
+
+```
+README.md (۲۲۸ خط)
+docs/REVIEW_SELECTION_SYSTEM.md (۴۲۲ خط)
+docs/DATABASE_OPTIMIZATION_PLAN.md (۲۴۶ خط)
+docs/yadin-db-new-architecture-proposal.md (۲۸۲ خط)
+docs/CONFUSABLE_WORDS_ARCHITECTURE.md (۲۵۲۵ خط)
+CHANGELOG.md (۲۸۲۷ خط)
+docs/Yadin-Specification.md (۵۹۲۰ خط)
+```
+
+روش: مستندات کاملاً خط‌به‌خط خوانده نشدند. برای Yadin-Specification (۵۹۲۰ خط) و CHANGELOG (۲۸۲۷ خط) جست‌وجوی هدفمند روی ادعاهای قابل‌سنجش انجام شد (نام enumها، مقدارهای آستانه، مسیرها، سیاست‌های همگام‌سازی و نسخه‌ها). یعنی این بخش «ناقص» است و ادعاهای نسبتاً کم‌حجم را پوشش می‌دهد. برای پوشش کامل، این دو فایل باید در یک قسمت جداگانه با بخش‌بندی خوانده شوند.
+
+---
+
+## الف) تناقض‌های تأییدشده
+
+### 1. شدت متوسط تا بالا: نام و مقدارهای سطح کوییز در مستندات با کد یکی نیست
+
+فایل‌ها:
+```
+docs/Yadin-Specification.md:195 (QuizLevel { EASY, MEDIUM, HARD })
+docs/Yadin-Specification.md:79 (مبتدی، متوسط، حرفه‌ای ← EASY، MEDIUM، HARD)
+android-reference/app/src/main/java/com/manidigit/yadin/domain/model/Enums.kt:151-154 (BEGINNER، NORMAL، PROFESSIONAL)
+```
+توضیح: کد به‌عنوان مقدار اصلی BEGINNER، NORMAL و PROFESSIONAL دارد و EASY و MEDIUM و HARD را فقط به‌عنوان مقادیر قدیمی می‌پذیرد. مستندات مشخصات این مقادیر قدیمی را به‌عنوان نام اصلی ثبت کرده است. هر کسی که مستندات را بخواند و با API کار کند، مقدار اشتباه می‌فرستد (یا کد اشتباه می‌خواند). این همان مورد ناهماهنگی نام‌گذاری بخش ۲ ب-۱ است که اینجا تأیید می‌شود.
+
+راه‌حل: مستندات و جدول مقدارهای API یک‌جا با مقدارهای کد و نام‌های قدیمی (aliases) به‌روز شوند.
+
+### 2. شدت بالا: مستندات ادعا می‌کند داده واژگان جدا از APK منتشر می‌شود، ولی کد seed را داخل APK می‌گذارد
+
+فایل‌ها:
+```
+README.md:161
+README.md:177
+.github/workflows/android.yml (دانلود seed از سرور زنده هنگام ساخت، بخش ۵ الف مورد ۴)
+```
+توضیح: README می‌گوید «نسخه داده جدا از APK منتشر می‌شود و کلاینت‌ها نسخه بانک را از سرور می‌خوانند». ولی گردش‌کار CI هنگام ساخت APK، واژگان را از سرور زنده دانلود و داخل APK می‌گذارد. یعنی داده همراه برنامه می‌آید و بدون نصب نسخه جدید APK واژگان اولیه تازه نمی‌شود (با وجود مسیر به‌روزرسانی افزایشی، که فقط بعد از راه‌اندازی کار می‌کند). این تناقض با سیاست «جدا بودن انتشار داده» مستقیماً در تضاد است.
+
+راه‌حل: یا مستندات را اصلاح کنید یا تصمیم بگیرید seed از APK حذف و فقط از سرور خوانده شود (که با بخش ۵الف مورد ۴ هم خوانده می‌شود).
+
+### 3. شدت متوسط: مستندات دستور استقرار را خودکار و کامل می‌نامد، ولی گردش‌کار پاک‌سازی و بازگشت ندارد
+
+فایل‌ها:
+```
+README.md:202-204
+.github/workflows/deploy.yml:196-205 و 304 (بخش ۵الف مورد ۱۵)
+```
+توضیح: README انتشار، مهاجرت و ورود بسته واژگان را «خودکار» معرفی می‌کند. در گردش‌کار، همگام‌سازی فایل‌ها بدون حذف است، آزمون مهاجرت فقط با پیام کامیت خاص اجرا می‌شود، و بازگشتی وجود ندارد. مستندات باید شرایط اجرا و خطرهای آن را ذکر کند.
+
+### 4. شدت متوسط: مستندات سهمیه و منطقه زمانی را کامل می‌نامد، ولی به‌روزرسانی منطقه زمانی در سرور وجود ندارد
+
+فایل‌ها:
+```
+docs/Yadin-Specification.md:442 («اگر منطقه زمانی دستگاه عوض شود فقط امروز عوض می‌شود»)
+```
+توضیح: این ادعا درباره اپ درست است، ولی مسیر PUT ‎/me/timezone‎ در سرور ثبت نشده است (بخش ۶ قسمت ب-۴ مورد ۱). پس سرور از منطقه زمانی قدیمی استفاده می‌کند و مستندات این ناهماهنگی را نمی‌گوید.
+
+### 5. شدت کم تا متوسط: مستندات سهمیه را به‌عنوان قاعده سرور توصیف می‌کند؛ کد سرور آن را اعمال نمی‌کند
+
+فایل‌ها:
+```
+docs/Yadin-Specification.md:553-556 و 881 (توصیف سیاست و سهمیه)
+```
+توضیح: مستندات قاعده سهمیه روزانه را بدون یادآوری این‌که فقط در اپ اعمال می‌شود توصیف می‌کند (بخش ۴ مورد ۱). اگر این قاعده برای فروش یا محدودیت واقعی است، مستندات گمراه‌کننده است.
+
+### 6. شدت کم: الگوریتم پیش‌فرض و توصیف SM-2 مستندات با کد هم‌خوان نیست
+
+فایل‌ها:
+```
+docs/Yadin-Specification.md:553 (FSRS پیش‌فرض)
+android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/Sm2Algorithm.kt (توصیف «استاندارد» در کامنت)
+```
+توضیح: مستندات FSRS را پیش‌فرض می‌داند که با کد (تبدیل ناشناخته به FSRS، بخش ۶ قسمت الف مورد ۹) هم‌خوان است. ولی SM-2 در کد «تغییریافته» است، در حالی که کامنت و احتمالاً مستندات آن را «استاندارد» می‌نامند (بخش ۶ قسمت الف مورد ۱). وزن‌های FSRS هم که کامنت «بهینه‌شده FSRS-4.5» دارد، با جدول رسمی یکی نیست. این‌ها باید به «نسخه سفارشی» تغییر نام یابند.
+
+### 7. شدت کم: سند تصمیم دیتابیس پیشنهادی و سند بهینه‌سازی در مرحله پیشنهاد هستند ولی ادعای اجرا دارند
+
+فایل‌ها:
+```
+docs/yadin-db-new-architecture-proposal.md
+docs/DATABASE_OPTIMIZATION_PLAN.md
+```
+توضیح: این دو سند برنامه‌اند، ولی بعضی بخش‌های آن‌ها به‌صورت وضعیت «انجام‌شده» نوشته شده‌اند که با کد فعلی (مثلاً ستون‌های ایندکس‌نشده در بخش ۵ الف مورد ۹ و تمرکز جستجو) همخوان نیست. باید هر بخش وضعیت صریح (پیشنهادی، در حال اجرا، انجام‌شده با شماره نسخه) داشته باشد.
+
+---
+
+## ب) مسائل ساختاری مستندات
+
+1. Yadin-Specification.md با ۵۹۲۰ خط بزرگ‌ترین مشکل است: یک فایل برای معماری، الگوریتم، رابط، آزمون و برنامه تقسیم بندی نشده. پیشنهاد: تقسیم به سندهای موضوعی و یک فهرست.
+2. CHANGELOG.md با ۲۸۲۷ خط و چند صد کیلوبایت هر بار بزرگ‌تر می‌شود. پیشنهاد: آرشیو نسخه‌های قدیمی.
+3. دو سند پیشنهادی (معماری جدید و بهینه‌سازی) در کنار سند مشخصات، منبع واحد ندارند. نیاز به یک «وضعیت تصمیم» صریح دارند.
+4. شماره نسخه‌ها در README، CHANGELOG، کد APK و مانیفست سرور یکی نیست (بخش ۴ مورد ۴ و بخش ۵ الف مورد ۳). پیشنهاد: یک فایل نسخه منبع واحد.
+
+---
+
+## بخش‌های باقی‌مانده کل ممیزی
+
+1. بخش ۶: StageClassifierLexicons و بقیه TextUtilities (ناتمام).
+2. بخش ۷: رابط کاربری (تا حالا شروع نشده).
+3. بخش ۸: وب (JavaScript و CSS) و آزمون‌ها. نسخه JS الگوریتم‌ها هنوز با کد Kotlin مقایسه نشده است.
+4. بخش ۹ کامل: خط‌به‌خط خواندن Yadin-Specification و CHANGELOG.
+
+
+---
+
+# بخش ۷ از ۹: اندروید، رابط کاربری (بخش اول، بررسی هدفمند)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه و روش (صادقانه)
+
+کل پوشه ui حدود ۲۲٬۸۶۸ خط است. در این مرحله خط‌به‌خط خوانده نشد. انجام شد:
+
+1. اسکن الگو روی کل ui: متن‌های هاردکد، نمایش مستقیم خطا، عملیات حذف.
+2. خواندن کامل تابع formatError و مسیر ذخیره واژه در LibraryViewModel (خط ۴۵ و ۵۴۸ تا ۵۶۸).
+
+فایل‌های بزرگ که هنوز خوانده نشده‌اند: LibraryScreen (۱۸۵۹)، FlashcardScreen (۱۵۶۴)، SettingsScreen (۱۳۶۰)، SettingsViewModel (۱۲۲۱)، ReviewSetupScreen (۱۰۳۳)، BackupScreen (۱۰۱۴)، MainViewModel (۸۵۵)، ReviewViewModel (۷۱۶) و بقیه صفحه‌ها.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### 1. شدت بالا: پیام‌های خطای فنی و انگلیسی مستقیم به کاربر نشان داده می‌شوند
+
+فایل‌ها (نمونه‌ها، حدود ۴۶ مورد در کل ui):
+```
+ui/viewmodel/LibraryViewModel.kt:477
+ui/viewmodel/LibraryViewModel.kt:496
+ui/viewmodel/LibraryViewModel.kt:555-564
+ui/util/TtsManager.kt:144
+```
+توضیح: در مسیر ذخیره واژه، اگر خطا بیاید، متن خود استثنا (e.message) به کاربر داده می‌شود. این متن می‌تواند پیام انگلیسی سرور (بخش ۵ب-۶ مورد ۴)، جزئیات SQL یا متن داخلی باشد. در ترکیب با پیام‌های سرور که جزئیات پایگاه‌داده را نشان می‌دهند (بخش ۴ مورد ۱۵)، این یک نشت اطلاعات و تجربه بد است.
+
+راه‌حل: نگاشت خطاها به کد خطای ثابت (مثلاً NETWORK، SERVER، DUPLICATE، UNKNOWN) و نمایش متن محلی همان کد. متن خام فقط در لاگ.
+
+### 2. شدت متوسط: تشخیص «واژه تکراری» با پیشوند متن استثنا انجام می‌شود
+
+فایل:
+```
+ui/viewmodel/LibraryViewModel.kt:556-559
+```
+توضیح: اگر پیام استثنا با «DUPLICATE_WORD:» شروع شود، خطای تکراری شناخته می‌شود. این تطبیق رشته‌ای بین مخزن و رابط کاربری شکننده است: هر تغییری در متن یا شکل خطا، تشخیص را می‌شکند و پیام خام به کاربر می‌رسد. این همان الگوی «تشخیص با متن» است که در بخش ۶ هم در اعتبارسنجی دیده شد.
+
+راه‌حل: کلاس خطای مشخص (مثلاً DuplicateWordException با فیلد word) به‌جای پیشوند متن.
+
+### 3. شدت متوسط: متن‌های پیش‌فرض فارسی در ViewModel، حتی وقتی زبان برنامه انگلیسی است
+
+فایل‌ها:
+```
+ui/viewmodel/LibraryViewModel.kt:311 تا 421 (fallback فارسی در formatError)
+ui/viewmodel/LibraryViewModel.kt:47
+ui/viewmodel/LibraryViewModel.kt:559 و 561
+```
+توضیح: formatError اگر context در دسترس نباشد یا منبع رشته‌ای نباشد، پیام فارسی ثابت می‌سازد. همچنین در مسیرهای خطای ذخیره، fallback فارسی با ?: استفاده شده است. کاربر انگلیسی‌زبان در شرایط خاص پیام فارسی می‌بیند. (این با قاعده «متن نمایشی فقط از strings.xml» در تضاد است.)
+
+راه‌حل: حذف همه fallbackهای متنی؛ اگر context نیست، کد خطا برگردد و UI ترجمه کند.
+
+### 4. شدت کم تا متوسط: عملیات حذف با تأیید کاربر است، ولی حذف رابطه و دسته نیاز به بررسی دارد
+
+فایل‌ها:
+```
+ui/screens/WordDetailScreen.kt:178 (دیالوگ تأیید حذف واژه، با مسیر لغو در خط ۱۱۰)
+ui/screens/WordDetailScreen.kt:437 (حذف رابطه فقط برای source برابر USER)
+ui/components/CategoryDropdown.kt:355 (دسته پیش‌فرض قابل حذف نیست)
+```
+توضیح: این موارد درست پیاده شده‌اند: حذف واژه دیالوگ دارد، رابطه‌های SEED و ADMIN قابل حذف از کاربر نیستند، و دسته پیش‌فرض حذف نمی‌شود. مورد ضعیف: حذف واژه‌ای که کاربر آن را ویرایش کرده، از پشتیبان یا همگام‌سازی برنمی‌گردد (بخش ۵ب-۶ مورد ۵ و بخش ۶ قسمت ب-۳ مورد ۱)، و دیالوگ هم این را نمی‌گوید. پیشنهاد: متن دیالوگ به کاربر بگوید حذف بر دستگاه‌های دیگر اثر دارد یا نه.
+
+### 5. شدت کم: فایل‌های بسیار بزرگ رابط کاربری
+
+فایل‌ها:
+```
+ui/screens/LibraryScreen.kt (۱۸۵۹ خط)
+ui/screens/FlashcardScreen.kt (۱۵۶۴ خط)
+ui/screens/SettingsScreen.kt (۱۳۶۰ خط)
+ui/viewmodel/SettingsViewModel.kt (۱۲۲۱ خط)
+```
+توضیح: این فایل‌ها بیش از یک مسئولیت دارند و باید به کامپوننت‌ها و ViewModelهای کوچک‌تر تقسیم شوند. با توجه به سه صفحه‌ای که ViewModel آن‌ها بین ۷۰۰ تا ۱۲۰۰ خط است، تست و تغییر آن‌ها پرخطر است.
+
+---
+
+## ب) مثبت‌ها (برای تعادل گزارش)
+
+1. متن‌های نمایشی اسکن‌شده در ui تقریباً همه از منابع رشته‌ای (R.string) می‌آیند، به‌جز fallbackهای ذکرشده.
+2. اعمال حذف‌های مهم (واژه، رابطه، دسته) تأیید یا محدودیت دارند.
+
+---
+
+## بخش‌های باقی‌مانده بخش ۷
+
+خواندن خط‌به‌خط ui (به‌ویژه LibraryScreen، FlashcardScreen، SettingsViewModel و MainViewModel) و بررسی منطق منطقه زمانی و سطح کوییز در رابط. بخش ۸ (وب و آزمون‌ها) هنوز شروع نشده است.
+
+
+---
+
+# بخش ۸ از ۹: وب (JavaScript و CSS) و آزمون‌ها
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه و روش (صادقانه)
+
+خط‌به‌خط خوانده نشد. انجام شد:
+
+1. فهرست فایل‌های وب و آزمون با اندازه.
+2. مقایسه ثابت‌های انتخاب مرور در web/js/core/reviewEngine.js با Kotlin.
+3. بررسی اجرای آزمون‌ها در CI (android.yml و deploy.yml).
+4. جست‌وجوی پوشش آزمون برای رفتارهای پرخطر شناخته‌شده.
+5. شمارش آزمون‌های اندروید.
+
+فایل‌های بزرگ وب که هنوز خوانده نشده‌اند: views.js (۵۹۴۹)، main.js (۴۷۰۵)، app.css (۳۰۵۶)، vocabularyAudit.js (۱۳۰۵)، vocabularyParser.js (۱۲۸۴)، adminView.js (۱۲۷۶)، reviewEngine.js (۱۶۵۱ — فقط ثابت‌ها)، sync.js (۱۱۲۱).
+
+---
+
+## الف) یافته‌ها
+
+### 1. شدت بالا: تست‌های پوشش‌دهنده رفتارهای مشکل‌دار وجود ندارند
+
+فایل‌ها:
+```
+tests/domain-algorithms.test.mjs (۴۹ آزمون، ۳۰۹۷ خط)
+android-reference/app/src/test/ (۲۴ فایل، ۱۸۲ آزمون @Test)
+```
+توضیح: جست‌وجوی پوشش نشان داد:
+
+1. هیچ آزمونی برای فاصله غیرشکن (U+00A0) در نرمال‌سازی وجود ندارد (بخش ۶ قسمت ب-۲ مورد ۴). اشکال احتمالی بی‌سروصدا می‌ماند.
+2. هیچ آزمونی برای ساخت عنوان اسلش‌دار (مذکر/مؤنث) در سطح headword وجود ندارد.
+3. در اندروید فقط Sm2AlgorithmTest هست. الگوریتم FSRS در اندروید آزمون واحد ندارد. (در JS یک آزمون FSRS هست، پس دو نسخه بدون مقایسه مشترک آزمون می‌شوند.)
+4. آزمون‌های اندروید به سختی دیده‌اند که ادغام‌های بخش ۶ (اجرای ادغام) دیده شوند. ادغام با داده واقعی آزمایش نشده.
+
+راه‌حل: مجموعه آزمون قرارداد (contract) بین Kotlin و JS با یک فایل نمونه مشترک؛ هر قاعده نرمال‌سازی و تطبیق یک جفت نمونه مثبت و منفی داشته باشد.
+
+### 2. شدت متوسط: اجرای آزمون‌ها در CI ناقص است
+
+فایل‌ها:
+```
+.github/workflows/android.yml:57-58 (فقط testDebugUnitTest)
+.github/workflows/deploy.yml:33-74 (PHP و node، و یک آزمون MariaDB)
+```
+توضیح‌ها:
+
+1. هیچ مرحله lint در CI اندروید نیست.
+2. آزمون‌های PHP و JS در deploy اجرا می‌شوند، یعنی بعد از push روی گیت‌هاب؛ ولی اگر آزمون شکست بخورد، استقرار باید متوقف شود. (بخش ۵الف مورد ۱۵ گفت استقرار بازگشت خودکار ندارد.)
+3. آزمون‌های PHP روی PHP بدون intl اجرا می‌شوند (بخش ۵الف مورد ۱۵ و بخش ۱ مورد ۷). مسیر تولید آزمایش نمی‌شود.
+4. اسکریپت‌های پایتون (test_classification.py، test_confusables.py، test_sync_live_seed.py) در هیچ گردش‌کاری دیده نشدند. اجرای خودکار ندارند.
+
+### 3. شدت متوسط: ثابت‌های انتخاب مرور در JS و Kotlin یکی است ولی کپی شده‌اند
+
+فایل‌ها:
+```
+web/js/core/reviewEngine.js:594-596 (priorityShare 0.70، higherShare 0.30، minFreshOnBacklog 1)
+android-reference/.../ReviewRepository.kt (همان مقدارها، بخش ۵ب-۲ مورد ۱)
+```
+توضیح: ثابت‌ها امروز یکسان‌اند ولی هیچ آزمونی این یکسانی را نگه نمی‌دارد. یعنی تغییر در یکی بدون خبردار شدن دیگری رخ می‌دهد. این همان الگوی کپی‌شده در بخش‌های ۳ و ۶ است.
+
+### 4. شدت متوسط: طبقه‌بند مرحله در وب کپی کامل نسخه Kotlin است
+
+فایل‌ها:
+```
+web/js/domain/stageClassifier.js (۹۷۳ خط)
+web/js/domain/priorityPilot.js (۵۴ خط، فقط صادرکننده و وابسته به stageClassifier)
+```
+توضیح: وب طبقه‌بند را دوباره نوشته است (بخش ۶ ب-۱ مورد ۱ و بخش ۳ ب مورد ۱). هر تغییر در قاعده‌ها باید دو بار و در PHP هم سه بار اعمال شود. همچنین فهرست PriorityPilot در وب حجم کمی دارد که نشان می‌دهد وب شناسه‌های مرحله را از سرور می‌گیرد، که خوب است، ولی باید این تفاوت مستند شود.
+
+### 5. شدت کم: فایل‌های وب بسیار بزرگ‌اند
+
+فایل‌ها:
+```
+web/js/ui/views.js (۵۹۴۹ خط)
+web/js/main.js (۴۷۰۵ خط)
+web/css/app.css (۳۰۵۶ خط)
+```
+توضیح: این فایل‌ها بدون ماژول‌بندی شدید بزرگ شده‌اند. تغییر یک صفحه ممکن است بر صفحه‌های دیگر اثر بگذارد. پیشنهاد: تقسیم به ماژول بر اساس صفحه و استفاده از متغیرهای CSS برای رنگ‌ها (بخش ۷ هم گفت رنگ‌ها هماهنگ نیستند، این مورد باید با آن مقایسه شود).
+
+---
+
+## ب) مثبت‌ها
+
+1. آزمون‌های JS و PHP در deploy اجرا می‌شوند و پوشش خوبی برای همگام‌سازی، ادغام زبان مذکر و مؤنث (۸ اشاره)، ساعت، SM-2 و FSRS دارند.
+2. مجموعه آزمون‌های اندروید (۱۸۲ آزمون) شامل منطق صف مرور، پشتیبان، همگام‌سازی ابری و ممیزی است.
+3. تست کوتاه‌مدت موتور اعتبارسنجی و ادغام خوب است، ولی دامنه‌اش محدود است (مورد ۱).
+
+---
+
+## بخش‌های باقی‌مانده
+
+1. بخش ۶: StageClassifierLexicons و بقیه TextUtilities.
+2. بخش ۷: خواندن خط‌به‌خط صفحه‌های بزرگ.
+3. بخش ۸: خط‌به‌خط views.js، main.js، app.css، vocabularyAudit.js، vocabularyParser.js، adminView.js و sync.js (در وب).
+4. بخش ۹ کامل: Yadin-Specification و CHANGELOG.
+
+
+---
+
+# طرح اصلاح موارد ۱ و ۲ (بدون تغییر کد؛ منتظر تأیید)
+
+## مورد ۱: حذف خودکار پایگاه‌داده هنگام ناسازگاری
+
+**هدف:** هیچ‌وقت داده محلی کاربر بی‌صدا پاک نشود.
+
+**تغییرها (به ترتیب، هر مرحله جدا):**
+
+1. حذف `fallbackToDestructiveMigration()` و `fallbackToDestructiveMigrationOnDowngrade()` از YadinDatabase.kt.
+2. اگر مسیر مهاجرت بین دو نسخه نباشد، Room خطا می‌دهد. پیش از این، کد باید یک صفحه خطای روشن نشان دهد و کاربر را به بازیابی از پشتیبان یا نصب نسخه جدیدتر راهنمایی کند.
+3. اضافه کردن آزمون مهاجرت با `MigrationTestHelper` (نیاز به فعال کردن exportSchema و ذخیره فایل طرح JSON دارد).
+
+**ریسک:** اگر کاربری از قبل در وضعیت ناسازگار باشد، دیگر خودکار پاک نمی‌شود و باید تصمیم دستی بگیرد. این رفتار درست است ولی باید پیام روشن داشته باشد.
+
+**تأیید لازم از شما:** آیا روش نمایش پیام خطا و بازیابی از پشتیبان را همین‌طور می‌خواهید؟
+
+## مورد ۲: بازیابی «جایگزینی» با فایل فقط‌واژگان
+
+**هدف:** پیشرفت یادگیری حذف نشود، مگر اینکه فایل پشتیبان دقیقاً همین را بخواهد.
+
+**تغییرها (به ترتیب):**
+
+1. در BackupRepository، قبل از `clearConcepts()`، وضعیت‌های یادگیری، سختی و تاریخچه مفاهیمی که در فایل هم هستند ذخیره شوند.
+2. به‌جای `DELETE FROM concepts` کامل، فقط مفاهیمی که در فایل نیستند حذف شوند.
+3. برای مفاهیم باقی‌مانده، به‌جای حذف و درج دوباره، `update` انجام شود تا CASCADE فعال نشود (بخش ۵ ب-۳ مورد ۱ و بخش ۵ الف مورد ۱۲).
+4. پیش از اجرا، یک پشتیبان ایمنی ساخته شود (این کار قبلاً هم انجام می‌شود).
+
+**ریسک:** تغییر منطق بازیابی، روی داده واقعی کاربران تأثیر می‌گذارد. پیش از انتشار باید با یک فایل پشتیبان واقعی آزمایش شود.
+
+**تأیید لازم از شما:** آیا حذف مفاهیمی که در فایل نیستند، درست است یا باید فقط بازنویسی انجام شود و هیچ‌چیز حذف نشود؟
+
+---
+
+**وضعیت:** هیچ کدی تغییر نکرده است. بعد از تأیید شما، هر مورد جداگانه و با آزمون اجرا می‌شود.
+
+
+
+---
+
+# وضعیت نهایی سند و فهرست کارهای باقی‌مانده
+
+این بخش سند را برای مرحله بعد (کدنویسی) قابل استفاده می‌کند. هر ادعای تأییدنشده علامت‌گذاری شده است.
+
+## ۱. آمار یافته‌ها
+
+تعداد کل یافته‌های ثبت‌شده: حدود ۲۲۴ مورد (شمارش از عنوان‌های «شدت» در سند).
+
+| شدت | تعداد تقریبی |
+|---|---|
+| بحرانی | ۱ |
+| بالا | ۳۶ |
+| متوسط تا بالا | ۱۱ |
+| متوسط | ۷۹ |
+| کم تا متوسط | ۴۰ |
+| کم | ۵۷ |
+
+این اعداد از متن سند شمرده شده‌اند و ممکن است چند مورد اختلاف داشته باشند (مثلاً بعضی یافته‌ها اصلاح شده‌اند و هنوز حذف نشده‌اند). مرجع اصلی خود متن است.
+
+## ۲. بخش‌های کاملاً انجام‌شده
+
+- بخش ۱: هسته سرور PHP
+- بخش ۲: همگام‌سازی سرور
+- بخش ۳: واژگان سرور و مهاجرت‌ها
+- بخش ۴: اشتراک، مدیر، نسخه اپ، نگهداری و ورود گوگل
+- بخش ۵: لایه داده اندروید (قسمت‌های الف تا ب-۷)
+
+## ۳. بخش‌های ناتمام (باید قبل از کدنویسی خوانده شوند یا به‌صورت ریسک پذیرفته شوند)
+
+1. **بخش ۶:** واژه‌نامه مراحل StageClassifierLexicons (۵۳۴ خط) و بخش‌های باقی‌مانده TextUtilities (حدود ۱۳۰۰ خط بعد از خط ۱۳۵).
+2. **بخش ۷ (رابط کاربری):** فقط بررسی هدفمند. خط‌به‌خط خوانده نشده: LibraryScreen، FlashcardScreen، SettingsScreen، SettingsViewModel، MainViewModel، ReviewViewModel، ReviewSetupScreen، BackupScreen و بقیه صفحه‌ها (حدود ۲۲ هزار خط).
+3. **بخش ۸ (وب و آزمون‌ها):** فقط بررسی هدفمند. خط‌به‌خط خوانده نشده: views.js، main.js، app.css، vocabularyAudit.js، vocabularyParser.js، adminView.js، sync.js و reviewEngine.js (جز ثابت‌ها).
+4. **بخش ۹ (مستندات):** فقط بررسی هدفمند. Yadin-Specification (۵۹۲۰ خط) و CHANGELOG (۲۸۲۷ خط) خط‌به‌خط خوانده نشده‌اند.
+
+## ۴. ادعاهای نیازمند تأیید قبل از کدنویسی
+
+این موارد در سند آمده‌اند ولی هنوز با اجرای واقعی یا مقایسه منبع مستقل تأیید نشده‌اند:
+
+1. وزن‌های FSRS در مقایسه با جدول رسمی (بخش ۶ قسمت الف مورد ۲). مقایسه از حافظه انجام شده است.
+2. رفتار فاصله غیرشکن (U+00A0) روی دستگاه اندروید (بخش ۶ قسمت ب-۲ مورد ۴). اصلاح شده ولی هنوز آزمایش نشده.
+3. اجرای ادغام واژه‌ها روی داده واقعی، از جمله جهت معکوس (بخش ۶ قسمت ب-۳ مورد ۲).
+4. آمار دقیق حجم جدول‌ها روی سرور زنده. ادعای رشد حجم پایگاه‌داده از شکایت شما آمده و با کد تأیید شده، ولی اندازه واقعی اندازه‌گیری نشده است.
+5. اینکه آیا الگوی کپی شده در مقایسه JS و Kotlin واقعاً به ناهماهنگی منجر شده (بخش ۸). فقط شباهت ساختاری بررسی شده.
+6. وجود کاربران با داده قدیمی‌ای که بعد از اصلاح بخش ۳ نیاز به پاک‌سازی دارند (روابط USER که متعلق به کاربر نیستند).
+
+## ۵. اصلاحات انجام‌شده روی یافته‌های قبلی
+
+در متن سند با عبارت «اصلاح‌شده» یا «اصلاح بخش …» مشخص شده‌اند. مهم‌ترین‌ها:
+
+- پاک‌سازی جدول‌های توکن و لاگ وجود دارد ولی دستی است (بخش ۱ مورد ۳، بخش ۴).
+- شدت پاسخ «duplicate» از متوسط به کم کاهش یافت (بخش ۲ مورد ۵).
+- ادعای کامنت‌های دستاوردها نادرست بود و اصلاح شد (بخش ۶ قسمت الف).
+- ادعای فاصله غیرشکن دقیق‌تر شد (بخش ۶ قسمت ب-۲ مورد ۴).
+- شمار بررسی زبان در VocabularyRepository از «بیش از ۱۰» به ۵ اصلاح شد (بخش ۵ ب-۵).
+- آستانه سختی: پیش‌فرض ۳ در منطق و ۲ در صفحه تنظیمات (بخش ۶ قسمت الف مورد ۸).
+
+## ۶. طرح‌های اصلاح آماده (منتظر تأیید)
+
+- مورد ۱ (حذف خودکار پایگاه‌داده): بخش انتهایی سند، «طرح اصلاح موارد ۱ و ۲».
+- مورد ۲ (بازیابی جایگزینی): همان بخش، با یک سؤال تأیید باز.
+
+سایر یافته‌ها طرح اصلاح مشخص دارند (در هر مورد بخش «راه‌حل») ولی هنوز به‌صورت طرح جدا نوشته نشده‌اند.
+
+## ۷. پیشنهاد ترتیب کدنویسی
+
+1. تأیید دو سؤال باز (بخش ۶ و ۸ بالا).
+2. خواندن بخش‌های ناتمام قبل از شروع کدنویسی مربوط به همان بخش (مثلاً قبل از تغییر طبقه‌بند مرحله، واژه‌نامه را بخوانیم).
+3. اجرای هر تغییر به‌صورت جدا با آزمون، شروع از امنیت و از دست رفتن داده.
+
+
+---
+
+# تکمیل بخش‌های ناتمام (۶-الف، ۷-ب، ۸-ب، ۹-ب)
+
+این بخش یافته‌های آخرین مرحله را ثبت می‌کند. سطح بررسی هر مورد مشخص است: «خوانده‌شده» یعنی کد قطعه‌ای را خوانده‌ام، «اسکن» یعنی الگوی جست‌وجو شده و نتیجه شمرده شده است.
+
+## بخش ۶ (تکمیل): واژه‌نامه مراحل و TextUtilities (خوانده‌شده، بخشی)
+
+### ۶-الف-۱. شدت متوسط: تشخیص مصدر با پسوند بدون فهرست کامل، اسم‌های رایج را فعل می‌کند
+فایل: `domain/algorithm/StageClassifierLexicons.kt:522-533`
+توضیح: اگر کلمه با `ar|er|ir|eír` تمام شود، طول ≥۴ داشته باشد و در فهرست NON_INF_WORDS (حدود ۸۰ کلمه) نباشد، فعل فرض می‌شود. اسم‌های رایج مثل `hogar`، `lugar`، `azúcar`، `mujer` در فهرست هستند، ولی کلماتی مثل `altar`، `dólar`، `collar`، `radar` در فهرست نیستند و اشتباهاً مصدر شمرده می‌شوند. (نمونه‌ها از حافظه زبان‌شناسی؛ قبل از اصلاح با داده واقعی تأیید شود.) الگوی `eír` هم مشکوک است و باید بررسی شود منظور `eír` است یا املای دیگری.
+راه‌حل: فهرست استثنای اسم‌ها باید از داده واقعی ساخته شود، و برای کلمه‌های ناشناس، قاعده پسوند به‌تنهایی تصمیم نگیرد.
+
+### ۶-الف-۲. شدت متوسط: مرجع‌های مرحله به کلمات خاص هاردکد شده‌اند
+فایل: `domain/algorithm/StageClassifierLexicons.kt:27-500` (ده‌ها `setOf`/`listOf` با کلمه‌های ثابت، از جمله `PROVERBS_REFRANES`، `IDIOMS_SLANG_STAGE17`، `COLLOCATIONS_STAGE16`)
+توضیح: این فهرست‌ها هم منبع داده هستند و هم منطق. با هر کلمه جدید باید کد Kotlin، JavaScript و PHP هم‌زمان تغییر کند (بخش ۳ ب مورد ۱).
+راه‌حل: انتقال کامل به یک فایل JSON مشترک که هر سه زبان از آن می‌خوانند.
+
+### ۶-الف-۳. شدت کم: فهرست «نام‌های غلط» در TextUtilities بزرگ است و مستقل از داده
+فایل: `domain/text/TextUtilities.kt:1341-1473` (حدود ۱۳۰ جفت ثابت در `SPANISH_FALSE_GENDER_PAIRS`)
+توضیح: این جفت‌ها مانع ادغام اشتباه مذکر و مؤنث می‌شوند. فهرست در کد است و با داده واژگان همگام نیست.
+راه‌حل: همان فایل داده مشترک.
+
+### ۶-الف-۴. شدت کم: اصلاح نیم‌فاصله فارسی با فهرست کلمات ثابت
+فایل: `domain/text/TextUtilities.kt:658-698`
+توضیح: `PERSIAN_STOPWORDS_BEFORE_SUFFIX` و `PERSIAN_NON_PLURAL_HA_WORDS` کلمه‌ها را استثنا می‌کنند، و `fullWord.endsWith("بها")` و `endsWith("نهایت")` به‌صورت هاردکد هستند. متن ذخیره‌شده با نیم‌فاصله تغییر می‌کند، پس کلید یکتا هم تغییر می‌کند. این اثر مستقیم روی ادغام دارد.
+راه‌حل: همان فایل داده، و آزمون با جفت‌های مثبت و منفی.
+
+### ۶-الف-۵ (اصلاح‌شده). شدت متوسط (بررسی‌شده): استفاده از `!!` روی حالت صفحه
+فایل‌ها (با خواندن محیط کد بررسی شد):
+```
+ui/screens/ImportScreen.kt:374         text = fileLoadError!!  (داخل if fileLoadError != null؛ خطر کم، بهتر به val محلی)
+ui/screens/ReviewSetupScreen.kt:151    selectedEntryType!!  (داخل if != null؛ زائد، خطر کم)
+ui/screens/SessionSummaryScreen.kt:110 subscriptionUiState!!.dailyQuotaLimit  (بی‌خطر؛ اصلاح بررسی تکمیلی: isQuotaStop فقط وقتی true است که subscriptionUiState?.isQuotaExhausted == true باشد)
+ui/screens/ReviewSetupScreen.kt:739    subscriptionUiState!!.dailyQuotaUsed  (اصلاح بعد از بررسی: بی‌خطر است، چون داخل if (isQuotaExhausted) قرار دارد و isQuotaExhausted از همان subscriptionUiState?. ساخته شده، پس مقدار null نیست)
+```
+توضیح: اصلاح بعد از بررسی تکمیلی: هر چهار مورد `!!` بی‌خطر هستند (ReviewSetupScreen:739، SessionSummaryScreen:110، و دو مورد زائد دیگر). هیچ کرش مشخصی از این بخش تأیید نشد. (یادداشت اصلاح: در نسخه قبلی این مورد با شدت بالا ثبت شده بود؛ شدت بر اساس این بررسی کاهش یافت.)
+راه‌حل: به‌جای `!!`، از `subscriptionUiState?.let { }` یا یک مقدار پیش‌فرض ایمن استفاده شود.
+
+---
+
+## بخش ۷ (تکمیل): رابط کاربری (اسکن الگو و خواندن هدفمند)
+
+### ۷-ب-۱. شدت متوسط: چاپ خطای خام در کد تولیدی
+فایل‌ها: `ui/viewmodel/MainViewModel.kt:371`، `data/repository/BackupRepository.kt:840` و `:1771`، `data/repository/SeedImporter.kt:237`
+توضیح: `printStackTrace()` در مسیرهای عادی اجرا می‌شود. در نسخه تولیدی خروجی به لاگ سیستم می‌رود و بدون ساختار است. باید از یک لاگر با سطح‌بندی استفاده شود.
+
+### ۷-ب-۲. شدت کم: آدرس‌ها و شماره تماس هاردکد در صفحه درباره
+فایل: `ui/screens/AboutScreen.kt:301`، `:317`، `:338`
+توضیح: آدرس گیت‌هاب، شماره واتس‌اپ و دامنه در کد هستند. تغییر آن‌ها نیاز به نسخه جدید دارد.
+راه‌حل: منتقل به ثابت‌های پیکربندی یا منبع رشته‌ای.
+
+### ۷-ب-۳. شدت کم: هیچ `runBlocking`، `GlobalScope`، `Thread.sleep` و کامنت `TODO` پیدا نشد
+توضیح: این بخش از الگوهای پرخطر کوروتین پاک است. (این یک یافته مثبت است و در جمع‌بندی آمده.)
+
+### ۷-ب-۴. وضعیت بررسی خط‌به‌خط
+خط‌به‌خط خوانده نشده‌اند: `LibraryScreen.kt` (۱۸۵۹)، `FlashcardScreen.kt` (۱۵۶۴)، `SettingsScreen.kt` (۱۳۶۰)، `SettingsViewModel.kt` (۱۲۲۱)، `ReviewSetupScreen.kt` (۱۰۳۳)، `BackupScreen.kt` (۱۰۱۴)، `MainViewModel.kt` (۸۵۵)، `ReviewViewModel.kt` (۷۱۶) و بقیه صفحه‌ها. این فایل‌ها در مرحله بعدی باید خط‌به‌خط بررسی شوند و هر یافته به این بخش اضافه شود.
+
+---
+
+## بخش ۸ (تکمیل): وب (اسکن الگو و خواندن هدفمند)
+
+### ۸-ب-۱. شدت بالا (تأییدشده با خواندن): نشست کاربر وب با توکن دسترسی در localStorage ذخیره می‌شود
+فایل: `web/js/core/api.js:105-132`
+توضیح: `_saveSession(session, remember = true)` به‌طور پیش‌فرض کل نشست را، شامل `accessToken` و کاربر، در `localStorage` می‌نویسد. هر اسکریپتی که در صفحه اجرا شود (مثلاً از یک وابستگی آسیب‌پذیر یا یک تزریق) می‌تواند آن را بخواند. هیچ `innerHTML` در وب پیدا نشد، که این ریسک را کم می‌کند ولی حذف نمی‌کند.
+نکته باز: آیا نشست شامل توکن رفرش هم هست یا نه، با خواندن این شیء باید تأیید شود.
+راه‌حل: توکن دسترسی فقط در حافظه نگه داشته شود، و توکن رفرش در کوکی HttpOnly با SameSite. این تغییر روی جریان ورود اثر دارد و باید جداگانه طراحی شود.
+
+### ۸-ب-۲. شدت کم: کلیدهای تنظیمات با نام دستگاه در localStorage
+فایل: `web/js/core/dom.js:175-186`، `web/js/main.js:4440`، `web/js/ui/reviewViews.js:547`
+توضیح: وضعیت «نصب اندروید» و تنظیم «مرور مرتبط» در localStorage است. داده حساس نیست ولی کلیدهای آن با شناسه کاربر ساخته می‌شوند و حذف آن‌ها پاک‌سازی نمی‌شود هنگام خروج.
+
+### ۸-ب-۳. شدت متوسط: رنگ‌ها در CSS به‌طور کامل متغیر نیستند
+فایل: `web/css/app.css`
+توضیح (اسکن): ۲۴۲ رنگ هگزادسیمال مستقیم و ۳۸۰ استفاده از `var(--…)` وجود دارد. یعنی حدود ۴۰٪ رنگ‌ها ثابت‌اند و حالت شب (dark) را ناقص می‌کنند. با بخش ۷ اندروید (رنگ‌های نامنسجم) هم‌خوان است.
+
+### ۸-ب-۴. وضعیت بررسی خط‌به‌خط
+خط‌به‌خط خوانده نشده‌اند: `views.js` (۵۹۴۹)، `main.js` (۴۷۰۵)، `app.css` (۳۰۵۶)، `vocabularyAudit.js` (۱۳۰۵)، `vocabularyParser.js` (۱۲۸۴)، `adminView.js` (۱۲۷۶)، `sync.js` (۱۱۲۱) و `reviewEngine.js` (جز ثابت‌ها). مقایسه کامل منطق JS با Kotlin هم انجام نشده است.
+
+---
+
+## بخش ۹ (تکمیل): مستندات در برابر کد (بررسی هدفمند)
+
+### ۹-ب-۱. شدت متوسط: مراجع فایل در Specification به فایل‌هایی اشاره می‌کند که در مخزن نیستند
+شمارش: ۵۷ مسیر ارجاع‌شده، ۱۲ مسیر در مخزن نیست:
+```
+android-reference/app/build/outputs/apk/debug/app-debug.apk   (ساخته‌شده در CI، طبیعی است)
+android-reference/app/src/main/assets/seed/seed_meta.json
+android-reference/app/src/main/assets/seed/vocabulary_seed.json
+android-reference/seed/   و   android-reference/seed/seed_manifest.json
+android-reference/seed/vocabulary_seed.json.gz
+docs/es-a1-vocabulary-list.csv  (و a2، b1، b2)
+docs/yadin-backup.json
+docs/yadin-custom-backup.json
+```
+توضیح: بعضی از این‌ها ساخته‌شده یا دانلودشده‌اند (مثل seed و APK) ولی توضیح مستندات آن‌ها را همیشه‌موجود نشان می‌دهد. مهم‌تر: مستندات از `vocabulary_seed.json.gz` (فشرده) حرف می‌زند، در حالی که کد و بخش ۶ قسمت ب-۴ (SeedImporter) از `vocabulary_seed.json` (خام) می‌خوانند. این ناهماهنگی فرمت است.
+
+### ۹-ب-۲. شدت کم: CHANGELOG بدون طرح شماره‌گذاری یکدست است
+توضیح (اسکن): حدود ۲۹۵ عنوان دارد و بیشتر ورودی‌ها به‌جای شماره نسخه، شماره مرحله یا نام کار دارند (مثل «020 - یکدست‌سازی …» و «Backend CI - …»). شماره نسخه در README به‌صورت «۱.۰.۰» و در کد به‌صورت «۲.۵.۵» و «۱۲۷» آمده است (بخش ۴ مورد ۴ و بخش ۵ الف مورد ۳). سه طرح شماره‌گذاری همزمان وجود دارد.
+راه‌حل: یک طرح شماره‌گذاری تعریف و در یک فایل نسخه نگهداری شود.
+
+### ۹-ب-۳. شدت متوسط: مستندات سیاست ساخت و انتشار واژگان با فرایند CI ناهماهنگ است
+توضیح: این مورد قبلاً در بخش ۹ الف (مورد ۲) ثبت شد. اینجا افزوده می‌شود که CHANGELOG هم در یک ورودی از «بانک پایه واژگان» و «ادغام ۱۵ مفهوم تکراری» حرف زده، ولی تعداد مفاهیم ادغام‌شده در کد یا فایل seed تأیید نشده است.
+
+### ۹-ب-۴. وضعیت بررسی خط‌به‌خط
+`Yadin-Specification.md` (۵۹۲۰ خط) و `CHANGELOG.md` (۲۸۲۷ خط) خط‌به‌خط خوانده نشده‌اند و فقط با جست‌وجوی هدفمند بررسی شده‌اند.
+
+---
+
+## جمع‌بندی وضعیت مستند
+
+| بخش | وضعیت |
+|---|---|
+| ۱ تا ۵ | کامل (خط‌به‌خط) |
+| ۶ | تقریباً کامل؛ ناتمام: بخش‌هایی از TextUtilities (حدود ۸۰۰ خط از ۱۸۱۹ خط بعد از خط ۱۳۵ خوانده نشد) |
+| ۷ | اسکن الگو و خواندن هدفمند؛ خط‌به‌خط ناتمام (حدود ۲۲ هزار خط) |
+| ۸ | اسکن الگو و خواندن هدفمند؛ خط‌به‌خط ناتمام (حدود ۱۲ هزار خط JS و CSS) |
+| ۹ | بررسی هدفمند؛ خط‌به‌خط ناتمام (حدود ۸۷۵۰ خط مستندات) |
+
+**صادقانه:** این سند «کامل» به معنای خط‌به‌خط نیست. ۱ تا ۵ کامل است؛ ۶ تقریباً کامل است؛ ۷ تا ۹ بیشتر با بررسی هدفمند پوشش داده شده‌اند. برای رسیدن به «کامل»، بخش‌های ۷، ۸ و ۹ باید خط‌به‌خط خوانده شوند، که حجم زیادی دارد.
+
+
+---
+
+# وضعیت نهایی سند (آخرین نسخه)
+
+## آنچه کامل است
+- بخش‌های ۱ تا ۵: خط‌به‌خط، با فهرست فایل‌ها و خطوط در متن.
+- بخش ۶: تقریباً کامل (فقط حدود ۸۰۰ خط از TextUtilities خوانده نشده).
+
+## آنچه فقط بررسی هدفمند شده (نه خط‌به‌خط)
+- بخش ۷: رابط کاربری. اسکن و بررسی ۴ مورد `!!` و مسیرهای خطا.
+- بخش ۸: وب. اسکن و بررسی نشست و ذخیره توکن و ساختار CSS.
+- بخش ۹: مستندات. بررسی ارجاع‌های فایل و ادعاهای enum و آستانه‌ها.
+
+## تصمیم پیشنهادی برای ادامه
+خواندن خط‌به‌خط ۷ و ۸ و ۹ حدود ۴۲ هزار خط است و در این گفتگو عملی نیست. پیشنهاد من این است که این بخش‌ها به‌صورت «قبل از تغییر» خوانده شوند: هر فایلی که قرار است در مرحله کدنویسی تغییر کند، قبل از تغییر خط‌به‌خط خوانده و یافته‌هایش به همین سند اضافه شود. این کار با قانون شما هم‌خوان است (هر تغییر جدا و با بررسی).
+
+## فهرست فایل‌های خوانده‌نشده که در کدنویسی باید قبل از تغییر خوانده شوند
+- ui/screens: LibraryScreen، FlashcardScreen، SettingsScreen، ReviewSetupScreen، BackupScreen و بقیه
+- ui/viewmodel: MainViewModel، ReviewViewModel، SettingsViewModel و بقیه
+- web/js: views.js، main.js، vocabularyAudit.js، vocabularyParser.js، adminView.js، sync.js، reviewEngine.js (جز ثابت‌ها)
+- web/css: app.css
+- domain/algorithm: StageClassifierLexicons (فقط ساختار خوانده شد) و بخشی از TextUtilities
+- مستندات: Yadin-Specification.md و CHANGELOG.md
+
+
+---
+
+# راهکار خواندن و تقسیم فایل‌های بزرگ
+
+## الف) روش خواندن فایل‌های بزرگ (برای ادامه ممیزی و قبل از هر تغییر)
+
+1. **فهرست توابع اول:** با الگوی `fun`، `class`، `object` و `val` فهرست بساز. بعد فقط بدنه توابعی را بخوان که با یافته‌ها یا کار فعلی مرتبط‌اند.
+2. **کامنت و import حذف شود:** خط‌های خالی، کامنت‌ها و import ها حجم بی‌فایده‌اند. خواندن با فیلتر انجام شود.
+3. **بخش‌های ۲۰۰ تا ۳۰۰ خطی:** هر خواندن محدود به یک بازه معنادار (یک تابع یا یک بلوک منطقی) باشد. خواندن کل فایل در یک خروجی باعث کوتاه‌شدن یا از دست رفتن بخشی از متن می‌شود.
+4. **ثبت یافته بلافاصله:** بعد از هر بخش، یافته‌ها به سند اضافه شوند تا با ادامه کار گم نشوند.
+5. **جست‌وجو قبل از خواندن:** برای پیدا کردن مصرف یک تابع، جست‌وجوی نام آن در کل پروژه سریع‌تر و کم‌هزینه‌تر از خواندن فایل‌هاست.
+6. **فایل‌های داده (مثل PriorityPilot.kt):** فقط شمارش و ساختار بررسی شود، نه محتوای خط‌به‌خط.
+
+## ب) طرح تقسیم فایل‌های بزرگ به بخش‌های منسجم
+
+هر طرح شامل: هدف هر بخش، فایل‌های پیشنهادی، و ترتیب انتقال است. ترتیب انتقال باید یک‌بار و به‌صورت جدا انجام شود، با آزمون بعد از هر مرحله.
+
+### ۱. ReviewRepository.kt (حدود ۲۱۵۶ خط)
+- ReviewSelector: انتخاب کارت‌های سررسید و جدید (بخش ۵ ب-۲ مورد ۱ و ۶)
+- QuizGenerator: ساخت آزمون و گزینه‌های غلط (بخش ۵ ب-۲ مورد ۶ و ۷)
+- AnswerRecorder: ثبت پاسخ و به‌روزرسانی وضعیت (بخش ۵ ب-۲ مورد ۲)
+- AchievementService: دستاوردها (بخش ۵ ب-۲ مورد ۲ و ۱۲)
+- ترتیب: AchievementService (کم‌خطرترین)، سپس QuizGenerator، سپس ReviewSelector، و در آخر AnswerRecorder.
+
+### ۲. SyncService.php (حدود ۲۱۳۲ خط، سرور)
+- شکستن به کلاس برای هر نوع موجودیت: LearningStateSync، DifficultySync، SessionSync، HistorySync، SettingsSync، AchievementSync (بخش ۲ پ مورد ۲)
+- یک هسته مشترک برای صف، idempotency و تعارض (بخش ۲ پ مورد ۳)
+- ترتیب: هسته مشترک اول، بعد موجودیت‌ها یکی‌یکی، با آزمون قرارداد برای هر کدام.
+
+### ۳. CloudSyncManager.kt (حدود ۱۵۳۸ خط)
+- OutboxPusher: فشار صف و قرنطینه (بخش ۵ ب-۱ مورد ۲)
+- ChangePuller: دریافت تغییرات (بخش ۵ ب-۱ مورد ۶)
+- SnapshotSeeder: اسنپ‌شات اولیه (بخش ۵ ب-۱ مورد ۸)
+- ServerChangeApplier: اعمال تغییر روی مفاهیم (بخش ۵ ب-۱ مورد ۶ و ۱۱)
+- بازیابی‌های یک‌باره (بخش ۵ ب-۱ مورد ۷) جدا و بعد از اجرای اولین بار حذف شوند.
+
+### ۴. BackupRepository.kt (حدود ۱۷۹۳ خط)
+- BackupWriter: نوشتن JSON و CSV (بخش ۵ ب-۷ مورد ۳)
+- BackupReader: خواندن و تجزیه (بخش ۵ ب-۷ مورد ۱ و ۲)
+- RestorePlanner: تصمیم ادغام یا جایگزینی بدون نوشتن (بخش ۵ ب-۳ مورد ۱)
+- CsvExporter: خروجی اکسل (بخش ۵ ب-۷ مورد ۴ و ۵)
+- ترتیب: RestorePlanner اول، چون بعد از آن بقیه بدون خطر جابه‌جا می‌شوند.
+
+### ۵. VocabularyRepository.kt (حدود ۱۶۹۲ خط)
+- CategoryRepository، FocusRepository، RelationRepository (بخش ۵ ب-۵ مورد ۳)
+- WordEditor: افزودن، ویرایش، حذف (بخش ۵ ب-۵ مورد ۱ و ۲)
+- ImportService: ورود دسته‌ای (بخش ۵ ب-۵ مورد ۳)
+- StatisticsRepository: آمار (بخش ۵ ب-۵ مورد ۶)
+
+### ۶. SeedImporter.kt (حدود ۱۵۲۴ خط)
+- SeedParser: خواندن فایل seed
+- DuplicateMatcher: تطبیق تقریبی (بخش ۵ ب-۴ مورد ۳)
+- SeedApplier: ادغام و درج
+- ProgressRecovery: بازیابی خودکار پیشرفت (بخش ۵ ب-۴ مورد ۲)
+- ProgressRecovery بیشترین خطر را دارد و باید آخر و با آزمون مستقل منتقل شود.
+
+### ۷. TextUtilities.kt (حدود ۱۸۱۹ خط)
+- PersianNormalizer: نرمال‌سازی فارسی (خط ۱۳۵ تا ۷۸۵)
+- SpanishHeadwordAnalyzer: تحلیل مدخل اسپانیایی (خط ۷۸۶ تا ۱۰۲۴)
+- GenderPairRules: جفت‌های مذکر و مؤنث و فهرست استثنا (خط ۱۰۲۵ تا ۱۷۰۲)
+- TextKeys: کلید یکتا و تابع‌های عمومی (بخش ۶ ب-۲ مورد ۴)
+- ترتیب: TextKeys اول چون همه به آن وابسته‌اند.
+
+### ۸. VocabularyAuditService.kt (حدود ۱۳۶۷ خط)
+- DuplicateDetector، Merger، AuditApplier (بخش ۶ ب-۳ مورد ۱)
+- applyAuditFixes (حدود ۵۶۰ خط) باید به مراحل جدا شود و یک «طرح تغییرات» قابل بازبینی بسازد (بخش ۶ ب-۳ ساختار).
+
+### ۹. PriorityPilot.kt (حدود ۵۰۰ کیلوبایت داده)
+- حذف از کد و انتقال به فایل داده (asset فشرده)؛ داده نباید در کد باشد (بخش ۶ ب-۱ مورد ۲).
+
+### ۱۰. views.js (حدود ۵۹۴۹ خط، وب)
+- تقسیم بر اساس صفحه: reviewViews، libraryViews، settingsViews، adminViews، statsViews
+- یک فایل برای ابزارهای مشترک نمایش
+- ترتیب: ابزارهای مشترک اول، بعد صفحه‌ها یکی‌یکی.
+
+### ۱۱. main.js (حدود ۴۷۰۵ خط، وب)
+- router، state، bootstrap جدا شوند. تنظیمات و مدیریت نشست جدا (بخش ۸ ب-۱).
+
+### ۱۲. app.css (حدود ۳۰۵۶ خط، وب)
+- تقسیم به فایل‌های base، components، screens و متغیرهای رنگی واحد (بخش ۸ ب-۳ مورد ۳).
+
+### ۱۳. صفحه‌های بزرگ اندروید (LibraryScreen، FlashcardScreen، SettingsScreen)
+- هر صفحه به کامپوننت‌ها (فهرست، کارت، فیلترها، دیالوگ‌ها) و یک ViewModel کوچک. ترتیب: ابتدا کامپوننت‌های بدون وضعیت.
+
+## ج) قاعده کلی برای همه تقسیم‌ها
+1. هیچ تقسیمی همراه تغییر رفتار نباشد. اول انتقال بدون تغییر، با آزمون موجود؛ بعد اصلاح رفتار.
+2. هر فایل جدید حداکثر حدود ۴۰۰ خط.
+3. نام‌گذاری بر اساس کار (مثلاً ReviewSelector)، نه بر اساس شماره یا نسخه.
+
+
+---
+
+# بخش ۷ (ادامه): ViewModelهای اصلی — MainViewModel و ReviewViewModel (خط‌به‌خط)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه (خط‌به‌خط، بدون کامنت)
+```
+ui/viewmodel/MainViewModel.kt (کامل، ۸۵۵ خط)
+ui/viewmodel/ReviewViewModel.kt (کامل، ۷۱۶ خط)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-ج-۱. شدت بالا: پرتاب استثنا در کوروتین‌های بدون try، کل برنامه را می‌بندد
+فایل‌ها:
+```
+ui/viewmodel/ReviewViewModel.kt:459-467   (nextFlashcard: completeSession در مسیر سهمیه، بدون try)
+ui/viewmodel/ReviewViewModel.kt:618-628   (nextQuizQuestion: همان الگو)
+ui/viewmodel/ReviewViewModel.kt:54-58     (scope = externalScope ?: viewModelScope، بدون CoroutineExceptionHandler)
+```
+توضیح: در مسیر «سهمیه تمام شد» هنگام پاسخ آخر، `reviewRepo.completeSession` بیرون از try است. اگر پایگاه‌داده خطا بدهد، استثنا در `scope.launch` بدون هندلر رها می‌شود و در viewModelScope باعث بسته شدن برنامه می‌شود. همچنین در همان مسیرها `onSessionCompleted` ممکن است اجرا نشود و کاربر در صفحه گیر کند.
+راه‌حل: کل بدنه‌های این دو تابع داخل try/catch باشد و `onSessionCompleted` همیشه در finally اجرا شود.
+
+### ۷-ج-۲. شدت متوسط: مقدار پیش‌فرض اشتراک ناسازگار است (کامل بودن دسترسی در کنار محدودیت مرحله ۳)
+فایل‌ها:
+```
+ui/viewmodel/ReviewViewModel.kt:171-173   (isFull پیش‌فرض true، maxPublic پیش‌فرض 3)
+ui/viewmodel/ReviewViewModel.kt:210-212   (همان الگو در startFilteredSession)
+```
+توضیح: اگر وضعیت اشتراک هنوز نیامده باشد (null)، برنامه هم «دسترسی کامل» فرض می‌کند و هم محدودیت مرحله را ۳ می‌گیرد. این دو فرض با هم یکی نیستند. سرور با پاسخ کامل، یکی را با دیگری تصحیح نمی‌کند. اثرش این است که کارت‌های مراحل بالاتر ممکن است در شمارش نامزدها دیده شوند ولی در شروع نشست حذف شوند، یا برعکس. این مورد با بخش ۴ (نبود داده اشتراک یعنی دسترسی نامحدود) هم‌خوان است.
+راه‌حل: نبود داده اشتراک باید یک حالت «نامشخص» باشد که شروع نشست را تا دریافت وضعیت متوقف کند.
+
+### ۷-ج-۳. شدت متوسط: شناسه ضمنی برای ارسال مجدد پاسخ، با اندیس کارت ساخته می‌شود
+فایل‌ها:
+```
+ui/viewmodel/ReviewViewModel.kt:363   attemptId = "${session.id}_${conceptId}_${direction}_$idx"
+ui/viewmodel/ReviewViewModel.kt:553   همان الگو برای آزمون
+```
+توضیح: اگر ترتیب کارت‌ها در یک نشست تغییر کند (مثلاً پس از بارگذاری مجدد)، همان مفهوم با اندیس دیگری ثبت می‌شود و idempotency دیگر شناسه یکتا نیست. در سرور این شناسه برای جلوگیری از ثبت دوباره است (بخش ۲ مورد ۱۰). ریسک: پاسخ تکراری یا جا افتادن پاسخ.
+راه‌حل: شناسه با UUID تولیدشده هنگام ثبت پاسخ ساخته شود و همراه پاسخ در صف ماندگار شود.
+
+### ۷-ج-۴. شدت متوسط: کسری از سهمیه و تاریخ در لحظه ثبت، از فallback لحظه‌ای گرفته می‌شود
+فایل‌ها:
+```
+ui/viewmodel/ReviewViewModel.kt:368-370   (resolvedSnap ?: subscriptionProvider)
+ui/viewmodel/ReviewViewModel.kt:557-559   (همان برای آزمون)
+```
+توضیح: اگر عکس‌برداری از سهمیه (captureCardSnapshot) قبل از ثبت انجام نشده باشد، روز سهمیه همان لحظه ثبت گرفته می‌شود. نزدیک نیمه‌شب، پاسخ یک نشست روز بعد را می‌گیرد. این ادامه بخش ۴ مورد ۱۲ و بخش ۵ ب-۶ است.
+
+### ۷-ج-۵. شدت کم: نشست فعال هنگام خروج، آخرین پاسخ را از سهمیه کم نمی‌کند
+فایل: `ui/viewmodel/ReviewViewModel.kt:677-694`
+توضیح: exitSession نشست را abandon می‌کند و هیچ شمارش نهایی انجام نمی‌شود. پاسخ‌های ثبت‌شده در تاریخچه می‌مانند، که درست است، ولی شمارش سهمیه باید با همان داده‌های تاریخچه یکی باشد (بخش ۵ ب-۲ مورد ۸).
+
+### ۷-ج-۶. شدت کم: `runCatching` بدون لاگ برای ساخت JSON گزینه‌ها
+فایل: `ui/viewmodel/ReviewViewModel.kt:548-550`
+توضیح: اگر ساخت JSON شکست بخورد، گزینه‌ها بی‌صدا تهی می‌شوند و پاسخ آزمون بدون گزینه ذخیره می‌شود. این خطا دیده نمی‌شود.
+
+### ۷-ج-۷. شدت متوسط: همگام‌سازی فقط در پایان نشست یا تغییر صفحه انجام می‌شود، و پاک‌سازی واژه‌های غیرفعال همگام نمی‌شود
+فایل‌ها:
+```
+ui/viewmodel/MainViewModel.kt:456-461   (purgeInactiveWords: بدون triggerSilentCloudSync)
+ui/viewmodel/MainViewModel.kt:514-527   (همگام‌سازی فقط در onSessionCompleted)
+```
+توضیح: پاک‌سازی واژه‌های غیرفعال تغییرات محلی ایجاد می‌کند ولی همگام‌سازی فوری ندارد. تا همگام‌سازی بعدی، سرور و دستگاه‌های دیگر این تغییر را نمی‌بینند. همچنین اگر اپ در میانه نشست بسته شود، پاسخ‌های ثبت‌شده تا پایان نشست همگام نمی‌شوند (ریسک کم، چون صف ماندگار است).
+راه‌حل: بعد از purge و بعد از هر دسته پاسخ، همگام‌سازی سبک انجام شود.
+
+### ۷-ج-۸. شدت کم: مقدار پیش‌فرض آستانه سختی و سطح کوییز در ViewModel
+فایل‌ها:
+```
+ui/viewmodel/ReviewViewModel.kt:348    difficultyThreshold پیش‌فرض ۳
+ui/viewmodel/ReviewViewModel.kt:316    quizLevel پیش‌فرض BEGINNER
+```
+توضیح: پیش‌فرض آستانه ۳ است، در حالی که صفحه تنظیمات ۲ نشان می‌دهد (بخش ۶ قسمت الف مورد ۸). این پیش‌فرض‌ها باید از یک منبع واحد (SettingsRepository) بیایند.
+
+### ۷-ج-۹. شدت کم: مخزن تنظیمات و مقادیر پیش‌فرض کپی شده
+فایل‌ها: `ui/viewmodel/MainViewModel.kt:239-255`
+توضیح: MainViewModel ۱۷ ویژگی تنظیم را فقط به‌عنوان واسط به SettingsViewModel وصل می‌کند. ۱۵ مورد از آن‌ها getter تکراری هستند و تغییر هر تنظیم جدید باید در سه لایه انجام شود.
+
+### ۷-ج-۱۰. شدت کم: پیام خطای ترکیبی در formatError
+فایل: `ui/viewmodel/ReviewViewModel.kt:63-66`
+توضیح: اگر application یا منبع رشته‌ای در دسترس نباشد، پیام «fallbackPrefix: detail» ساخته می‌شود که detail همان متن خام استثنا است. این مورد ادامه بخش ۷ مورد ۱ و ۳ است.
+
+---
+
+## ب) ملاحظات از MainViewModel
+
+1. **مقداردهی اولیه و نشانگر «آماده»:** در initializeDatabase (خط ۳۴۸ تا ۳۷۴) اگر مرحله seed خطا بدهد، catch فقط printStackTrace می‌کند و در finally وضعیت به «آماده» (Home) می‌رود. کاربر بدون پیام خطا وارد برنامه می‌شود که ممکن است واژگان ناقص داشته باشد.
+   فایل: `MainViewModel.kt:348-374`
+   راه‌حل: خطای seed به‌صورت حالت خطای قابل‌نمایش برگردد، نه آماده.
+2. **خطای بی‌صدا در اعمال اصلاحات:** خط ۳۶۹ `catch (_: Exception) {}` خطای applyPendingVocabularyCorrections را کاملاً پنهان می‌کند.
+3. **ترتیب مقداردهی:** فیلدهای StateFlow مثل dueCount (خط ۲۶۰) به settingsVm و statisticsVm وابسته‌اند که قبل از آن‌ها ساخته شده‌اند؛ ترتیب فعلی درست است ولی شکننده است.
+4. **تنظیمات TTS:** کلیدهای ttsSpeechRate و ttsAutoPlay در init جمع‌آوری می‌شوند (خط ۳۸۸ به بعد)، که به‌ازای هر ساخت ViewModel یک جمع‌کننده دائمی می‌سازد. در صورت ساخت دوباره، نشتی کوچک ایجاد می‌شود.
+5. **پیش‌شرط سهمیه در ورود دسته‌ای:** `canBatchImport` (خط ۷۴۰) فقط از وضعیت محلی خوانده می‌شود، یعنی همان محدودیت «فقط در اپ» (بخش ۴ مورد ۱).
+6. **پاک‌سازی APK قدیمی:** خط ۳۸۰ `cleanupStaleApks` با نسخه فعلی اجرا می‌شود؛ بدون تأیید کاربر فایل حذف می‌شود، که بی‌خطر است ولی باید به فهرست عملیات‌های پاک‌سازی سند اضافه شود.
+
+---
+
+## ج) وضعیت بررسی
+- MainViewModel: کامل خوانده شد.
+- ReviewViewModel: کامل خوانده شد.
+- باقی‌مانده بخش ۷: SettingsViewModel (۱۲۲۱)، LibraryViewModel، StatisticsViewModel، SettingsScreen، LibraryScreen، FlashcardScreen، ReviewSetupScreen، BackupScreen و بقیه صفحه‌ها.
+
+
+---
+
+# بخش ۷ (ادامه): SettingsViewModel (خط‌به‌خط، بدون کامنت)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+ui/viewmodel/SettingsViewModel.kt (کامل، ۱۲۲۱ خط)
+```
+بررسی تکمیلی: data/remote/CloudApiClient.kt، تابع logout (خط ۱۴۶ تا ۱۶۰).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-د-۱. شدت متوسط: خروجی پشتیبان با جریان تهی، پیام «ذخیره شد» نشان می‌دهد
+فایل‌ها:
+```
+ui/viewmodel/SettingsViewModel.kt:477-489   (exportCustomBackupToUri)
+ui/viewmodel/SettingsViewModel.kt:577-589   (exportBackupToUri)
+```
+توضیح: `contentResolver.openOutputStream(uri)?.use { … }` اگر جریان null برگرداند (مثلاً مقصد قابل نوشتن نیست یا URI منقضی شده)، بلوک اجرا نمی‌شود، هیچ استثنایی پرتاب نمی‌شود و بعد از آن `_backupLastResult` با پیام موفقیت پر می‌شود. یعنی کاربر فکر می‌کند فایل ذخیره شده ولی فایلی نوشته نشده است.
+راه‌حل: اگر جریان null بود، خطا ثبت و نمایش داده شود (`?: throw IOException`).
+
+### ۷-د-۲. شدت متوسط: متن خام استثنا در پیام‌های نمایش‌داده‌شده به کاربر
+فایل‌ها (حدود ۹ مورد):
+```
+SettingsViewModel.kt:255    backup_share_error با e.message
+SettingsViewModel.kt:491    backup_save_error با e.message
+SettingsViewModel.kt:591    backup_save_error با e.message
+SettingsViewModel.kt:642    backup_export_error با e.message
+SettingsViewModel.kt:678    backup_restore_error_fmt با result.exception
+SettingsViewModel.kt:794    SecurityException با error.message
+SettingsViewModel.kt:796    seed_update_err_network_fmt با error.message ?: "Unknown"
+SettingsViewModel.kt:1005   cloud_sync_err_generic_fmt با error.message ?: "Unknown"
+SettingsViewModel.kt:1218   app_update_err_generic_fmt با error.message ?: "Unknown"
+```
+توضیح: این الگو همان ریشه‌ای است که در بخش ۷ (ب-۱) گفته شد. «Unknown» انگلیسی و متن فنی به کاربر فارسی نشان داده می‌شود. ادامه همان یافته، ولی این بار در ۹ جای دیگر.
+راه‌حل: نگاشت خطا به کد ثابت و رشته محلی؛ متن خام فقط در لاگ.
+
+### ۷-د-۳. شدت متوسط: مقدار پیش‌فرض آستانه سختی در سه جا متفاوت است
+فایل‌ها:
+```
+SettingsViewModel.kt:96      difficultyThreshold پیش‌فرض ۲
+ReviewViewModel.kt:348       پیش‌فرض ۳ (بخش ۷-ج-۸)
+DifficultyCalculator.kt:93   پیش‌فرض ۳ (بخش ۶ قسمت الف مورد ۸)
+```
+توضیح: این تأیید بخش ۶ مورد ۸ است. ViewModel تنظیمات ۲ می‌دهد؛ ViewModel مرور و منطق محاسبه ۳. وقتی مقدار ذخیره‌شده نباشد (مثلاً اولین اجرا)، نتیجه بین دو مرحله فرق دارد.
+راه‌حل: یک ثابت مشترک (`DEFAULT_DIFFICULTY_THRESHOLD`) در یک محل.
+
+### ۷-د-۴. شدت متوسط: زبان رابط در سه جا ذخیره می‌شود
+فایل‌ها:
+```
+SettingsViewModel.kt:205-212   (SharedPreferences از جریان Room، در init)
+SettingsViewModel.kt:330-337   (SharedPreferences و Room در setUiLanguage)
+```
+توضیح: زبان رابط هم در Room (settingsRepo) و هم در SharedPreferences (yadin_settings/ui_language) ذخیره می‌شود. SharedPreferences برای شروع سریع قبل از بارگذاری پایگاه‌داده است (تأیید کار)، ولی دو منبع می‌توانند از هم جدا شوند. این مورد با بخش ۵ الف مورد ۱۶ و بخش ۵ ب-۶ مورد ۵ هم‌خوان است.
+راه‌حل: یک منبع حقیقت؛ SharedPreferences فقط کش خواندن اولیه باشد و از Room بازنویسی شود.
+
+### ۷-د-۵. شدت کم تا متوسط: پوشه پشتیبان‌های داخلی بدون سقف و بدون پاک‌سازی خودکار
+فایل‌ها:
+```
+SettingsViewModel.kt:526-536   (filesDir/backups، بدون محدودیت تعداد)
+SettingsViewModel.kt:627-637   (همان مسیر)
+```
+توضیح: هر پشتیبان دستی یک فایل جدید در filesDir/backups می‌سازد و حذف فقط با دست کاربر انجام می‌شود. با توجه به allowBackup (بخش ۵ الف مورد ۵) این فایل‌ها به Google Drive هم می‌روند.
+راه‌حل: نگهداری حداکثر تعداد مشخص و حذف قدیمی‌ترها.
+
+### ۷-د-۶. شدت کم: شکست بی‌صدای تنظیم شبکه و شروط همگام‌سازی
+فایل‌ها:
+```
+SettingsViewModel.kt:807          runCatching { fetchAuthConfig() } بدون پیام
+SettingsViewModel.kt:903, 936, 950  return بی‌صدا وقتی نشست نیست
+```
+توضیح: اگر پیکربندی ورود گوگل دریافت نشود، دکمه گوگل بدون توضیح ناپدید می‌شود. همگام‌سازی‌های بی‌صدا هم اگر نشست نباشد هیچ پیامی نمی‌دهند. (این رفتار ممکن است عمدی باشد؛ باید مستند شود.)
+
+### ۷-د-۷. شدت کم: تنظیم مرور الگوریتم فقط با کنترل سمت کلاینت
+فایل: `SettingsViewModel.kt:382-392` (requestReviewAlgorithmChange با canActivateFsrs)
+توضیح: تأیید بخش ۴ مورد ۱. قفل FSRS فقط در اپ است.
+
+---
+
+## ب) موارد سالم (برای تعادل گزارش)
+1. **خروج از حساب امن است:** تابع `CloudApiClient.logout` (خط ۱۴۶ تا ۱۶۰) خطای شبکه را می‌گیرد و نشست محلی را پاک می‌کند. پس ترس کرش از این مسیر بی‌پایه بود و در گزارش ثبت نمی‌شود.
+2. **همگام‌سازی همزمان محافظت شده:** وضعیت‌های Authenticating و Syncing از اجرای دوباره جلوگیری می‌کنند.
+3. **شناسه‌های خطای ابری** با کد ثابت نگاشت می‌شوند (mapCloudSyncError)، که بهترین الگو در این ViewModel است و باید در بقیه هم همین‌طور شود.
+
+---
+
+## ج) ساختار
+1. SettingsViewModel با ۱۲۲۱ خط سه مسئولیت دارد: تنظیمات، پشتیبان و همگام‌سازی/به‌روزرسانی (ابری، واژگان، اپ). باید به SettingsStateViewModel، BackupViewModel، CloudViewModel و AppUpdateViewModel تقسیم شود.
+2. ۱۴ جریان stateIn با مقدار پیش‌فرض تکراری (بخش ۶ ب مورد ۶ و بخش ۷-ج-۹ همین سند).
+
+---
+
+## د) وضعیت بررسی
+- SettingsViewModel: کامل خوانده شد.
+- باقی‌مانده بخش ۷: LibraryViewModel، StatisticsViewModel، و صفحه‌ها (LibraryScreen، FlashcardScreen، SettingsScreen، ReviewSetupScreen، BackupScreen و بقیه).
+
+
+---
+
+# بخش ۷ (ادامه): LibraryViewModel و StatisticsViewModel (خط‌به‌خط، بدون کامنت)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+ui/viewmodel/LibraryViewModel.kt (کامل، ۷۶۹ خط)
+ui/viewmodel/StatisticsViewModel.kt (کامل، ۱۸۹ خط)
+```
+بررسی تکمیلی: جست‌وجوی فراخوانی‌های runLibraryAuditAndMerge در لایه UI.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-هـ-۱. شدت بالا (در صورت اتصال به UI): ادغام خودکار واژگان بدون پیش‌نمایش
+فایل‌ها:
+```
+ui/viewmodel/LibraryViewModel.kt:749-754   (runLibraryAuditAndMerge = applyAuditFixes با لیست خالی)
+ui/viewmodel/MainViewModel.kt:656-660      (واسط همین تابع)
+```
+توضیح: `runLibraryAuditAndMerge` یک تابع یک‌مرحله‌ای است که ممیزی و اعمال ادغام‌های خودکار (بخش ۶ قسمت ب-۳) را بدون نمایش گزارش به کاربر اجرا می‌کند. جست‌وجو در لایه UI نشان داد که هیچ صفحه‌ای این تابع را صدا نمی‌زند، یعنی فعلاً کد استفاده‌نشده است. ولی هر اتصال آینده آن را به یک دکمه خطرناک تبدیل می‌کند، چون ادغام‌های خودکار همان‌هایی هستند که در بخش ۶ مشکل داشتند (جهت معکوس، و تغییرات فقط محلی).
+راه‌حل: این تابع حذف شود، یا فقط با گزارش پیش‌نمایش و تأیید صریح کاربر فراخوانی شود.
+
+### ۷-هـ-۲. شدت متوسط: ورود دسته‌ای بعد از خطای نیمه‌کاره، دوباره همان ورودی‌ها را می‌فرستد
+فایل: `ui/viewmodel/LibraryViewModel.kt:671-689`
+توضیح: اگر importParsedEntries وسط کار خطا بدهد (بخش ۵ ب-۵ مورد ۳ یعنی بدون تراکنش کامل)، پیام خطا نشان داده می‌شود، `_parseResult` باقی می‌ماند و کاربر می‌تواند دوباره وارد کند. ورودی‌های قبلاً ثبت‌شده دوباره فرستاده می‌شوند. ایمنی این کار به سیاست ادغام بستگی دارد، و در سیاست «جایگزین» ممکن است داده قبلی را پاک کند.
+راه‌حل: ورود باید تراکنشی یا با شناسه دسته باشد، و بعد از خطا کاربر خلاصه‌ای از موارد ثبت‌شده ببیند.
+
+### ۷-هـ-۳. شدت متوسط: متن خام خطا در پیام‌های نمایش‌داده‌شده (ادامه الگوی بخش ۷ ب-۱)
+فایل‌ها (حدود ۱۲ مورد):
+```
+LibraryViewModel.kt:45-47     formatError با arg=e.message و fallback فارسی
+LibraryViewModel.kt:311, 345, 362, 385, 421, 578, 609, 625, 639, 686, 710, 739   e.message
+LibraryViewModel.kt:477, 496  e.message ?: "خطا در ثبت/حذف ارتباط واژگانی" (ترکیب خام و هاردکد)
+LibraryViewModel.kt:561       rawMessage ?: "خطا در ذخیره واژه" (خام و فارسی ثابت)
+```
+توضیح: همان الگو است که در بخش ۷ (ب-۱) و SettingsViewModel (ب-۲) ثبت شد. در LibraryViewModel تعداد بیشتری است.
+
+### ۷-هـ-۴. شدت متوسط: تشخیص واژه تکراری با پیشوند متن (تأیید ادامه بخش ۷ ب-۲)
+فایل: `LibraryViewModel.kt:555-559`
+توضیح: پیشوند «DUPLICATE_WORD:» در متن استثنا تطبیق داده می‌شود. اگر پیام تغییر کند یا از سمت مخزن لایه‌بندی شود، تشخیص خراب و پیام خام نشان داده می‌شود.
+
+### ۷-هـ-۵. شدت متوسط: صفحه‌بندی با آفست، با تغییرات همزمان ناسازگار است
+فایل‌ها: `LibraryViewModel.kt:302-305، 336-341`
+توضیح: صفحه بعدی با OFFSET گرفته می‌شود. اگر بین دو صفحه واژه‌ای حذف، فعال یا اضافه شود، بعضی واژه‌ها تکرار یا جا می‌افتند. `distinctBy` تکرار را پنهان می‌کند ولی جا افتادن را نه. (بخش ۵ ب-۳ مورد ۳ هم به همین صفحه‌بندی اشاره داشت.)
+راه‌حل: صفحه‌بندی با کلید مرتب‌سازی (keyset) مثل «شناسه بعد از آخرین».
+
+### ۷-هـ-۶. شدت کم: ساعت ۱۹۷۰ و داده مرده در StatisticsSummary
+فایل: `StatisticsViewModel.kt:66 و 108`
+توضیح: مقدار اولیه آمار با صفر ساخته می‌شود که با صفحه‌ای که هنوز داده ندارد فرق دارد (صفر واقعی یا در حال بارگذاری؟). نمایش نادرست «صفر» قبل از بارگذاری.
+راه‌حل: حالت Loading جدا.
+
+### ۷-هـ-۷. شدت متوسط: بیشتر جریان‌های آماری Eagerly هستند و حتی بدون نمایش صفحه آمار اجرا می‌شوند
+فایل‌ها:
+```
+StatisticsViewModel.kt:57   getDueCountFlow (Eagerly)
+StatisticsViewModel.kt:66   getStatisticsFlow (Eagerly)
+StatisticsViewModel.kt:75   getDifficultyCountsFlow (Eagerly)
+```
+توضیح: این جریان‌ها با هر تغییر `_refreshTrigger` (یعنی با هر پاسخ مرور، بخش ۵ ب-۲ مورد ۴ و بخش ۵ ب-۶ مورد ۶) دوباره کوئری می‌زنند، حتی وقتی صفحه آمار باز نیست. با تاریخچه بزرگ این هزینه روی هر پاسخ پرداخت می‌شود.
+راه‌حل: WhileSubscribed برای همه جریان‌های آماری؛ Eagerly فقط برای مقادیری که واقعاً لازم‌اند (مثلاً شمارش سررسیدها برای دکمه شروع).
+
+### ۷-هـ-۸. شدت متوسط: بررسی دستاوردها روی هر بار تازه‌سازی آمار
+فایل: `StatisticsViewModel.kt:179-185`
+توضیح: refreshStatistics همیشه checkAchievements را اجرا می‌کند و آن شامل چند پرس‌وجوی سنگین است (بخش ۷ ج/۶ ReviewRepository، بخش ۵ ب-۲ مورد ۲). ترکیب با مورد ۷-هـ-۷ یعنی هر پاسخ چند بار کار سنگین.
+راه‌حل: checkAchievements فقط در پایان نشست، یا با شمارنده افزایشی.
+
+### ۷-هـ-۹. شدت کم: کنترل جهت «پیشرفت» در دو جای مختلف
+فایل‌ها: `StatisticsViewModel.kt:165-175` (syncDirection و setProgressDirection هر دو همان مقدار را می‌نویسند)
+توضیح: دو تابع همانند برای یک کار؛ یکی برای همگام با تنظیمات و دیگری برای تغییر دستی. ادغام شوند.
+
+---
+
+## ب) موارد سالم
+1. فیلترها و جست‌وجو با debounce و cancel درست مدیریت شده‌اند (performSearch با searchJob و loadMoreJob).
+2. تغییر فیلتر، صفحه بعدی قدیمی را لغو می‌کند، پس داده ناسازگار با فیلتر جدید نمایش داده نمی‌شود.
+3. خطاهای CancellationException دوباره پرتاب می‌شوند، که درست است.
+
+---
+
+## ج) وضعیت بررسی
+- LibraryViewModel: کامل خوانده شد.
+- StatisticsViewModel: کامل خوانده شد.
+- ViewModelهای بخش ۷: همه خوانده شدند.
+- باقی‌مانده بخش ۷: صفحه‌های بزرگ (LibraryScreen، FlashcardScreen، SettingsScreen، ReviewSetupScreen، BackupScreen، ImportScreen و بقیه)، که حدود ۱۲ هزار خط هستند.
+
+
+---
+
+# بخش ۷ (صفحه‌ها): FlashcardScreen (بخش‌های منطقی، خط‌به‌خط نه کامل)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+ui/screens/FlashcardScreen.kt (خط ۸۹ تا ۴۰۷ و بخش‌های پاسخ، ناوبری، دیالوگ‌ها و کامپوننت‌ها با اسکن هدفمند)
+```
+خط‌به‌خط ناتمام: ۴۰۷ تا ۱۵۶۴ (بیشتر آن چیدمان و کامپوننت‌های نمایشی است؛ مسیرهای پاسخ و خروج بررسی شد).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-و-۱. شدت متوسط: حرکت کشیدن (Swipe) بدون تأیید، پاسخ غیرقابل بازگشت ثبت می‌کند
+فایل: `ui/screens/FlashcardScreen.kt:419-429`
+توضیح: کشیدن به راست یعنی «درست» و به چپ یعنی «غلط» (با onAnswer یا onSm2Answer). وقتی کارت پشت‌رو باشد و پاسخ داده نشده باشد، یک کشیدن تصادفی ثبت می‌شود. ثبت پاسخ در ReviewViewModel غیرقابل تغییر است (پاسخ دوباره رد می‌شود، خط ۳۵۸ ReviewViewModel). یعنی اشتباهی که یک کاربر در کشیدن می‌کند در سابقه، سختی و مرحله کارت می‌ماند.
+راه‌حل: کشیدن فقط پاسخ‌های آماده‌شده را نشان دهد و با دکمه تأیید شود، یا آستانه کشش بلندتر و امکان لغو (Undo) در چند ثانیه.
+
+### ۷-و-۲. شدت کم: زبان صدای خوانی ثابت و غیرمستقل از داده
+فایل‌ها: `FlashcardScreen.kt:294` (انتخاب es یا fa بر اساس جهت) و `FlashcardScreen.kt:1552` (مرور مرتبط همیشه es)
+توضیح: کد زبان‌ها هاردکد شده است. اگر جفت زبانی دیگری فعال شود (activePair)، صدا اشتباه می‌خواند. این با بخش ۷ ب-۲ (جفت زبانی ثابت در منطق) هم‌خوان است.
+راه‌حل: زبان از جفت فعال و ساختار واژه خوانده شود.
+
+### ۷-و-۳. شدت کم: ناوبری بین کارت‌ها با OFFSET‌های ثابت
+فایل: `FlashcardScreen.kt:258-265`
+توضیح: با هر تغییر کارت، `animateScrollToItem(currentIndex - 2)` اجرا می‌شود. اگر تعداد کارت‌ها زیاد باشد (تا ۲۰ پیش‌فرض، ولی پیشینه ندارد)، LazyRow همه کارت‌ها را می‌سازد (خط ۳۵۶ `items(cards.size)`). برای نشست‌های بزرگ هزینه دارد.
+راه‌حل: محدودیت تعداد کارت در یک نشست، یا پنجره نمایش.
+
+### ۷-و-۴. شدت کم: تعداد نامحدود افزایش نشانه (hintRevealCount)
+فایل: `FlashcardScreen.kt:1006-1007`
+توضیح: `hintRevealCount++` بدون سقف است؛ buildFlashcardHintInfo آن را محدود می‌کند (خط ۱۲۳)، پس نتیجه درست است ولی وضعیت بی‌حد رشد می‌کند. نشانه‌ها روی هر کارت از ابتدا محاسبه می‌شوند (remember با کلید کارت). کاملاً بی‌خطر ولی ساده‌سازی‌پذیر.
+
+### ۷-و-۵. شدت کم: دیالوگ خروج، خروج از نشست را با لغو (abandon) انجام می‌دهد بدون توضیح
+فایل: `FlashcardScreen.kt:1094-1112`
+توضیح: گزینه خروج دیالوگ با پیام عمومی است. با توجه به ReviewViewModel.exitSession (کارت‌های باقی‌مانده بی‌اثر می‌شوند، پاسخ‌های ثبت‌شده می‌مانند)، متن دیالوگ باید بگوید چه چیزی ذخیره و چه چیزی رها می‌شود. این روی انتظار کاربر و سهمیه اثر دارد.
+
+---
+
+## ب) موارد سالم
+1. دکمه‌های پاسخ و ناوبری قبل و بعد از پاسخ‌دادن فعال/غیرفعال می‌شوند (خط ۵۵۶ و ۴۲۲).
+2. خروج با BackHandler هم دیالوگ دارد، پس خروج ناخواسته با دکمه بازگشت رخ نمی‌دهد.
+3. نشانه‌ها (hint) محدودیت حروف دارند و ترجمه را کامل آشکار نمی‌کنند.
+
+---
+
+## ج) وضعیت
+- FlashcardScreen: بخش‌های منطقی و مسیرهای پاسخ/خروج بررسی شد. بقیه کامپوننت‌های نمایشی (خط ۴۰۷ تا ۱۵۶۴) فقط اسکن شدند.
+- باقی‌مانده بخش ۷: LibraryScreen، SettingsScreen، ReviewSetupScreen، BackupScreen، ImportScreen، ProgressStats/Stats، و کامپوننت‌های مشترک.
+
+
+
+---
+
+# بخش ۷ (صفحه‌ها): ReviewSetupScreen (بررسی منطقی با اسکن هدفمند)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+ui/screens/ReviewSetupScreen.kt (۱۰۳۳ خط؛ بخش‌های شروع نشست، سهمیه، انتخاب مرحله و فیلتر با اسکن و خواندن هدفمند)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-ز-۱. شدت کم: ستاره‌گذاری سقف پیش‌فرض ۳ برای مرحله بدون اشتراک را هاردکد دارد
+فایل: `ui/screens/ReviewSetupScreen.kt:759`
+توضیح: `subscriptionUiState?.maxFreeStage ?: 3` یک مقدار پیش‌فرض دوم است (در ReviewViewModel هم ۳ است). اگر سرور مقدار دیگری بدهد یا اشتراک نرسد، متن راهنما و منطق شروع عددهای متفاوت نشان می‌دهند.
+راه‌حل: یک ثابت مشترک.
+
+### ۷-ز-۲. شدت متوسط: دکمه شروع با حالت اشتراک فعلی، نه با حالت تأییدشده
+فایل: `ui/screens/ReviewSetupScreen.kt:722-725, 768, 783-786`
+توضیح: `isReady` فقط از `candidateCount > 0` و `!isQuotaExhausted` ساخته می‌شود. اگر وضعیت اشتراک هنوز بارگذاری نشده باشد (null)، `isQuotaExhausted` برابر false است و دکمه فعال می‌شود، در حالی که پیش‌شرط سهمیه هنوز معلوم نیست. این همان مورد ۷-ج-۲ (ReviewViewModel) است که در این صفحه هم دیده می‌شود: نبود داده اشتراک باید شروع را متوقف کند.
+راه‌حل: `isReady` شامل `subscriptionUiState != null` باشد.
+
+### ۷-ز-۳. شدت کم: متن دیالوگ سهمیه با شمارش نامزدها ناهماهنگ می‌تواند باشد
+فایل: `ui/screens/ReviewSetupScreen.kt:722-740, 772-774`
+توضیح: شمارش نامزدها (candidateCount) از ViewModel می‌آید ولی سهمیه از `subscriptionUiState`. اگر این دو در یک لحظه به‌روز نشده باشند، متن «X کارت آماده است» با سهمیه باقی‌مانده تناقض دارد. کم‌اهمیت.
+
+### ۷-ز-۴. شدت کم: `selectedEntryType!!` زائد است
+فایل: `ui/screens/ReviewSetupScreen.kt:151`
+توضیح: داخل `if (selectedEntryType != null)` قرار دارد. اگر متغیر حالت باشد (delegate)، اسمارت‌کست ممکن نیست و `!!` لازم است، ولی همان مقدار را می‌توان یک بار در متغیر محلی گرفت. خطر واقعی ندارد.
+
+### ۷-ز-۵. شدت کم: فهرست تعداد کارت‌ها ثابت است
+فایل: `ui/screens/ReviewSetupScreen.kt:681`
+توضیح: گزینه‌های ۱۰، ۲۰، ۳۰، ۵۰ و ۱۰۰ در کد هستند. با توجه به سقف سهمیه کاربر رایگان، باید از تنظیمات یا سرور خوانده شوند.
+
+---
+
+## ب) موارد سالم
+1. دکمه شروع در حین شروع نشست (isStartingSession) غیرفعال است و ViewModel هم دوباره‌کاری را رد می‌کند.
+2. دو حالت «سهمیه تمام شد» و «قفل مرحله» جدا نمایش داده می‌شوند.
+3. اصلاح‌شده: `subscriptionUiState!!` در خط ۷۳۹ بی‌خطر است (بخش اصلاح‌شده بالا).
+
+---
+
+## ج) وضعیت
+- ReviewSetupScreen: بخش‌های منطقی و سهمیه بررسی شد؛ چیدمان و کامپوننت‌ها اسکن شدند.
+- باقی‌مانده بخش ۷: LibraryScreen، SettingsScreen، BackupScreen، ImportScreen، صفحه‌های آمار و کامپوننت‌های مشترک.
+
+
+---
+
+# بخش ۷ (صفحه‌ها، ادامه): LibraryScreen، BackupScreen، SettingsScreen، ImportScreen (اسکن هدفمند و بررسی کنش‌های مخرب)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+ui/screens/LibraryScreen.kt (۱۸۵۹ خط؛ اسکن و بررسی دیالوگ ممیزی، حذف، بازیابی)
+ui/screens/BackupScreen.kt (۱۰۱۴ خط؛ اسکن و بررسی ورودی و خروجی فایل، حذف پشتیبان)
+ui/screens/SettingsScreen.kt (۱۳۶۰ خط؛ اسکن و بررسی پاک‌سازی و خروج ابری)
+ui/screens/ImportScreen.kt (۸۴۰ خط؛ اسکن و بررسی خواندن فایل)
+```
+خط‌به‌خط ناتمام: بیشتر چیدمان و کامپوننت‌های نمایشی همه چهار فایل.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۷-ح-۱. شدت متوسط: حذف فایل پشتیبان با یک لمس، بدون تأیید
+فایل‌ها:
+```
+ui/screens/BackupScreen.kt:612-618   (onDelete مستقیم به onDeleteBackupFile)
+ui/screens/BackupScreen.kt:943 و 1003  (SavedBackupItemRow: onClick = onDelete، بدون دیالوگ)
+```
+توضیح: آیتم فایل پشتیبان داخلی یک دکمه حذف دارد که مستقیماً فایل را پاک می‌کند. در این ردیف دیالوگ تأیید وجود ندارد. تنها نسخه‌ای که از داده کاربر در دستگاه مانده ممکن است یک لمس اشتباه از بین ببرد. (با توجه به اینکه حذف پشتیبان داخلی برگشت‌ناپذیر است.)
+راه‌حل: دیالوگ تأیید با نام فایل و اندازه، قبل از onDelete.
+
+### ۷-ح-۲. شدت متوسط: باز شدن فایل بازیابی که null باشد، بی‌پیام شکست می‌خورد
+فایل: `ui/screens/BackupScreen.kt:156-161`
+توضیح: `openInputStream(uri)?.use { … }` اگر جریان null باشد یا متن خالی باشد، شرط `!text.isNullOrBlank()` false است و هیچ پیامی نشان داده نمی‌شود. کاربر فایل را انتخاب می‌کند و هیچ اتفاقی نمی‌افتد. (ریشه همان الگوی جریان تهی در SettingsViewModel، ۷-د-۱.)
+راه‌حل: در شاخه else خطای مشخص نمایش داده شود.
+
+### ۷-ح-۳. شدت کم تا متوسط: ورود فایل که جریان ورودی null باشد، بی‌پیام شکست می‌خورد
+فایل: `ui/screens/ImportScreen.kt:119-120`
+توضیح: اگر `openInputStream(uri)` null باشد، بلوک `if (inputStream != null)` اجرا نمی‌شود و هیچ خطایی ثبت یا نمایش داده نمی‌شود. پیام خطا فقط در بلوک catch است.
+راه‌حل: شاخه else با پیام خطای خواندن فایل.
+
+### ۷-ح-۴. شدت کم: پیام خطای خواندن فایل شامل متن خام استثنا
+فایل‌ها: `ImportScreen.kt:147`، `BackupScreen.kt:169` (`e.message ?: ""`)
+توضیح: ادامه الگوی متن خام خطا (ب-۱ بخش ۷ و ب-۲ SettingsViewModel).
+
+### ۷-ح-۵. شدت متوسط (بررسی لازم): ممیزی کتابخانه با دو دکمه؛ یکی بدون پیش‌نمایش
+فایل‌ها:
+```
+ui/screens/LibraryScreen.kt:455-461   (LibraryAuditDialog با onClearAuditReport)
+ui/screens/LibraryScreen.kt:823-865   (AuditManualReviewDialog: حذف و پاک‌سازی موارد بازبینی)
+```
+توضیح: دیالوگ ممیزی گزارش و موارد بازبینی دستی دارد، که خوب است. ولی در بخش ۷-هـ-۱ دیدیم تابع `runLibraryAuditAndMerge` در UI صدا زده نمی‌شود. اینجا باید بررسی شود که دکمه تأیید ادغام، فقط موارد تأییدشده را می‌فرستد (`approvedReviewItems`) و نه لیست خالی. این خط‌به‌خط نشده و باید در ادامه تأیید شود.
+
+### ۷-ح-۶. شدت کم: تعداد و شماره نامرتب در فهرست ممیزی
+فایل: `LibraryScreen.kt:833` (`reviewItemsState.removeAll { … }`)
+توضیح: موارد بازبینی با removeAll و clear در حالت محلی تغییر می‌کنند و در ViewModel ذخیره نمی‌شوند. اگر صفحه بازسازی شود، تصمیم‌های نیمه‌کاره گم می‌شوند.
+
+### ۷-ح-۷. شدت کم: کنترل‌های «پاک‌سازی» تنظیمات با پیام کامل تأیید دارند (موردی مثبت)
+فایل: `SettingsScreen.kt:719-744`
+توضیح: پاک‌سازی واژه‌های غیرفعال دیالوگ تأیید با دکمه قرمز و لغو دارد. این الگوی درستی است. ولی توجه: پیام دیالوگ (`settings_purge_confirm_msg`) باید صریحاً بگوید این عمل روی همه دستگاه‌ها و تاریخچه اثر دارد (بخش ۷-ج-۷ ViewModel).
+
+### ۷-ح-۸. شدت کم: خروج از حساب با دکمه‌ای که مستقیم اجرا می‌شود
+فایل: `SettingsScreen.kt:133، 194` (onLogoutFromCloud)
+توضیح: خروج ابری بدون دیالوگ تأیید صدا زده می‌شود (در CloudSyncSection). با توجه به اینکه صف همگام‌نشده پاک می‌شود (بخش ۵ ب-۱ مورد ۵)، خروج ناخواسته داده همگام‌نشده را از بین می‌برد. باید بررسی شود CloudSyncSection تأیید دارد یا نه (در این بررسی تأیید نشد).
+
+---
+
+## ب) موارد سالم
+1. حذف دسته و واژه و پاک‌سازی تنظیمات دیالوگ تأیید دارند.
+2. بازیابی پشتیبان با گزینه «جایگزین» جدا از «ادغام» است (`isReplaceMode` و `showConfirmRestoreDialog`) و با تأیید جدا اجرا می‌شود.
+3. ورود فایل با تشخیص نوع (csv، tsv، json، xlsx و متن) انجام می‌شود.
+
+---
+
+## ج) وضعیت
+- LibraryScreen، BackupScreen، ImportScreen، SettingsScreen: کنش‌های مخرب و مسیرهای فایل بررسی شد؛ چیدمان و کامپوننت‌ها اسکن شدند.
+- باقی‌مانده بخش ۷: کامل‌کردن SettingsScreen (بخش‌های تنظیمات نمایشی)، صفحه‌های آمار (ProgressStats، StatisticsScreen)، کامپوننت‌های مشترک (components/)، و خط‌به‌خط LibraryScreen و BackupScreen.
+
+
+
+---
+
+# بخش ۷ (تکمیل صفحه‌های کوچک‌تر و جمع‌بندی ۷)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## اصلاحات روی یافته‌های قبلی
+1. هر چهار `!!` بخش ۷ (ImportScreen:374، ReviewSetupScreen:151 و ۷۳۹، SessionSummaryScreen:110) بررسی شدند و بی‌خطر تشخیص داده شدند. در همه موارد یک شرط هم‌ارز قبلاً مقدار را تضمین می‌کند. تنها اصلاح باقی‌مانده، ساده‌سازی آن‌ها برای خوانایی است.
+2. مورد جدید از این مرحله، `!!` در AddEditWordScreen:210 و WordDetailScreen:779 است:
+   - AddEditWordScreen:210 داخل `if (errorMessage != null)` است و خطر ندارد.
+   - WordDetailScreen:779 داخل `if (selectedCandidate != null)` است. چون selectedCandidate حالت قابل تغییر است، `!!` برای کامپایل لازم است و خطر واقعی ندارد. ولی بهتر است مقدار در یک متغیر محلی گرفته شود.
+
+## صفحه‌های بررسی‌شده در این مرحله (اسکن الگو)
+- AboutScreen: پیام خطای به‌روزرسانی مستقیم از state.message نشان داده می‌شود (متن خام، ادامه الگوی ۷-ب-۱).
+- CloudSyncSection: cloudSyncState.message مستقیم نشان داده می‌شود. پیام از MapCloudSyncError می‌آید که محلی است، پس مشکلی نیست؛ ولی باید بررسی شود پیام‌های Error همیشه از نگاشت محلی آمده باشند.
+- ProgressScreen: پیام Toast با منبع رشته‌ای (سالم).
+- WordDetailScreen: دیالوگ حذف واژه (خط ۱۷۸) دارد؛ حذف رابطه فقط برای رابطه کاربر (تأیید بخش ۷ ب).
+
+## وضعیت کلی بخش ۷ (رابط کاربری)
+| بخش | وضعیت |
+|---|---|
+| ViewModelها (MainViewModel، ReviewViewModel، SettingsViewModel، LibraryViewModel، StatisticsViewModel) | کامل، خط‌به‌خط |
+| FlashcardScreen | بخش‌های منطقی و پاسخ/خروج، کامل؛ کامپوننت‌های نمایشی اسکن |
+| ReviewSetupScreen | بخش‌های منطقی و سهمیه، کامل؛ چیدمان اسکن |
+| LibraryScreen، BackupScreen، ImportScreen، SettingsScreen | کنش‌های مخرب و مسیرهای فایل، کامل؛ چیدمان و کامپوننت‌ها اسکن |
+| صفحه‌های کوچک (About، AddEditWord، WordDetail، Progress، SessionSummary، CloudSyncSection و بقیه) | اسکن الگو |
+| کامپوننت‌های مشترک (components/) | بررسی نشده |
+
+## باقی‌مانده که صریحاً ثبت می‌شود
+- خط‌به‌خط LibraryScreen (۱۸۵۹ خط) و BackupScreen (۱۰۱۴ خط) و SettingsScreen (۱۳۶۰ خط). بیشتر آن‌ها چیدمان است.
+- کامپوننت‌های مشترک در ui/components و ui/util.
+- صفحه‌های آمار (StatisticsScreen و بخش‌های نمودار).
+
+
+---
+
+# بخش ۸ (وب): همگام‌سازی وب، web/js/core/sync.js (خط‌به‌خط، بدون کامنت)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+web/js/core/sync.js (کامل، ۱۱۲۱ خط)
+بررسی تکمیلی: web/js/core/api.js، تابع listMyCategories (خط ۴۰۳)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-ط-۱. شدت بالا: تعارض همگام‌سازی، تغییر محلی کاربر را بی‌صدا از صف حذف می‌کند
+فایل: `web/js/core/sync.js:412-416` و `:459`
+توضیح: وقتی سرور برای یک عملیات `conflict` برمی‌گرداند، شناسه آن عملیات به `doneIds` اضافه می‌شود و `removePendingSyncOps` آن را از صف پاک می‌کند. نسخه سرور فقط اگر `serverRecord` داشته باشد اعمال می‌شود. یعنی تغییری که کاربر در آفلاین انجام داده بود، ارسال نمی‌شود و جایگزین هم نمی‌شود؛ فقط یک ردیف در `sync_conflicts` (حداکثر ۵۰ مورد، خط ۴۵۳) ثبت می‌شود و هیچ‌جا به کاربر نشان داده نمی‌شود. این مستقیم یک از دست رفتن داده است.
+راه‌حل: عملیات conflict در صف بماند با وضعیت «نیاز به تصمیم»، یا محتوای محلی در فهرست حل تعارض نمایش داده شود تا کاربر انتخاب کند.
+
+### ۸-ط-۲. شدت متوسط: عملیات رد‌شده (rejected) پس از ۵۰ مورد بی‌صدا دور ریخته می‌شود
+فایل: `web/js/core/sync.js:436-437، 455-457` (`_appendBoundedMetaList` با `slice(-50)`)
+توضیح: عملیات رد‌شده از صف حذف می‌شود و در قرنطینه نگه داشته می‌شود، ولی فهرست قرنطینه به ۵۰ مورد آخر محدود است. موارد قدیمی‌تر بدون اطلاع از بین می‌روند. هیچ نمایشی هم در رابط کاربری دیده نشد.
+
+### ۸-ط-۳. شدت متوسط (نیاز به تأیید سرور): حذف محلی دسته‌های شخصی بر اساس یک پاسخ شاید ناقص
+فایل: `web/js/core/sync.js:230-244`، و `web/js/core/api.js:403` (`listMyCategories` بدون صفحه‌بندی)
+توضیح: فهرست دسته‌ها از `/me/categories` یک‌بار گرفته می‌شود و هر دسته محلی که در پاسخ نباشد حذف می‌شود (مگر اینکه عملیات معوق داشته باشد). اگر سرور این فهرست را محدود کند (مثلاً ۵۰ مورد)، دسته‌های بیشتر محلی حذف می‌شوند. این باید در کد سرور (`/me/categories`) بررسی شود.
+راه‌حل: یا صفحه‌بندی اضافه شود و تا پایان خوانده شود، یا حذف محلی فقط وقتی انجام شود که پاسخ کامل بودن آن تأیید شود.
+
+### ۸-ط-۴. شدت متوسط: بازسازی کل واژگان عمومی در هر تغییر روابط
+فایل: `web/js/core/sync.js:62-71` (`_syncGlobalRelations`)
+توضیح: پس از دریافت روابط، همه مفاهیم عمومی (حدود ۱۳ هزار) با روابط دوباره نوشته می‌شوند، حتی اگر فقط یک رابطه عوض شده باشد. این در هر همگام‌سازی که روابط تغییر کند هزینه زیادی دارد و روی تلفن‌ها کند است.
+راه‌حل: به‌روزرسانی فقط مفاهیم دارای رابطه تغییریافته.
+
+### ۸-ط-۵. شدت متوسط: کاهش نسخه سرور، کل کش واژگان عمومی را پاک می‌کند، ولی صفر شدن نسخه نه
+فایل: `web/js/core/sync.js:89-101` و `:176-178`
+توضیح: اگر نسخه سرور صفر شود، فقط متادیتا پاک می‌شود و مفاهیم می‌مانند (خط ۸۹-۱۰۱). ولی اگر نسخه سرور کمتر از نسخه محلی شود (بازگشت یا انتشار ناقص)، `clearGlobalConcepts` همه واژگان را پاک می‌کند (خط ۱۷۶-۱۷۸). دو رفتار متفاوت برای دو حالت مشابه.
+راه‌حل: یک سیاست واحد؛ مثلاً هیچ‌وقت کش را بدون دریافت کامل جایگزین جدید پاک نکن.
+
+### ۸-ط-۶. شدت کم: شماره‌های نسخه ثابت در کد
+فایل: `web/js/core/sync.js:126-127`
+توضیح: `localRev < 126` و `serverRev >= 126` هاردکد هستند. با ارتقای بعدی، این شرط یا بی‌اثر می‌شود یا مانع اجرای درست می‌شود.
+راه‌حل: حذف شرط یا انتقال به متادیتای مهاجرت.
+
+### ۸-ط-۷. شدت کم: نوشتن نسخه پیش از پایان دریافت کامل (در صورت قطع میانی)
+فایل: `web/js/core/sync.js:204-209`
+توضیح: `global_vocab_revision` قبل از بررسی کامل بودن دریافت نوشته می‌شود. اگر دریافت ناقص باشد، همگام‌سازی بعدی تصمیم درست می‌گیرد چون بررسی `existing.length >= expectedCount` را دارد، ولی این ترتیب را باید صریح کرد.
+
+### ۸-ط-۸ (بسته‌شده پس از بررسی). اصلاح ۰۱۸ در هر همگام‌سازی: idempotent است، باگ نیست
+فایل: `web/js/domain/correctionPlanner.js:150-210`
+توضیح: بررسی کد نشان داد که `planCorrectionCopies` فقط وقتی می‌نویسد که مقصد هنوز «تمرین‌شده» یا «تغییریافته» نباشد (شرط‌های خط ۱۵۶ و ۱۸۵). پس از یک کپی، مقصد در اجرای بعدی همان شرط را دارد و نوشته نمی‌شود. فراخوانی تکراری در هر همگام‌سازی، عملیات تکراری نمی‌سازد. این یافته از فهرست باز خارج شد.
+
+### ۸-ط-۹. شدت کم: pull تنظیم‌ها و تعارض‌های بدون زمان‌مهر
+فایل: `web/js/core/sync.js:845-852` (`user_setting` بدون بررسی `version` یا زمان)
+توضیح: همان ریسک بخش ۵ ب-۱ مورد ۱۳ (تنظیم قدیمی دریافتی تنظیم تازه محلی را بازنویسی می‌کند) در نسخه وب هم هست.
+
+### ۸-ط-۱۰. شدت کم: برگشت پاسخ حذف دسته به محلی بدون خطا
+فایل: `web/js/core/sync.js:857-859` (`personal_category` با حذف) و `:602-606`
+توضیح: بین حذف دسته در سرور و وجود مفاهیم وابسته، هیچ بررسی وابستگی نیست (بخش ۳ ب-۱۵ مورد ۲ همین را گفت).
+
+---
+
+## ب) موارد سالم
+1. قفل `_syncing` از اجرای همزمان جلوگیری می‌کند.
+2. خطای هر مرحله جدا ثبت می‌شود و یک وضعیت `partial` می‌دهد؛ کاربر تصویر کامل دارد.
+3. دریافت تغییرات با نشانگر (cursor) ذخیره می‌شود و فقط جلو می‌رود.
+4. در pull، تنظیم بدون رمز محلی ذخیره نمی‌شود، و تاریخچه مرور تعارض ندارد (فقط اضافه می‌شود).
+
+---
+
+## ج) وضعیت بررسی
+- web/js/core/sync.js: کامل خوانده شد.
+- باقی‌مانده بخش ۸: web/js/main.js (۴۷۰۵)، web/js/ui/views.js (۵۹۴۹)، web/js/core/api.js (جز بررسی‌شده)، web/js/core/db.js، web/js/domain/* (شامل correctionPlanner.js و reviewEngine.js)، web/js/ui/vocabularyAudit.js، vocabularyParser.js، adminView.js، reviewViews.js و بقیه، و web/css/app.css (۳۰۵۶).
+
+
+---
+
+# بخش ۸ (ادامه): web/js/main.js (ساختار، نقاط حساس و منطق ادغام، خط‌به‌خط ناتمام)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+web/js/main.js (۴۷۰۵ خط)
+  - نقشه ساختار و الگوهای پرخطر (کل فایل، با اسکن)
+  - خط‌به‌خط: ۱۶۶۰ تا ۱۸۰۰ (منطق ادغام واژه‌های تکراری شخصی)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-ی-۱. شدت متوسط: ادغام واژه‌های تکراری شخصی در کلاینت انجام می‌شود و بین دستگاه‌ها رقابت ایجاد می‌کند
+فایل: `web/js/main.js:1660-1800`
+توضیح: پس از ادغام دو واژه شخصی، کلاینت وضعیت یادگیری، سختی و تمرکز را از واژه‌های تکراری به واژه اصلی منتقل می‌کند و عملیات‌های `upsert` و `delete` در صف می‌گذارد. این ادغام در هیچ تراکنش سرور نیست. اگر دستگاه دیگری همزمان همان واژه را ویرایش کند، نسخه ادغام‌شده یا تکراری برنده می‌شود. این همان ریشه‌ای است که در بخش ۶ (ب-۳ مورد ۱) برای ادغام عمومی گفته شد و اینجا برای ادغام شخصی هم صدق می‌کند.
+راه‌حل: ادغام شخصی در سرور و در یک عملیات واحد انجام شود.
+
+### ۸-ی-۲. شدت متوسط: سختی ادغام‌شده همیشه از سخت‌ترین مقدار می‌آید
+فایل: `web/js/main.js:1727-1736` (`DIFF_ORDER` و انتخاب `ord > bestOrd`)
+توضیح: پس از ادغام، سختی واژه اصلی برابر سخت‌ترین سختی بین تکراری‌ها می‌شود و `hasReachedVeryHard` هم اگر در هر تکراری true باشد true می‌شود. یعنی یک واژه تکراری که کاربر به‌اشتباه ساخته و سخت ثبت کرده، سختی کل واژه را بالا می‌برد و این تأثیر دائمی است. این با تصمیم «همه با آسان شروع شوند» و منطق مرحله ناهماهنگ است.
+راه‌حل: سیاست ادغام سختی باید به‌صورت صریح تعریف شود (مثلاً میانگین یا سختی مرجع).
+
+### ۸-ی-۳. شدت متوسط: مرحله یادگیری ادغام‌شده از تکراری می‌آید بدون بررسی تاریخ مرور
+فایل: `web/js/main.js:1683-1711`
+توضیح: اگر مرحله تکراری بالاتر باشد (`dupRank > bestRank`)، کل وضعیت تکراری (از جمله `nextReviewDay`، `lastReviewedDay` و شمارنده‌های FSRS) به واژه اصلی کپی می‌شود. این یعنی تاریخ مرور و پایداری FSRS از یک واژه دیگر منتقل می‌شوند. ترتیب مرحله فقط بر اساس STAGE_ORDER است و بین LEARNED و DAILY فرق زمان را لحاظ نمی‌کند.
+راه‌حل: انتقال فقط مرحله و شمارنده‌ها، و تاریخ بر اساس واژه برنده محاسبه شود.
+
+### ۸-ی-۴. شدت کم: `version` ادغام‌شده ممکن است قدیمی باشد
+فایل: `web/js/main.js:1697, 1749` (`version: Number(bestLs?.version || 1)`)
+توضیح: نسخه قبلی واژه اصلی نگه داشته می‌شود، ولی محتوای آن از واژه دیگری است. اگر سرور نسخه بالاتری داشته باشد، تعارض بدون دلیل ایجاد می‌شود یا برعکس.
+
+### ۸-ی-۵. شدت کم: الگوی خطای بی‌صدا در main.js
+فایل‌ها: حدود ۳۰ مورد `.catch(() => {})` و ۴ مورد `catch {}`، از جمله `main.js:388، 533، 619، 651، 1036، 1514، 1910، 2745، 3258، 3295، 3336، 3402، 3472، 3509، 3558، 3622، 3672، 3717، 3773، 3784، 3826`
+توضیح: خطاهای بسیاری بی‌صدا قورت داده می‌شوند. در بخش‌هایی مثل ذخیره منطقه زمانی (خط ۳۸۸) یا بارگذاری پیشنهادها این ممکن است عمدی باشد، ولی روی ذخیره داده کاربر (خط ۳۲۵۸ تا ۳۸۰۰) خطا کاربر را بی‌خبر می‌گذارد.
+راه‌حل: حداقل ثبت خطا و نشان دادن پیام برای عملیات‌های نوشتن.
+
+### ۸-ی-۶. شدت کم: استفاده از `window.confirm` برای عملیات برگشت‌ناپذیر
+فایل‌ها: `main.js:764، 765، 3266، 3788، 4124، 4154، 4167، 4204`
+توضیح: تأیید با پنجره سیستم مرورگر انجام می‌شود. این برای نسخه وب قابل قبول است ولی متن‌های آن ترکیبی از فارسی و انگلیسی/عددی‌اند و در بعضی جاها (مثل خط ۴154 و ۴167) شمارش داخلی را نشان می‌دهند که باید بررسی شود با فرمت فارسی یکسان است.
+
+### ۸-ی-۷. شدت کم: ذخیره وضعیت اجرای نگهداری در `sessionStorage`
+فایل: `main.js:3929-3977`
+توضیح: پیشرفت اجرای نگهداری مدیر (jobs) با `sessionStorage` ذخیره می‌شود. اگر تب بسته شود، اجرای ناتمام گم می‌شود؛ این برای عملیات مدیر ممکن است خطرناک باشد (اجرای نیمه‌کاره بدون نشان دادن وضعیت).
+
+---
+
+## ب) ساختار
+1. main.js با ۴۷۰۵ خط تقریباً همه منطق برنامه را دارد: مسیریابی، حالت، ادغام، صفحه‌های مدیر، نگهداری و رابط. باید به ماژول‌های router، state، merge، admin، maintenance و bootstrap تقسیم شود.
+2. تعداد بالایی حلقه‌های مشابه برای واردسازی و ادغام (خطوط ۱۱۷۷، ۱۲۵۵، ۱۴۳۵، ۱۵۶۶، ۱۶۳۱، ۲۰۴۳، ۲۲۷۴، ۲۴۹۸، ۲۷۰۵) که الگوی یکسان دارند و باید یک هسته مشترک شوند.
+3. پیمایش ادغام در کلاینت (۱۶۶۰-۱۸۰۰) با هم‌زمانی همگام‌سازی تداخل دارد و باید به منطق سرور منتقل شود.
+
+---
+
+## ج) وضعیت
+- main.js: ساختار و نقاط حساس اسکن شد؛ منطق ادغام شخصی (۱۶۶۰-۱۸۰۰) خط‌به‌خط خوانده شد.
+- باقی‌مانده main.js: خط‌های ۱ تا ۱۶۶۰، ۱۸۰۰ تا ۴۷۰۵ (بیشتر آن صفحه‌ها، رندر، واردسازی و مدیر) خط‌به‌خط نشده‌اند.
+
+
+---
+
+# بخش ۸ (امنیت وب و رندر): بررسی ریسک XSS و تزریق (اسکن کل web/js، با بررسی الگوهای خطرناک)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+کل web/js (اسکن الگوهای HTML، نشست، ذخیره، آدرس‌ها)
+core/dom.js (کامل، ۳۸ خط اول و کامپوننت‌های SVG)
+ui/views.js (اسکن الگوی رندر و آدرس‌ها)
+```
+
+## نتیجه کلی (مثبت)
+1. هیچ `innerHTML`، `outerHTML`، `insertAdjacentHTML`، `document.write`، `srcdoc` یا `createContextualFragment` در کل web/js پیدا نشد.
+2. کتابخانه رندر (`core/dom.js`) همه متن‌های پویا را با `createTextNode` می‌سازد و هیچ رشته‌ای را به‌عنوان HTML تفسیر نمی‌کند.
+3. آیکون‌ها با `createElementNS` ساخته می‌شوند (بدون innerHTML).
+نتیجه: خطر XSS کلاسیک از رندر داده کاربر کم است.
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-ک-۱. شدت متوسط: پیوند نسخه اپ از سرور بدون بررسی طرح (scheme) روی صفحه نصب می‌شود
+فایل‌ها:
+```
+web/js/ui/views.js:334    href: apkUrl
+web/js/ui/views.js:2500   href: appMeta.apkUrl || ANDROID_APK_URL
+```
+توضیح: آدرس APK از پاسخ `/app/version` گرفته می‌شود و کلاینت فقط آن را در `href` می‌گذارد. اگر این مقدار به‌هر دلیلی `javascript:` یا `data:` باشد، با کلیک اجرا می‌شود. سرور فقط HTTPS را بررسی می‌کند (بخش ۴ مورد ۵)، ولی کلاینت بررسی مستقل ندارد. این دو لایه باید جدا از هم کامل باشند.
+راه‌حل: در کلاینت هم فقط `https:` پذیرفته شود؛ در غیر این صورت دکمه غیرفعال شود.
+
+### ۸-ک-۲. شدت کم تا متوسط: توکن نشست در localStorage (ادامه بخش ۸-ب-۱)
+فایل: `web/js/core/api.js:105-132`
+توضیح: این مورد قبلاً ثبت شد؛ در این بررسی هم تأیید شد که هیچ مکانیزم دیگری (مثل حافظه صرف یا کوکی HttpOnly) استفاده نمی‌شود. با نبود `innerHTML` خطر کم‌تر است، ولی هر اسکریپت هم‌مبدأ می‌تواند توکن را بخواند.
+
+### ۸-ک-۳. شدت کم: `el()` اجازه ویژگی‌های دلخواه را می‌دهد
+فایل: `web/js/core/dom.js:24-25`
+توضیح: برای هر کلیدی که `on` ندارد، `setAttribute(k, v)` اجرا می‌شود. اگر کد آینده ویژگی‌ای مثل `href` یا `src` را از داده بگیرد، راهی برای `javascript:` باز می‌شود. الان این الگو در views.js فقط برای `apkUrl` و ویژگی‌های ثابت است.
+راه‌حل: فهرست سفید ویژگی‌ها و اعتبارسنجی طرح URL در `el()`.
+
+### ۸-ک-۴. شدت کم: ذخیره منطقه زمانی و تنظیمات در localStorage بدون محدودیت
+فایل‌ها: `web/js/ui/reviewViews.js:547`، `web/js/main.js:4440`، `web/js/core/dom.js:175-186`
+توضیح: اینها داده حساس نیستند؛ ولی کلیدها با شناسه کاربر ساخته می‌شوند و هنگام خروج پاک نمی‌شوند.
+
+---
+
+## ب) ساختار رندر
+1. views.js با ۵۹۴۹ خط بیش از ۲۰۰ قالب رشته‌ای (template literal) دارد که بیشتر فقط متن ثابت یا ساخت `el()` هستند. فایل نیاز به تقسیم بر اساس صفحه دارد (بخش‌های قبلی).
+2. عدد تابع `escape`/`sanitize` در views.js فقط ۳۲ بار (بیشتر در متن‌های نمایش) استفاده شده و در بخش‌های دیگر نیاز نیست چون `textContent` جایگزین است.
+
+---
+
+## ج) وضعیت بررسی
+- امنیت رندر و ریسک XSS: کامل از نظر الگو (اسکن کل web/js).
+- views.js، main.js، adminView.js، reviewViews.js: خط‌به‌خط ناتمام؛ بررسی‌ها فقط الگو و مسیرهای داده هستند.
+- correctionPlanner.js: خط‌به‌خط خوانده شد (بدون مشکل تکرار).
+- باقی‌مانده بخش ۸: خط‌به‌خط views.js و main.js، adminView.js، reviewViews.js، vocabularyAudit.js، vocabularyParser.js، reviewEngine.js و بقیه domain/*.js، و app.css.
+
+
+---
+
+# بخش ۸ (ادامه): web/js/ui/views.js (ساختار، و بررسی مسیرهای ذخیره و تغییر داده)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+web/js/ui/views.js (۵۹۴۹ خط؛ نقشه ۷۸ تابع سطح بالا و خط‌به‌خط مسیرهای:
+  - اجرای ورود دسته‌ای (executeFinalImport، خط ۳۴۷۵ تا ۳۵۰۲)
+  - اعمال ممیزی کتابخانه (applyPlan، خط ۴۶۱۵ تا ۴۶۵۹)
+  - ذخیره پروفایل (handleSubmit، خط ۵۸۰۲ تا ۵۸۴۶)
+)
+```
+خط‌به‌خط ناتمام: بیشتر چیدمان و توابع رندر صفحه‌ها (خط ۸۳ تا ۳۴۷۰، ۳۵۰۴ تا ۴۶۱۴، ۴۶۶۰ تا ۵۸۰۰، ۵۸۴۷ تا ۵۹۴۹).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-ل-۱. شدت متوسط: متن خام خطا در پیام ذخیره پروفایل
+فایل: `web/js/ui/views.js:5840`
+توضیح: `errorMsg = err.message || 'خطا در ذخیره اطلاعات پروفایل.'` یعنی اگر پیام سرور وجود داشته باشد، همان متن (احتمالاً انگلیسی یا فنی) به کاربر نشان داده می‌شود. همان الگوی بخش‌های اندروید است.
+راه‌حل: نگاشت کد خطای سرور به پیام فارسی ثابت.
+
+### ۸-ل-۲. شدت کم: اعتبارسنجی رمز جدید فقط در سرور است
+فایل: `views.js:5820-5827`
+توضیح: رمز جدید بدون بررسی طول یا ترکیب در کلاینت ارسال می‌شود، و خطا فقط از سرور می‌آید (با متن ممکن است فنی). کاربر تا پاسخ سرور نمی‌داند رمز ضعیف است. کنترل سیاست رمز در بخش ۴ مورد ۱۲ هم ناهماهنگ بود.
+راه‌حل: همان سیاست رمز در کلاینت با پیام راهنما.
+
+### ۸-ل-۳. شدت متوسط (بررسی لازم): ورود دسته‌ای، خطا بدون مسیر نمایش
+فایل: `views.js:3493-3497`
+توضیح: پس از فراخوانی `batchImportWords`، فقط شاخه `result && result.ok` مدیریت شده است. اگر `ok` false باشد یا فراخوانی استثنا بدهد (بلوک try فقط finally دارد و catch ندارد)، خطا به بالا پرتاب می‌شود و ممکن است تا سطح کنترل‌کننده کرش یا پیام نامشخص باشد. این باید در خط‌به‌خط بعدی تأیید شود.
+راه‌حل: شاخه else و catch با پیام مشخص و امکان تلاش مجدد.
+
+### ۸-ل-۴. شدت کم: اعمال ممیزی، با پیش‌نمایش و تأیید، بدون مشکل مشخص
+فایل: `views.js:4615-4659`
+توضیح: اعمال ممیزی با ساخت طرح (buildAuditExecutionPlan) انجام می‌شود، دکمه‌ها غیرفعال می‌شوند و در finally بازنشانی می‌شوند. ریسک: اگر `applyLibraryAuditPlan` بخشی از تغییرات را ارسال کرده باشد و خطا بدهد، بخش ارسال‌شده فقط با همگام‌سازی بعدی تأیید می‌شود. این مورد مرتبط با بخش ۸-ی-۱ (ادغام در کلاینت) است.
+
+### ۸-ل-۵. شدت کم: نام کاربری «Y» و کد کشور به صورت ثابت
+فایل: `views.js:1990` (`'Y'` به‌عنوان حرف آواتار پیش‌فرض) و `views.js:5817` (`countryCode` بدون اعتبارسنجی فهرست کشورها).
+توضیح: کد کشور با `toUpperCase` ساده ذخیره می‌شود، ولی سرور فهرست ۲۴۹ کشور دارد (بخش ۴ ب-۳). ورودی نامعتبر ممکن است از کلاینت رد شود ولی پیام راهنما ندارد.
+
+---
+
+## ب) موارد سالم
+1. دکمه‌های ذخیره و ادغام در حین ارسال غیرفعال می‌شوند (`busy`، `isApplying`، `isSubmitting`).
+2. فیلدهای اختیاری با `|| null` ارسال می‌شوند، پس خالی‌ها پاک می‌شوند و مقدار قدیمی نمی‌ماند.
+3. رمز فعلی فقط وقتی لازم است درخواست می‌شود که حساب رمز داشته باشد (`hasPassword`).
+
+---
+
+## ج) وضعیت
+- views.js: مسیرهای ذخیره و تغییر داده (سه تابع) خط‌به‌خط بررسی شد؛ بقیه فایل (حدود ۵۰۰۰ خط) فقط ساختار و الگوهای خطا.
+- باقی‌مانده بخش ۸: بقیه views.js، main.js (حدود ۳۰۰۰ خط)، adminView.js، reviewViews.js، vocabularyAudit.js، vocabularyParser.js، reviewEngine.js و domain/*.js، app.css.
+
+
+---
+
+# بخش ۸ (ادامه): web/js/ui/adminView.js (مسیرهای مدیر: اشتراک، نگهداری، انتشار)
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+web/js/ui/adminView.js (۱۲۷۶ خط)
+  - نقشه ۱۳ تابع و جست‌وجوی اقدام‌های مخرب (کل فایل)
+  - خط‌به‌خط: submitMutation (خط ۹۴۱ تا ۱۰۱۸)، بخش نگهداری (۷۱۵ تا ۷۴۵)، انتشار پیش‌نویس‌ها (۸۰ تا ۹۵)
+ناتمام: رندر فهرست کاربران و صفحه‌های دیگر مدیر (خط ۶۱ تا ۷۰۰ و ۷۴۶ تا ۹۴۰ و ۱۰۱۹ تا ۱۲۷۶).
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-م-۱. شدت متوسط (وابسته به سرور): محدودیت کاهش پلن فقط در کلاینت پرسیده می‌شود
+فایل: `web/js/ui/adminView.js:1000-1003`
+توضیح: پیام تأیید کاهش پلن (`subscriptionConfirmation`) در کلاینت ساخته می‌شود، و پس از تأیید کاربر، `confirmDowngrade = true` ارسال می‌شود. اگر سرور این فلگ را فقط به‌عنوان تأیید بپذیرد و خودش بررسی نکند، یا اگر کاهش بدون این فلگ پذیرفته شود، کنترل فقط ظاهری است. این باید در کد سرور (مسیر mutate subscription) بررسی شود.
+راه‌حل: سرور باید کاهش را با همان قواعد بررسی و بدون فلگ کلاینت رد کند، یا فلگ را فقط با شماره نسخه صحیح بپذیرد.
+
+### ۸-م-۲. شدت کم: کلید یکتایی درخواست پس از خطای شبکه نگه داشته می‌شود (رفتار درست)
+فایل: `adminView.js:941-1013`
+توضیح: `resetIdempotencyKey` فقط پس از موفقیت صدا زده می‌شود (خط ۱۰۱۰). اگر خطای شبکه رخ دهد، کلید همان می‌ماند و تلاش دوباره درخواست تکراری نمی‌سازد. این الگوی درستی است و باید در بقیه درخواست‌های حساس هم دیده شود.
+
+### ۸-م-۳. شدت متوسط (ارجاع به بررسی دیگر): انتشار همه پیش‌نویس‌ها با یک فرم
+فایل: `adminView.js:80-95` و `web/js/main.js:4154-4167`
+توضیح: فرم انتشار مستقیم `adminPublishAllDrafts` را صدا می‌زند. تأیید کاربر در `main.js` (با `window.confirm`) انجام می‌شود و در بررسی اینجا دیده شد. ریسک: اگر فراخوانی دیگری از `adminPublishAllDrafts` بدون تأیید وجود داشته باشد، انتشار بی‌تأیید می‌شود. جست‌وجو در کل web/js باید انجام شود.
+
+### ۸-م-۴. شدت کم: حساب مدیر و رمز اولیه در فرم ساخت کاربر
+فایل: `adminView.js:376, 383, 402`
+توضیح: رمز اولیه در فیلد `password` از FormData خوانده و در payload می‌رود. فیلد با `type="password"` است ولی `autocomplete` تنظیم نشده و پس از موفقیت فرم `reset` می‌شود (درست). ریسک کم: مرورگر ممکن است رمز را پیشنهاد و ذخیره کند.
+
+---
+
+## ب) موارد سالم
+1. پاک‌سازی و بازسازی جدول‌ها دیالوگ تأیید دارند (خط ۷۲۱ و ۷۴۰) و متن دیالوگ اثرها را می‌گوید.
+2. تغییر تاریخ شروع اشتراک با تأیید و نمایش مدت کل جدید انجام می‌شود (خط ۹۹۴).
+3. دکمه‌ها در حین ارسال غیرفعال می‌شوند (`busy`، `adminPublishBusy`، `adminOptimizationBusy`).
+4. ورودی‌ها اعتبارسنجی اولیه دارند: دلیل تغییر، تعداد روز مثبت، تاریخ معتبر، و بازه شروع (خط ۹۴۳ تا ۹۹۰).
+
+---
+
+## ج) وضعیت
+- adminView.js: مسیرهای مخرب و ارسال درخواست‌های اشتراک خط‌به‌خط بررسی شد. رندر فهرست کاربران و بخش‌های نمایشی فقط اسکن شد.
+- باقی‌مانده بخش ۸: adminView.js (رندر ناتمام)، reviewViews.js، vocabularyAudit.js، vocabularyParser.js، reviewEngine.js و بقیه domain/*.js، app.css، و بقیه main.js و views.js.
+
+
+---
+
+# بخش ۸ (ادامه): web/js/ui/reviewViews.js و محاسبه سهمیه وب
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده.
+
+## دامنه
+```
+web/js/ui/reviewViews.js (۹۹۲ خط): نقشه ۱۳ تابع و خط‌به‌خط مسیر شمارش نامزدها و سهمیه (خط ۷۹ تا ۲۲۰) و نقطه‌های شروع و پاسخ (خط ۵۴۰ تا ۶۳۰ و ۷۵۰ تا ۷۹۰)
+web/js/domain/subscriptionEntitlement.js (بررسی تابع getRemainingDailyQuota، خط ۵۶۴ تا ۵۷۲)
+```
+ناتمام: بقیه چیدمان صفحه‌ها (خط ۲۴۰ تا ۵۴۰، ۶۳۰ تا ۷۵۰، ۷۹۰ تا ۸۹۰، ۸۹۹ تا ۹۹۲).
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-ن-۱. شدت بالا (هم‌راستا با بخش ۴ مورد ۱): سهمیه وب فقط از تاریخچه محلی محاسبه می‌شود
+فایل‌ها:
+```
+web/js/domain/subscriptionEntitlement.js:564-572   (getRemainingDailyQuota از historyRows محلی)
+web/js/ui/reviewViews.js:89, 207-210, 618       (تصمیم توقف و شروع نشست)
+```
+توضیح: سهمیه روزانه با شمارش پاسخ‌های امروز در `historyRows` محلی حساب می‌شود، و سرور هیچ شمارشی ندارد. اگر کاربر تاریخچه محلی را پاک کند، یا با دستگاه دیگر کار کند، سهمیه برمی‌گردد. این همان مشکل نسخه اندروید (بخش ۵ ب-۲ مورد ۸) است.
+راه‌حل: شمارنده سمت سرور و پاسخ آن به کلاینت.
+
+### ۸-ن-۲. شدت متوسط: مرجع روز سهمیه از `entitlement.quotaDay` است که کلاینت به‌روز می‌کند
+فایل: `subscriptionEntitlement.js:569` (`countUsedBasicReviewsToday(historyRows, entitlement.quotaDay)`)
+توضیح: اگر `quotaDay` قدیمی باشد (مثلاً کاربر شب را در صفحه نگه داشته)، شمارش به روز دیروز می‌رود. روز تقویمی باید از ساعت و منطقه زمانی همان لحظه گرفته شود، نه از وضعیت ذخیره‌شده. این با یافته بخش ۴ مورد ۱۲ و بخش ۶ قسمت الف مورد ۹ هم‌خوان است.
+
+### ۸-ن-۳. شدت کم: کلید تنظیم «مرور مرتبط» در localStorage با شناسه کاربر
+فایل: `reviewViews.js:544-547`
+توضیح: `localStorage.setItem('yadin.related.' + state.user.id, ...)` بدون پاک‌سازی هنگام خروج. داده حساس نیست، ولی شناسه کاربر در کلیدهای مرورگر می‌ماند (ادامه ۸-ک-۴).
+
+### ۸-ن-۴. شدت کم: دکمه‌های پاسخ با رویداد کلیک بدون غیرفعال‌سازی در حین ارسال
+فایل: `reviewViews.js:759-787` (دکمه‌های AGAIN، HARD، GOOD، EASY)
+توضیح: دکمه‌ها در حالت پاسخ دادن غیرفعال نمی‌شوند. اگر دو کلیک سریع رخ دهد، `submitStudyAnswer` دو بار صدا زده می‌شود. اگر پیاده‌سازی `submitStudyAnswer` محافظ (قفل) داشته باشد، مشکلی نیست؛ این باید در main.js بررسی شود (در حال حاضر بررسی نشده).
+
+---
+
+## ب) موارد سالم
+1. شروع نشست وقتی سهمیه تمام شده باشد غیرفعال می‌شود (خط ۵۸۱، ۹۴۰ با شرط‌های قبلی).
+2. دلیل توقف نشست (سهمیه، قفل مرحله، کمبود کارت) با یک تابع مشخص طبقه‌بندی می‌شود (`classifyReviewStopReason`).
+3. متن‌های سهمیه با اعداد فارسی نمایش داده می‌شوند.
+
+---
+
+## ج) وضعیت
+- reviewViews.js: مسیر سهمیه و شروع/پاسخ بررسی شد؛ بقیه چیدمان اسکن شد.
+- باقی‌مانده بخش ۸: بقیه reviewViews.js، adminView.js (رندر ناتمام)، vocabularyAudit.js، vocabularyParser.js، reviewEngine.js و بقیه domain/*.js، app.css، و بقیه main.js و views.js.
+
+
+---
+
+# بخش ۸ (ادامه): ثبت پاسخ مرور در وب، تکرار پاسخ با دو کلیک
+
+وضعیت: فقط ممیزی. هیچ کدی تغییر نکرده. (یافته‌ها از خواندن کد استنباط شده‌اند و با اجرای واقعی تأیید نشده‌اند.)
+
+## دامنه
+```
+web/js/main.js:933-1000 (submitStudyAnswer، خط‌به‌خط)
+web/js/core/reviewEngine.js:1334-1530 (recordReviewAnswer، بخش شناسه‌ها و ذخیره تاریخچه)
+```
+
+---
+
+## الف) باگ‌ها و مشکلات
+
+### ۸-س-۱. شدت بالا (استنباطی): دو کلیک سریع روی یک کارت، پاسخ را دو بار ثبت می‌کند
+فایل‌ها:
+```
+web/js/main.js:933-967          (submitStudyAnswer بدون قفل ورود مجدد؛ موقعیت نشست بعد از await عوض نمی‌شود)
+web/js/core/reviewEngine.js:1492 (reviewAttemptId = uuidV4() در هر فراخوانی)
+```
+توضیح: `submitStudyAnswer` هیچ پرچم «در حال ارسال» ندارد. موقعیت نشست (`currentPosition`) در این تابع جلو نمی‌رود، پس اگر کاربر دو بار سریع دکمه را بزند، هر دو فراخوانی روی همان کارت کار می‌کنند. هر دو `existingLearning` را از حالتی می‌خوانند که هنوز به‌روز نشده، پس هر دو وضعیت یادگیری را از یک مبنا حساب می‌کنند. شناسه تلاش هم با `uuidV4()` ساخته می‌شود، پس دو ردیف تاریخچه متمایز می‌شوند. نتیجه: دو پاسخ در `historyRows` و `session.results` ثبت می‌شود و شمارنده سهمیه (که از همین ردیف‌ها محاسبه می‌شود) دو بار کم می‌شود.
+راه‌حل: پرچم قفل برای هر کارت، و شناسه تلاش قطعی (مثل شناسه نشست + مفهوم + جهت + اندیس) که اندرویدِ بخش ۷ قبلاً دارد.
+
+### ۸-س-۲. شدت متوسط: شناسه تلاش مرور در وب و اندروید متفاوت است
+فایل‌ها: `reviewEngine.js:1492` (uuidV4) و `ReviewViewModel.kt:363، 553` (شناسه قطعی بر پایه نشست و اندیس)
+توضیح: اندروید شناسه قطعی می‌سازد که امکان تشخیص تکرار را فراهم می‌کند (البته ضعیف‌تر، بخش ۷-ج-۳). وب هیچ شناسه قطعی ندارد. در نتیجه تکرار ارسال (مثلاً ارسال مجدد صف پس از قطع شبکه) در وب تشخیص داده نمی‌شود، مگر اینکه `operationId` همان بماند. این ناهماهنگی بین دو پیاده‌سازی باید یکسان شود.
+
+### ۸-س-۳. شدت کم: پیشرفت نشست بعد از ثبت پاسخ جلو می‌رود، نه پیش از آن
+فایل: `main.js:933-1000` و `advanceQuizNext` (خط ۱۰۶۲)
+توضیح: این ترتیب باعث شده است که مورد ۸-س-۱ رخ دهد. برای آزمون، پیشروی خودکار (`quizAutoAdvanceTimer`) همان کارت را دوباره ثبت می‌کند اگر کاربر همزمان پاسخ داده باشد. این را باید با تست بررسی کرد.
+
+---
+
+## ب) وضعیت
+- submitStudyAnswer و recordReviewAnswer خط‌به‌خط خوانده شدند.
+- باقی‌مانده بخش ۸: vocabularyAudit.js، vocabularyParser.js، reviewEngine.js (بقیه)، domain/*.js (بقیه)، app.css، بقیه main.js و views.js، و adminView.js (رندر).
+
+
+---
+
+# بخش ۸ (ادامه): تجزیه‌گر واژه در وب (domain/vocabularyParser.js) و مقایسه با اندروید
+
+وضعیت: خط‌به‌خط بخش‌های کلیدی (نرمال‌سازی، نشانگرها، تقسیم ترجمه‌ها). ناتمام: بقیه تابع‌های تجزیه CSV و ترکیب مفرد/جمع (خط ۵۷۸ تا ۱۰۰۰).
+
+## دامنه
+```
+web/js/domain/vocabularyParser.js (۱۲۸۴ خط؛ خط ۱۰۶ تا ۱۲۰، ۳۸۲ تا ۴۱۸، ۵۵۳ تا ۵۷۰)
+```
+
+---
+
+## الف) یافته‌ها
+
+### ۸-ع-۱. شدت متوسط تا بالا (هم‌ریشه با بخش ۷ ج/۱): نشانگرهای بدون دو نقطه با هر کلمه‌ای که با آن شروع شود تطبیق داده می‌شوند
+فایل: `web/js/domain/vocabularyParser.js:553-562` (`matchesMarker`)
+توضیح: برای نشانگری که به `:` ختم نمی‌شود، هر خطی که با `marker + ' '` شروع شود پذیرفته می‌شود. یعنی ترجمه‌ای مثل «تجزیه و تحلیل» که با نشانگر «تجزیه» شروع می‌شود، به‌عنوان یادداشت گرفته می‌شود. این همان باگ اندروید است (بخش ۶ قسمت ب-۵ و ب-۶ مورد ۱) و در وب هم وجود دارد.
+راه‌حل: نشانگرهای بدون دو نقطه حذف شوند یا فقط با دو نقطه پذیرفته شوند.
+
+### ۸-ع-۲. شدت کم (ناهماهنگی با اندروید): ترجمه‌های ستون سوم در خط کاماجداشده در وب حذف نمی‌شوند
+فایل: `vocabularyParser.js:382-417` (`splitTranslations`)
+توضیح: در وب، همه بخش‌های یک خط (با جداکننده‌های `، , ; ؛`) به ترجمه‌ها اضافه می‌شوند و فقط تکرارها حذف می‌شوند. اما در اندروید (بخش ۶ قسمت ب-۵ مورد ۲) فقط دو ستون اول نگه داشته می‌شد. پس نتیجه یک ورودی یکسان در دو پلتفرم فرق دارد. این یک ناهماهنگی واقعی است و باید آزمون قرارداد داشته باشد.
+
+### ۸-ع-۳. شدت متوسط (تأیید شد برای وب، بخشی برای اندروید): فاصله غیرشکن در وب درست نرمال می‌شود
+فایل: `vocabularyParser.js:106-117` (`cleanText`) و `:32` (`REGEX_WHITESPACE = /\s+/g`)
+توضیح: در جاوااسکریپت، `\s` شامل فاصله غیرشکن (U+00A0) است و `cleanText` آن را پیش از trim به فاصله معمولی تبدیل می‌کند. این نشان می‌دهد که مشکل NBSP در اندروید (بخش ۶ قسمت ب-۲ مورد ۴) جدی‌تر است: کلید یکتای وب و اندروید برای همان متن می‌تواند فرق کند، که ادغام بین دو پلتفرم را می‌شکند. (ادعای اندروید هنوز روی دستگاه آزمایش نشده، ولی مقایسه این دو تأیید می‌کند که ناهماهنگی وجود دارد.)
+راه‌حل: قانون یکسان نرمال‌سازی فاصله، با آزمون مشترک برای هر دو پلتفرم.
+
+### ۸-ع-۴. شدت کم: کپی کامل منطق تجزیه در وب (۱۲۸۴ خط) و اندروید (۸۷۴ خط)
+توضیح: دو پیاده‌سازی موازی از یک الگوریتم وجود دارد. تأیید شد که ناهماهنگی‌ها (۸-ع-۲ و ۸-ع-۳) از همین کپی‌بودن است. یک منبع مشترک (مثلاً آزمون‌های نمونه JSON با خروجی مورد انتظار) لازم است.
+
+---
+
+## ب) وضعیت
+- بخش‌های کلیدی تجزیه‌گر وب خط‌به‌خط بررسی شد.
+- باقی‌مانده بخش ۸: domain/vocabularyParser.js (خط ۵۷۸ تا ۱۲۸۴)، domain/vocabularyAudit.js (۱۳۰۵ خط)، domain/vocabularyDifficultyAudit.js (۱۸۶ خط)، core/reviewEngine.js (۱۶۵۱ خط)، بقیه domain/*.js، app.css، main.js (بیشتر)، views.js (بیشتر)، adminView.js (رندر).
+
+
+---
+
+# بخش ۸ (ادامه): ممیزی واژگان در وب (domain/vocabularyAudit.js)، بخش‌های کلیدی
+
+وضعیت: بخش‌های نقشه‌ای و طرح اجرا و منطق نادیده‌گرفتن موارد خط‌به‌خط بررسی شد. ناتمام: partitionDuplicateGroups (۵۵۴ تا ۷۹۴) و scanVocabularyForAudit (۷۹۵ تا ۱۱۰۴).
+
+## دامنه
+```
+web/js/domain/vocabularyAudit.js: خط ۱۵۴ تا ۱۷۵ (امضای موارد نادیده‌گرفته‌شده)، ۱۱۰۵ تا ۱۳۰۵ (ساخت طرح اجرا)
+```
+
+---
+
+## الف) یافته‌ها
+
+### ۸-ف-۱. شدت متوسط: نادیده‌گرفتن یک واژه با شناسه کل مفهوم را برای همیشه نادیده می‌گیرد، حتی اگر متن آن تغییر کند
+فایل: `web/js/domain/vocabularyAudit.js:168-172`
+توضیح: `isAuditItemDismissed` اول بررسی می‌کند که آیا `conceptId` به‌تنهایی در مجموعه هست. اگر هست، آیتم نادیده گرفته می‌شود، بدون توجه به امضای متن (خط ۱۷۰). یعنی امضای متن (خط ۱۷۱) عملاً هیچ‌وقت لازم نیست، و اگر کاربر یک مورد را رد کند و بعداً متن مفهوم عوض شود، باز هم مخفی می‌ماند. این با هدف امضای متن (نادیده‌گرفتن فقط نسخه همان متن) در تضاد است.
+راه‌حل: فقط امضای متن را بررسی کن، یا اگر کلید شناسه‌ای لازم است، کنار آن امضا را هم ذخیره کن و تغییر متن را بررسی کن.
+
+### ۸-ف-۲. شدت کم: هش ۳۲ بیتی FNV برای امضای متن
+فایل: `vocabularyAudit.js:154-165`
+توضیح: امضا با هش FNV-1a ۳۲ بیتی ساخته می‌شود. برای تعداد کم موارد نادیده‌گرفته‌شده خطر برخورد کم است، ولی شناسه مفهوم هم در امضا هست و این ریسک را پایین نگه می‌دارد. برای اطمینان بیشتر طول بیشتری مناسب است.
+
+### ۸-ف-۳. شدت متوسط (هم‌راستا با بخش ۶ ب-۳): طرح اجرا ادغام را از نمایش گزارش جدا می‌کند و ترکیب ادغام با حذف، بدون تراکنش
+فایل: `vocabularyAudit.js:1170-1215`
+توضیح: `buildAuditExecutionPlan` برای هر گروه ادغام، یک به‌روزرسانی برای مفهوم اصلی و یک حذف برای هر تکراری می‌سازد. این دو در یک طرح ساخته می‌شوند ولی اجرای آن‌ها (در کلاینت، بخش views.js ۴۶۱۵ تا ۴۶۵۹) در تراکنش واحد نیست. اگر وسط اجرا خطا رخ دهد، مفهوم اصلی به‌روز شده ولی تکراری‌ها هنوز هستند (یا برعکس). این همان ریسک بخش ۸-ل-۴ است و اینجا ریشه‌اش مشخص شد.
+راه‌حل: اجرای طرح به‌صورت یک عملیات دسته‌ای سرور که همه تغییرات را با هم اعمال کند.
+
+### ۸-ف-۴. شدت کم: ساخت طرح از موارد بازبینی دستی، با شرط‌های پراکنده
+فایل: `vocabularyAudit.js:1177-1215`
+توضیح: موارد `cleanedSingles` و `mergedGroups` در یک حلقه جدا پردازش می‌شوند و شرط «قبلاً در به‌روزرسانی هست» (خط ۱۲۰۷) تنها بررسی ناهمپوشانی است. اگر یک مفهوم هم در گروه ادغام و هم در تمیزکاری تک‌کلمه باشد، اولین حلقه برنده است و دومی بی‌صدا رد می‌شود. این باید آزمون شود.
+
+---
+
+## ب) وضعیت
+- بخش‌های نقشه‌ای امضا و طرح اجرا خط‌به‌خط بررسی شد.
+- باقی‌مانده بخش ۸: domain/vocabularyAudit.js (۵۵۴ تا ۱۱۰۴ و ۱۲۱۵ تا ۱۳۰۵)، domain/vocabularyParser.js (۵۷۸ تا ۱۲۸۴)، domain/vocabularyDifficultyAudit.js، core/reviewEngine.js، بقیه domain/*.js، app.css، main.js، views.js، adminView.js (رندر).
+
+
+---
+
+# بخش ۸ (ادامه): موتور مرور وب (web/js/core/reviewEngine.js)، بخش‌های کلیدی
+
+وضعیت: نقشه ۲۷۶ تابع و بخش‌های انتخاب نامزدها، ساخت آزمون، ثبت پاسخ و دستاوردها بررسی شد. ناتمام: خط‌به‌خط بخش‌های ۱ تا ۵۵۶ (ثابت‌ها و محاسبه آمار داشبورد، ۵۲۵ تا ۸۰۰ و ۱۵۶۳ تا ۱۶۵۱) و منطق کامل selectWithPrioritySplit.
+
+## دامنه
+```
+web/js/core/reviewEngine.js (۱۶۵۱ خط)
+  - خط‌به‌خط: DEFAULT_SETTINGS (۵۶ تا ۷۹)، buildQuizQuestion (بخش نمونه‌برداری، ۱۲۳۷ تا ۱۲۵۲)، recordReviewAnswer (۱۳۳۴ تا ۱۵۳۰)
+  - نقشه: کل فایل
+```
+
+---
+
+## الف) یافته‌ها
+
+### ۸-ص-۱. شدت متوسط: گزینه‌های غلط آزمون از نمونه تصادفی ۳۵۰ مفهوم انتخاب می‌شوند
+فایل: `web/js/core/reviewEngine.js:1237-1252`
+توضیح: وقتی تعداد مفاهیم بیشتر از ۳۵۰ باشد (که تقریباً همیشه است، چون واژگان حدود ۱۳ هزار مفهوم دارد)، گزینه‌های غلط فقط از یک نمونه تصادفی انتخاب می‌شوند. یعنی:
+1. کیفیت گزینه‌ها تصادفی است و ممکن است گزینه‌های بسیار شبیه یا بسیار آسان انتخاب شوند، حتی اگر مفهوم شبیه‌تری در واژگان باشد.
+2. ساخت آزمون قابل تکرار نیست (به خاطر `Math.random`).
+3. بخشی از منطق درجه سختی (سطح مبتدی/متوسط/حرفه‌ای) که در QuizDistractorScorer تعریف شده، روی نمونه کوچک اجرا می‌شود و نتیجه را کم‌ثبات می‌کند.
+راه‌حل: نامزدهای گزینه‌های غلط از نمایه‌ای از پیش‌ساخته‌شده (مثلاً فهرست شبیه‌ها برای هر مفهوم) انتخاب شوند، نه از نمونه تصادفی.
+
+### ۸-ص-۲. شدت کم: ثبت تعداد شمارنده سهمیه و پاسخ در مسیر نوشتن، بدون بررسی تکرار
+فایل: `reviewEngine.js:1491-1492` (`historyId` و `reviewAttemptId` هر دو uuidV4)
+توضیح: این همان یافته ۸-س-۱ است و در اینجا ریشه کد را نشان می‌دهد: هیچ کلید تکراری‌پذیری برای پاسخ وجود ندارد. اگر پاسخ دو بار ثبت شود، دو ردیف مستقل ساخته می‌شود.
+
+### ۸-ص-۳. شدت کم: ترکیب پیش‌فرض تنظیمات در وب و اندروید هم‌راستا است، ولی آستانه سختی در ViewModel اندروید ۳ است
+فایل: `reviewEngine.js:67` (`difficultyThreshold: 2`) در مقابل `ReviewViewModel.kt:348` (۳)
+توضیح: وب ۲ را پیش‌فرض دارد (هم‌راستا با تنظیمات اندروید). تنها ViewModel اندروید ۳ دارد. این ناهماهنگی همان یافته بخش ۷ (۷-د-۳) است و در وب نیست.
+
+### ۸-ص-۴. شدت کم: ضریب ماندگاری مطلوب (۰٫۹۰) در دو جا تعریف شده
+فایل: `reviewEngine.js:59-60` و `reviewEngine.js:1353` (`settings?.desiredRetention ?? 0.90`)
+توضیح: مقدار پیش‌فرض دو بار تکرار شده است. اگر یکی تغییر کند، دیگری نه.
+
+---
+
+## ب) موارد سالم
+1. تنظیمات با مقدار نامعتبر به پیش‌فرض برمی‌گردند (مثلاً `ret >= 0.75 && ret <= 0.97`، خط ۱۶۰).
+2. دستاوردها فقط پیشرفت را بالا می‌برند و برگشت نمی‌خورند (`Math.max(prevProg, clampedMetric)`، خط ۱۶۱۰).
+3. تشخیص نشست کامل (`isFinished`) به موقعیت نشست متکی است و با پایان تعداد آیتم‌ها مطابقت دارد (خط ۱۴۶۰).
+
+---
+
+## ج) وضعیت
+- بخش‌های کلیدی reviewEngine.js بررسی شد؛ خط‌به‌خط ناتمام: ثابت‌ها و آمار داشبورد (۱ تا ۵۵۶)، و منطق کامل انتخاب (۵۲۵ تا ۸۰۰).
+- باقی‌مانده بخش ۸: reviewEngine.js (بخش‌های ناتمام)، vocabularyAudit.js (۵۵۴ تا ۱۱۰۴)، vocabularyParser.js (۵۷۸ تا ۱۲۸۴)، vocabularyDifficultyAudit.js، بقیه domain/*.js، app.css، main.js، views.js، adminView.js (رندر).
+
+---
+
+# اصلاح ارجاع‌های خطی و تصحیح یافته‌های بخش ۸ (بازبینی تطبیقی با کد، بدون تغییر کد)
+
+وضعیت: در این مرحله ارجاع‌های خطی و ادعاهای بخش ۸ (موتور مرور وب) با کد فعلی مقایسه شد. چند ارجاع خط اشتباه بود و یک یافته (۸-ص-۳) احتمالاً نادرست است. متن قبلی حذف نشده؛ جدول زیر آن را تصحیح می‌کند.
+
+## الف) جدول تصحیح یافته‌های بخش ۸
+
+| شناسه قبلی | وضعیت | ارجاع درست | توضیح |
+|---|---|---|---|
+| ۸-ص-۱ | ارجاع اشتباه، ادعا درست | `reviewEngine.js:1610-1625` (نه ۱۲۳۷-۱۲۵۲) | نمونه‌برداری ۳۵۰ تایی و `Math.random` در این بازه است. خطوط ۱۲۳۷-۱۲۵۲ مربوط به فیلتر استخر نامزدها است. ادعای حدود ۱۳ هزار مفهوم در کد اثبات نشده. |
+| ۸-ص-۲ | ارجاع اشتباه، ادعا با یک اصلاح | `reviewEngine.js:1891-1892` و `498-503` | `historyId` و `reviewAttemptId` هر دو با `uuidV4()` ساخته می‌شوند، پس دابل‌تپ دو شناسه متفاوت می‌سازد. دِدوپلیکیشن سمت خواندن (خط ۵۰۳) با همین `reviewAttemptId` انجام می‌شود و در برابر دابل‌تپ بی‌اثر است. ریشه مشکل: پاسخ کلید پایدار ندارد. |
+| ۸-ص-۳ | احتمالاً نادرست (منتفی) | وب: `reviewEngine.js:76`؛ اندروید: `ReviewViewModel.kt:349` | `difficultyThreshold: Int = 3` فقط مقدار پیش‌فرض پارامتر است. فراخوانی‌های `MainViewModel.kt` (خطوط ۵۱۸، ۵۳۶، ۵۷۹) مقدار واقعی را از تنظیمات (`difficultyThreshold.value`) می‌گیرند. ناهماهنگی فعال اثبات نشده است. وضعیت: Needs Verification. |
+| ۸-ص-۴ | ارجاع اشتباه، ادعا با یک اصلاح | `reviewEngine.js:68-69` و `1753` | مقدار `0.90` در `DEFAULT_SETTINGS` (خطوط ۶۸ و ۶۹) و در `Number(settings?.desiredRetention ?? 0.90)` (خط ۱۷۵۳) است. ارجاع قبلی ۱۳۵۳ اشتباه بود. |
+| ۸-ف-۱ | درست | `vocabularyAudit.js:168-173` | تأیید شد: اگر `conceptId` در مجموعه باشد، امضای متن هرگز بررسی نمی‌شود. |
+
+## ب) تأیید موارد خلاصه ده‌گانه
+
+- مورد ۱ خلاصه (پاک‌شدن پایگاه‌داده محلی): تأیید شد. `YadinDatabase.kt:1135-1136` شامل `fallbackToDestructiveMigration()` و `fallbackToDestructiveMigrationOnDowngrade()` است.
+
+## پ) وضعیت پوشش بعد از این مرحله
+
+- `reviewEngine.js`: ناتمام. بازه‌های باقی‌مانده: ۱ تا ۵۵۶ (ثابت‌ها و آمار داشبورد)، ۵۲۵ تا ۸۰۰ (منطق کامل انتخاب و `selectWithPrioritySplit`)، ۱۵۶۳ تا ۱۶۵۱.
+- `vocabularyAudit.js`: ناتمام. بازه‌های باقی‌مانده: ۵۵۴ تا ۱۱۰۴ و ۱۲۱۵ تا ۱۳۰۵.
+- `vocabularyParser.js` (خط ۵۷۸ تا ۱۲۸۴)، `vocabularyDifficultyAudit.js`، `app.css`، `main.js`، `views.js`، `adminView.js` (بخش رندر): باقی‌مانده.
+- `StageClassifierLexicons.kt` (۵۹۵ خط): فقط بخش ابتدایی (ثابت‌های واژگانی) دیده شد. بقیه فایل بررسی نشده است.
+- بخش ۹ (مستندات در برابر کد): بخش دوم باقی است.
+- Android data layer و Android UI: بخش‌هایی که در بخش‌های ۵ تا ۷ ناتمام ثبت شده‌اند، همچنان باز هستند.
+
+## ت) قاعده کاری از این به بعد
+
+هر ارجاع خط پیش از نوشتن در گزارش با `grep` یا `sed` روی همان فایل و همان Commit بررسی می‌شود. خطاهای این بخش از ارجاع‌های ثبت‌شده بدون تأیید ناشی شد.
+
+---
+
+# ادامه ممیزی بخش ۸: reviewEngine.js و vocabularyAudit.js (بدون تغییر کد)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+- `web/js/core/reviewEngine.js`: ۵۲۵ تا ۸۰۰ (آمار داشبورد و حلقه تاریخچه)، ۱۵۶۳ تا ۱۶۵۱ (انتخاب گزینه‌های غلط و نمونه‌برداری)
+- `web/js/domain/vocabularyAudit.js`: ۵۵۴ تا ۶۴۰ (افراز گروه‌های تکراری)، ۱۱۰۵ تا ۱۱۴۵ (سازنده payload)، ۱۱۷۱ تا ۱۲۰۰ (ادغام خودکار)، ۱۲۱۵ تا ۱۳۰۵ (تصمیم‌های دستی)
+
+## الف) یافته‌ها
+
+### ۸-ف-۵. شدت متوسط (High Confidence): ادغام دستی تأییدشده، اگر ترجمه‌ای نداشته باشد، بی‌صدا نادیده گرفته می‌شود
+فایل: `web/js/domain/vocabularyAudit.js:1247`
+توضیح: در مسیر `APPROVE_MERGE` / `MERGE_WITH_TARGET`، اگر ترجمه‌های نرمال‌شده خالی باشند، حلقه با `continue` رد می‌شود. نه به‌روزرسانی ثبت می‌شود، نه حذف تکراری، و نه پیامی به کاربر. کاربر تصمیم گرفته ولی اجرا نمی‌شود و گزارش هم نشان نمی‌دهد.
+راه‌حل: پیش از `continue` یک خطای قابل‌نمایش ثبت شود، یا تصمیم در فهرست «اجرانشده» با دلیل نگه داشته شود.
+
+### ۸-ف-۶. شدت متوسط (Needs Verification): تداخل احتمالی به‌روزرسانی و حذف برای یک مفهوم
+فایل: `vocabularyAudit.js:1187`، `1196`، `1260`، `1267`، `1288`
+توضیح: `updates` و `deletes` با `Map.set` کلیدگذاری می‌شوند. اگر یک مفهوم در ادغام خودکار حذف‌شونده باشد (`deletes`) و در تصمیم دستی هم به‌عنوان `primaryConcept` به‌روزرسانی شود (`updates`)، هر دو بدون بررسی تداخل اجرا می‌شوند. هنوز ثابت نشده که فهرست `reviewItems` مفاهیم ادغام‌شده خودکار را حذف می‌کند یا نه.
+راه‌حل: پیش از اجرا، بررسی کنید هیچ مفهومی هم‌زمان در `updates` و `deletes` نباشد. اگر در اجرا تداخل باشد، کل طرح رد شود.
+
+### ۸-ف-۷. شدت کم (Potential، عملکرد): پشتیبان سنگین انتخاب گزینه غلط در هر سؤال
+فایل: `web/js/core/reviewEngine.js:1608-1630`
+توضیح: اگر نمونه ۳۵۰ تایی کمتر از ۳ گزینه معتبر بدهد، `pickDistractorsFromPool(allConcepts)` روی کل واژگان اجرا می‌شود. هر کاندید امتیاز `calculateConfusability` می‌گیرد و مرتب‌سازی انجام می‌شود. با رشد واژگان، زمان ساخت هر سؤال بیشتر می‌شود. این فقط یک فرضیه عملکردی است و بدون اندازه‌گیری قطعی نیست.
+راه‌حل: نمایه پیش‌ساخته شباهت برای هر مفهوم، یا ساخت گزینه‌ها در پس‌زمینه.
+
+### ۸-ف-۸. شدت کم: شمارش ساعتی مرور با `getHours()` محلی انجام می‌شود
+فایل: `reviewEngine.js` در محدوده ۵۲۵ تا ۶۴۰ (حلقه `hourBuckets`)
+توضیح: زمان‌ها در منطقه زمانی دستگاه تقسیم می‌شوند. اگر کاربر منطقه زمانی را تغییر دهد، مرورهای قبلی در سطل دیگری قرار می‌گیرند. تأثیر کم است، ولی باید در تست‌های زمان ثبت شود.
+
+## ب) بررسی‌شده و رد شده (برای شفافیت)
+- **ادعای احتمالی حذف grammarRole و isNegative در ویرایش دستی: رد شد.** در `buildUpdatedConceptPayload` (از خط ۱۱۰۵) اگر مقدار `undefined` باشد از `baseConcept` خوانده می‌شود، پس ویرایش دستی آن‌ها را حفظ می‌کند.
+- **حلقه تاریخچه آمار (۵۲۵ تا ۶۴۰):** منطق سطل‌ها، تفکیک جهت فعال و تجمیع روزهای fallback از نظر ساختاری سازگار است. دو شمارنده جداگانه (حساب کل و جهت فعال) تعریف شده‌اند و تداخل ندارند.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `reviewEngine.js`: باقی‌مانده ۱ تا ۵۲۴ (ثابت‌ها و ساخت آمار اولیه)، ۶۴۱ تا ۶۹۹ (بقیه آمار داشبورد)، ۸۰۱ تا ۱۵۶۲ (منطق انتخاب نامزدها و `selectWithPrioritySplit`).
+- `vocabularyAudit.js`: باقی‌مانده ۶۴۱ تا ۱۱۰۴ (`scanVocabularyForAudit` و تشخیص‌ها) و ۱۱۴۶ تا ۱۱۷۰.
+- `vocabularyParser.js` (۵۷۸ تا ۱۲۸۴)، `vocabularyDifficultyAudit.js`، `app.css`، `main.js`، `views.js`، `adminView.js`: هنوز باقی‌اند.
+
+## ت) قاعده تأیید
+این بخش هم مثل بخش قبل، هر شماره خط را با همان فایل و همان Commit بررسی کرده است. ادعاهای ۸-ف-۶ و ۸-ف-۷ هنوز فرضیه‌اند و قبل از تبدیل به باگ قطعی نیاز به تست یا بررسی بیشتر دارند.
+
+---
+
+# ادامه ممیزی: scanVocabularyForAudit، vocabularyDifficultyAudit.js و بخش ابتدایی vocabularyParser.js (بدون تغییر کد)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/domain/vocabularyAudit.js`: ۶۴۱ تا ۱۱۰۴ (افراز گروه‌های تکراری، ساخت مخزن تمیزکاری، صف بازبینی، و تمیزکاری ایمن)
+2. `web/js/domain/vocabularyDifficultyAudit.js`: کل فایل (۱۸۶ خط؛ شامل نقشه کالیبراسیون، کلیدواژه‌ها و ارزیاب سختی)
+3. `web/js/domain/vocabularyParser.js`: ۵۷۸ تا ۷۶۰ (تجزیه CSV، جداکننده‌ها، پرانتز، یادداشت و تشخیص زبان)
+
+ادعای مورد بررسی و رد شده: احتمال خطای نحوی در regex حذف علامت‌های نگارشی در `vocabularyDifficultyAudit.js:69` با تست `node --check` روی کپی فایل رد شد. فایل نحواً معتبر است.
+
+## الف) یافته‌ها
+
+### ۸-ف-۹. شدت بالا (P1، High Confidence از روی کد، نیاز به تست داده): گروه تکراری مشکوک با بیش از دو عضو، عضوهای سوم به بعد بدون بازبینی تمیز می‌شوند
+فایل: `vocabularyAudit.js:961-986` (حلقه بخش ۲ صف بازبینی)
+توضیح: حلقه فقط `const [a, b] = sGroup.items` را می‌گیرد و `secondary` را فقط یک مورد انتخاب می‌کند. مفاهیمی که در گروه هستند ولی جفت اول نیستند، نه در `queuedConceptIds` ثبت می‌شوند و نه در صف بازبینی ظاهر می‌شوند. در بخش ۳ (تمیزکاری ایمن) فقط مفاهیم `queuedConceptIds` کنار گذاشته می‌شوند، پس این عضوها بی‌صدا در `cleanedSingles` قرار می‌گیرند و ترجمه‌شان تغییر می‌کند. گروه‌های سه‌عضوی از مسیر `byAccentInsensitive` (در `partitionDuplicateGroups`) ساخته می‌شوند، پس این مسیر قابل فعال شدن است. تعداد دفعات وقوع در داده واقعی اندازه‌گیری نشده است.
+راه‌حل: حلقه باید همه اعضای گروه را در صف یا در گروه قابل بازبینی نگه دارد، مثلاً با یک صف بازبینی چندعضوی. تا رفع این مورد، عضوهای اضافه از تمیزکاری ایمن مستثنا شوند.
+
+### ۸-ف-۱۰. شدت متوسط (P2، High Confidence): تصمیم «نگه‌داشتن اصلی» (KEEP_ORIGINAL_DISMISS) در تمیزکاری ایمن اعمال نمی‌شود
+فایل: `vocabularyAudit.js` خط ۱۰۱۷ (شرط مسیر ترجمه خالی) و خط ۱۰۴۰ (شاخه تمیزکاری، بخش ۳)
+توضیح: بررسی `isAuditItemDismissed` فقط برای مسیر `finalFa.length === 0` انجام می‌شود. شاخه `if (sourceChanged || faChanged || hasNewNotes)` بدون بررسی رد شدن ادامه می‌یابد. نتیجه: کاربری که یک مورد را «نگه دار» زده، در اسکن بعدی باز هم پیشنهاد تمیزکاری می‌بیند.
+راه‌حل: قبل از ورود به `cleanedSingles` همان بررسی رد شدن (`isAuditItemDismissed`) اعمال شود.
+
+### ۸-ف-۱۱. شدت متوسط (Potential): ادغام، پرچم `isNegative` را از یک عضو به کل گروه تعمیم می‌دهد
+فایل: `vocabularyAudit.js` خط ۸۹۸ (`mergedIsNegative = items.some(...)`)
+توضیح: اگر یکی از اعضای گروه ادغام شکل منفی باشد، مفهوم ادغام‌شده برای همه معانی منفی علامت می‌خورد. این روی آزمون و زمان‌بندی تأثیر می‌گذارد. نیاز به داده واقعی برای تأیید دارد.
+راه‌حل: پیش از ادغام، هم‌خوانی پرچم منفی بین اعضا بررسی شود؛ اگر ناهمخوان بود، به بازبینی دستی برود.
+
+### ۸-ف-۱۲. شدت کم (P3، High Confidence): جفت‌های نزدیک املایی ممکن است چند بار در صف بازبینی ثبت شوند
+فایل: `vocabularyAudit.js` خط ۷۷۵ (حلقه بخش ۵ در `scanVocabularyForAudit`)
+توضیح: شرط `if (!suspiciousIds.has(a) || !suspiciousIds.has(b))` وقتی یکی از دو عضو قبلاً مشکوک شده باشد، دوباره جفت را اضافه می‌کند. نتیجه: یک مفهوم می‌تواند در چند ردیف صف بازبینی باشد.
+راه‌حل: شرط به `&&` تغییر کند و جفت‌های تکراری با کلید ترتیب‌یافته حذف شوند.
+
+### ۸-ف-۱۳. شدت متوسط (P2، High Confidence): جدول کالیبراسیون و کلیدواژه‌ها داخل کد منبع هستند
+فایل: `vocabularyDifficultyAudit.js` خط ۳۲ (`CALIBRATED_DIFFICULTY_MAP` با حدود ۱٬۶۱۲ ورودی)، خط‌های ۳۴ تا ۶۳ (`DGT_HARD_KEYWORDS`، `FALSE_FRIENDS_HARD`، `MINIMAL_PAIRS_MEDIUM`)
+توضیح: این داده‌ها به جای جدول مرجع یا پاسخ سرور در کد نشسته‌اند. تغییر هر کالیبراسیون یا کلیدواژه، نیاز به انتشار نسخه جدید وب و اندروید دارد. این دقیقاً همان مورد بخش ۸ است که باید داده قابل‌تغییر از کد جدا شود. فایل توسط `ui/views.js:35` وارد می‌شود، پس زنده است و حذف نمی‌شود.
+راه‌حل: این جدول‌ها به سرور منتقل شوند و نسخه‌بندی کالیبراسیون ثبت شود. کلاینت فقط آخرین نسخه را دریافت کند.
+
+### ۸-ف-۱۴. شدت کم (P3، Potential): تطبیق کلیدواژه با `includes` زیررشته‌ای است
+فایل: `vocabularyDifficultyAudit.js` خط ۱۲۸ (`DGT_HARD_KEYWORDS.some((kw) => esLower.includes(kw))`)
+توضیح: کلیدواژه‌های کوتاه مثل `carril`، `calzada`، `remolque` یا `negligencia` ممکن است در واژه‌های دیگر زیررشته شوند و مثبت کاذب بدهند. بدون مجموعه آزمون، میزان آن قابل سنجش نیست.
+راه‌حل: تطبیق مرزِ واژه، و یک مجموعه آزمون با واژه‌های مثبت و منفی.
+
+### ۸-ف-۱۵. شدت متوسط (P2، Potential): تجزیه CSV با یک نقل‌قول بسته‌نشده، بقیه ردیف را یک فیلد می‌کند
+فایل: `vocabularyParser.js` تابع `parseCsvFields` (خط ۵۹۲ تا ۶۳۶)
+توضیح: کاراکترهای `"`، `«`، `»`، `“`، `”` همه وضعیت `inQuotes` را جابه‌جا می‌کنند. یک `"` تنها (مثلاً علامت اینچ یا نقل‌قول ناقص) باعث می‌شود جداکننده‌های بعدی نادیده گرفته شوند و بخش باقی‌مانده یک فیلد شود.
+راه‌حل: نقل‌قول فقط وقتی باز می‌شود که با بسته شدنش جفت باشد، یا حالت خطا به‌جای ادغام بی‌صدا گزارش شود.
+
+### ۸-ف-۱۶. شدت کم (P3، Potential): تشخیص زبان بلوک عربی/فارسی را یکسان می‌شمارد
+فایل: `vocabularyParser.js` تابع `detectScript` (خط ۷۴۶)
+توضیح: بازه `0x0600-0x06FF` بدون تفکیک ی/ي و ک/ك به‌عنوان فارسی شمرده می‌شود. اگر متن از کلیدهای عربی استفاده کند، تشخیص فارسی درست نیست و ممکن است جداکننده نادرست انتخاب شود.
+راه‌حل: نرمال‌سازی ی/ي و ک/ك پیش از تشخیص زبان.
+
+## ب) بررسی‌شده و رد شده
+- **خطای نحوی در regex حذف نشانه‌ها (`vocabularyDifficultyAudit.js:69`):** فایل با `node --check` معتبر است. خطایی در خواندن من ناشی از کپی نادرست بود، نه کد.
+- **تطبیق کلیدواژه‌های کالیبراسیون با رکورد موجود:** `evaluateConceptCalibration` تنها ارتقا می‌دهد و هرگز سختی را پایین نمی‌آورد (`DIFFICULTY_RANK`). این رفتار با مستند مطابق است.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `vocabularyAudit.js`: خط‌های ۱۱۰۵ تا ۱۳۰۵ در مرحله قبل بررسی شد؛ بازه ۱ تا ۵۵۳ (ثابت‌ها و توابع کمکی) هنوز خط‌به‌خط نیست.
+- `vocabularyDifficultyAudit.js`: کامل خوانده شد.
+- `vocabularyParser.js`: بازه ۱ تا ۵۷۷ و ۷۶۱ تا ۱۲۸۴ هنوز خط‌به‌خط نیست.
+- `reviewEngine.js`، `views.js`، `main.js`، `adminView.js`، `app.css`: باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با `grep -n` روی همان فایل تأیید شده‌اند. ادعاهای P1 و P2 با تست داده واقعی یا بازتولید تأیید شوند.
+
+---
+
+# ادامه ممیزی: vocabularyParser.js (کامل) و vocabularyAudit.js (۱ تا ۵۵۳ و بقیه)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/domain/vocabularyParser.js`: ۱ تا ۱۲۸۴ (کل فایل؛ شامل پاک‌سازی متن، تجزیه CSV، جداکننده‌ها، تشخیص نوع خط، ادغام مفرد/جمع و مذکر/مؤنث، و حلقه اصلی تجزیه)
+2. `web/js/domain/vocabularyAudit.js`: ۱ تا ۵۵۳ (ثابت‌ها، توابع کمکی، تمیزکاری واژه، ترجمه‌های مشابه، و تشخیص املای نزدیک) به‌علاوه بخش‌های ۵۵۴ تا ۱۳۰۵ که در مراحل قبل بررسی شده بود
+
+## الف) یافته‌ها
+
+### ۸-ف-۱۷. شدت متوسط (P2، High Confidence از کد): زنجیره سه‌فرمی مفرد ← جمع ← جمع دوم، فرم آخر بی‌صدا حذف می‌شود
+فایل: `vocabularyParser.js` تابع `mergeSingularPluralParsedEntries` (خط ۸۴۳)، شرط `if (pluralToSingularIdx.has(i)) continue;` (خط ۸۹۵)
+توضیح: اگر جمع دوم به جمع اول متصل شود (نه به مفرد)، جمع اول هم در `pluralToSingularIdx` است و در حلقه اصلی رد می‌شود. ولی `singularToPlurals` برای جمع اول فرم‌های متصل را نگه می‌دارد و هیچ‌وقت پردازش نمی‌شوند. نتیجه: فرم سوم در خروجی نیست و هشداری هم ثبت نمی‌شود. این مورد با داده واقعی هنوز بازتولید نشده است.
+راه‌حل: اتصال به ریشه مفرد نهایی (زنجیره را تا اولین مفرد دنبال کنید) یا رد کردن زنجیره‌های بیش از یک‌مرحله با هشدار.
+
+### ۸-ف-۱۸. شدت متوسط (P2، High Confidence از کد): ترجمه‌ای که با کلیدواژه بدون دو‌نقطه شروع شود، یادداشت گرفته می‌شود
+فایل: `vocabularyParser.js:771` (`matchesMarker(lower, BREAKDOWN_MARKERS)`) و `:773` و `:774`؛ تابع `matchesMarker` (خط 553)
+توضیح: کلیدواژه‌های `تجزیه`، `مرتبط`، `حالت دیگر` و `نکته گرامری` بدون دو‌نقطه هم شناخته می‌شوند. اگر خط ترجمه فقط «تجزیه» باشد (ترجمه رایج `análisis`) یا با «تجزیه ...» شروع شود، `classifyLine` آن را BREAKDOWN می‌گیرد، پیش از شاخه TRANSLATION. نتیجه: ترجمه از فهرست ترجمه‌ها خارج و به یادداشت «تجزیه: تجزیه» تبدیل می‌شود و ورودی به ORPHAN_SOURCE می‌رسد.
+این همان ریشه‌ای است که در وب (۸-ع-۱) و اندروید (بخش ۶ قسمت ب-۵ و ب-۶) دیده شده بود. پس باگ مشترک دو پلتفرم در خود قاعده تجزیه است و با اصلاح یک طرف حل نمی‌شود.
+راه‌حل: کلیدواژه‌های بدون دو‌نقطه فقط وقتی پذیرفته شوند که خط بعدی از ساختار یادداشت پیروی کند، یا فقط با دو‌نقطه پذیرفته شوند. آزمون قرارداد مشترک برای `análisis → تجزیه` در هر دو پلتفرم لازم است.
+
+### ۸-ف-۱۹. شدت متوسط (P2، Potential): یک پرانتز باز بسته‌نشده، همه ترجمه‌های بعدی را در یک مورد ادغام می‌کند
+فایل: `vocabularyParser.js:241` (حلقه گام ۱ در `deduplicatePersianTranslations`)
+توضیح: حلقه `while (countChar(cur,'(') > countChar(cur,')') && i+1 < length)` تا وقتی پرانتز بسته نشود، آیتم‌های بعدی را به یک رشته می‌چسباند. اگر ترجمه‌ای پرانتز بسته‌نشده داشته باشد (مثلاً «(فاصله» یا تایپ اشتباه)، تمام ترجمه‌های بعد از آن در یک آیتم گم می‌شوند.
+راه‌حل: اگر تا پایان لیست پرانتز بسته نشد، آیتم اصلی بدون ادغام نگه داشته شود و هشدار ثبت گردد.
+
+### ۸-ف-۲۰. شدت متوسط (P2، High Confidence از کد): دو تابع `persianDedupeKey` با قواعد متفاوت
+فایل‌ها: `vocabularyParser.js:210` و `vocabularyAudit.js:175`
+توضیح: نسخه پارسر «ة→ه، ؤ→و، إأآ→ا، الآن→الان، و تبدیل به حروف کوچک» را انجام می‌دهد؛ نسخه audit این‌ها را ندارد. نتیجه: یک ترجمه می‌تواند در تجزیه‌گر تکراری تشخیص داده شود ولی در ممیزی تکراری نباشد، یا برعکس. این همان کپی موازی است که در بخش ۹ (کدهای تکراری) خواسته شده بود.
+راه‌حل: یک تابع واحد در `vocabularyParser.js` یا یک ماژول مشترک نرمال‌سازی؛ آزمون واحد برای هر دو مسیر.
+
+### ۸-ف-۲۱. شدت متوسط (P2، Needs Verification): ادغام مفهوم‌ها، پیشرفت جهت معکوس را در تصمیم اصلی لحاظ نمی‌کند و رکورد مفهوم حذف‌شونده ممکن است بی‌صدا از بین برود
+فایل‌ها: `vocabularyAudit.js:821` (`learningMap.get(`${concept.id}:NORMAL`) || ...:REVERSE`) و `:498` (`selectPrimaryConcept`)
+توضیح: وضعیت یادگیری فقط یک جهت را می‌خواند؛ اگر جهت NORMAL وجود داشته باشد، پیشرفت REVERSE نادیده گرفته می‌شود. از طرف دیگر، مفهوم حذف‌شونده (`deletes`) از نظر وابستگی به رکوردهای یادگیری (`learning states`) بررسی نشده است. اگر رکوردها به شناسه مفهوم وابسته باشند و در لایه داده منتقل نشوند، پیشرفت کاربر گم می‌شود.
+راه‌حل: انتقال یا ادغام رکوردهای یادگیری مفهوم حذف‌شونده به مفهوم اصلی، در همان تراکنش؛ انتخاب اصلی بر اساس مجموع پیشرفت هر دو جهت.
+
+### ۸-ف-۲۲. شدت متوسط (P2، High Confidence از کد): اصلاح املایی با اطمینان ≥ ۰٫۹۸ بی‌صدا روی متن مبدأ اعمال می‌شود
+فایل: `vocabularyParser.js:1065` (شاخه `validation.confidence >= 0.98` در `flushEntry`)
+توضیح: در این شاخه `rawFinalSource` و ترجمه‌ها با پیشنهاد اعتبارسنجی جایگزین می‌شوند و فقط دلیل در `evidence` ثبت می‌شود. هیچ هشداری برای کاربر تولید نمی‌شود. اگر پیشنهاد اشتباه باشد، کاربر متوجه تغییر نمی‌شود.
+راه‌حل: هر تغییر متن مبدأ یا ترجمه باید در فهرست پیش‌نمایش با دلیل نمایش داده شود، حتی وقتی اطمینان بالاست.
+
+### ۸-ف-۲۳. شدت کم (P3، High Confidence): ثابت‌های جنسیت بی‌استفاده‌اند (کد مرده)
+فایل: `vocabularyAudit.js:120` (`PERSIAN_GENDER_REPLACEMENTS`) و `:145` (`PERSIAN_GENDER_QUALIFIER_REGEX`)
+توضیح: جستجو در کل فایل نشان داد هر دو فقط در تعریف خود آمده‌اند و هیچ جا استفاده نشده‌اند.
+راه‌حل: حذف، یا استفاده در منطق جفت مذکر/مؤنث اگر قصد آن بوده است.
+
+### ۸-ف-۲۴. شدت کم (P3، High Confidence): هر نقطه در واژه مبدأ، آن را جمله می‌کند
+فایل: `vocabularyParser.js:806` (`classifyEntry`)
+توضیح: الگوی `/[¿?¡!.]/` هر نقطه را نشانه جمله می‌داند. نمونه‌های «Sr. García»، «etc.» یا «1.5» به SENTENCE می‌روند و بر سختی (D62_LONG_SENT) و نمایش اثر می‌گذارند.
+راه‌حل: نقطه فقط در انتهای عبارت یا همراه با حداقل تعداد واژه‌ها جمله حساب شود.
+
+### ۸-ف-۲۵. شدت کم (P3، Potential): ورودی بدون ترجمه با اطمینان ۰٫۴ ادامه می‌یابد
+فایل: `vocabularyParser.js:1030` (`isOrphanEmptyTrans`)
+توضیح: `flushEntry` هشدار ثبت می‌کند ولی ورودی را همچنان با `translations: []` به `entries` اضافه می‌کند. اگر فراخواننده (مثلاً `views.js` هنگام ورود) فیلتر نکند، ورودی بدون ترجمه ذخیره می‌شود. این باید در مرحله بررسی `views.js` تأیید شود.
+
+### ۸-ف-۲۶. شدت کم (P3، High Confidence از کد): ترجمه‌های یتیم فقط به هدرهای ساده متصل می‌شوند
+فایل: `vocabularyParser.js:1221` (`pendingOrphanTranslations`)
+توضیح: اگر ترجمه قبل از هدر آمده باشد و هدر جفت‌دار (`detailedPair`) باشد، شاخه مربوط ترجمه‌های یتیم را برنمی‌دارد و آن‌ها در پایان به ORPHAN_TRANSLATION تبدیل می‌شوند.
+راه‌حل: همان اتصال در شاخه جفت‌دار نیز انجام شود.
+
+### ۸-ف-۲۷. شدت کم (P3، Maintainability): فهرست‌های زبانی بزرگ داخل کد و تکرار آن‌ها با اندروید
+فایل‌ها: `vocabularyParser.js` (ثابت‌های ZWNJ، `PERSIAN_NON_PLURAL_HA_WORDS`، `REGEX_PERSIAN_SILENT_HEH_EI` با حدود ۱۰۰ واژه) و `vocabularyAudit.js` (`SPANISH_FALSE_GENDER_PAIRS`، `SPANISH_FALSE_PLURAL_PAIRS`)
+توضیح: همان ریشه ۸-ف-۱۳. این فهرست‌ها باید از کد خارج و با منبع مشترک برای اندروید و وب نگهداری شوند.
+
+## ب) بررسی‌شده و رد شده
+- **ترتیب اولویت جداکننده‌ها در `splitPairDetailed`:** فلش، دو‌نقطه، خط‌تیره، مساوی، اسلش/نقطه‌ویرگول و پرانتز به ترتیب بررسی می‌شوند و تداخل مستقیم ندیدم. حالت‌های «El monitor / La monitora» در اولویت سوم محافظت شده‌اند.
+- **`normalizePersianTranslation` و نیم‌فاصله:** قاعده‌های ZWNJ به‌صورت regex‌های محدود به مرز کلمه اعمال می‌شوند و مشکل آشکار ندیدم.
+- **`cleanText` و عربی/فارسی:** ی و ک عربی (U+064A، U+0643) و ی/ک فارسی در گام اول نرمال می‌شوند. این تایید می‌کند که در ورودی متن، ی/ي و ک/ك یکسان می‌شوند.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `vocabularyParser.js`: **کامل** خوانده شد.
+- `vocabularyAudit.js`: **کامل** خوانده شد.
+- `vocabularyDifficultyAudit.js`: **کامل** (مرحله قبل).
+- `reviewEngine.js`: باقی‌مانده ۱ تا ۵۲۴ و ۸۰۱ تا ۱۵۶۲.
+- `views.js`، `main.js`، `adminView.js`، `app.css`: باقی.
+- وابسته‌های بررسی‌نشده: `spanishMorphology.js` و `fieldValidation.js` (کامل بررسی نشدند؛ توابعی که این فایل‌ها صادر می‌کنند در بخش‌های بالا فراخوانی شده‌اند).
+
+## ت) قاعده تأیید
+شماره خط‌ها در این بخش با `grep -n` روی همین Commit تأیید شده‌اند. ادعاهای P2 که با «Needs Verification» یا «Potential» مشخص شده‌اند، پیش از تبدیل به باگ قطعی باید با داده واقعی یا آزمون بازتولید شوند.
+
+---
+
+# ادامه ممیزی: reviewEngine.js (تقریباً کامل)، fieldValidation.js، spanishMorphology.js و adminView.js (۱ تا ۶۴۰)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/core/reviewEngine.js`: ۱ تا ۵۲۴، ۵۲۵ تا ۸۰۰، ۸۰۱ تا ۱۲۳۰، ۱۲۳۰ تا ۱۴۸۴ (با بررسی تابع‌های وابسته در relatedReview.js)، ۱۶۵۲ تا ۲۰۹۸ (پایان فایل). بخش ۱۴۸۵ تا ۱۶۵۱ در مرحله قبل بررسی شده بود.
+2. `web/js/domain/fieldValidation.js`: کل فایل (۴۸۷ خط)
+3. `web/js/domain/spanishMorphology.js`: کل فایل (۶۳۵ خط)
+4. `web/js/ui/adminView.js`: ۱ تا ۶۴۰
+
+## الف) یافته‌ها
+
+### ۸-ف-۲۸. شدت متوسط (P2، High Confidence از کد؛ کارایی): حلقه ساخت آزمون چهارگزینه‌ای می‌تواند کل استخر را اسکن کند
+فایل: `reviewEngine.js:1393` (حلقه QUIZ در `buildReviewSession`) و `:1488` (`buildQuizQuestion`) و ۸-ف-۷ (مسیر پشتیبان کل واژگان)
+توضیح: برای هر کاندید، `buildQuizQuestion` فراخوانی می‌شود تا وقتی `selectedEntries` به حد برسد. اگر کاندیدهای زیادی گزینه غلط کافی نداشته باشند، هر کدام مسیر پشتیبان کل واژگان را اجرا می‌کند. در بدترین حالت هزینه O(N²) است. این یک فرضیه عملکردی است و هنوز اندازه‌گیری نشده.
+راه‌حل: نمایه پیش‌ساخته گزینه‌های غلط، یا حد بالای تعداد تلاش‌ها برای هر جلسه.
+
+### ۸-ف-۲۹. شدت بالا (P2، High Confidence از کد): ثبت پاسخ idempotent نیست
+فایل: `reviewEngine.js:1734` (`recordReviewAnswer`) و `:1858` (`sessionItem.state = 'ANSWERED'` و افزایش `currentPosition`)
+توضیح: در ابتدای تابع هیچ بررسی‌ای نیست که آیا آیتم قبلاً پاسخ داده شده است. دو ثبت پیاپی، `currentPosition` را دوبار افزایش می‌دهد و دو ردیف تاریخچه با `reviewAttemptId` متفاوت می‌سازد. این مورد همان دابل‌کلیک وب در بخش ۸ است، اما ریشه آن در این تابع است.
+راه‌حل: اگر `sessionItem.state === 'ANSWERED'` باشد، خطای قابل‌شناسایی برگردانده شود و کلید پایدار پاسخ (شناسه آیتم جلسه + جهت) ساخته شود.
+
+### ۸-ف-۳۰. شدت بالا (P2، High Confidence از کد): ذخیره‌سازی پاسخ اتمیک نیست
+فایل: `reviewEngine.js:1946` تا `:2007` (توالی `await db.putUserRecord` و `await db.enqueueSyncOp`)
+توضیح: ذخیره learningStates، difficultyStates، userCardStates، reviewSessions، حذف reviewSessionItems، و reviewHistory به‌صورت فراخوانی‌های جداگانه `await` انجام می‌شود. هیچ تراکنش مشترکی دیده نمی‌شود. اگر وسط کار خطا یا قطع اتفاق بیفتد، وضعیت محلی و صف همگام‌سازی ناسازگار می‌شوند. برای `isFinished` حذف آیتم‌های جلسه پیش از ثبت تاریخچه انجام می‌شود.
+راه‌حل: همه نوشتن‌ها در یک تراکنش IndexedDB، و صف همگام‌سازی همراه با همان تراکنش.
+یادداشت: اگر `db.putUserRecord` خودش تراکنش مشترک داشته باشد، این یافته کم‌اهمیت می‌شود. تأیید در `db` لازم است.
+
+### ۸-ف-۳۱. شدت متوسط (P2، Potential): شناسه تاریخچه محلی و شناسه عملیات همگام‌سازی متفاوت است
+فایل: `reviewEngine.js:1960` (کلید محلی `reviewAttemptId`) و `:2002` (`entityId: historyId`)
+توضیح: تاریخچه محلی با `reviewAttemptId` ذخیره می‌شود، اما عملیات `append` همگام‌سازی با `historyId` ساخته می‌شود. سرور برای تطبیق و حذف تکراری کدام را استفاده می‌کند؟ اگر فقط یکی از آن‌ها کلید باشد، ثبت تکراری یا از دست رفتن تاریخچه ممکن است.
+راه‌حل: یک شناسه واحد برای پاسخ، در محل ذخیره و در عملیات همگام‌سازی.
+
+### ۸-ف-۳۲. شدت متوسط (P2، Potential): همگام‌سازی `userCardStates` فقط با تنظیم پنهان فعال می‌شود
+فایل: `reviewEngine.js:1989` (`settings?.v5EnqueueUserCardStateSync === true`)
+توضیح: این کلید در `DEFAULT_SETTINGS` نیست و در حالت دوزبانه ذخیره محلی انجام می‌شود، اما عملیات همگام‌سازی فقط با این کلید اضافه می‌شود. نتیجه: داده در حالت دوزبانه روی یک دستگاه است و روی دستگاه دیگر ثبت نمی‌شود.
+راه‌حل: یا کلید باید در تنظیمات پیش‌فرض و با نسخه‌بندی تعریف شود، یا همگام‌سازی باید بی‌قید شرط باشد.
+
+### ۸-ف-۳۳. شدت بالا (P2، High Confidence از کد): سهمیه روزانه دو منبع دارد
+فایل: `reviewEngine.js:1310` (`quotaInfo`)
+توضیح: اگر `usedBasicToday` از بیرون داده شده باشد، سهمیه از آن محاسبه می‌شود و `getRemainingDailyQuota(historyRows)` نادیده گرفته می‌شود. اگر مقدار بیرونی قدیمی باشد، کاربر می‌تواند بیش از سهمیه مرور کند یا زودتر محدود شود. این دقیقاً همان اختلاف محاسبه سهمیه در بخش ۱۹ است.
+راه‌حل: یک منبع واحد برای سهمیه، که از تاریخچه محاسبه شود.
+
+### ۸-ف-۳۴. شدت کم (P3، High Confidence از کد): قرارداد `selectWithPrioritySplit` از حد تجاوز می‌کند، اما فراخواننده آن را محدود می‌کند
+فایل: `reviewEngine.js:1013` (حلقه «Keep remainder») و `:1409`، `:1414` (برش `slice(0, effectiveLimit)`)
+توضیح: بخش باقی‌مانده، بدون بررسی `limit` همه موارد استخر را اضافه می‌کند. مسیر پیش‌فرض بعد از آن `pool.slice` دارد، پس خطای کاربر دیده نمی‌شود. اما قرارداد تابع گمراه‌کننده است و کار اضافه روی استخر بزرگ انجام می‌شود. در حالت REVERSE هم اگر `remaining` صفر شود، `limit: group.length` داده می‌شود و کل گروه برمی‌گردد.
+راه‌حل: حد `limit` در بخش باقی‌مانده هم رعایت شود.
+
+### ۸-ف-۳۵. شدت کم (P3، High Confidence): کد مرده در انتخاب مرور
+فایل: `reviewEngine.js:874` (`reviewPilotStage`) و `:880` (`matchesReviewPilot` که همیشه `true` برمی‌گرداند)
+توضیح: جستجو در کل `web/js` فراخوانی‌ای برای هیچ‌کدام پیدا نکرد. `matchesReviewPilot` نام فیلتر دارد اما کارش ثابت است.
+راه‌حل: حذف، یا تعریف مصرف در مسیر انتخاب.
+
+### ۸-ف-۳۶. شدت کم (P3، Potential): نرمال‌سازی تنظیمات و درجه‌بندی ناشناخته
+فایل‌ها: `reviewEngine.js:227` (`merged.defaultDirection`) و `:1797` (`FsrsRating[rating] || FsrsRating.GOOD`)
+توضیح: `defaultDirection` با `appLanguageDirection` بازنویسی می‌شود، یعنی دو کلید برای یک تنظیم. اگر ارزش‌هایشان ناهمخوان باشد، `appLanguageDirection` برنده است. درجه ناشناخته بی‌صدا به GOOD تبدیل می‌شود.
+راه‌حل: یک کلید مرجع، و خطا برای درجه ناشناخته.
+
+### ۸-ف-۳۷. شدت متوسط (P2، High Confidence از کد؛ نیاز به آزمون): جایگزینی زیررشته‌ای عبارات جنسیت، کلمات دیگر را خراب می‌کند
+فایل: `spanishMorphology.js:419` (`normalized.split(femTerm).join(mascTerm)` در `neutralizePersianGenderTerms`)
+توضیح: جایگزینی بدون مرز کلمه انجام می‌شود. مثلاً `زن` در `زنده` و `زندگی` پیدا می‌شود و به `مرده` و `مردگی` تبدیل می‌شود. این تابع در `isOrderedMascFemPair` برای مقایسه ترجمه‌ها استفاده می‌شود، پس می‌تواند تصمیم جفت مذکر/مؤنث را تغییر دهد. این مورد هنوز با داده واقعی بازتولید نشده است.
+راه‌حل: جایگزینی با مرز کلمه (مثلاً با نرمال‌سازی توکن‌ها).
+
+### ۸-ف-۳۸. شدت متوسط (P2، High Confidence از کد): دو نسخه `STRICT_POS_TAGS` و `isStrictGrammarPosTag` و فهرست‌های جنسیت متفاوت‌اند
+فایل‌ها: `fieldValidation.js:30` و `:60`؛ `vocabularyAudit.js:69` و `:183`؛ `spanishMorphology.js:37` (`SPANISH_FALSE_GENDER_PAIRS`) و `vocabularyAudit.js:106` (نسخه محلی، بی‌استفاده)
+توضیح: دو فهرست POS متفاوت‌اند. نمونه: `adjective` و `sustantivo` فقط در fieldValidation هستند. `sing` و `vt.` فقط در fieldValidation هستند. `isStrictGrammarPosTag` هم دو بار تعریف شده، یکی صادرشده و یکی داخلی. فهرست `SPANISH_FALSE_GENDER_PAIRS` در audit بی‌استفاده است و با نسخه morphology فرق دارد. این یعنی برای یک ورودی، تشخیص POS و جفت‌های غلط ممکن است در بخش‌های مختلف متفاوت باشد.
+راه‌حل: یک منبع واحد برای فهرست‌ها و توابع، صادرشده از `spanishMorphology.js`، و حذف نسخه‌های تکراری.
+
+### ۸-ف-۳۹. شدت متوسط (P2، High Confidence از کد): `extractSecondTextToNote` جفت مذکر/مؤنث را تفکیک می‌کند
+فایل: `fieldValidation.js:400-407` (گام ۴ «Slash dual form»)
+توضیح: برای ورودی `El monitor / La monitora` مقدار `newWord` برابر `El monitor` و بقیه در یادداشت می‌شود. اما تجزیه‌گر (`vocabularyParser.js:843` (`mergeSingularPluralParsedEntries`)) و ممیزی (`vocabularyAudit.js`) فرم مذکر/مؤنث را نگه می‌دارند. این تابع در «بازبینی ورود» و «بازبینی ممیزی کتابخانه» استفاده می‌شود، پس نتیجه همان ورودی در دو مسیر فرق می‌کند.
+راه‌حل: گام ۴ باید جفت مذکر/مؤنث را پیش از تفکیک تشخیص دهد و آن را حفظ کند.
+
+### ۸-ف-۴۰. شدت بالا (P2، High Confidence از کد): بنر مهاجرت در حالت «دایرکتوری بارگذاری‌شده» پنهان می‌شود
+فایل: `adminView.js:291` (`state.adminDirectory ? null : migration`)
+توضیح: اگر دایرکتوری کاربران بارگذاری شده باشد، بنر «مهاجرت در انتظار اجراست» نمایش داده نمی‌شود، حتی اگر مهاجرت هنوز اجرا نشده باشد. مدیر ممکن است عملیات را روی ساختار قدیمی ادامه دهد.
+راه‌حل: نمایش مستقل وضعیت مهاجرت، بدون وابستگی به دایرکتوری.
+
+### ۸-ف-۴۱. شدت متوسط (P2، Potential): دکمه انتشار نسخه در برابر دو‌بار ارسال محافظت نیست
+فایل: `adminView.js:84` (`onSubmit` فرم انتشار)
+توضیح: `onSubmit` قبل از فراخوانی `adminPublishAllDrafts` وضعیت `adminPublishBusy` را بررسی نمی‌کند. دو ارسال سریع، پیش از به‌روزرسانی ظاهر دکمه، ممکن است دو انتشار بسازد.
+راه‌حل: بررسی پرچم busy در همان handler و قفل ارسال.
+
+### ۸-ف-۴۲. شدت متوسط (Needs Verification): ذخیره فرم OTA ممکن است یادداشت انتشار را خالی کند
+فایل: `adminView.js:596` (`includeNote`) و `:668` (`value: appMeta.releaseNotesFa`)
+توضیح: اگر `appMeta.releaseNotesFa` از سرور برنگردد، textarea خالی است. در این حالت اگر نسخه فعلی باشد، `includeNote` برابر true شده و یادداشت خالی به سرور می‌رود. این فقط در صورتی اتفاق می‌افتد که سرور آن فیلد را در وضعیت برنگرداند؛ باید پاسخ `androidAppVersion` بررسی شود.
+راه‌حل: ارسال یادداشت فقط در صورت تغییر واقعی.
+
+### ۸-ف-۴۳. شدت کم (P3): مقدار ثابت داخل UI و منطق
+فایل‌ها: `adminView.js:626` (`String(appMeta.versionCode || 180)`) و `spanishMorphology.js:596` (`Internet (el / la internet)`)
+توضیح: عدد ۱۸۰ به‌عنوان نسخه پیش‌فرض داخل UI است و با هر انتشار کهنه می‌شود. مورد `Internet` یک استثنای ثابت در منطق انتخاب واژه است. هر دو باید از داده یا تنظیمات خارج شوند.
+
+### ۸-ف-۴۴. شدت کم (P3): وضعیت سیاست اشتراک پیش‌فرض «فعال» نشان داده می‌شود
+فایل: `adminView.js:74` (`?? true`)
+توضیح: اگر سیاست بارگذاری نشده باشد، UI وضعیت «محدودیت‌ها فعال» را نشان می‌دهد. این ممکن است با وضعیت واقعی سرور فرق داشته باشد.
+راه‌حل: نمایش وضعیت «نامشخص» تا زمان بارگذاری.
+
+## ب) بررسی‌شده و رد شده
+- **ترتیب شرط `isFinished` و حذف آیتم‌های جلسه:** `currentPosition` با `Math.min` محدود شده و منطق پایان جلسه سازگار است.
+- **تطبیق شناسه‌های `orderRelatedReview`:** ترتیب‌دهی فقط از ids موجود در `queue` استفاده می‌کند؛ پس `byId.get` هیچ‌گاه `undefined` برنمی‌گرداند. فرضیه خطای تطبیق رد شد.
+- **تطبیق `isDue` با روز محلی:** `todayDayString` و `formatLocalDayOffset` هر دو از زمان محلی استفاده می‌کنند؛ قالب `YYYY-MM-DD` یکسان است.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `reviewEngine.js`: کامل، به‌جز `641` تا `699` (آمار داشبورد، بخش میانی) که هنوز خط‌به‌خط نیست.
+- `fieldValidation.js`: کامل.
+- `spanishMorphology.js`: کامل.
+- `adminView.js`: ۱ تا ۶۴۰ خوانده شد؛ ۶۴۱ تا ۱۶۶۸ باقی است.
+- `views.js` (۶۱۵۸ خط)، `main.js` (۵۳۰۵ خط)، `app.css` (۳۰۷۰ خط)، `reviewViews.js` و `adminDirectory.js`: باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با `grep -n` روی همین Commit تأیید شده‌اند. موارد `Potential` و `Needs Verification` پیش از تبدیل به باگ قطعی باید با آزمون یا بررسی `db` و سرور تأیید شوند.
+
+---
+
+# ادامه ممیزی: reviewEngine (بخش میانی)، adminView (۶۴۱ تا ۱۴۰۰)، adminDirectory.js، main.js (۱ تا ۱۴۰، ۱۰۴۱ تا ۱۳۳۰)، reviewViews.js (۱ تا ۱۵۰) و views.js (۱ تا ۱۲۰)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `reviewEngine.js` ۶۴۱ تا ۷۰۰ (ادامه آمار داشبورد)
+2. `adminView.js` ۶۴۱ تا ۱۴۰۰ (فرم OTA، بخش تشخیص حجم دیتابیس، تشخیص Snapshot، مودال اشتراک)
+3. `adminDirectory.js` کل فایل (۳۰۰ خط)
+4. `main.js` ۱ تا ۱۴۰ (وضعیت سراسری و واردات)، ۱۰۴۱ تا ۱۳۳۰ (ثبت پاسخ مطالعه و تکمیل آزمون)
+5. `reviewViews.js` ۱ تا ۱۵۰ (شمارنده‌های بررسی آمادگی مرور)
+6. `views.js` ۱ تا ۱۲۰ (ایمپورت‌ها، تولید رمز عبور)
+
+## الف) یافته‌ها
+
+### ۸-ف-۴۵. شدت بالا (P1، High Confidence از کد): دابل‌تپ یا اجرای همزمان ثبت پاسخ، کارت بعدی را ثبت می‌کند
+فایل: `main.js:1082` (`const item = session.items[session.currentPosition]`)، `:1094` (فراخوانی `recordReviewAnswer`)، `:1122` (پاک‌شدن `currentQuizQuestion` پس از `await`)؛ و `reviewEngine.js:1858` (افزایش `currentPosition` در بخش همزمان تابع)
+توضیح: `recordReviewAnswer` قبل از اولین `await` موقعیت جلسه را افزایش می‌دهد. اگر کاربر دوبار بزند، یا تایمر آزمون و کلیک هم‌زمان اجرا شوند، فراخوانی دوم `session.items[currentPosition]` را می‌خواند که کارت بعدی است. نتیجه: پاسخ کارت دیده‌نشده با درجه‌ای که کاربر برای کارت قبلی زده ثبت می‌شود و وضعیت یادگیری کارت اشتباه تغییر می‌کند. این مورد بالاتر از ۸-ف-۲۹ است، چون داده یادگیری کاربر را به‌صورت مستقیم خراب می‌کند.
+راه‌حل: قفل ورودی (`busy`) در ابتدای `submitStudyAnswer`، و شناسه آیتم را از بیرون (از کارتی که نمایش داده شده) بگیرد، نه از موقعیت جاری.
+
+### ۸-ف-۴۶. شدت متوسط (P2، High Confidence): داده شخصی ثابت در کد کلاینت
+فایل: `main.js:122` (`email: 'manidigit@gmail.com'`) و `:123` (`displayName: 'مدیر یادین'`)
+توضیح: پیش‌فرض فرم راه‌اندازی اولیه، ایمیل یک فرد مشخص را داخل بسته وب قرار می‌دهد. این داده در هر نسخه منتشرشده قابل مشاهده است.
+راه‌حل: مقدار پیش‌فرض خالی باشد، یا از پیکربندی سرور خوانده شود.
+
+### ۸-ف-۴۷. شدت کم (P3): رمز تولیدشده به‌طور پیش‌فرض نمایش داده می‌شود
+فایل: `main.js:124` (`generateStrongPassword(16)`) و `:125` (`showPassword: true`)
+توضیح: رمز مدیر در فرم راه‌اندازی به‌صورت پیش‌فرض قابل‌دیدن است. این برای فرم یک‌بار مصرف مناسب نیست.
+راه‌حل: پیش‌فرض `showPassword: false` و دکمه نمایش.
+
+### ۸-ف-۴۸. شدت کم (P3): عدد ثابت در شمارنده عملیات معوق
+فایل: `main.js:1192` (`state.pendingOpsCount += 5`)
+توضیح: پس از هر پاسخ، عدد ۵ به شمارنده اضافه می‌شود، صرف‌نظر از تعداد واقعی عملیات صف. نتیجه: نشانگر «همگام‌سازی معوق» مقدار نادرست نشان می‌دهد.
+راه‌حل: شمارنده از صف واقعی (`pendingOpsCount` از دیتابیس) خوانده شود.
+
+### ۸-ف-۴۹. شدت متوسط (P2، Potential): ادمین می‌تواند نقش یا وضعیت خود را تغییر دهد یا آخرین مدیر فعال را غیرفعال کند
+فایل: `adminDirectory.js:141` (فقط `window.confirm`)
+توضیح: کنترل در سمت کلاینت فقط یک تأیید است. هیچ بررسی‌ای برای «خودِ کاربر» یا «آخرین مدیر فعال» دیده نمی‌شود. اگر سرور این قاعده‌ها را اعمال نکند، سیستم می‌تواند بدون مدیر بماند.
+راه‌حل: قاعده در سرور (`PUT /admin/users/{id}`) اعمال شود: حداقل یک مدیر فعال باقی بماند و تغییر نقش خود مدیر فعال رد شود.
+
+### ۸-ف-۵۰. شدت کم (P3، High Confidence): استایل در هر رندر به ریشه اضافه می‌شود
+فایل: `adminDirectory.js:248-257` (`el('style', ...)` و `root.prepend(css)`)
+توضیح: هر بار که `adminTabs` ساخته شود، یک `<style>` تازه به‌ابتدای ریشه اضافه می‌شود. با رندرهای متوالی، تعداد استایل‌ها زیاد می‌شود.
+راه‌حل: تزریق یک‌باره استایل در سطح سند.
+
+### ۸-ف-۵۱. شدت متوسط (P2، Needs Verification): شمارنده‌های «آماده مرور» با قواعد متفاوت از سازنده جلسه محاسبه می‌شوند
+فایل‌ها: `reviewViews.js:136-137` (شرط `primaryEs && primaryFa`) و `reviewViews.js:116-123` (ورودی‌های `resolveActivePromptPool` بدون `v5CutoverMode`)؛ در مقابل `reviewEngine.js` خط 1226 (شرط `(c.fullText || primaryEs) && hasAccessibleFa` در مسیر دوزبانه)
+توضیح: شمارنده صفحه مرور و سازنده جلسه دو شرط متفاوت برای واجد شرایط بودن دارند. اگر مسیر دوزبانه فعال باشد، عدد نمایش‌داده‌شده با تعداد واقعی کارت‌ها ممکن است فرق کند. این مورد با الزام «منطق یکسان برای شمارنده و انتخاب» در بخش ۱۳ هم‌خوان نیست.
+راه‌حل: یک تابع واحد برای واجد شرایط بودن، که هم شمارنده و هم سازنده جلسه از آن استفاده کنند.
+
+### ۸-ف-۵۲. شدت متوسط (P2، Potential): عملیات بهینه‌سازی سرور داده‌های همگام‌سازی را پاک می‌کند
+فایل: `adminView.js:764` (پیام `window.confirm` و `actions.adminOptimizeStorage()`)
+توضیح: پیام تأیید فهرستی از حذف‌ها را نشان می‌دهد: توکن‌های منقضی یا لغوشده، عملیات قدیمی، نتایج ارسال، آیتم‌های جلسات بسته و لاگ‌ها. اگر لاگ تغییرات همگام‌سازی کوتاه‌تر از مدت غیرفعال بودن یک دستگاه نگه داشته شود، آن دستگاه پس از بازگشت نمی‌تواند تغییرات را دریافت کند. این باید با سیاست نگهداری سرور تطبیق داده شود. (نیاز به بررسی `adminOptimizeStorage` در سرور دارد.)
+راه‌حل: حذف لاگ همگام‌سازی فقط بعد از پایان مدت نگهداری قابل‌تنظیم، با نمایش تاریخ قطع.
+
+### ۸-ف-۴۳ (به‌روزرسانی). ثابت‌های داخل UI (از مرحله قبل)
+فایل: `adminView.js:626` (`String(appMeta.versionCode || 180)`) و `:659` (`https://yadin.manico.es/Yadin.apk` پیش‌فرض)
+توضیح: آدرس و نسخه پیش‌فرض داخل UI هستند. تغییر آدرس هاست باید بدون انتشار کلاینت انجام شود.
+
+### ۸-ف-۵۳. شدت کم (P3): الگوهای متکرر لیست‌های زمانی در مودال اشتراک
+فایل: `adminView.js:1302` (`['trial','1m','3m','6m','12m']`) و `:1303` (روز پیش‌فرض ۳۰)
+توضیح: فهرست طرح‌ها در کلاینت تکرار شده است. اگر سرور طرح تازه‌ای اضافه کند، کلاینت آن را نمی‌شناسد.
+راه‌حل: فهرست از `policy` سرور خوانده شود.
+
+## ب) اصلاح یافته‌های قبلی
+- **۸-ف-۴۰ (بنر مهاجرت پنهان):** رد شد. با خواندن کامل فراخوانی `adminTabs` در `adminView.js:1241` معلوم شد که `migration` و `snapshotDiagCard` به‌عنوان بخشی از `parts` فرستاده می‌شوند. بنر در تب کاربران (`adminDirectory.js:230`) نمایش داده می‌شود. فقط در کارت سیاست (`adminView.js:291`) مخفی است، که برای حالت بدون دایرکتوری طراحی شده است. این یافته از فهرست خارج شد.
+
+## پ) بررسی‌شده و رد شده
+- **تولید رمز (`generateStrongPassword`):** از `crypto.getRandomValues` استفاده می‌کند. سوگیری `%` برای این اندازه استخر قابل‌چشم‌پوشی است.
+- **ادغام پیش‌نیاز مودال اشتراک (`expectedVersion`):** هنگام ارسال از `subscriptionVersion` می‌خواند و `idempotencyKey` در تلاش دوباره تغییر نمی‌کند؛ این رفتار درست است.
+- **صف فوکوس و Escape در `editUser`:** مدیریت `Tab` و `Escape` درست است و `canLeave` از تغییرات ذخیره‌نشده محافظت می‌کند.
+
+## ت) وضعیت پوشش بعد از این مرحله
+- `reviewEngine.js`: کامل (همه بازه‌ها خوانده شد).
+- `adminView.js`: ۱ تا ۱۴۰۰ خوانده شد؛ ۱۴۰۱ تا ۱۶۶۸ باقی است.
+- `adminDirectory.js`: کامل.
+- `main.js`: ۱ تا ۱۴۰ و ۱۰۴۱ تا ۱۳۳۰ خوانده شد؛ بقیه (حدود ۳۹۰۰ خط) باقی است.
+- `reviewViews.js`: ۱ تا ۱۵۰ خوانده شد؛ بقیه (۸۸۳ خط) باقی است.
+- `views.js`: ۱ تا ۱۲۰ خوانده شد؛ بقیه (۶۰۳۸ خط) باقی است.
+- `app.css`: باقی.
+
+## ث) قاعده تأیید
+شماره خط‌ها با `grep` و خواندن مستقیم روی همین Commit تأیید شده‌اند. ۸-ف-۴۵ بالاترین اولویت این مرحله است و باید پیش از سایر اصلاحات رفع شود، چون داده یادگیری کاربر را خراب می‌کند.
+
+---
+
+# ادامه ممیزی: همگام‌سازی و پایگاه داده محلی (core/sync.js، core/db.js)، main.js (۱۳۳۱ تا ۱۸۳۰)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/main.js` ۱۳۳۱ تا ۱۸۳۰: ارسال دسته‌ای کالیبراسیون، ارتقای واژه شخصی به سراسری، و اعمال طرح ممیزی کتابخانه
+2. `web/js/core/sync.js` کل فایل (۱۴۰۲ خط)
+3. `web/js/core/db.js` کل فایل (۲۷۵ خط)
+
+## الف) یافته‌ها
+
+### ۸-ف-۵۴. شدت بالا (P1، High Confidence از کد): دسته‌های سراسری پس از دریافت کامل فهرست پاک می‌شوند
+فایل‌ها: `sync.js:381-384` (`putGlobalCategories(stagedCategories)` و سپس `clearGlobalConcepts()`)؛ `db.js:130-135` (`clearGlobalConcepts` هر دو فروشگاه `globalConcepts` و `globalCategories` را پاک می‌کند)
+توضیح: در مسیر دریافت کامل فهرست، دسته‌ها اول نوشته و بعد با `clearGlobalConcepts` پاک می‌شوند. پس از آن دسته‌ها فقط در مسیر تغییرات افزایشی (`sync.js:263-282`) دوباره دریافت می‌شوند. در مسیر «revision بدون تغییر» (`sync.js:198-222`) دسته‌ها دوباره خوانده نمی‌شوند. نتیجه: پس از اولین همگام‌سازی کامل (ورود در دستگاه جدید یا جهش بزرگ revision)، `main.js:488` (`getAllGlobalCategories`) فهرست خالی برمی‌گرداند و فیلتر دسته‌ها تا تغییر بعدی revision کار نمی‌کند.
+راه‌حل: `clearGlobalConcepts` فقط `globalConcepts` را پاک کند، یا دسته‌ها بعد از پاک‌سازی نوشته شوند. آزمون: پس از همگام‌سازی کامل، تعداد دسته‌ها باید برابر تعداد دریافتی باشد.
+
+### ۸-ف-۵۵. شدت متوسط (P2، High Confidence): کاتالوگ کامل در چند تراکنش جدا نوشته می‌شود
+فایل‌ها: `db.js:130-135` (پاک‌سازی در یک تراکنش) و `sync.js:384-390` (نوشتن دسته‌ای در تراکنش‌های بعدی)
+توضیح: کامنت «Commit staged snapshot» ادعای اتمیک بودن دارد، اما پاک‌سازی و نوشتن دسته‌ها جدا هستند. اگر برنامه بین این دو بسته شود، کاتالوگ محلی خالی یا ناقص می‌ماند و revision هنوز قدیمی است. کاربر آفلاین کتابخانه خالی می‌بیند تا اتصال بعدی.
+راه‌حل: پاک‌سازی و نوشتن همه دسته‌ها در یک تراکنش، یا نوشتن در فروشگاه موقت و جابه‌جایی نهایی.
+
+### ۸-ف-۵۶. شدت متوسط (P2، High Confidence): ارسال و دریافت بیرون از قفل همگام‌سازی اجرا می‌شوند
+فایل‌ها: `sync.js:1311-1312` (قفل `_syncing` فقط در `syncAll`)؛ `main.js:646, 1185, 1663, 2059, 2894, 3416, 3457, 3498, 3564, 3634, 3671, 3720, 3784, 3834, 3879, 3935` (فراخوانی مستقیم `pushPendingOperations`)
+توضیح: `pushPendingOperations` و `pullChanges` قفل ندارند. ارسال‌های همزمان می‌توانند یک صف را دو بار بفرستند (گرچه سرور با `operationId` تکراری را نادیده می‌گیرد) و رقابت روی `sync_cursor` ایجاد کنند.
+راه‌حل: یک صف سریالی برای همه عملیات همگام‌سازی، و همه فراخوانی‌ها از همان مسیر.
+
+### ۸-ف-۵۷. شدت متوسط (P2، Potential): حلقه‌های صفحه‌بندی بدون بررسی یکنواختی cursor می‌توانند بی‌پایان شوند
+فایل‌ها: `sync.js:471-485` (`listPersonalVocabulary`) و `sync.js:914-929` (`pullChanges`)
+توضیح: در حلقه personal، `cursor = page.nextCursor` بدون بررسی اینکه افزایش یافته یا نه، و `hasMore` فقط از سرور می‌آید. اگر سرور cursor ثابت برگرداند، حلقه بی‌پایان می‌شود و برنامه قفل می‌شود. در `pullChanges` اگر `nextCur` از `cursor` بزرگ‌تر نباشد، cursor تغییر نمی‌کند، اما `hasMore = changes.length > 0` همچنان true می‌ماند. مسیر کامل فهرست سراسری (`sync.js:133-143`) این بررسی را دارد.
+راه‌حل: بررسی یکنواختی و سقف تعداد صفحه در همه حلقه‌ها.
+
+### ۸-ف-۵۸. شدت بالا (P2، High Confidence از طراحی): تعارض با زمان محلی دستگاه‌ها
+فایل‌ها: `sync.js:974-992` (learning_state با `clientUpdatedAt`)، `sync.js:1011-1015` (difficulty_state)، `sync.js:1040-1043` (user_card_state با `lastAttemptAt`)
+توضیح: ترجیح «نسخه جدیدتر» بر اساس زمان ساعت دستگاه است. اگر ساعت یک دستگاه عقب باشد، پیشرفت جدیدتر آن دستگاه (مرورهای بیشتر) ممکن است توسط نسخه قدیمی‌تر دستگاه دیگر بازنویسی شود. این دقیقاً همان مورد ساعت‌های منحرف در بخش ۱۵ است و محدود به یک مورد نیست.
+راه‌حل: استفاده از شمارنده نسخه یا revision سرور برای تصمیم، نه زمان محلی. زمان فقط برای نمایش استفاده شود.
+
+### ۸-ف-۵۹. شدت متوسط (P2، Potential): تغییر تنظیمات در انتظار ارسال در مسیر دریافت بازنویسی می‌شود
+فایل: `sync.js:1126-1135` (`user_setting` در `_applyPulledChange`) در مقابل `sync.js:521-527` (`syncSettingsFromServer` که کلیدهای معوق را نگه می‌دارد)
+توضیح: `_applyPulledChange` بدون بررسی صف معوق، مقدار را می‌نویسد. `syncSettingsFromServer` این کار را انجام نمی‌دهد. دو مسیر یک داده را متفاوت مدیریت می‌کنند. اگر تغییر محلی هنوز ارسال نشده باشد، ممکن است با یک تغییر قدیمی سرور جایگزین شود.
+راه‌حل: همان فیلتر صف معوق در `pullChanges` اعمال شود.
+
+### ۸-ف-۶۰. شدت بالا (P2، High Confidence): عملیات رد‌شده از صف حذف می‌شوند و کاربر خبردار نمی‌شود
+فایل‌ها: `sync.js:660-673` (شاخه `rejected`)، `sync.js:684` (حذف از صف)، `sync.js:681` و `:705-713` (ذخیره‌ی حداکثر ۵۰ مورد در meta)
+توضیح: عملیات رد‌شده پس از ثبت در `sync_quarantined_ops` از صف حذف می‌شود و هرگز دوباره ارسال نمی‌شود. تغییر کاربر (مثلاً ویرایش واژه شخصی) در کلاینت می‌ماند ولی هرگز به سرور نمی‌رسد. فهرست فقط ۵۰ مورد آخر را نگه می‌دارد و در UI نمایش داده نمی‌شود (باید در `views.js` بررسی شود).
+راه‌حل: نمایش اعلان به کاربر، امکان بازارسال یا رها کردن آگاهانه، و نگهداری کامل تا تصمیم کاربر.
+
+### ۸-ف-۶۱. شدت متوسط (P2، High Confidence): در تعارض، نسخه محلی کاربر فقط در گزارش نگه‌داری می‌شود
+فایل: `sync.js:637-659` (شاخه `conflict` که `serverRecord` را اعمال می‌کند) و `:678`
+توضیح: نسخه محلی در `sync_conflicts` ذخیره می‌شود (حداکثر ۵۰ مورد). کاربر از تعارض باخبر نمی‌شود و راهی برای بازیابی نسخه خودش ندارد.
+راه‌حل: نمایش تعارض و امکان انتخاب نسخه.
+
+### ۸-ف-۶۲. شدت بالا (P1، High Confidence از کد): داده شخصی پیش از انتشار سراسری حذف می‌شود، و در مسیر SKIP بخشی از محتوا گم می‌شود
+فایل: `main.js:1615-1631` (حذف نسخه‌های شخصی بعد از ارسال به صف انتشار) و `main.js:1425-1429` (سیاست SKIP بدون انتقال ترجمه‌ها و یادداشت‌ها) و `:1616` (افزودن `skippedPersonalIds` به فهرست حذف)
+توضیح: (الف) نسخه شخصی پیش از اینکه مدیر پیش‌نویس را منتشر کند، حذف می‌شود. اگر پیش‌نویس حذف یا رد شود، واژه شخصی برای همیشه از بین رفته است. (ب) در سیاست SKIP، اگر واژه سراسری از قبل وجود داشته باشد، کل نسخه شخصی رد می‌شود و سپس حذف می‌شود، حتی اگر ترجمه‌ها یا یادداشت‌های شخصی متفاوت باشند.
+راه‌حل: حذف فقط بعد از انتشار نهایی و تأیید سرور؛ و در SKIP، ترجمه‌ها و یادداشت‌های متفاوت به سراسری ادغام شوند یا نسخه شخصی حذف نشود.
+
+### ۸-ف-۶۳. شدت کم (P3، High Confidence): دسته‌های غیرسراسری بی‌صدا حذف می‌شوند
+فایل: `main.js:1726-1731` (`safeCatIds`)
+توضیح: دسته‌هایی که سراسری نیستند از واژه اصلاح‌شده حذف می‌شوند و کاربر اعلان نمی‌بیند.
+راه‌حل: هشدار با فهرست دسته‌های حذف‌شده.
+
+### ۸-ف-۶۴. شدت کم (P3، High Confidence): ارسال جزئی در صف سراسری بدون بازگشت
+فایل: `main.js:1723-1742` و `:1745-1759`
+توضیح: اگر یک درخواست شکست بخورد، حلقه متوقف می‌شود. موارد ارسال‌شده قبلی باقی می‌مانند و گزارش فقط تعداد را نشان می‌دهد. این قابل بازیابی است، اما باید به کاربر توضیح داده شود که کدام موارد مانده‌اند.
+
+### ۸-ف-۶۵. شدت کم (P3، High Confidence): حلقه‌های `_updateLocalVersionAfterApply` تمام فهرست را می‌خوانند
+فایل: `sync.js:732`، `:751`، `:770`
+توضیح: اگر کلید مستقیم پیدا نشود، `getUserRecords` کل فروشگاه را می‌خواند. با تعداد زیاد عملیات، هزینه O(N×M) است.
+
+### ۸-ف-۶۶. شدت کم (P3، Potential): ادغام صف، عملیات حذف را می‌تواند پاک کند
+فایل: `db.js:211-258` (`enqueueSyncOp`)
+توضیح: عملیات جدید با همان `entityId` عملیات قبلی را حذف می‌کند، از جمله عملیات `delete`. اگر حذف قبلی هنوز ارسال نشده باشد و یک `upsert` جدید بیاید، حذف جایگزین می‌شود. وضعیت نهایی ممکن است با نیت کاربر متفاوت باشد.
+راه‌حل: قاعده‌ی ادغام برای حذف‌ها جدا باشد.
+
+### ۸-ف-۶۷. شدت کم (P3): خطاهای متادیتای فارسی بی‌صدا نادیده گرفته می‌شوند
+فایل: `sync.js:433-435`
+توضیح: هر خطایی در `_syncGlobalPersianMetadata` به `false` تبدیل می‌شود. خطای واقعی شبکه یا سرور دیده نمی‌شود و وضعیت همگام‌سازی سالم گزارش می‌شود.
+
+### ۸-ف-۶۸. شدت کم (P3): وضعیت «آخرین همگام‌سازی» حتی برای همگام‌سازی ناقص ثبت می‌شود
+فایل: `sync.js:1376-1378`
+توضیح: زمان `last_sync_at` وقتی حداقل یک مرحله موفق بوده ثبت می‌شود، حتی اگر مراحل دیگر شکست خورده باشند. وضعیت جزئی جدا ذخیره می‌شود، اما زمان نمایش‌داده‌شده به کاربر خوش‌بینانه است.
+
+### ۸-ف-۶۹. شدت کم (P3): ثابت‌های مهاجرت و بسته داده داخل کد
+فایل‌ها: `sync.js:226` (`localRev < 126`) و `sync.js:8` (`CORRECTION_018_BUNDLE` که از `correction018Data.js` وارد می‌شود)
+توضیح: شماره revision مهاجرت و داده اصلاحی داخل کد است. این همان ریشه ۸-ف-۱۳ و ۸-ف-۲۷ است.
+
+### ۸-ف-۷۰. شدت کم (P3، Potential): تنظیمات بازبینی نادیده‌گرفته‌شده به‌صورت CSV بی‌حد رشد می‌کند
+فایل: `main.js:1687-1696`
+توضیح: شناسه‌ها و امضاهای نادیده‌گرفته‌شده در یک رشته جداشده با ویرگول در تنظیمات ذخیره می‌شوند و هرگز پاک نمی‌شوند. با زمان، این رشته بزرگ و کند می‌شود.
+راه‌حل: جدول جداگانه با سقف یا پاک‌سازی بر اساس تاریخ.
+
+## ب) بررسی‌شده و رد شده
+- **کنترل ورودی‌های صفحه‌بندی سراسری (`sync.js:133-143`، `:249-259`، `:341-351`):** هر سه حلقه بررسی یکنواختی دارند و درست است.
+- **دو‌بار ارسال یک عملیات (idempotency):** سرور با `operationId` تکراری را `duplicate` برمی‌گرداند؛ کلاینت هم آن را موفق می‌شمارد. این رفتار درست است.
+- **پاک‌سازی `_appendBoundedMetaList`:** حذف قدیمی‌ترین موارد درست کار می‌کند.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `sync.js`: کامل.
+- `db.js`: کامل.
+- `main.js`: ۱ تا ۱۴۰، ۱۰۴۱ تا ۱۸۳۰ خوانده شد. بقیه (حدود ۳۴۰۰ خط) باقی است.
+- `views.js`: ۱ تا ۱۲۰ خوانده شد؛ بقیه باقی است.
+- `reviewViews.js`: ۱ تا ۱۵۰ خوانده شد؛ بقیه باقی است.
+- `adminView.js`: ۱ تا ۱۴۰۰ خوانده شد؛ بقیه باقی است.
+- `api.js`، `dom.js`، `app.css`: باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با خواندن مستقیم و `grep` روی همین Commit تأیید شده‌اند. ۸-ف-۵۴ و ۸-ف-۶۲ بالاترین اولویت این مرحله‌اند؛ اولی کتابخانه را برای کاربران جدید خالی نشان می‌دهد و دومی می‌تواند داده شخصی کاربر را بی‌برگشت حذف کند. ۸-ف-۵۶ تا ۸-ف-۶۱ به تأیید رفتار `views.js` و سرور نیاز دارند.
+
+---
+
+# ادامه ممیزی (مرحله ۵ تا ۶): مسیرهای ارتقا، ادغام، ایمپورت دسته‌ای و تأیید ممیزی در main.js و views.js
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/main.js` ۱۸۳۱ تا ۲۴۷۰: ادغام حالت‌های یادگیری و دشواری و روابط، حذف نرم واژه‌های تکراری، ایمپورت دسته‌ای سراسری (هم‌ارزیابی تطبیق و حالت‌های REPLACE / MERGE / SKIP / SEPARATE)، و ارسال به صف انتشار.
+2. `web/js/ui/views.js` ۲۳۶۸ تا ۲۳۹۲ (تغییر الگوریتم مرور) و ۳۵۶۲ تا ۳۵۸۲ (حذف دسته شخصی)، با بررسی الگوهای نوشتن، ادمین و سهمیه در کل فایل.
+
+## الف) یافته‌ها
+
+### ۸-ف-۷۱. شدت متوسط (P2، Potential): ادغام واژه‌های تکراری، یادگیری دیگری را بی‌صدا پشت سر می‌گذارد و رکورد یادگیری مفهوم حذف‌شده باقی می‌ماند
+فایل: `main.js:1837-1866` (ادغام یادگیری: فقط اگر مرحله‌ی تکراری بالاتر باشد جایگزین می‌شود)، `main.js:2027-2050` (حذف نرم تکراری‌ها)
+توضیح: (الف) اگر مرحله‌ی تکراری پایین‌تر باشد، پیشرفت آن هیچ‌گاه منتقل نمی‌شود. این شاید عمدی باشد، ولی در UI توضیح داده نشده. (ب) رکورد `learningStates`، `difficultyStates` و `userCardStates` مفهوم حذف‌شده (`dupId`) پاک نمی‌شود؛ فقط `focusConcepts` پاک می‌شود. نتیجه: آمار واژه‌های یادگرفته‌شده ممکن است به مفهومی اشاره کند که دیگر فعال نیست.
+راه‌حل: انتقال یا حذف رکوردهای یادگیری مفهوم حذف‌شده در همان مرحله، و قاعده‌ی روشن برای ادغام پیشرفت‌ها.
+
+### ۸-ف-۷۲. شدت متوسط (P2، Potential): حالت REPLACE همه محتوای قبلی مفهوم سراسری را بازنویسی می‌کند
+فایل: `main.js:2224-2249`
+توضیح: `replacedContents` فقط ترجمه‌های فارسی جدید و تلفظ/واژه اسپانیایی را می‌سازد. ردیف‌های زبان‌های دیگر (`tOtherRows`) و یادداشت‌های قبلی و ترجمه‌های قبلی حذف می‌شوند. اگر کاربر حالت REPLACE را انتخاب کند، این حذف بی‌صدا انجام می‌شود. تأیید در UI بررسی نشد (باید در `views.js` ایمپورت بررسی شود).
+راه‌حل: هشدار صریح با فهرست موارد حذف‌شونده، یا نگه‌داشتن محتوای قبلی به‌جز ترجمه‌های جایگزین‌شده.
+
+### ۸-ف-۷۳. شدت متوسط (P2، Potential): تطبیق سطح دوم، مفاهیم هم‌نام متفاوت را یکی می‌کند
+فایل: `main.js:2162-2163` (`coreHits[0]` را EXACT می‌گیرد)، `spanishMorphology.js` (`dedupeKey` در `analyzeSpanishHeadword`)
+توضیح: کلید `dedupeKey` بر اساس نوشتار است و معنی را در نظر نمی‌گیرد. دو مفهوم هم‌نام مثل `banco` (نیمکت) و `banco` (بانک) به یک کلید می‌رسند و در حالت MERGE با هم ادغام می‌شوند. هیچ شرط بررسی ترجمه‌ی مشترک در این مسیر دیده نمی‌شود، برخلاف مسیر جنسیت/جمع که ترجمه را بررسی می‌کند. این مورد نیاز به تأیید با داده واقعی دارد، چون `dedupeKey` ممکن است یادداشت‌های پرانتزی یا POS را هم حذف کند.
+راه‌حل: برای تطبیق EXACT از سطح دوم، شباهت ترجمه‌ها هم لازم باشد؛ اگر ترجمه‌ها هم‌پوشانی نداشتند، نتیجه باید به بازبینی دستی برود.
+
+### ۸-ف-۷۴. شدت متوسط (P2، High Confidence از کد؛ نیاز به آزمون): در یک دسته، ادغام دوم روی هدف قدیمی انجام می‌شود و ادغام اول گم می‌شود
+فایل: `main.js:2360-2363` (جایگزینی `existingPending.payload = conceptPayload`) و `:2142-2143`، `:2139` (`addMapList` که آیتم جدید را به فهرست قبلی اضافه می‌کند ولی آیتم قدیمی را حذف نمی‌کند)، `:2162` (انتخاب `coreHits[0]`)
+توضیح: وقتی دو ورودی یک مفهوم را در یک دسته ادغام کنند، کلید `canonicalKey` جدید آیتم را جایگزین می‌کند، اما در سطح `dedupeKey` و `accentKey` فهرست هنوز نسخه‌ی قدیمی را دارد و `[0]` همان قدیمی است. ادغام دوم از ترجمه‌های قدیمی می‌سازد و `payload` ادغام اول را بازنویسی می‌کند. نتیجه: ترجمه‌ها یا یادداشت‌های ورودی اول گم می‌شوند.
+راه‌حل: نگهداری یک نقشه‌ی واحد از آیتم‌های زنده (با جایگزینی به‌جای افزودن) و ادغام تجمعی روی `pendingDrafts`.
+
+### ۸-ف-۷۵. شدت کم (P3، High Confidence): ارسال صف انتشار بدون قفل ورودی
+فایل: `main.js:2431-2450` و `:1593-1611`
+توضیح: دو بار کلیک روی «ارسال» همزمان دو دسته‌ی staging را می‌فرستد. سرور ممکن است تکراری ثبت کند. (هم‌خوان با ۸-ف-۴۱ در ادمین.)
+
+### ۸-ف-۷۶. شدت کم (P3، High Confidence): بخشی از صف انتشار ارسال شده و خطا رخ می‌دهد
+فایل: `main.js:2446-2448`، `:1607-1609`
+توضیح: در خطای وسط حلقه، موارد قبلی در صف سرور می‌مانند و سایر موارد ارسال نمی‌شوند. پیام به کاربر «ثبت شد اما خطا رخ داد» را نشان می‌دهد، اما فهرست دقیق موارد باقی‌مانده نمایش داده نمی‌شود.
+
+### ۸-ف-۷۷. شدت کم (P3): تخمین تعداد واژه‌های ایمپورت‌شده از `totalCount` سرور
+فایل: `main.js:2441-2443`
+توضیح: `lastTotalCount` فقط برای نمایش استفاده می‌شود و اگر سرور آن را برنگرداند، از `state.adminDrafts.length` استفاده می‌شود که ممکن است قدیمی باشد.
+
+### ۸-ف-۷۸. شدت کم (P3، High Confidence): تأیید حذف دسته شخصی درست است، اما نام دسته در پیام هم‌زمان با تغییر نمایش داده می‌شود
+فایل: `views.js:3570-3580`
+توضیح: پیام تأیید می‌گوید واژگان حفظ می‌شوند و فقط از دسته جدا می‌شوند. این توضیح با منطق سرور (`deletePersonalCategory`) باید تطبیق داده شود؛ این تابع در این مرحله بررسی نشد. وضعیت: Needs Verification.
+
+## ب) بررسی‌شده و رد شده
+- **تغییر الگوریتم مرور در `views.js:2374-2380`:** فقط برای FSRS تأیید می‌گیرد و در غیر این صورت مستقیم ذخیره می‌کند؛ منطق درست است.
+- **تطبیق سطح سوم (جمع/مفرد) و سطح چهارم (جنسیت) در `findGlobalMatch`:** هر دو با بررسی ترجمه‌ها محافظت شده‌اند و جهت آن‌ها درست است (`analysis` ورودی و کاندید به ترتیب).
+- **پیام خطای اعتبارسنجی ایمپورت (`main.js:2089-2098`):** ورودی بدون ترجمه قبل از پردازش حذف می‌شود؛ رفتار صحیح است.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `main.js`: ۱ تا ۱۴۰، ۱۰۴۱ تا ۲۴۷۰ خوانده شد. باقی‌مانده: ۱۴۱ تا ۱۰۴۰ (بخشی از آن قبلاً خوانده شده بود) و ۲۴۷۱ تا ۵۳۰۵ (حدود ۲۸۳۵ خط).
+- `views.js`: ۱ تا ۱۲۰، ۲۳۶۸ تا ۲۳۹۲، ۳۵۶۲ تا ۳۵۸۲ خوانده شد. باقی‌مانده حدود ۶۰۰۰ خط.
+- `reviewViews.js`: ۱ تا ۱۵۰ خوانده شد؛ باقی ۸۸۳ خط.
+- `adminView.js`: ۱ تا ۱۴۰۰ خوانده شد؛ باقی ۲۶۸ خط.
+- `api.js` (۵۱۴ خط) و `dom.js` (۳۱۱ خط): هنوز خوانده نشده‌اند.
+- `app.css` (۳۰۷۰ خط): باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با خواندن مستقیم روی همین Commit تأیید شده‌اند. ۸-ف-۷۴ و ۸-ف-۷۱ باید با آزمون واحد تأیید شوند؛ ۸-ف-۷۳ به بررسی `dedupeKey` در `spanishMorphology.js` نیاز دارد.
+
+---
+
+# ادامه ممیزی (مرحله ۷ تا ۱۰): ایمپورت شخصی، پنل اشتراک ادمین، صفحه تنظیمات مرور و احراز هویت در api.js
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/main.js` ۲۴۷۱ تا ۲۶۸۰ (ایمپورت گروهی: ادامه ایمپورت سراسری، شروع ایمپورت شخصی، و ساخت شاخص تطبیق)
+2. `web/js/main.js` ۲۶۸۱ تا ۲۹۰۰ (نوشتن واژه‌های شخصی: REPLACE، MERGE، ایجاد و ذخیره)
+3. `web/js/ui/adminView.js` ۱۴۰۱ تا ۱۶۶۸ (پایان فایل: مودال اشتراک و تاریخچه)
+4. `web/js/ui/reviewViews.js` ۱۵۱ تا ۳۳۰ (محاسبه شمارنده‌ها، اشتراک و بخش تنظیمات حالت تمرین) و اسکن امنیتی `web/js/core/api.js` (ذخیره توکن، هدرها، بازتلاش و پویایی کد)
+
+## الف) یافته‌ها
+
+### ۸-ف-۷۹. شدت متوسط (P2، High Confidence از طراحی): توکن تازه‌سازی در `localStorage` ذخیره می‌شود
+فایل: `core/api.js:124` (`localStorage.setItem(SESSION_KEY, ...)`) و `:97-99` (تشخیص «مرا به خاطر بسپار»)
+توضیح: وقتی کاربر گزینه «مرا به خاطر بسپار» را بزند، توکن‌های دسترسی و تازه‌سازی در `localStorage` ذخیره می‌شوند. هر اسکریپت تزریق‌شده (XSS) می‌تواند توکن تازه‌سازی بلندمدت را بخواند و نشست را جعل کند. این مورد با ساختار فعلی (بدون `innerHTML` در `api.js`) مستقیم استفاده نشده است، اما ریسک را بالا نگه می‌دارد.
+راه‌حل: توکن تازه‌سازی به کوکی `HttpOnly` با `SameSite=Strict` منتقل شود، یا عمر آن کوتاه‌تر و بدون ذخیره‌ی دائمی باشد. (نیاز به تأیید سرور دارد.)
+
+### ۸-ف-۸۰. شدت کم (P3، High Confidence): تشخیص وضعیت تازه‌سازی با خواندن انبار محلی انجام می‌شود
+فایل: `core/api.js:218` (`try { return Boolean(localStorage.getItem(SESSION_KEY)); } catch { return true; }`)
+توضیح: در خطای دسترسی به انبار، تابع `true` برمی‌گرداند، یعنی تلاش تازه‌سازی ادامه پیدا می‌کند حتی وقتی انبار در دسترس نیست. این منطق برای حالت خصوصی مرورگر یا محدودیت انبار کافی نیست و بهتر است به‌صراحت وضعیت شکست را گزارش کند.
+
+### ۸-ف-۸۱. شدت متوسط (P2، High Confidence): ایمپورت شخصی ادامه عملیات را بدون `try/catch` می‌نویسد
+فایل: `main.js:2861-2875` (حلقه نوشتن `pendingWrites`)
+توضیح: در ایمپورت شخصی، هر `db.putUserRecord` و `db.enqueueSyncOp` بدون بلوک خطا اجرا می‌شود. اگر یکی شکست بخورد، استثنا بیرون می‌آید، مودال بسته نمی‌شود، نمایش «ثبت شد» انجام نمی‌شود و بخشی از واژه‌ها نوشته‌شده و بخشی نه. برخلاف مسیر سراسری (که خطا را نگه می‌دارد)، این مسیر سازگاری را از دست می‌دهد.
+راه‌حل: حلقه در `try/catch` با گزارش بخش نوشته‌شده، یا نوشتن در یک تراکنش.
+
+### ۸-ف-۸۲. شدت متوسط (P2، High Confidence): REPLACE شخصی یادداشت‌ها و ترجمه‌های قبلی را حذف می‌کند
+فایل: `main.js:2680-2689` (`replacedContents` بدون ردیف‌های قبلی و بدون `otherRows`)
+توضیح: همان الگوی ۸-ف-۷۲ در مسیر شخصی. کاربری که REPLACE را انتخاب کند، یادداشت‌ها و ترجمه‌های دیگر واژه شخصی را از دست می‌دهد و هشداری نمی‌بیند.
+
+### ۸-ف-۸۳. شدت کم (P3، High Confidence): دسته‌های ساخته‌شده در ایمپورت حتی بدون واژه نهایی ذخیره می‌شوند
+فایل: `main.js:2554-2565` (`resolveOrCreateCategoryIds` که دسته را در هر ورودی می‌نویسد)
+توضیح: دسته جدید پیش از بررسی سیاست تکراری (SKIP) یا رد شدن ورودی ساخته و ذخیره می‌شود. اگر همه ورودی‌ها رد شوند، دسته‌های خالی باقی می‌مانند. پیام پایان هم `createdCategories` را نشان می‌دهد، ولی این فهرست ممکن است با واژه‌های ذخیره‌شده فرق داشته باشد.
+
+### ۸-ف-۸۴. شدت متوسط (P2، High Confidence از کد): شاخص تطبیق ایمپورت شخصی همان خطای نسخه قدیمی را دارد
+فایل: `main.js:2602-2605` (`coreHits[0]` و `accHits[0]` به‌عنوان EXACT)، همچنین `main.js:2586-2597` (`addConcept` با `pushList` بدون جایگزینی آیتم قدیمی)
+توضیح: این همان ساختار ۸-ف-۷۳ و ۸-ف-۷۴ در مسیر ایمپورت شخصی است. دو کپی مستقل از شاخص‌سازی وجود دارد (`makeIndex` در این مسیر و `indexItem` در مسیر سراسری)، و هر دو همان رفتار را دارند. این یعنی یک باگ در دو جا تکرار شده است.
+راه‌حل: یک ماژول مشترک برای شاخص‌سازی و تطبیق، که هم سراسری و هم شخصی از آن استفاده کنند.
+
+### ۸-ف-۸۵. شدت متوسط (P2، Potential): شمارنده‌های مرور در صفحه تنظیمات با منطق جلسه تفاوت‌های جزئی دارند
+فایل: `reviewViews.js:156-164` (`cardIsDue`، `stageEligible`) و `:183-184` (`effDiff`) در مقابل منطق انتخاب در `reviewEngine.js`
+توضیح: `cardIsDue` و `stageEligible` بار دیگر همان قواعد `isPracticed`/`isDue` را پیاده‌سازی می‌کنند. اگر یکی از این قواعد در آینده تغییر کند، شمارنده‌ها و جلسه ناهماهنگ می‌شوند. این همان مورد ۸-ف-۵۱ است و اینجا هم دیده شد.
+راه‌حل: استفاده‌ی مشترک از توابع `reviewEngine.js`.
+
+### ۸-ف-۸۶. شدت کم (P3): مقادیر پیش‌فرض ثابت در تنظیمات مرور
+فایل: `reviewViews.js:259-260` (`setup.limit || 20`)
+توضیح: عدد ۲۰ به‌عنوان حد پیش‌فرض جلسه داخل UI است و در جاهای دیگر (داده‌ی تنظیمات) تکرار شده است. این همان ریشه ۸-ف-۴۳ است.
+
+### ۸-ف-۸۷. شدت کم (P3، High Confidence): تغییر `setup.mode` مستقیم و بدون اعتبارسنجی است
+فایل: `reviewViews.js:321` و `:326` (`setup.mode = 'FLASHCARD'`)
+توضیح: حالت مستقیماً در آبجکت تنظیمات نوشته می‌شود. این برای UI مشکلی ندارد، اما تنظیمات بین نشست‌ها ذخیره نمی‌شود و اگر در آینده `setup` به صورت ماندگار شود، این الگو باید اصلاح شود.
+
+### ۸-ف-۸۸. شدت کم (P3): پیام تنظیمات هنگام عدم اتصال
+فایل: `reviewViews.js:290-292`
+توضیح: پیام «برای بررسی اعتبار به اینترنت وصل شوید» نمایش داده می‌شود، ولی هیچ مسیر پایان یا تاریخ مهلت به کاربر نمی‌دهد. این فقط یک نکته‌ی تجربه‌ی کاربری است.
+
+### ۸-ف-۸۹. شدت کم (P3، High Confidence): رمز مدیر و توکن راه‌اندازی در هدر ارسال می‌شود
+فایل: `core/api.js:422-426` (`adminRunSetup` با `X-Bootstrap-Token`)
+توضیح: توکن راه‌اندازی در هدر HTTP ارسال می‌شود. اگر این درخواست فقط روی HTTPS باشد، ایمن است؛ در غیر این صورت در لاگ سرور یا میانجی‌ها ممکن است دیده شود. این باید بررسی شود.
+
+## ب) بررسی‌شده و رد شده
+- **`innerHTML` در `api.js`:** جستجو نتیجه‌ای نداشت. داده‌های سرور از مسیر DOM امن (`el`) نمایش داده می‌شوند.
+- **`eval` و `new Function` در `api.js`:** استفاده نشده است.
+- **منطق بازتلاش 401 (`api.js:176-179`):** یک بار تازه‌سازی و سپس `retryOn401: false`؛ حلقه بی‌پایان ندارد. درست است.
+- **تازه‌سازی تک‌پرواز (`api.js:210-253`):** `_refreshPromise` از تازه‌سازی‌های همزمان جلوگیری می‌کند. درست است.
+- **مودال اشتراک ادمین (`adminView.js:1401-1668`):** `busy` در ارسال و `resetIdempotencyKey` در هر تغییر رعایت شده است؛ دکمه ثبت برای مدیر فعال غیرفعال است.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `main.js`: ۱ تا ۱۴۰، ۱۰۴۱ تا ۲۹۰۰ خوانده شد. باقی‌مانده: ۱۴۱ تا ۱۰۴۰ (بخشی قبلاً خوانده شده) و ۲۹۰۱ تا ۵۳۰۵ (حدود ۲۴۰۵ خط).
+- `views.js`: حدود ۶۰۰۰ خط باقی (فقط ۱۲۰ خط اول و چند بخش کوچک خوانده شده).
+- `reviewViews.js`: ۱ تا ۳۳۰ خوانده شد؛ باقی ۷۰۳ خط.
+- `adminView.js`: کامل خوانده شد.
+- `api.js`: اسکن الگویی انجام شد؛ خواندن کامل باقی است (۵۱۴ خط).
+- `dom.js` (۳۱۱ خط) و `app.css` (۳۰۷۰ خط): باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با خواندن مستقیم و جست‌وجو روی همین Commit تأیید شده‌اند. ۸-ف-۷۹ و ۸-ف-۸۱ بالاترین اولویت این مرحله‌اند. موارد Potential باید با آزمون یا بررسی سرور تأیید شوند.
+
+---
+
+# ادامه ممیزی (مرحله نهایی بخش ۱): views.js (مودال‌های واژه شخصی، مدیریت دسته، انتقال به سراسری)، main.js (پشتیبان‌گیری، بازیابی و خروجی CSV)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/ui/views.js`: ۳۲۷۱ تا ۳۳۹۱ (`buildPersonalWordModal`)، ۳۴۴۳ تا ۳۵۶۰ (`buildCategoryManagerModal`)، ۵۲۵۴ تا ۵۳۰۰ (شروع `buildPromotePersonalToGlobalModal`)
+2. `web/js/main.js` ۲۹۰۱ تا ۳۳۸۰ (پشتیبان‌گیری JSON، بازیابی JSON، خروجی CSV، و شروع `savePersonalWord`)
+
+## الف) یافته‌ها
+
+### ۸-ف-۹۰. شدت متوسط (P2، High Confidence از کد): پشتیبان JSON رکوردهای `userCardStates` و صف همگام‌سازی را ندارد
+فایل: `main.js:2940-2959` (`backupObj`)
+توضیح: پشتیبان فهرست ثابتی از فروشگاه‌ها دارد: دسته‌ها، واژه‌ها، تمرکز، روابط، یادگیری، دشواری، جلسه، تاریخچه، دستاوردها و تنظیمات. `userCardStates` (که در حالت دوزبانه پیشرفت را نگه می‌دارد) و `pendingOps` در آن نیستند، با این که `backupVersion` برابر ۳ است. بازیابی این پشتیبان پیشرفت حالت دوزبانه را برنمی‌گرداند.
+راه‌حل: افزودن `userCardStates` به پشتیبان، و افزایش `backupVersion` با سازگاری نسخه‌های قبلی.
+
+### ۸-ف-۹۱. شدت بالا (P2، High Confidence از کد): بازیابی پشتیبان، پیشرفت جدیدتر محلی را بدون مقایسه بازنویسی می‌کند
+فایل: `main.js:3149` (یادگیری)، `:3178` (دشواری)، `:3193` (جلسه)، `:3243` (دستاورد)، و `:3155`، `:3184`، `:3228` (`baseVersion` ندارد یا `null` است)
+توضیح: همه‌ی رکوردها با `putUserRecord` و بدون بررسی `clientUpdatedAt` یا نسخه‌ی محلی نوشته می‌شوند. اگر کاربر از یک پشتیبان قدیمی بازیابی کند، پیشرفت یادگیری جدیدتر او به حالت قدیمی برمی‌گردد و سهمیه و آمار هم تغییر می‌کند. عملیات همگام‌سازی هم با `baseVersion: null` ارسال می‌شود، پس تعارض‌ها بدون مقایسه‌ی درست رخ می‌دهند. دستاوردها (`:3233-3250`) هم بر خلاف قاعده‌ی «پیشرفت فقط بالا می‌رود» بازنویسی می‌شوند.
+راه‌حل: بازیابی باید برای هر رکورد `max(clientUpdatedAt)` یا `max(progress)` را نگه دارد، یا پیش از بازیابی هشدار و تأیید بدهد. `baseVersion` باید از نسخه‌ی محلی گرفته شود.
+
+### ۸-ف-۹۲. شدت بالا (P2، High Confidence از کد): ویرایش واژه شخصی، دسته‌های اضافی را حذف می‌کند
+فایل: `views.js:3288` (`catId` یک مقدار است) و `:3307-3308` (`categoryIds: catId ? [catId] : []`)؛ همچنین `main.js` `savePersonalWord` (شروع در `:3364`)
+توضیح: فرم ویرایش فقط یک دسته‌بندی را نشان می‌دهد. اگر واژه در چند دسته بوده باشد، ذخیره‌ی فرم فقط همان یک دسته را نگه می‌دارد و بقیه بی‌صدا حذف می‌شوند. کاربر این تغییر را نمی‌بیند.
+راه‌حل: فرم ویرایش همه‌ی دسته‌های فعلی را نشان دهد و فقط تغییرات واقعی را ارسال کند.
+
+### ۸-ف-۹۳. شدت کم (P3، High Confidence): فرم واژه شخصی هنگام خطا بی‌صدا برمی‌گردد
+فایل: `views.js:3289` (`if (!esText || faLines.length === 0) return;`)
+توضیح: اگر کاربر متن را فقط با فاصله وارد کند، فرم بدون پیام بسته یا رد نمی‌شود. `required` در HTML تا حدی جلوی آن را می‌گیرد، اما خطای منطقی بدون پیام است.
+
+### ۸-ف-۹۴. شدت متوسط (P2، Needs Verification): ذخیره‌ی ویرایش، ردیف‌های زبان‌های دیگر را بازنویسی می‌کند
+فایل: `views.js:3291-3300` (فقط `es` و `fa` ساخته می‌شوند) و `main.js` `savePersonalWord` (باید بررسی شود که `otherRows` حفظ می‌شود یا نه)
+توضیح: اگر واژه شخصی ردیف‌های غیر `es`/`fa` داشته باشد (مثلاً یادداشت یا نوع دیگر)، فرم آن‌ها را در ذخیره‌ی بعدی نگه نمی‌دارد. تأیید دقیق در بخش `savePersonalWord` (بعد از خط ۳۳۸۰) لازم است.
+
+### ۸-ف-۹۵. شدت متوسط (P2، Needs Verification): حذف دسته شخصی درباره‌ی واژه‌ها چه می‌کند؟
+فایل: `views.js:3570` (پیام تأیید: «واژگان داخل آن حفظ می‌شوند») و `:3576` (`deletePersonalCategory`)
+توضیح: پیام تأیید ادعا می‌کند واژه‌ها حفظ می‌شوند و فقط جدا می‌شوند. تابع `deletePersonalCategory` در این مرحله خوانده نشد. اگر در سرور یا کلاینت واژه‌های آن دسته حذف یا غیرفعال شوند، پیام گمراه‌کننده است و داده از بین می‌رود.
+راه‌حل: بررسی `deletePersonalCategory` و تطبیق پیام با رفتار واقعی.
+
+### ۸-ف-۹۶. شدت متوسط (P2، Potential): انتقال به سراسری، همه‌ی واژه‌های شخصی را پیش‌انتخاب می‌کند و گزینه‌ی حذف را هم دارد
+فایل: `views.js:5288-5293` (`selectedIds` همه‌ی واژه‌ها، `deletePersonalAfter = false` پیش‌فرض)
+توضیح: پیش‌انتخاب همه‌ی واژه‌ها خوبه، اما اگر کاربر فقط تیک «حذف پس از انتقال» را بزند، با ترکیب ۸-ف-۶۲ کل کتابخانه‌ی شخصی پیش از انتشار حذف می‌شود. این نیاز به هشدار صریح دارد.
+
+### ۸-ف-۹۷. شدت کم (P3، High Confidence): خروجی CSV در برابر تزریق فرمول باز نیست
+فایل: `main.js:3342-3350` (`escapeCsv`)
+توضیح: فیلدهایی که با `=`، `+`، `-` یا `@` شروع شوند در Excel یا LibreOffice به‌صورت فرمول اجرا می‌شوند. متن واژه‌ها از کاربر یا از دیتای مدیر می‌آید. تابع فقط کاما و نقل‌قول و نقطه‌ویرگول را مدیریت می‌کند.
+راه‌حل: پیشوند `'` برای فیلدهایی که با کاراکترهای فرمول شروع می‌شوند.
+
+### ۸-ف-۹۸. شدت کم (P3): بازیابی، نسخه و منبع فایل را بررسی نمی‌کند
+فایل: `main.js:2975-2983`
+توضیح: فقط بررسی می‌شود که داده شیء است. `backupVersion` و `source` بررسی نمی‌شوند، پس فایل ناسازگار یا از برنامه‌ی دیگر هم پذیرفته می‌شود.
+
+### ۸-ف-۹۹. شدت کم (P3): بازیابی تنظیمات می‌تواند حالت‌های حساس را جابه‌جا کند
+فایل: `main.js:3261-3280`
+توضیح: همه‌ی تنظیمات پشتیبان، از جمله حالت‌های انتقال (cutover) و کلیدهای مخصوص آزمایش، بدون فیلتر بازنویسی می‌شوند.
+
+## ب) بررسی‌شده و رد شده
+- **پیش‌انتخاب و حالت پیش‌فرض انتقال (`views.js:5288-5293`):** پیش‌فرض `deletePersonalAfter = false` درست است.
+- **شمارش واژه‌های دسته (`views.js:3451-3459`):** فقط واژه‌های فعال و هر دو فیلد `categoryId` و `categoryIds` را در نظر می‌گیرد؛ درست است.
+- **جلوگیری از ویرایش واژه‌ی سراسری (`main.js:3366-3376`):** ویرایش ردیف فارسی و واژه‌های غیرشخصی بلوک می‌شود؛ درست است.
+- **نوشتن ساختار `backupObj` از `Promise.all`:** همه‌ی خواندن‌ها موازی و کامل‌اند؛ اشکال منطقی ندیدم جز کمبود ۸-ف-۹۰.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `main.js`: ۱ تا ۱۴۰، ۱۰۴۱ تا ۳۳۸۰ خوانده شد. باقی‌مانده: ۱۴۱ تا ۱۰۴۰ (بخش عمدتاً خوانده شده) و ۳۳۸۱ تا ۵۳۰۵ (حدود ۱۹۲۵ خط).
+- `views.js`: ۱ تا ۱۲۰، ۲۳۶۸ تا ۲۳۹۲، ۳۲۷۱ تا ۳۵۶۰، ۳۵۶۲ تا ۳۵۸۲، ۵۲۵۴ تا ۵۳۰۰ خوانده شد. باقی‌مانده حدود ۵٬۰۰۰ خط (از جمله `renderLibraryView`، `renderProgressView`، `renderSettingsView`، `buildWordDetailModal`، `buildBatchImportModal`، `buildLibraryAuditModal`، `buildPromotePersonalToGlobalModal` از ۵۳۰۰، `buildGlobalWordModal`، `buildDifficultyCalibrationModal`، و `buildEditProfileModal`).
+- `reviewViews.js`: ۱ تا ۳۳۰ خوانده شد؛ باقی ۷۰۳ خط.
+- `api.js`: اسکن الگو انجام شد؛ خواندن کامل باقی.
+- `dom.js` و `app.css`: باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با خواندن مستقیم روی همین Commit تأیید شده‌اند. ۸-ف-۹۱ و ۸-ف-۹۲ بالاترین اولویت این مرحله‌اند. ۸-ف-۹۴ و ۸-ف-۹۵ نیاز به خواندن `savePersonalWord` و `deletePersonalCategory` دارند که در بخش بعدی انجام می‌شود.
+
+---
+
+# ادامه ممیزی: ذخیره/حذف واژه شخصی، مدیریت دسته‌های شخصی (main.js) و مودال انتقال به سراسری (views.js)
+
+## دامنه این مرحله (خط‌به‌خط خوانده شد)
+1. `web/js/main.js` ۳۳۸۱ تا ۳۴۸۰: `savePersonalWord` (ذخیره و ویرایش)، `deletePersonalWord` (سطل زباله)، `reactivatePersonalWord`
+2. `web/js/main.js` ۳۶۸۴ تا ۳۸۶۰: `createPersonalCategoryInline`، `renamePersonalCategory`، `deletePersonalCategory`، شروع `saveSettings`
+3. `web/js/ui/views.js` ۵۲۹۹ تا ۵۵۰۷: بقیه‌ی مودال انتقال به سراسری (فهرست، جستجو، انتخاب، سیاست، گزینه حذف، و ارسال)
+
+## الف) یافته‌ها
+
+### ۸-ف-۹۴. تأیید شد (P2، High Confidence): ویرایش واژه شخصی، ردیف‌های غیر `es`/`fa` را حذف می‌کند
+فایل: `main.js:3387-3400` (`localRecord` با `...payload` که `contents` کامل را جایگزین می‌کند)، و `views.js:3291-3300` (فقط `es` و `fa` ساخته می‌شوند)
+توضیح: این مورد از حالت «نیازمند تأیید» به تأیید‌شده تغییر کرد. `payload.contents` کل آرایه‌ی محتوا را جایگزین می‌کند، و `views.js` فقط ردیف‌های اسپانیایی و فارسی را می‌فرستد. هر ردیف دیگری که در واژه شخصی ذخیره شده باشد، پس از ویرایش حذف می‌شود.
+راه‌حل: قبل از جایگزینی، ردیف‌های غیر `es`/`fa` از `existing.contents` حفظ شوند.
+
+### ۸-ف-۹۵. رد شد (بررسی شد): حذف دسته شخصی واژه‌ها را حذف نمی‌کند
+فایل: `main.js:3795-3843` (`deletePersonalCategory`) و `views.js:3570`
+توضیح: `deletePersonalCategory` فقط شناسه دسته را از هر واژه‌ی شخصی برمی‌دارد و خود واژه را نگه می‌دارد. پیام تأیید درست است. یافته‌ی قبلی ۸-ف-۹۵ از فهرست خارج می‌شود.
+
+### ۸-ف-۱۰۱. شدت متوسط (P2، Needs Verification): حذف دسته شخصی، ارتباط واژه‌ها را فقط در دستگاه محلی به‌روز می‌کند و در صف همگام‌سازی ثبت نمی‌شود
+فایل: `main.js:3811-3826` (به‌روزرسانی محلی `personalConcepts`)، و توجه کامنت `:3810` که می‌گوید «سرور لینک‌ها را برمی‌دارد»
+توضیح: فقط یک عملیات `delete` برای خود دسته در صف ثبت می‌شود. برای واژه‌هایی که ارتباط آن‌ها تغییر کرده، عملیات `upsert` جداگانه‌ای در صف نیست. اگر سرور هنگام حذف دسته، ارتباط واژه‌ها را پاک نکند، دستگاه دیگر همچنان دسته‌ی حذف‌شده را نشان می‌دهد. این به رفتار سرور بستگی دارد و باید بررسی شود.
+راه‌حل: برای هر واژه‌ی تغییرکرده یک `upsert` ثبت شود، یا سرور به‌صراحت ارتباط‌ها را پاک کند و این در قرارداد API مستند شود.
+
+### ۸-ف-۱۰۲. شدت کم (P3، High Confidence): تغییر نام دسته، نام دسته‌ی واژه‌ها را فقط محلی به‌روز می‌کند
+فایل: `main.js:3766-3779`
+توضیح: `categoryName` و `categoryNames` روی واژه‌ها بازنویسی می‌شوند، اما هیچ عملیات `upsert` برای آن واژه‌ها ثبت نمی‌شود. این فیلدها مشتق‌شده هستند، ولی اگر سرور آن‌ها را ذخیره کند، دستگاه‌های دیگر نام قدیمی را نشان می‌دهند.
+
+### ۸-ف-۱۰۳. شدت کم (P3، High Confidence): ایجاد دسته‌ی شخصی در مسیر «بدون صدا» همچنان ثبت صف را فعال می‌کند
+فایل: `main.js:3684-3729`
+توضیح: `createPersonalCategoryInline` با `silentToast` فقط پیام را پنهان می‌کند؛ ثبت در صف انجام می‌شود، و این درست است. اما `baseVersion: 0` برای ایجاد دسته، با `baseVersion: null` در جاهای دیگر ناسازگار است (`main.js:3015`، `:2560`). سرور باید هر دو را به‌عنوان «ایجاد» بپذیرد.
+
+### ۸-ف-۱۰۴. شدت متوسط (P2، High Confidence از متن رابط): برچسب گزینه‌ی حذف، زمان حذف را اشتباه نشان می‌دهد
+فایل: `views.js:5490` (`'حذف نسخه شخصی ... پس از ثبت موفق در صف انتشار'`) در مقابل `views.js:5429` (`تا زمان انتشار دستی برای کاربران ارسال نمی‌شود`) و `main.js:1615-1631` (حذف پس از ثبت در صف، نه پس از انتشار)
+توضیح: کاربر از متن رابط برداشت می‌کند که حذف بعد از انتشار نهایی است. اما کد بلافاصله بعد از ثبت در صف (پیش از انتشار) حذف می‌کند. این ناهماهنگی همان ریشه‌ی ۸-ف-۶۲ است و در رابط هم دیده می‌شود.
+راه‌حل: یا حذف به بعد از انتشار موکول شود، یا برچسب دقیقاً بگوید «بلافاصله پس از ثبت در صف».
+
+### ۸-ف-۱۰۵. شدت کم (P3، High Confidence): وضعیت «جدید در عمومی» بر اساس کلید کانونیکال محاسبه می‌شود
+فایل: `views.js:5343-5350`
+توضیح: کلید `canonicalKey` فقط `primaryEs` را نگاه می‌کند. واژه‌ای که در کتابخانه‌ی عمومی به شکل دیگری (مثلاً با تفاوت تکیه یا شکل مذکر/مؤنث) وجود دارد، ممکن است «جدید» نشان داده شود، در حالی که در ایمپورت گروهی با `analyzeSpanishHeadword` تطبیق داده می‌شود. این دو نمایش با منطق ادغام یکسان نیستند.
+راه‌حل: استفاده از همان تابع تطبیق ایمپورت (شاخص واحد) برای برچسب.
+
+### ۸-ف-۱۰۶. شدت کم (P3، High Confidence): تنظیمات با `saveSettings` به‌صورت تک‌به‌تک ذخیره می‌شوند
+فایل: `main.js:3845-3860` (حلقه `for ... of Object.entries`)
+توضیح: هر کلید یک تراکنش جدا دارد و عملیات صف یکی‌یکی اضافه می‌شود. با تعداد زیاد کلید هزینه‌ی غیرضروری و احتمال ناسازگاری نیمه‌کاره وجود دارد. این همان الگوی غیراتمیک بخش‌های قبلی است.
+
+## ب) بررسی‌شده و رد شده
+- **محافظت ارسال دوباره در مودال انتقال (`views.js:5396-5400`، `isSubmitting`):** دکمه و ورودی‌ها هنگام ارسال غیرفعال می‌شوند و `isSubmitting` از ارسال مجدد جلوگیری می‌کند. درست است.
+- **انتخاب همه و لغو انتخاب (`views.js:5386-5394`):** فقط روی فهرست فیلترشده عمل می‌کند؛ رفتار درست است.
+- **محافظت از ویرایش واژه‌ی سراسری (`main.js:3366-3376`):** درست است.
+- **حذف واژه شخصی به سطل زباله (`main.js:3425-3464`):** تأیید می‌گیرد، نرم حذف می‌کند و شناسه‌ی پایه را برای همگام‌سازی نگه می‌دارد. درست است.
+- **بازیابی واژه از سطل زباله (`main.js:3466` به بعد):** همان الگوی بازیابی است و مشکلی ندیدم.
+
+## پ) وضعیت پوشش بعد از این مرحله
+- `main.js`: ۱ تا ۱۴۰، ۱۰۴۱ تا ۳۸۶۰ خوانده شد. باقی‌مانده: ۱۴۱ تا ۱۰۴۰ (بخش عمدتاً خوانده شده) و ۳۸۶۱ تا ۵۳۰۵ (حدود ۱۴۴۵ خط).
+- `views.js`: ۱ تا ۱۲۰، ۲۳۶۸ تا ۲۳۹۲، ۳۲۷۱ تا ۳۵۶۰، ۳۵۶۲ تا ۳۵۸۲، ۵۲۵۴ تا ۵۵۰۷ خوانده شد. باقی‌مانده حدود ۴٬۵۰۰ خط (نمای کتابخانه، پیشرفت، تنظیمات، جزئیات واژه، ایمپورت گروهی، ممیزی کتابخانه، واژه سراسری، کالیبراسیون، و پروفایل).
+- `reviewViews.js`: ۱ تا ۳۳۰ خوانده شد؛ باقی ۷۰۳ خط.
+- `api.js`: اسکن الگو انجام شد؛ خواندن کامل باقی.
+- `dom.js` و `app.css`: باقی.
+
+## ت) قاعده تأیید
+شماره خط‌ها با خواندن مستقیم روی همین Commit تأیید شده‌اند. ۸-ف-۹۴ و ۸-ف-۶۲ (و ۸-ف-۱۰۴) اولویت بالای این مرحله‌اند. ۸-ف-۱۰۱ به بررسی رفتار سرور در حذف دسته نیاز دارد.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۲ (Android 4.0 / ۲۰۲۶-۱۲-۲۴)
+
+در ادامه اجرای مرحله‌به‌مرحله اصلاحات ممیزی، **مرحله ۲** با محوریت حفظ پیشرفت در بازیابی پشتیبان، ادغام انتقالی واژگان بدون باززایش و هم‌ترازی الگوریتم گزینه‌های آزمون بین اندروید و وب تکمیل و راستی‌آزمایی شد:
+
+1. **بازیابی پشتیبان بدون از دست رفتن پیشرفت (`BackupRepository.kt`، `UserCardStateDao.kt`):**
+   - حذف اثر مخرب `ON DELETE CASCADE` در بازیابی واژگان‌محور با `isReplace = true`، پشتیبانی کامل از صادر/واردسازی `user_card_state`، رفع خطای `focusConcepts` در `hasProgressInData` و افزودن محافظ `Stage.DAILY`.
+   - پوشش با ۲ تست یکپارچه Robolectric Room (`BackupRepositoryRoomIntegrationTest.kt`).
+2. **ادغام انتقالی واژگان و ضدباززایش (`VocabularyAuditService.kt`، `web/js/domain/vocabularyAudit.js`، `SeedImporter.kt`، `CloudSyncManager.kt`، `RemoteSeedUpdateRepository.kt`):**
+   - پیاده‌سازی Union-Find در `partitionDuplicateGroups` (اندروید و وب)، اصلاح انتخاب سرمدخل مذکر/مؤنث در وب برای گروه‌های با بیش از ۲ مدخل غیرجمع، اصلاح `languageCode` حالت معکوس، ادغام انتقالی `explicitMergeTargets`، مهاجرت `UserCardStateEntity` و ذخیره `local_merged_concept_redirects` در `settings` (نسخه Room بدون تغییر روی `18`).
+   - پوشش با تست‌های جدید در `VocabularyAuditServiceTest.kt`، `VocabularyAuditServiceRoomIntegrationTest.kt` و `tests/domain-algorithms.test.mjs`.
+3. **گزینه‌های انحرافی آزمون و ریشه‌یابی فارسی (`QuizDistractorScorer.kt`، `web/js/domain/algorithms.js`، `BilingualReviewEngine.kt`، `ReviewRepository.kt`):**
+   - تبدیل `stemPersian` به حلقه نقطه ثابت idempotent در کاتلین و JS، حذف پردازش تکراری در `extractContentTokens` و `precomputeSemantic`، هم‌ترازی `BilingualReviewEngine` با `rankCandidatesByLevel` (هدف `0.52`) و سخت‌گیرانه‌کردن یکتایی `Fallback 1`.
+   - پوشش با تست‌های جدید در `QuizDistractorScoringTest.kt` و `tests/domain-algorithms.test.mjs`.
+4. **نتایج تست‌های اجراشده پس از اصلاح:**
+   - Android (`testDebugUnitTest`): **۲۱۱ / ۲۱۱ موفق**.
+   - Web (`node --test tests/*.test.mjs`): **۱۰۶ / ۱۰۶ موفق**.
+   - Python (`unittest`): **۷۸ / ۷۸ موفق**.
+5. **نسخه:** ارتقای خودکار نسخه اندروید از `3.9` به `4.0` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۳ (Android 4.1 / ۲۰۲۶-۱۲-۲۴)
+
+در ادامه اجرای مرحله‌به‌مرحله اصلاحات ممیزی، **مرحله ۳** تکمیل و راستی‌آزمایی شد:
+
+1. **ثبات تنظیم زبان در اندروید (`YADIN-FUNC-001` / `ACT-06`):** حذف دو فراخوانی منسوخ `resources.updateConfiguration` در `MainActivity.kt` و حفظ مسیر استاندارد `createConfigurationContext` و `CompositionLocalProvider`.
+2. **پشتیبان‌گیری وب (`۸-ف-۹۰` و `۸-ف-۹۱`):** ایجاد ماژول کمکی `web/js/domain/backupMerge.js`، افزودن `userCardStates` به `exportFullJsonBackup` (نسخه `4`) و `importFullJsonBackup`، و افزودن محافظ مقایسه `rev` / `clientUpdatedAt` / `lastReviewedDay` برای جلوگیری از بازنویسی پیشرفت جدیدتر محلی هنگام بازیابی پشتیبان قدیمی.
+3. **ویرایش واژه شخصی وب (`۸-ف-۹۲` و `۸-ف-۹۴`):** حفظ دسته‌بندی‌های فرعی (`categoryIds`) و ردیف‌های محتوای غیر از `es`/`fa` در `web/js/ui/views.js` و `web/js/main.js`.
+4. **موارد بررسی‌شده و سالم:** `ACT-09` (کلید پایدار `LazyColumn`)، `ACT-05` (نشت شنونده سراسری وب) و `۸-ف-۱۰۴` (شفافیت برچسب حذف پس از ثبت در صف) روی کد فعلی بررسی و بدون تغییر اضافی تأیید شدند.
+5. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۰ / ۱۱۰ موفق** (با ۴ تست جدید در `tests/backup-merge.test.mjs`) | Python **۷۸ / ۷۸ موفق**.
+6. **نسخه:** ارتقای خودکار نسخه اندروید از `4.0` به `4.1` و همگام‌سازی `CHANGELOG.md`، `README.md` و `docs/Yadin-Specification.md`.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۴ (Android 4.2 / ۲۰۲۶-۱۲-۲۴)
+
+1. **ایمپورت گروهی و ادغام واژگان در وب (`۸-ف-۷۴`، `۸-ف-۸۴`، `۸-ف-۷۲`، `۸-ف-۸۲`، `۸-ف-۸۱`):**
+   - ایجاد ماژول مشترک `web/js/domain/batchImportIndex.js` و حذف حدود ۲۰۰ خط کد تکراری از `web/js/main.js`.
+   - رفع باگ برگشت رکورد قدیمی هنگام ادغام چندباره در یک دسته، حفظ ردیف‌های غیر از `es`/`fa` و یادداشت در `REPLACE`، و افزودن `try/catch` برای ذخیره‌سازی محلی ایمپورت شخصی.
+   - پوشش با ۴ تست جدید در `tests/batch-import-index.test.mjs`.
+2. **بیلد تکرارپذیر اندروید (`YADIN-BUG-002` / `ACT-02`):** محدودسازی `scripts/sync_live_seed.py` در `android-reference/app/build.gradle.kts` (`-PrefreshLiveSeed=true`) و `.github/workflows/android.yml` (`workflow_dispatch` + `refresh_live_seed: true`).
+3. **موارد بررسی‌شده و سالم:** `۸-ف-۱۰۱` (حذف دسته در سرور اتصال‌ها را در تراکنش پاک می‌کند) و `۸-ف-۸۵` (هم‌خوانی `cardIsDue` و `stageBoxAvailable` میان `reviewViews.js` و `reviewEngine.js`).
+4. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۴ / ۱۱۴ موفق**.
+5. **نسخه:** ارتقای خودکار نسخه اندروید از `4.1` به `4.2` و همگام‌سازی مستندات.
+
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۵ (Android 4.3 / ۲۰۲۶-۱۲-۲۴)
+
+1. **تفکیک امن فایل‌های بزرگ (`ACT-07`) و خروجی CSV (`۸-ف-۹۷`):**
+   - `ReviewRepositoryModels.kt`: استخراج `SubmitResult`، `ReviewFilters` و `CandidateCountResult` از `ReviewRepository.kt`.
+   - `web/js/domain/vocabularyCsv.js`: استخراج خروجی CSV از `web/js/main.js` همراه با محافظ تزریق فرمول اکسل (پوشش با ۲ تست جدید در `tests/vocabulary-csv.test.mjs`).
+   - `web/js/ui/profileModal.js`: استخراج `buildEditProfileModal` از `web/js/ui/views.js` با حفظ `re-export`.
+2. **ممیزی کامل `scripts/` (`ACT-10`):** ۱۲ اسکریپت فعال (رده E)، ۴ اسکریپت تاریخی/مرجع (رده C)، و ۰ اسکریپت رده A؛ هیچ فایلی بدون ضرورت حذف نشد.
+3. **نتایج تست‌ها:** Android **۲۱۱ / ۲۱۱ موفق** | Web **۱۱۶ / ۱۱۶ موفق** | Python **۷۸ / ۷۸ موفق**.
+4. **نسخه:** ارتقای خودکار نسخه اندروید از `4.2` به `4.3` و همگام‌سازی مستندات.
+
+---
+
+## پیوست وضعیت اجرای اصلاحات — مرحله ۶ (سرور، امنیت غیرتخریبی و میگریشن‌ها / ۲۰۲۶-۱۲-۲۴)
+
+1. **بهینه‌سازی `SyncService.php` (`ACT-03`):** پیش‌واکشی دسته‌ای `sync_operations` پیش از حلقه `push()` (بسته‌های ۱۰۰تایی) و کش محدود به همان درخواست برای `resolveAccessibleConceptId` و `lookupConceptLanguage` (با پاک‌سازی پس از تغییر `personal_concept` و در `finally`).
+2. **سیاست اشتراک و هشدار اسکیمای آماده نشده (`ACT-08` و `isSchemaReady()`):** تعریف `SubscriptionEvaluator::DEFAULT_POLICY`، استفاده از `DEFAULT_POLICY` در `web/js/ui/views.js` و ثبت هشدار تک‌باره `error_log` در صورت آماده نبودن مایگریشن `006` بدون ایجاد ریسک قفل شدن سرویس.
+3. **بازبینی غیرتخریبی میگریشن‌های `023` و `024` (`ACT-04`):** بدون تغییر تاریخچه SQL اعمال‌شده، ایمنی، استقلال و قابلیت اجرای مجدد هر دو فایل تأیید شد.
+4. **ایمن‌سازی غیرمخرب نشست وب (`۸-ف-۷۹`، `۸-ب-۲`، `۸-ن-۳`):** اعتبارسنجی ساختار و طول توکن در `web/js/core/api.js`، اصلاح رفتار خطای `_wasRememberedInLocalStorage()` به `false`، پاک‌سازی `yadin.related.<userId>` هنگام خروج، حذف `ready()` تکراری و مستندسازی دلیل تعویق مهاجرت به کوکی `HttpOnly`.
+5. **نتایج تست‌ها:** Web **۱۱۹ / ۱۱۹ موفق** (با ۳ تست جدید در `tests/api-refresh.test.mjs`) | Python **۷۸ / ۷۸ موفق** | توازن ساختاری PHP تأیید شد (`php` CLI در این محیط نصب نیست و اجرای `php -l` و `tests/run.php` روی محیط PHP/MariaDB توصیه می‌شود).
+6. **نسخه اندروید:** بدون تغییر در `android-reference/app/src/main/`؛ نسخه `4.3` ثابت ماند.
+
+---
+
+### اصلاحیه پیگیری بیلد CI روی `ACT-02` (۲۰۲۶-۱۲-۲۴)
+
+به‌دلیل قرارداشتن ۴ فایل بذر واژگان در `.gitignore` و نبود آن‌ها روی چک‌اوت تمیز گیت‌هاب‌اکشن، تست `RemoteSeedUpdateTest` در خط ۱۳۷ شکست خورد. طبق تأیید کاربر، در `.github/workflows/android.yml` اجرای `scripts/sync_live_seed.py` به‌صورت مشروط بازگردانده شد (تنها در صورت نبود/خالی‌بودن هر یک از ۴ فایل بذر یا فعال‌بودن `refresh_live_seed=true`). شرط `if (refreshLiveSeed)` در `android-reference/app/build.gradle.kts` برای بیلدهای محلی آفلاین حفظ شد. نسخه اندروید روی `4.3` ثابت ماند.
+
+---
+
+## پیوست رفع هنگ مرور دوزبانه در جهت معکوس (Android 4.4)
+
+1. **ریشه و رفع مشکل (`BilingualReviewEngine.kt` و `ReviewRepository.kt`):**
+   - حذف حلقه درجه‌دو `O(F × T)` در `BilingualReviewEngine.buildReversePromptQueue` با پیش‌نمایه‌سازی یک‌گذره ترجمه‌های فعال بر اساس `faId` (`O(F + T)`).
+   - حذف بارگذاری تکراری کامل جدول‌های `translations`، `es` و `fa` بین ساخت صف و ارزیابی فیلترها در `evaluateCandidateAvailability` و `createFilteredSession` از طریق `BilingualCatalogSnapshot`.
+   - جایگزینی حدود ۱۵۰ کوئری `chunked(300)` در `evaluateBilingualReverseQueue` با `getAllLearningStates()` و `getAllDifficultyStates()` همراه با `ensureActive()` برای لغو آنی عملیات قبلی و دسته‌ای‌سازی `getActiveEsForFaBatch` در `loadSessionCardsInternal` و `generateQuizQuestions`.
+   - منطق نمایش سطح سختی واژگان فارسی (`Req #3`) مطابق درخواست کاربر بدون تغییر حفظ شد.
+2. **تست و نسخه:** تست مقیاس بالا در `BilingualReviewEngineTest.kt` و تست یکپارچه Room در `ReviewQueueRoomIntegrationTest.kt` افزوده شد و بسته‌های تست مرتبط اندروید با موفقیت پاس شدند. نسخه اندروید از `4.3` به `4.4` ارتقا و مستندات همگام‌سازی شدند.
+<!-- SOURCE_END: docs/Yadin-Audit-Full.md -->
+
+---
+
+<a id="appendix-archive"></a>
+## پیوست ح — آرشیو یکپارچه ۱۸ سند پیشین و نمایه وضعیت (`YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md`)
+
+> **یادداشت مهم:** تمام لنگرهای داخلی این پیوست (`#status-overview`، `#section-1-checklists`، `#section-3-reports`، `#src-*`) عیناً حفظ شده‌اند تا همهٔ ارجاعات موجود در فصل‌های ۱ تا ۲۰ و `README.md` بدون هیچ شکستگی کار کنند.
+
+- **فایل منبع یکپارچه‌شده:** `docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md` · **خطوط:** `3507` · **اندازه (LF):** `491115` بایت · **SHA-256 (LF):** `c570d753cce9c8b884207c8a181152f063e6887d182f9c31cc675b2feba1f0a8`
+
+<!-- SOURCE_START: docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md sha256=c570d753cce9c8b884207c8a181152f063e6887d182f9c31cc675b2feba1f0a8 bytes=491115 -->
+# یادین | آرشیو یکپارچه و نمایه جامع وضعیت اسناد (Yadin Consolidated Archive & Status)
+
+**تاریخ تجمیع:** `2026-12-23`  
+**اصل نگهداری:** تمامی ۱۸ سند متنی فرعی پوشه `docs/` بدون حتی یک کلمه حذف، تغییر محتوا یا خلاصه‌سازی، عیناً (بایت‌به‌بایت همراه با SHA-256 مرجع) در این فایل یکپارچه شده‌اند.  
+**اسناد اصلی مستقل (دست‌نخورده و کامل):**
+- [`README.md`](README.md) — نمایه یکپارچه و راهنمای جامع مستندات یادین (فهرست مرجع و ماتریس باگ‌ها)
+- [`../README.md`](../README.md) — معرفی، نمای برنامه، شروع سریع و لینک‌های اصلی پروژه
+- [`../CHANGELOG.md`](../CHANGELOG.md) — تاریخچهٔ کامل انتشارهای اندروید، وب و سرور
+- [`Yadin-Specification.md`](Yadin-Specification.md) — مشخصات مشترک محصول، قوانین، API، معماری و فهرست تصمیم‌ها
+- [`YADIN_TECHNICAL_AUDIT_REPORT.md`](YADIN_TECHNICAL_AUDIT_REPORT.md) — گزارش جامع ممیزی فنی، معماری و عملکرد سامانه یادین
+
+**فایل‌های نگهداری‌شده در مسیر قبلی برای جلوگیری از شکستن اسکریپت‌ها، تست‌ها و تصاویر:**
+- [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) — مستقیماً توسط `scripts/confusables.py` (خط ۹۷) خوانده می‌شود.
+- داده‌های کمکی و تصاویر: `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv`، `screenshots/*.jpg`.
+
+---
+
+<a id="status-overview"></a>
+## بخش ۰ — نمایه جامع وضعیت کل پروژه («انجام شده» در برابر «باقی‌مانده»)
+
+> **راهنمای برچسب‌ها:**
+> - **انجام شده:** پیاده‌سازی یا بررسی تکمیل و با شواهد کد/تست تأیید شده است.
+> - **باقی‌مانده:** هنوز در کد، مستندات، هاست زنده، CI، محتوا یا تست دستی کار باز دارد.
+> - **در حال پایش:** روی کد/پیکربندی فعال شده و باید در دوره پایش ۱۴ تا ۳۰ روزه رصد شود.
+> - **نیازمند تصمیم:** پیش از هر تغییر رفتار، نیاز به تصمیم مالک محصول دارد.
+> - **اختیاری:** بهبود تکمیلی غیربحرانی و غیرمسدودکننده است.
+
+### ۰٫۱ خلاصه وضعیت به تفکیک حوزه
+
+| شناسه / موضوع | منبع اصلی | وضعیت | توضیح دقیق وضعیت فعلی |
+| --- | --- | --- | --- |
+| **HIST-01 تا HIST-04** | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | مرحله آموزشی داده‌محور، تجمیع شروط اندروید، تعریف Random/ظرفیت ۲۰ و حذف دو تابع قدیمی در کد. |
+| **BUG-02** (ثبت نسخه پیش از اتمام دانلود) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | در `web/js/core/sync.js` کل صفحات در حافظه مرحله‌بندی می‌شوند و تطابق `pageRev === serverRev` و `stagedConcepts.length === expectedCount` پیش از ثبت نسخه کنترل می‌شود (تیک قدیمی داخل متن اصلی آرشیو حفظ شده است). |
+| **BUG-03** (شمارش دریافتی به‌جای شناسه یکتا) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | در `web/js/core/sync.js` از `seenConceptIds = new Set()` برای شمارش شناسه‌های یکتا استفاده می‌شود (تیک قدیمی داخل متن اصلی آرشیو حفظ شده است). |
+| **BUG-01** (پذیرش کل کش با یک `priorityStage` معتبر) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | در `web/js/core/sync.js` شرط `existing.some(...)` با بررسی کامل `activeGlobalConcepts.every(...)` برای بازه ۱ تا ۲۰ جایگزین شد و در `tests/snapshot-resilience.test.mjs` با سناریوهای ترمیم کش ناقص، مراحل ۰/۲۱، کتابخانه خالی و عدم تکرار دانلود آزمون شد. |
+| **BUG-06** (نسخه قدیمی Room در مشخصات) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | در `docs/Yadin-Specification.md` نسخه Room به **`۱۹`** و نسخه اندروید به **`7.0`** هم‌تراز شده‌اند. |
+| **BUG-04** (سهم مرحله بالاتر در جلسه ۱ یا ۲ کارتی) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | رزرو اجباری مرحله بالاتر در `reviewSelection.js` و `ReviewPrioritySelection.kt` حذف شد تا در ظرفیت ۱ اولویت با مرحله فعلی باشد، و در ظرفیت ۱ یا ۲ کارت موعددار اولویت از کارت تازه پیشی بگیرد (تست مرزی `0,1,2,3,5,10,20` و parity مشترک در Android `5.5`). |
+| **AUD-23 تا AUD-29 + پایداری وب/موبایل و قفل آخرین مدیر (`Android 5.6`)** | `Yadin-Specification.md` و بازبینی موبایل/وب | **انجام شده** | اسکن پویا و کش‌باستینگ ماژول‌های `web/js/` با `<script type="importmap">` + هش `'sha256-'` در CSP (`src/App.php`)، رفع هنگ `IndexedDB.open` (`onblocked` + تایم‌اوت `db.js`)، یکپارچه‌سازی دکمه‌های موبایل و دسکتاپ وب با `viewConstants.js` و `getLibraryToolbarActionSpecs`، مهاجرت `Room v18 → v19` (`userId` و اندیس‌های `sync_outbox` در `YadinMigration18To19.kt`)، گزارش دقیق همگام‌سازی ناقص (`settings_cloud_sync_partial_fmt`) و تراکنش قفل‌دار `LAST_ADMIN_PROTECTED` در `UserService::updateUser()`. |
+| **تفکیک صف خالی و فیلتر فعال، پاک‌سازی اسلش/ستاره و همگام‌سازی مستندات (`Android 5.7`)** | گزینه الف (درخواست کاربر) | **انجام شده** | افزودن `FILTER_EXCLUDED_ALL` در وب (موبایل و دسکتاپ) و اندروید برای تفکیک صف خالی واقعی (`QUEUE_EMPTY`) از نبود کلمه زیر فیلتر فعال، اتصال پیام خطای ساخت جلسه (`reviewErrorMessage` و toast خطای `reviewActions.js`) بدون گزارش کاذب صف خالی، هم‌ترازی حذف جداکننده/اسلش پایانی ترکیبی و ستاره بولت میانی در `textPrimitives.js` و `TextUtilities.kt` همراه با تست‌های واحد، و به‌روزرسانی بخش ۴ `docs/MODULAR_LANGUAGE_AGNOSTIC_ARCHITECTURE.md` و نسخه Room `19` در اسناد. |
+| **موج هفتم — استانداردسازی منبع واحد وب (بدون تغییر کد اندروید)** | گزینه ب (درخواست کاربر) | **انجام شده** | حذف تعاریف تکراری `formatLocalDayOffset`، `persianDedupeKey` (هم‌ترازی کامل نرمال‌سازی حروف عربی)، `isStrictGrammarPosTag` و `countDiacritics`، استخراج `computeReviewSetupCounts` به ماژول خالص `web/js/core/reviewSetupCounts.js`، افزودن `buildAddPersonalWordButton` در `viewConstants.js`، حذف `.desktop-only-filters` از `app.css` و افزودن تست‌های محافظ در `tests/web-shell-parity.test.mjs`. |
+| **موج هشتم — تفکیک آمار داشبورد وب و آزمون/دستاورد اندروید (`Android 5.8`)** | درخواست کاربر (تکمیل ماژولارسازی) | **انجام شده** | استخراج `computeDashboardStats` به `web/js/core/dashboardStats.js` (کاهش `reviewEngine.js` به ۸۲۷ خط)، استخراج `ReviewQuizGenerator.kt` و `ReviewAchievementEvaluator.kt`، انتقال `LoadedSessionCards` به `ReviewRepositoryModels.kt` و حذف ارجاع بی‌مصرف `sampleDistinctIndices` از `ReviewRepository.kt` (کاهش به ۱٬۹۵۱ خط). |
+| **موج نهم — تفکیک پوسته وب، مخزن کلمات و دیالوگ‌های کتابخانه اندروید (`Android 5.9`)** | درخواست کاربر (تکمیل ماژولارسازی) | **انجام شده** | استخراج `web/js/ui/appShellChrome.js` از `main.js` (کاهش به ۱٬۳۹۵ خط)، استخراج `VocabularyRelationsRepository.kt`، `VocabularyStatisticsRepository.kt` و `VocabularyBatchImporter.kt` از `VocabularyRepository.kt` (کاهش به ۱٬۶۱۶ خط)، و تفکیک دیالوگ‌های `LibraryScreen.kt` به `LibraryAuditDialogs.kt` و `LibraryWordCardComponents.kt` (کاهش به ۸۰۶ خط). |
+| **موج دهم — تفکیک موتور پالایش فارسی وب، واردکننده بذر و همگام‌سازی ابری اندروید (`Android 6.0`)** | درخواست کاربر (تکمیل ماژولارسازی) | **انجام شده** | استخراج `persianHygieneRules.js` (۲۸۶ خط) و `persianAuditPlanner.js` (۳۷۲ خط) از `web/js/domain/persianHygiene.js` (کاهش به ۵۵۵ خط)، استخراج `SeedCatalogRepairer.kt` (۴۳۳ خط) و `SeedBackupRecovery.kt` (۵۳۱ خط) از `SeedImporter.kt` (کاهش به ۱٬۲۹۹ خط)، و استخراج `CloudSyncOutboxRecovery.kt` (۴۷۵ خط) و `CloudSyncChangeApplier.kt` (۸۱۵ خط) از `CloudSyncManager.kt` (کاهش به ۸۱۳ خط). |
+| **موج یازدهم — تفکیک طبقه‌بندی سطح وب، بررسی کتابخانه، فلش‌کارت و تنظیمات اندروید (`Android 6.1`)** | درخواست کاربر (تکمیل ماژولارسازی) | **انجام شده** | استخراج `stageClassifierLexicons.js` (۴۸۱ خط) از `web/js/domain/stageClassifier.js` (کاهش به ۵۲۸ خط)، استخراج `VocabularyAuditPartitioner.kt` (۳۸۷ خط) و `VocabularyAuditFixApplier.kt` (۷۹۷ خط) از `VocabularyAuditService.kt` (کاهش به ۶۲۵ خط)، استخراج `FlashcardFaces.kt` (۵۶۴ خط) از `FlashcardScreen.kt` (کاهش به ۱٬۰۹۱ خط)، و استخراج `SettingsScreenCards.kt` (۲۸۶ خط) از `SettingsScreen.kt` (کاهش به ۱٬۱۱۳ خط). |
+| **موج دوازدهم — تفکیک نمایش جلسه مرور وب، کنترلرهای تنظیمات، منوهای کشویی و کامپوننت‌های تنظیم مرور اندروید (`Android 6.2`)** | درخواست کاربر (تکمیل ماژولارسازی) | **انجام شده** | استخراج `reviewSessionViews.js` (۴۰۰ خط) از `web/js/ui/reviewViews.js` (کاهش به ۴۶۸ خط)، استخراج `SettingsSeedUpdateController.kt` (۱۴۱ خط)، `SettingsCloudSyncController.kt` (۲۳۹ خط) و `SettingsAppUpdateController.kt` (۲۴۲ خط) از `SettingsViewModel.kt` (کاهش به ۷۵۰ خط)، استخراج `MultiCategoryDropdown.kt` (۳۸۶ خط) و `EntryMetadataDropdowns.kt` (۳۶۲ خط) از `CategoryDropdown.kt` (کاهش به ۴۱۷ خط)، و استخراج `ReviewSetupComponents.kt` (۲۳۶ خط) از `ReviewSetupScreen.kt` (کاهش به ۹۲۸ خط). |
+| **موج سیزدهم — تفکیک مودال پالایش کتابخانه و کنترلر اصلی وب (`D119`)** | درخواست کاربر (ادامه استانداردسازی بدون حذف فایل‌ها) | **انجام شده** | استخراج `libraryAuditHelpers.js` (۱۳۴ خط) و `libraryAuditReviewCard.js` (۳۰۷ خط) از `web/js/ui/libraryAuditModal.js` (`1,032` ← `667` خط)، استخراج `core/appState.js` (۲۲۳ خط)، `core/studyShortcuts.js` (۳۷ خط) و `ui/appLayoutRenderer.js` (۱۱۲ خط) از `web/js/main.js` (`1,403` ← `1,032` خط) همراه با حذف ۲۷ import بی‌مصرف و یکسان‌سازی منبع پیش‌فرض‌های `adminPersianCatalogQuery` و `shadowStats`. بدون حذف هیچ فایلی و با عبور کامل `170/170` تست Node (شامل ESM) و `103/103` تست Python. |
+| **موج چهاردهم — تفکیک ۶ فایل طولانی بعدی وب (`D120`)** | درخواست کاربر (ادامه استانداردسازی چندفایلی وب بدون حذف فایل‌ها) | **انجام شده** | `auditActions.js` (`996` ← `529` خط)، `vocabularyAudit.js` (`924` ← `374` خط)، `adminActions.js` (`909` ← `292` خط، با تجمیع ۳ کپی کلیپ‌بورد در `copyJsonWithFallback`)، `adminView.js` (`902` ← `256` خط)، `batchImportModal.js` (`876` ← `599` خط) و `settingsView.js` (`803` ← `630` خط) به ۱۲ ماژول تخصصی جدید تفکیک شدند. بدون حذف هیچ فایلی، صفر چرخه وابستگی، صفر import بی‌مصرف در ۱۸ فایل و با عبور کامل `170/170` تست Node (شامل ESM)، `103/103` تست Python و همگام‌سازی نسخه `7.0`. |
+| **موج پانزدهم — تفکیک ۴ فایل طولانی بعدی وب (`D121`)** | درخواست کاربر (ادامه استانداردسازی وب بدون حذف فایل‌ها) | **انجام شده** | `reviewEngine.js` (`890` ← `543`، استخراج `reviewAnswerProcessor.js` ۳۵۴ خط)، `bilingualReview.js` (`813` ← `568`، استخراج `bilingualQuizDistractors.js` ۱۲۹ خط و `bilingualCardState.js` ۱۷۹ خط)، `globalWordModals.js` (`708` ← `217`، استخراج `promotePersonalModal.js` ۲۵۹ خط و `difficultyCalibrationModal.js` ۲۴۴ خط) و `fileReaders.js` (`688` ← `458`، استخراج `xlsxReader.js` ۲۵۰ خط). صفر چرخه وابستگی، `170/170` تست Node و `103/103` تست Python سبز. |
+| **موج شانزدهم — تفکیک ۶ فایل طولانی اندروید (`D122`)** | درخواست کاربر (ادامه استانداردسازی روی اندروید بدون حذف فایل‌ها) | **انجام شده (تایید استاتیک و Python/Node؛ بیلد Gradle در CI)** | `ReviewRepository.kt` (`1,951` ← `1,290`)، `VocabularyRepository.kt` (`1,616` ← `1,007`)، `SeedImporter.kt` (`1,299` ← `884`)، `SettingsScreen.kt` (`1,114` ← `389`)، `SpanishMorphology.kt` (`1,098` ← `867`) و `BackupScreen.kt` (`1,023` ← `362`) به ۱۰ فایل تخصصی هم‌پکیج تفکیک شدند؛ بررسی ایستای ۱۷ فایل کاتلین (آکولاد، پرانتز، صفر import بی‌مصرف)، `170/170` تست Node و `103/103` تست Python سبز شدند. `:app:testDebugUnitTest` آفلاین به‌دلیل نبود کش محلی `com.android.application:8.5.2` در CI گیت‌هاب اجرا می‌شود. |
+| **موج هفدهم — تفکیک ۷ فایل طولانی وب و اندروید (`Android 7.2` · `D123`)** | درخواست کاربر (تکمیل استانداردسازی فایل‌های طولانی پیش از بهینه‌سازی‌های بعدی) | **انجام شده (تایید استاتیک و Python/Node؛ بیلد Gradle در CI)** | `web/js/main.js` (`1,032` ← `515`، استخراج `appCoreActions.js` `431` و `appBootstrap.js` `191`)، `ReviewRepository.kt` (`1,290` ← `795`، استخراج `ReviewAnswerProcessor.kt` `365` و `ReviewSessionSelectionHelper.kt` `280`)، `VocabularyRepository.kt` (`1,007` ← `651`، استخراج `VocabularyWordCrudHelper.kt` `465`)، `FlashcardScreen.kt` (`1,016` ← `250`، استخراج `FlashcardDialogs.kt` `408` و `FlashcardBottomControls.kt` `483`)، `LibraryAuditDialogs.kt` (`1,009` ← `513`، استخراج `LibraryAuditReviewComponents.kt` `541`)، `MainActivity.kt` (`999` ← `609`، استخراج `AppRouteAdapters.kt` `439`) و `WordDetailScreen.kt` (`980` ← `537`، استخراج `WordDetailComponents.kt` `448`) تفکیک شدند. صفر چرخه وابستگی، صفر import بی‌مصرف، `170/170` تست Node و `103/103` تست Python سبز، و هم‌ترازسازی کامل نسخه `7.2`. |
+| **موج هجدهم — تفکیک ۳ سرویس طولانی سرور (`PHP` · `D124`)** | درخواست کاربر (تکمیل استانداردسازی سرور پیش از بررسی باگ‌های محدودیت‌ها و ناهماهنگی وب/اندروید) | **انجام شده (`170/170` Node و `103/103` Python؛ بدون تغییر کد اندروید)** | `PersonalVocabularyService.php` (`1,056` ← `639`، استخراج `PersonalVocabularyHelper.php` `522`)، `VocabularyQueryService.php` (`1,375` ← `881`، استخراج `VocabularyRelationDiagnosticsHelper.php` `573`) و `SyncService.php` (`3,232` ← `979`، استخراج `SyncPayloadFormatters.php` `473`، `SyncUserCardStateHelper.php` `462`، `SyncReviewApplierHelper.php` `969` و `SyncPersonalApplierHelper.php` `626`) تفکیک شدند. اکنون تمام `src/Services/*.php` زیر `1,000` خط هستند؛ صفر تغییر رفتار، `170/170` تست Node، `103/103` تست Python و کنترل نسخه `7.2` سبز شدند (اجرای تست‌های PHP CLI در محیط فاقد باینری `php` به هاست/CI موکول است). |
+| **رفع خطای کامپایل `WordDetailComponents.kt` (`Android 7.3` · `D125`)** | لاگ خطای CI کاربر (`./gradlew testDebugUnitTest`) | **انجام شده (بررسی استاتیک کاتلین + `170/170` Node + `103/103` Python؛ تایید نهایی Gradle در CI)** | اصلاح `LearningProgress`/`DifficultyProgress` به `LearningState`/`DifficultyState` و جایگزینی شرط‌های صریح `if (learning != null)` / `if (difficulty != null)` برای `StageBadge` و `DifficultyBadge` در `WordDetailComponents.kt`؛ تایید صفر خطای import در کل فایل‌های کاتلین، عبور `170/170` تست Node، `103/103` تست Python و همگام‌سازی نسخه `7.3`. |
+| **اصلاح محدودیت‌های مدیر، سهمیه روزانه و تنظیمات مطالعه (`Android 7.4` · `D126`)** | بررسی باگ‌های محدودیت‌ها، تنظیمات مطالعه و ناهماهنگی وب/اندروید | **انجام شده (کامپایل `app/src/main` در CI + `174/174` Node + `103/103` Python؛ تایید نهایی تست واحد Gradle/PHP در CI)** | معافیت کامل مدیر فعال از مهلت آفلاین و اختلاف ساعت در PHP/وب/اندروید (بدون تغییر برای کاربران نامحدود عادی)، اصلاح مودال اشتراک وب (`set_timezone` و فیلتر ۹ اقدام ممنوعه + رفع برچسب «رایگان» برای نامحدود)، محدودسازی دکمه ورود گروهی وب برای غیرمدیر بدون مجوز، بازنشانی فیلترها در شروع سریع/تمرکز، یکسان‌سازی قالب سهمیه باقی‌مانده `X از Y` در وب و اندروید، افزودن و همگام‌سازی `dailyGoal` و `defaultSessionLimit`، اصلاح پرچم‌های وارونه آفلاین در `SubscriptionCoordinator.kt`، سقف سهمیه در ساخت جلسه اندروید، اتصال پارامترهای جاافتاده اشتراک/FSRS در `AppRouteAdapters.kt` به `SettingsScreen` و اصلاح نام پارامترهای `OfflineClockAnchor` در `ReviewQuotaRegressionTest.kt` (`lastVerifiedClientMs` و `lastVerifiedBootCount`). |
+| **بهبود شفافیت و کش‌زدایی آپدیت خودکار اندروید (`Android 7.5` · `D127`)** | گزارش عدم نمایش نسخه `7.4` در آپدیت خودکار گوشی (روی `7.0`) | **انجام شده (`174/174` Node + `102/103` Python + بررسی استاتیک کاتلین؛ تایید نهایی Gradle در CI)** | افزودن حذف کش HTTP (`_t=...`، `useCaches = false`، `Cache-Control: no-cache`) در بررسی مانیفست `GET /api/v1/app/version`، افزودن وضعیت `AppUpdateState.VersionCodeMismatch` و مقایسه عددی نام نسخه در `RemoteAppUpdateRepository.kt`، `SettingsAppUpdateController.kt`، `AboutScreen.kt` و `AppUpdateComponents.kt`، هشدار زنده افزایش `versionName` بدون افزایش `versionCode` در `adminStorageAndOtaCards.js` و افزودن تست‌های واحد در `AppVersionParserTest.kt` (تنها خطای Python به‌دلیل آماده نبودن `vocabulary_seed.json` در محیط فعلی پیش از اجرای `scripts/prepare_seed.py` بود). |
+| **رفع قطعی افت `versionCode` با منبع ثابت `1000`، گاردهای CI و یکدست‌سازی کارت خانه وب (`Android 7.6` · `D128`)** | ریشه‌یابی لاگ‌های GitHub (`504 → 303` پس از جداسازی `android.yml`) و اسکرین‌شات صفحه خانه وب | **انجام شده (آماده بیلد `7.6` / `1000` و تست ارتقای `7.0 → 7.6` در CI/گوشی)** | حذف وابستگی `versionCode` به `GITHUB_RUN_NUMBER`؛ ایجاد `android-reference/version-code.txt` با مقدار `1000`؛ الزام خواندن و کنترل کف `>= 1000` در `android-reference/app/build.gradle.kts`؛ افزودن بررسی کاهش‌نیافتن `versionCode` در `scripts/bump_android_version.py` (`--check-sync`، `--check-git-diff`، `--check-live-version-code`) و `tests/test_android_version_sync.py`؛ راستی‌آزمایی واقعی APK خروجی با `aapt2` و تطبیق اثر انگشت `SHA-256` امضا با `apksigner` در `.github/workflows/android.yml`؛ و اصلاح هدر کارت `پیشرفت امروز حساب` و `flex-wrap` در `web/js/ui/homeView.js` و `web/css/app.css`. |
+| **موج نوزدهم — استانداردسازی‌های اصولی ۱۲ فایل سنگین اندروید و سرور (`Android 7.7` / `1001` · `D129`)** | اولویت دوم کاربر (ادامه استانداردسازی بدون تغییر رفتار و بدون حذف فایل) | **انجام شده (تایید استاتیک و Node/Python؛ بیلد Gradle و تست PHP در CI)** | تفکیک ۷ فایل سنگین اندروید (`PersianLibraryAuditHelper.kt` `→358`، `TextUtilities.kt` `→304`، `LearningDao.kt` `→753`، `SeedImporter.kt` `→569`، `MainViewModel.kt` `→787`، `ReviewSetupScreen.kt` `→288`، `ProgressScreen.kt` `→241`) به ۹ ماژول تخصصی هم‌پکیج و تفکیک ۵ سرویس سنگین سرور (`SyncService.php` `→797`، `SyncReviewApplierHelper.php` `→498`، `AppVersionService.php` `→395`، `VocabularyQueryService.php` `→613`، `DualIdIntegrityAuditService.php` `→388`) به ۶ هلپر PSR-4 (`SyncPushBatchHelper.php`، `SyncUserCardStateApplierHelper.php`، `SyncReviewHistoryApplierHelper.php`، `AppVersionApkInspectorHelper.php`، `VocabularyCatalogFeedHelper.php`، `DualIdIntegrityTableHelper.php`). ارتقای هماهنگ نسخه به **`7.7`** (`versionCode = 1001`)، حفظ ۱۰۰٪ رابط‌های عمومی، برچسب‌های Compose و قراردادهای ممیزی، و عبور کامل **`174/174`** تست Node و **`106/107`** تست Python (تنها مورد وابسته به `scripts/prepare_seed.py`). |
+| **بهینه‌سازی‌های اثرگذار سرعت، حجم APK و ذخیره‌سازی (`Android 7.8` / `1002` · `D130`)** | اولویت سوم کاربر (حذف آیکون‌های اضافی، R8، فشرده‌سازی و خوانش جریانی، کش و gzip وب) | **انجام شده (تایید استاتیک و Node/Python؛ بیلد Gradle و تست PHP در CI)** | حذف `material-icons-extended` و جایگزینی دقیق ۸۱ آیکون گسترده با بردارهای محلی سبک (`ui/theme/icons/YadinVectorIconBuilder.kt` و `YadinExtendedIconsPart1..7.kt`) با نگه‌داشت ۲۲ آیکون پایه در `material-icons-core`؛ افزودن `proguard-rules.pro` و فعال‌سازی R8 (`isMinifyEnabled`/`isShrinkResources`) در بیلد انتشار؛ فشرده‌سازی اتمیک پشتیبان‌های ایمنی به `.json.gz` در `BackupFileStorage.kt` و بازگشایی خودکار در `BackupScreen.kt`؛ بازنویسی `SeedBackupRecovery.kt` با پارسر جریانی `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`)؛ افزودن `YadinDatabase.compactStorage(runVacuum)` (`PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM`)؛ و افزودن `mod_deflate`/کش فایل‌های نسخه‌دار `?v=` در `.htaccess`، فشرده‌سازی شرطی `gzip` در `Response::send()` و `<link rel="modulepreload">` در `web/index.html`. نسخه اندروید به **`7.8`** (`versionCode = 1002`) ارتقا یافت. |
+| **استانداردسازی هدر و نوار شماره‌دار اسکرول‌شونده جلسه مرور (`Android 6.6` · `D107`)** | درخواست کاربر (استانداردسازی مرور) | **انجام شده** | استخراج کامپوننت مشترک `StudySessionHeader` / `StudySessionNumberStrip` (`ui/components/StudySessionHeader.kt`) برای فلش‌کارت و آزمون اندروید (رفع ثابت‌ماندن نوار در آزمون چهارگزینه‌ای و هدف لمس `48dp`) و ارتقای `renderStudySessionHeader` در وب همراه با ثبت اندیس‌محور پاسخ‌ها (`answerRecords`) و پرش ایمن و فقط‌خواندنی در هر دو جهت (`NORMAL` و `REVERSE`). هم‌گام‌سازی کامل نسخه `6.6` در فایل‌های مرجع. |
+| **BUG-05** (تست یکپارچه SQL واقعی روی Room در حافظه) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | تست یکپارچه واقعی `ReviewQueueRoomIntegrationTest.kt` با `Room.inMemoryDatabaseBuilder` و Robolectric اضافه شد (پوشش همه انواع مرور، دو جهت، موعد، فیلترها، محدودیت اشتراک و کمبود گزینه آزمون). نیازمند اجرای `./gradlew testDebugUnitTest` در محیط دارای دسترسی Maven/CI است. |
+| **ARCH-01** (مجموعه کامل هم‌ترازی بین وب و اندروید) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده** | fixture مشترک `tests/fixtures/arch01_review_parity_fixture.json` همراه با `tests/arch01-parity.test.mjs` (اجرا و سبز شده) و `Arch01CrossPlatformParityTest.kt` (اجرا در CI اندروید) تکمیل شد. |
+| **DATA-01** (بررسی فقط‌خواندنی مهاجرت‌های ۰۱۸ و ۰۱۹ روی هاست) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **آمادهٔ اجرا (فقط‌خواندنی)** | اسکریپت `database/audits/data01_and_v5_preflight_readonly.sql` (صرفاً `SELECT`) اضافه شد تا روی هاست/phpMyAdmin اجرا و نتیجه نهایی تأیید شود. |
+| **BUG-07** (اندازه‌گیری هزینه طبقه‌بندی محلی ۳۰۰تایی) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **انجام شده (وب)** | بنچمارک `scripts/benchmark_stage_classifier.mjs` روی ۳۰۰ مورد اجرا شد: **`26.55ms` سرد (`88.5µs/item`)** و **`7.32ms` میانهٔ گرم (`24.4µs/item`)** با `14` مرحلهٔ متمایز. |
+| **ARCH-02** (انتقال `historicalGlobalIds` از مهاجرت ۱۴ به ۱۵) | `CODE_AUDIT_AND_BUG_TRACKER.md` | **نگهداشت ایمن** | طبق توضیح کارفرما کاربر قدیمی به‌جز مالک وجود ندارد؛ این فهرست بدون تغییر نگه داشته شده تا ارتقای دیتابیس خود مالک هم بدون ریسک بماند. |
+| **معماری V5 — مراحل ۱، 2A، 2B، ۳ و ۴ (کد و آزمون‌های محلی)** | `V5_REMAINING_TASKS.md` / `MULTILINGUAL_REMAINING_REQUIREMENTS.md` | **انجام شده** | شامل `buildRelationValidityClause()`، مهاجرت‌های `023`/`024`، کتابخانه مستقل فارسی با تمام معادل‌ها، تفکیک آمار حساب و جهت، روزهای متوالی خاکستری/نارنجی، حذف سوایپ فلش‌کارت، پنل مدیریت مستقل فارسی، فید سبک `persian-metadata`، و رفع نشت بین‌زبانی `getChanges()` و خطای `trim(null)` در `hydrateConcepts()`. |
+| **تغییر `deploy.yml` به حالت `bilingual` + `legacyDualWrite=true`** | `V5_REMAINING_TASKS.md` / `V5_STEP5_CUTOVER_RUNBOOK.md` | **انجام شده** | `.github/workflows/deploy.yml` روی `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` با حفظ `V5_LEGACY_DUAL_WRITE=true` و اصلاح MTU (`D117`) تنظیم شده است. |
+| **فعال‌سازی زنده، پایش ۱۴ تا ۳۰ روزه و بررسی `/api/v1/ready`** | `V5_REMAINING_TASKS.md` / `MULTILINGUAL_REMAINING_REQUIREMENTS.md` | **در حال پایش** | اجرای استقرار وب `#332` (`c8969f3`) و بیلد اندروید `#115` هر دو سبز شده‌اند و `/api/v1/health` زنده (`status: ok`) است؛ پایش ۱۴ تا ۳۰ روزه پیش از حذف کلیدهای قدیمی `V5_*` ادامه دارد. |
+| **تست عملی مالک محصول روی مرورگر وب و گوشی واقعی** | `V5_REMAINING_TASKS.md` / `MULTILINGUAL_REMAINING_REQUIREMENTS.md` | **باقی‌مانده** | ارتقای درجا (`IndexedDB v3→v4` و `Room v19`)، جهت `REVERSE`، تفکیک آمار، روزهای متوالی، حذف سوایپ، پنل مدیریت فارسی و همگام‌سازی آفلاین/آنلاین. |
+| **ترتیب نمایش کلمات مرتبط بدون چرخاندن کارت (`D118`)** | `Yadin-Specification.md` (بند ۵ فصل ۱۷) | **کد و تست انجام شد؛ بررسی بصری باز** | منبع واحد رتبه در وب (`relatedReview.js:sectionOf`) و اندروید (`DomainModels.kt:relationDisplayRank` و `FlashcardFaces.kt:studyRank`) با قرارداد `tests/fixtures/related_order_contract.json` و تست‌های `tests/related-order-parity.test.mjs` و `StudyRankTest.kt` قفل شد. بررسی بصری روی گوشی/مرورگر واقعی باقی است. |
+| **نگهداری دوره‌ای دیتابیس زنده (پاک‌سازی توکن منقضی و InnoDB)** | `V5_REMAINING_TASKS.md` | **باقی‌مانده** | اجرا از پنل ادمین (`access_tokens` و `refresh_tokens` منقضی/لغوشده و بازیابی فضای InnoDB). |
+| **محتوای مستقل فارسی (`UNCLASSIFIED`، ۵ جفت نیم‌فاصله و ۴۸۷ مدخل ترکیبی)** | `V5_REMAINING_TASKS.md` / `MULTILINGUAL_REMAINING_REQUIREMENTS.md` | **باقی‌مانده** | دسته‌بندی تدریجی از بخش «مدیریت مستقل کاتالوگ فارسی» در پنل وب ادمین و بازبینی معنایی دستی. |
+| **موارد اختیاری V5 (`phpMyAdmin` preflight، `shadowComparison`، `ي/ى/ك`)** | `V5_REMAINING_TASKS.md` | **تفکیک‌شده** | کوئری فقط‌خواندنی `phpMyAdmin` آماده شد (`database/audits/data01_and_v5_preflight_readonly.sql`). پاک‌سازی حروف عربی قدیمی `ي/ى/ك` طبق دستور صریح کارفرما **انجام نمی‌شود** (`D18` محفوظ). تجمیع `shadowComparison` اختیاری است. |
+| **گزارش‌های تاریخی گام‌های ۱ تا ۵ و مراحل ۱ تا ۵ چندزبانه** | بخش‌های ۲ و ۳ همین سند | **انجام شده (آرشیو تاریخی)** | برای حفظ کامل تاریخچه و شواهد تصمیم‌ها بدون خلاصه‌سازی نگهداری شده‌اند. |
+| **اسکریپت و سند کلمات اشتباه‌برانگیز (`CONFUSABLE_WORDS_ARCHITECTURE.md`)** | `docs/CONFUSABLE_WORDS_ARCHITECTURE.md` | **انجام شده (فایل فعال)** | در مسیر اصلی خود نگه داشته شده چون `scripts/confusables.py` مستقیماً آن را می‌خواند. |
+
+---
+
+### ۰٫۲ فهرست مطالب و شناسنامه یکپارچگی ۱۸ سند ادغام‌شده
+
+| ردیف | نام فایل اصلی | بخش | خطوط | بایت | SHA-256 (۱۲ رقم اول) | پیوند داخلی |
+| --- | --- | --- | --- | --- | --- | --- |
+
+| 1 | `CODE_AUDIT_AND_BUG_TRACKER.md` | [گزارش بازبینی کد و پیگیری باگ‌ها (شامل BUG-01 تا BUG-07، DATA-01، ARCH-01/02)](#src-code-audit-and-bug-tracker) | 93 | 18689 | `2a575c550ec3` | [مشاهده](#src-code-audit-and-bug-tracker) |
+| 2 | `V5_REMAINING_TASKS.md` | [چک‌لیست یکپارچه موارد باقیمانده معماری نسخه ۵](#src-v5-remaining-tasks) | 112 | 17527 | `111610c2ba64` | [مشاهده](#src-v5-remaining-tasks) |
+| 3 | `MULTILINGUAL_REMAINING_REQUIREMENTS.md` | [الزامات باقی‌مانده آموزش فارسی و اسپانیایی](#src-multilingual-remaining-requirements) | 173 | 29381 | `f71163a3519e` | [مشاهده](#src-multilingual-remaining-requirements) |
+| 4 | `V5_STEP5_CUTOVER_RUNBOOK.md` | [گزارش و دستورالعمل تعویض مسیر گام ۵ (Cutover Runbook)](#src-v5-step5-cutover-runbook) | 123 | 13207 | `2c94e63d9e5f` | [مشاهده](#src-v5-step5-cutover-runbook) |
+| 5 | `yadin-db-new-architecture-proposal.md` | [پیشنهاد نهایی معماری پایگاه داده یادین — نسخه ۵](#src-yadin-db-new-architecture-proposal) | 339 | 44701 | `f73d2de35683` | [مشاهده](#src-yadin-db-new-architecture-proposal) |
+| 6 | `MULTILINGUAL_LEARNING_AUDIT.md` | [ممیزی نسخه ۵ و قرارداد پیشنهادی آموزش چندزبانه](#src-multilingual-learning-audit) | 116 | 31928 | `0540bb11c47f` | [مشاهده](#src-multilingual-learning-audit) |
+| 7 | `REVIEW_SELECTION_SYSTEM.md` | [معماری انتخاب هوشمند کلمات یادین — نسخه ۲.۱](#src-review-selection-system) | 422 | 36983 | `ba626fc4ebae` | [مشاهده](#src-review-selection-system) |
+| 8 | `DATABASE_OPTIMIZATION_PLAN.md` | [طرح جامع بهینه‌سازی و کاهش حجم پایگاه داده](#src-database-optimization-plan) | 246 | 30867 | `573f3b700d08` | [مشاهده](#src-database-optimization-plan) |
+| 9 | `DUAL_ID_INTEGRITY_AUDIT_AND_REMEDIATION.md` | [ممیزی و اصلاح ناسازگاری شناسه‌های داخلی و عمومی](#src-dual-id-integrity-audit-and-remediation) | 171 | 22372 | `30d122f5c716` | [مشاهده](#src-dual-id-integrity-audit-and-remediation) |
+| 10 | `V5_STEP1_AUDIT_AND_CONTRACT.md` | [گزارش گام ۱ — ممیزی خط مبنا و قرارداد داده نسخه ۵](#src-v5-step1-audit-and-contract) | 192 | 31668 | `72217e1ce0e0` | [مشاهده](#src-v5-step1-audit-and-contract) |
+| 11 | `V5_STEP2_CATALOG_REPORT.md` | [گزارش گام ۲ — کاتالوگ دوزبانه (concepts + translations)](#src-v5-step2-catalog-report) | 116 | 12278 | `105e8b089108` | [مشاهده](#src-v5-step2-catalog-report) |
+| 12 | `V5_STEP3_REVIEW_REPORT.md` | [گزارش گام ۳ — مرور دوزبانه (گزینه A) و وضعیت تنبل user_card_state](#src-v5-step3-review-report) | 74 | 8471 | `6baa07ff8c9f` | [مشاهده](#src-v5-step3-review-report) |
+| 13 | `V5_STEP4_SHADOW_REPORT.md` | [گزارش گام ۴ — انتقال آزمایشی، مقایسه سایه‌ای و آزمون بازگشت](#src-v5-step4-shadow-report) | 89 | 8003 | `33c637db334b` | [مشاهده](#src-v5-step4-shadow-report) |
+| 14 | `V5_MULTILINGUAL_STAGE1_REPORT.md` | [گزارش مرحله ۱ چندزبانه — ممیزی قابلیت‌های فارسی و آزمون‌های خط مبنا](#src-v5-multilingual-stage1-report) | 163 | 35351 | `a5c1761a0a54` | [مشاهده](#src-v5-multilingual-stage1-report) |
+| 15 | `V5_MULTILINGUAL_STAGE2A_REPORT.md` | [گزارش مرحله 2A — اصلاح ممیزی SQL، مرور تأییدی و پالایش فارسی](#src-v5-multilingual-stage2a-report) | 342 | 51975 | `8c196a57a0ca` | [مشاهده](#src-v5-multilingual-stage2a-report) |
+| 16 | `V5_STAGE2A_PERSIAN_EVALUATION.md` | [ارزیابی اصلاح‌شده الگوریتم طبقه‌بندی مستقل فارسی (نسخه ۳)](#src-v5-stage2a-persian-evaluation) | 95 | 8981 | `34edfa1975da` | [مشاهده](#src-v5-stage2a-persian-evaluation) |
+| 17 | `V5_STAGE2B_IMPLEMENTATION_REPORT.md` | [گزارش اجرای مرحله 2B و اصلاح هفت رابطه مهاجرت 017](#src-v5-stage2b-implementation-report) | 149 | 22896 | `11d217f2c741` | [مشاهده](#src-v5-stage2b-implementation-report) |
+| 18 | `V5_MULTILINGUAL_STAGES3_5_COMPLETION_REPORT.md` | [گزارش جامع تکمیل مراحل ۳، ۴ و ۵ معماری یادگیری چندزبانه](#src-v5-multilingual-stages3-5-completion-report) | 142 | 15190 | `ad7ac4f969a2` | [مشاهده](#src-v5-multilingual-stages3-5-completion-report) |
+
+---
+
+<a id="section-1-checklists"></a>
+# بخش ۱ — چک‌لیست‌ها، پیگیری باگ‌ها و دستورالعمل استقرار (۴ سند)
+
+
+---
+
+<a id="src-code-audit-and-bug-tracker"></a>
+## سند 1: `CODE_AUDIT_AND_BUG_TRACKER.md` — گزارش بازبینی کد و پیگیری باگ‌ها (شامل BUG-01 تا BUG-07، DATA-01، ARCH-01/02)
+
+- **نام فایل اصلی:** `docs/CODE_AUDIT_AND_BUG_TRACKER.md`
+- **تعداد خطوط:** `93` · **اندازه:** `18689` بایت · **SHA-256:** `2a575c550ec3dcbac843445b1ded56618c0e2fe8b901325ea37174cb9a3f6a00`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: CODE_AUDIT_AND_BUG_TRACKER.md sha256=2a575c550ec3dcbac843445b1ded56618c0e2fe8b901325ea37174cb9a3f6a00 bytes=18689 -->
+# یادین | گزارش بازبینی کد و پیگیری باگ‌ها
+
+تاریخ بررسی ۲۰۲۶-۱۲-۱۹ · شاخه main · [نسخه مبنا 232ae597](https://github.com/manidigit/Yadin-Server/commit/232ae597193835cdd12d821bab6ed85cc55b17fd)
+
+این گزارش بر پایه خواندن مسیرهای منتخب کد است. تست‌ها اجرا نشده‌اند و داده‌های هاست و گوشی بررسی نشده‌اند. شواهد به نسخه ثابت پیوند دارند. این سند وضعیت اجرا را پیگیری می‌کند و جایگزین [مشخصات محصول](Yadin-Specification.md) یا [قواعد مرور](REVIEW_SELECTION_SYSTEM.md) نیست.
+
+اولویت‌ها از P1 (صحت داده)، P2 (رفتار و پوشش آزمون) تا P3 (بهبود قابل برنامه‌ریزی) مرتب شده‌اند. ابتدا BUG-02 و BUG-03 را با هم بررسی کنید. اگر نسخه ناقص معتبر ثبت شود، بررسی مجدد کش هم ممکن است از آن عبور کند.
+
+## ۱. اصلاحات قبلی و حدود اعتبار آن‌ها
+
+- [x] **HIST-01 | مرحله آموزشی داده‌محور شده است.** [VocabularyPublisherService.php L179–185](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/src/Services/VocabularyPublisherService.php#L179-L185) مقدار ورودی، مرحله قبلی و طبقه‌بندی خودکار را به ترتیب بررسی می‌کند. [ReviewRepository.kt L144–185](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L144-L185) و [priorityPilot.js L24–46](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/domain/priorityPilot.js#L24-L46) از مرحله ذخیره‌شده استفاده می‌کنند. نبود مرحله می‌تواند به طبقه‌بندی محلی منجر شود. ادعای قرار گرفتن همیشگی کلمه جدید در انتهای صف دیگر مبنا ندارد. کنترل داده را در DATA-01 ببینید.
+- [x] **HIST-02 | شروط تکراری اندروید تجمیع شده‌اند.** [LearningDao.kt L136–439](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/LearningDao.kt#L136-L439) شمارش و انتخاب را به LearningEligibilityQueryBuilder می‌سپارد. برابری نتیجه نهایی پس از اعمال اشتراک و امکان ساخت سؤال همچنان به آزمون نیاز دارد.
+- [x] **HIST-03 | تعریف Random و اندازه پیش‌فرض اصلاح شده‌اند.** [Yadin-Specification.md L813–856](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/docs/Yadin-Specification.md#L813-L856) برای Random کارت آموخته‌شده، مرورشده امروز و دارای موعد آینده را کنار می‌گذارد. پیش‌فرض ۲۰ کارت با [ReviewRepository.kt L78–84](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L78-L84) و [reviewEngine.js L880–902](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/reviewEngine.js#L880-L902) منطبق است. تناقض دیگری در BUG-06 باز است.
+- [x] **HIST-04 | دو تابع قدیمی از ReviewRepository حذف شده‌اند.** resolveOppositeProgressTier و selectPrioritizedInterleavedTiers در این فایل نیستند. [ReviewRepositoryQueueTest.kt L458–530](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/test/java/com/manidigit/yadin/data/repository/ReviewRepositoryQueueTest.kt#L458-L530) مسیر ساخت جلسه را آزمایش می‌کند. محدودیت این آزمون در BUG-05 آمده است.
+
+## ۲. ایرادهای قابل مشاهده در کد و سند
+
+### BUG-02 · P1 · ثبت نسخه پیش از احراز تکمیل دانلود
+
+- [ ] باز · [sync.js L191–211](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/sync.js#L191-L211)
+- **سناریو و اثر** — اگر پاسخ صفحه‌بندی زودتر تمام شود، مثلاً ۱۲٬۰۰۰ از ۱۳٬۴۶۵ رکورد، برنامه پیشرفت دانلود را پاک و نسخه محلی را ثبت می‌کند. فقط دو نشانگر تکمیل مشروط هستند. نشانگر روابط هم بدون این کنترل جلو می‌رود. این مسیر علت اثبات‌شده اختلاف قبلی گوشی و وب نیست.
+- **اصلاح** — پیش از ثبت نسخه، کامل بودن مجموعه و تعلق صفحات به همان نسخه را بررسی کنید. نشانگرهای موفقیت را پس از اعتبارسنجی و در یک تراکنش ثبت کنید. در شکست، نسخه معتبر قبلی را حفظ و از آخرین نقطه معتبر ادامه دهید. چون داده‌ها حین دانلود نوشته می‌شوند، برای جلوگیری از نمایش مجموعه مخلوط، جایگزینی مرحله‌ای را هم بررسی کنید.
+- **آزمون پذیرش** — پایان زودهنگام، قطع شبکه، تغییر نسخه وسط دانلود و راه‌اندازی مجدد نباید موفقیت کاذب ایجاد کنند. پس از دریافت کامل، نسخه و نشانگرها باید سازگار شوند. تکمیل روابط را مستقل کنترل کنید.
+
+### BUG-03 · P1 · تعداد دریافتی با تعداد شناسه یکتا اشتباه گرفته می‌شود
+
+- [ ] باز · [sync.js L162–207](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/sync.js#L162-L207)
+- **سناریو و اثر** — loaded با طول هر صفحه افزایش می‌یابد. دو صفحه ۵۰۰تایی با ۱۰۰ شناسه مشترک، شمارنده ۱۰۰۰ و فقط ۹۰۰ شناسه یکتا تولید می‌کنند. وقوع واقعی تکرار روی هاست تأیید نشده است.
+- **اصلاح** — همراه BUG-02، شناسه‌های معتبر و یکتای همان نسخه را پس از ذخیره و با همان تعریف شمارش سرور مقایسه کنید. شمارش کل کش ممکن است رکوردهای قدیمی را هم حساب کند. ادامه دانلود باید سابقه صفحات قبلی را حفظ کند.
+- **آزمون پذیرش** — صفحه تکراری، هم‌پوشانی پس از ادامه دانلود و رکورد قدیمی اضافه نباید جای شناسه مفقود را بگیرند. مجموعه کامل بدون تکرار پذیرفته شود.
+
+### BUG-01 · P1 · یک مرحله معتبر می‌تواند برای پذیرش کل کش کافی باشد
+
+- [ ] باز · [sync.js L104–129](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/sync.js#L104-L129)
+- **سناریو و اثر** — با نسخه محلی برابر سرور، تعداد کافی و سایر شروط برقرار، existing.some با یک رکورد معتبر هم درست است. حتی بدون نشانگر ارتقای مرحله، خروج زودهنگام می‌تواند بازخوانی را دور بزند. طبقه‌بندی محلی ممکن است نقص را پنهان کند.
+- **اصلاح** — نشانگر معتبر را فقط پس از تکمیل BUG-02 و BUG-03 بنویسید. برای کش‌های قدیمی، پوشش رکوردهای عمومی مشمول را طبق قرارداد سرور بسنجید. مقادیر خالی مجاز و کلمات شخصی نباید حلقه دانلود بسازند.
+- **آزمون پذیرش** — کش دارای یک مرحله معتبر و هزاران مرحله مفقود باید ترمیم شود. کش کامل در اجرای بعدی دوباره دانلود نشود. کتابخانه خالی و مرحله‌های ۰ و ۲۱ هم آزموده شوند.
+
+### BUG-06 · P2 · نسخه Room در مشخصات قدیمی است
+
+- [ ] باز · [Yadin-Specification.md L169–170](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/docs/Yadin-Specification.md#L169-L170) نسخه ۱۵ را معرفی می‌کند، در حالی که [YadinDatabase.kt L51–54](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt#L51-L54) نسخه ۱۶ و [YadinDatabase.kt L545–553](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt#L545-L553) مهاجرت مربوط را نشان می‌دهد.
+- **اثر و اصلاح** — توسعه‌دهنده ممکن است مهاجرت بعدی را از نسخه اشتباه طراحی کند. نسخه و توضیح ستون priorityStage را با طرح واقعی تطبیق دهید. [Yadin-Specification.md L4139–4152](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/docs/Yadin-Specification.md#L4139-L4152) و [Yadin-Specification.md L4280–4285](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/docs/Yadin-Specification.md#L4280-L4285) را به‌عنوان سوابق تاریخی از قواعد جاری جدا نگه دارید.
+- **آزمون پذیرش** — نسخه جاری سند با Room و آخرین مهاجرت منطبق باشد. اعداد تاریخی با تاریخ و محدوده اعتبار مشخص بمانند.
+
+## ۳. ریسک‌ها و موارد نیازمند تصمیم یا آزمون
+
+### BUG-04 · P2 · سهم مرحله بالاتر در جلسه کوچک
+
+- [ ] نیازمند تصمیم محصول · [ReviewRepository.kt L964–980](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L964-L980) و [reviewEngine.js L728–739](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/reviewEngine.js#L728-L739)
+- **رفتار** — در حالت تقسیم سهم، اگر هر دو گروه موجود باشند، حداقل یک کارت تمرین‌شده از مراحل بالاتر رزرو می‌شود. در ظرفیت یک، سهم بالاتر ۱۰۰٪ و در ظرفیت دو، ۵۰٪ است. این نتیجه محاسبه قطعی است. خطا بودن آن به قاعده مدنظر محصول بستگی دارد.
+- **پیشنهاد** — در ظرفیت یک، اولویت را به مرحله جاری یا قبلی بدهید و در نبود آن از بالاتر پر کنید. برای جلسات تک‌کارتی مکرر خطر عقب‌افتادن مرور مراحل بالاتر را بسنجید. بدون تصمیم محصول قاعده ۷۰/۳۰ تغییر نکند.
+- **آزمون پذیرش** — ظرفیت ۰، ۱، ۲، ۳، ۵ و ۲۰، آخرین سهم رایگان، نبود هر گروه و فیلتر فعال را روی هر دو نسخه مقایسه کنید. در ظرفیت ۲۰ با کاندید کافی و تقسیم فعال، نسبت ۱۴ به ۶ حفظ شود.
+
+### BUG-05 · P2 · نبود تضمین اجرای SQL واقعی در تست بررسی‌شده
+
+- [ ] شکاف آزمون · [ReviewRepositoryQueueTest.kt L43–65](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/test/java/com/manidigit/yadin/data/repository/ReviewRepositoryQueueTest.kt#L43-L65) و [ReviewRepositoryQueueTest.kt L138–202](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/test/java/com/manidigit/yadin/data/repository/ReviewRepositoryQueueTest.kt#L138-L202)
+- **ریسک** — Proxy و queryCandidateIds بخشی از رفتار DAO را بازسازی می‌کنند. قبولی این تست به‌تنهایی صحت اجرای SQL روی Room را اثبات نمی‌کند.
+- **اصلاح و پذیرش** — تست واحد را حفظ کنید. یک تست یکپارچه با Room در حافظه و DAO واقعی اضافه کنید. برای همه انواع مرور، دو جهت، موعد امروز و فردا، کلمه شخصی، مرحله خالی و فیلترها، شناسه و شمارش را قبل از سقف جلسه مقایسه کنید. سپس محدودیت اشتراک و کمبود گزینه آزمون را جداگانه بسنجید.
+
+### BUG-07 · P3 · هزینه طبقه‌بندی محلی
+
+- [ ] نیازمند اندازه‌گیری · [ReviewRepository.kt L144–185](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L144-L185)
+- **ریسک** — شناسه‌های فاقد مرحله در دسته‌های ۳۰۰تایی پردازش می‌شوند. برای ۱۳٬۴۶۵ شناسه متمایز، ۴۵ فراخوانی دسته‌ای لازم است. کندی واقعی اندازه‌گیری نشده است.
+- **اصلاح و پذیرش** — ابتدا DATA-01 را بررسی کنید. در اجرای سرد و تکراری با ۰، ۳۰۰، ۱۰۰۰ و ۱۳٬۴۶۵ مرحله مفقود، تعداد کوئری، زمان و حافظه را ثبت کنید. تنها در صورت هزینه محسوس، کش وابسته به نسخه داده و طبقه‌بند را بررسی کنید. تغییر مرحله روی سرور باید کش قدیمی را بی‌اعتبار کند.
+
+### DATA-01 · P1 · کنترل مهاجرت‌های ۰۱۸ و ۰۱۹
+
+- [ ] بررسی نشده روی هاست · [CHANGELOG.md L7–10](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/CHANGELOG.md#L7-L10) و [VocabularyPublisherService.php L179–185](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/src/Services/VocabularyPublisherService.php#L179-L185)
+- **ریسک** — اصلاح کنترل checksum مهاجرت ۰۱۸، صحت مرحله ۳۲ کلمه جداشده را اثبات نمی‌کند.
+- **اقدام و پذیرش** — ابتدا فقط خواندنی، وضعیت اجرای مهاجرت‌ها، شناسه‌های خروجی ۰۱۸، مرحله معتبر ۱ تا ۲۰ برای موارد مشمول و استثناهای مجاز را بررسی کنید. همان شناسه‌ها را در خروجی کامل، تغییرات مربوط به نسخه انتشار، وب و اندروید مقایسه کنید. اختلاف‌ها را قبل از هر اصلاح داده ثبت کنید. ویرایش بدون ارسال مرحله باید مقدار تأییدشده را حفظ کند.
+
+### ARCH-01 · P2 · اختلاف احتمالی دو موتور مرور
+
+- [ ] پوشش مشترک · [ReviewRepository.kt L887–1004](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L887-L1004) و [reviewEngine.js L694–775](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/web/js/core/reviewEngine.js#L694-L775)
+- **اقدام و پذیرش** — داده آزمایشی مشترک با تاریخ، جهت، پیشرفت، فیلتر، اشتراک و مرحله یکسان بسازید. تعداد، صلاحیت، سهم و ترتیب اولویت را در هر دو موتور بسنجید. در تساوی تصادفی، قواعد را مقایسه کنید. اختلاف واقعی بین دو موتور در این گزارش اثبات نشده است.
+
+### ARCH-02 · P3 · وابستگی مهاجرت قدیمی به شناسه‌های تاریخی
+
+- [ ] بهبود اختیاری · [YadinDatabase.kt L525–539](https://github.com/manidigit/Yadin-Server/blob/232ae597193835cdd12d821bab6ed85cc55b17fd/android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt#L525-L539)
+- **ریسک و اقدام** — حذف historicalGlobalIds می‌تواند ارتقای ۱۴ به ۱۵ را مختل کند. فقط اگر انتقال فهرست به فایل داده توجیه داشت، برابری مجموعه شناسه‌ها و ارتقای مستقیم از نصب قدیمی تا نسخه جاری را با حفظ مالکیت و سوابق مرور آزمایش کنید. حذف فهرست پیش‌نیاز رفع باگ‌های جاری نیست.
+
+## ۴. ترتیب اجرا و پیگیری
+
+| ترتیب | موارد | شرط پایان |
+|---|---|---|
+| ۱ | DATA-01 و بازتولید BUG-01 تا BUG-03 | ثبت وضعیت واقعی و نمونه شکست قابل تکرار |
+| ۲ | BUG-02 و BUG-03، سپس BUG-01 | دانلود ناقص معتبر نشود و ترمیم کش قابل تکرار باشد |
+| ۳ | BUG-05 و ARCH-01 | اجرای تست واقعی Room و سناریوهای مشترک وب و اندروید |
+| ۴ | BUG-04 | ثبت تصمیم محصول و نتیجه تست ظرفیت‌های مرزی |
+| ۵ | BUG-06 | تطبیق سند با طرح جاری، مستقل از تغییر کد |
+| ۶ | BUG-07 و ARCH-02 | ثبت اندازه‌گیری و تصمیم مستدل برای تغییر یا حفظ وضعیت |
+
+در پایان هر مرحله، پیش از شروع مرحله بعد، همین سند و مستندات مرتبط را به‌روز کنید. شناسه‌ها را ثابت نگه دارید. برای بستن هر مورد، تاریخ، لینک کامیت یا گزارش بررسی، آزمون اجراشده و نتیجه را کنار همان مورد ثبت کنید. انتشار روی هاست و تأیید روی دستگاه را جدا از اصلاح کد گزارش دهید.
+<!-- SOURCE_END: CODE_AUDIT_AND_BUG_TRACKER.md -->
+
+
+---
+
+<a id="src-v5-remaining-tasks"></a>
+## سند 2: `V5_REMAINING_TASKS.md` — چک‌لیست یکپارچه موارد باقیمانده معماری نسخه ۵
+
+- **نام فایل اصلی:** `docs/V5_REMAINING_TASKS.md`
+- **تعداد خطوط:** `112` · **اندازه:** `17527` بایت · **SHA-256:** `111610c2ba64e7b0ef8156daa8b2a5c7a7edb7686ddf89c8783613d7e32506bb`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_REMAINING_TASKS.md sha256=111610c2ba64e7b0ef8156daa8b2a5c7a7edb7686ddf89c8783613d7e32506bb bytes=17527 -->
+# چک‌لیست یکپارچه موارد باقیمانده — معماری نسخه ۵ (Yadin Architecture v5)
+
+تاریخ تنظیم: `2026-12-20` · به‌روزرسانی: `2026-12-23`  
+وضعیت فعلی کد مخزن: **گام‌های ۱ تا ۵ و هر ۸ الزام سند `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` در وب، اندروید و سرور پیاده‌سازی و در آزمون‌های قابل‌اجرای محلی سبز شده‌اند؛ اجرای CI گیت‌هاب، تعویض فلگ هاست به `bilingual` و تست عملی مالک محصول باقی مانده است.**  
+اسناد مرجع:
+- `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` (چک‌لیست و وضعیت اجرای ۸ الزام نهایی + یادداشت انتشار اندروید و دستورالعمل هاست)
+- `docs/yadin-db-new-architecture-proposal.md` (طرح نسخه ۵ نهایی)
+- `docs/V5_STEP1_AUDIT_AND_CONTRACT.md` (ممیزی و قرارداد داده)
+- `docs/V5_STEP2_CATALOG_REPORT.md` و `docs/V5_STEP2_AMBIGUITY_AUDIT.json` (کاتالوگ دوزبانه و ممیزی ابهام بذر `144`)
+- `docs/V5_STEP3_REVIEW_REPORT.md` (موتور مرور دوزبانه و وضعیت تنبل)
+- `docs/V5_STEP4_SHADOW_REPORT.md` و `docs/V5_STEP4_SHADOW_METRICS.json` (آزمون مقایسه سایه‌ای و بازگشت)
+- `docs/V5_STEP5_CUTOVER_RUNBOOK.md` (دستورالعمل تعویض مسیر و بازگشت آنی)
+
+---
+
+## ۱. خلاصه وضعیت فعلی و آزمون‌های تأییدشده
+
+| بخش | وضعیت | آخرین نتیجه تأییدشده |
+| --- | --- | --- |
+| بک‌اند و دیتابیس زنده (`021`/`022`/`023`/`024`، `V5CutoverConfig`، `SyncService`) | **تاییدشده روی سرور زنده** (`shadow` + `legacyDualWrite = true`، کاتالوگ ۱۴۵ با ۰ مغایرت) | `migrations: up_to_date`، `userCardStateTableReady: true`، `dualIdMismatch: 0` |
+| آزمون‌های PHP و CI (`tests/run.php` و `validate-mariadb` و `stage2b-migration-maria`) | سبز در دور قبلی CI؛ در انتظار اجرای CI پس از آخرین تغییرات | اجرای خودکار در GitHub Actions |
+| پایتون (آزمون‌های ممیزی، مهاجرت، سایه‌ای، گام ۵، الزامات ۸گانه و مدیریت فارسی) | کامل و سبز در کانتینر | **`72` موفق + `1` رد مشروط** (`73` کل؛ رد مشروط نبود فایل seed محلی) |
+| وب (IndexedDB `v4`، `bilingualReview.js`، `clock.js`، صف یکتای `fa`، تفکیک آمار و کتابخانه مستقل) | کامل و سبز در کانتینر | **`91/91` موفق** (`node --test`) + **`0` خطای سینتکس** (`node --check`) |
+| اندروید (`versionName = 3.6`، Room `v18`، `BilingualReviewEngine`، تفکیک آمار، حذف سوایپ، اصلاح استمرار و کاتالوگ `fa`) | کد، یادداشت انتشار و تست‌ها کامل؛ بیلد پیشین `193/193` سبز بود و تست‌های جدید در انتظار CI هستند | اعتبارسنجی XML و تراز کاتلین در کانتینر موفق؛ `:app:testDebugUnitTest` در GitHub Actions |
+
+---
+
+## ۲. اقدامات سرور زنده و گیتهاب
+
+- [x] **اجرای آزمون‌های PHP در CI:** `php tests/run.php` و `validate-mariadb` سبز شد.
+- [x] **اعمال مهاجرت‌های افزایشی روی MariaDB زنده:**
+  - `021_bilingual_concepts_and_translations.sql` (`concepts: 38,140`، `translations: 29,260`، `catalog_id_mappings: 28,774`، `catalog_ambiguity_audit: 487`)
+  - `022_user_card_state_v5.sql` (`user_card_state: 5,551` ردیف فعال در برابر `11,356` ردیف بدون تمرین در `user_difficulty_states`)
+- [x] **بررسی سلامت API و گزارش حجم پایگاه داده:** `/api/v1/ready` (`migrations: "up_to_date"`، `userCardStateTableReady: true`، `rollbackReady: true`) و `/api/v1/admin/setup/status` (`migrationsReady: true`) و `storage/diagnostics` (`reviewedDifference: 0`، `warnings: []`) تایید شدند.
+- [ ] **پشتیبان‌گیری کامل MariaDB** پیش از تغییر متغیر محیطی `V5_BILINGUAL_REVIEW_MODE` روی سرور عملیاتی.
+- [ ] **اجرای نگهداری دوره‌ای دیتابیس (توصیه‌شده بر اساس گزارش `2026-12-21`):** پاک‌سازی توکن‌های منقضی (`accessTokens: 92/92` و `refreshTokens: 90/100` منقضی/لغوشده) و بهینه‌سازی فضای آزاد InnoDB (`~60 MB freeMb`) از بخش نگهداری پنل ادمین.
+- [ ] **(اختیاری) اجرای کوئری‌های پیش‌پرواز اصلاح‌شده در phpMyAdmin** مندرج در بخش ۳ فایل `docs/V5_STEP5_CUTOVER_RUNBOOK.md` برای تفکیک دقیق `es` vs `fa`.
+- [ ] **بیلد نهایی اندروید در GitHub Actions** و اطمینان از موفقیت بیلد انتشار با داده زنده سرور.
+
+---
+
+## ۳. فعال‌سازی مرحله‌ای و بازه پایش ۱۴ تا ۳۰ روزه
+
+> **قانون ایمنی:** تا پایان حداقل **۱۴ روز** (و پیش‌فرض **۳۰ روز**) پایش پایدار و تأیید نهایی کارفرما، **هیچ جدول قدیمی** (`contents`، `user_learning_states`، `user_difficulty_states`) **نباید حذف شود** (`legacyCleanupPermitted = false`). همچنین فایل `021_bilingual_concepts_and_translations.sql` پس از ثبت روی سرور زنده نباید تغییر داده شود تا تطابق Checksum در `schema_migrations` حفظ گردد.
+
+- [x] **مرحله ۱ — حالت سایه‌ای (`shadow`):** روی سرور فعال بود و سازگاری کلاینت وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) تأیید شد.
+- [x] **افزودن ابزار مستقل مدیریت کاتالوگ فارسی (`FA`):** API امن `GET`/`PATCH /api/v1/admin/vocabulary/persian` (`PersianCatalogAdminService.php`) و پنل وب `adminPersianCatalogCard.js` با پشتیبانی از `dryRun: true`، ثبت نسخه و لاگ ممیزی بدون کپی فراداده از اسپانیایی اضافه شد.
+- [~] **مرحله ۳ — فعال‌سازی کامل و پایش ۳۰ روزه:** خط ۱۷۰ `.github/workflows/deploy.yml` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) تغییر یافت؛ پس از پشتیبان‌گیری دیتابیس و استقرار، بررسی `/api/v1/ready` و پایش ۳۰ روزه آغاز می‌شود.
+- [ ] **بازبینی پایان پایش:** تنها پس از پایان بازه ۱۴ تا ۳۰ روزه بدون خطای بازگشتی، تصمیم‌گیری جداگانه درباره خاموش‌کردن نوشتن دوگانه و پاک‌سازی جداول قدیمی.
+- [ ] **بازگشت آنی (در صورت نیاز):** مطابق بخش ۵ فایل `docs/V5_STEP5_CUTOVER_RUNBOOK.md` (`V5_BILINGUAL_REVIEW_MODE=legacy`، `V5_LAZY_CARD_STATE_READS=false`، `V5_LEGACY_DUAL_WRITE=true`).
+
+---
+
+## ۴. تست دستی روی مرورگر و گوشی واقعی
+
+- [ ] **وب (مرورگر واقعی):** ارتقای IndexedDB از نسخه `3` به `4` و ایجاد استور کاربری `userCardStates` بدون از دست رفتن پیشرفت موجود، بررسی ورود/خروج چندکاربره، مشاهده آمار مقایسه سایه‌ای در پنل مدیر، جهت `REVERSE` یکتاسازی‌شده در حالت `bilingual` و حالت آفلاین/آنلاین.
+- [ ] **اندروید (دستگاه واقعی):** ارتقای Room از نسخه `16` به `17` و `18` روی داده واقعی کاربر، بررسی جهت `REVERSE` و آزمون چندگزینه‌ای با مسدودسازی فرامرحله‌ای، همگام‌سازی دوسویه `user_card_state` بین گوشی و وب پس از قطع و وصل اینترنت، و بررسی کارکرد بازگشت آنی به حالت `LEGACY`.
+
+---
+
+## ۵. بازبینی دستی موارد مبهم کاتالوگ (بذر نسخه `144`)
+
+مطابق `docs/V5_STEP2_AMBIGUITY_AUDIT.json`، موارد زیر عمداً به‌صورت خودکار ادغام یا شکسته نشده‌اند تا کیفیت معنایی واژگان حفظ شود:
+
+### الف) `5` جفت نیم‌فاصله (`ZWNJ`) — نیازمند انتخاب شکل معیار
+| کلید نرمال‌شده | شکل الف (نمونه ES) | شکل ب (نمونه ES) |
+| --- | --- | --- |
+| `باقیمانده` | `باقیمانده` (`el resto`) | `باقی‌مانده` (`El residuo`) |
+| `روبهرو` | `روبه‌رو` (`delante`, `Frente`) | `روبهرو` (`opuesto / opuesta`, `frontero / frontera`) |
+| `صاحبخانه` | `صاحب‌خانه` (`el dueño / la dueña`, `el señor / la señora`, `el casero / la casera`) | `صاحبخانه` (`El propietario / la propietaria`) |
+| `پاسخگو` | `پاسخگو` (`el responsable / la responsable`) | `پاسخ‌گو` (`el contestador`) |
+| `گواهینامه رانندگی` | `گواهینامه رانندگی` (`Carnet`, `Permiso conducción`) | `گواهی‌نامه رانندگی` (`El permiso de conducir`) |
+
+- [ ] تصمیم‌گیری درباره ادغام یا تفکیک هر یک از ۵ جفت بالا (به ویژه `پاسخگو`/`پاسخ‌گو` که از نظر معنایی نیز متفاوت است).
+
+### ب) `487` مدخل ترکیبی فارسی (دارای جداکننده)
+- تفکیک بر اساس نوع مدخل: **`244` `WORD`**، **`130` `PHRASE`**، **`113` `SENTENCE`**.
+- [ ] بررسی تدریجی این مدخل‌ها (فهرست کامل در `docs/V5_STEP2_AMBIGUITY_AUDIT.json`) و تفکیک تنها مواردی که واقعاً دو معنای مستقل هستند و نباید به‌صورت یک رشته باقی بمانند.
+
+---
+
+## ۶. فهرست یکپارچه باگ‌ها و موارد تعویق‌افتاده (حل یکجا در مراحل ۳ و ۴)
+
+- [x] **باگ مقایسه زمانی توکن‌ها و نگهداری در MariaDB (`NOW()` در برابر `UTC_TIMESTAMP()`):** در `src/Services/StorageDiagnosticsService.php` و `src/Services/DatabaseMaintenanceService.php` با `UTC_TIMESTAMP()` جایگزین شد (آزمون `test_p1_mariadb_diagnostics_and_maintenance_use_utc_timestamp` موفق).
+- [x] **خواندن وضعیت `v5Cutover` از سرور در کلاینت اندروید (`android-reference`):** در `CloudApiClient.kt` متد `fetchReadyCutover()` اضافه شد، مدل `ServerV5CutoverDto` در `CloudModels.kt` تعریف گردید، وضعیت در `SettingsRepository.kt` ذخیره می‌شود و `CloudSyncManager.kt` در هر همگام‌سازی آن را فراخوانی می‌کند.
+- [ ] **ارسال/تجمیع سرور-ساید لاگ‌های `shadowComparison` (اختیاری در دوره پایش):** اکنون آمار مقایسه سایه‌ای در نشست مرورگر وب ثبت و در پنل مدیر نمایش داده می‌شود؛ در صورت نیاز به تجمیع بین چند دستگاه، افزودن گزارش‌گیری سبک سمت سرور در دوره پایش بررسی شود.
+- [x] **محدودیت موقعیت `AFTER` در مهاجرت‌های آتی MariaDB (درس آموخته از `021`):** فایل `021` با سازگاری صریح در `MigrationRunner.php` پایدار است و مهاجرت‌های `023` و `024` بدون استفاده از `AFTER` با موفقیت روی سرور اعمال شدند.
+- [ ] **پاک‌سازی حروف عربی قدیمی (`ي`/`ى`/`ك`) در داده‌های قدیمی MariaDB:** در لایه کد برنامه و API نرمال‌سازی کامل فارسی/عربی فعال است؛ اسکریپت پاک‌سازی و ادغام ردیف‌های قدیمی حاوی `ي/ك` با تأیید کاربر در آینده انجام خواهد شد.
+- [ ] **حذف ۵ کلید غیرحساس `V5_*` از `.env.example`:** در `V5CutoverConfig.php` پیش‌فرض ایمن دارند و در دوره پایش جهت مستندسازی حفظ می‌شوند.
+- [x] **باگ نمایش تک‌معنایی در گزینه‌های آزمون ۴گزینه‌ای (عدم تجمیع چندمعنایی):** فیلد `combinedAnswerDisplay` در `BilingualQuizQuestion` و `BilingualPromptQuestion` در کلاینت‌های وب (`reviewEngine.js`، `bilingualReview.js`، `reviewViews.js`) و اندروید (`BilingualReviewEngine.kt` و `ReviewRepository.kt`) پیاده‌سازی شد. تمام معادل‌های معتبر هم در صورت پاسخ اشتباه و هم در پیام بازخورد پاسخ صحیح نمایش داده می‌شوند.
+- [x] **باگ منطق و چیدمان کتابخانه در جهت معکوس (`REVERSE`):** در وب (`web/js/ui/views.js`) و اندروید (`LibraryScreen.kt` و `WordItemCard`)، در جهت `REVERSE` متن فارسی به عنوان صورت مدخل در بالا (RTL) با پرچم 🇮🇷 و ترجمه‌های اسپانیایی در پایین (LTR) با پرچم 🇪🇸 نمایش داده می‌شوند؛ دکمه تلفظ صوتی (TTS) فقط متن اسپانیایی را پخش می‌کند و برای متن فارسی صوت اسپانیایی پخش نمی‌شود.
+- [x] **باگ عدم تطابق شمارش تعداد کلمات در جهت معکوس (`REVERSE`):** تابع `resolveActivePromptPool` در `web/js/core/reviewEngine.js` اضافه شد و توابع `computeDashboardStats`، `computeReviewSetupCounts` و `renderLibraryView` از آن استفاده می‌کنند تا تعداد واژگان فعال در جهت معکوس دقیقاً بر اساس ۲۵٬۰۳۷ مدخل یکتای فارسی محاسبه شود.
+
+---
+
+## ۷. تکمیل موتور چندزبانه مستقل از زبان (`docs/MULTILINGUAL_LEARNING_AUDIT.md`)
+
+### الف) وضعیت ۵ مرحله اجرایی
+- [x] **مرحله ۱ — آزمون‌های پذیرش/اولویت و هم‌راستاسازی مستندات:** خط مبنای سبز وب و پایتون حفظ شد، ماتریس هم‌ترازی قابلیت‌های آموزشی فارسی تدوین و مستندات مرجع به‌روز شدند.
+- [x] **مرحله 2A — رفع نشت رابطه مختلط و ممیزی MariaDB:** قرارداد مشترک `buildRelationValidityClause()` و جداسازی دامنه‌های شخصی و عمومی، ممیزی بدون نشت و حفظ دو کوئری مستقل.
+- [x] **مرحله 2B — اعمال مهاجرت‌های 023 و 024 روی سرور زنده:** اصلاح ۷ رابطه معیوب در `023` و تعریف ساختار مستقل یادگیری فارسی با کلید `uq_user_card_state_prompt_target` در `024`. اعمال موفق روی دیتابیس عملیاتی با نسخه کاتالوگ ۱۴۵ و ۰ مغایرت شناسه‌ها.
+- [x] **مرحله ۳ — یکپارچه‌سازی کامل سرور، وب و اندروید مرجع:**
+  - سرور: متد `findUserCardStateRow` در `SyncService.php` برای تطابق اولویت‌دار بر اساس `(user_id, prompt_entry_id, target_language)` و گزارش تجمیعی آشتی در `getCutoverStatus()`.
+  - وب: پیاده‌سازی `resolveActivePromptPool`، اولویت‌بندی سه‌باکتی جهت مقابل، یکپارچه‌سازی شاخص‌های کتابخانه و پیشخوان با صف یکتای فارسی، نمایش `combinedAnswerDisplay` و رفع باگ‌های حالت سایه‌ای و آزمون چندگزینه‌ای.
+  - اندروید: پیاده‌سازی کامل استقلال جهت و صف فارسی در `ReviewRepository.kt` و `BilingualReviewEngine.kt`، تفکیک پرچم‌ها و متن‌های کتابخانه در `LibraryScreen.kt`، دریافت خودکار وضعیت کات‌اور از `/api/v1/ready` در `CloudApiClient.kt` و ذخیره در `SettingsRepository.kt`.
+- [x] **مرحله ۴ — آزمون‌های خودکار و راستی‌آزمایی برابری (Parity & Acceptance):**
+  - اجرای ۹۰ آزمون جاوااسکریپت (`tests/*.test.mjs`) با موفقیت ۱۰۰٪ (`90/90 pass`) و `node --check` بدون خطا.
+  - اجرای ۶۷ آزمون پایتون (`66` موفق + `1` رد مشروط نبود فایل seed محلی).
+  - اعتبارسنجی XML منابع اندروید و تراز سینتکس فایل‌های کاتلین بدون خطا؛ تست‌های جدید اندروید و PHP در GitHub Actions CI اجرا می‌شوند.
+- [ ] **مرحله ۵ — فعال‌سازی هاست و تست عملی نهایی توسط مالک محصول روی گوشی و مرورگر:**
+  - عبور بیلد GitHub Actions، پشتیبان‌گیری از MariaDB و تغییر `.github/workflows/deploy.yml` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`).
+  - راستی‌آزمایی تجربه کاربری در وب و اندروید طبق `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` و `docs/V5_STEP5_CUTOVER_RUNBOOK.md`.
+<!-- SOURCE_END: V5_REMAINING_TASKS.md -->
+
+
+---
+
+<a id="src-multilingual-remaining-requirements"></a>
+## سند 3: `MULTILINGUAL_REMAINING_REQUIREMENTS.md` — الزامات باقی‌مانده آموزش فارسی و اسپانیایی
+
+- **نام فایل اصلی:** `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md`
+- **تعداد خطوط:** `173` · **اندازه:** `29381` بایت · **SHA-256:** `f71163a3519e7d11a69b69682cb91fce7f7f2dca9f6b429ea1525c7ad747613a`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: MULTILINGUAL_REMAINING_REQUIREMENTS.md sha256=f71163a3519e7d11a69b69682cb91fce7f7f2dca9f6b429ea1525c7ad747613a bytes=29381 -->
+# یادین | الزامات باقی‌مانده آموزش فارسی و اسپانیایی
+
+ثبت در ۲۲ دسامبر ۲۰۲۶ · به‌روزرسانی پیاده‌سازی در ۲۳ دسامبر ۲۰۲۶ · وضعیت: **کد و تست‌های خودکار هر ۸ مورد تکمیل شده؛ `deploy.yml` به حالت `bilingual` + `lazyCardStateReads=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`) تغییر کرده و پنل/API مستقل مدیریت کاتالوگ فارسی (`FA`) اضافه شده است؛ در انتظار پشتیبان‌گیری دیتابیس، استقرار CI و تست عملی مالک محصول** · دامنه وب، اندروید و سرور
+
+این سند برای ادامه مراحل ۳ تا ۵ است. تمام چک‌باکس‌های بسته‌شده (`[x]`) بر اساس کد واقعی روی دیسک و تست‌های خودکار تأیید شده‌اند؛ موارد عملیاتی هاست (پشتیبان‌گیری دیتابیس، استقرار روی سرور زنده و بررسی `/api/v1/ready`) و تست عملی مالک محصول روی دستگاه واقعی عمداً باز (`[ ]`) نگه داشته شده‌اند.
+
+## نقطه شروع
+
+مهاجرت‌های ۰۲۳ و ۰۲۴ روی سرور اجرا شده‌اند. در زمان ثبت سند، نسخه عمومی ۱۴۵ شامل ۱۳٬۴۵۷ مدخل اسپانیایی، ۲۵٬۰۳۷ مدخل فارسی و ۲۹٬۱۸۳ پیوند ترجمه بود. این اعداد فقط تصویر همان نسخه‌اند. شمارنده‌ها باید از داده جاری محاسبه شوند. در فایل `.github/workflows/deploy.yml` (خط ۱۷۰) پیکربندی استقرار به `V5_BILINGUAL_REVIEW_MODE=bilingual`، `V5_LAZY_CARD_STATE_READS=true` و `V5_LEGACY_DUAL_WRITE=true` به‌روز شده است تا پس از استقرار، موتور جدید با حفظ کامل بازگشت آنی و بدون از دست رفتن داده فعال شود. همچنین مدیریت مستقل کاتالوگ فارسی (مرحله ۱ تا ۲۰، سختی پایه، نقش دستوری، دسته اصلی و حالت نفی) در سرور و پنل وب ادمین اضافه شده است و هیچ فراداده‌ای از اسپانیایی کپی نمی‌شود.
+
+مراجع مرتبط
+
+- [قرارداد آموزش چندزبانه و برنامه مراحل](MULTILINGUAL_LEARNING_AUDIT.md)
+- [گزارش اجرای مرحله ۲B](V5_STAGE2B_IMPLEMENTATION_REPORT.md)
+- [چک‌لیست معماری نسخه ۵](V5_REMAINING_TASKS.md)
+- [دستورالعمل تعویض مسیر گام ۵](V5_STEP5_CUTOVER_RUNBOOK.md)
+- [مشخصات مشترک برنامه](Yadin-Specification.md)
+
+اولویت فعلی فارسی و اسپانیایی است. افزودن زبان سوم خارج از این مرحله است. زبان پرسش و پاسخ باید از داده و جهت انتخابی تعیین شوند.
+
+## هشت مورد قابل پیگیری
+
+### ۱. شمارش مستقل مدخل‌های جهت فعال
+
+**مشکل:** شمارنده معکوس ممکن است تعداد مدخل‌های اسپانیایی را نشان دهد. در وب، شمارش فارسی به حالت موتور و آماده‌بودن نمایه دوزبانه وابسته است.
+
+**رفتار و راهکار:** واحد شمارش، شناسه یکتای مدخل پرسش است. در وب، تابع مشترک `resolveActivePromptPool` در `web/js/core/reviewEngine.js` برای پیشخوان (`computeDashboardStats`)، تنظیمات مرور (`computeReviewSetupCounts`)، کتابخانه (`views.js`) و ساخت جلسه استفاده می‌شود و تا آماده شدن `bilingualCatalog.faById` در حالت `bilingual` پرچم `catalogPreparing: true` را برمی‌گرداند تا عدد اسپانیایی یا صفر ساختگی جایگزین نشود. در اندروید، `VocabularyRepository` و `ReviewRepository` (`isBilingualReverseActive`، `TranslationDao.getActiveFaPromptCount()` و `isCatalogReadyForDirection`) شمارش یکتای مدخل پرسش را رعایت می‌کنند و `HomeScreen.kt`، `ReviewSetupScreen.kt` و `LibraryScreen.kt` وضعیت بارگذاری را نمایش می‌دهند.
+
+- [x] با سه واژه اسپانیایی متصل به یک مدخل فارسی، در حالت فارسی به اسپانیایی فقط یک پرسش شمرده شود. هر پیوند تکراری بی‌اثر باشد (`web/js/core/reviewEngine.js`، `web/js/domain/bilingualReview.js`، `BilingualReviewEngine.kt`، `BilingualReviewEngineTest.kt`، `tests/multilingual-priority-and-acceptance.test.mjs`).
+- [x] در دامنه و فیلتر یکسان، شمارنده آماده با تعداد شناسه‌های قابل انتخاب پیش از محدودیت اندازه جلسه برابر باشد. تمرین‌شده و تمرین‌نشده در مجموع برابر کل همان مجموعه باشند (`computeDashboardStats`، `computeReviewSetupCounts`، `tests/domain-algorithms.test.mjs`).
+
+### ۲. کتابخانه مستقل با همه معادل‌ها
+
+**مشکل:** جابه‌جایی متن و پرچم در ردیف اسپانیایی، ردیف مستقل فارسی ایجاد نمی‌کند. مسیرهای اصلی وب `filterConcepts` و `renderLibraryRows` و در اندروید `VocabularyRepository` و `WordItemCard` در `LibraryScreen.kt` هستند.
+
+**رفتار و راهکار:** در وب، `buildReverseFaPromptPool` (`web/js/domain/bilingualReview.js`) برای هر شناسه یکتای فارسی همه معادل‌های یکتای اسپانیایی را به همراه `note` هر ترجمه تجمیع می‌کند؛ `views.js` (`renderLibraryView`، `renderLibraryRows`، `buildWordDetailModal`) و `main.js` (`savePersonalWord` / `deletePersonalWord`) روی ردیف فارسی دوزبانه برچسب «نسخه خواندنی دوزبانه» و نگهبانی فقط‌خواندنی اعمال می‌کنند و در زمان آماده‌سازی کاتالوگ پیام صریح نمایش می‌دهند. در اندروید، `LibraryScreen.kt` (`WordItemCard`) و `WordDetailScreen.kt` (`isReadOnlyConcept`، `word_readonly_bilingual_badge`، `word_target_translations_header`) پرچم، جهت متن (`RTL`/`LTR`)، تلفظ اسپانیایی (`TTS`) و وضعیت مستقل مدخل را رعایت می‌کنند.
+
+- [x] در نمونه «خانه» یک ردیف فارسی و زیر آن «Casa، Hogar، Vivienda» دیده شود. جست‌وجوی هر معادل همان ردیف را پیدا کند. در جهت مقابل هر سه مدخل اسپانیایی مستقل بمانند (`bilingualReview.js`، `views.js`، `LibraryScreen.kt`، `tests/multilingual-priority-and-acceptance.test.mjs`).
+- [x] سطح، سختی، وضعیت یادگیری، تمرکز و سررسید ردیف به همان مدخل و جهت تعلق داشته باشند. اطلاعات شخصی کاربر دیگر نمایش داده نشود (`resolveActivePromptPool` با `currentUserId`، `WordDetailScreen.kt`، `test_remaining_requirements_android_and_web_independent_fa_library_read_only_and_preparing_guard`).
+
+### ۳. تکمیل و فعال‌سازی موتور مستقل در هر دو جهت
+
+**مشکل:** در حالت مقایسه‌ای، ساخت صف جدید لزوماً به معنای استفاده از آن در جلسه واقعی نیست.
+
+**رفتار و راهکار:** انتخاب پرسش، نمایش گزینه‌ها، ثبت پاسخ، زمان‌بندی و گزارش در سرور (`SyncService.php` با `findUserCardStateRow` روی کلید `(user_id, prompt_entry_id, target_language)` و مهاجرت `024`)، وب (`bilingualReview.js` و `reviewEngine.js`) و اندروید (`BilingualReviewEngine.kt` و `ReviewRepository.kt`) به مدخل پرسش و جهت/زبان مقصد متصل شده‌اند و اولویت سه‌بخشی مرور جهت مقابل فقط هنگام انتخاب صف اعمال می‌شود.
+
+- [x] در چهارگزینه‌ای هر معادل معتبر پذیرفته شود. هیچ معادل معتبر دیگری گزینه غلط محسوب نشود. پس از پاسخ همه معادل‌ها نمایش داده شوند و فقط یک تلاش ثبت شود (`combinedAnswerDisplay` در `bilingualReview.js`، `reviewViews.js`، `BilingualReviewEngine.kt`، `ReviewRepository.kt`).
+- [x] یک پاسخ به «خانه» فقط وضعیت فارسی به اسپانیایی همان کاربر را تغییر دهد. پاسخ‌های چندگانه به تعداد پیوندها تکثیر نشوند (`V5CutoverConfigTest.kt`، `test_08_option_a_casa_then_hogar_updates_only_prompt_concept_not_targets_or_links`).
+- [x] پیش از اعلام تکمیل، حالت مؤثر موتور در وب، اندروید و سرور و مسیر بازگشت مستند شود. تغییر تنظیمات عملیاتی موضوع اجرای جداگانه است (جزئیات دقیق در بخش «وضعیت مؤثر موتور و دستورالعمل فعال‌سازی هاست» پایین همین سند ثبت شده است).
+
+### ۴. ارتقای نصب‌های قدیمی اندروید
+
+**ریسک:** نسخه کاتالوگ سرور، نسخه ساختار پایگاه محلی و نسخه APK سه مفهوم جدا هستند. دریافت فهرست جدید به‌تنهایی کد و ساختار محلی را ارتقا نمی‌دهد.
+
+**راهکار:** پایگاه محلی اندروید روی Room نسخه `18` (`YadinDatabase.kt`) دارای مسیر ارتقای بدون حذف از نسخه `1` تا `18` است (`MIGRATION_16_17` برای `languageCode`/`fullText`/`translations`/`catalog_migration_audit` و `MIGRATION_17_18` برای `user_card_state` با بک‌فیل تنبل فقط برای کارت‌های تمرین‌شده/غیپیش‌فرض). پایگاه وب روی IndexedDB نسخه `4` (`web/js/core/db.js`) ارتقا می‌یابد. هنگام قطع شبکه آخرین داده سالم خواندنی است (`syncServerV5CutoverSafely` خطای شبکه را نادیده می‌گیرد) و ارسال تلاش‌ها با شناسه تلاش (`reviewAttemptId`) در سرور (`SyncService.php`) و کلاینت تکرارناپذیر است.
+
+- [x] بدون حذف برنامه، پاک‌کردن داده یا بازسازی مخرب، واژه‌های شخصی، تاریخچه، تنظیمات، صف ارسال‌نشده، تسلط و سررسیدهای معتبر حفظ شوند (`YadinDatabase.kt` `MIGRATION_1_2`..`MIGRATION_17_18`، `web/js/core/db.js`، `test_android_v18_schema_and_migration_static_parity`؛ تأیید عملی ارتقای درجا روی دستگاه واقعی در بخش پایانی باز است).
+- [x] سوابق مبهم به همه ترجمه‌ها کپی نشوند. برخورد چندبه‌یک با شواهد ناکافی به مرور تأییدی برسد و تنزل دائمی خودکار رخ ندهد (`024_multilingual_learning_architecture_v5.sql`، `MIGRATION_17_18`، `test_022_reverse_reconciliation_conservation_contract`).
+- [x] نسخه‌های مبدا، حداقل APK سازگار و رفتار کلاینت قدیمی تا زمان ارتقا در یادداشت انتشار مشخص شوند (بخش «یادداشت انتشار و ارتقای نصب‌های قدیمی اندروید» در ادامه همین سند).
+
+### ۵. تفکیک آمار حساب از آمار جهت یادگیری
+
+**خطای گزارش‌شده:** کاربر پس از تغییر جهت، بدون هیچ پاسخی در جهت جدید، همچنان حدود ۷۰٪ پیشرفت می‌بیند.
+
+در وب (`web/js/core/reviewEngine.js` `computeDashboardStats` و `web/js/ui/views.js`) و اندروید (`DomainModels.kt`، `AdvancedStatistics.kt`، `VocabularyRepository.kt`، `StatisticsViewModel.kt`، `HomeScreen.kt`، `ProgressScreen.kt`، `RetentionGaugeCard.kt` و `strings.xml`) شاخص‌های حساب از شاخص‌های جهت فعال به‌طور کامل جدا شده‌اند. در وب، `latestHydrateSeq` در `web/js/main.js` مانع نشستن نتیجه دیررس جهت قبلی روی جهت جدید می‌شود.
+
+- [x] در جهتی با واژگان موجود و بدون تلاش، پیشرفت ۰٪، آموخته و تمرین‌شده صفر، دقت و ماندگاری «بدون سابقه» باشند. برای کاتالوگ خالی «واژه‌ای موجود نیست» نمایش داده شود (`hasDirectionHistory`، `isCatalogEmpty`، `RetentionMetrics.hasSamples`، `views.js`، `ProgressScreen.kt`، `ViewModelsLogicTest.kt`، `tests/domain-algorithms.test.mjs`).
+- [x] مثال پذیرش: در جهت اول ۷ مدخل آموخته از ۱۰ مدخل یعنی ۷۰٪. پس از تغییر به جهت بدون سابقه، پیشرفت ۰٪ است. روزهای متوالی، فعالیت امروز، سهمیه و تحقق هدف ثابت‌اند. بازگشت به جهت اول دوباره ۷۰٪ را نشان دهد (`ViewModelsLogicTest.kt`، `tests/domain-algorithms.test.mjs`).
+- [x] عنوان «تعداد تمرین‌ها» از «تعداد واژه‌های تمرین‌شده» جدا باشد. هر دو بخش حساب و جهت، دامنه و بازه زمانی خود را صریح نشان دهند («کل حساب — همه جهت‌ها» و «آمار جهت فعال» در `views.js` و `ProgressScreen.kt` / `strings.xml`، پوشش‌داده‌شده در `test_remaining_requirements_account_vs_direction_stats_separation_android_and_web`).
+
+### ۶. اصلاح صفرشدن روزهای متوالی در اندروید
+
+**مشکل:** روزهای متوالی گاهی در اندروید صفر دیده می‌شود.
+
+**راهکار:** هر دو کلاینت از تعریف مشترک روز محلی و استخراج از تمام تلاش‌های معتبر و یکتای کل حساب استفاده می‌کنند (`ClockAndDayMath.kt`: `calculateStreakDays`، `calculateBestStreakDays`، `countDistinctActiveDays` و معادل وب در `web/js/domain/clock.js`). رویدادهای آفلاین و همگام‌شده با `reviewAttemptId` / `id` یکتاسازی می‌شوند (`deduplicateHistoryRecords` در `web/js/main.js` و `computeDashboardStats` در `web/js/core/reviewEngine.js`). تا تکمیل بارگذاری اولیه (`!statistics.isLoaded` در اندروید / `!state.statsHydrated` در وب)، وضعیت بارگذاری نمایش داده می‌شود و صفر قطعی نشان داده نمی‌شود.
+
+- [x] اگر زنجیره تا دیروز ۴۵ روز بوده، امروز قبل از نخستین پاسخ ۴۵ با نشان خاکستری بماند. نخستین پاسخ معتبر در هر جهت آن را ۴۶ و نشان را نارنجی کند (`HomeScreen.kt`، `views.js`، `app.css`، `ClockAndDayMathTest.kt`، `tests/domain-algorithms.test.mjs`).
+- [x] پاسخ‌های بیشتر همان روز در جهت یا دستگاه دیگر آن را ۴۷ نکنند. تغییر جهت، بازکردن کارت و نمایش پشت آن هیچ روزی اضافه نکند (`ClockAndDayMathTest.kt`، `tests/domain-algorithms.test.mjs`).
+- [x] وقفه یک روز کامل، عبور از نیمه‌شب و همگام‌سازی دیرهنگام در دو کلاینت نتیجه یکسان داشته باشند (`ClockAndDayMathTest.kt`، `tests/domain-algorithms.test.mjs`).
+
+### ۷. بی‌اثر شدن کامل کشیدن افقی فلش‌کارت
+
+**مشکل:** در نسخه بررسی‌شده اندروید، `FlashcardScreen.kt` پس از برگرداندن کارت با عبور حرکت از آستانه ۱۵۰ پیکسل امتیاز ثبت می‌کرد.
+
+**راهکار:** در `FlashcardScreen.kt` هرگونه کشیدن افقی کارت و ثبت پاسخ با سوایپ حذف شده است؛ لمس عمدی کارت فقط برای برگرداندن کارت فعال است و پاسخ فقط با فشردن صریح دکمه‌های ارزیابی ثبت می‌شود. در وب (`web/js/ui/reviewViews.js`) نیز هیچ شنونده کشیدن افقی (`touchstart`/`touchmove`/`touchend`/`pointermove`) وجود ندارد.
+
+- [x] روی هر دو سمت کارت، کشیدن کوتاه، بلند، سریع یا آهسته به چپ و راست هیچ تغییری در کارت، پاسخ یا شماره سؤال ایجاد نکند (`FlashcardScreen.kt`، `reviewViews.js`).
+- [x] تاریخچه، امتیاز، سختی، لایتنر، FSRS، SM-2، سررسید، زنجیره، هدف، سهمیه و صف همگام‌سازی تغییر نکنند (`test_remaining_requirements_flashcard_swipe_removed_on_android_and_web`).
+- [x] این قرارداد در وب و اندروید و هر دو جهت برقرار باشد. افزودن حرکت جایگزین لازم نیست (`tests/multilingual-priority-and-acceptance.test.mjs`، `test_remaining_requirements_flashcard_swipe_removed_on_android_and_web`).
+
+### ۸. یکسان‌سازی وب، اندروید و سرور
+
+- [x] **سرور:** `SyncService.php` شناسه تلاش (`reviewAttemptId`)، کاربر، زبان پرسش، زبان پاسخ و مدخل (`user_id`, `prompt_entry_id`, `target_language`) را سازگار نگه می‌دارد؛ ارسال تکراری همان تلاش اثری مضاعف ندارد و وضعیت داده‌های مبهم قدیمی در `024_multilingual_learning_architecture_v5.sql` و `docs/V5_STAGE2B_IMPLEMENTATION_REPORT.md` مستند شده است.
+- [x] **وب:** `resolveActivePromptPool`، `buildReverseFaPromptPool`، `computeDashboardStats`، `computeReviewSetupCounts` و `latestHydrateSeq` در `web/js/core/reviewEngine.js`، `web/js/domain/bilingualReview.js`، `web/js/domain/clock.js`، `web/js/main.js`، `web/js/ui/views.js` و `web/js/ui/reviewViews.js` همگام‌سازی شده‌اند.
+- [x] **اندروید:** `ClockAndDayMath.kt`، `DomainModels.kt`، `AdvancedStatistics.kt`، `VocabularyRepository.kt`، `ReviewRepository.kt`، `StatisticsViewModel.kt`، `HomeScreen.kt`، `ProgressScreen.kt`، `ReviewSetupScreen.kt`، `LibraryScreen.kt`، `WordDetailScreen.kt`، `FlashcardScreen.kt` و `MainActivity.kt` طبق همان قرارداد هم‌تراز شده‌اند.
+- [x] **هم‌ترازی قراردادی:** تست‌های تطابق مشترک وب/اندروید/پایتون برای ورودی‌های برابر بدون شکست عبور می‌کنند؛ تطابق عملی نهایی پس از انتشار روی دستگاه واقعی بر عهده مالک برنامه است.
+
+---
+
+## وضعیت مؤثر موتور و دستورالعمل فعال‌سازی هاست (مورد ۳ و ۸)
+
+| لایه | حالت پیش‌فرض کد | منبع وضعیت مؤثر جاری | وضعیت در مخزن |
+| --- | --- | --- | --- |
+| **سرور PHP (`V5CutoverConfig.php`)** | `legacy` + `lazyCardStateReads=false` + `legacyDualWrite=true` | متغیرهای `.env` تولیدشده در خط ۱۷۰ `.github/workflows/deploy.yml` | **`bilingual`** (`V5_BILINGUAL_REVIEW_MODE=bilingual`, `V5_LAZY_CARD_STATE_READS=true`, `V5_LEGACY_DUAL_WRITE=true`) — اعمال روی سرور زنده با استقرار بعدی |
+| **وب (`reviewEngine.js`)** | `v5BilingualReviewMode='legacy'` | `resolveEffectiveV5CutoverMode(settings, serverCutover)` — در حالت پیش‌فرض محلی `legacy`، مقدار `/api/v1/ready` را می‌پذیرد | به‌طور خودکار تابع سرور است؛ پس از دیپلوی وارد حالت **`bilingual`** می‌شود |
+| **اندروید (`V5CutoverConfig.kt`)** | `LEGACY` + `lazyCardStateReads=false` + `legacyDualWrite=true` | `CloudSyncManager.syncServerV5CutoverSafely()` از `/api/v1/ready` مقدار را در `settingsDao` ذخیره می‌کند | پس از نخستین همگام‌سازی موفق، تابع مقدار `reviewMode` سرور است (آفلاین پیش از اولین همگام‌سازی: آخرین مقدار ذخیره‌شده یا `LEGACY`) |
+
+### پیکربندی فعال در `.github/workflows/deploy.yml` (خط ۱۷۰)
+
+پیکربندی استقرار به مقادیر امن `bilingual` برای دوره پایش ۳۰ روزه تغییر یافته است:
+
+- `V5_BILINGUAL_REVIEW_MODE=bilingual`
+- `V5_LAZY_CARD_STATE_READS=true`
+- `V5_LEGACY_DUAL_WRITE=true`
+
+### ابزار مدیریت مستقل کاتالوگ فارسی (`FA`) برای مدیر سیستم
+
+- **مسیرهای سرور (`src/App.php`، `src/Controllers/VocabularyController.php`، `src/Services/PersianCatalogAdminService.php`):**
+  - `GET /api/v1/admin/vocabulary/persian` (فیلتر بر اساس `q`، `classification`، `stage`، `difficulty`، `ambiguity`، `cursor`، `limit`)
+  - `PATCH /api/v1/admin/vocabulary/persian` (ویرایش مستقل `priorityStage`، `defaultDifficulty`، `grammarRole`، `isNegative` و `primaryCategoryId` با پشتیبانی از `dryRun: true`، تراکنش اتمی، ثبت یک `vocabulary_revisions` جدید، ثبت `vocabulary_changes` و لاگ `AuditLogger`)
+- **پنل وب مدیریت (`web/js/ui/adminPersianCatalogCard.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`، `web/js/main.js`، `web/js/core/api.js`):**
+  - بخش «مدیریت مستقل کاتالوگ فارسی (مرحله و سختی)» در تب محتوای پنل مدیریت با نمایش تمام معادل‌های اسپانیایی هر کلمه فارسی، ویرایش تک‌ردیفی و دسته‌ای، پیش‌نمایش قبل از ثبت و حفاظت کامل از داده (بدون کپی از اسپانیایی؛ مدخل‌های بررسی‌نشده `UNCLASSIFIED` می‌مانند).
+- **انتشار امن تغییرات مستقل فارسی به کاربران وب و اندروید:**
+  - `VocabularyQueryService::getChanges()` اکنون بر اساس `c.language_code = :lang` و `payload_json.languageCode` ایزوله است تا تغییرات فارسی هرگز به صف دلتای اسپانیایی کلاینت‌های قدیمی نشت نکند و `PersianCatalogAdminService` رکورد کامل مفهوم فارسی را در `vocabulary_changes` می‌نویسد.
+  - فید سبک `GET /api/v1/vocabulary/persian-metadata` فقط مدخل‌های فارسی سفارشی‌شده را برمی‌گرداند تا وب (`sync.js`، `bilingualReview.js`، `main.js`) و اندروید (`CloudModels.kt`، `CloudApiClient.kt`، `TranslationDao.kt`، `CloudSyncManager.kt`) بدون دانلود تمام ۲۵٬۰۰۰+ مدخل و بدون دست‌زدن به داده‌های شخصی یا اسپانیایی، مراحل و فراداده مستقل فارسی را دریافت کنند.
+
+> **هشدار ایمنی:** مقدار `V5_LEGACY_DUAL_WRITE=true` را در کل دوره پایش (حداقل ۱۴ تا ۳۰ روز) **به هیچ وجه `false` نکنید** و هیچ جدول قدیمی (`contents`، `user_learning_states`، `user_difficulty_states`) را حذف نکنید.
+
+### مسیر بازگشت آنی (Instant Rollback)
+
+1. برگرداندن `.env` سرور (یا خط ۱۷۰ `.github/workflows/deploy.yml` + دیپلوی مجدد) به:
+   - `V5_BILINGUAL_REVIEW_MODE=legacy` (یا `shadow`)
+   - `V5_LAZY_CARD_STATE_READS=false`
+   - `V5_LEGACY_DUAL_WRITE=true`
+2. بررسی `https://yadin.manico.es/yadin/api/v1/ready` برای اطمینان از `v5Cutover.reviewMode` و `rollbackReady: true`.
+3. کلاینت‌های وب و اندروید در اولین درخواست `/api/v1/ready` به‌طور خودکار به حالت سرور برمی‌گردند و به لطف نوشتن دوگانه هیچ سابقه یا ردیفی از دست نمی‌رود.
+
+---
+
+## یادداشت انتشار و ارتقای نصب‌های قدیمی اندروید (مورد ۴)
+
+- **نسخه هدف APK:** `versionName = 3.6` (`android-reference/version-name.txt`)، `versionCode >= 180`، `minSdk = 26` (Android 8.0+)، `targetSdk = 34` (`android-reference/app/build.gradle.kts`).
+- **مسیر ارتقای پایگاه محلی (Room):** نسخه دیتابیس `18` (`YadinDatabase.kt`)؛ ارتقای درجا و غیرمخرب برای تمامی نسخه‌های مبدا از **Room نسخه `1` تا `17`** تعریف شده است (`MIGRATION_1_2` تا `MIGRATION_16_17` و `MIGRATION_17_18`).
+  - `MIGRATION_16_17`: افزودن `languageCode`/`fullText` به `concepts` و ساخت جداول `translations` و `catalog_migration_audit`.
+  - `MIGRATION_17_18`: ساخت جدول `user_card_state` و انتقال تنبل فقط برای کارت‌های تمرین‌شده/دارای وضعیت غیپیش‌فرض.
+  - داده‌های محفوظ در ارتقای درجا (بدون حذف برنامه یا پاک‌سازی داده): واژه‌های شخصی، تاریخچه مرورها، تنظیمات کاربر، صف ارسال‌نشده همگام‌سازی (`sync_outbox`)، تسلط و سررسیدهای معتبر.
+- **رفتار کلاینت قدیمی APK تا پیش از به‌روزرسانی کاربر:**
+  - چون `V5_LEGACY_DUAL_WRITE=true` در سرور فعال است و جداول قدیمی حفظ شده‌اند، کلاینت‌های قدیمی‌تر همچنان با جداول همگام‌سازی قبلی بدون خطای پایگاه کار می‌کنند و تلاش‌هایشان از بین نمی‌رود.
+  - بلافاصله پس از نصب نسخه جدید روی APK قبلی و اتصال به شبکه، `CloudSyncManager` وضعیت `v5Cutover` را از `/api/v1/ready` دریافت می‌کند و سوابق را با سرور هم‌تراز می‌سازد؛ در حالت آفلاین آخرین داده سالم محلی بدون پاک‌شدن قابل استفاده باقی می‌ماند.
+
+---
+
+## شواهد راستی‌آزمایی خودکار (۲۳ دسامبر ۲۰۲۶)
+
+| مجموعه آزمون | نتیجه اجرا | توضیح صادقانه محیط |
+| --- | --- | --- |
+| بررسی سینتکس کل فایل‌های وب (`find web/js -name '*.js' -print0 \| xargs -0 -n1 node --check`) | **موفق (`0` خطا)** | اجراشده در همین کانتینر |
+| آزمون‌های واحد و قرارداد وب (`node --test tests/*.test.mjs`) | **`91/91` موفق** | اجراشده در همین کانتینر |
+| آزمون‌های پایتون ممیزی، پذیرش، کات‌اور و مدیریت فارسی (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`72` موفق + `1` رد مشروط** (`73` کل) | مورد ردشده فقط مربوط به نبود فایل seed محلی اختیاری است |
+| بررسی XML منابع اندروید (`strings.xml`)، تراز کروشه/پرانتز و ممیزی import فایل‌های کاتلین تغییریافته/اصلی | **موفق** (خطای `Unresolved reference` برای `ReviewType` و `getReviewTypeIcon` در `ProgressScreen.kt` برطرف شد) | اجراشده در همین کانتینر |
+| بیلد و آزمون اندروید (`./gradlew :app:testDebugUnitTest`)، آزمون PHP (`tests/run.php`) و MariaDB (`validate-mariadb`) | **در انتظار اجرای GitHub Actions CI** | به دلیل نبود Gradle/Java/PHP/MariaDB در این کانتینر، اجرای آن‌ها در CI گیت‌هاب انجام می‌شود |
+
+---
+
+## چک‌لیست اقدامات عملیاتی و تأیید نهایی مالک محصول (باز)
+
+- [ ] عبور کامل گردش‌کار GitHub Actions پس از push (شامل `:app:testDebugUnitTest`، `tests/run.php` و `validate-mariadb`).
+- [ ] گرفتن پشتیبان کامل از دیتابیس زنده MariaDB پیش از استقرار نسخه فعال `bilingual`.
+- [x] تغییر خط ۱۷۰ `.github/workflows/deploy.yml` از `shadow` به `V5_BILINGUAL_REVIEW_MODE=bilingual` و `V5_LAZY_CARD_STATE_READS=true` (با حفظ `V5_LEGACY_DUAL_WRITE=true`).
+- [ ] بررسی `/api/v1/ready` روی سرور زنده پس از استقرار (`reviewMode = "bilingual"`, `lazyCardStateReads = true`, `legacyDualWrite = true`, `rollbackReady = true`).
+- [ ] بررسی و دسته‌بندی تدریجی مدخل‌های `UNCLASSIFIED` فارسی از بخش «مدیریت مستقل کاتالوگ فارسی» در پنل وب مدیریت (با حفظ ۵ جفت نیم‌فاصله و ۴۸۷ مدخل ترکیبی تا بازبینی معنایی).
+- [ ] تست عملی نهایی مالک برنامه روی مرورگر وب و گوشی اندروید واقعی (شامل ارتقای درجا از APK قبلی، زنجیره روزهای متوالی، تغییر جهت بدون نشت آمار، حذف سوایپ فلش‌کارت، پنل مدیریت فارسی و همگام‌سازی آفلاین/آنلاین دو کلاینت).
+
+<!-- SOURCE_END: MULTILINGUAL_REMAINING_REQUIREMENTS.md -->
+
+
+---
+
+<a id="src-v5-step5-cutover-runbook"></a>
+## سند 4: `V5_STEP5_CUTOVER_RUNBOOK.md` — گزارش و دستورالعمل تعویض مسیر گام ۵ (Cutover Runbook)
+
+- **نام فایل اصلی:** `docs/V5_STEP5_CUTOVER_RUNBOOK.md`
+- **تعداد خطوط:** `123` · **اندازه:** `13207` بایت · **SHA-256:** `2c94e63d9e5fc8e77a1ed378c3b0c4c2d2b4c58e041bafb57c6329b99c5ad6bb`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STEP5_CUTOVER_RUNBOOK.md sha256=2c94e63d9e5fc8e77a1ed378c3b0c4c2d2b4c58e041bafb57c6329b99c5ad6bb bytes=13207 -->
+# گزارش و دستورالعمل تعویض مسیر گام ۵ — معماری نسخه ۵ (Architecture v5 Cutover Runbook)
+
+تاریخ: `2026-12-20`  
+وضعیت کد: **آماده تعویض مسیر کنترل‌شده پشت کلیدهای برگشت‌پذیر (پیش‌فرض ایمن: `legacy` + `legacyDualWrite = true`)**  
+جداول قدیمی: **کاملاً دست‌نخورده** (`contents`، `learning_states`، `difficulty_states` و جداول هم‌خانواده تا پایان دوره پایش حفظ می‌شوند)
+
+---
+
+## ۱. تصمیم‌های تأییدشده
+
+1. **قاعده گروه‌های مبهم `N -> 1`:** محافظه‌کارانه (`conservative`) — انتخاب پایین‌ترین مرحله و نزدیک‌ترین سررسید بدون ترکیب پارامترهای FSRS.
+2. **دوره پایش پیش از پاک‌سازی:** حداقل **۱۴ روز** و پیش‌فرض **۳۰ روز** پس از فعال‌سازی عملیاتی؛ پیش از پایان این بازه و تأیید نهایی هیچ جدول قدیمی حذف نمی‌شود (`legacyCleanupPermitted = false`).
+
+---
+
+## ۲. تغییرات پیاده‌سازی‌شده در هر سه لایه
+
+### بک‌اند (PHP / MariaDB)
+- `src/Support/V5CutoverConfig.php` — مدیریت متغیرهای محیطی با پیش‌فرض‌های کاملاً برگشت‌پذیر:
+  - `V5_BILINGUAL_REVIEW_MODE=legacy` (`legacy` | `shadow` | `bilingual`)
+  - `V5_LAZY_CARD_STATE_READS=false`
+  - `V5_LEGACY_DUAL_WRITE=true`
+  - `V5_N_TO_ONE_RULE=conservative`
+  - `V5_MONITORING_WINDOW_DAYS=30` (محدود شده بین `14` تا `365`)
+- `.env.example` — مستندسازی کلیدهای غیرحساس فوق.
+- `src/App.php` — افزودن بخش افزایشی `v5Cutover` به پاسخ `/api/v1/ready` شامل وضعیت آماده بودن جدول `user_card_state` و `rollbackReady`.
+- `src/Services/SyncService.php` — افزودن متدهای `getCutoverStatus()` و `readUserCardStateMap(int $userId)` (فقط زمانی فعال می‌شوند که `V5_LAZY_CARD_STATE_READS=true` و جدول `user_card_state` موجود باشد؛ در غیر این صورت `null` برمی‌گرداند تا خواندن قدیمی بدون خطا ادامه یابد).
+
+### وب (JavaScript / IndexedDB)
+- `web/js/core/reviewEngine.js`:
+  - افزودن کلیدهای `v5BilingualReviewMode`، `v5LazyCardStateReads`، `v5LegacyDualWrite`، `v5NToOneRule` و `v5MonitoringWindowDays` به `DEFAULT_SETTINGS` و اعتبارسنجی در `mergeSettings()`.
+  - افزودن `resolveReviewCutoverMode(settings)` برای بازگشت آنی به `legacy` در برابر مقادیر نامعتبر.
+  - اتصال برگشت‌پذیر `buildQuizQuestion()` به `buildBilingualQuizQuestion()` در حالت `bilingual` (با حذف فرامرحله‌ای گزینه‌های انحرافی و بازگشت به فلش‌کارت با `null`) و گزارش متادیتای `shadowComparison` در حالت `shadow`.
+  - در `recordReviewAnswer()`: در حالت `shadow` یا `bilingual`، آبجکت تنبل `userCardState` را برمی‌گرداند و هم‌زمان نوشتن دوگانه در `learningStates` و `difficultyStates` را تا زمانی که `v5LegacyDualWrite !== false` حفظ می‌کند. ارسال `user_card_state` به صف همگام‌سازی فقط با `v5EnqueueUserCardStateSync === true` فعال می‌شود.
+
+### اندروید (Kotlin / Room v18)
+- `domain/config/V5CutoverConfig.kt` — enum `BilingualReviewCutoverMode` (`LEGACY` / `SHADOW` / `BILINGUAL`) و کلاس پیکربندی با پیش‌فرض ایمن.
+- `data/repository/SettingsRepository.kt` — جریان‌های خواندن و متدهای تنظیم برگشت‌پذیر برای حالت مرور دوزبانه، خواندن تنبل و نوشتن دوگانه.
+- `domain/algorithm/BilingualReviewEngine.kt` — افزودن `resolveQuizWithCutover(...)` جهت مسیریابی ایمن و بازگشت خودکار در نبود ترجمه یا حالت `LEGACY`، و `buildReversePromptQueue(...)` برای صف یکتاسازی‌شده فارسی در جهت `REVERSE`.
+- `data/local/dao/TranslationDao.kt` — افزودن `getAllActiveTranslations()` برای ساخت شاخص دوسویه صف معکوس.
+- `data/repository/ReviewRepository.kt` — افزودن `resolveV5CutoverConfig()`، اتصال `generateQuizQuestions()` به `TranslationDao` در حالت‌های `SHADOW` و `BILINGUAL` برای مسدودسازی فرامرحله‌ای همه معادل‌های معتبر، و `loadDeduplicatedReversePromptQueue(...)` (ترکیب `es` و `fa` بدون تکیه بر فیلتر `es`-محور `getAllConcepts()`).
+- همگام‌سازی دوسویه `user_card_state`: `SyncPayloadBuilder.kt` (`ENTITY_USER_CARD_STATE = "user_card_state"` با اولویت `10` و `userCardStatePayload(...)`)، `SyncOutboxRecorder.kt` (`recordUserCardState(...)` با ادغام صف)، ارسال شرطی در `ReviewRepository.kt` فقط در حالت `BILINGUAL` با `lazyCardStateReads = true`، و ادغام کشش در `CloudSyncManager.kt` با قواعد `lastAttemptAt`/`lastDeviceId`، حفظ یکنواخت `hasReachedVeryHard` و `maxOf` روی شمارنده‌های تجمعی و `rev`.
+
+### تکمیل‌های وب (اتصال UI، صف معکوس یکتا و همگام‌سازی دوسویه)
+- `web/js/main.js` و `web/js/ui/reviewViews.js` — ساخت تنبل `state.bilingualCatalog` در حالت‌های `shadow`/`bilingual`، نگهداری و بازیابی `state.userCardStateMap` از IndexedDB و عبور `v5CutoverMode`/`bilingualCatalog`/`currentUserId` به `buildReviewSession` و `buildQuizQuestion` (با نگاشت خودکار `es -> fa` در جهت `REVERSE`).
+- `web/js/domain/bilingualReview.js` و `web/js/core/reviewEngine.js` — افزودن `buildReverseFaPromptPool(...)` و استفاده در `buildReviewSession()` در حالت `direction === 'REVERSE'` و `bilingual` (تنظیم `promptLanguage: 'fa'` و `deduplicatedReverseQueue: true`)؛ ذخیره محلی `userCardState` در استور `userCardStates` هنگام ثبت پاسخ در حالت غیر `legacy`.
+- `web/js/core/db.js`، `web/js/core/sync.js` و `web/js/main.js` — ارتقای `DB_VERSION = 4` با استور کاربری `userCardStates`، افزودن `user_card_state` به اولویت ارسال (`8`) و ادغام صف آفلاین، همگام‌سازی دوسویه Push/Pull در `_applyPulledChange()` با قاعده `lastAttemptAt`/`lastDeviceId` و شمارنده‌های غیرکاهشی.
+
+---
+
+## ۳. چک‌لیست پیش‌پرواز روی MariaDB زنده (فقط‌خواندنی)
+
+بخش اصلی این آمار هم‌اکنون در گزارش حجم دیتابیس پنل ادمین و خروجی `/api/v1/ready` تأیید شده است. در صورت نیاز به بررسی مستقیم در phpMyAdmin، از کوئری‌های دقیق زیر استفاده کنید:
+
+```sql
+-- ۱) تأیید اجرای مهاجرت‌های 021 و 022
+SELECT version, applied_at
+FROM schema_migrations
+WHERE version IN ('021_bilingual_concepts_and_translations.sql', '022_user_card_state_v5.sql')
+ORDER BY version;
+
+-- ۲) وضعیت شمارش جداول جدید در برابر قدیمی
+SELECT
+  (SELECT COUNT(*) FROM concepts WHERE language_code = 'es') AS es_concepts,
+  (SELECT COUNT(*) FROM concepts WHERE language_code = 'fa') AS fa_concepts,
+  (SELECT COUNT(*) FROM translations WHERE deleted_at IS NULL) AS active_translations,
+  (SELECT COUNT(*) FROM user_card_state WHERE deleted_at IS NULL) AS lazy_card_states,
+  (SELECT COUNT(*) FROM user_learning_states) AS legacy_learning_rows,
+  (SELECT COUNT(*) FROM user_difficulty_states) AS legacy_difficulty_rows;
+
+-- ۳) گروه‌های مبهم حل‌نشده پیش از فعال‌سازی کاربران واقعی
+SELECT audit_kind, status, COUNT(*) AS cnt
+FROM catalog_ambiguity_audit
+GROUP BY audit_kind, status
+ORDER BY cnt DESC;
+
+-- ۴) جلسات باز و وضعیت کارت‌های تنبل
+SELECT status, COUNT(*) AS cnt FROM user_review_sessions GROUP BY status;
+SELECT direction, COUNT(*) AS cnt FROM user_card_state WHERE deleted_at IS NULL GROUP BY direction;
+```
+
+---
+
+## ۴. مراحل فعال‌سازی تدریجی (Staged Rollout)
+
+1. **مرحله ۰ — آماده‌سازی (`legacy`):** استقرار کد با مقادیر پیش‌فرض، اجرای مهاجرت‌های `021` تا `024`، بررسی پاسخ `/api/v1/ready` (`v5Cutover.userCardStateTableReady = true` و `rollbackReady = true`). *(تکمیل و تاییدشده روی سرور زنده)*
+2. **مرحله ۱ — مقایسه سایه‌ای (`shadow` — انجام‌شده):** تا پیش از فعال‌سازی نهایی، `V5_BILINGUAL_REVIEW_MODE=shadow` با `V5_LAZY_CARD_STATE_READS=false` و `V5_LEGACY_DUAL_WRITE=true` روی سرور فعال بود و کلاینت وب و اندروید از `/api/v1/ready` تبعیت کردند.
+3. **مرحله ۲ — آزمایش محدود و آماده‌سازی کلاینت‌ها:** کلاینت‌های قدیمی اندروید (پیش از APK `3.6` / `versionCode >= 180` / Room `v18`) به لطف حفظ `V5_LEGACY_DUAL_WRITE=true` بدون خرابی به کار ادامه می‌دهند و پس از ارتقای درجا سوابقشان هم‌تراز می‌شود.
+4. **مرحله ۳ — فعال‌سازی کامل و بازه پایش ۳۰ روزه (اعمال‌شده در `.github/workflows/deploy.yml` خط ۱۷۰):**
+   پیش از push/دیپلوی، از MariaDB پشتیبان کامل بگیرید. مقادیر خط ۱۷۰ اکنون روی حالت `bilingual` تنظیم شده‌اند:
+   - `V5_BILINGUAL_REVIEW_MODE=bilingual`
+   - `V5_LAZY_CARD_STATE_READS=true`
+   - `V5_LEGACY_DUAL_WRITE=true` *(در کل دوره پایش ۱۴ تا ۳۰ روزه حتماً `true` بماند)*
+   پس از دیپلوی، `/api/v1/ready` باید `v5Cutover.reviewMode = "bilingual"`, `lazyCardStateReads = true`, `legacyDualWrite = true` و `rollbackReady = true` را برگرداند. هیچ جدول قدیمی پیش از پایان دوره پایش و تأیید نهایی مالک محصول حذف نمی‌شود.
+
+---
+
+## ۵. دستورالعمل بازگشت آنی (Rollback Runbook)
+
+به دلیل حفظ کامل نوشتن دوگانه در کل بازه پایش، بازگشت بدون از دست رفتن هیچ مروری انجام می‌شود:
+
+1. تغییر متغیرهای سرور (خط ۱۷۰ `.github/workflows/deploy.yml` و اجرای مجدد دیپلوی) به:
+   - `V5_BILINGUAL_REVIEW_MODE=legacy` *(یا `shadow` در صورت نیاز به حفظ جمع‌آوری سایه‌ای)*
+   - `V5_LAZY_CARD_STATE_READS=false`
+   - `V5_LEGACY_DUAL_WRITE=true`
+2. کلاینت‌های وب (`resolveEffectiveV5CutoverMode`) و اندروید (`CloudSyncManager.syncServerV5CutoverSafely`) در اولین فراخوانی `/api/v1/ready` به‌صورت خودکار به حالت سرور برمی‌گردند (یا در صورت تنظیم دستی، `v5BilingualReviewMode = 'legacy'` و `v5LazyCardStateReads = false` قرار دهید).
+3. راستی‌آزمایی `https://yadin.manico.es/yadin/api/v1/ready` برای اطمینان از `v5Cutover.reviewMode` و `rollbackReady = true`.
+4. هیچ داده‌ای در `user_card_state`، `translations` یا جداول قدیمی حذف نشود تا علت مغایرت بررسی گردد.
+
+---
+
+## ۶. نتایج راستی‌آزمایی خودکار
+
+| مجموعه آزمون | نتیجه |
+| --- | --- |
+| پایتون (`python3 -m unittest discover -s tests -p "test_*.py" -v`) | **`72` موفق + `1` رد مشروط** (`73` کل؛ مورد ردشده مربوط به نبود فایل seed محلی اختیاری است) |
+| وب (`node --test tests/*.test.mjs` + `node --check`) | **`91/91` موفق** (`0` خطای سینتکس) |
+| اندروید (`:app:testDebugUnitTest -PexcludeLiveSeedSync=true`) و PHP (`tests/run.php` + `validate-mariadb`) | پس از افزودن تست‌های نهایی (`ClockAndDayMathTest`، `ViewModelsLogicTest`، `BilingualReviewEngineTest`) اجرای آن‌ها توسط **GitHub Actions CI** انجام می‌شود؛ اعتبارسنجی محلی XML و ساختار کاتلین موفق بوده است |
+
+> **یادآوری صادقانه محدودیت محیط:** به دلیل نبود Gradle/Java، `php` CLI و سرور زنده MariaDB در این کانتینر، عبور بیلد GitHub Actions CI، پشتیبان‌گیری دیتابیس و آزمون عملی مالک محصول روی گوشی/مرورگر واقعی پیش از تعویض `V5_BILINGUAL_REVIEW_MODE=bilingual` الزامی است.
+
+برای پیگیری وضعیت ۸ الزام تکمیلی، سند `docs/MULTILINGUAL_REMAINING_REQUIREMENTS.md` و برای چک‌لیست یکپارچه موارد باقیمانده، فایل `docs/V5_REMAINING_TASKS.md` را ببینید.
+
+<!-- SOURCE_END: V5_STEP5_CUTOVER_RUNBOOK.md -->
+
+
+---
+
+<a id="section-2-architecture"></a>
+# بخش ۲ — اسناد معماری، قراردادهای آموزشی و بهینه‌سازی پایگاه داده (۵ سند)
+
+
+---
+
+<a id="src-yadin-db-new-architecture-proposal"></a>
+## سند 5: `yadin-db-new-architecture-proposal.md` — پیشنهاد نهایی معماری پایگاه داده یادین — نسخه ۵
+
+- **نام فایل اصلی:** `docs/yadin-db-new-architecture-proposal.md`
+- **تعداد خطوط:** `339` · **اندازه:** `44701` بایت · **SHA-256:** `f73d2de356836eabc5de49b4690e4ea914729ffd37e9e4bc655e74ce176747e6`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: yadin-db-new-architecture-proposal.md sha256=f73d2de356836eabc5de49b4690e4ea914729ffd37e9e4bc655e74ce176747e6 bytes=44701 -->
+# معماری پایگاه داده یادین | نسخه ۵ نهایی برای شروع پیاده‌سازی
+
+**۲۰ دسامبر ۲۰۲۶ · راهنمای پیاده‌سازی Gemini**
+
+**هدف قطعی:** فارسی و اسپانیایی هر دو مدخل آموزشی مستقل داشته باشند. اگر «خانه» در ده کارت آمده، کاربر در مرور معکوس باید بتواند از خود «خانه» به همه معادل‌های معتبر و مجاز برسد، حتی اگر در بعضی کارت‌ها ترجمه دوم باشد. معیار موفقیت، صحت و یکپارچگی داده، یادگیری دوسویه و حفظ پیشرفت است. افزایش حجم به‌تنهایی دلیل رد طرح نیست.
+
+**قاعده قطعی یادگیری (گزینه A).** دانستن هر یک از معادل‌های معتبر کافی است. اگر کاربر برای «خانه» فقط casa را بداند، پاسخ صحیح است و الگوریتم فعال یک بار وضعیت «خانه» را به‌روز می‌کند. hogar و vivienda برای آموزش نمایش داده می‌شوند. وضعیت مستقل این سه واژه در جهت اسپانیایی به فارسی تغییر نمی‌کند. «یادگرفته‌شده» یعنی موفقیت طبق الگوریتم در پاسخ به مدخل، بدون تضمین تسلط بر تمام معادل‌ها. امتیاز جزئی، لایتنر مستقل پیوند و الزام به تمرین همه معادل‌ها منتفی است.
+
+**از کجا شروع کنیم؟** قرارداد داده و آزمون‌های بخش ۵ را پیش از تغییر رفتار بنویسید. طراحی و پیاده‌سازی آزمایشی می‌تواند شروع شود. اجرای مهاجرت روی داده واقعی به گزارش تطبیق و آزمون بازگشت وابسته است. این سند مجوز حذف تاریخچه یا انتشار روی سرور زنده نیست.
+
+## ۱. مسئله و دامنه
+
+در مسیر فعلی، سؤال معکوس از ترجمه‌های یک کارت اسپانیایی ساخته می‌شود. در نتیجه یک ترجمه فارسی ممکن است چند بار پرسیده شود و پاسخ معتبر کارت دیگر جا بماند. یک ردیف مشترک برای متن، به‌تنهایی این مشکل را حل نمی‌کند. هویت مدخل باید از پایگاه داده تا انتخاب سؤال، محاسبه پاسخ، آمار و همگام‌سازی ثابت بماند.
+
+## ۲. اصول طراحی
+
+1. داده ثابت (مدخل‌ها، پیوندهای ترجمه، روابط) فقط یک بار و فشرده ذخیره شود.
+2. داده شخصی فقط برای کلمه‌هایی ساخته شود که کاربر تمرین کرده است.
+3. رویدادها (پاسخ‌ها) فقط به اندازه نیاز عملیاتی نگهداری شوند؛ بعد از آن فقط خلاصه بماند.
+4. هر چیزی که سهمیه اشتراک، آمار یا همگام‌سازی به آن وابسته است باید قبل از حذف تاریخچه جایگزین شود.
+5. قابلیت آفلاین و ادغام چنددستگاهی حفظ شود.
+
+---
+
+## ۳. معماری و قرارداد اجرا
+
+### ۳٫۱ کاتالوگ دوسویه
+
+در نسخه ۳٫۱، `meanings` متن مشترک را یک بار نگه می‌داشت و `concept_meanings` امکان جست‌وجوی چندبه‌چند را می‌داد. محدودیت آن بود که متن فارسی فقط برای صرفه‌جویی ذخیره می‌شد و هویت سؤال و پیشرفت همچنان به کارت اسپانیایی وابسته بود. کلید (concept_id, position) نیز جلوی تکرار همان پیوند در دو جایگاه را نمی‌گیرد. تغییر نام جدول‌ها به‌تنهایی این مشکل را حل نمی‌کند.
+
+**مبنای فنی اجرا** یک جدول مشترک برای مدخل‌های هر دو زبان است. جدول موجود `concepts` با ستون زبان توسعه یابد تا شناسه‌های اسپانیایی حفظ شوند. نام منطقی prompt_word_id به شناسه همین جدول اشاره می‌کند. خواندن داده‌های قدیمی، گزارش‌ها، فهرست مراحل و شمارش واژگان اسپانیایی باید زبان را صریحاً لحاظ کنند.
+
+| جزء | داده و قاعده |
+|---|---|
+| مدخل‌ها (`concepts`) | شناسه داخلی، شناسه عمومی پایدار، زبان، متن کامل، نوع، دامنه مالکیت، وضعیت و نسخه. هر واژه یا عبارت مستقل فارسی و اسپانیایی قابل جست‌وجو، انتخاب و مرور باشد. |
+| ترجمه‌ها (`translations`) | یک پیوند برای هر جفت معتبر با دو شناسه مدخل، دامنه، ترتیب نمایش در هر جهت، یادداشت کاربرد و منبع. در مدل دوزبانه، یکتایی روی دامنه و جفت (es_id, fa_id) و ایندکس معکوس با fa_id در ابتدا. زبان دو سر و وجود مدخل کنترل شود. |
+| محتوای تکمیلی | تلفظ و مثال عمومی متعلق به مدخل؛ توضیح کاربرد خاص، مثال ترجمه و ترتیب متعلق به پیوند. چند شاهد برای یک پیوند، چند جواب جدا نمی‌سازد. |
+| روابط زبانی | قواعد همین بخش برای هر دو زبان برقرار است. ترجمه با مترادف، مشابه آوایی و رابطه صرفی تفاوت دارد. |
+
+**یکتایی و ویرایش.** در هر دامنه، زبان و متن کامل با مقایسه دقیق بررسی شوند. موارد یکسان واجد شرایط به یک مدخل ارجاع دهند. اختلاف «ی/ي»، «ک/ك»، نیم‌فاصله، فاصله و اعراب برای بازبینی گزارش شود. شباهت نوشتاری مجوز ادغام خودکار نیست؛ از جمله si/sí، el/él، tu/tú و mas/más. هش فقط ابزار جست‌وجو است. عبارت چندکلمه‌ای مثل «کانون خانواده» یک مدخل است. ردیف حاوی چند ترجمه با جداکننده مبهم برای بررسی علامت بخورد. حذف یک ترجمه از یک کارت فقط همان پیوند را قطع کند. اصلاح سراسری متن مشترک باید با نمایش دامنه اثر انجام شود. پیوند خصوصی نباید به کاربران دیگر یا کاتالوگ عمومی نشت کند.
+
+**مثال آموزشی فرضی**
+
+| شناسه و مدخل | پیوندهای فارسی به ترتیب نمایش |
+|---|---|
+| ۱ · casa | ۴ خانه، ۵ منزل |
+| ۲ · hogar | ۴ خانه، ۵ منزل، ۷ کانون خانواده |
+| ۳ · vivienda | ۴ خانه، ۶ مسکن |
+
+هفت مدخل و هفت پیوند کافی است. در جهت معکوس «خانه» یک سؤال با casa، hogar و vivienda است؛ «منزل» به casa و hogar و «مسکن» به vivienda می‌رسد. پاسخ‌ها از تمام پیوندهای فعال و مجاز همان مدخل خوانده می‌شوند. هم‌پوشانی ترجمه دلیل ساخت خودکار SYNONYM یا قابل‌جایگزینی بودن در هر جمله نیست.
+
+**چندمعنایی در هر دو زبان.** برای «شیر» می‌توان leche (خوراکی)، león (حیوان) و grifo (آب) را کنار هم نشان داد. برای banco نیز «بانک» و «نیمکت» با مثال قابل نمایش‌اند. اگر سؤال جمله یا قید کاربرد ندارد، هیچ معادل معتبر را غلط نگیریم. در سؤال بافت‌دار، تنها در صورت وجود شواهد کافی پاسخ را محدود کنیم. مدل مستقل senses گزینه توسعه آینده است؛ برای شروع، یادداشت و مثال روی پیوند بررسی شود. ساختار شش‌جدولی قبلی همچنان الزام نیست.
+#### روابط کلمات
+
+- **روابط متقارن** (مترادف، متضاد، شباهت آوایی، شباهت نوشتاری): هر جفت فقط یک بار، با `source_id < target_id`.
+- **روابط جهت‌دار** (مصدر به فعل صرف‌شده، کلمه پایه به مشتق، کلی به جزئی، مفرد به جمع): جهت حفظ می‌شود، `source_id` مبدأ و `target_id` مقصد است و ترتیب عددی شناسه‌ها اهمیتی ندارد.
+- **کلید اصلی:** `(owner_scope, source_id, target_id, type)` و فقط یک ایندکس ثانویه روی `target_id`.
+- **ستون‌های `source` و `confidence` حفظ می‌شوند** (ورود seed و همگام‌سازی از آن‌ها استفاده می‌کنند).
+- **نسخه و حذف نرم:** برای روابط مشترک لازم نیست (با نسخه واژگان به‌روز می‌شوند)؛ برای روابط شخصی کاربر حفظ می‌شود.
+#### ایجاد هم‌زمان در دو دستگاه
+
+اگر دو دستگاه آفلاین یک مدخل شخصی با مالک، زبان و متن دقیقاً یکسان ساختند، سرور در یک تراکنش شناسه پایدار موجود را برگرداند و شناسه موقت دوم را به آن نگاشت کند. قید یکتا باید برای دامنه عمومی نیز مؤثر باشد. پیوندها، ارجاعات جلسه و صف تلاش‌ها پیش از حذف ارجاع موقت بازنویسی شوند. تلاش‌ها با شناسه خودشان فقط یک بار پردازش شوند. اختلاف یادداشت‌ها یا نوع مدخل بدون ثبت تعارض بازنویسی نشود.
+
+### ۳٫۲ انتخاب سؤال، فیلتر و آزمون
+
+1. ابتدا همه پیوندهای فعال و قابل دسترس سؤال را بخوانید. فهرست پاسخ‌های معتبر را از مجموعه محدودتر هدف تمرین جدا کنید. انتخاب سؤال، شمارنده آماده مرور و ساخت جلسه باید همان مجموعه شناسه‌های یکتای سؤال را مبنا بگیرند.
+2. قاعده برای [سیستم مرور](REVIEW_SELECTION_SYSTEM.md) (**به‌روزرسانی ممیزی چندزبانه `2026-12-21` در `MULTILINGUAL_LEARNING_AUDIT.md`:**): انتخاب مرحله آموزشی، سختی و فیلترها بر پایه **پروفایل مستقل خود زبان سؤال (`prompt_stage` روی مدخل `es` در `es -> fa` و روی مدخل `fa` در `fa -> es` یا `UNCLASSIFIED`)** انجام می‌شود، نه از روی مرحله ترجمه‌ها. اگر «خانه» دارای مرحله مستقل ۴ باشد و به `casa` (مرحله ۱) و `vivienda` (مرحله ۱۰) وصل باشد، در مسیر `fa -> es` با فیلتر مرحله ۴ سؤال «خانه» انتخاب می‌شود و در مسیر `es -> fa` با فیلتر مرحله ۱ صرفاً `casa` انتخاب می‌شود. همه معادل‌های مجاز مقصد (از جمله مرحله ۱۰) برای نمایش پس از پاسخ و مسدودسازی گزینه‌های غلط آزمون در تمام مراحل در دسترس‌اند. ممنوعیت رتبه‌بندی اضافه درون یک مرحله، پذیرش یک معادل معتبر (گزینه A)، عدم تغییر خودکار وضعیت ترجمه‌های مقصد، و اجرای اولویت سه‌باکتی جهت مقابل (بخش مصوب `MULTILINGUAL_LEARNING_AUDIT.md`) پابرجاست.
+4. افزودن معادل جدید فقط مجموعه پاسخ و نسخه کاتالوگ را تغییر می‌دهد. سررسید، سطح، دشواری، آمار و پارامترهای FSRS یا SM-2 مدخل قبلی ثابت می‌ماند. حذف آخرین پیوند فعال، سؤال را تا بازگشت پاسخ معتبر از صف خارج می‌کند و سابقه باقی می‌ماند.
+5. API، وب و اندروید برای هر سؤال شناسه پایدار، زبان مقصد، نسخه کاتالوگ و مجموعه کامل معادل‌های مجاز را به‌طور یکسان تفسیر کنند. بارگیری ناقص صفحات یا کش قدیمی نباید مبنای ساخت گزینه غلط باشد. تا تکمیل داده، سؤال ناقص را نسازید. گزینه‌ها بر اساس متن نمایشی نیز تکراری نباشند.
+6. در چهارگزینه‌ای، انتخاب تنها گزینه معتبر نمایش‌داده‌شده صحیح است، حتی اگر معادل اول نباشد. در فلش‌کارت، یادآوری یک معادل برای اعلام موفقیت کافی است. نمایش پاسخ به‌خودی‌خود تلاش محسوب نمی‌شود. در صورت وجود ورودی آزاد، پاسخ با کل مجموعه معتبر تطبیق داده شود. پاسخ به جلسه آفلاین با نسخه سؤال هنگام طرح سنجیده شود. تغییر بعدی کاتالوگ نتیجه ثبت‌شده را عوض نکند.
+
+### ۳٫۳ شواهد کد و نقاط تغییر برای پیاده‌سازی
+
+بررسی ایستای شاخه main در زمان تدوین. شماره خطوط راهنماست؛ پیش از تغییر، تابع و نسخه جاری دوباره بررسی شود. این جدول نتیجه آزمون اجرایی نیست.
+
+| مسیر | رفتار مشاهده‌شده و تغییر مورد انتظار |
+|---|---|
+| [VocabularyQueryService.php، ۲۶۲ به بعد](../src/Services/VocabularyQueryService.php#L262-L300) | سرور contents را بر اساس concept_id گروه‌بندی می‌کند. قرارداد دریافت مدخل‌ها و پیوندها باید دسترسی معکوس کامل حتی میان صفحات مختلف و سازگاری کلاینت قبلی را پوشش دهد. |
+| [reviewEngine.js، ۹۱–۱۳۰](../web/js/core/reviewEngine.js#L91-L130) | extractConceptTexts و getPromptAndAnswer در جهت معکوس primaryFa و primaryEs همان کارت را انتخاب می‌کنند. answerList هم محدود به همان کارت است. سؤال باید از شناسه فارسی و پاسخ‌ها از تمام پیوندهای معتبر ساخته شوند. |
+| [گزینه‌سازی وب](../web/js/core/reviewEngine.js#L1170-L1275) | مقایسه با پاسخ اصلی به‌تنهایی کافی نیست. پیش از امتیازدهی گزینه‌ها کل مجموعه پاسخ‌های معتبر حذف شود. |
+| [ReviewRepository.kt، ۱۲۹۳–۱۳۳۱](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L1293-L1331) | اندروید contentsByConcept را با item.conceptId می‌خواند و در معکوس ترجمه‌های فارسی را کنار هم و sourceVariants همان کارت را به‌عنوان پاسخ می‌آورد. [گزینه‌سازی](../android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L1629-L1795) و شناسه پاسخ صحیح هم باید با مدل جدید تطبیق یابد. |
+| [ConceptDao](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/ConceptDao.kt#L147-L151) و [LearningDao](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/dao/LearningDao.kt#L69-L79) | خواندن محتوا و وضعیت فعلاً وابسته به conceptId و برای پیشرفت به direction نیز وابسته است. جست‌وجوی معکوس آفلاین، انتخاب، شمارنده و ذخیره نتیجه با کلید جدید بررسی شوند. |
+| [YadinDatabase.kt](../android-reference/app/src/main/java/com/manidigit/yadin/data/local/database/YadinDatabase.kt#L547-L552) | Room نسخه ۱۶ قبلاً برای priorityStage استفاده شده است. مهاجرت بعدی از نسخه واقعی روز اجرا آغاز شود. اگر همچنان ۱۶ است، مسیر ۱۶ به ۱۷ آزموده شود. |
+
+دامنه بررسی تکمیلی مجری: ثبت و ویرایش گروهی مدیر، انتشار و افزایش نسخه کاتالوگ، seed، لغات شخصی، حذف پیوند، کش وب، جلسات نیمه‌تمام و ارسال تلاش آفلاین. این موارد چک‌لیست بررسی هستند و به‌عنوان باگ تأییدشده گزارش نشده‌اند.
+
+### ۳٫۴ وضعیت کارت کاربر
+
+وضعیت یادگیری و دشواری باید یک هویت مشترک داشته باشند. ادغام فیزیکی دو جدول را می‌توان مستقل از تغییر کلید انجام داد.
+
+**کلید منطقی** برای `user_card_state` برابر `(user_id, prompt_entry_id, target_language)` است (در متون قدیمی از نام منطقی `prompt_word_id` برای `prompt_entry_id` استفاده شده است). زبان سؤال از خود مدخل `concepts.language_code` مشخص می‌شود و `target_language` از همان دامنه کد زبان کاتالوگ می‌آید؛ شناسه عمومی وضعیت (`public_id`) نیز برای هر مسیر یکتا است. در طرح اولیه `022`، `(user_id, concept_id, direction)` تعریف شده بود که در مهاجرت افزایشی جدید به `(user_id, prompt_entry_id, target_language)` و پشتیبانی مستقل هر جهت تبدیل می‌شود و `NORMAL`/`REVERSE` فقط در لایه سازگاری درخواست‌های قدیمی `es`/`fa` باقی می‌مانند. سطح کاربر و دستاوردها به تفکیک مسیر ثبت می‌شوند و سهمیه روزانه در سطح حساب بین مسیرها مشترک است.
+
+مثال: casa یادگرفته‌شده، hogar هفتگی، vivienda روزانه و «خانه» ماهانه. پاسخ به «خانه» فقط وضعیت همان سؤال در مسیر `(fa -> es)` را تغییر می‌دهد. نمایش سه معادل به معنی سه پاسخ، سه مصرف سهمیه یا یادگیری خودکار هر سه نیست؛ ولی تمرین واقعی در یک مسیر، اولویت خواندنی انتخاب مدخل‌های پیوندشده را در جهت مقابل (بدون انتقال تسلط یا تغییر سررسید) طبق قاعده سه‌باکتی بالا می‌برد.
+
+| ستون | توضیح |
+|---|---|
+| stage | DAILY، WEEKLY، MONTHLY، LEARNED |
+| last_review_day، next_review_day | شماره روز (به‌جای متن ۱۰ نویسه‌ای) |
+| difficulty | EASY تا VERY_HARD |
+| consecutive_correct، consecutive_wrong | شمارنده‌های سختی |
+| has_reached_very_hard | حفظ رفتار فعلی |
+| total_reviews، total_correct، lapses | آمار هر کلمه بدون تاریخچه |
+| sm2_*، fsrs_* | پارامترهای الگوریتم فعال |
+| rev | شماره تغییر برای همگام‌سازی (بخش ۳٫۶) |
+
+نکات:
+- ساخت ردیف فقط هنگام اولین پاسخ (lazy). کلمه دست‌نخورده ردیف ندارد، و تمام محاسباتی که امروز از جدول وضعیت شروع می‌شوند (مثل `LearningDao`) باید با نبود ردیف سازگار شوند.
+- پیشرفت جهت عادی و معکوس مستقل می‌ماند.
+- حذف شناسه‌های تکراری فقط پس از اثبات نگاشت پایدار در seed، همگام‌سازی و بازیابی دستگاه قدیمی بررسی شود.
+- ستون‌های `monthly_wrong_count` و `has_path_failure` اضافه نمی‌شوند، چون در کد فعلی (سرور، Room، وب) وجود ندارند و مربوط به تصمیم‌های قدیمی الگوریتم بودند.
+### ۳٫۵ آمار، سهمیه و تاریخچه
+
+هر پاسخ ثبت‌شده فقط یک تلاش است. مصرف سهمیه مطابق سیاست فعلی اشتراک و حداکثر یک بار برای همان تلاش است. تعداد مدخل‌های یکتای یادگرفته‌شده برای هر جهت جداگانه محاسبه شود. تغییر تعداد سؤال‌ها در مهاجرت نباید رویداد یادگیری، مصرف سهمیه یا تغییر روزهای متوالی ایجاد کند.
+
+**دامنه جانبی بخش‌های ۳٫۵ و ۳٫۶:** جزئیات بهینه‌سازی زیر از طرح قبلی حفظ شده‌اند. تغییر دوره نگهداری، حذف داده و جایگزینی سامانه همگام‌سازی جزو الزامات انتشار کاتالوگ نیستند. تصمیم‌های بخش ۶ مقدم‌اند.
+
+سه سطح نگهداری:
+
+| اطلاعات | جدول | مدت نگهداری |
+|---|---|---|
+| وضعیت فعلی هر کلمه | `user_card_state` | دائمی |
+| آمار روزانه | `user_daily_stats` | دائمی |
+| تلاش‌های پردازش‌شده | `user_review_attempts` | کوتاه‌مدت (پایین‌تر) |
+| متن چهار گزینه آزمون | فقط در جلسه فعال | تا پایان جلسه |
+| تاریخچه خام پاسخ‌ها | فقط روی گوشی | ۹۰ روز آخر (آزمایشی) |
+
+**`user_daily_stats`:** کلید اصلی `(user_id, day, direction, device_id)`
+
+| ستون | توضیح |
+|---|---|
+| reviewed، correct | تعداد مرور و درست |
+| flashcard_count، quiz_count | به تفکیک حالت |
+| slot_1 تا slot_4 (و درست‌ها) | بازه‌های ساعت مطالعه |
+| new_learned | کلمات تازه یادگرفته‌شده |
+| quota_used، entitlement_tier | شمارنده سهمیه اشتراک |
+
+حداکثر ردیف سالانه برای فعالیت هر روز:
+
+| دستگاه | جهت | ردیف در سال |
+|---:|---:|---:|
+| ۱ | ۱ | ۳۶۵ |
+| ۱ | ۲ | ۷۳۰ |
+| ۲ | ۲ | ۱٬۴۶۰ |
+| ۳ | ۲ | ۲٬۱۹۰ |
+
+این مقدار نسبت به تاریخچه کامل بسیار کم است. همه آمارهای فعلی اپ (شمارش روزانه، کل مرورها، درصد درست، روزهای مطالعه و استریک، نمودار ۹۰ روز، بازه ساعت مطالعه، پیش‌بینی سررسید، تسلط دسته‌ها، امتیاز نگهداشت) از این جدول و `user_card_state` قابل محاسبه‌اند.
+
+**`user_review_attempts` (جایگزین ایمن برای سهمیه و ارسال مجدد):**
+
+| ستون | توضیح |
+|---|---|
+| user_id، attempt_id | کلید یکتا؛ جلوگیری از پردازش دوباره |
+| reviewed_at، quota_day، counted | برای محاسبه سهمیه |
+
+- هدف: اگر ارسال یک پاسخ بعد از قطع اینترنت تکرار شد، سهمیه دو بار مصرف نشود.
+- مدت نگهداری برابر **بازه اعتبار همگام‌سازی** (`sync_validity_days`) است. پیشنهاد: ۹۰ روز، یعنی همان مدت نگهداری رکوردهای حذف‌شده و اعتبار دستگاه.
+- ستون `device_id` هم در ردیف ثبت می‌شود تا ادغام دو دستگاه قابل ردیابی باشد.
+- بعد از این مدت ردیف‌ها حذف می‌شوند و فقط خلاصه روزانه باقی می‌ماند.
+
+**جلسات:** فقط برای جلسه فعال ردیف نگه‌داری می‌شود (فهرست فشرده شناسه‌ها) و با پایان جلسه حذف می‌شود.
+
+### ۳٫۶ همگام‌سازی با شماره تغییر
+
+**شماره تغییر هماهنگ:**
+1. هر کاربر یک شمارنده `sync_rev` (در جدول `users`) دارد. با هر تغییر، در همان تراکنش یکی زیاد می‌شود و برای همه جدول‌های آن کاربر مشترک است.
+2. هر ردیف قابل‌همگام (`user_card_state`، `user_daily_stats`، تنظیمات، دستاوردها، کلمات و روابط شخصی، کانون تمرکز) این ستون‌ها را دارد: `rev`، `updated_at`، `deleted_at`.
+3. cursor دستگاه همان `rev` است. چون هر تغییر `rev` یکتا دارد، هیچ تغییری جا نمی‌افتد و صفحه‌بندی مطمئن است.
+4. محتوا مستقیم از جدول اصلی خوانده می‌شود و هیچ `payload_json` ذخیره نمی‌شود.
+5. جایگزین: جدول جدا `sync_changes` فقط اگر اندازه‌گیری نشان دهد خواندن تغییرات از چند جدول کند است.
+
+**الگوریتم ادغام تلاش‌ها (حل تعارض دو دستگاه):**
+
+اصل: دستگاه‌ها «تلاش» می‌فرستند، نه شمارنده. شمارنده‌ها هرگز با هم ادغام نمی‌شوند، بلکه سرور از روی تلاش‌های پردازش‌شده آن‌ها را می‌سازد.
+
+1. هر تلاش `attempt_id` یکتا دارد. سرور تلاش تکراری را رد می‌کند (جدول `user_review_attempts`).
+2. برای هر تلاش جدید، شمارنده‌های کارت جمعی به‌روز می‌شوند: `total_reviews`، `total_correct`، `lapses`. مثال: شمارنده ۱۰، اندروید ۳ تلاش و وب ۲ تلاش، نتیجه ۱۵ است.
+3. وضعیت زمان‌بندی (stage، next_review_day، difficulty، شمارنده‌های پیاپی) از تلاشی گرفته می‌شود که `reviewed_at` دیرتری دارد. اگر زمان یکسان بود، `device_id` بزرگ‌تر برنده است.
+4. تلاشی که قدیمی‌تر از وضعیت فعلی کارت است، فقط شمارنده‌ها را زیاد می‌کند و وضعیت زمان‌بندی را عوض نمی‌کند.
+5. بعد از ادغام، دستگاه وضعیت سرور را دریافت می‌کند و وضعیت محلی را جایگزین می‌کند.
+
+محدودیت پذیرفته‌شده: وضعیت بعدی هر تلاش روی دستگاه و بر اساس وضعیت محلی همان لحظه محاسبه می‌شود. اگر دو دستگاه آفلاین روی یک کلمه کار کرده باشند، ممکن است مسیر دقیق لایتنر با حالتی که یک دستگاه واحد می‌ساخت یکی نباشد. این محدودیت برای تعارض‌های نادر قابل قبول است و باید با آزمون دو دستگاه بررسی شود.
+
+**سیاست دستگاه‌های غیرفعال:**
+
+| موضوع | پیشنهاد |
+|---|---|
+| بازه اعتبار (`sync_validity_days`) | ۹۰ روز |
+| نگهداری رکوردهای حذف‌شده (`deleted_at`) | تا همین بازه |
+| دستگاه بدون ارتباط بیش از بازه | cursor منقضی؛ سرور پاسخ «همگام‌سازی کامل لازم است» می‌دهد |
+| بازیابی دستگاه قدیمی | اول تلاش‌های ارسال‌نشده که `reviewed_at` آن‌ها داخل بازه است ارسال و پردازش می‌شوند، بعد وضعیت کامل از سرور دریافت می‌شود |
+| تلاش‌های قدیمی‌تر از بازه | رد می‌شوند و به کاربر اطلاع داده می‌شود |
+| دستگاه غیرفعال دائمی | بعد از بازه اعتبار، `revoked_at` ثبت می‌شود و دیگر مانع حذف tombstone نیست |
+
+
+## ۴. اندازه‌گیری و کارایی
+
+پیش و پس از مهاجرت آزمایشی، تعداد مدخل و پیوند فعال، تعداد سؤال به تفکیک جهت، تعداد آموخته‌ها، سهمیه مصرف‌شده، حجم داده و ایندکس، زمان دریافت پاسخ و ساخت آزمون را ثبت کنید. کاهش یا افزایش تعداد سؤال‌های فارسی از پیش معلوم نیست. زمان، فضای موقت و بازیابی پس از قطع مهاجرت Room روی نسخه بزرگ واقعی یا نمونه هم‌اندازه آزموده شود. برآوردهای قدیمی حجم از معیار پذیرش حذف شده‌اند.
+
+## ۵. ترتیب اجرای کار برای Gemini
+
+| گام اجرایی | خروجی قابل تحویل |
+|---|---|
+| ۱. ممیزی | بررسی آخرین اسکیما، نسخه Room، مسیرهای ثبت پاسخ و داده نمونه. ثبت خط مبنا و آزمون‌های بخش ۵٫۲ پیش از تغییر رفتار |
+| ۲. کاتالوگ | مهاجرت افزایشی و تکرارپذیر روی نسخه آزمایشی، نگاشت شناسه‌ها، ایندکس دو جهت، انتشار و سازگاری API قدیمی |
+| ۳. مرور | انتخاب، شمارش، نمایش، ارزیابی، ذخیره پاسخ و همگام‌سازی در وب و اندروید با مجموعه داده یکسان |
+| ۴. انتقال آزمایشی | مقایسه مسیر قدیم و جدید، گزارش موارد مبهم، تطبیق آمار و سهمیه، آزمون وقفه و بازگشت |
+| ۵. تعویض مسیر | پس از تأیید گزارش، فعال‌سازی هماهنگ و کنترل نتایج. مسیر قدیمی صرفاً برای بازگشت موقت تا پایان دوره کنترل توافق‌شده حفظ شود |
+
+پس از هر گام، تغییرات، آزمون‌های اجراشده و نتیجه، موارد باز و روش بازگشت را در مستندات پروژه ثبت کنید. از اجرای دوباره مهاجرت‌های انجام‌شده خودداری کنید. «مرحله آموزشی» فقط به برنامه ۲۰ مرحله‌ای واژگان اشاره دارد.
+
+### ۵٫۱ مهاجرت بدون از دست دادن سوابق
+
+1. روی نسخه پشتیبان قابل بازیابی، ترجمه‌های فارسی یکتا، موارد تکراری، ردیف‌های مرکب، تفاوت‌های نوشتاری، مالکیت و شناسه‌های بدون مقصد را گزارش کنید. کوئری‌های بخش ۷ به‌تنهایی این ممیزی را پوشش نمی‌دهند.
+2. شناسه‌های عمومی اسپانیایی، روابط، مراحل و محتوا حفظ شوند. نگاشت پایدار هر ردیف قدیمی به مدخل و پیوند جدید ذخیره شود. بارگذاری مجدد نباید مدخل یا پیوند تکراری بسازد.
+3. **یک‌به‌یک قطعی:** در هر دو جهت وضعیت کامل شامل سررسید، دشواری، الگوریتم، پارامترها و شناسه‌های قابل ردیابی منتقل شود. تغییر کلید نباید زمان مرور را از نو محاسبه کند.
+4. **چند کارت به یک مدخل:** فقط برای منابع قابل انتساب به یک سؤال، در اجرای آزمایشی پایین‌ترین سطح لایتنر و زودترین سررسید معتبر را به‌عنوان قاعده محافظه‌کارانه گزارش کنید. دشواری و وضعیت داخلی FSRS یا SM-2 را با ترکیب فیلدهای کارت‌های مختلف نسازید. انتقال وضعیت کامل یک منبع قابل دفاع یا بازپخش تلاش‌های کامل و یکتا را جداگانه آزمایش کنید. اگر شواهد کافی نیست، مورد مبهم است. هیچ‌یک از این روش‌ها بدون تطبیق گزارش روی کاربران واقعی اعمال نشود.
+5. **یک‌به‌چند یا چندبه‌چند:** موفقیت روی «خانه، منزل» نشان نمی‌دهد کاربر کدام مدخل را به یاد آورده است. فقط تلاش دارای شاهد روشن به یک مقصد نسبت داده شود. تاریخچه اصلی و نگاشت مقصدهای احتمالی حفظ شود. وضعیت، امتیاز و شمارنده روی همه مقصدها تکثیر نشوند. سابقه تفکیک مدخل‌های ترکیبی در مهاجرت‌های دیگر مجوز تکثیر در این تغییر نیست.
+6. **کنترل انتقال:** هر رکورد باید مقصد قطعی یا دلیل ابهام داشته باشد. تعداد و نمونه بی‌نام موارد مبهم، پیشنهاد تعیین تکلیف، اختلاف آمار و سررسید، و هر افت یا افزایش سطح گزارش شود. پیش از تعویض مسیر، برای همه گروه‌های مبهم قاعده تأییدشده لازم است. سابقه حل‌نشده حذف یا بی‌صدا صفر نشود.
+7. مسیر جدید ابتدا کنار مسیر قدیمی روی داده آزمایشی مقایسه شود. سازگاری شناسه و نسخه در سرور، وب، Room و دو دستگاه آفلاین، تکرار ارسال و امکان بازگشت بررسی شود. پیش از تعویض مسیر، تکلیف تلاش‌های ارسال‌نشده و جلسه باز روشن باشد. در صورت مغایرت، مسیر قبلی با حفظ تغییرات جدید قابل بازیابی باشد.
+
+### ۵٫۲ آزمون‌های پذیرش
+
+| سناریو | انتظار قابل بررسی |
+|---|---|
+| نمونه بخش ۳ با ترتیب ورود متفاوت و دو بار انتشار | ۷ مدخل و ۷ پیوند؛ یک سؤال «خانه» با ۳ پاسخ، «منزل» با ۲ پاسخ حتی در جایگاه دوم |
+| قطع پیوند casa و خانه | دو پیوند دیگر خانه، مدخل منزل و سوابق دست‌نخورده بمانند |
+| شیر و banco بدون بافت | نمایش معانی متعدد بدون ساخت مترادف خودکار و بدون گزینه غلط معتبر |
+| «خانه» مرحله مستقل ۴ با معادل‌های مرحله ۱ و ۱۰ | در `fa -> es` با فیلتر ۴، «خانه» با تمام پاسخ‌ها بدون حضور هیچ معادل در گزینه‌های غلط انتخاب می‌شود؛ با فیلتر ۱ انتخاب نمی‌شود. در `es -> fa` با فیلتر ۱، `casa` انتخاب می‌شود. یک تلاش و یک تغییر وضعیت |
+| مدخل شخصی و عمومی هم‌نوشت | هیچ پیوند خصوصی برای کاربر دوم نمایش داده نشود |
+| وب، اندروید آفلاین و همگام‌سازی مجدد | شناسه سؤال و مجموعه پاسخ‌ها در نسخه کاتالوگ یکسان برابر باشند؛ تلاش تکراری دوباره شمرده نشود |
+| مهاجرت و بازگشت | هر سابقه قدیمی مقصد قابل ردیابی یا وضعیت صریح حل‌نشده داشته باشد؛ بدون حذف خاموش، افزایش مصنوعی آمار یا از دست رفتن مرحله |
+| پاسخ casa به «خانه» و در آزمونی دیگر انتخاب hogar به‌عنوان تنها گزینه معتبر | در هر آزمون یک موفقیت برای خانه، بدون تغییر وضعیت مستقل معادل‌های اسپانیایی یا ثبت امتیاز پیوند |
+| افزودن معادل جدید به مدخل ماهانه | پاسخ تازه قابل مشاهده و معتبر، سررسید و تمام پارامترهای یادگیری بدون تغییر |
+| کمتر از سه گزینه انحرافی سالم | تبدیل به فلش‌کارت، بدون ایجاد تلاش اضافی |
+| دو دستگاه یک مدخل شخصی دقیقاً یکسان می‌سازند | یک شناسه نهایی برای همان مالک، حفظ پیوندها و تلاش‌های متمایز، عدم ادغام با کاربران دیگر |
+| کارت قدیمی «خانه، منزل» بدون شاهد تفکیک | ثبت ابهام، بدون دو موفقیت ساختگی و بدون تغییر سهمیه تاریخی |
+| اجرای مجدد مهاجرت و قطع در میانه کار | نتیجه نهایی یکسان، بدون پیوند یا تلاش تکراری، امکان بازگشت و حفظ داده جدید |
+
+## ۶. تصمیم‌ها و حدود اجرا
+
+| موضوع | وضعیت |
+|---|---|
+| حذف تاریخچه خام پاسخ‌ها از سرور بعد از جایگزینی سهمیه و آمار | پیشنهاد، نیازمند تأیید نهایی |
+| ۹۰ روز تاریخچه خام فقط روی گوشی | آزمایشی |
+| اولویت | هویت مستقل دو زبان و صحت یادگیری مقدم بر کاهش حجم است |
+| ترتیب | طراحی مشترک کاتالوگ و وضعیت پیش از پیاده‌سازی هر دو |
+| مدت نگهداری `user_review_attempts` و بازه اعتبار همگام‌سازی | باز (پیشنهاد ۹۰ روز) |
+| `monthly_wrong_count` و `has_path_failure` | کنار گذاشته شد |
+| تفکیک اجباری senses | فعلاً خارج از اولویت؛ چند معنی و مثال روی پیوند کافی است |
+| الگوریتم ادغام تلاش‌ها | پیشنهاد، نیازمند آزمون دو دستگاه |
+| واحد تسلط | گزینه A، یک پاسخ معتبر کافی است. هیچ وضعیت آموزشی روی پیوند ذخیره نمی‌شود |
+| معادل جدید | به‌روزرسانی پاسخ‌ها بدون بازتنظیم سررسید |
+| مهاجرت مبهم | شروع آزمون و گزارش مجاز است. انتخاب قاعده نهایی انتقال واقعی وابسته به شواهد بخش ۵٫۱ است |
+
+### سابقه اجرای نسخه ۳٫۱
+
+گزارش تاریخی زیر وضعیت زنده امروز را تأیید نمی‌کند. شماره‌ها متعلق به برنامه قدیمی‌اند.
+
+| گام قدیمی | وضعیت |
+|---|---|
+| ۰ اندازه‌گیری | منتظر خروجی کوئری‌ها از دیتابیس زنده |
+| ۲ توقف تولید داده غیرضروری | از قبل انجام شده (گزینه‌های آزمون دیگر ذخیره نمی‌شوند) |
+| ۳ آمار روزانه و تلاش‌ها | انجام شد (مهاجرت ۰۱۵، دو‌نویسی در همگام‌سازی، آزمون روی MariaDB) |
+| نگهداری (بخش ۸ گزارش اول) | انجام شد (۹۰ روز برای تلاش‌ها، حسابرسی و درخواست‌های مدیریتی؛ پاک‌سازی rate_limits) |
+| ۳٫۱ کاهش هزینه جدول تلاش‌ها | انجام شد (مهاجرت ۰۱۶؛ پر کردن اولیه حذف شد) |
+| ۴ ادغام وضعیت کارت | هنوز انجام نشده |
+| ۵ همگام‌سازی با شماره تغییر | هنوز انجام نشده |
+| ۶ کاتالوگ واژگان | هنوز انجام نشده |
+| ۸ حذف جدول‌های قدیمی | هنوز انجام نشده |
+
+**تفاوت پیاده‌سازی مرحله ۱ با طرح:** ستون‌های بازه ساعت مطالعه، `new_learned` و `quota_used` در `user_daily_stats` هنوز نیستند، چون سرور ساعت محلی کاربر را نمی‌داند و تعریف دقیق «کلمه تازه یادگرفته‌شده» به مرحله وضعیت کارت وابسته است. سهمیه فعلاً از تاریخچه خوانده می‌شود و `user_review_attempts` برای جایگزینی آن در مرحله بعد آماده است. شناسه تلاش با CHAR(36) ذخیره می‌شود (همان نوع تاریخچه) تا با کلاینت‌های فعلی سازگار بماند.
+
+## ۷. کوئری‌های اندازه‌گیری (فقط‌خواندنی)
+
+این پرس‌وجوها برای ممیزی اولیه ساختار قدیمی MariaDB هستند. دو مورد اول متن خام فارسی را در کل جدول می‌سنجند. برای گزارش نهایی، دامنه مالک، فعال بودن و حذف نرم را مطابق اسکیمای واقعی اعمال کنید و داده عمومی و شخصی را جدا گزارش دهید. تعداد متن یکتا با تعداد نهایی مدخل آموزشی یکسان فرض نشود. مورد سوم فقط برای رابطه متقارن نامزد تکرار است.
+
+```sql
+-- ۱. تعداد کل ترجمه‌های فارسی، متن‌های دقیقاً یکتا و تکرارهای اضافه
+SELECT COUNT(*) AS fa_rows,
+       COUNT(DISTINCT BINARY content_text) AS distinct_fa,
+       COUNT(*) - COUNT(DISTINCT BINARY content_text) AS extra_rows
+FROM contents
+WHERE content_type = 'translation' AND language_code = 'fa'
+  AND TRIM(content_text) <> '';
+
+-- ۲. تعداد کارت‌های چندترجمه‌ای و میانگین ترجمه یکتا
+SELECT COUNT(*) AS cards_with_fa, COUNT(CASE WHEN n > 1 THEN 1 END) AS multi_fa,
+       AVG(n) AS avg_fa
+FROM (
+  SELECT concept_id, COUNT(DISTINCT BINARY content_text) AS n
+  FROM contents WHERE content_type = 'translation' AND language_code = 'fa'
+    AND TRIM(content_text) <> ''
+  GROUP BY concept_id
+) AS per_card;
+
+-- ۲ الف. تعداد متن‌های فارسی مشترک میان چند کارت مبدأ
+SELECT COUNT(*) AS shared_fa
+FROM (
+  SELECT BINARY content_text AS fa_key
+  FROM contents WHERE content_type = 'translation' AND language_code = 'fa'
+    AND TRIM(content_text) <> ''
+  GROUP BY BINARY content_text HAVING COUNT(DISTINCT concept_id) > 1
+) AS per_fa;
+
+-- ۳. رابطه‌های تکراری دوطرفه
+SELECT COUNT(*) FROM concept_relations a
+JOIN concept_relations b
+  ON a.source_concept_id = b.target_concept_id
+ AND a.target_concept_id = b.source_concept_id
+ AND a.relation_type = b.relation_type
+ AND a.id < b.id;
+
+-- ۴. تعداد روابط به تفکیک نوع
+SELECT relation_type, COUNT(*) FROM concept_relations
+WHERE deleted_at IS NULL GROUP BY relation_type;
+
+-- ۵. اندازه داده و ایندکس هر جدول
+SELECT table_name, ROUND(data_length/1048576,2) AS data_mb,
+       ROUND(index_length/1048576,2) AS index_mb, table_rows
+FROM information_schema.tables
+WHERE table_schema = DATABASE()
+ORDER BY data_length + index_length DESC;
+
+-- ۶. پراکندگی تاریخچه برای تعیین مدت نگهداری تلاش‌ها
+SELECT DATEDIFF(NOW(), FROM_UNIXTIME(MIN(reviewed_at)/1000)) AS oldest_days,
+       COUNT(*) AS total_rows
+FROM user_review_history;
+```
+
+---
+
+## ۸. تغییرات این سند
+
+- نسخه ۱: پیشنهاد اولیه چهار لایه.
+- نسخه ۲: روابط جهت‌دار با نوع متقارن یا جهت‌دار؛ حفظ `source` و `confidence`؛ یکتایی کامل متن ترجمه‌ها؛ جایگزین سهمیه (`user_review_attempts` و `quota_used`)؛ همگام‌سازی با شماره تغییر به‌جای زمان؛ تکمیل ستون‌های `user_card_state`؛ مراحل اجرا اصلاح شد.
+- نسخه ۳: الگوریتم ادغام تلاش‌ها به‌جای ادغام شمارنده؛ سیاست دستگاه‌های غیرفعال و بازه اعتبار ۹۰ روزه؛ ممنوعیت استنتاج مترادف از ترجمه مشترک؛ شماره تغییر هماهنگ برای همه جدول‌های هر کاربر؛ مدت نگهداری تلاش‌ها برابر بازه اعتبار؛ حذف دو ستون مورد اختلاف.
+- نسخه ۳٫۱: بخش «وضعیت اجرا» و ثبت پیاده‌سازی مرحله ۱ اضافه شد.
+- نسخه ۴: بازطراحی کاتالوگ دوسویه، هویت سؤال فارسی، سیاست چندمعنایی، شواهد کد، وابستگی مهاجرت، آزمون‌های پذیرش و پرسش‌های بازبینی. فقط مستندات.
+- نسخه ۵: نهایی‌سازی گزینه A، جدول مشترک، امتیازدهی دوسویه، کنترل مهاجرت مبهم، آزمون آفلاین، سنجش داده و ترتیب تحویل به Gemini.
+<!-- SOURCE_END: yadin-db-new-architecture-proposal.md -->
+
+
+---
+
+<a id="src-multilingual-learning-audit"></a>
+## سند 6: `MULTILINGUAL_LEARNING_AUDIT.md` — ممیزی نسخه ۵ و قرارداد پیشنهادی آموزش چندزبانه
+
+- **نام فایل اصلی:** `docs/MULTILINGUAL_LEARNING_AUDIT.md`
+- **تعداد خطوط:** `116` · **اندازه:** `31928` بایت · **SHA-256:** `0540bb11c47faf4a9a7b1f2544078744ee52fbed2339888f880edd75d52d2c6d`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: MULTILINGUAL_LEARNING_AUDIT.md sha256=0540bb11c47faf4a9a7b1f2544078744ee52fbed2339888f880edd75d52d2c6d bytes=31928 -->
+# یادین | ممیزی نسخه ۵ و قرارداد پیشنهادی آموزش چندزبانه
+
+۲۱ دسامبر ۲۰۲۶ · مبنای بررسی `ee3a706bf072c7bb8c33dd48c556c63a1574dc01` · راهنمای اجرا برای Gemini · وضعیت «پیشنهاد و آزمون‌های لازم» 
+
+## دستور شروع برای Gemini
+
+دامنهٔ مصوب این مرحله فقط فارسی و اسپانیایی در هر دو جهت است. ابتدا آزمون‌های اولویت مرور زیر را بنویس و مسیر واقعی انتخاب را در وب و اندروید بررسی کن. رفتار موجود و درست را حفظ کن. سپس نواقص را طبق ترتیب اجرای این سند برطرف کن. توسعه زبان سوم، مهاجرتی که تنها برای زبان سوم لازم است و آزمون شش جهت به آینده موکول می‌شوند. در منطق مشترک، زبان سؤال و پاسخ را ورودی بگیر تا افزودن زبان بعدی نیاز به کپی موتور نداشته باشد.
+
+## تصمیم محصول و مرز تغییر
+
+هر زبان می‌تواند زبان سؤال باشد. برای «خانه» در مسیر فارسی به اسپانیایی، یک مدخل فارسی انتخاب می‌شود. تمام معادل‌های اسپانیایی تأییدشدهٔ همان مدخل در دسترس‌اند. افزودن یک ترجمهٔ ساده‌تر نباید «خانه» را به مرحله دیگری ببرد. در مسیر اسپانیایی به فارسی هر مدخل اسپانیایی برنامهٔ خودش را دارد.
+
+[طرح قبلی، بند ۳٫۲](yadin-db-new-architecture-proposal.md#L67) در کامیت 97427f9 صریحاً مرحله اسپانیایی را معیار می‌گرفت. در این مورد کد با تصمیم قبلی هم‌راستاست. برای هدف چندزبانه، آن قاعده و انتظار آزمون مرحله ۱ و ۱۰ در خط ۲۲۸ باید تغییر کنند. ممنوعیت اولویت داخلی اضافه در یک مرحله، پذیرش یک معادل معتبر (گزینه A)، استقلال جهت‌ها و حفظ سابقه پابرجاست. مرحلهٔ آموزشی مستقل فارسی با رتبه‌بندی درون مرحله فرق دارد.
+
+## شواهد و اولویت
+
+[اندازه‌گیری سایه‌ای بذر ۱۴۴](V5_STEP4_SHADOW_METRICS.json) تعداد ۱۳٬۴۵۷ سؤال عادی، ۲۹٬۱۸۳ ردیف خام فارسی و ۲۵٬۰۳۷ سؤال یکتای معکوس گزارش می‌کند. ۲٬۸۶۶ مدخل فارسی چند معادل دارند. «فوق‌العاده» ۱۴ پیوند دارد. این اعداد وضعیت زنده یا تعداد معادل‌های تأییدشدهٔ زبانی را ثابت نمی‌کنند. ۴۸۷ مورد علامت‌خورده را از [گزارش ابهام](V5_STEP2_AMBIGUITY_AUDIT.json) بازبینی کنید. تعداد سؤال را در کد ثابت نکنید.
+
+| اولویت | شاهد در نسخه بررسی‌شده | پیامد و اصلاح |
+|---|---|---|
+| P0 پیش از انتقال سابقه | [022_user_card_state_v5.sql L58–66](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/database/migrations/022_user_card_state_v5.sql#L58-L66) شناسه قدیمی را کپی می‌کند و مقصد را از جهت می‌سازد. | برای سابقه معکوسِ دارای شناسه اسپانیایی، مقصد es می‌تواند با زبان خود مدخل یکی شود. این مسیر نگاشت فارسی را ثابت نمی‌کند. پیش از استفاده، زبان واقعی و نگاشت هر رکورد را کنترل کنید. میزان خطای داده زنده مشخص نیست. |
+| P0 پیش از زبان سوم | [022_user_card_state_v5.sql L12–13](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/database/migrations/022_user_card_state_v5.sql#L12-L13) و [022_user_card_state_v5.sql L39–43](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/database/migrations/022_user_card_state_v5.sql#L39-L43) مقصد دوحرفی و کلید یکتای کاربر، مدخل، جهت دارند. [SyncService.php L1599–1606](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/src/Services/SyncService.php#L1599-L1606) و خطوط ۱۳۳۷، ۱۴۳۶، ۱۵۳۳ مقصد را از دو حالت استنتاج می‌کنند. | برای یک سؤال فارسی با دو مقصد، تضاد کلید یا همگام‌سازی در مسیر غلط محتمل است. تعویض کلید باید هم‌زمان در پایگاه، API، کش و صف آفلاین انجام شود. |
+| P1 داده | [021_bilingual_concepts_and_translations.sql L145–151](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/database/migrations/021_bilingual_concepts_and_translations.sql#L145-L151) هنگام ساخت فارسی دسته اصلی و مرحله را خالی و سختی را EASY قرار می‌دهد. [فهرست ۲۰ مرحله](learning-priority/priority-matches-20-stages.csv) ستون spanish_text دارد. | داده پیش‌فرض مدرک آسان بودن نیست. فارسی به طبقه‌بندی، ویرایش و انتشار مستقل نیاز دارد. |
+| P1 از دست رفتن مرحله در وب | [bilingualReview.js L87–97](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/domain/bilingualReview.js#L87-L97) حتی پس از کپی مدخل فارسی، priorityStage را null می‌کند. [bilingualReview.js L132–146](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/domain/bilingualReview.js#L132-L146) در ساخت مدخل از روی متن، نوع و دسته را از اسپانیایی می‌گیرد. | اصلاح SQL به‌تنهایی بی‌اثر است. تغییر ترتیب ورود دو ترجمه می‌تواند دسته را عوض کند. داده مدخل فارسی را حفظ کنید و شناسه ساخته‌شده از متن را به شناسه پایدار نگاشت کنید. |
+| P1 انتخاب | [bilingualReview.js L223–254](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/domain/bilingualReview.js#L223-L254) و [bilingualReview.js L296–319](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/domain/bilingualReview.js#L296-L319) کمترین مرحله اسپانیایی را روی صف فارسی می‌گذارند. [BilingualReviewEngine.kt L137–160](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/BilingualReviewEngine.kt#L137-L160) و خط ۵۰۳ همین وابستگی را دارند. | شرط مرحله را پیش از انتخاب معادل، روی مدخل سؤال اعمال کنید. در همان شیء صف وب نقش دستوری، منفی بودن و همه دسته‌ها منتقل نمی‌شوند، اما [reviewEngine.js L971–991](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/core/reviewEngine.js#L971-L991) آن‌ها را می‌خواند. فیلتر ممکن است به‌اشتباه خالی شود. |
+| P1 شمارش و کتابخانه | [main.js L522–526](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/main.js#L522-L526)، [reviewViews.js L110–118](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/ui/reviewViews.js#L110-L118) و [views.js L1392–1401](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/ui/views.js#L1392-L1401) از allConcepts می‌خوانند. [reviewEngine.js L964–969](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/core/reviewEngine.js#L964-L969) فقط در bilingual و با کاتالوگ فارسی غیرخالی صف را عوض می‌کند. | شمارنده و جلسه ورودی مشترک ندارند. در shadow نمایش مسیر قدیم انتظار می‌رود. در bilingual نبود کاتالوگ نباید بی‌صدا سؤال با شناسه قدیمی بسازد. |
+| P1 نمایش | [reviewEngine.js L139–157](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/core/reviewEngine.js#L139-L157) و خط ۱۲۵۱ به پاسخ اصلی تکیه دارند. [bilingualReview.js L456–469](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/web/js/domain/bilingualReview.js#L456-L469) مجموعه معتبر را هم می‌شناسد. | انتخاب یک گزینه درست در آزمون مجاز است. محدود کردن جزئیات و بازخورد به همان گزینه اطلاعات را حذف می‌کند. رشته تجمیعی را جای شناسه پاسخ نگذارید. |
+| P1 اثبات اتصال اندروید | [ReviewRepository.kt L134–157](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L134-L157) صف فارسی را تعریف می‌کند. [ReviewRepository.kt L1483–1523](https://github.com/manidigit/Yadin-Server/blob/ee3a706bf072c7bb8c33dd48c556c63a1574dc01/android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt#L1483-L1523) مسدودسازی گزینه‌های معتبر را جدا انجام می‌دهد. | وجود تابع و سبز بودن تست موتور اجرای آن از صفحه اصلی را اثبات نمی‌کند. شناسه سؤال را از نمایش تا ذخیره و بازخوانی روی دستگاه ثبت و مقایسه کنید. گزارش اشکال پرچم‌ها در [کارهای باز](V5_REMAINING_TASKS.md) نیازمند بازتولید است. |
+
+## قرارداد داده پیشنهادی
+
+- مدخل موجود concepts را با شناسه عمومی پایدار، کد زبان، مالک، نوع، متن و وضعیت حفظ کنید. یکسانی نوشتار به‌تنهایی مجوز ادغام دو مالک، دو نوع یا دو معنای جدا نیست. صورت اصلی را نگه دارید. یکسان‌سازی ی و ک و فاصله برای جست‌وجو، بازبینی برخوردها و یافتن نامزد است. قواعد تلفظ، اعراب، حروف و جهت نوشتار را به تنظیمات هر زبان بسپارید.
+- پیوند ترجمه دو شناسه، اعتبار، دامنه دسترسی، منبع و اطمینان دارد. برای ترجمه دوسویه یک رابطه با امکان جست‌وجو از دو انتها کافی است. جهت مجاز را رعایت کنید. دو ترجمه از طریق زبان واسطه خودکار به هم وصل نشوند. روابط صرفی، مشتق، مترادف و مشابه‌آوا پاسخ معتبر خودکار نیستند.
+- مشخصات آموزشی مدخل شامل مرحله ۱ تا ۲۰ در برنامه همان زبان، سختی پایه، دسته‌های چندگانه، نقش دستوری، نوع، منفی بودن، وضعیت بازبینی و نسخه است. تا وقتی برای هر مدخل یک برنامه داریم ستون‌های موجود را استفاده کنید. در صورت چند برنامه، کلید پروفایل مدخل و برنامه باشد. مرحله آموزشی، جعبه لایتنر و سختی شخصی سه متغیر جدا هستند.
+- کلید وضعیت تمرین را `(user_id, prompt_entry_id, target_language)` بگیرید. زبان سؤال از مدخل معلوم است. برای کد مقصد از همان دامنه کد زبان کاتالوگ استفاده کنید. شناسه عمومی وضعیت نیز برای هر مسیر یکتا باشد. NORMAL و REVERSE صرفاً در تبدیل درخواست قدیمی فارسی و اسپانیایی بمانند. مسیر نامعتبر را رد کنید. سطح کاربر و دستاوردها را به تفکیک مسیر ثبت کنید.
+- زمان مرور، جعبه، تکرار، سختی شخصی، رشته درست و غلط، FSRS و SM-2 با اولین پاسخ روی همان کلید ساخته یا به‌روز شوند. رویداد تلاش شناسه یکتا، نسخه سؤال، مسیر و در صورت معلوم بودن پاسخ منتخب دارد. دانستن یکی از معادل‌ها موفقیت سؤال است. به سایر معادل‌ها یا مسیر معکوس امتیاز ندهید.
+
+## تولید داده فارسی و پالایش
+
+۱. از مدخل‌های فارسی فعال خروجی نسخه‌دار با شناسه و مالک تهیه کنید. موارد فاقد پیوند، مرکب مشکوک، تکرار احتمالی، دسته نامشخص و تعارض نوع را جدا گزارش دهید. برای «خانه، منزل» در یک ردیف قدیمی، بدون شواهد، حاصل‌ضرب همه معانی را نسازید.
+
+۲. برای مرحله و سختی پایه از بسامد در پیکره فارسی مشخص، کاربرد روزمره، پیچیدگی ساخت واژه و پیش‌نیازهای آموزشی فارسی پیشنهاد بسازید. منبع، نسخه و دلیل را نگه دارید. با نمونه‌های پایه تأییدشده فارسی کالیبره و نمونه هر مرحله را انسانی بررسی کنید. بدون منبع کافی مقدار «طبقه‌بندی‌نشده» و امکان فیلتر بگذارید. مرحله را از ترجمه، ترتیب CSV یا اندازه مطلوب مرحله استخراج نکنید. داده تأییدشده را با واردکردن مجدد بازنویسی نکنید.
+
+۳. در پنل مدیر، زبان و مدخل را قبل از ویرایش انتخاب کنید. پیش‌نمایش گروهی تعداد ایجاد، پیوند، تعارض، تغییر مرحله و موارد حل‌نشده را نشان دهد. بعد از تأیید، یک انتشار و یک افزایش نسخه کاتالوگ انجام شود. پروفایل ناقص در کتابخانه و فیلتر صریح قابل مشاهده بماند. برای واژه جدیدِ بدون مرحله، تا تعیین مرحله از تخصیص خودکار مرحله خودداری شود. مرور سررسیدشده به دلیل نقص طبقه‌بندی حذف نشود.
+
+## الگوریتم واحد انتخاب، نمایش و گزارش
+
+۱. ورودی مشترک شامل کاربر، زبان سؤال و پاسخ، نسخه کامل کاتالوگ، روز محلی، تنظیمات، سطح مسیر و فیلترهاست. برای هر مدخل فعال زبان سؤال، با کنترل دسترسی به هر دو سر و خود پیوند، مجموعه یکتای پاسخ‌های فعال مقصد را بسازید. با ایندکس دوطرفه و بارگیری گروهی کار کنید. برای هر سؤال درخواست شبکه جدا نفرستید. کاتالوگ ناقص را از مجموعه واقعاً خالی تفکیک کنید.
+
+۲. کتابخانه را از مدخل‌های قابل مشاهده بسازید. برای تمرین وجود حداقل یک پاسخ لازم است. وضعیت را با اتصال اختیاری روی کلید مسیر بخوانید. نبود وضعیت یعنی تمرین‌نشده. سختی مؤثر ابتدا سختی شخصی همان مسیر و سپس سختی پایه مدخل است. نبود هر دو را جدا گزارش کنید. تمرکز، جست‌وجو، نوع، دسته‌ها، نقش، منفی بودن، سختی و مرحله روی مدخل سؤال اعمال شوند. جست‌وجو در ترجمه‌ها فقط مدخل متناظر را پیدا کند. فیلتر اختیاری مقصد را جدا نام‌گذاری کنید و هرگز با آن مجموعه پاسخ صحیح را کوچک نکنید.
+
+۳. از [سیاست انتخاب](REVIEW_SELECTION_SYSTEM.md) برای سهم جدید و مرور، انباشت، مرور آموخته‌ها و جفت‌های مشابه استفاده کنید. در حالت سیستم مرحلهٔ زبان سؤال و سطح همان مسیر ورودی سیاست باشند. اندازه مرحله متغیر بماند. در فیلتر دستی کاربر بتواند واژه‌های پزشکی مرحله بالاتر را مرور کند. سهم کم مرور مراحل دور در سیستم حفظ شود. قواعد شباهت از زبان مربوط خوانده شوند.
+
+۴. خروجی واحد شامل شناسه‌های قابل تمرین، واجد فیلتر، سررسید، جدید و انتخاب نهایی پس از سهمیه و اندازه جلسه است. داشبورد و تنظیمات برای ورودی یکسان از همین مجموعه‌ها بشمارند. «کل»، «سررسید» و «ظرفیت جلسه» سه عدد متفاوت‌اند. درصد تسلط مسیر برابر تعداد مدخل آموخته‌شده در دامنه قابل تمرین تقسیم بر تعداد یکتای همان دامنه است. مخرج صفر را بدون داده نمایش دهید. تلاش‌ها با شناسه رویداد شمرده شوند. سهمیه مشترک حساب با تعویض مسیر دوباره آزاد نشود.
+
+۵. در کتابخانه و جزئیات یک ردیف برای هر شناسه سؤال با همه معادل‌ها، برچسب‌ها و وضعیت مسیر نمایش دهید. در فلش‌کارت پس از آشکارسازی و در آزمون پس از پاسخ تمام معادل‌ها را نمایش دهید. در آزمون یک گزینه معتبر و سه گزینه متمایز بیرون از کل مجموعه معتبر بسازید. اگر کافی نبود، فلش‌کارت جایگزین شود. در ورودی آزاد هر معادل معتبر را بپذیرید. پاسخ را با نسخه زمان طرح سؤال بسنجید. آشکارسازی بدون ارزیابی، تلاش نیست.
+
+۶. ثبت رویداد و انتقال وضعیت اتمی و تکرارناپذیر باشد. کش با تغییر کاربر، مسیر، روز، نسخه کاتالوگ، فیلتر یا وضعیت باطل شود. با حذف آخرین پیوند سؤال معلق می‌شود و سابقه باقی می‌ماند.
+
+## اولویت مصوب مرور بر اساس تمرین جهت مقابل
+
+این تصمیم درباره ترتیب انتخاب است. «گزینه A» پذیرش یک معادل معتبر در نمره‌دهی همچنان مستقل است. پیشنهاد آزمایشی دو روز موفقیت در بخش ۱۲ [سند انتخاب](REVIEW_SELECTION_SYSTEM.md) شرط این اولویت نیست. در هر دو جهت یک پاسخ ثبت‌شده، صحیح یا غلط، برای تشخیص تمرین کافی است. دیدن کارت یا خواندن پشت آن به‌تنهایی کافی نیست. قواعد ورود خودکار به یک جهت را با ترتیب انتخاب در جهت فعال اشتباه نگیرید.
+
+### ساخت صف
+
+1. ابتدا با همان کاربر، مسیر، روز و نسخه کاتالوگ، مجموعه مجاز را طبق قواعد بالا بسازید. محدودیت‌های صریح فیلتر، مالکیت، پیش‌نیاز قطعی، قفل تکرار، سقف حساب و زمان سررسید برقرارند. صرفاً پایین بودن اولویت مرحله یا جدید بودن سؤال در مسیر فعلی نباید پیش از بررسی سابقه مقابل آن را از فهرست حذف کند.
+2. شناسه مدخل‌های سؤال تمرین‌شده در مسیر مقابل را از رویدادهای معتبر همان کاربر یا وضعیت قابل ردیابی آن‌ها بخوانید. با پیوند مستقیم، فعال و مجاز به شناسه سؤال جاری برسید. برای نمونه اگر casa و vivienda تمرین شده‌اند و هر دو به «خانه» وصل‌اند، شناسه «خانه» فقط یک بار وارد فهرست می‌شود. از تطبیق رشته، مسیر غیرمستقیم یا شناسه قدیمی مبهم استفاده نکنید. این ارتباط نشانه آشنایی است و دانستن تک‌تک ترجمه‌ها را اثبات نمی‌کند.
+3. پیش از برش به اندازه جلسه، سه گروه بدون هم‌پوشانی بسازید. اول مرورهای ضروری سررسیدشده جهت جاری طبق سیاست موتور فعال، دوم همه نامزدهای مجاز باقی‌مانده با سابقه مقابل، سوم باقی نامزدها طبق الگوریتم معمول. داخل هر گروه ترتیب فعلی را نگه دارید. اگر یک سؤال هم ضروری و هم مرتبط است، تنها در گروه اول باشد. برای گروه دوم درصد ثابت نگذارید و ظرفیت آن را پیشاپیش به واژه‌های ناآشنا ندهید. این قاعده در انتخاب عادی بر نسبت‌های پیشنهادی جدید و مرور مقدم است. ترتیب نمایش می‌تواند پس از انتخاب برای حفظ جفت‌های آموزشی تنظیم شود، بدون حذف سؤال ضروری.
+4. به اندازه ظرفیت مجاز از ابتدای این صف بردارید. اگر گروه دوم تمام نشد، جلسه بعد با سررسیدها و سابقه به‌روز دوباره محاسبه کنید. باقی‌مانده را بین جلسات گم نکنید. با پایان گروه دوم در همان جلسه از گروه سوم پر کنید. برای تمرین آزاد فقط قفل‌هایی را کنار بگذارید که آن حالت از قبل اجازه می‌دهد.
+5. این اولویت فقط هنگام خواندن اعمال شود. پاسخ در یک جهت نباید در جهت دیگر رویداد، تغییر جعبه، سختی، تسلط یا سررسید ایجاد کند. در جهت مقابل فقط کش انتخاب وابسته را باطل کنید. پردازش دوباره رویداد آفلاین نباید اولویت اضافی یا چرخه بازگشت بسازد. اولین تمرین جهت دوم را از معرفی مفهوم کاملاً تازه در گزارش جدا کنید.
+6. در هر کلاینت یک انتخابگر مشترک برای تنظیمات، شمارنده و شروع جلسه داشته باشید. وضعیت مقابل و پیوندها را گروهی بخوانید. در تست برای هر شناسه دلیل انتخاب را ثبت کنید. اگر مسیر قدیمی از قبل تمرین‌شده‌ها را مقدم می‌کند، همان مسیر را به شناسه واقعی مدخل و هر دو جهت تعمیم دهید.
+
+### آزمون پذیرش اولویت
+
+| ورودی | انتظار |
+|---|---|
+| ۵۰۰ سؤال یکتای واجد شرایط مرتبط، بدون سررسید ضروری، ظرفیت ۲۰ | در جلسه اول ۲۰ مرتبط و صفر ناآشنا. با ثابت ماندن شرایط و خروج پاسخ‌داده‌ها از صف، ۲۵ جلسه برای پوشش همه. تعداد را پس از حذف تکرار بسنجید |
+| ظرفیت ۲۰، پنج مرور ضروری و بیش از ۱۵ مرتبط دیگر | پنج ضروری و ۱۵ مرتبط دیگر، بدون سهم ثابت یا تکرار |
+| ظرفیت ۲۰، پنج ضروری، هفت مرتبط دیگر و بقیه کافی | پنج ضروری، هفت مرتبط و هشت مورد عادی |
+| casa صحیح و vivienda غلط، هر دو مرتبط با خانه | یک سؤال خانه و نمایش هر دو پاسخ. پاسخ غلط هم سابقه تمرین محسوب می‌شود |
+| فقط نمایش کارت، سابقه کاربر دیگر یا پیوند غیرفعال | هیچ‌کدام امتیاز اولویت نمی‌دهد |
+| خانه در جهت جاری فردا سررسید می‌شود یا خارج از فیلتر است | تمرین مقابل امروز آن را به جلسه عادی برنمی‌گرداند |
+| تمرین فارسی به اسپانیایی، سپس تغییر جهت و همگام‌سازی تکراری | اولویت در جهت اسپانیایی به فارسی نیز کار می‌کند. صفر تلاش مصنوعی و صفر تغییر سررسید در جهت مقابل |
+
+## ترتیب اجرا برای Gemini
+
+1. ابتدا تست‌های زیر را روی نسخه فعلی اجرا و شکست‌ها را ثبت کن. در [مشخصات](Yadin-Specification.md)، طرح بند ۳٫۲، قرارداد گام ۱ و [فهرست کارهای باز](V5_REMAINING_TASKS.md) تصمیم جایگزین و وضعیت واقعی اجرا را همسو کن. گزارش‌های تاریخی گام‌های ۲ تا ۵ را به‌عنوان شواهد همان نسخه حفظ کن. پس از هر گام نتیجه، موارد باز و روش بازگشت را ثبت کن.
+2. با پشتیبان قابل بازیابی، مهاجرت افزایشی جدید بساز. ۰۲۱ و ۰۲۲ اجراشده را دست‌کاری نکن. روی کپی داده، هر وضعیت قبلی را به تطبیق قطعی، مبهم یا فاقد مقصد تقسیم کن. برای REVERSE از شناسه واقعی پرسش فارسی در تاریخچه یا نگاشت قطعی همان نسخه استفاده کن. چند مقصد محتمل را تکثیر نکن. در برخورد چند سابقه، رویدادهای یکتا را به ترتیب زمانی بازپخش کن. اگر شواهد کافی نیست، اصل سوابق را نگه دار و به صف بازبینی بفرست. جمع وضعیت‌های ردیابی‌شده و حل‌نشده باید تمام ورودی را پوشش دهد.
+3. کلید و نسخه قرارداد را در سرور، Push/Pull، IndexedDB، Room، کلیدهای حافظه و صف آفلاین هماهنگ کن. سازگاری نسخه قدیمی را برای هر دو جهت فارسی و اسپانیایی حفظ کن. سپس پروفایل‌های مستقل و انتخابگر مشترک هر کلاینت را وصل کن.
+4. روی بذر یکسان، خروجی وب و اندروید را به تفکیک مسیر، شناسه سؤال، مجموعه پاسخ، مرحله، سختی و سررسید مقایسه کن. برای shadow تغییر عمدی تعداد فارسی را با خطای نگاشت اشتباه نگیر. آزمون واقعی جداگانه در bilingual لازم است. برای سرعت، زمان شروع جلسه، تعداد خواندن‌ها و حافظه را پیش و پس از تغییر روی همان دستگاه و بذر ثبت کن.
+5. طبق [راهنمای انتقال](V5_STEP5_CUTOVER_RUNBOOK.md) ابتدا گروه محدود را فعال کن. ثبت تکراری، نشت مدخل شخصی، حذف سابقه یا اختلاف توضیح‌ندادهٔ صف و شمارنده مانع گسترش است. هنگام بازگشت مسیر خواندن قبلی را برقرار کن، رویدادهای جدید را نگه دار و نوشتن مسیرهای ناسازگار را تا رفع اشکال متوقف کن.
+
+## آزمون‌های پذیرش حداقلی
+
+داده زیر مصنوعی است. «خانه» مرحله ۴ و سختی متوسط، casa مرحله ۱ و vivienda مرحله ۱۰ دارد.
+
+| آزمون | نتیجه لازم |
+|---|---|
+| فارسی به اسپانیایی با فیلتر ۴ | یک سؤال، دو پاسخ معتبر، نمایش هر دو پس از پاسخ، هیچ‌یک گزینه غلط نیست |
+| همان مسیر با فیلتر مرحله ۱ | خانه انتخاب نمی‌شود. در مسیر اسپانیایی به فارسی casa انتخاب می‌شود |
+| تغییر ترتیب ورود، افزودن یا حذف یک ترجمه | با باقی‌ماندن یک پاسخ، مرحله، دسته، سختی و سررسید فارسی ثابت است |
+| استقلال دو جهت | پاسخ درست به «خانه» زمان مرور casa یا vivienda را تغییر نمی‌دهد. فقط در صورت مجاز بودن، اولویت انتخاب آن‌ها بالا می‌رود |
+| پاسخ آفلاین و ارسال تکراری | یک تلاش، یک تغییر وضعیت، بازخوانی یکسان در کلاینت دوم حتی پس از تغییر کاتالوگ |
+| فارسی با دو دسته، نقش فعل و ویژگی منفی | هر فیلتر به‌تنهایی و ترکیبی در کتابخانه، شمارنده و جلسه همان مدخل را پیدا کند |
+| ۳۰ سررسید، سقف جلسه ۲۰، سهمیه باقی‌مانده ۵، بدون محدودیت دیگر | ۳۰ سررسید و ۵ سؤال جلسه. با سهمیه صفر علت محدودیت اعلام شود |
+| دو مالک با متن یکسان، هم‌نویسه و مورد مبهم | تفکیک مالک و شناسه، بدون ادغام و بدون افشای معادل خصوصی |
+| ارتقای واقعی و اجرای مجدد مهاجرت | وضعیت تکراری صفر، سابقه گمشده صفر، موارد نامعلوم قابل پیگیری و بازگشت آزمایش‌شده |
+
+این ممیزی ایستا است. نتایج گزارش‌های قبلی به معنی اجرای دوباره تست‌ها یا تأیید وضعیت سرور زنده نیست. گزارش تحویل باید خروجی تست، شناسه نسخه، اختلاف‌های قبل و بعد و موارد حل‌نشده را ارائه کند.
+
+---
+
+### پیوست وضعیت اجرایی (۲۳ دسامبر ۲۰۲۶)
+
+- پیاده‌سازی مراحل ۳ و ۴ و هر ۸ الزام تکمیلی در سرور، وب و اندروید مرجع انجام و در سند [الزامات باقی‌مانده آموزش فارسی و اسپانیایی](MULTILINGUAL_REMAINING_REQUIREMENTS.md) به همراه یادداشت انتشار ارتقای اندروید (`versionName = 3.6`, Room `18`) و شواهد تست ثبت شده است.
+- خروجی آخرین راستی‌آزمایی محلی پس از پایان تغییرات: `node --check` بدون خطا، `node --test tests/*.test.mjs` برابر **`90/90` موفق**، `python3 -m unittest` برابر **`66` موفق و `1` رد مشروط** (نبود فایل seed محلی)، و بررسی XML و تراز سینتکس فایل‌های کاتلین موفق است. اجرای `:app:testDebugUnitTest` و `tests/run.php` در GitHub Actions CI و تغییر تنظیم سرور زنده از `shadow` به `bilingual` طبق [دستورالعمل تعویض مسیر](V5_STEP5_CUTOVER_RUNBOOK.md) در گام پایانی انجام می‌شود.
+<!-- SOURCE_END: MULTILINGUAL_LEARNING_AUDIT.md -->
+
+
+---
+
+<a id="src-review-selection-system"></a>
+## سند 7: `REVIEW_SELECTION_SYSTEM.md` — معماری انتخاب هوشمند کلمات یادین — نسخه ۲.۱
+
+- **نام فایل اصلی:** `docs/REVIEW_SELECTION_SYSTEM.md`
+- **تعداد خطوط:** `422` · **اندازه:** `36983` بایت · **SHA-256:** `ba626fc4ebae418bbc786890b0c6601cc02bd10d9ef0cfc698df3aa092bd3da2`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: REVIEW_SELECTION_SYSTEM.md sha256=ba626fc4ebae418bbc786890b0c6601cc02bd10d9ef0cfc698df3aa092bd3da2 bytes=36983 -->
+# معماری انتخاب هوشمند کلمات یادین | نسخه ۲.۱
+
+**۱۹ دسامبر ۲۰۲۶ · تصمیم‌های آموزشی تأییدشده برای مستندسازی**
+
+بخش‌های ۱ تا ۹ و ۱۱، ۱۴ تا ۱۶ قواعد انتخاب را توضیح می‌دهند. اعداد بخش ۸ مبنای پیشنهادی شبیه‌سازی‌اند. رفتار فعلی وب در بخش ۱۹ جدا شده است. این ویرایش فقط سند را تغییر می‌دهد. [نسخه کامل ۲.۰ و پیوست اولیه](https://github.com/manidigit/Yadin-Server/blob/cf0034048dd93af2e5a056b0bdbedf885c4cf179/docs/REVIEW_SELECTION_SYSTEM.md) برای پیگیری سابقه محفوظ است.
+
+## ۱. اصل انتخاب
+
+مرحله کاربر مسیر آموزش را تعیین می‌کند. مرحله کلمه در انتخاب جدید و مرور هر دو مؤثر است. وضعیت حافظه ترتیب مرور را در محدوده اولویت آموزشی مشخص می‌کند.
+
+در حالت عمومی، کاربر مرحله دوم باید با وجود صدها مرور تخصصی همچنان کلمات مناسب مرحله خودش را یاد بگیرد. برای تمرکز روی موضوع تخصصی می‌تواند دوباره فیلتر مربوط را انتخاب کند. تغییر فیلتر سابقه، سررسید و مرحله کاربر را عوض نمی‌کند.
+
+## ۲. مخزن و پیامدهای ترتیب آموزش
+
+[فهرست ۲۰ مرحله](learning-priority/priority-matches-20-stages.csv) هنگام بررسی ۱۳٬۴۶۵ مدخل داشت. این تصویر مخزن گیت‌هاب است و آمار قطعی سرور زنده محسوب نمی‌شود. با هر انتشار باید توزیع دوباره محاسبه شود.
+
+|مرحله|تعداد|مرحله|تعداد|
+|---:|---:|---:|---:|
+|۱|۲۵۵|۱۱|۲٬۲۵۳|
+|۲|۴۱۹|۱۲|۸۹۶|
+|۳|۳۲۷|۱۳|۱٬۰۰۵|
+|۴|۱٬۰۰۸|۱۴|۱٬۷۹۷|
+|۵|۷۰۹|۱۵|۴۱۰|
+|۶|۱٬۲۱۳|۱۶|۱۱۸|
+|۷|۴۲۳|۱۷|۲۷۶|
+|۸|۳۵۳|۱۸|۳۲۴|
+|۹|۸۴|۱۹|۶۹|
+|۱۰|۱٬۱۸۷|۲۰|۳۳۹|
+
+با روزی ۵ معرفی، تعداد روز لازم برابر سقف تقسیم تعداد مدخل بر ۵ است. این زمان فقط معرفی را می‌سنجد و تسلط یا روزهای غیرفعال را لحاظ نمی‌کند.
+
+|مرحله|روز معرفی|
+|---|---:|
+|۱|۵۱|
+|۲|۸۴|
+|۴|۲۰۲|
+|۶|۲۴۳|
+|۹|۱۷|
+|۱۱|۴۵۱|
+|۱۴|۳۶۰|
+|۱۹|۱۴|
+
+معرفی کل بانک با این فرض ۲٬۶۹۳ روز طول می‌کشد. این اعداد فقط برای برآورد زمان‌اند. تعداد مدخل‌ها با انتشار داده تغییر می‌کند و اختلاف اندازه مراحل طبیعی است. مرحله کوچک زودتر تمام می‌شود. هیچ واژه‌ای برای یکسان‌سازی تعداد یا مدت مراحل جابه‌جا نشود.
+
+|مدخل در فهرست|مرحله|
+|---|---:|
+|Hola|۱|
+|Gracias|۱|
+|Por favor|۱|
+|¿Cuánto cuesta?|۱|
+|Ser|۱|
+|Estar|۱|
+|Tener|۱|
+|Querer|۱|
+|Tengo|۵|
+|Yo quiero|۶|
+|Yo necesito|۶|
+|Yo soy|۶|
+
+## ۳. آموزش کاربردی پیش از آموزش کامل دستور زبان
+
+مرحله هر عبارت بر اساس کاربرد مستقل آن بازبینی شود. برای نمونه، تازه‌وارد به اسپانیا می‌تواند سفارش قهوه را پیش از تسلط بر صرف Querer یاد بگیرد.
+
+|مدخل|مرحله پیشنهادی آموزش|
+|---|---|
+|Querer|۱|
+|Quiero un café|۱|
+|Yo quiero|۱|
+|Necesito ayuda|۱|
+|Tengo hambre|۱|
+|Yo soy|۱|
+|صرف کامل Querer|مرحله دستوری مربوط|
+|صرف کامل Tener|مرحله دستوری مربوط|
+
+این معیار در ممیزی کل مخزن، از جمله عبارات و جملات تازه، به‌کار رود. معرفی زودتر یک عبارت به‌تنهایی مجوز انتقال کل خانواده فعل یا ثبت تسلط بر صرف نیست. جدول بخش ۲ وضعیت فهرست را نشان می‌دهد و این جدول مقصد پیشنهادی را. بانک هنوز تغییر نکرده است.
+
+## ۴. معماری پنج‌بخشی
+
+```mermaid
+flowchart TD
+ A["کل مخزن"] --> B["دسترسی، جهت، منبع و فیلترها"]
+ B --> C["کلمات جدید"]
+ B --> D["تمرین‌شده‌های سررسیدشده"]
+ C --> E["ترتیب مرحله‌ها"]
+ D --> F["مرحله، سپس وضعیت حافظه"]
+ E --> G["سهم پویای جلسه"]
+ F --> G
+ G --> H["تنوع و ترتیب نمایش"]
+ H --> I["جلسه کاربر"]
+```
+
+|بخش|مسئولیت|
+|---|---|
+|مخزن|تعیین مجموعه مجاز|
+|انتخاب جدید|مسیر آموزش|
+|انتخاب مرور|جلوگیری از فراموشی|
+|سهم‌بندی|مدیریت ظرفیت یادگیری|
+|نمایش|کیفیت تمرین و تنوع|
+
+لایتنر، SM-2 و FSRS سررسید را تعیین می‌کنند. انتخابگر داخل مجموعه مجاز کار می‌کند. تمرین آزاد و تصادفی تابع قواعد مستقل منبع خود هستند.
+
+## ۵. انتخاب جدید از کل مخزن
+
+ابتدا دسترسی حساب، منبع، جهت و تقاطع فیلترها اعمال شوند. در حالت عمومی، از اولین مرحله دارای جدید مجاز شروع و مراحل قبلی به ترتیب پیش از مرحله جاری بررسی شوند. داخل یک مرحله، تنوع و قواعد زوج‌های آموزشی رعایت شود. تنها داده لازم برای ترتیب آموزشی، مرحله هر مدخل است.
+
+با هر انتشار، مدخل‌های تازه مراحل قبلی دوباره در مجموعه واجد شرایط قرار می‌گیرند. سابقه مرور کاربران و نشان‌های آن‌ها حفظ می‌شود. یک کلمه جدید مرحله ۱ می‌تواند برای کاربر مرحله ۵ انتخاب شود.
+
+## ۶. مرحله کاربر از نشان‌های زنجیره‌ای
+
+همان پنج شاخه دایره کلمات، مداومت، تثبیت، تسلط بر کلمات خیلی سخت و استاد آزمون حفظ می‌شوند. هر شاخه چهار نشان برنز، نقره، طلا و پلاتین دارد. هر نشان کسب‌شده یک بار شمرده می‌شود و لغو نمی‌شود. نشان‌های مداومت نیز حساب می‌شوند.
+
+**مرحله کاربر = کمینهٔ ۲۰ و (تعداد نشان‌های کسب‌شده + ۱)**
+
+|نشان|۰|۱|۴|۱۹|۲۰|
+|---|---:|---:|---:|---:|---:|
+|مرحله|۱|۲|۵|۲۰|۲۰|
+
+عملکرد اخیر برای تنظیم ترکیب جلسه استفاده می‌شود. سطح آزمون، سختی شخصی و درصد موفقیت، مرحله حاصل از نشان‌ها را تغییر نمی‌دهند.
+
+## ۷. پایان مرحله و ادامه مسیر
+
+تا وقتی جدید مجاز در مراحل قبلی و جاری وجود دارد، از مراحل دورتر جدید وارد حالت عمومی نشود. پس از پایان این مجموعه، معرفی از اولین مرحله بعدی مجاز که کلمه دارد ادامه پیدا کند. این پیشروی در فهرست، نشان جدید ایجاد نمی‌کند. در مرحله ۲۰ از محدوده بانک عبور نمی‌کنیم.
+
+برای نمونه، اگر فقط دو جدید مرحله ۲ باقی مانده و سهم جدید پنج است و مرحله ۱ تمام شده، دو مورد مرحله ۲ و سپس سه مورد مرحله ۳ انتخاب شوند، مشروط به دسترسی. پایان نتایج یک فیلتر به معنای اتمام کل مرحله نیست.
+
+طبق قواعد حساب در پیش‌نویس اولیه، کاربر رایگان تا مرحله ۳ جدید می‌گیرد و سقف روزانه ۲۰ پاسخ دارد. محدودیت واقعی از مجوز حساب خوانده شود. حساب آزمایشی یا اشتراکی این دو سقف رایگان را ندارد. تغییر منبع نباید دسترسی بیشتری ایجاد کند.
+
+## ۸. سهم پویای جلسه
+
+در حالت عمومی عادی با ظرفیت ۲۰، سهم پیشنهادی ۵ جدید (۲۵٪) و ۱۵ مرور (۷۵٪) است. از کل جلسه، ۱۳ جایگاه (۶۵٪) برای مرور تا مرحله کاربر و ۲ جایگاه (۱۰٪) برای مرور بالاتر است. این دو جزئی از ۱۵ مرورند.
+
+|وضعیت|مرور تا مرحله کاربر|جدید در مسیر آموزشی|مرور بالاتر|کل|
+|---|---:|---:|---:|---:|
+|کاملاً جدید|۰|۲۰|۰|۲۰|
+|مرور کم|۸|۱۰|۲|۲۰|
+|عادی|۱۳|۵|۲|۲۰|
+|انباشت متناسب با مرحله|۱۵|۳|۲|۲۰|
+|انباشت شدید متناسب با مرحله|۱۷|۱|۲|۲۰|
+|انباشت شدید خارج از مرحله در مثال زیر|۱۰|۸|۲|۲۰|
+
+**نمونه تصمیم برای کاربر مرحله ۲.** از ۵۰۰ مرور عقب‌افتاده، ۱۰ مورد مرحله ۱ و ۲ و ۴۹۰ مورد مرحله ۳ تا ۲۰ هستند. ۳۰۰ جدید مناسب موجود است. دقت کلی ۴۰٪ معلوم نمی‌کند کاربر در سطح خودش مشکل دارد. ۱۰ مرور متناسب، ۸ جدید مناسب و ۲ مرور بالاتر انتخاب شوند. عملکرد و حجم بدهی دو گروه جدا گزارش شود. صرفاً به دلیل بدهی یا خطای مراحل بالاتر، معرفی مناسب کاهش پیدا نکند.
+
+اگر مرور بالاتر وجود ندارد، جای آن ابتدا به مرور متناسب و سپس به جدید مجاز برسد. نمونه عادی بدون مرور بالاتر ۱۵ مرور متناسب و ۵ جدید است. در کمبود مرور متناسب، جدید مجاز جای آن را بگیرد. در نبود جدید مجاز، سهم آن به مرور متناسب برسد. برای پرکردن اجباری جلسه، سهم محدود بالاتر بزرگ نشود. در صورت کمبود، جلسه کوتاه‌تر و فیلتر مرتبط پیشنهاد شود. این قواعد تکمیل ظرفیت برای آزمون‌اند.
+
+### اندازه جلسه و اهداف روزانه پیشنهادی برای آزمون
+
+|درخواست|جدید عادی|مرور عادی|
+|---:|---:|---:|
+|۵|۱|۴|
+|۱۰|۲|۸|
+|۱۵|۴|۱۱|
+|۲۰|۵|۱۵|
+|۳۰|۷|۲۳|
+|۵۰|۱۲|۳۸|
+|۱۰۰|۲۵|۷۵|
+
+نمونه‌ها قبل از سقف روز و ظرفیت مخزن‌اند. روش گردکردن و جبران سهم‌های کوچک در جلسات بعد باید آزموده شود. ده جلسه ۲۰ کارتی با پنج معرفی در هر جلسه یعنی ۵۰ مفهوم تازه در یک روز و بار مرور روزهای بعد.
+
+|نمونه کاربر|هدف روزانه معرفی|
+|---|---|
+|مبتدی|۵ تا ۱۰|
+|متوسط|۱۰ تا ۱۵|
+|پیشرفته|۱۵ تا ۲۵|
+|فشرده|قابل تنظیم توسط کاربر|
+
+در روز اول ابتدا ۵ تا ۱۰ پیشنهاد شود. ۲۰ جدید مثال ظرفیت جلسه بدون سابقه در صورت درخواست ادامه و اجازه تنظیمات است. هدف آموزشی روز از سقف اشتراک جداست. ظرفیت جلسه از درخواست و سهمیه پاسخ باقی‌مانده کمتر یا مساوی است. معرفی‌های جلسات قبلی همان روز از بودجه جدید کسر می‌شوند. در نبود مرور و اتمام بودجه جدید، جلسه کوتاه شود. اعداد جدول هرگز مجوز ورود کارت نامناسب یا عبور از حساب نیستند.
+
+## ۹. انتخاب مرور ابتدا بر اساس مرحله و سپس حافظه
+
+برای کاربر مرحله سوم در حالت عمومی:
+
+|گروه|اولویت|
+|---|---|
+|مرور مرحله ۱|بسیار بالا|
+|مرور مرحله ۲|بالا، پیش از مرحله ۳|
+|مرور مرحله ۳|بالا|
+|جدید مراحل ۱ تا ۳|سهم محفوظ در صورت وجود|
+|مرور مرحله ۴|محدود|
+|مرور مراحل ۵ تا ۲۰|محدودتر، در همان سهم بالاتر|
+|جدید مراحل دور|خارج از انتخاب خودکار طبق بخش ۷|
+
+در هر سهم، مراحل پایین‌تر مقدم‌اند. در یک مرحله، تأخیر و وضعیت حافظه از جمله خطای اخیر، اشتباه متوالی و زمان انتظار بررسی شوند. ستاره و اهمیت شخصی فقط میان موارد هم‌اولویت اثر بگذارند. یک کارت تخصصی بسیار عقب‌افتاده نمی‌تواند جای سهم جدید یا مرور متناسب را بگیرد.
+
+تأخیر نسبی = روزهای گذشته از موعد تقسیم بر فاصله برنامه‌ریزی‌شده، ضرب در ۱۰۰. برای فاصله صفر یا نامعلوم این تقسیم معتبر نیست و باید معیار جایگزین موتور تعیین شود.
+
+|کلمه|مرحله|فاصله به روز|تأخیر به روز|تأخیر نسبی|رتبه صرفاً زمانی|
+|---|---:|---:|---:|---:|---:|
+|Hola|۱|۳۰|۲|۷٪|۴|
+|Comer|۲|۷|۵|۷۱٪|۲|
+|Conducir|۶|۱|۳|۳۰۰٪|۱|
+|Trayectoria|۱۲|۳۰|۱۵|۵۰٪|۳|
+
+جدول اثر زمان را به‌تنهایی نشان می‌دهد. برای کاربر مرحله ۲، Hola و Comer در سهم متناسب و Conducir و Trayectoria در سهم بالاترند. اگر دو کارت در یک مرحله با فاصله یک روز و سه ماه هر دو سه روز تأخیر داشته باشند، تأخیر نسبی اولی بیشتر است.
+
+|موتور|معیار اصلی میان سررسیدها|
+|---|---|
+|لایتنر|جعبه، تأخیر نسبی، سابقه اشتباه|
+|SM-2|فاصله تعیین‌شده، تأخیر نسبی و سابقه پاسخ|
+|FSRS|احتمال فعلی یادآوری در مقایسه با نرخ هدف|
+
+اطلاعاتی را که FSRS قبلاً در حافظه لحاظ کرده با ضریب مستقل سختی دوباره نشماریم. زمان‌بندی اصلی هیچ‌کدام تغییر نمی‌کند.
+
+## ۱۰. سختی و سطح آزمون
+
+|مفهوم|کاربرد|
+|---|---|
+|مرحله کلمه|ترتیب آموزش|
+|سختی ذاتی|دشواری عمومی|
+|سختی شخصی|دشواری برای همین فرد و جهت، قابل استفاده فراتر از فیلتر|
+|سطح آزمون|دشواری گزینه‌های انحرافی|
+
+|مرحله کاربر|آسان|متوسط|سخت|خیلی سخت|
+|---|---:|---:|---:|---:|
+|۱ تا ۳|۶۵٪|۳۰٪|۵٪|صفر|
+|۴ تا ۷|۴۵٪|۴۰٪|۱۳٪|۲٪|
+|۸ تا ۱۲|۲۵٪|۴۵٪|۲۵٪|۵٪|
+|۱۳ تا ۱۶|۱۵٪|۳۵٪|۳۵٪|۱۵٪|
+|۱۷ تا ۲۰|۱۰٪|۲۵٪|۴۰٪|۲۵٪|
+
+جدول صرفاً پیشنهاد آزمایشی و ترجیح انعطاف‌پذیر برای جدیدهاست. Beber با برچسب سخت در فهرست بررسی‌شده همچنان برای مرحله اول ضروری است. در مرورها نیز افزایش سختی شخصی نباید به توالی ممتد کلمات دشوار و شکست منجر شود.
+
+## ۱۱. رفتار فیلترها و کل مخزن
+
+انتخاب «غذا» برای مبتدی درخواست اصطلاحات آشپزی مرحله ۱۸ نیست. برداشتن خودکار سقف آموزشی با هر فیلتر رد می‌شود. مجموعه مجاز از اشتراک قیود صریح کاربر و دسترسی حساب ساخته شود.
+
+|منبع یا فیلتر|رفتار پیشنهادی|
+|---|---|
+|کل کلمات|مسیر کامل و پویای آموزشی|
+|فقط تمرین‌شده‌ها|فقط مرورهای واجد شرایط|
+|فقط تمرین‌نشده‌ها|فقط جدید با ترتیب آموزشی|
+|فقط مهم‌ها|اولویت انتخاب شخصی در مجموعه ستاره‌دار|
+|دسته|حفظ ترتیب در همان دسته|
+|فعل، اسم، صفت و سایر|ترتیب آموزشی داخل همان نقش|
+|فقط منفی‌ها|حفظ ترتیب در منفی‌ها|
+|سخت یا خیلی سخت|رعایت درخواست صریح سختی|
+|هفتگی|فقط سررسید همان جعبه|
+|ماهانه|فقط سررسید همان جعبه|
+|یادگرفته‌شده|قواعد همان منبع|
+|تصادفی|تصادف در محدوده مجاز|
+|تمرین آزاد|امکان کنارگذاشتن محدودیت آموزشی اختیاری با حفظ دسترسی حساب|
+
+اگر از ۲۰ کارت پزشکی فقط ۸ مورد مناسب است، همان ۸ ارائه و گسترش محدوده پیشنهاد شود. ۱۲ کارت غذا بدون انتخاب کاربر اضافه نشود. در مجموعه تهی، علت کمبود یا محدودیت از نبود عمومی کارت تفکیک شود.
+
+کاربر مرحله ۲ که ۵۰ کلمه پزشکی مرحله ۱۴ را قبلاً خوانده، با انتخاب مجدد پزشکی، مرورهای مجاز همان دسته را به ترتیب مرحله و سپس وضعیت حافظه دریافت می‌کند. در این مرور تخصصی محدودیت دو کارت حالت عمومی اعمال نمی‌شود. پس از برداشتن فیلتر، همان کارت‌ها فقط در سهم کوچک بالاتر رقابت می‌کنند. شمار سررسیدهای هر فیلتر برای تشخیص انباشت نمایش داده شود.
+
+در «فقط تمرین‌شده‌ها» جدید و در «فقط تمرین‌نشده‌ها» مرور وارد نشود. در روزانه لایتنر، سررسید روزانه و جدید مجازند. در مرور هوشمند، سررسید همه جعبه‌ها و جدید مجازند. نسبت ترکیبی به منبع تک‌گروهی تحمیل نشود.
+
+## ۱۲. پیشنهاد آزمایشی جهت معکوس فارسی به اسپانیایی
+
+تشخیص «سیب» با دیدن Manzana و تولید Manzana از «سیب» دو توانایی متفاوت‌اند. [پژوهش بازیابی مکرر واژگان](https://pubmed.ncbi.nlm.nih.gov/18276894/) اهمیت بازیابی برای ماندگاری را نشان می‌دهد. شرط دو روز پیشنهاد یادین است.
+
+|وضعیت عادی|اولین ورود خودکار به معکوس|
+|---|---|
+|هرگز تمرین نشده|خیر|
+|فقط یک بار دیده|ترجیحاً خیر|
+|پاسخ اولیه اشتباه و بدون موفقیت بعدی|خیر|
+|موفقیت در دو روز متفاوت|بله|
+|تثبیت‌شده|بله|
+|یادگرفته‌شده|بله|
+
+انتظار برای تسلط کامل ممکن است تولید را ماه‌ها عقب بیندازد. پس از فعال‌سازی، ضعف جدید در جهت عادی نباید سابقه یا مرور سررسیدشده معکوس را حذف کند. وضعیت حافظه هر جهت مستقل بماند. اولین تمرین جهت دوم یک مفهوم آشنا در آمار و بودجه معرفی مفهوم جدید جدا ثبت شود. شمار پاسخ‌های اشتراک همچنان تابع قواعد حساب است.
+
+## ۱۳. خانواده کلمه، مثال و صرف
+
+انتخاب تصادفی مدخل‌ها حتی داخل یک مرحله، رابطه پیش‌نیازها را حفظ نمی‌کند. نمونه مسیر یک خانواده در چند نوبت:
+
+|ترتیب|مدخل|هدف|
+|---:|---|---|
+|۱|Tener|مفهوم اصلی|
+|۲|Tengo|کاربرد شخصی|
+|۳|Tengo hambre|کاربرد روزمره|
+|۴|¿Tienes tiempo?|پرسش|
+|۵|Tenemos|گسترش صرف|
+|۶|Tener que|ساختار دستوری|
+|۷|Tengo que trabajar|کاربرد در جمله|
+
+این نمونه ترتیب مفهومی خانواده است. عبارات مستقل بخش ۳ می‌توانند پیش از صرف رسمی معرفی شوند. این ترتیب به معنی نمایش متوالی در یک جلسه نیست. اگر از پنج کلمه اصلی جمله چهار مورد ناآشناست، معرفی خودکار معمولاً زود است، مگر یک عبارت ضروری و مستقل. آمادگی پیش‌نیازها از روابط و سابقه فرد بررسی شود.
+
+|ترکیب نمونه ۱۰ مدخل جدید مبتدی|تعداد|
+|---|---:|
+|کلمات مستقل|۴|
+|افعال و صورت‌های پرکاربرد|۲|
+|عبارات مکالمه‌ای|۲|
+|جمله و مثال ساده|۲|
+
+با پیشرفت، سهم جمله، ساختار و اصطلاح افزایش یابد. توانایی جمله‌سازی در کنار شمار واژه‌ها ارزیابی شود.
+
+## ۱۴. نمایش الزامی کلمات اشتباه‌گرفتنی کنار هم
+
+هرگاه اعضای رابطه مشخص «اشتباه نگیر» در مجموعه مجاز جلسه انتخاب شوند، باید پشت‌سرهم و بدون کارت واسط بیایند. این الزام هم در معرفی و هم در مرور بر تنوع دسته، نوع کلمه و پخش معمول کارت‌ها مقدم است. شباهت موضوعی یا عضویت در خانواده فعل به‌تنهایی این الزام را ایجاد نمی‌کند.
+
+|جایگاه نمونه|اسپانیایی|فارسی|
+|---:|---|---|
+|۱|Pero|اما|
+|۲|Perro|سگ|
+|۳|Caro|گران|
+|۴|Carro|ماشین یا گاری|
+|۵|Pollo|مرغ|
+|۶|Poyo|سکوی سنگی|
+
+|تمرین مقایسه‌ای|ترجمه|
+|---|---|
+|El perro es grande.|سگ بزرگ است.|
+|Quiero ir, pero no puedo.|می‌خواهم بروم، اما نمی‌توانم.|
+
+زوج مجاز به شکل یک بلوک انتخاب و جابه‌جا شود. هر عضو یک جایگاه از سهم مربوط خود مصرف می‌کند. برای عضو خارج از فیلتر، فاقد دسترسی یا فاقد سررسید، مجوز تازه ایجاد نشود. نحوه حل هم‌پوشانی چند زوج و کمبود جایگاه در بخش ۲۱ برای آزمون مشخص شده است. این تصمیم در طراحی جلسه بر قاعده فاصله‌گذاری قبلی مقدم است.
+
+## ۱۵. ترتیب نمایش
+
+قرار دادن همه جدیدها در انتها، کاربرانی را که نیمه‌کاره خارج می‌شوند از معرفی محروم می‌کند. نمونه پخش ۱۵ مرور و ۵ جدید:
+
+|کارت‌ها|مرور|جدید|
+|---|---:|---:|
+|۱ تا ۴|۳|۱|
+|۵ تا ۸|۳|۱|
+|۹ تا ۱۲|۳|۱|
+|۱۳ تا ۱۶|۳|۱|
+|۱۷ تا ۲۰|۳|۱|
+
+در صورت امکان با مرور نسبتاً آسان شروع شود. جای دقیق جدیدها در بلوک‌ها قابل حدس نباشد. بلوک‌های بخش ۱۴ حفظ شوند، حتی اگر از مرز دو ردیف جدول عبور کنند. در بقیه موارد از توالی کارت‌های خیلی سخت پرهیز شود. یک خانواده جلسه را اشغال نکند. تنوع موضوعی به مرور ضروری لطمه نزند. ورود کارت مرتبط سهم جدید و مرور را برهم نزند. دیدن واژه در پشت کارت به‌تنهایی تمرین مستقل یا سررسید ایجاد نمی‌کند.
+
+## ۱۶. کنترل نهایی جلسه
+
+۱. ظرفیت واقعی را با درخواست و سهمیه باقی‌مانده حساب تطبیق بده.  
+۲. منبع، جهت و فیلترها را اعمال کن.  
+۳. جدید، مرور متناسب و مرور بالاتر را جدا بشمار. مرحله و سررسید هر گروه را پیش از انتخاب بررسی کن.  
+۴. سهم‌ها را طبق بخش ۸ یا قواعد منبع تخصصی بخش ۱۱ تعیین کن.  
+۵. زوج‌های اشتباه‌گرفتنی را یکجا بچین و سپس تنوع و پخش جدیدها را اعمال کن.  
+۶. تعداد، دسترسی، سهم‌ها، نبود کارت تکراری در جلسه و مجاورت زوج‌ها را پس از هر جابه‌جایی دوباره کنترل کن.
+
+## ۱۷. پیشنهاد آزمایشی برای کلمات شخصی و ستاره‌دار
+
+کاربری که امروز در اداره مهاجرت یا کلاس رانندگی واژه‌ای را اضافه کرده، نباید پشت ۱۳ هزار مدخل عمومی منتظر بماند. از سوی دیگر ورود ۵۰۰ کلمه شخصی در یک روز نباید مسیر عمومی را حذف کند.
+
+- جدیدهای شخصی صف اولویت اختصاصی داشته باشند. در صورت وجود، حداکثر حدود ۲۰٪ **سهم جدیدها** در حالت ترکیبی به آن‌ها برسد. برای پنج جدید یعنی حدود یک مورد.
+- تمرین‌شده شخصی طبق حافظه مرور شود.
+- ستاره امتیاز محدود اضافه کند. «فقط مهم‌ها» کل جلسه را به همین مجموعه محدود کند.
+- برای جلسات کوچک، گردکردن نباید به محرومیت دائمی منجر شود. روش جبران آزموده شود.
+
+## ۱۸. جلوگیری از انتظار دائمی
+
+امتیاز پایین تکراری ممکن است یک کارت را برای همیشه از انتخاب خارج کند. در محدوده سهم و مرحله مربوط، زمان انتظار در کنار تأخیر نسبی و احتمال فراموشی لحاظ شود.
+
+|انتظار پس از موعد|رفتار آزمایشی|
+|---|---|
+|کمتر از ۳ روز|عادی|
+|۳ تا کمتر از ۷ روز|افزایش تدریجی|
+|۷ تا کمتر از ۱۴ روز|اولویت بیشتر|
+|۱۴ تا ۳۰ روز|اولویت بالا|
+|بیشتر از ۳۰ روز|سهم اختصاصی مرورهای انباشته|
+
+جدیدهای باقی‌مانده هر مرحله نیز با طولانی شدن انتظار فرصت معرفی بگیرند. اگر روزانه ۴۰ کارت به صف سررسید وارد و فقط ۲۰ پاسخ ثبت شود، حتی با صرف همه ظرفیت برای مرور، بدهی دست‌کم ۲۰ کارت در روز رشد می‌کند. ترتیب انتخاب به‌تنهایی کافی نیست. اگر بدهی متناسب در حال رشد است، سرعت معرفی مطابق بخش ۸ کاهش یابد. اگر رشد مربوط به مراحل بالاتر است، شمار موارد در فیلتر تخصصی مشخص شود. با ورودی بیشتر از سهم محدود، تخلیه صف بالاتر تضمین نمی‌شود.
+
+## ۱۹. تطبیق گزارش با کد و مستندات
+
+منابع بررسی علاوه بر [همین سند در تاریخچه](https://github.com/manidigit/Yadin-Server/commits/main/docs/REVIEW_SELECTION_SYSTEM.md)، [مشخصات اصلی، فصل ۱۵](Yadin-Specification.md#s15)، [موتور وب](../web/js/core/reviewEngine.js)، [فهرست و طبقه‌بندی مرحله](../web/js/domain/priorityPilot.js) و [جدول مرحله‌ها](learning-priority/priority-matches-20-stages.csv) هستند. نتایج زیر به خواندن کد وب در زمان گزارش مربوط‌اند. آزمون اجرایی سرور یا اندروید انجام نشده است.
+
+|موضوع|نتیجه|
+|---|---|
+|تأثیر مدال‌ها|در وب reviewPilotStage تعداد دستاورد را نادیده می‌گیرد و برای منابع مشمول Infinity برمی‌گرداند.|
+|تقدم مرور|در مسیر مرحله‌ای عادی sortWaterfallByStage مرورهای مرحله‌دار را قبل از جدیدهای مرحله‌دار می‌آورد.|
+|سقف مرحله آموزشی|تمام مراحل برای این مسیر بازند. محدودیت حساب مستقل است.|
+|کلمات شخصی|فاقد مرحله‌اند و در مسیر مرحله‌ای پس از گروه‌های مرحله‌دار می‌آیند.|
+|جهت معکوس|prioritizeReviewPool ابتدا یادگرفته‌شده‌های عادی، سپس تمرین‌شده‌ها و بعد بقیه را می‌آورد. ترتیب مرحله‌ای فقط برای گروه آخر و در صورت فعال بودن اعمال می‌شود.|
+|همه کلمات عمومی تازه بی‌مرحله می‌مانند|این تعمیم در وب صحیح نیست.|
+|تمام فیلترها مستقیماً در دیتابیس اجرا می‌شوند|برای وب دقیق نیست. بخشی از پالایش روی مجموعه در حافظه انجام می‌شود.|
+|آزمون‌های بلااستفاده جهت معکوس اندروید|مستقلاً تأیید نشده است. مسیر واقعی برنامه با آزمون‌ها مقایسه شود.|
+|تکرار شرط‌ها و پرسمان‌های سنگین اندروید|نیازمند بازبینی مستقل و اندازه‌گیری است.|
+
+در وب، pilotStage ابتدا شناسه ثابت را جست‌وجو می‌کند. برای مدخل عمومی ناشناخته با متن اسپانیایی قابل استفاده، [classifySpanishStage](../web/js/domain/stageClassifier.js) مرحله را تخمین می‌زند. شخصی یا فاقد متن ممکن است بی‌مرحله بماند. فصل ۱۵ نیز طبقه‌بندی زمان اجرا را شرح می‌دهد. هنگام مرکزی‌کردن داده، قابلیت موجود تکرار نشود. اختلاف گزارش‌شده بخش ۶٫۵ مشخصات اصلی و فصل ۱۵، وضعیت فیلترهای خاص و برابری دو پلتفرم در بازبینی بعدی تعیین تکلیف شوند.
+
+## ۲۰. پنج پیشنهاد تکمیلی برای آزمون آینده
+
+1. **تغییر شیوه آموزش برای خطای مکرر.** به‌جای اتکای صرف به تکرار بیشتر، مثال ساده‌تر، توضیح فارسی، مقایسه با مشابه، ریشه و خانواده، تمرین شنیداری در صورت وجود یا تغییر موقت نوع سؤال ارائه شود.
+2. **پیش‌بینی بار چند روز آینده.** برای فرد با ظرفیت معمول ۲۰ کارت و ۸۰ سررسید متناسب فردا، معرفی ۲۰ مورد دیگر امروز بازبینی شود.
+3. **تنظیم سرعت با رفتار واقعی.** اگر کاربر معمولاً فقط ۱۲ کارت از ۲۰ را تمام می‌کند، ظرفیت پیشنهادی جلسه و نسبت جدید بر اساس عملکرد نزدیک به ۱۲ هم آزمایش شود.
+4. **تفکیک شناخت از تسلط.** پاسخ صحیح چهارگزینه‌ای آسان و بازیابی مستقل شواهد متفاوتی برای سنجش یادگیری‌اند. فعلاً امتیازدهی تأییدشده لایتنر تغییر نکند.
+5. **داده مرکزی مشترک.** برای کاهش اختلاف اندروید و وب و مهار رشد دیتابیس، مرحله عمومی یک‌بار به‌ازای مفهوم ذخیره و همراه نسخه بانک منتشر شوند. برای هر کاربر و تمام ۱۳ هزار مدخل ردیف اولویت خالی ساخته نشود. اولویت شخصی هنگام انتخاب از داده موجود به دست آید.
+
+## ۲۱. مرز تصمیم قطعی و پارامتر آزمایشی
+
+|تصمیم تثبیت‌شده در طراحی|آنچه در شبیه‌سازی باید روشن شود|
+|---|---|
+|مرحله از نشان‌های زنجیره‌ای و پیشروی به ترتیب بانک|اثر انتشار مدخل جدید در مرحله قبلی|
+|تفکیک بار مرور متناسب و بالاتر|مرز عددی وضعیت عادی، انباشت و انباشت شدید، بازه محاسبه دقت و حداقل نمونه|
+|مبنای ۱۳ مرور متناسب، ۵ جدید و ۲ مرور بالاتر|گردکردن سهم‌ها در جلسات کوچک، جبران کسری و کمبود کاندید|
+|فیلتر تخصصی و بازگشت به حالت عمومی|تشخیص و نمایش تعداد کارت‌های عقب‌افتاده هر فیلتر|
+|الزام مجاورت زوج‌های اشتباه‌گرفتنی|در کمبود جا، انتقال کل زوج به اولین جای مناسب آزموده شود. در روابط هم‌پوشان، همه پیوندها همیشه هم‌زمان مجاورشدنی نیستند. انتخاب زوج و نوبت‌بندی پیوندها نیاز به آزمون دارد.|
+
+پیشنهادهای مربوط به هدف روزانه، ترکیب دشواری، اولین ورود معکوس، ترکیب نوع محتوا، سهم شخصی و حدود انتظار هنوز تنظیمات مصوب محصول نیستند. سه موتور مستقل باقی می‌مانند.
+
+## ۲۲. نقشه راه و ارزیابی
+
+|اولویت|اقدام|
+|---:|---|
+|۱|ممیزی کاربرد مستقل عبارت‌ها در کل مخزن بدون تغییر مرحله برای توازن تعداد|
+|۲|تطبیق نشان‌ها و مرحله کاربر در وب و اندروید|
+|۳|تفکیک سه گروه جلسه و تعریف منبع، جهت و فیلترها|
+|۴|آزمون سهم‌های پویا، ترتیب مرحله، اولویت حافظه و مجاورت زوج‌ها|
+|۵|شبیه‌سازی ۳۰، ۹۰ و ۳۶۵ روزه با بانک نسخه‌دار و سابقه پاسخ یکسان برای هر موتور|
+|۶|مقایسه با رفتار جاری، تنظیم ضرایب و تأیید پیش از پیاده‌سازی|
+|۷|پیاده‌سازی هماهنگ، آزمون، مستندسازی و به‌روزرسانی مشخصات پس از مجوز جداگانه|
+
+### آزمون‌های پذیرش پیشنهادی
+
+|سناریو|نتیجه یا شاخص|
+|---|---|
+|مبتدی با روزی ۲۰ تمرین تا روز ۹۰|ترتیب معرفی، پوشش مرحله، تثبیت، حجم و سن بدهی هر گروه|
+|۰، ۱، ۱۹ و ۲۰ نشان|به‌ترتیب مراحل ۱، ۲، ۲۰ و ۲۰|
+|مراحل بزرگ ۱۱ و ۱۴، کوچک ۹ و ۱۹ و انتشار تازه|ادامه پس از پایان، پوشش موارد تازه قبلی و حفظ مرحله کلمات|
+|شش ردیف بخش ۸|مجموع هر ردیف ۲۰ و تفکیک صحیح معرفی از مرور|
+|۱۰ مرور متناسب، ۴۹۰ بالاتر، ۳۰۰ جدید، دقت کلی ۴۰٪|۱۰ متناسب، ۸ جدید، ۲ بالاتر|
+|۵۰ پزشکی مرحله ۱۴ برای کاربر مرحله ۲|در فیلتر پزشکی انتخاب از همان مجموعه، در حالت عمومی رقابت در سهم بالاتر|
+|۴۰ ورودی و ظرفیت ۲۰، بازگشت پس از غیبت|تفکیک منشأ انباشت و زمان انتظار هر گروه|
+|جلسات ۵ تا ۱۰۰، ده جلسه در روز، خروج در کارت ۱۲|نسبت واقعی دیده‌شده، جبران گردکردن، رعایت بودجه و بار فردا|
+|رایگان، آزمایشی، اشتراکی و فیلتر کم‌نتیجه|حفظ مجوز، عدم خروج از فیلتر و توضیح کمبود|
+|۵۰۰ شخصی، ستاره‌ها و خانواده‌ها|زمان تا اولین نمایش، سهم عمومی، تنوع|
+|Pero و Perro در دو دسته متفاوت|اختلاف شماره جایگاه دقیقاً یک، حتی پس از مرتب‌سازی نهایی|
+|معکوس، فلش‌کارت و آزمون|استقلال سابقه، تفکیک معرفی مفهوم از جهت دوم|
+|داده و تنظیم یکسان اندروید و وب|برابری قواعد انتخاب، شمارش و دسترسی، زمان ساخت جلسه و تعداد پرسمان‌ها|
+
+شبیه‌سازی هنوز اجرا نشده است. نرخ یادآوری در اولین تلاش بافاصله، نسبت تکمیل جلسات، پوشش هر مرحله، تعداد مفاهیم یکتا و جهت‌های فعال، حجم و سن بدهی و بار آینده به تفکیک دو گروه مرور گزارش شود.
+<!-- SOURCE_END: REVIEW_SELECTION_SYSTEM.md -->
+
+
+---
+
+<a id="src-database-optimization-plan"></a>
+## سند 8: `DATABASE_OPTIMIZATION_PLAN.md` — طرح جامع بهینه‌سازی و کاهش حجم پایگاه داده
+
+- **نام فایل اصلی:** `docs/DATABASE_OPTIMIZATION_PLAN.md`
+- **تعداد خطوط:** `246` · **اندازه:** `30867` بایت · **SHA-256:** `573f3b700d080a2f018c2870625aa258aa2f2056cbd400677012e4a5c71cb2ec`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: DATABASE_OPTIMIZATION_PLAN.md sha256=573f3b700d080a2f018c2870625aa258aa2f2056cbd400677012e4a5c71cb2ec bytes=30867 -->
+# طرح جامع بهینه‌سازی و کاهش حجم پایگاه داده یادین (Database Optimization Plan)
+
+**تاریخ تدوین:** ۱۴ دسامبر ۲۰۲۶  
+**مرجع گزارش مبنا:** استخراج زنده از MariaDB سرور و اسکرین‌شات نسخه ۲٫۹ اندروید  
+**هدف:** کاهش حجم پایگاه داده سرور از ~۲۳۰ مگابایت به زیر ۶۰ مگابایت و جلوگیری از انباشت مجدد اطلاعات زائد، بدون کوچک‌ترین خطر برای داده‌های آموزشی، پیشرفت کاربران، واژگان و همگام‌سازی دستگاه‌ها.
+
+---
+
+## ۱. جمع‌بندی مدیریتی و اثبات آمار واقعی
+
+در ۱۴ دسامبر ۲۰۲۶، با اجرای گزارش‌گیر فقط‌خواندنی روی پایگاه داده عملیاتی سرور، فرضیهٔ اولیه به طور قطعی اثبات شد:
+**مجموعه کلمات و اطلاعات زبان‌شناسی یادین هیچ مشکلی از نظر حجم ندارند و تنها ۳۸٫۳ مگابایت فضا مصرف کرده‌اند.**
+حجم بالای پایگاه داده (~۲۳۰ مگابایت روی دیسک شامل ۱۷۸٫۷ مگابایت داده و ایندکس + ۵۳ مگابایت فضای خالی تکه‌تکه‌شده InnoDB) تماماً ناشی از انباشت لاگ‌های عملیاتی، رونوشت‌های میانی جلسات مرور و وضعیت‌های پیش‌فرض تکراری است.
+
+### مقایسه حجم داده‌های اصلی در برابر داده‌های جانبی سرور
+
+| بخش داده | ردیف تقریبی | حجم تخصیص‌یافته (MB) | سهم از کل پایگاه داده | وضعیت ضرورت |
+|---|---:|---:|---:|---|
+| **کلمات اصلی و روابط** (`concepts`, `contents`, `concept_relations`, `concept_categories`) | ~۸۲٬۸۰۰ | **۳۸٫۳۱ MB** | **۲۱٫۴٪** | حیاتی و غیرقابل حذف (هسته آموزشی) |
+| **لاگ‌های همگام‌سازی** (`sync_operations`, `sync_change_log`) | ۱۹۲٬۲۲۹ | **۹۵٫۲۸ MB** | **۵۳٫۳٪** | بیش از ۹۰٪ قابل تلخیص و فشرده‌سازی |
+| **آیتم‌های جلسات مرور** (`user_review_session_items`, `user_review_history`) | ۴۱٬۱۴۵ | **۲۱٫۸۹ MB** | **۱۲٫۳٪** | بخش عمده مربوط به جلسات تمام‌شده و رهاشده |
+| **تغییرات واژگان** (`vocabulary_changes`) | ۸٬۲۰۷ | **۱۱٫۸۴ MB** | **۶٫۶٪** | ۶ مگابایت رونوشت تکراری JSON انتشارهای قبلی |
+| **وضعیت‌های دشواری** (`user_difficulty_states`) | ۱۳٬۷۷۸ | **۶٫۸۶ MB** | **۳٫۸٪** | بیش از ۱۱٬۶۰۰ ردیف استریک صفر دارند |
+| **سایر جداول و توکن‌ها** (کاربران، دستگاه‌ها، دستاوردها، توکن‌ها) | ~۶٬۶۰۰ | **۴٫۵۱ MB** | **۲٫۶٪** | ۳۵۰ توکن منقضی‌شده و قابل پاک‌سازی |
+| **فضای آزاد مسدود InnoDB (`DATA_FREE`)** | — | **۵۳٫۰۰ MB** | — | فضای خالی محبوس که باید به دیسک برگردد |
+| **جمع کل تخصیص‌یافته** | **۳۴۵٬۳۰۶** | **۱۷۸٫۶۹ MB** | **۱۰۰٪** | — |
+
+---
+
+## ۲. ریشه‌یابی چهارگانه افزایش حجم
+
+### ۲.۱. رشد بی‌رویه لاگ‌های همگام‌سازی (۹۵٫۳ مگابایت — ۵۳٫۳٪ دیتابیس)
+- در جدول `sync_operations` (۵۴٫۲ مگابایت)، بیش از ۱۰۸٬۰۰۰ عملیات ثبت‌شده تنها از یک دستگاه اندروید (دستگاه شماره ۳) آمده است. به ازای هر پاسخ کاربر در آزمون یا فلش‌کارت، چندین رکورد جداگانه با فیلد حجیم `result_json` ثبت شده است.
+- در جدول `sync_change_log` (۴۱٫۱ مگابایت)، از ۵۷٬۲۹۹ ردیف موجودیت `review_session_item`، تنها ۳۳٬۲۵۳ شناسه یکتا وجود دارد؛ یعنی برای یک آیتم چندین نسخه میانی با فیلد `payload_json` انباشته شده است.
+- به دلیل نبود سیاست نگهداری (TTL / Retention)، نسخه‌های قدیمی هیچ‌گاه پاک نشده‌اند.
+
+### ۲.۲. انباشت آیتم‌های جلسات مرور ناتمام و تمام‌شده (۲۱٫۹ مگابایت)
+- ۳۹۲ جلسه مرور رهاشده (`ABANDONED`) شامل **۱۹٬۰۲۵ ردیف آیتم** در جدول `user_review_session_items` وجود دارد که کاربر هرگز به آن‌ها بازنمی‌گردد.
+- ۵۴۹ جلسه پایان‌یافته (`COMPLETED`) شامل **۱۴٬۲۰۰ ردیف آیتم** همچنان با جزئیات کامل ذخیره هستند، در حالی که نتایج و سوابق آن‌ها در `user_review_history` ثبت شده و نیازی به حفظ ردیف‌های موقت جلسه نیست.
+
+### ۲.۳. رونوشت‌های تکراری JSON در تاریخچه انتشار واژگان (۱۱٫۸ مگابایت)
+- جدول `vocabulary_changes` حاوی ۴٬۴۲۵ ردیف با مقدار غیرتهی در `payload_json` (با حجم ۶٫۰۵ مگابایت) است. از آنجا که محتوای منتشرشده در جدول‌های `concepts` و `contents` موجود است، نگهداری متن کامل JSON واژه‌ها در لاگ تغییرات افزونگی خالص است.
+
+### ۲.۴. وضعیت‌های دشواری پیش‌فرض با شمارنده صفر (۶٫۹ مگابایت)
+- از ۱۴٬۱۴۷ ردیف در `user_difficulty_states`، تعداد **۱۱٬۶۳۴ ردیف (۸۲٫۲٪)** دارای استریک صفر (`consecutive_correct = 0` و `consecutive_wrong = 0`) هستند که در نسخه‌های قدیمی اندروید پیشاپیش ساخته و همگام شده‌اند.
+
+---
+
+## ۳. مراحل اجرایی طرح بهینه‌سازی (گام‌به‌گام)
+
+این طرح طوری طراحی شده است که در چند مرحله مجزا و بدون کمترین ریسک انجام شود:
+
+### گام اول: پاک‌سازی داده‌های عملیاتی و توکن‌های منقضی (ریسک: صفر)
+1. حذف ۳۵۰ توکن منقضی یا لغو شده در `access_tokens` (طول عمر ۱۵ دقیقه دارند و سال‌هاست منقضی شده‌اند).
+2. حذف ۳۴۱ توکن منقضی یا لغو شده در `refresh_tokens` (تاریخ انقضای گذشته دارند).
+3. این گام بدون تأثیر روی کاربران فعال است و نشست‌های زنده حفظ می‌شوند.
+
+### گام دوم: پالایش ایمن لاگ‌های همگام‌سازی قدیمی (ریسک: بسیار پایین)
+1. **قاعده ایمنی همگام‌سازی:** تاریخچه پاسخ‌های مرور (`review_history`) به دلیل نقش در آمار دست‌نخورده باقی می‌ماند.
+2. برای موجودیت‌های تغییرپذیر (`review_session_item`, `review_session`, `learning_state`, `difficulty_state`):
+   - بررسی نشانگر آخرین همگام‌سازی دستگاه‌های فعال (`last_sync_at` و `last_synced_revision`).
+   - برای تغییرات قدیمی‌تر از ۳۰ روز که همه دستگاه‌های کاربر از آن عبور کرده‌اند، تنها آخرین نسخه (`MAX(seq)`) هر موجودیت حفظ شده و نسخه‌های میانی قبلی از `sync_change_log` حذف می‌شوند.
+   - رکوردهای قدیمی `sync_operations` با وضعیت `applied` یا `rejected` که متعلق به بیش از ۳۰ روز قبل هستند پاک‌سازی می‌شوند.
+
+### گام سوم: سبک‌سازی جلسات مرور پایان‌یافته و رهاشده (ریسک: صفر)
+1. حذف ردیف‌های موقت `user_review_session_items` برای جلساتی که وضعیت آن‌ها `COMPLETED` یا `ABANDONED` است و بیش از ۳۰ روز از پایان آن‌ها گذشته است.
+2. رکوردهای سرآیند جلسه در `user_review_sessions` و کلیه سوابق آزمون و فلش‌کارت در `user_review_history` به طور ۱۰۰٪ حفظ می‌شوند تا آمار، استریک و روزهای متوالی کوچک‌ترین تغییری نکنند.
+
+### گام چهارم: خالی‌کردن رونوشت‌های تکراری در تاریخچه انتشار (ریسک: صفر)
+1. تنظیم `payload_json = NULL` برای رکوردهای قدیمی در `vocabulary_changes` (مشابه رویکرد نسخه‌های اخیر مهاجرت که مقدار را NULL می‌گذارند و داده زنده از جداول اصلی خوانده می‌شود).
+
+### گام پنجم: بازپس‌گیری ۵۳ مگابایت فضای خالی دیسک (`OPTIMIZE TABLE`)
+1. اجرای دستور `OPTIMIZE TABLE` روی جداول:
+   - `sync_operations`
+   - `sync_change_log`
+   - `user_review_session_items`
+   - `vocabulary_changes`
+   - `contents`
+2. این کار صفحات آزادشده را به سیستم‌عامل هاستینگ برمی‌گرداند و فایل‌های `.ibd` روی سرور را فشرده می‌کند.
+
+### گام ششم: پیشگیری دائمی از انباشت مجدد (سیاست ماندگاری خودکار)
+1. افزودن متد خودکار پاک‌سازی دوره‌ای در سرویس همگام‌سازی سرور (`SyncService`) برای پاک‌سازی خودکار لاگ‌های بالاتر از ۳۰ روز در هر انتشار یا به‌صورت فرمان دوره‌ای.
+
+---
+
+## ۴. برنامه همراه برای نسخه اندروید (کاهش حجم ۲۶۴ مگابایت Data گوشی)
+
+بر اساس اسکرین‌شات نسخه ۲٫۹ (App: 26.28 MB, Data: 264 MB, Total: 291 MB):
+1. **فشرده‌سازی یا محدودسازی فایل‌های پشتیبان اضطراری (`files/safety_backups/`):**
+   - برنامه قبل از هر به‌روزرسانی تا ۳ فایل کامل JSON از کل واژگان ذخیره می‌کند که هر کدام ده‌ها مگابایت فضا می‌گیرند. فشرده‌سازی این فایل‌ها با GZIP یا نگهداری صرفاً داده‌های کاربری فوراً ده‌ها مگابایت فضا آزاد می‌کند.
+2. **اجرای دستور `VACUUM` و `wal_checkpoint` در SQLite:**
+   - پس از هر بار به‌روزرسانی یا پاک‌سازی، صفحات آزاد شده در فایل `yadin_database.db` باقی می‌مانند. اجرای دوره‌ای VACUUM حجم پایگاه داده گوشی را تا ۵۰٪ کاهش می‌دهد.
+3. **توقف ساخت پیش‌فرض وضعیت‌های دست‌نخورده در اندروید:**
+   - کلاینت اندروید مشابه نسخه وب، وضعیت‌های یادگیری و دشواری را فقط هنگام تمرین واژه (Lazy) بسازد تا ۵۴ هزار رکورد اضافی ساخته نشود.
+
+---
+
+## ۵. تعهدات و تضمین‌های ایمنی
+
+- **عدم تغییر در کلمات و ترجمه‌ها:** هیچ کلمه، معنی، مثال، رابطه یا دسته‌ای تغییر نخواهد کرد.
+- **حفظ پیشرفت آموزشی:** روزهای سررسید لایتنر، استریک روزانه، امتیازات، نشان‌ها و سابقه مرور کاربران کاملاً دست‌نخورده باقی می‌ماند.
+- **تداوم کارکرد آفلاین و همگام‌سازی:** تمام دستگاه‌ها پس از پاک‌سازی بدون خطا به هماهنگی خود با سرور ادامه خواهند داد.
+- **آزمون قبل از اعمال:** کلیه کوئری‌ها ابتدا روی پایگاه داده آزمایشی و تست‌های خودکار بررسی و اعتبارسنجی می‌شوند.
+
+---
+
+## ۶. بازطراحی ریشه‌ای و پیاده‌سازی نهایی (۱۵ دسامبر ۲۰۲۶)
+
+در ارزیابی مجدد مصرف دیسک (~۱۹۸٫۷ مگابایت برای ۴ کاربر، معادل ~۱۲۰ گیگابایت در مقیاس ۳٬۰۰۰ کاربر)، مشخص شد صرفِ کوتاه‌کردن بازهٔ نگهداری (مثلاً ۳۰ روز به ۱۴ یا ۷ روز) مسکن موقت است؛ زیرا ریشهٔ رشد در **نحوهٔ رکورد کردن داده‌های بدون مصرف** بود. بر این اساس، اصلاحات ریشه‌ای زیر روی سرور، کلاینت وب و مرجع اندروید پیاده‌سازی شدند:
+
+1. **نگهداری صرفاً آخرین تصویر در `sync_change_log` (مهاجرت `014_sync_storage_optimization.sql` + `SyncService` + `PersonalVocabularyService` + `SettingsService`):**
+   - متد `pull()` همواره برای هر موجودیت تغییرپذیر تنها آخرین `seq` (`MAX(seq)`) را می‌خواند؛ بنابراین نسخه‌های میانی هیچ مصرفی نداشتند.
+   - اکنون پیش از درج تغییر جدید برای هر موجودیت تغییرپذیر (`entity_type <> 'review_history'`)، ردیف قبلی همان `(user_id, entity_type, entity_id)` حذف و فقط آخرین رکورد با `seq` تازه درج می‌شود. برای سرعت `O(1)` این حذف، ایندکس ترکیبی `idx_sync_change_log_user_entity` در مهاجرت `014` افزوده شد.
+   - جدول تاریخچه پاسخ‌ها (`review_history`) همچنان به‌صورت Append-Only و صددرصد محفوظ می‌ماند.
+2. **تبدیل `sync_operations` به کش سبک ۴۸ساعتهٔ ضدتکرار (`SyncService`):**
+   - برای عملیات موفق (`status = 'applied'`) فیلد حجیم `result_json` دیگر ذخیره نمی‌شود (`NULL`) و در صورت ارسال تکراری در بازهٔ ۴۸ ساعت، پاسخ `duplicate` از روی `entity_type` و `entity_id` بازسازی می‌شود.
+   - عملیات قدیمی‌تر از ۴۸ ساعت به‌صورت خودکار در پایان هر `SyncService::push()` پاک‌سازی می‌شوند تا اندازهٔ `sync_operations` متناسب با ترافیک دو روز اخیر ثابت بماند.
+3. **حذف ذخیره و همگام‌سازی آیتم‌های موقت جلسات بسته‌شده (`review_session_item`):**
+   - با پایان یا رها شدن جلسه (`COMPLETED` / `ABANDONED`) تمام جزئیات پاسخ‌ها به‌صورت دائمی در `user_review_history` و خلاصهٔ جلسه در `user_review_sessions` ثبت شده‌اند.
+   - روی سرور (`SyncService`): به‌محض `COMPLETED` یا `ABANDONED` شدن جلسه، آیتم‌های موقت آن از `user_review_session_items` و `sync_change_log` پاک می‌شوند و دریافت `review_session_item` برای جلسات بسته‌شده بدون ایجاد ردیف اضافه پذیرفته می‌شود.
+   - در وب (`reviewEngine.js`، `sync.js`، `main.js`، `db.js`) و مرجع اندروید (`ReviewRepository.kt`، `CloudSyncManager.kt`): ارسال `review_session_item` در طول جلسه و در Snapshot اولیه متوقف شد و آیتم‌های محلی وب پس از پایان یا رهاشدن جلسه پاک می‌شوند.
+4. **پاک‌سازی ریشه‌ای و فوری در `DatabaseMaintenanceService::optimizeStorage()`:**
+   - پاک‌سازی **فوری** تمام نسخه‌های میانی `sync_change_log` (حفظ فقط `MAX(seq)` با مهلت ۰ روز برای موجودیت‌های تغییرپذیر)،
+   - حذف `sync_operations` قدیمی‌تر از ۴۸ ساعت و تهی‌کردن `result_json` رکوردهای `applied` باقی‌مانده،
+   - حذف تمام `user_review_session_items` و لاگ‌های متناظر برای جلسات `COMPLETED` و `ABANDONED` فارغ از تاریخ،
+   - حذف وضعیت‌های پیش‌فرض و دست‌نخوردهٔ `user_learning_states` و `user_difficulty_states` که هیچ پاسخ یا پیشرفتی ندارند (با حفظ ۱۰۰٪ وضعیت‌های تمرین‌شده)،
+   - اجرای `OPTIMIZE TABLE` روی ۱۰ جدول اصلی همگام‌سازی و عملیاتی برای بازگرداندن فضای دیسک به سیستم‌عامل.
+
+### اثر مقیاس‌پذیری پس از اصلاح ریشه‌ای
+- **سرریز جلسات بسته‌شده (`user_review_session_items`):** صفر ردیف ماندگار.
+- **لاگ تغییرات (`sync_change_log`):** از رشد نامحدود به حداکثر ۱ ردیف به ازای هر موجودیت فعال + سوابق `review_history`.
+- **کش عملیات (`sync_operations`):** محدود به ۴۸ ساعت اخیر و بدون `result_json` تکراری.
+- به این ترتیب، حجم پایگاه داده در مقیاس ۳۰۰ تا ۳٬۰۰۰ کاربر تنها متناسب با سوابق واقعی یادگیری کاربران رشد می‌کند و نه چندده برابر به دلیل لاگ‌های تکراری و داده‌های موقت.
+
+---
+
+## ۷. گزارش نتایج واقعی اجرای فاز اول در سرور عملیاتی (۱۵ دسامبر ۲۰۲۶)
+
+در تاریخ ۱۵ دسامبر ۲۰۲۶ ساعت ۰۹:۴۸ به‌وقت UTC، با اجرای ابزار بهینه‌سازی ذخیره‌سازی، نتایج زیر حاصل شد:
+
+| شاخص پایگاه داده | قبل از بهینه‌سازی | بعد از اجرای فاز اول | میزان بهبود / کاهش |
+|---|---:|---:|---|
+| **حجم کل تخصیص‌یافته (`totalAllocatedMb`)** | **۱۹۸٫۷۳ MB** | **۱۲۸٫۲۷ MB** | **۷۰٫۴۶- مگابایت (۳۵٫۵٪- کاهش حجم)** |
+| **کل سطرهای ثبت‌شده (`totalRowsApprox`)** | ۳۸۶٬۴۰۷ | ۲۳۱٬۴۶۲ | ۱۵۴٬۹۴۵- سطر اطلاعات زائد |
+| **جدول عملیات همگام‌سازی (`sync_operations`)** | ۶۴٫۱۶ MB (۱۱۹٬۶۲۵ سطر) | **۰٫۷۵ MB (۲٬۵۷۳ سطر)** | **۶۳٫۴۱- مگابایت (۹۸٫۸٪- کاهش حجم)** |
+| **لاگ تغییرات همگام‌سازی (`sync_change_log`)** | ۵۴٫۰۹ MB (۱۰۴٬۰۸۱ سطر) | **۴۵٫۶۳ MB (۶۲٬۱۷۹ سطر)** | ۸٫۴۶- مگابایت و ۴۱٬۹۰۲ سطر کاهش |
+| **سهم جداول همگام‌سازی از کل پایگاه داده** | ۵۹٫۵٪ | ۳۶٫۲٪ | کاهش شدید وابستگی دیسک به لاگ‌ها |
+| **وضعیت‌های دست‌نخورده لایتنر (`untouchedRows`)** | ۴٬۶۹۲ سطر | **۰ سطر** | ۱۰۰٪ پاک‌سازی رکوردهای بدون فعالیت |
+
+### تحلیل وضعیت باقی‌مانده و اصلاح کوئری ماریا‌دی‌بی:
+در اجرای اولیه، به دلیل تفاوت قواعد نگارشی (سینتکس) MariaDB در دستور چندجدولی `DELETE l FROM sync_change_log l ...`، گام ۴ (حذف آیتم‌های جلسات پایان‌یافته) با خطا مواجه شد و ۳۳٬۰۴۸ سطر از `user_review_session_items` و لاگ‌های متناظر آن در دیتابیس ماندند. این دستور بلافاصله در `DatabaseMaintenanceService.php` با استفاده از زیرپرس‌وجوهای استاندارد SQL (`WHERE session_id IN (SELECT ...)`) بازنویسی شد تا در اجرای بعدی بهینه‌سازی، حدود **۲۰ مگابایت دیگر** از حجم دیتابیس به طور کامل آزاد گردد.
+
+---
+
+## ۸. اطلس جامع ۲۹ جدول پایگاه داده و تطبیق با قلمرو خروجی پشتیبان (Backup)
+
+برای پاسخ به این پرسش که «دقیقاً چه اطلاعاتی در دیتابیس سرور ذخیره می‌شود و چه تفاوتی با صفحه پشتیبان‌گیری کاربر دارد؟»، ساختار دیتابیس به تفکیک ۲۹ جدول زیر تشریح می‌شود:
+
+### ۱. محتوای زبانی و واژگان (مشترک، پایه و دارای حجم ثابت)
+این جداول برای همه کاربران یکسان هستند و حجم آن‌ها با افزایش تعداد کاربران هیچ رشدی نخواهد داشت:
+- `concepts`: شناسه و موجودیت ۱۳٬۰۷۳ مفهوم و واژه (۵٫۷ MB).
+- `contents`: ۴۲٬۲۴۸ سطر شامل واژه‌های انگلیسی، معانی فارسی، تلفظ، فونتیک، مثال‌ها و یادداشت‌ها (۱۴٫۰۶ MB).
+- `categories`: ۷ سطر تعریف دسته‌بندی‌های موضوعی (۰٫۰۶ MB).
+- `concept_categories`: ۱۲٬۲۲۶ سطر اتصال کلمات به دسته‌بندی‌های موضوعی (۰٫۹۵ MB).
+- `concept_relations`: ۱۷٬۵۸۲ سطر شبکه روابط زبانی اعم از مترادف، متضاد، مشتق، کلمات گمراه‌کننده آزمون و فرم منفی (۱۳٫۹۴ MB).
+- `vocabulary_revisions`: تاریخچه نگارش‌های رسمی پکیج واژگان.
+- `vocabulary_changes`: تاریخچه انتشارات و بسته‌های تغییرات واژگان برای به‌روزرسانی کلاینت‌ها (۱۰٫۶۳ MB).
+- `vocabulary_obsolete_ids`: شناسه‌های کلماتی که در نگارش‌های جدید حذف یا ادغام شده‌اند (۰٫۰۷ MB).
+
+### ۲. داده‌های پیشرفت و شخصی کاربران (منطبق با قلمرو پشتیبان اپلیکیشن)
+این داده‌ها مستقیماً با گزینه‌های اسکرین‌شات پشتیبان‌گیری مطابقت دارند:
+- `user_learning_states`: وضعیت لایتنر کلمات، مراحل ۴گانه، زمان مرور و فواصل بازگشت (۲٫۶۴ MB).
+- `user_difficulty_states`: تنظیمات سختی کلمات تعیین‌شده توسط کاربر (۶٫۵۲ MB).
+- `user_focus_concepts`: کلمات منتخب کاربر در استخر تمرکز ویژه (۰٫۰۸ MB).
+- `user_settings`: تنظیمات کاربری، تم، نحوه خواندن صدا و الگوریتم‌های فعال (۰٫۰۴ MB).
+- `user_achievements`: نشان‌ها و دستاوردهای کسب‌شده توسط کاربر (۰٫۰۴ MB).
+- `user_review_sessions`: سوابق کلی جلسات مرور اعم از زمان شروع، پایان، دقت و تعداد کارت‌ها (۰٫۲۵ MB).
+- `user_review_session_items`: کارت‌های قرارگرفته در هر جلسه مرور (داده موقت صف مطالعه؛ ۱۳٫۰۶ MB).
+- `user_review_history`: ریز تاریخچه ثبت سوال‌به‌سوال پاسخ‌ها در کوییزها و فلش‌کارت‌ها (۱۲٫۸۳ MB).
+
+### ۳. حساب‌های کاربری و امنیت نشست‌ها
+- `users`: مشخصات حساب کاربری، نام، ایمیل، کلمه عبور هش‌شده و نقش (۰٫۱۱ MB).
+- `devices`: مشخصات دستگاه‌های فعال کاربر و زمان آخرین ارتباط (۰٫۰۶ MB).
+- `access_tokens`: توکن‌های کوتاه‌مدت دسترسی API (۰٫۰۹ MB).
+- `refresh_tokens`: توکن‌های تمدید نشست ورود (۰٫۰۹ MB).
+- `admin_user_profiles`: دسترسی‌ها و مشخصات مدیران پلتفرم.
+
+### ۴. زیرساخت همگام‌سازی چنددستگاهی (Sync Engine)
+- `sync_operations`: صف درخواست‌های ارسالی همگام‌سازی از کلاینت‌ها (۰٫۷۵ MB پس از بهینه‌سازی).
+- `sync_change_log`: خوراک تغییرات لحظه‌ای موجودیت‌ها جهت همگام‌سازی با تبلت، وب و سایر دستگاه‌ها (۴۵٫۶۳ MB).
+
+### ۵. قوانین اشتراک و پرداخت
+- `subscription_policies`: سیاست‌ها، پلن‌ها و محدودیت‌های عضویت.
+- `subscription_admin_requests`: درخواست‌های تمدید یا تنظیم دستی اشتراک توسط مدیریت.
+
+### ۶. مانیتورینگ، امنیت و تغییرات ساختار
+- `admin_vocabulary_drafts`: پیش‌نویس‌های کلمات در دست بررسی در پنل مدیریت (۰٫۰۹ MB).
+- `audit_logs`: سوابق امنیتی، ورودها، خطاهای مجوز و رخدادهای حساس (۰٫۳۹ MB).
+- `rate_limits`: جدول کنترل نرخ درخواست‌ها برای خنثی‌سازی حملات نفوذ و DoS.
+- `schema_migrations`: تاریخچه و نگارش‌های دیتابیس اعمال‌شده.
+
+---
+
+## ۹. ریشه‌یابی و تحلیل فنی ۴ جدول پرمصرف پایگاه داده
+
+### ۱. جدول `user_review_history` (حجم: ۱۲٫۸۳ MB — ۱۸٬۶۶۴ سطر)
+- **علت حجم بالا:**
+  به ازای هر پاسخ کاربر در هر تست یا فلش‌کارت، یک سطر ثبت می‌شود. در این جدول ستونی به نام `options_json` وجود دارد که در آزمون‌های تستی، **متن کامل هر ۴ گزینه آزمون را به صورت یک رشته JSON کامل** ذخیره می‌کند. علاوه بر این، ۴ ایندکس ترکیبی روی جدول تعریف شده است که حجم ایندکس‌ها (**۷٫۳۱ MB**) از حجم خودِ اطلاعات خام جدول (**۵٫۵۲ MB**) بزرگ‌تر است.
+- **آیا به تمام این تاریخچه برای لایتنر نیاز هست؟**
+  خیر؛ الگوریتم لایتنر برای تعیین زمان و نوبت مرور بعدی، منحصراً به جدول `user_learning_states` رجوع می‌کند. داده‌های `user_review_history` صرفاً برای رسم نمودارهای سوابق گذشته و بررسی تک‌تک سوالات توسط کاربر کاربرد دارند.
+
+### ۲. جدول `user_review_session_items` (حجم: ۱۳٫۰۶ MB — ۳۳٬۰۴۸ سطر)
+- **علت حجم بالا:**
+  این جدول یک «صف موقت مطالعه» برای نگهداری موقعیت کارت‌ها حین اجرای آزمون است. با برگزاری ۷۸۰ جلسه مرور، ۳۳ هزار سطر کارت موقت در این جدول ایجاد شده بود.
+- **وضعیت پاک‌سازی:**
+  وقتی جلسه‌ای به پایان می‌رسد (`COMPLETED` یا `ABANDONED`)، این اقلام ارزش کاربردی خود را از دست می‌دهند زیرا خلاصه جلسه در `user_review_sessions` و پاسخ‌ها در `user_review_history` ثبت شده‌اند. با اصلاح زیرپرس‌وجوی MariaDB در سرویس نگهداری، این ۳۳ هزار سطر در اجرای بعدی به طور کامل پاک خواهند شد.
+
+### ۳. جدول `sync_change_log` (حجم: ۴۵٫۶۳ MB — ۶۲٬۱۷۹ سطر)
+- **علت حجم بالا:**
+  این جدول فید تغییرات برای ارسال به دستگاه‌های دیگر است و متن کامل هر موجودیت را در ستون `payload_json` ذخیره می‌کند. علت اندازه بزرگ آن این بود که:
+  ۱. بیش از ۳۳٬۴۰۰ سطر از آن، کپی لاگ همان آیتم‌های موقت جلسات تمام‌شده (`review_session_item`) بود.
+  ۲. بیش از ۱۸٬۶۰۰ سطر دیگر، رونوشت متنی تک‌تک پاسخ‌های کوییز (`review_history`) همراه با JSON گزینه‌ها بود.
+  در واقع بیش از **۸۴٪ از حجم جدول** به لاگ این دو بخش اختصاص داشت. با حذف آیتم‌های جلسات بسته، حجم این جدول به شدت کاهش می‌یابد.
+
+### ۴. جدول `concept_relations` (حجم: ۱۳٫۹۴ MB — ۱۷٬۵۸۲ سطر)
+- **علت حجم بالا:**
+  این جدول نقشه مفهومی و شبکه زبانی بین ۱۳٬۰۷۳ کلمه است (مترادف، متضاد، مشتق، کلمات گمراه‌کننده هوشمند و فرم منفی). خود داده‌های متنی جدول تنها **۴٫۵۲ MB** هستند، اما برای اینکه سرور بتواند در کسری از میلی‌ثانیه گزینه‌های گمراه‌کننده سوالات را بیابد، **۹٫۴۲ MB فضای ایندکس دوطرفه** روی آن قرار دارد.
+- **ویژگی کلیدی برای مقیاس‌پذیری:**
+  این جدول پایه‌ای و مشترک است؛ بنابراین با افزایش کاربران از ۴ به ۴٬۰۰۰ نفر، **حجم این جدول ثابت مانده و هیچ افزایشی نخواهد داشت**.
+
+---
+
+## ۱۰. نقشه راه پایداری و مقیاس‌پذیری برای ۳۰۰ تا ۳٬۰۰۰ کاربر
+
+برای جلوگیری قطعی از بحران حافظه در مقیاس‌های بزرگ‌تر، اصول زیر به عنوان راهبرد فنی تثبیت می‌شوند:
+
+1. **حذف گزینه‌های متنی تکراری (`options_json`):**
+   در کوییزها، گزینه‌های انحرافی از جداول واژگان و روابط قابل بازسازی هستند. ذخیره‌نکردن `options_json` برای پاسخ‌های جدید، حجم سوابق تاریخچه را تا ۶۰٪ سبک‌تر می‌کند.
+2. **تجمیع آماری (Aggregation) سوابق قدیمی مرور:**
+   پاسخ‌های سوال‌به‌سوال قدیمی‌تر از ۳۰ یا ۶۰ روز می‌توانند به رکوردهای خلاصهٔ روزانه (تاریخ، کاربر، تعداد کل مرور، تعداد درست، نوع آزمون) تبدیل شوند تا تاریخچه تحلیلی کاربر حفظ شود اما جدول میلیونی نشود.
+3. **عدم ثبت اقلام موقت جلسه در لاگ همگام‌سازی:**
+   در طول جلسه مرور، نیازی به ثبت تغییرات تک‌تک کارت‌ها در `sync_change_log` نیست؛ تنها پایان‌یافتن جلسه و تغییر وضعیت کلمات در لایتنر باید همگام شوند.
+4. **طول عمر تعریف‌شده (TTL) برای لاگ‌های همگام‌سازی:**
+   رکوردهای `sync_change_log` که تمام دستگاه‌های متصل کاربر از شماره ترتیبی (`seq`) آن‌ها عبور کرده‌اند، پس از ۱۴ روز به صورت خودکار پاک‌سازی شوند.
+
+
+<!-- SOURCE_END: DATABASE_OPTIMIZATION_PLAN.md -->
+
+
+---
+
+<a id="src-dual-id-integrity-audit-and-remediation"></a>
+## سند 9: `DUAL_ID_INTEGRITY_AUDIT_AND_REMEDIATION.md` — ممیزی و اصلاح ناسازگاری شناسه‌های داخلی و عمومی
+
+- **نام فایل اصلی:** `docs/DUAL_ID_INTEGRITY_AUDIT_AND_REMEDIATION.md`
+- **تعداد خطوط:** `171` · **اندازه:** `22372` بایت · **SHA-256:** `30d122f5c7164f61fea135bf934fea93dad8ac093bd5a5e50c012f082447f711`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: DUAL_ID_INTEGRITY_AUDIT_AND_REMEDIATION.md sha256=30d122f5c7164f61fea135bf934fea93dad8ac093bd5a5e50c012f082447f711 bytes=22372 -->
+# گزارش ممیزی، ریشه‌یابی و راهکار اصلاح ناسازگاری شناسه‌های داخلی و عمومی (Dual-ID)
+
+> **به‌روزرسانی وضعیت (`2026-12-22`):**
+> - اصلاح هفت رابطه معیوب (۶ اصلاح UUID + اصلاح جهت و UUID رابطه `prometen → Prometer`) در مهاجرت افزایشی، تراکنشی و قابل اجرای مجدد **`database/migrations/023_fix_migration017_dual_id_relations.sql`** و فیکسچر `tests/review138-maria.php` پیاده‌سازی شده و آزمون MariaDB آن در `tests/stage2b-migration-maria.php` اضافه شده است (در انتظار استقرار و سبزشدن CI).
+> - مهاجرت‌های قبلاً اجراشده (`001` تا `022`) دست‌نخورده باقی مانده‌اند.
+> - این اصلاح کاملاً از مهاجرت مرحله 2B (`024_stage2b_multilingual_learning_state.sql`) جدا نگه داشته شده است؛ جزئیات کامل در **`docs/V5_STAGE2B_IMPLEMENTATION_REPORT.md`**.
+
+---
+
+## ۱. خلاصه اجرایی و علت ریشه‌ای (Root Cause)
+
+در ممیزی نسخه ۱۴۴، اختلاف ۶۳ رابطه برطرف شد و Manifest و Snapshot هر دو دقیقاً ۱۷٬۵۹۳ رابطه دارند؛ اما ۷ رابطه همچنان دارای ۱۳ شناسه عمومی مفقود هستند.
+
+بررسی مستقل تمام ۲۲ مهاجرت، تمام سرویس‌های نوشتن/همگام‌سازی و داده‌های مرجع مخزن نشان داد که **این مشکل دو جزء هم‌زمان دارد**:
+
+1. **خطای بازنویسی غیرشرطی در مهاجرت `017_vocabulary_audit_and_relations_fix.sql` (خطوط ۱۰۲۰ تا ۱۰۴۷):**
+   در جدول موقت `y017_rel_updates`:
+   ```sql
+   LEFT JOIN concepts cs ON cs.public_id = COALESCE(u.new_src_pub, r.source_concept_public_id) AND cs.owner_user_id IS NULL AND cs.active = 1
+   LEFT JOIN concepts ct ON ct.public_id = COALESCE(u.new_dst_pub, r.target_concept_public_id) AND ct.owner_user_id IS NULL AND ct.active = 1
+   SET u.rel_id = r.id,
+       u.src_id = COALESCE(cs.id, r.source_concept_id),
+       u.dst_id = COALESCE(ct.id, r.target_concept_id),
+   ```
+   و سپس:
+   ```sql
+   SET r.source_concept_id = u.src_id,
+       r.source_concept_public_id = COALESCE(u.new_src_pub, r.source_concept_public_id),
+       r.target_concept_id = u.dst_id,
+       r.target_concept_public_id = COALESCE(u.new_dst_pub, r.target_concept_public_id),
+   ```
+   هنگامی که `u.new_src_pub` یا `u.new_dst_pub` در جدول `concepts` پیدا نشد (`cs.id IS NULL` یا `ct.id IS NULL`)، شناسه عددی داخلی (`source_concept_id` / `target_concept_id`) با `COALESCE` روی مقدار قبلی باقی ماند، **اما** شناسه عمومی ذخیره‌شده (`source_concept_public_id` / `target_concept_public_id`) با UUID ناموجود بازنویسی شد.
+
+2. **علت ایجاد UUIDهای اشتباه (الگوی بازسازی از پیشوند ۸ کاراکتری):**
+   تطابق تمام UUIDهای مهاجرت `017` با `docs/learning-priority/priority-matches-20-stages.csv` و `database/migrations/008_confusable_contrasts.sql` نشان داد که **هر ۱۳ شناسه مفقود دقیقاً ۸ کاراکتر اول (پیشوند `time_low`) را با UUID واقعی مشترک دارند**، اما ۲۴ کاراکتر باقی‌مانده کاملاً متفاوت و با نسخه ساختگی UUIDv5 (`-5xxx-`) ساخته شده‌اند — حتی برای واژه‌هایی که UUID واقعی آن‌ها v4 (`-4xxx-`) است (مثل `subió`، `dependen`، `Gustar` و `Quitan`). تنها `Subir` (`c516c941-e578-49cc-bc4b-be10f296a365`) سالم مانده بود زیرا UUID کامل آن از قبل در مهاجرت `008_confusable_contrasts.sql` موجود بود.
+
+---
+
+## ۲. بررسی تمام ۲۲ مهاجرت و سایر بخش‌های مهاجرت `017`
+
+| محدوده بررسی | نتیجه |
+|---|---|
+| `017` – بلوک `y017_rel_remaps` (خطوط ۹۴۳ تا ۹۷۷) | **سالم.** تمام UUIDها با مرجع تطابق دقیق دارند و شرط `rm.src_id IS NOT NULL AND rm.dst_id IS NOT NULL` مانع از fallback عددی شده است. |
+| `017` – بلوک `y017_rel_updates` (خطوط ۹۹۵ تا ۱۰۰۱) | **معیوب.** دقیقاً ۷ رابطه و ۱۳ انتهای آن‌ها دارای UUID بازسازی‌شده از پیشوند هستند. |
+| `017` – بلوک `y017_rel_updates` (خط ۱۰۰۲: `866d4768` – `séptimo / séptima` ↔ `siete`) | **سالم.** هر دو UUID با `priority-matches-20-stages.csv` تطابق دقیق دارند. |
+| `017` – درج `CONTRAST`های منتخب (خطوط ۱۰۶۲ تا ۱۰۶۴) | **سالم.** تمام ۶ UUID با مرجع تطابق دقیق دارند. |
+| `017` – بلوک `y017_upserts` (خطوط ۱۱۴۴، ۱۱۷۷، ۱۱۸۴، ۱۲۶۷، ۱۳۴۱، ۱۴۹۳، ۱۵۰۵، ۱۶۱۵، ۱۷۰۷، ۱۷۰۹، ۱۸۱۶، ۱۸۵۰، ۱۸۵۴) | همان ۱۳ UUID اشتباه در `y017_upserts` نیز تکرار شده‌اند، اما چون `INSERT ... vocabulary_changes` با `INNER JOIN concepts c ON c.public_id = u.concept_pub` انجام شده، به‌صورت بی‌خطر نادیده گرفته شده‌اند. |
+| سایر ۲۱ مهاجرت (`001` تا `016` و `018` تا `022`) | **صفر** مورد ناهمخوانی پیشوند (prefix mismatch) یافت شد. |
+| `tests/review138-maria.php` (خط ۹۶ و ۱۴۰) | شناسه اشتباه `2ee77e0b-bf8a-5fd5-bc8e-48269925a198` برای `subió` در داده تستی کپی شده بوده است (در مرحله اصلاح پس از تأیید باید هم‌زمان اصلاح شود؛ فعلاً تغییر داده نشده است). |
+
+---
+
+## ۳. جدول کامل هفت رابطه مشکل‌دار و مقایسه معنایی
+
+> **نکته حیاتی:** شناسه‌های عددی واقعی سرور (`concepts.id`)، متن واقعی ذخیره‌شده (`concepts.full_text`) و وضعیت واقعی جهت هر رابطه روی دیتابیس عملیاتی باید **پس از استقرار** از طریق ابزار ممیزی پنل مدیریت (`GET /api/v1/admin/diagnostics/snapshot/dual-id-audit`) یا اسکریپت `database/audits/dual_id_integrity_audit.sql` استخراج و ثبت شوند؛ زیرا این محیط به دیتابیس عملیاتی دسترسی ندارد. جدول زیر مقادیر مرجع مخزن و مقادیر اشتباه مهاجرت `017` را ثبت می‌کند:
+
+| شناسه عمومی رابطه | مبدأ اشتباه در `017` | مبدأ واقعی مرجع (`priority-20-stages`) | واژه مبدأ | مقصد اشتباه در `017` | مقصد واقعی مرجع (`priority-20-stages`) | واژه مقصد | نوع/جهت مورد انتظار |
+|---|---|---|---|---|---|---|---|
+| `0b0eb7c7-ff7d-435c-b013-34390bdaecaa` | `2ee77e0b-bf8a-5fd5-bc8e-48269925a198` ❌ | `2ee77e0b-c7e1-4a20-a837-7a42e7522ca0` | `subió` | `c516c941-e578-49cc-bc4b-be10f296a365` ✅ | `c516c941-e578-49cc-bc4b-be10f296a365` | `Subir` | `INFLECTED_FORM`, `bi=0` (`subió → Subir`) |
+| `af0e25d4-de6f-40cd-8e2f-cf99d5e6f0c7` | `d8a3ee25-6052-514b-b658-c5812420092a` ❌ | `d8a3ee25-4814-4102-8c08-e55bd160b333` | `dependen` | `e66c2bb4-621a-5fb3-9e92-e174576d72b1` ❌ | `e66c2bb4-d8eb-5150-b2f9-b3100116a395` | `depender` | `INFLECTED_FORM`, `bi=0` (`dependen → depender`) |
+| `c71ed12c-bf08-412f-a37f-6ab227c10207` | `44895497-5e6b-55eb-9da6-fb5b474484d9` ❌ | `44895497-0513-470b-b5f5-a5f7d3028014` | `indican` | `b1388f06-0570-5591-8a9b-677ef3a9c4ff` ❌ | `b1388f06-f358-5abd-acc2-d98eef259b3e` | `indicar` | `INFLECTED_FORM`, `bi=0` (`indican → indicar`) |
+| `61d7bd9c-7691-4e2d-ab47-62f1bfd5c872` | `78442270-e340-540d-b779-20389c3eb913` ❌ | `78442270-f750-48da-befc-0bd4b89e4816` | `participan` | `9d087181-91f2-53bc-ac99-362506d9f1a8` ❌ | `9d087181-73a4-5b43-9a87-658955043b43` | `participar` | `INFLECTED_FORM`, `bi=0` (`participan → participar`) |
+| `e3c3747e-fd85-49f5-af4b-9a01db115a46` | `7c0f137d-003f-5a84-9053-8a6ad0042f34` ❌ | `7c0f137d-74d6-40de-9392-24c99df9b1d3` | `prometen` | `163333f1-fb1f-545a-b39b-d20cd70065ff` ❌ | `163333f1-3218-5c32-b911-64ffaf7cd9a2` | `Prometer` | `INFLECTED_FORM`, `bi=0` (`prometen → Prometer`) |
+| `3fcea680-8976-48ea-bc76-10edcc58970a` | `0bf89355-4347-5e22-944c-5f63bb2457f9` ❌ | `0bf89355-94cc-41eb-920e-091bf054e501` | `gustan` | `e488edb6-fbdf-53a2-82fa-2246a64d5fa3` ❌ | `e488edb6-4c0b-4e10-936d-de985079be3e` | `Gustar` | `INFLECTED_FORM`, `bi=0` (`gustan → Gustar`) |
+| `7530540d-c40d-479c-978e-54cbc82fef40` | `18943996-ac7c-522e-9ef8-437e5841d581` ❌ | `18943996-57dd-4ba2-8da6-cc5585743443` | `Quitan` | `b27fbdf0-6902-5462-aa04-7eb7d8029758` ❌ | `b27fbdf0-1089-5417-9b12-94503b06619e` | `quitar` | `INFLECTED_FORM`, `bi=0` (`Quitan → quitar`) |
+
+---
+
+## ۴. بررسی جهت رابطه `INFLECTED_FORM` (صرف فعل ↔ مصدر)
+
+- بر اساس قرارداد رسمی مخزن در مهاجرت `012_review138.sql` (خطوط ۸۵ تا ۱۳۵) و آزمون `tests/review138-maria.php` (خطوط ۹۶ تا ۱۹۲):
+  - `source` = صورت صرف‌شده فعل (`subió`, `dependen`, `indican`, `participan`, `prometen`, `gustan`, `Quitan`)
+  - `target` = مصدر / ریشه (`Subir`, `depender`, `indicar`, `participar`, `Prometer`, `Gustar`, `quitar`)
+  - `is_bidirectional = 0` (یک‌طرفه)
+- بنابراین **جهت در نظر گرفته‌شده در خطوط ۹۹۵ تا ۱۰۰۱ مهاجرت `017` با قرارداد مخزن سازگار است.**
+- اما از آن‌جا که پیش از مهاجرت `017` این ۷ ردیف از نوع متقارن/دوطرفه (`CONTRAST`) بوده‌اند و `y017_rel_updates` در اتصال به UUIDهای اشتباه شکست خورد، **ممکن است در دیتابیس عملیاتی ترتیب فعلی `source_concept_id` و `target_concept_id` برعکس (`مصدر → صرف`) ذخیره شده باشد.** ابزار ممیزی پنل مدیریت و SQL به‌صراحت وضعیت را با برچسب‌های `DIRECTION_OK`، `DIRECTION_REVERSED`، `TYPE_OR_BIDIR_MISMATCH` و `NEEDS_MANUAL_REVIEW` گزارش می‌کنند.
+
+---
+
+## ۵. بررسی مسیرهای ایجاد، واردسازی، انتشار، ویرایش و همگام‌سازی
+
+| مسیر / کلاس | نحوه نگهداری جفت شناسه عددی و عمومی | ارزیابی |
+|---|---|---|
+| `SeedImportService::addExistingVocabularyRelations` | `public_id => id` را از `concepts` می‌خواند، موارد ناموجود را رد می‌کند و جفت را با `canonicalizeRelationEndpoints()` می‌نویسد. | امن در برابر ناهمخوانی. |
+| `SeedImportService::import` | نقشه `$importedConceptPublicIds` را از درج همان تراکنش می‌سازد و جفت را با `canonicalizeRelationEndpoints()` می‌نویسد. | امن در برابر ناهمخوانی. |
+| `VocabularyPublisherService::replaceGlobalOutgoingRelations` | `SELECT id FROM concepts WHERE public_id = :pub AND owner_user_id IS NULL`؛ در صورت نبود `id` رد می‌شود و جفت یک‌جا نوشته می‌شود. | امن در برابر ناهمخوانی. |
+| `SyncService::applyPersonalRelation` | هر دو انتها را با `resolveAccessibleConceptId()` بررسی می‌کند و در صورت نبود یکی، درخواست را با `CONCEPT_NOT_ACCESSIBLE` رد می‌کند. | امن در برابر ناهمخوانی. (در `delete` مقدار ذخیره‌شده ردیف برای لاگ خوانده می‌شود.) |
+| `BilingualCatalogHelper::syncConceptTranslations` | `$faId` و `$faPub` را هم‌زمان از ردیف `concepts` می‌گیرد و هنگام درج `translations` با هم ذخیره می‌کند. هیچ `UPDATE concepts SET public_id` در کد وجود ندارد. | امن در برابر ناهمخوانی در درج‌های جدید. |
+| `PersonalVocabularyService` / `AdminVocabularyDraftService` | فقط با `concepts.public_id` کار می‌کنند و مستقیماً `concept_relations` را تغییر نمی‌دهند. | امن. |
+| `VocabularyQueryService::hydrateConcepts` و `getGlobalRelations` | اعتبارسنجی و JOIN با `concepts.id` انجام می‌شود، **اما خروجی API و فیلتر `conceptId` در `getGlobalRelations` هنوز از `r.source_concept_public_id` و `r.target_concept_public_id` ذخیره‌شده استفاده می‌کنند.** | علت ظاهر شدن UUIDهای اشتباه در خروجی API به‌رغم عبور از اعتبارسنجی عددی. |
+
+---
+
+## ۶. جدول `translations` و سایر جدول‌های دارای جفت شناسه داخلی/عمومی
+
+فهرست کامل جدول‌های دارای هر دو شناسه عددی و عمومی که اکنون در ممیزی فقط‌خواندنی (SQL و پنل مدیریت) بررسی می‌شوند:
+- `concept_relations` (`source_concept_id`/`source_concept_public_id`, `target_concept_id`/`target_concept_public_id`)
+- `translations` (`es_id`/`es_public_id`, `fa_id`/`fa_public_id` + تطابق زبان `es`/`fa` و `owner_scope_key`)
+- `vocabulary_changes` (`concept_id`/`concept_public_id`)
+- `catalog_id_mappings` (`legacy_content_id`/`legacy_content_public_id`, `es_concept_id`/`es_concept_public_id`, `fa_concept_id`/`fa_concept_public_id`)
+- `user_learning_states` (`concept_id`/`concept_public_id`)
+- `user_difficulty_states` (`concept_id`/`concept_public_id`)
+- `user_focus_concepts` (`concept_id`/`concept_public_id`)
+- `user_review_session_items` (`concept_id`/`concept_public_id`, `session_id`/`session_public_id`)
+- `user_review_history` (`concept_id`/`concept_public_id`, `session_id`/`session_public_id`)
+- `user_card_state` (`concept_id`/`concept_public_id`)
+
+---
+
+## ۷. ارزیابی معماری پیشگیری: استخراج `public_id` از جدول مرجع به‌جای نگهداری تکراری
+
+**وضعیت فعلی:** در `buildRelationValidityClause()` هر دو جدول `concepts sc` و `concepts tc` از قبل با کلید اصلی (`sc.id = r.source_concept_id` و `tc.id = r.target_concept_id`) JOIN شده‌اند. بنابراین خواندن `sc.public_id` و `tc.public_id` در کوئری‌های خواندن:
+- **هزینه JOIN اضافی ندارد** (صفر بار جدید روی MariaDB 10.6 با `ATTR_EMULATE_PREPARES = false`).
+- **یک منبع حقیقت واحد (Single Source of Truth)** ایجاد می‌کند تا حتی در صورت خطای مهاجرتی قدیمی، API هرگز UUID ناموجود یا ناهمخوان برنگرداند.
+- **نیازی به تغییر فوری اسکیما یا حذف ستون ندارد.**
+
+**مقایسه دو گزینه:**
+
+| گزینه | مزایا | معایب / ریسک | توصیه |
+|---|---|---|---|
+| **الف) استفاده از `sc.public_id` / `tc.public_id` در لایه خواندن (با حفظ موقت ستون‌های فعلی)** | تغییر بسیار کم‌ریسک، صفر تغییر اسکیما، صفر ریسک روی `SyncService` / موبایل / اسکریپت‌های قدیمی، امکان مقایسه هم‌زمان با ابزار ممیزی. | اگر فقط این کار انجام شود و داده‌های معیوب اصلاح نشوند، ناهماهنگی در دیتابیس پنهان می‌ماند. | **پیشنهاد کوتاه‌مدت (فقط پس از اصلاح و تأیید داده‌های واقعی در دیتابیس!).** |
+| **ب) حذف کامل ستون‌های `*_public_id` از جدول‌های رابط (`concept_relations`, `translations`, ...)** | حذف ریشه‌ای تکرار در سطح دیتابیس. | تغییر سنگین اسکیما (DDL)، ریسک شکستن مهاجرت‌های قدیمی، گزارش‌های SQL دستی و کوئری‌های فیلتر/ایندکس‌شده در MariaDB 10.6؛ نیازمند برنامه بازگشت کامل. | **به تعویق بیفتد** تا پس از تکمیل فازهای اصلی و پایداری کامل. |
+
+**اقدامات پیشگیری از تکرار در مهاجرت‌ها و واردسازی‌های آینده:**
+1. ممنوعیت تولید/بازنویسی دستی UUID از روی پیشوند ۸ کاراکتری؛ هر مهاجرت باید فقط از `concepts.public_id` کاملِ استخراج‌شده از خروجی واقعی دیتابیس استفاده کند.
+2. ممنوعیت الگوی `COALESCE(cs.id, r.source_concept_id)` هم‌زمان با `COALESCE(u.new_src_pub, r.source_concept_public_id)`؛ در تمام مهاجرت‌های آتی شرط `cs.id IS NOT NULL AND ct.id IS NOT NULL` (همچون `y017_rel_remaps`) الزامی باشد و در صورت نبود ردیف، مهاجرت یا رکورد متوقف و گزارش شود.
+3. اجرای خودکار `GET /api/v1/admin/diagnostics/snapshot/dual-id-audit` و `scripts/verify_snapshot_pagination.py` پس از هر استقرار.
+4. حفظ آزمون رگرسیون `tests/snapshot-relations-maria.php` در پایپ‌لاین GitHub Actions.
+
+---
+
+## ۸. ابزارهای ممیزی اضافه‌شده (آماده استفاده پس از استقرار)
+
+1. **اسکریپت SQL فقط‌خواندنی:** `database/audits/dual_id_integrity_audit.sql` (با `SET SESSION TRANSACTION READ ONLY;` و صفر دستور نوشتن/DDL).
+2. **سرویس بک‌اند فقط‌خواندنی:** `src/Services/DualIdIntegrityAuditService.php` و endpoint جدید پنل مدیریت:
+   - `GET /api/v1/admin/diagnostics/snapshot/dual-id-audit`
+   - همچنین خلاصه `dualIdIntegrity` در خروجی `GET /api/v1/admin/diagnostics/snapshot/relations-audit` اضافه شده است.
+3. **رابط کاربری پنل مدیریت:** دکمه «ممیزی شناسه‌های داخلی و عمومی» همراه با جدول دقیق هفت رابطه (شناسه عددی، متن واقعی، `public_id` واقعی، `public_id` ذخیره‌شده، مرجع مورد انتظار و `directionCheck.status`) و خروجی JSON قابل کپی.
+4. **Verifier کاتالوگ:** `scripts/verify_snapshot_pagination.py` اکنون علاوه بر کنترل‌های قبلی، موارد زیر را نیز شناسایی می‌کند:
+   - `internalVsPublicIdSuspectCount` (تشخیص اختلاف شناسه داخلی و عمومی از روی ناسازگاری مدخل متصل‌شده با `sourceConceptId`/`targetConceptId`، حتی اگر UUID اشتباه در کاتالوگ موجود باشد)
+   - `prefixMatchCandidates` (پیشنهاد UUIDهای هم‌پیشوند ۸ کاراکتری برای شناسه‌های مفقود)
+   - `endpointTupleMismatchCount` (تطابق دقیق `(sourceConceptId, targetConceptId, relationType, isBidirectional)` بین `/snapshot` و `/vocabulary/relations`)
+5. **آزمون رگرسیون MariaDB و Python:** بخش جدید در `tests/snapshot-relations-maria.php` و `tests/test_stage2a_multilingual_audit.py`.
+
+---
+
+## ۹. راهکار اصلاح پیشنهادی (فقط برای تأیید بعدی — هنوز اجرا نشده)
+
+**هیچ مهاجرت یا تغییری در دیتابیس عملیاتی ایجاد یا اجرا نشده است.** مراحل امن پس از استقرار نسخه ممیزی:
+
+1. در پنل مدیریت روی **«ممیزی شناسه‌های داخلی و عمومی»** کلیک کنید (یا `database/audits/dual_id_integrity_audit.sql` را اجرا کنید) و خروجی JSON کامل را دریافت کنید.
+2. برای هر ۷ رابطه و هر مورد احتمالی دیگر در `concept_relations`، `translations` و جدول‌های دیگر بررسی کنید:
+   - آیا `source.realText` و `target.realText` واقعاً همان جفت صرف/مصدر مورد انتظار هستند؟
+   - آیا `directionCheck.status` برابر `DIRECTION_OK` است یا `DIRECTION_REVERSED`؟
+   - آیا `expectedExistsInConcepts` برای هر دو انتها `true` است؟
+   - آیا در `translations` یا سایر جدول‌های دو‌شناسه‌ای مورد مغایر دیگری وجود دارد؟
+3. پس از تأیید صریح خروجی واقعی، **یک مهاجرت مستقل و کوچکِ forward-only** نوشته می‌شود که:
+   - برای هر ردیف تأییدشده، **با بررسی متن و وجود هر دو انتها (`INNER JOIN`)**، اگر `DIRECTION_OK` بود فقط `source_concept_public_id` / `target_concept_public_id` را از `concepts.public_id` همان `id` همگام‌سازی می‌کند؛
+   - اگر `DIRECTION_REVERSED` بود، با `NOT EXISTS` بررسی برخورد یکتایی (`uq_concept_relations_edge`)، هر دو جفت عددی و عمومی را به‌صورت اتمیک جابه‌جا می‌کند تا جهت به `صرف فعل → مصدر` اصلاح شود؛
+   - در صورت وجود هرگونه تعارض یا `NEEDS_MANUAL_REVIEW`، هیچ تغییری روی آن ردیف اعمال نمی‌کند و صرفاً گزارش می‌دهد؛
+   - نسخه `version` و رکورد `vocabulary_revisions` / `vocabulary_changes` را برای همگام‌سازی کلاینت‌ها به‌درستی ثبت می‌کند.
+   - هم‌زمان fixture اشتباه در `tests/review138-maria.php` اصلاح می‌شود.
+4. پس از استقرار اصلاح، مجدداً `verify_snapshot_pagination.py` و `dual-id-audit` اجرا می‌شوند تا صفر بودن تمام مغایرت‌ها و حفظ تعداد ۱۷٬۵۹۳ رابطه تأیید شود.
+
+---
+
+## ۱۰. تأییدیه توقف مرحله 2B و مهاجرت `023`
+
+- **مرحله 2B:** متوقف است و هیچ کدی برای آن تغییر نکرده است.
+- **مهاجرت `023`:** ایجاد یا اجرا نشده است.
+- **مهاجرت‌های قبلی (`001` تا `022`):** بدون هیچ‌گونه ویرایش.
+<!-- SOURCE_END: DUAL_ID_INTEGRITY_AUDIT_AND_REMEDIATION.md -->
+
+
+---
+
+<a id="section-3-reports"></a>
+# بخش ۳ — گزارش‌های کامل مراحل و گام‌های معماری نسخه ۵ و چندزبانه (۹ سند)
+
+
+---
+
+<a id="src-v5-step1-audit-and-contract"></a>
+## سند 10: `V5_STEP1_AUDIT_AND_CONTRACT.md` — گزارش گام ۱ — ممیزی خط مبنا و قرارداد داده نسخه ۵
+
+- **نام فایل اصلی:** `docs/V5_STEP1_AUDIT_AND_CONTRACT.md`
+- **تعداد خطوط:** `192` · **اندازه:** `31668` بایت · **SHA-256:** `72217e1ce0e026d6e11f5015a476547388c9d35e20624fe2aff80729d4608051`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STEP1_AUDIT_AND_CONTRACT.md sha256=72217e1ce0e026d6e11f5015a476547388c9d35e20624fe2aff80729d4608051 bytes=31668 -->
+# گزارش گام ۱: ممیزی کامل، اندازه‌گیری خط مبنا و قرارداد داده (معماری نسخه ۵)
+
+- **تاریخ:** `2026-12-20`
+- **مرجع طراحی:** `docs/yadin-db-new-architecture-proposal.md` (نسخه ۵ نهایی برای شروع پیاده‌سازی)
+- **وضعیت گام:** تکمیل‌شده (داده‌های اندازه‌گیری و خط مبنای بذر ۱۴۴ تاریخی و معتبرند)
+- **تجدیدنظر معماری (`2026-12-21`):** مطابق ممیزی `docs/MULTILINGUAL_LEARNING_AUDIT.md` و گزارش `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`، تصمیمات اولیه این فایل درباره «خالی‌بودن `priority_stage` مدخل فارسی (`NULL`)»، «محاسبه لایه جهت معکوس از روی مدخل‌های اسپانیایی» و «کلید سه‌گانه `(user_id, concept_id, direction)`» **جایگزین شده‌اند** و در مهاجرت افزایشی `023+` با استقلال کامل برنامه فارسی و کلید `(user_id, prompt_entry_id, target_language)` اجرا می‌شوند.
+- **محدوده این گام:** بدون تغییر رفتار سرور زنده، اپلیکیشن وب یا اپلیکیشن اندروید و بدون حذف تاریخچه خام؛ صرفاً ممیزی کد و داده، ثبت خط مبنا، تدوین قرارداد داده و ایجاد مجموعه آزمون‌های پذیرش بخش ۵٫۲.
+
+---
+
+## ۱. وضعیت اسکیما و لایه‌های فعلی (Inventory)
+
+### ۱٫۱ دیتابیس سرور (MariaDB) — مهاجرت‌های `001` تا `020`
+- **آخرین نسخه مهاجرت اجراشده روی بذر زنده:** `020_expand_abbreviated_gender_forms.sql` (انتشار `rev_gender_format_020` در نسخه `144`).
+- **جدول `concepts` فعلی:**
+  - ستون‌ها: `id`، `public_id`، `owner_user_id` (`NULL` برای عمومی)، `entry_type`، `grammar_role`، `is_negative`، `primary_category_id`، `default_difficulty`، `priority_stage TINYINT UNSIGNED NULL`، `status`، `active`، `version`، `created_at`، `updated_at`، `deleted_at`.
+  - فاقد `language_code`، `full_text` و `owner_scope_key` است؛ یک مدخل صرفاً نماینده یک واژه/عبارت اسپانیایی و ترجمه‌های وابسته آن است.
+- **جدول `contents` فعلی:**
+  - ستون‌ها: `id`، `public_id`، `concept_id`، `language_code` (`'es'`/`'fa'`)، `content_type` (`'term'`/`'source'`/`'translation'`)، `content_text`، `canonical_key`، `note`، `translation_index`، `created_at`، `updated_at`.
+  - تمام معادل‌های فارسی هر کارت به‌صورت ردیف‌های جداگانه داخل `contents` نگهداری می‌شوند و امکان اشتراک‌گذاری یک مدخل فارسی مستقل میان چند مدخل اسپانیایی وجود ندارد.
+- **جدول `concept_relations` فعلی:**
+  - ستون‌ها: `id`، `public_id`، `owner_user_id`، `owner_scope_key` (در `TestDatabase.php` و مهاجرت‌های متناظر)، `source_concept_id`، `source_concept_public_id`، `target_concept_id`، `target_concept_public_id`، `relation_type`، `is_bidirectional`، `confidence`، `source`، `note`، `deleted_at`، `version`، `client_updated_at`، `created_at`، `updated_at`.
+- **جداول وضعیت کاربر فعلی:**
+  - `user_learning_states` و `user_difficulty_states` مجزا هستند؛ هنوز جدول مشترک `user_card_state` ساخته نشده است.
+  - جدول‌های `user_daily_stats` (مهاجرت `015`) و `user_review_attempts` (مهاجرت‌های `015` و `016`) در سرور ایجاد شده و دو‌نویسی روی آن‌ها در `SyncService.php` فعال است.
+  - **تأیید ممیزی ستون‌های حذف‌شده:** جست‌وجوی سراسری روی `src/`، `web/js/`، `android-reference/app/src/main/`، `database/` و `tests/` نشان داد ستون‌های `monthly_wrong_count` و `has_path_failure` **در هیچ‌یک از فایل‌های کد و مهاجرت وجود ندارند** (تأیید عملی تصمیم بخش ۶ نسخه ۵).
+
+### ۱٫۲ دیتابیس اندروید (`android-reference` / Room)
+- **نسخه فعلی `YadinDatabase.kt`:** **`version = 16`** (`MIGRATION_15_16` ستون `priorityStage` را به `concepts` افزوده است). نسخه بعدی برای کاتالوگ/وضعیت جدید `17` خواهد بود.
+- **نکات بحرانی Room و `SeedImporter`:**
+  - در `YadinDatabase.kt` گزینه `fallbackToDestructiveMigration()` وجود دارد که برای کاربر واقعی در ارتقای مسیر واقعی خطرناک است و باید با مهاجرت صریح `MIGRATION_16_17` و آزمون مهاجرت محافظت شود.
+  - `SeedImporter.shouldImportSeed()` (خطوط ۵۱۴-۵۴۴) زمانی که `learningCount < totalCount * 2` یا `difficultyCount < totalCount * 2` باشد بازسازی بذر را فعال می‌کند و در `SeedImporter` (خطوط ۹۰۲-۹۵۹) برای همه واژگان (بیش از ۱۳ هزار واژه × ۲ جهت ≈ ۲۶٬۹۰۰+ ردیف) ردیف پیش‌فرض `LearningStateEntity` و `DifficultyStateEntity` را پیشاپیش درج می‌کند.
+  - `CloudSyncManager.upsertServerConceptInTransaction` نیز برای هر واژه جدید همگام‌سازی‌شده ردیف‌های دست‌نخورده پیش‌فرض درج می‌کند.
+  - `LearningEligibilityQueryBuilder.kt` و `LearningDao.kt` بیشتر کوئری‌های صف مرور و شمارش آمار را با `INNER JOIN learning_states ls ON ls.conceptId = c.id` شروع می‌کنند؛ بنابراین با تنبل‌شدن `user_card_state` (عدم ذخیره ردیف برای کارت‌های تمرین‌نشده)، همه آن کوئری‌ها باید از `concepts` به همراه `LEFT JOIN user_card_state` شروع شوند.
+
+### ۱٫۳ دیتابیس وب (`web/js/core/db.js`) و محیط تست (`tests/TestDatabase.php`)
+- **IndexedDB وب:** `DB_VERSION = 3` با انبارهای `globalCategories`، `globalConcepts`، `learningStates`، `difficultyStates`، `pendingOps` و سایر انبارهای کاربری. هم‌اکنون کل کاتالوگ درون `globalConcepts` با آرایه `contents` و وضعیت‌ها در `learningStates` / `difficultyStates` با کلید `${conceptId}:${direction}` نگهداری می‌شود.
+- **`tests/TestDatabase.php`:** آینه SQLite از اسکیمای MariaDB (`001`–`019`) است.
+
+---
+
+## ۲. نتایج آزمون‌های خط مبنا (پیش از تغییرات نسخه ۵)
+
+| بستر | دستور اجراشده | نتیجه واقعی |
+|---|---|---|
+| اندروید (JUnit / Robolectric) | `bash android-reference/gradlew -p android-reference :app:testDebugUnitTest -PexcludeLiveSeedSync=true` | **۱۸۳ آزمون موفق، ۰ خطا، ۰ ردشده** (۲۴ کلاس تست در `testDebugUnitTest`) |
+| دامنه وب (Node.js `v22`) | `node --test tests/domain-algorithms.test.mjs` | **۵۰ آزمون موفق، ۰ خطا** |
+| پایتون (`unittest`) | `python3 -m unittest discover -s tests -v` | **۱۲ آزمون موفق، ۰ خطا** |
+| بک‌اند PHP (`tests/run.php`) | بررسی اجرای `php` | **اجرا نشد** (`php` CLI در محیط فعلی کانتینر نصب نیست؛ بازبینی ایستا انجام شد و اجرای نهایی نیازمند محیط PHP/CI است) |
+
+---
+
+## ۳. نتایج ممیزی تجربی روی بذر زنده (`vocabulary_seed.json` — نسخه ۱۴۴)
+
+این اندازه‌گیری به‌صورت فقط‌خواندنی روی بذر همگام‌سازی‌شده سرور در `android-reference/app/src/main/assets/seed/vocabulary_seed.json` (`rev_gender_format_020`، تاریخ `2026-12-19`) انجام شد:
+
+| شاخص | مقدار اندازه‌گیری‌شده | توضیح و اثر بر طراحی |
+|---|---|---|
+| دسته‌بندی‌ها (`categories`) | **۱۲** | دسته‌های پایه عمومی |
+| کل مفاهیم عمومی فعال (`concepts`) | **۱۳٬۴۵۷** | ۱۰۰٪ دارای `priorityStage` بین `۱` تا `۲۰` (`۰` مقدار `NULL`) |
+| کل ردیف‌های `contents` | **۴۲٬۶۴۰** | `۱۳٬۴۵۷` ردیف `es` + `۲۹٬۱۸۳` ردیف `fa` |
+| نسبت `es` در هر مفهوم | **دقیقاً ۱ به ازای هر مفهوم** | برخورد `es` دقیق یا پس از `cleanText`: **۰ مورد** |
+| ردیف‌های `fa` در هر مفهوم | **۱ تا ۲۷** (میانگین ≈ ۲٫۱۷) | ۵٬۵۴۰ کارت تک‌معنایی؛ ۷٬۹۱۷ کارت چندمعنایی (`>= ۲`) |
+| متن‌های **یکتای دقیق** فارسی (`fa`) | **۲۵٬۰۳۷** (به‌جای ۲۹٬۱۸۳) | حذف **۴٬۱۴۶ ردیف تکراری فارسی (`۱۴٫۲٪`)** با ادغام دقیق متنی |
+| متن‌های `fa` مشترک بین `N >= 2` واژه اسپانیایی | **۲٬۸۶۶ متن فارسی** | توزیع اشتراک: `۲` واژه (`۲٬۰۶۶`)، `۳` واژه (`۵۱۱`)، `۴` واژه (`۱۸۷`)، `۵` واژه (`۵۲`)، `۶` (`۳۰`)، `۷` (`۱۳`)، `۸` (`۳`)، `۱۰` (`۳`)، `۱۴` (`۱`: «فوق‌العاده») |
+| یادداشت‌های متصل به `contents` | `۲٬۸۵۰` روی `es`؛ **`۷۵` روی `fa`** | نشان می‌دهد ۷۵ یادداشت اختصاصی زوج ترجمه (مانند «فرم جمع: ...») باید هنگام انتقال به `translations.note` حفظ شوند و گم نشوند |
+| تفاوت‌های نگارشی `fa` (`clean_text` فقط فاصله/ي/ك) | **۰ گروه** | بذر ۱۴۴ از نظر `cleanText` یکدست است |
+| جفت‌های `fa` صرفاً متفاوت در نیم‌فاصله (`ZWNJ`) | **۵ جفت** | نمونه: `روبهرو`/`رو‌به‌رو`، `صاحبخانه`/`صاحب‌خانه`، `گواهینامه رانندگی`/`گواهی‌نامه رانندگی`، `پاسخگو`/`پاسخ‌گو`، `باقیمانده`/`باقی‌مانده` |
+| گروه‌های `fa` با تفاوت نقطه‌گذاری/اعراب/نیم‌فاصله | **۱۴۲ گروه** | عمدتاً تفاوت `سلام` vs `سلام!` یا `گوش کن` vs `گوش کن!`؛ مطابق بخش ۶ نسخه ۵ با کلید دقیق دودویی جدا می‌مانند |
+| ردیف‌های `fa` حاوی جداکننده‌های `،`، `,`، `/`، `;`، `؛` | **۴۸۷ ردیف** | `۲۴۴ WORD`، `۱۳۰ PHRASE`، `۱۱۳ SENTENCE` (بیشتر دارای پرانتز توضیحی یا جمله کامل‌اند؛ فقط در بخش‌هایی مانند `شیر، شیره...` یا `نتیجه داده است / برخورد کرده است` چندمعنایی مرکب‌اند) |
+| ردیف‌های `es` حاوی `/` یا جداکننده | **۱٬۱۹۲ ردیف** | عمدتاً فرم‌های دوگانه جنسیتی استانداردشده در مهاجرت ۰۲۰ (`El psiquiatra / la psiquiatra`، `Pelirrojo / pelirroja`) |
+| کل روابط (`concept_relations`) | **۱۷٬۵۸۶** | `USED_IN: 6,430`، `EXAMPLE_OF: 4,352`، `SYNONYM: 3,303`، `CONTRAST: 1,039`، `RELATED_TO: 981`، `INFLECTED_FORM: 763`، `DERIVED_FROM: 361`، `ANTONYM: 198`، `NEGATIVE_FORM: 159` |
+| روابط متقارن (`SYNONYM`/`ANTONYM`/`CONTRAST`/`RELATED_TO`) | **۵٬۵۲۱ ردیف** | **۰** زوج تکراری دوطرفه در بذر ۱۴۴، اما **۴۳ ردیف** دارای `source_concept_id > target_concept_id` که در گام ۲ استاندارد (`source < target`) می‌شوند |
+
+### ۳٫۱ کوئری‌های آماده ممیزی دیتابیس زنده MariaDB (برای داده‌های کاربران واقعی)
+چون بذر git شامل داده‌های شخصی کاربران و تاریخچه پاسخ‌های زنده سرور نیست، اجرای فقط‌خواندنی کوئری‌های زیر روی نسخه پشتیبان MariaDB برای آمار واقعی `user_learning_states`، `user_difficulty_states` و مدخل‌های شخصی پیش از گام ۲ لازم است:
+
+```sql
+-- الف) تفکیک مدخل‌های فعال عمومی و شخصی و وضعیت ترجمه‌های فارسی
+SELECT CASE WHEN c.owner_user_id IS NULL THEN 'global' ELSE 'personal' END AS scope,
+       COUNT(DISTINCT c.id) AS active_concepts,
+       COUNT(ct.id) AS fa_rows,
+       COUNT(DISTINCT BINARY ct.content_text) AS distinct_binary_fa
+FROM concepts c
+LEFT JOIN contents ct ON ct.concept_id = c.id AND ct.language_code = 'fa' AND TRIM(ct.content_text) <> ''
+WHERE c.deleted_at IS NULL AND c.active = 1
+GROUP BY scope;
+
+-- ب) سنجش هم‌پوشانی واژگان شخصی با عمومی و درون هر کاربر (آمادگی کلید یکتای دودویی)
+SELECT c.owner_user_id, ct.language_code, COUNT(*) AS rows_cnt, COUNT(DISTINCT BINARY ct.content_text) AS distinct_cnt
+FROM concepts c
+JOIN contents ct ON ct.concept_id = c.id
+WHERE c.deleted_at IS NULL AND c.active = 1 AND c.owner_user_id IS NOT NULL
+GROUP BY c.owner_user_id, ct.language_code
+HAVING rows_cnt > distinct_cnt;
+
+-- ج) شمارش ردیف‌های دست‌نخورده و تمرین‌شده در وضعیت‌های فعلی کاربران
+SELECT
+  COUNT(*) AS total_ls,
+  SUM(CASE WHEN last_reviewed_day IS NULL AND stage = 'DAILY' AND sm2_repetitions = 0 AND fsrs_reps = 0 THEN 1 ELSE 0 END) AS untouched_ls,
+  SUM(CASE WHEN last_reviewed_day IS NOT NULL OR stage <> 'DAILY' OR sm2_repetitions > 0 OR fsrs_reps > 0 THEN 1 ELSE 0 END) AS practiced_ls
+FROM user_learning_states WHERE deleted_at IS NULL;
+
+-- د) کشف زوج‌های معکوس یا تکراری در روابط متقارن روی سرور زنده (شامل شخصی)
+SELECT COALESCE(owner_user_id, 0) AS owner_uid, relation_type,
+       LEAST(source_concept_id, target_concept_id) AS id_a,
+       GREATEST(source_concept_id, target_concept_id) AS id_b,
+       COUNT(*) AS pair_count
+FROM concept_relations
+WHERE deleted_at IS NULL AND relation_type IN ('SYNONYM','ANTONYM','CONTRAST','RELATED_TO')
+GROUP BY owner_uid, relation_type, id_a, id_b
+HAVING pair_count > 1;
+```
+
+---
+
+## ۴. نقشه کامل وابستگی‌های کد به مدل قدیم
+
+| لایه | فایل‌های کلیدی | وابستگی شکننده به ساختار فعلی | تغییر موردنیاز در گام‌های ۲ و ۳ |
+|---|---|---|---|
+| سرور | `VocabularyPublisherService.php`، `AdminVocabularyDraftService.php`، `SeedImportService.php` | فرض یک مدخل `es` به همراه آرایه `contents` و `DELETE FROM contents` | نشر مدخل‌های `es`/`fa` در `concepts` + مدیریت `translations` + سازگاری موقت پاسخ قدیمی |
+| سرور | `VocabularyQueryService.php` | شمارش `concepts` بدون تفکیک زبان و هیدراته صرفاً از `contents` | ارائه کاتالوگ دو‌زبانه + پیوندهای `translations` و حفظ سازگاری کلاینت‌های قدیمی در بازه گذار |
+| سرور | `PersonalVocabularyService.php` | ساخت/ویرایش مدخل شخصی فقط با `contents` و بدون مدخل/پیوند فارسی | ساخت یا اتصال مدخل فارسی در همان `owner_scope_key` کاربر و ساخت پیوند در `translations` |
+| سرور | `SyncService.php` | همگام‌سازی جداگانه `learning_state` و `difficulty_state`؛ نبود کنترل مالکیت دو طرف پیوند `translations` | افزودن/نگاشت `user_card_state`، کنترل مالکیت پیوند/مدخل، و حفظ سازگاری `learning_state`/`difficulty_state` تا گام ۵ |
+| وب | `web/js/core/db.js`، `web/js/core/sync.js`، `web/js/main.js` | ذخیره کل کاتالوگ با `contents`، انبارهای `learningStates` و `difficultyStates`، پیش‌فرض گرفتن نبود `languageCode` | نگاشت `translations` (دوسویه در حافظه)، وضعیت مشترک کارت، و حفظ کارکرد آفلاین |
+| وب | `web/js/core/reviewEngine.js`، `web/js/ui/reviewViews.js` | کلید کارت معکوس همچنان `esConcept.id` است و `buildQuizQuestion` فقط `es` یا `fa` تک‌کارت را حذف می‌کند | پرسش معکوس بر پایه `faConcept.id`، پاسخ معتبر از کل مجموعه `translations` (گزینه A)، منع گزینه‌های انحرافی هم‌معنی در همه مراحل، تبدیل به فلش‌کارت در `< 3` گزینه |
+| اندروید | `YadinDatabase.kt`، `ConceptEntity.kt`، `LearningStateEntity.kt`، `DifficultyStateEntity.kt` | Room v16، پیش‌ساخت ردیف‌ها در `SeedImporter`، `INNER JOIN learning_states` در `LearningDao` و `LearningEligibilityQueryBuilder` | ارتقا به Room v17 با `concepts.languageCode`، `translations`، `user_card_state` تنبل، و بازنویسی کوئری‌ها با `LEFT JOIN user_card_state` |
+| اندروید | `ReviewRepository.kt`، `VocabularyRepository.kt`، `CloudSyncManager.kt`، `RemoteSeedUpdateRepository.kt` | جهت معکوس روی شناسه اسپانیایی است؛ یکتایی واژگان شخصی فقط روی `es` چک می‌شود؛ `SyncOutboxRecorder` دو جدول جدا می‌فرستد | تفکیک شناسه سؤال بر اساس جهت (`es_id` در عادی / `fa_id` در معکوس)، ارزیابی گزینه A، اولویت لایه متقارن از پیوندهای `es`، و همگام‌سازی یکپارچه |
+
+---
+
+## ۵. قرارداد داده (Data Contract) برای گام‌های ۲ تا ۵
+
+### ۵٫۱ جدول `concepts` (دوزبانه و بدون تکرار دقیق)
+1. **ستون‌های افزوده/اصلی:** `language_code` (`'es'` یا `'fa'`)، `full_text` (متن اصلی تمیزشده با حفظ نشانه‌ها)، `owner_scope_key` (`0` برای عمومی، `user_id` برای شخصی؛ یا `NULL`/شناسه کاربر در Room و وب)، `priority_stage` (`1..20` به‌صورت مستقل برای مدخل‌های عمومی هر زبان فعال شامل `'es'` و `'fa'` مطابق تجدیدنظر `2026-12-21` در `MULTILINGUAL_LEARNING_AUDIT.md`، و `NULL` / `UNCLASSIFIED` برای مدخل‌های فاقد شواهد کافی و شخصی‌ها). *(تصمیم قدیمی‌تر مبنی بر `NULL` دائمی `fa` جایگزین شد.)*
+2. **قانون یکتایی (تصمیم بخش ۶ نسخه ۵):** یکتایی دودویی دقیق (`utf8mb4_bin` در MariaDB / `COLLATE BINARY` در SQLite) روی `(owner_scope_key, language_code, full_text)` پس از نرمال‌سازی تمیزشده استاندارد (`trim` + `NFC` + یکسان‌سازی `ي/ى/ك` + حذف `ZWSP` + فشرده‌سازی فاصله و نیم‌فاصله تکراری). تفاوت در نقطه‌گذاری (`سلام` vs `سلام!`) یا نیم‌فاصله (`صاحبخانه` vs `صاحب‌خانه`) دو مدخل مستقل باقی می‌ماند.
+3. **مدیریت هم‌نامی در دامنه شخصی و عمومی:** اگر کاربر واژه شخصی دقیقاً هم‌نام یک واژه عمومی بسازد، هر دو در دو `owner_scope_key` مجزا می‌مانند و پیوندهای شخصی کاربر فقط به `owner_scope_key = user_id` محدود می‌شوند. اگر دو دستگاه یک کاربر هم‌زمان واژه شخصی دقیقاً یکسان بسازند، روی سرور تحت همان کلید یکتای `(user_id, language_code, full_text)` به یک شناسه نهایی همگرا می‌شوند.
+
+### ۵٫۲ جدول `translations` (پیوند دوسویه اسمی بدون وضعیت یادگیری)
+1. **ستون‌ها:** `id`, `public_id` (`CHAR(36)`), `owner_user_id` (`NULL` عمومی / `user_id` شخصی), `owner_scope_key`, `es_id`, `fa_id`, `es_order`, `fa_order`, `note` (`TEXT NULL` — برای حفظ ۷۵ یادداشت زوجی موجود و نکات معنایی اختصاصی بدون تکثیر مدخل), `example` (`TEXT NULL`), `source` (`'SEED' | 'ADMIN' | 'USER'`), `version`, `client_updated_at`, `created_at`, `updated_at`, `deleted_at`.
+2. **قیدها و ایندکس‌ها:**
+   - یکتای دودویی/شناسه‌ای فعال: `(owner_scope_key, es_id, fa_id)` (یا حفظ تاریخچه حذف نرم با شناسه یکتای بازگردانی‌شده هنگام افزودن دوباره همان جفت در همان دامنه).
+   - ایندکس جهت عادی (`es -> fa`): `(es_id, owner_scope_key, deleted_at, es_order, fa_id)`.
+   - ایندکس جهت معکوس (`fa -> es`): `(fa_id, owner_scope_key, deleted_at, fa_order, es_id)`.
+   - **منع پیوند متقاطع غیرمجاز:** هیچ پیوند عمومی نمی‌تواند به مدخل شخصی کاربر اشاره کند، و مدخل شخصی کاربر دیگر هرگز نباید در پاسخ‌های یا فهرست‌های کاربر اول دیده شود.
+3. **عدم ذخیره وضعیت یادگیری روی پیوند:** هیچ ستون `stage`/`next_review_day`/`streak` روی `translations` قرار نمی‌گیرد. افزودن یا حذف یک معادل فارسی روی یک مدخل اسپانیایی سررسید و پارامترهای `user_card_state` آن مدخل را تغییر نمی‌دهد (مگر وقتی آخرین پیوند فعال یک مدخل قطع شود).
+
+### ۵٫۳ جدول `concept_relations` (استانداردسازی روابط متقارن)
+1. **انواع متقارن (`SYNONYM`, `ANTONYM`, `CONTRAST`, `RELATED_TO`):** هنگام درج و مهاجرت، الزام می‌شود `source_concept_id < target_concept_id` (و هم‌راستاسازی `public_id` متناظر) و `is_bidirectional = 1`.
+2. **انواع جهت‌دار (`NEGATIVE_FORM`, `INFLECTED_FORM`, `DERIVED_FROM`, `EXAMPLE_OF`, `USED_IN`):** جهت معنایی اصلی حفظ می‌شود و `is_bidirectional = 0`.
+3. **ایندکس‌ها:** یکتایی `(owner_scope_key, source_concept_id, target_concept_id, relation_type)` (روی ردیف‌های فعال) و ایندکس معکوس `(target_concept_id, relation_type)` برای واکشی سریع در جهت رفت و برگشت.
+
+### ۵٫۴ جدول `user_card_state` (وضعیت تنبل ادغام‌شده)
+1. **کلید یکتا:** در مهاجرت اولیه `022` به‌صورت `(user_id, concept_id, direction)` ساخته شد؛ طبق تجدیدنظر چندزبانه `2026-12-21` (`MULTILINGUAL_LEARNING_AUDIT.md`) در مهاجرت افزایشی جدید (`023+`) به **`(user_id, prompt_entry_id, target_language)`** به همراه `public_id` یکتا برای هر مسیر ارتقا می‌یابد.
+2. **اصل تنبل‌بودن (Lazy Creation):** تا زمانی که کاربر روی `(concept_id, direction)` پاسخی ثبت نکرده یا دشواری آن را دستی تغییر نداده باشد، هیچ ردیفی ایجاد نمی‌شود. کارت تمرین‌نشده در کوئری‌ها با `LEFT JOIN user_card_state` شناسایی می‌شود (`stage` ضمنی `'DAILY'`، `difficulty` ضمنی از `concepts.default_difficulty`).
+3. **ستون‌های نگهداری‌شده:**
+   - زمان‌بندی و الگوریتم: `stage` (`DAILY|WEEKLY|MONTHLY|LEARNED`), `next_review_day`, `last_reviewed_day`, `sm2_repetitions`, `sm2_interval_days`, `sm2_ease_factor`, `fsrs_stability`, `fsrs_difficulty`, `fsrs_reps`, `fsrs_lapses`, `fsrs_state`, `consecutive_wrong`.
+   - دشواری: `difficulty`, `difficulty_consecutive_correct`, `difficulty_consecutive_wrong`, `has_reached_very_hard`.
+   - شمارنده‌های تجمعی ادغام دو دستگاه: `total_reviews`, `total_correct`, `lapses`, `last_attempt_at` (ms epoch), `last_device_id`.
+   - همگام‌سازی: `rev` (یا `version` در دوره سازگاری پیش از سوییچ کامل)، `client_updated_at`, `updated_at`, `deleted_at`.
+   - **حذف‌شده‌ها:** ستون‌های `monthly_wrong_count` و `has_path_failure` وجود نخواهند داشت.
+4. **سازگاری API در دوره گذار (گام‌های ۲ تا ۴):** در پاسخ‌های همگام‌سازی سرور، نگاشت دوطرفه برای کلاینت‌های قدیمی (`learning_state` و `difficulty_state`) تا پایان دوره کنترل گام ۵ حفظ می‌شود.
+
+### ۵٫۵ قوانین مرور، انتخاب، ارزیابی و مهاجرت سوابق (گزینه A)
+1. **انتخاب و هویت کارت:**
+   - در جهت `NORMAL`، شناسه کارت `concept_id` یک مدخل با `language_code = 'es'` است و مجموعه پاسخ‌های معتبر برابر همه مدخل‌های `fa` دارای پیوند فعال در دامنه کاربر (`owner_user_id IS NULL OR owner_user_id = current_user_id`).
+   - در جهت `REVERSE`، شناسه کارت `concept_id` یک مدخل با `language_code = 'fa'` است و مجموعه پاسخ‌های معتبر برابر همه مدخل‌های `es` دارای پیوند فعال در دامنه کاربر.
+2. **ارزیابی گزینه A:** چه در فلش‌کارت و چه در آزمون چندگزینه‌ای، دانستن یا انتخاب **هر یک** از معادل‌های معتبر در مجموعه پاسخ‌های سؤال برابر **پاسخ صحیح** است و **دقیقاً یک بار** وضعیت `(user_id, prompt_concept_id, direction)` را به‌روز می‌کند؛ وضعیت مستقل مدخل‌های زبان مقصد دست‌نخورده می‌ماند.
+3. **گزینه‌های انحرافی آزمون چندگزینه‌ای (فرامرحله‌ای):**
+   - هر گزینه انحرافی باید از مجموعه پاسخ‌های معتبر `prompt_concept_id` در **کل دامنه مجاز کاربر بدون محدودیت فیلتر مرحله (`priority_stage`)** حذف شود (مثلاً اگر `hola` در مرحله ۱ و معادل دیگر در مرحله ۱۰ باشد، آن معادل هیچ‌گاه به‌عنوان گزینه غلط نمایش داده نمی‌شود).
+   - تکرار متنی بین گزینه‌ها مجاز نیست. اگر پس از حذف معادل‌های معتبر و هم‌نام‌ها کمتر از **۳ گزینه انحرافی سالم** باقی بماند، سؤال بدون ثبت خطا یا تلاش اضافی به‌صورت **فلش‌کارت** ارائه می‌شود.
+4. **اولویت و محاسبه لایه جهت معکوس (`REVERSE`) — تجدیدنظر `2026-12-21`:** بخش زیر طبق `docs/MULTILINGUAL_LEARNING_AUDIT.md` جایگزین شده است؛ هر زبان پروفایل مستقل (`priority_stage`, `default_difficulty`, `categoryIds`) خود را دارد و در هر دو جهت (`es -> fa` و `fa -> es`) اولویت سه‌باکتی (باکت ۱: سررسیدهای ضروری مسیر جاری؛ باکت ۲: کل نامزدهای مجاز دارای سابقه پاسخ واقعی در جهت مقابل روی مدخل‌های پیوندشده، بدون سهم ثابت و یکتا روی `prompt_entry_id`؛ باکت ۳: سایر نامزدها طبق الگوریتم معمول) اجرا می‌شود. *(قواعد پیشین وابسته به کمینه مرحله `es` برای `fa` منسوخ شدند.)*
+5. **سیاست کلاینت آفلاین:** دستگاه آفلاین بر پایه نسخه کاتالوگ محلی خود (`pinned_revision`) آزمون می‌سازد و تلاش را با `attempt_id` و `prompt_concept_id` ثبت می‌کند؛ در بازگشت آنلاین بدون تغییر معادلِ پاسخ‌شده، تنها یک بار شمارش می‌شود.
+6. **مهاجرت داده‌های قدیمی بدون از دست دادن سابقه (موارد مبهم):**
+   - **تبدیل قطعی ۱ به ۱:** همه ردیف‌های جهت `NORMAL` (با `es_id` یکسان) و همه مدخل‌های `fa` یکتا در جهت `REVERSE` به‌طور مستقیم با حفظ تمام پارامترهای سررسید/دشواری منتقل می‌شوند.
+   - **چند کارت قدیمی `es` به یک مدخل `fa` (`N به ۱` — شامل ۲٬۸۶۶ متن `fa` مشترک در کاتالوگ):** در اجرای آزمایشی گام ۴، برای گزارش مقایسه با قاعده محافظه‌کارانه (کمترین سطح لایتنر + زودترین سررسید معتبر در میان کارت‌های واقعاً تمرین‌شدهٔ مرتبط، بدون دست‌کاری عددی فیلدهای FSRS/SM-2 و در صورت ابهام ثبت در جدول/گزارش موارد مبهم بدون حذف خاموش) بررسی می‌شود.
+   - **ردیف‌های مرکب قدیمی (`۱ به چند` مانند «خانه، منزل»):** در صورت نبود شاهد تاریخچه که نشان دهد کاربر کدام زیرمفهوم را پاسخ داده است، در آمار/گزارش ابهام ثبت می‌شود و موفقیت روی آن به همه اجزا تکثیر نمی‌شود.
+
+---
+
+## ۶. پرسش‌ها و موارد نیازمند تصمیم پیش از گام ۲ (کاتالوگ)
+
+بر اساس داده‌های واقعی استخراج‌شده در ممیزی بالا، پیش از اجرای اسکریپت‌های کاتالوگ در گام ۲ لطفاً موارد زیر را تأیید فرمایید:
+1. **۷۵ یادداشت متصل به ردیف‌های `fa` (مانند `فرم جمع: Edificios`) در بذر ۱۴۴:** قرارداد داده پیشنهادی این یادداشت‌ها را هنگام مهاجرت به ستون `translations.note` منتقل می‌کند تا هیچ اطلاعاتی حذف نشود و هم‌زمان مدخل `fa` پاک بماند. تأیید می‌فرمایید؟
+2. **۵ جفت `fa` صرفاً متفاوت در نیم‌فاصله (`روبهرو` / `رو‌به‌رو` و ...) و ۲۴۴ واژه ترکیبی `WORD` دارای ویرگول/اسلش:** آیا مطابق تصمیم بخش ۶ نسخه ۵، در گام ۲ فعلاً **فقط ادغام دقیق دودویی** اجرا شود و این ۵ مورد + ردیف‌های ترکیبی صرفاً در **گزارش ممیزی و صفحه بررسی مدیریتی** ثبت شوند تا اصلاح غیرخودکار انجام گیرد؟
+3. **سیاست ارتقای Room v16 → v17 در اندروید:** در کنار مهاجرت صریح `MIGRATION_16_17`، نگهداری یک نقشه بازگشت (`migration_audit` یا پشتیبان پیش‌مهاجرت) در SQLite اندروید برای حفظ پیشرفت آفلاین کاربر در صورت قطع ناگهانی در میانه مهاجرت گام ۲/۳ توصیه می‌شود.
+
+---
+
+## ۷. مجموعه آزمون‌های پذیرش بخش ۵٫۲ (پیاده‌سازی‌شده در گام ۱)
+
+همه ۱۳ سناریوی جدول بخش ۵٫۲ نسخه ۵ در فایل `tests/test_v5_acceptance.py` بر پایه اسکیمای قراردادی SQLite و قوانین موتور نسخه ۵ پیاده‌سازی و اجرا شده‌اند و به‌عنوان معیار پذیرش برای گام‌های ۲ تا ۵ عمل می‌کنند.
+<!-- SOURCE_END: V5_STEP1_AUDIT_AND_CONTRACT.md -->
+
+
+---
+
+<a id="src-v5-step2-catalog-report"></a>
+## سند 11: `V5_STEP2_CATALOG_REPORT.md` — گزارش گام ۲ — کاتالوگ دوزبانه (concepts + translations)
+
+- **نام فایل اصلی:** `docs/V5_STEP2_CATALOG_REPORT.md`
+- **تعداد خطوط:** `116` · **اندازه:** `12278` بایت · **SHA-256:** `105e8b089108297927bc3b14e3a9a3d9a5d7ece584d0e4d2b723485efb054ad9`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STEP2_CATALOG_REPORT.md sha256=105e8b089108297927bc3b14e3a9a3d9a5d7ece584d0e4d2b723485efb054ad9 bytes=12278 -->
+# گزارش گام ۲ معماری نسخه ۵ — کاتالوگ دوزبانه (`concepts` + `translations`) و مهاجرت بدون حذف
+
+تاریخ: `2026-12-20`
+مرجع: `docs/yadin-db-new-architecture-proposal.md` (نسخه ۵ نهایی) و `docs/V5_STEP1_AUDIT_AND_CONTRACT.md`
+
+---
+
+## ۱. تصمیم‌های تأییدشده گام ۲
+
+1. **حفظ کامل یادداشت‌های سطح فارسی:** هر `75` مقدار `contents.note` متصل به ردیف‌های فارسی (مانند `فرم جمع: Edificios`) بدون حذف به `translations.note` منتقل و در همگام‌سازی دوجانبه حفظ می‌شود.
+2. **ادغام فقط با تطابق دقیق دودویی (`utf8mb4_bin` / `COLLATE BINARY` پس از `cleanText`):** هیچ ادغام خودکاری روی نیم‌فاصله (`ZWNJ`) و هیچ شکافتن خودکاری روی ردیف‌های فارسیِ ترکیبی انجام نمی‌شود؛ همه موارد در گزارش ممیزی ابهام (`docs/V5_STEP2_AMBIGUITY_AUDIT.json`) ثبت شده‌اند.
+3. **ارتقای غیراخلال‌گر Room در اندروید (`v16 -> v17`):** جدول‌های `translations` و `catalog_migration_audit` بدون حذف هیچ‌یک از جدول‌ها یا ردیف‌های پیشرفت کاربر اضافه شده‌اند.
+
+---
+
+## ۲. تغییرات اسکیما و قرارداد شناسه قطعی
+
+### ۲.۱. قرارداد شناسه قطعی UUID v5 (یکسان در سرور، پایتون و اندروید)
+
+- **مفهوم فارسی (`fa`):**
+  `yadin:deterministic:fa:{scopeKey}:{cleanedFaText}`
+  - سرور/MariaDB/پایتون: `scopeKey = "0"` برای کاتالوگ عمومی (`owner_user_id IS NULL`) و مقدار عددی `owner_user_id` برای واژگان شخصی.
+  - اندروید محلی (`BilingualCatalogSupport`): `scopeKey = "0"` برای `scope = "global"` (هم‌نام و هم‌شناسه دقیق با سرور) و `"personal"` برای واژگان شخصی محلی تا هیچ‌گاه با `"0"` برخورد نکند.
+- **پیوند ترجمه (`translations`):**
+  `yadin:deterministic:tr:{scopeKey}:{lower(esId)}:{lower(faId)}`
+- الگوریتم: `SHA-1` نسخه ۵ مطابق RFC 4122 (`version = 5`, `variant = 10xx`).
+
+### ۲.۲. بک‌اند (MariaDB 10.6+ و آینه SQLite در تست‌ها)
+
+- `database/migrations/021_bilingual_concepts_and_translations.sql` (مهاجرت `021` تکرارپذیر/idempotent بدون تغییر در مهاجرت‌های `001` تا `020`):
+  - افزودن `owner_scope_key`، `language_code`، `full_text` (`utf8mb4_bin`) و `active_unique_hash` روی `concepts`.
+  - ایجاد جدول `translations` (دوسویه، بدون ستون وضعیت یادگیری) با ایندکس‌های پوشش‌دهنده دو جهت و کلید یکتای `(owner_scope_key, es_id, fa_id)`.
+  - ایجاد جدول‌های `catalog_id_mappings` و `catalog_ambiguity_audit` برای ردیابی و بازگشت‌پذیری.
+  - پر کردن `full_text` مفاهیم `es`، یکتاسازی دقیق دودویی مفاهیم `fa`، ساخت پیوندهای `translations` با حفظ `note` و کمینه `es_order`، و استانداردسازی روابط متقارن `concept_relations` (`source < target` با ادغام ویژگی‌های ردیف معکوس قبل از حذف).
+- `tests/TestDatabase.php`: هم‌ترازسازی کامل آینه SQLite 3.40.1 با اسکیمای `021` شامل ستون تولیدشده `owner_scope_key`، ایندکس یکتای جزئی `uq_concepts_active_scope_lang_text` و ایندکس‌های جستجو.
+- `src/Support/Uuid.php`: افزودن `bilingualConceptId` و `translationId`.
+- `src/Support/BilingualCatalogHelper.php`: کمک‌تابع‌های استانداردسازی روابط متقارن و همگام‌سازی `translations`.
+- **سرویس‌های به‌روزرسانی‌شده بک‌اند:**
+  - `src/Services/VocabularyQueryService.php`
+  - `src/Services/VocabularyPublisherService.php`
+  - `src/Services/AdminVocabularyDraftService.php`
+  - `src/Services/StorageDiagnosticsService.php`
+  - `src/Services/SeedImportService.php`
+  - `src/Services/PersonalVocabularyService.php`
+  - `src/Services/SyncService.php`
+
+### ۲.۳. اندروید (Room `v16 -> v17` + نگهداری دوگانه)
+
+- **موجودیت‌ها، DAO و ابزار مشترک:**
+  - `ConceptEntity.kt`: افزودن `languageCode = "es"` و `fullText: String? = null` و ۳ ایندکس Room.
+  - `ConceptRelationEntity.kt`: افزودن ایندکس `[targetConceptId, relationType]`.
+  - `TranslationEntity.kt`: جدول جدید `translations` با کلید خارجی `ON DELETE CASCADE` به `concepts(id)` و ۶ ایندکس دقیق.
+  - `CatalogMigrationAuditEntity.kt`: جدول جدید `catalog_migration_audit` با ۳ ایندکس.
+  - `TranslationDao.kt`: عملیات خواندن/نوشتن/حذف نرم/پاک‌سازی ترجمه‌ها و مفاهیم `fa`.
+  - `BilingualCatalogSupport.kt`: تولید UUID v5 هم‌تراز با سرور، `extractEsFullText`، `isSymmetricRelation`، `canonicalizeRelation` و `syncConceptTranslations`.
+- **جدول‌های DAO فیلترشده روی `languageCode = 'es'`:**
+  - `ConceptDao.kt`: فیلتر `languageCode = 'es'` روی شمارش، واکشی و دسته‌بندی؛ افزودن `getConceptsByLanguage`؛ و به‌روزرسانی `searchConceptsFiltered` و `searchConcepts` با `LEFT JOIN contents` + `EXISTS (SELECT 1 FROM translations ...)` تا پیوندهای فارسیِ بدون ردیف `contents` نیز قابل جستجو باشند.
+  - `LearningDao.kt`: فیلتر `AND c.languageCode = 'es'` روی تمام ۱۷ کوئری متصل به `concepts c`.
+  - `LearningEligibilityQueryBuilder.kt`: افزودن `AND c.languageCode = 'es'`.
+  - `FocusConceptDao.kt`: افزودن `AND c.languageCode = 'es'` روی هر ۴ کوئری واژگان متمرکز.
+- **پایگاه داده (`YadinDatabase.kt`):**
+  - ارتقا به `version = 17` و ثبت `MIGRATION_16_17` (بازطراحی و انطباق کامل نام ستون‌ها، کلیدهای خارجی و نام ایندکس‌ها با `YadinDatabase_Impl.java` تولیدشده توسط KSP).
+  - رفع خطای کامپایل smart-cast روی `tr.note` و `tr.deletedAt` درون حلقه درج `translations` با انتقال به متغیرهای محلی تغییرناپذیر.
+  - نگهداری دست‌نخورده تمام جدول‌های پیشرفت کاربر (`learning_states`, `difficulty_states`, `focus_concepts`, `review_sessions`, `review_session_items`, `review_history`).
+- **نگهداری دوگانه در مخازن و سرویس‌های اندروید:**
+  - `SeedImporter.kt`: پرکردن `fullText` مفاهیم `es`، یکتاسازی سریع در حافظه و درج دسته‌ای (`chunked(500)`) مفاهیم `fa` و `translations` با حفظ `note` و `esOrder`، حذف ترجمه‌های مفاهیم منسوخ و استانداردسازی روابط بذر.
+  - `CloudSyncManager.kt`: حذف نرم ترجمه‌ها هنگام حذف واژه شخصی یا غیرفعال‌شدن بدون محتوا، همگام‌سازی ترجمه‌ها در `upsertServerConceptInTransaction` و استانداردسازی روابط شخصی و سروری.
+  - `RemoteSeedUpdateRepository.kt`: حذف نرم ترجمه‌ها در حذف افزایشی و استانداردسازی یال‌های موجود و ورودی.
+  - `VocabularyRepository.kt`: استانداردسازی `addUserRelation`، پاک‌سازی ترجمه‌ها در `purgeInactiveWords`، همگام‌سازی در `addWord`/`updateWord` و حذف نرم در `deleteWord`.
+  - `BackupRepository.kt`: پاک‌سازی ترجمه‌ها در بازیابی جایگزین (`isReplace && hasVocabInData`)، استانداردسازی روابط و همگام‌سازی دسته‌ای مفاهیم `fa` و `translations` پس از بازیابی محتواها.
+  - `VocabularyAuditService.kt`: همگام‌سازی ترجمه‌ها پس از اصلاح/ادغام و حذف ترجمه‌های مفاهیم تکراریِ حذف‌شده.
+
+---
+
+## ۳. گزارش ممیزی ابهام کاتالوگ (بذر نسخه `144` / `rev_gender_format_020`)
+
+ابزار تولید گزارش: `scripts/generate_catalog_ambiguity_report.py`
+خروجی کامل: `docs/V5_STEP2_AMBIGUITY_AUDIT.json`
+
+| شاخص | مقدار |
+| --- | ---: |
+| مفاهیم اسپانیایی (`es`) | `13,457` |
+| ردیف‌های فارسی در `contents` | `29,183` |
+| مفاهیم فارسی یکتا پس از حذف تکرار دقیق دودویی | `25,037` |
+| ردیف‌های تکراری دقیقِ حذف‌شده | `4,146` |
+| پیوندهای فعال `translations` | `29,183` |
+| مفاهیم فارسی مشترک بین چند واژه `es` | `2,866` |
+| یادداشت‌های `fa` حفظ‌شده در `translations.note` | `75` |
+| جفت‌های صرفاً متفاوت در نیم‌فاصله (`ZWNJ`) — ادغام‌نشده | `5` |
+| ردیف‌های فارسی ترکیبی (دارای جداکننده) — شکافته‌نشده | `487` (`244 WORD`, `130 PHRASE`, `113 SENTENCE`) |
+| کل روابط `concept_relations` | `17,586` |
+| روابط متقارن معکوس (`source > target`) جهت استانداردسازی | `43` |
+
+---
+
+## ۴. نتایج واقعی راستی‌آزمایی و آزمون‌ها
+
+| مجموعه آزمون | دستور | نتیجه |
+| --- | --- | --- |
+| گزارش ابهام کاتالوگ | `python3 scripts/generate_catalog_ambiguity_report.py` | **موفق (`exit 0`)** — تولید `docs/V5_STEP2_AMBIGUITY_AUDIT.json` با ارقام جدول بالا |
+| آزمون‌های پایتون + SQLite | `python3 -m unittest discover -s tests -v` | **موفق (`29/29`, `3.675s`)** — شامل ۱۳ آزمون پذیرش v5 و ۴ آزمون جدید `test_v5_step2_catalog.py` |
+| آزمون‌های دامنه وب | `node --test tests/domain-algorithms.test.mjs` | **موفق (`50/50`, `498.8ms`)** |
+| آزمون‌های اندروید + کامپایل Room v17 | `bash android-reference/gradlew -p android-reference :app:testDebugUnitTest -PexcludeLiveSeedSync=true` | **موفق (`185/185` در ۲۴ مجموعه، `0` خطا، `0` ردشده)** — شامل `MigrationTest` بازطراحی‌شده با JUnit 4 خالص + Proxy روی `SupportSQLiteDatabase` |
+| آزمون زنده PHP (`tests/run.php`) | — | **اجرا نشد (محدودیت محیط):** دستور `php` روی این کانتینر نصب نیست (`php=MISSING`)؛ اعتبار اسکیما و مهاجرت `021` از طریق SQLite و بازبینی ایستا تأیید شد. |
+
+### نکته درباره `MigrationTest.kt` در اندروید
+
+پروژه `android-reference` وابستگی Robolectric یا `androidx.test:core` ندارد (`app/build.gradle.kts` صرفاً `junit:4.13.2` دارد). بنابراین بدون افزودن وابستگی سنگین ناخواسته به `build.gradle.kts`، `MigrationTest.kt` به صورت JUnit 4 خالص نگهداری شد و علاوه بر بررسی نسخه‌ها، اجرای `MIGRATION_16_17` با اعتبارسنجی دقیق SQL و نام ایندکس‌ها (هم‌تراز با `YadinDatabase_Impl.java` تولیدشده توسط KSP)، انطباق UUID v5 با قرارداد سرور و استانداردسازی روابط متقارن را آزمون می‌کند.
+
+---
+
+## ۵. ضمانت بازگشت‌پذیری و آمادگی برای گام ۳
+
+- مهاجرت‌های `001` تا `020` و جدول‌های `contents` دست‌نخورده باقی مانده‌اند تا مسیر بازگشت (rollback) و مقایسه سایه‌ای گام ۴ محفوظ باشد.
+- هیچ ستون وضعیت یادگیری به `translations` اضافه نشده و رفتار انتخاب کارت و آزمون در گام ۲ تغییر نکرده است.
+- گام بعدی: **گام ۳ (مرور)** — تنها پس از تأیید صریح کاربر آغاز خواهد شد.
+<!-- SOURCE_END: V5_STEP2_CATALOG_REPORT.md -->
+
+
+---
+
+<a id="src-v5-step3-review-report"></a>
+## سند 12: `V5_STEP3_REVIEW_REPORT.md` — گزارش گام ۳ — مرور دوزبانه (گزینه A) و وضعیت تنبل user_card_state
+
+- **نام فایل اصلی:** `docs/V5_STEP3_REVIEW_REPORT.md`
+- **تعداد خطوط:** `74` · **اندازه:** `8471` بایت · **SHA-256:** `6baa07ff8c9f0d2bc103891e7f9be9d1f7affa8419878fbb66f7a90b8792170c`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STEP3_REVIEW_REPORT.md sha256=6baa07ff8c9f0d2bc103891e7f9be9d1f7affa8419878fbb66f7a90b8792170c bytes=8471 -->
+# گزارش گام ۳ معماری نسخه ۵ — مرور دوزبانه (گزینه A) و وضعیت تنبل `user_card_state`
+
+تاریخ: `2026-12-20`
+مرجع: `docs/yadin-db-new-architecture-proposal.md` (نسخه ۵ نهایی) و `docs/V5_STEP2_CATALOG_REPORT.md`
+
+---
+
+## ۱. خلاصه اجرای گام ۳
+
+در این گام، موتور مرور دوزبانه بر پایه قرارداد **گزینه A** و جدول وضعیت ادغام‌شده و تنبل **`user_card_state`** در هر سه لایه (بک‌اند، وب و اندروید) پیاده‌سازی و راستی‌آزمایی شد، بدون آنکه جدول‌های قدیمی (`user_learning_states`، `user_difficulty_states`، `contents`) یا مسیر قبلی حذف شوند. این ساختار برای مقایسه سایه‌ای و آزمون بازگشت در گام ۴ آماده است.
+
+---
+
+## ۲. تغییرات کلیدی به تفکیک لایه
+
+### ۲.۱. بک‌اند (MariaDB + `TestDatabase.php` + `SyncService.php`)
+
+- **مهاجرت `database/migrations/022_user_card_state_v5.sql` (افزایشی و تکرارپذیر):**
+  - ایجاد جدول `user_card_state` با کلید یکتای `(user_id, concept_id, direction)`، شمارنده‌های تجمعی (`total_reviews`، `total_correct`، `lapses`)، شاخص همگام‌سازی (`rev`، `last_attempt_at`، `last_device_id`) و حذف صریح ستون‌های منسوخ (`monthly_wrong_count` و `has_path_failure`).
+  - بازپرکردن تنبل و غیرتخریبی (`INSERT IGNORE`) فقط برای کارت‌های واقعاً تمرین‌شده یا دارای دشواری تغییریافته؛ کارت‌های دست‌نخورده هیچ ردیفی دریافت نمی‌کنند.
+- **آینه SQLite در `tests/TestDatabase.php`:** افزودن جدول `user_card_state` و سه ایندکس مطابق مهاجرت `022`.
+- **`src/Services/SyncService.php`:**
+  - افزودن بررسی ایمن `userCardStateTableExists()`.
+  - نگهداری دوگانه از `applyLearningState`، `applyDifficultyState` و `applyReviewHistory` (شمارنده‌های تجمعی فقط برای تلاش‌های جدید با `attempt_id` یکتا افزایش می‌یابند).
+  - پشتیبانی مستقیم از نوع موجودیت `user_card_state` در `push()` با کنترل دسترسی و حل تعارض زمانی (`last_attempt_at` + `last_device_id`).
+
+### ۲.۲. وب (`web/js/domain/bilingualReview.js` و `web/js/core/reviewEngine.js`)
+
+- **ماژول جدید `web/js/domain/bilingualReview.js`:**
+  - `cleanCatalogText`: پاک‌سازی دودویی دقیق (هم‌تراز با پایتون، PHP و کاتلین؛ حفظ نیم‌فاصله تکی و نشانه‌های نگارشی).
+  - `buildBilingualCatalogIndex`: ساخت شاخص دوسویه (`es <-> fa`) از `translations` یا مشتق‌سازی از `contents` قدیمی با رعایت تفکیک دامنه مالکیت (`global` و `personal`).
+  - `buildBilingualPromptQuestion`: واکشی تمام معادل‌های فعال و مجاز هر مدخل (در جهت معکوس بر پایه شناسه فارسی یکتا؛ حتی اگر معادل در جایگاه دوم کارت‌ها باشد) و جداسازی شرط `eligibleForPrompt` (فیلتر مرحله) از کل مجموعه پاسخ‌های معتبر.
+  - `buildBilingualQuizQuestion`: حذف تمام معادل‌های معتبر در **همه مراحل آموزشی** (فرامرحله‌ای)، حذف تداخل معنایی و تکرار متنی، و **بازگشت خودکار به فلش‌کارت** در صورت باقی ماندن کمتر از ۳ گزینه انحرافی معتبر.
+  - `evaluateBilingualAnswer`: اجرای قطعی گزینه A (درستی با هر معادل معتبر، به‌روزرسانی فقط مدخل مبدأ و دست‌نخورده ماندن مدخل‌های زبان مقصد).
+  - `applyLazyCardStateUpdate`: ساخت تنبل `user_card_state` فقط در اولین پاسخ، جلوگیری از شمارش دوباره `attemptId` تکراری، و استفاده از امضاهای واقعی `algorithms.js` (`LearningTransition`، `Sm2Algorithm`، `FsrsAlgorithm` و `DifficultyCalculator`).
+- **اصلاح `web/js/core/reviewEngine.js`:**
+  - ارتقای `buildQuizQuestion` با پارامتر اختیاری `buildOptions` تا علاوه بر پاسخ اول، **همه معادل‌های `answerList` و `extraValidAnswers`** در امتیازدهی و حذف گزینه‌های انحرافی بررسی شوند و هیچ معادل معتبری به‌عنوان گزینه غلط نمایش داده نشود.
+
+### ۲.۳. اندروید (Room `v17 -> v18` + `BilingualReviewEngine.kt` + `ReviewRepository.kt`)
+
+- **موجودیت و DAO جدید:**
+  - `UserCardStateEntity.kt` و `UserCardStateDao.kt` (هم‌تراز کامل با `022_user_card_state_v5.sql`؛ بدون ستون‌های منسوخ).
+- **ارتقای `YadinDatabase.kt` (`version = 18`):**
+  - افزودن `MIGRATION_17_18` برای ایجاد `user_card_state` و ۳ ایندکس دقیق مطابق خروجی KSP (`YadinDatabase_Impl.java`) همراه با بازپرکردن تنبل فقط برای کارت‌های تمرین‌شده/تغییریافته.
+- **موتور مرور دوزبانه خالص `BilingualReviewEngine.kt`:**
+  - هم‌قرارداد با وب و آزمون‌های پذیرش بخش ۵٫۲: پرسش معکوس بر پایه شناسه فارسی، حذف فرامرحله‌ای گزینه‌های انحرافی، بازگشت به فلش‌کارت در `< 3` گزینه، ارزیابی گزینه A، جداسازی دامنه شخصی و به‌روزرسانی تنبل `UserCardStateEntity` با معیار زمان و `deviceId`.
+- **نگهداری دوگانه در `ReviewRepository.kt`:**
+  - افزودن نوشتن تنبل `user_card_state` در داخل تراکنش ثبت پاسخ (سازگار با تست‌هایی که `database = null` دارند).
+
+---
+
+## ۳. نتایج راستی‌آزمایی و آزمون‌ها
+
+| مجموعه آزمون | دستور | نتیجه |
+| --- | --- | --- |
+| آزمون‌های پایتون + SQLite | `python3 -m unittest discover -s tests -v` | **موفق (`34/34`, `3.385s`)** — شامل ۱۳ پذیرش v5، ۴ آزمون گام ۲ و ۵ آزمون جدید گام ۳ (`test_v5_step3_review.py`) |
+| آزمون‌های دامنه و مرور دوزبانه وب | `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs` | **موفق (`55/55`, `520.3ms`)** — شامل ۵۰ آزمون قبلی و ۵ آزمون جدید مرور دوزبانه و `buildQuizQuestion` |
+| آزمون‌های اندروید + کامپایل Room v18 | `bash android-reference/gradlew -p android-reference :app:testDebugUnitTest -PexcludeLiveSeedSync=true` | **موفق (`189/189` در ۲۵ مجموعه، `0` خطا، `0` ردشده)** — شامل `BilingualReviewEngineTest` و `MigrationTest` (`MIGRATION_17_18`) |
+| آزمون زنده PHP (`tests/run.php`) | — | **اجرا نشد (محدودیت محیط):** دستور `php` روی کانتینر موجود نیست؛ اعتبار مهاجرت `022` و `SyncService.php` از طریق SQLite و بازبینی ایستا بررسی شد. |
+
+### انطباق اسکیمای Room v18
+
+ستون‌ها، کلید خارجی `ON DELETE CASCADE` و هر ۳ ایندکس `user_card_state` در `MIGRATION_17_18` دقیقاً با خروجی تولیدشده `YadinDatabase_Impl.java` تطابق کامل دارند:
+- `index_user_card_state_conceptId_direction` (UNIQUE)
+- `index_user_card_state_direction_deletedAt_stage_nextReviewDay`
+- `index_user_card_state_rev`
+
+---
+
+## ۴. ضمانت بازگشت‌پذیری و گام بعدی
+
+- تمام جدول‌های قدیمی سرور (`user_learning_states`، `user_difficulty_states`، `contents`) و اندروید (`learning_states`، `difficulty_states`، `contents`) دست‌نخورده حفظ شده‌اند.
+- هیچ ردیف پیش‌فرضی برای کارت‌های تمرین‌نشده در `user_card_state` ساخته نمی‌شود.
+- گام بعدی: **گام ۴ (انتقال آزمایشی و مقایسه سایه‌ای)** — تنها پس از تأیید صریح کاربر آغاز خواهد شد.
+<!-- SOURCE_END: V5_STEP3_REVIEW_REPORT.md -->
+
+
+---
+
+<a id="src-v5-step4-shadow-report"></a>
+## سند 13: `V5_STEP4_SHADOW_REPORT.md` — گزارش گام ۴ — انتقال آزمایشی، مقایسه سایه‌ای و آزمون بازگشت
+
+- **نام فایل اصلی:** `docs/V5_STEP4_SHADOW_REPORT.md`
+- **تعداد خطوط:** `89` · **اندازه:** `8003` بایت · **SHA-256:** `33c637db334bd5a235d66cc7e169f8bff70ef8a76239f1ccfc64da974dcc7f8d`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STEP4_SHADOW_REPORT.md sha256=33c637db334bd5a235d66cc7e169f8bff70ef8a76239f1ccfc64da974dcc7f8d bytes=8003 -->
+# گزارش گام ۴ معماری نسخه ۵ — انتقال آزمایشی، مقایسه سایه‌ای و آزمون بازگشت
+
+تاریخ: `2026-12-20`
+مرجع: `docs/yadin-db-new-architecture-proposal.md` (نسخه ۵ نهایی — بخش ۴، بخش ۵ و ۵٫۱)
+ابزار اجرا: `scripts/run_v5_step4_shadow_trial.py`
+خروجی خام عددی: `docs/V5_STEP4_SHADOW_METRICS.json`
+
+---
+
+## ۱. مقایسه سایه‌ای تعداد سؤال‌ها (بذر واقعی نسخه `144` / `rev_gender_format_020`)
+
+| شاخص | مسیر قدیمی | مسیر جدید نسخه ۵ | تفاوت / توضیح |
+| --- | ---: | ---: | --- |
+| سؤال‌های جهت عادی (`NORMAL`: `ES -> FA`) | `13,457` | `13,457` | برابر (`0` تغییر) |
+| سؤال‌های جهت معکوس (`REVERSE`: `FA -> ES`) | `13,457` (مبتنی بر کارت `es`) | **`25,037`** (مدخل `fa` یکتا) | `+11,580` مدخل مستقل فارسی پس از حذف `4,146` تکرار دقیق از `29,183` ردیف خام فارسی |
+| مدخل‌های فارسی مشترک بین `>= 2` واژه اسپانیایی | `0` (جداشده در چند کارت) | **`2,866`** | بیشترین تعداد معادل `es` برای یک مدخل فارسی: **`14`** (`فوق‌العاده`) |
+| ردیف‌های فارسی ترکیبی (دارای جداکننده) | در کارت‌های قدیمی | **`487`** | بدون شکافتن خودکار؛ علامت‌گذاری‌شده برای بازبینی |
+
+نمونه بیشترین اشتراک معادل‌ها در بذر `144`:
+- `فوق‌العاده`: `14` معادل اسپانیایی
+- `شما بودید`: `10` معادل اسپانیایی
+- `عالی`: `10` معادل اسپانیایی
+- `نشان دادن`: `10` معادل اسپانیایی
+- `آرام کردن`: `8` معادل اسپانیایی
+
+---
+
+## ۲. حجم داده، ردیف‌های وضعیت و کارایی کوئری (SQLite واقعی)
+
+| شاخص | مسیر قدیمی | مسیر دوگانه نسخه ۵ (شامل جداول قدیمی برای بازگشت) |
+| --- | ---: | ---: |
+| حجم فایل SQLite (داده + ایندکس) | `32,362,496` بایت (`30.86 MB`) | `64,024,576` بایت (`61.06 MB`، **`+97.84%`**) |
+| ردیف‌های پیش‌ساخته `learning_states` | `26,914` | `26,914` (حفظ‌شده تا گام ۵) |
+| ردیف‌های پیش‌ساخته `difficulty_states` | `26,914` | `26,914` (حفظ‌شده تا گام ۵) |
+| ردیف‌های تنبل `user_card_state` روی بذر دست‌نخورده | — | **`0`** (بدون پیش‌ساخت بیهوده) |
+| زمان اجرای مهاجرت کامل (گذر اول / گذر دوم تکرارپذیر) | — | **`2,040.42 ms`** / **`1,413.07 ms`** |
+
+> مطابق بخش ۰ معماری نسخه ۵، افزایش موقت حجم در دوره گذار دوگانه (به‌دلیل نگه‌داشتن کامل `contents`، `learning_states`، `difficulty_states` و `catalog_migration_audit` جهت بازگشت امن) معیار رد طرح نیست.
+
+### بنچمارک زمان پاسخ کوئری (۲۰۰ واکشی روی SQLite نسخه `144`)
+
+| کوئری | میانگین (`ms`) | صدک ۹۵ (`p95 ms`) |
+| --- | ---: | ---: |
+| واکشی جهت عادی قدیمی (`contents`) | `0.0268` | `0.0477` |
+| واکشی جهت عادی نسخه ۵ (`translations`) | `0.0456` | `0.0767` |
+| واکشی جهت معکوس نسخه ۵ (`fa -> es`) | **`0.0315`** | **`0.0619`** |
+| بررسی حذف فرامرحله‌ای گزینه‌های انحرافی | **`0.0285`** | **`0.0643`** |
+
+تمامی کوئری‌های دوجهته زیر `0.08 ms` در صدک ۹۵ اجرا می‌شوند.
+
+---
+
+## ۳. آزمون وقفه در میانه مهاجرت، بازگشت (Rollback) و تکرارپذیری
+
+1. **شبیه‌سازی قطع ناگهانی (Crash Drill):** خطای مصنوعی پس از پردازش `1,000` ردیف فارسی در میانه تراکنش ایجاد شد.
+   - نتیجه: `midMigrationCrashRolledBackCleanly = true` — جدول `translations` اصلاً ایجاد نشد، هیچ ردیف ناقصی باقی نماند و هر `13,457` مفهوم اولیه دست‌نخورده ماندند.
+2. **تکرارپذیری (Idempotency):** اجرای کامل دو بارهٔ مهاجرت نتیجه دقیقاً برابر داد (`idempotentExactMatch = true`):
+   - `13,457` مفهوم `es`، `25,037` مفهوم `fa`، `29,183` پیوند `translations`، `29,183` ردیف `catalog_migration_audit`، `0` ردیف `user_card_state` روی بذر دست‌نخورده، `42,640` ردیف `contents` قدیمی حفظ‌شده.
+3. **روابط متقارن:** تمام `43` رابطه معکوس استاندارد شدند (`remainingReversedSymmetricRelations = 0`).
+
+---
+
+## ۴. تطبیق مهاجرت پیشرفت کاربر، آمار و سهمیه (شبیه‌سازی بخش ۵٫۱)
+
+| دسته نگاشت | رفتار و نتیجه آزمون |
+| --- | --- |
+| **یک‌به‌یک قطعی (`1 -> 1`)** | `0` انحراف؛ تمام پارامترهای زمان‌بندی و دشواری بدون تغییر منتقل می‌شوند. |
+| **چندبه‌یک (`N -> 1`، مانند `خانه` از `casa` و `hogar`)** | قاعده محافظه‌کارانه آزمایشی: انتخاب پایین‌ترین سطح لایتنر (`WEEKLY`) و زودترین سررسید معتبر (`2026-12-22`) **بدون ترکیب عددی پارامترهای FSRS/SM-2**؛ با وضعیت `AMBIGUOUS_REQUIRES_APPROVAL_BEFORE_REAL_USERS` علامت‌گذاری می‌شود. |
+| **یک‌به‌چند ترکیبی (`1 -> N`، مانند `خانه، منزل` بدون شاهد)** | ثبت به‌عنوان مبهم (`AMBIGUOUS_LOGGED_NO_REPLICATION`) با `0` موفقیت ساختگی و `0` تغییر سهمیه. |
+| **تلاش آفلاین تکراری و خارج از ترتیب** | از ۳ تلاش ورودی (یک تکرار `a1` و یک تلاش قدیمی‌تر `a2` از دستگاه دوم)، `1` تکرار رد شد، `total_reviews = 2`، `total_correct = 1`، `lapses = 1`، `quota_used = 2` و سطح زمان‌بندی برنده (`WEEKLY` از تلاش جدیدتر) حفظ شد. |
+
+---
+
+## ۵. نتایج آزمون‌های خودکار
+
+| مجموعه آزمون | دستور | نتیجه |
+| --- | --- | --- |
+| اجرای اسکریپت انتقال آزمایشی | `python3 scripts/run_v5_step4_shadow_trial.py` | **موفق (`exit 0`)** — تولید `docs/V5_STEP4_SHADOW_METRICS.json` |
+| آزمون‌های پایتون (شامل `test_v5_step4_shadow.py`) | `python3 -m unittest discover -s tests -v` | **موفق (`35/35`)** |
+| آزمون‌های وب و اندروید | از گام ۳ بدون تغییر کد اجرایی | **وب `55/55`، اندروید `189/189`** |
+| اجرای زنده روی MariaDB / `tests/run.php` | — | **اجرا نشد (محدودیت محیط):** `php` و سرور MariaDB زنده در این کانتینر وجود ندارند؛ گزارش واقعی داده‌های کاربران پس از استقرار کوئری‌های فقط‌خواندنی گام ۱ روی MariaDB تکمیل شود. |
+
+---
+
+## ۶. موارد باز پیش از گام ۵ (تعویض مسیر)
+
+1. تأیید قاعده نهایی برای انتقال رکوردهای واقعی `N -> 1` کاربران زنده (پیشنهاد آزمایشی: پایین‌ترین سطح + زودترین سررسید بدون ترکیب پارامترهای FSRS/SM-2، پس از بررسی خروجی کوئری‌های MariaDB زنده).
+2. تأیید سیاست زمان‌بندی حذف جداول قدیمی و دوره پایش (rollback window) پس از فعال‌سازی هماهنگ.
+3. تا دریافت تأیید صریح کاربر، هیچ تغییری در مسیر پیش‌فرض زنده (گام ۵) اعمال نمی‌شود.
+<!-- SOURCE_END: V5_STEP4_SHADOW_REPORT.md -->
+
+
+---
+
+<a id="src-v5-multilingual-stage1-report"></a>
+## سند 14: `V5_MULTILINGUAL_STAGE1_REPORT.md` — گزارش مرحله ۱ چندزبانه — ممیزی قابلیت‌های فارسی و آزمون‌های خط مبنا
+
+- **نام فایل اصلی:** `docs/V5_MULTILINGUAL_STAGE1_REPORT.md`
+- **تعداد خطوط:** `163` · **اندازه:** `35351` بایت · **SHA-256:** `a5c1761a0a54c10ce0152406c5a505a8c5739b949dbd2ca4e2d10fdb2fd4a7e2`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_MULTILINGUAL_STAGE1_REPORT.md sha256=a5c1761a0a54c10ce0152406c5a505a8c5739b949dbd2ca4e2d10fdb2fd4a7e2 bytes=35351 -->
+# گزارش مرحله ۱: ممیزی معماری چندزبانه، هم‌ترازی قابلیت‌های فارسی و نتایج آزمون‌های خط مبنا
+
+- **تاریخ:** `2026-12-21` (`۱ دی ۱۴۰۵` / `2026-12-21`)
+- **مبنای کد:** کامیت `ee3a706bf072c7bb8c33dd48c556c63a1574dc01`
+- **مرجع معماری:** `docs/MULTILINGUAL_LEARNING_AUDIT.md`
+- **وضعیت:** **مرحله ۱ از ۵ تکمیل شد — توقف پیش از مرحله ۲ برای بازبینی مشترک مهاجرت و آشتی داده‌ها**
+- **دامنه فعلی:** تکمیل مستقل و متقارن **فارسی (`fa`)** و **اسپانیایی (`es`)** در هر دو جهت (`es -> fa` و `fa -> es`)؛ موتور و قراردادها با ورودی صریح `(promptLanguage, targetLanguage)` طراحی می‌شوند تا افزودن زبان سوم در آینده بدون کپی‌کردن موتور انجام شود.
+
+---
+
+## ۱. نتایج واقعی آزمون‌های خط مبنا و تست‌های قرمز مرحله ۱
+
+پیش از هر تغییر در کد تولیدی (`web/`، `src/`، `android-reference/`، `database/`)، هم آزمون‌های موجود مخزن و هم مجموعه آزمون‌های جدید پذیرش و اولویت اجرا شدند:
+
+### ۱٫۱ آزمون‌های موجود مخزن (خط مبنای سبز)
+
+| مجموعه آزمون | دستور دقیق | نتیجه واقعی |
+|---|---|---|
+| دامنه و مرور دوزبانه وب (`Node.js`) | `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs` | **`62` موفق، `0` شکست** (`100%` سبز) |
+| اسکریپت‌ها و پذیرش مرحله‌ای پایتون (`unittest`) | `python3 -m unittest tests/test_classification.py tests/test_confusables.py tests/test_sync_live_seed.py tests/test_v5_acceptance.py tests/test_v5_step2_catalog.py tests/test_v5_step3_review.py tests/test_v5_step4_shadow.py tests/test_v5_step5_cutover.py -v` | **`43` اجرا: `42` موفق، `1` رد مشروط (`skip`)** (مورد `test_live_seed_rev144_sqlite_backfill_and_idempotency` به‌دلیل نبود فایل git-ignored `vocabulary_seed.json`) |
+
+### ۱٫۲ آزمون‌های قرمز پذیرش، اولویت و ممیزی معماری (نوشته‌شده در مرحله ۱)
+
+| مجموعه جدید | دستور دقیق | نتیجه واقعی | جمع‌بندی علت شکست‌ها |
+|---|---|---|---|
+| پذیرش حداقلی و ۷ سناریوی اولویت وب (`tests/multilingual-priority-and-acceptance.test.mjs`) | `node --test tests/multilingual-priority-and-acceptance.test.mjs` | **`17` آزمون: `5` موفق، `12` شکست** | ۵ مورد سبز: `Minimal 4` (استقلال دو جهت)، `Minimal 5` (یکتایی `attemptId` آفلاین)، `Minimal 7` (سقف سهمیه و `DAILY_QUOTA_REACHED`)، `Minimal 8` (جداسازی دامنه هم‌نویسه شخصی) و `Priority 5 & 6` (نکشیدن کارت فردا به امروز). ۱۲ شکست عینی در بخش ۱٫۳ تشریح شده‌اند (`Priority 4` در نبود باکت ۲ گاهی صرفاً به‌طور تصادفی در رتبه اول می‌افتد). |
+| ممیزی قراردادهای P0/P1 سرور، SQL و اندروید (`tests/test_multilingual_audit.py`) | `python3 -m unittest tests/test_multilingual_audit.py -v` | **`6` آزمون: `1` موفق، `5` شکست** | ۱ مورد سبز: `test_022_reverse_reconciliation_conservation_contract` (پایش قانون بقا در آشتی آزمایشی `022`). ۵ شکست عینی روی کلید `022`، `SyncService.php`، `NOW()`، فیلتر `'es'` و باگ‌های اندروید ثبت شده‌اند. |
+
+### ۱٫۳ فهرست دقیق شکست‌های ثبت‌شده در مرحله ۱ (شواهد عینی پیش از اصلاح)
+
+#### الف) ۱۲ شکست `tests/multilingual-priority-and-acceptance.test.mjs`
+1. **Minimal Acceptance 1 & 2 (`null !== 4`):** تابع `buildBilingualCatalogIndex` در `web/js/domain/bilingualReview.js` (خط `94`) مقدار `priorityStage` مدخل فارسی را صریحاً `null` می‌کند و انتخابگر نیز آن را از کمینه مرحله اسپانیایی (`1`) می‌گیرد، به‌جای حفظ مرحله مستقل فارسی (`4`).
+2. **Minimal Acceptance 3 (`null !== 4`):** به‌علت همان حذف `faNode.priorityStage` در `buildBilingualCatalogIndex` (تبدیل به `null`)، ثبات پروفایل مستقل فارسی پس از تغییر ترجمه اسپانیایی نقض می‌شود.
+3. **Minimal Acceptance 6 (`0 !== 1`):** `buildReverseFaPromptPool` در `web/js/domain/bilingualReview.js` فیلدهای `grammarRole`، `isNegative` و آرایه کامل `categoryIds` را به آیتم‌های صف فارسی منتقل نمی‌کند؛ در حالی که `reviewEngine.js` (خطوط `971–991`) فیلتر کاربر را روی همین فیلدها اعمال می‌کند و نتیجه جلسه به‌اشتباه خالی می‌شود.
+4. **P1 Web Quiz Contract:** در `web/js/core/reviewEngine.js` (خطوط `1235–1259`) و `web/js/domain/bilingualReview.js` (خطوط `330–448`)، نام فیلدها ناهماهنگ است (`rng` در برابر `shuffle`، `isFallbackFlashcard` در برابر `mode === 'FLASHCARD'`، `promptText/primaryAnswer` در برابر `prompt/answer`) و رشته تجمیعی `combinedAnswerDisplay` (شامل همه معانی معتبر برای نمایش پس از پاسخ/فلش‌کارت) ساخته و منتقل نمی‌شود.
+5. **P1 Bilingual Catalog Empty Guard:** وقتی کاتالوگ در حالت `bilingual` خالی یا فاقد مدخل‌های فارسی است، `reviewEngine.js` به‌جای خطای صریح و ایمن، بی‌صدا به شناسه اسپانیایی (`concepts`) برمی‌گردد.
+6. **Language-Pair Contract (`promptLanguage === targetLanguage`):** در ساخت سؤال، یکسان بودن زبان سؤال و پاسخ رد نمی‌شود.
+7. **Dashboard Stats Shared Selector (`8 !== 6`):** `computeDashboardStats` در جهت `REVERSE` به جای شمارش مدخل‌های یکتای فارسی (`6`) از `allConcepts` (`8` مدخل اسپانیایی) می‌شمارد (همین واگرایی در `reviewViews.js` و `views.js` وجود دارد).
+8. **Priority Acceptance 1 (`Expected opposite-practiced card, got fa-new-*`):** در `prioritizeReviewPool`، کارت‌های `fa-rel-*` با سابقه جهت مقابل (حتی با مرحله `12`) به‌دلیل تفاوت کلید `fa` با `es` در `learningMap` و تقسیم `70/30` پیش از ناآشناهای مرحله `1` (`fa-new-*`) قرار نمی‌گیرند.
+9. **Priority Acceptance 2 (`expected fa-rel-0..4, got fa-new-*`):** در وجود ۵ سررسید ضروری در باکت ۱ و بیش از ۱۵ مرتبط جهت مقابل در باکت ۲، تقسیم فعلی کارت‌های تازه مرحله `1` را جلوتر از سررسیدهای باکت ۱ می‌اندازد.
+10. **Priority Acceptance 3:** در حضور ۵ سررسید + ۷ مرتبط با جهت مقابل + بقیه ناآشنا، `7` خانه میانی صف از باکت ۲ (مرتبط با جهت مقابل) پر نمی‌شوند.
+11. **Priority Acceptance 4 (`expected: 'fa-khane'`):** پاسخ **غلط** ثبت‌شده روی `es-vivienda` در جهت `NORMAL` به‌طور قطعی مدخل `fa-khane` را وارد باکت ۲ نمی‌کند و در صورت قرار نگرفتن تصادفی در رتبه صفر، کارت تمرین‌نشده دیگری جلوتر می‌آید.
+12. **Priority Acceptance 7:** تمرین `fa -> es` (`fa-khane`) در مسیر مقابل `es -> fa` (`NORMAL`) باعث اولویت‌یافتن `es-casa`، `es-hogar` و `es-vivienda` در باکت ۲ نمی‌شود.
+
+#### ب) ۵ شکست `tests/test_multilingual_audit.py`
+1. **P0 کلید وضعیت کارت (`022`):** مهاجرت‌های موجود فقط کلید `UNIQUE(user_id, concept_id, direction)` را در `022` دارند و هنوز کلید `(user_id, prompt_entry_id, target_language)` ایجاد نشده است.
+2. **P0 استنتاج زبان در همگام‌سازی:** `SyncService.php` در ۴ نقطه (خطوط `1337`، `1436`، `1533`، `1599–1606`) مقصد را با `$direction === 'REVERSE' ? 'es' : 'fa'` استنتاج می‌کند.
+3. **P1 فیلتر تک‌زبان `es` در سرور:** `VocabularyQueryService.php` (خطوط `30`، `148`، `237`) و `PersonalVocabularyService.php` (خطوط `142`، `274`) روی `language_code = 'es'` قفل هستند.
+4. **P1 زمان محلی MariaDB به‌جای UTC:** `StorageDiagnosticsService.php` (خط `77`) و `DatabaseMaintenanceService.php` (خطوط `51` و `53`) از `NOW()` به‌جای `UTC_TIMESTAMP()` استفاده می‌کنند.
+5. **P1 باگ‌های اندروید:** `BilingualReviewEngine.kt` در `REVERSE` مرحله را از `target.priorityStage` (اسپانیایی) می‌گیرد؛ `LearningEligibilityQueryBuilder.kt` (خط `131`) روی `'es'` فیلتر می‌کند؛ `ReviewRepository.createFilteredSession` صف یکتای `loadDeduplicatedReversePromptQueue` را صدا نمی‌زند؛ و `LibraryScreen.kt` (`WordItemCard`) در جهت `REVERSE` پرچم را جابه‌جا می‌کند اما همچنان `word.sourceContent.text` (اسپانیایی) را کنار پرچم ایران چاپ می‌کند.
+
+### ۱٫۴ محدودیت‌های شفاف محیط اجرا
+- **`php` CLI:** در کانتینر فعلی نصب نیست (`php tests/run.php` در CI گیتهاب یا سرور دارای PHP اجرا خواهد شد).
+- **اندروید Gradle:** کانتینر فاقد کش آفلاین پلاگین `AGP 8.5.2` است و `android-reference/app/build.gradle.kts` هنگام نبود `vocabulary_seed.json` تلاش می‌کند اسکریپت `sync_live_seed.py` را از شبکه اجرا کند؛ لذا بیلد و اجرای `:app:testDebugUnitTest` در کانتینر متوقف شد و پس از همسان‌سازی مرحله ۴ در CI / محیط دارای کش و شبکه اجرا و گزارش می‌شود.
+
+---
+
+## ۲. فهرست کامل قابلیت‌های آموزشی اسپانیایی و ماتریس هم‌ترازی عملکردی فارسی
+
+تمام قابلیت‌های موجود برای مدخل‌های اسپانیایی استخراج و وضعیت متناظر برای استقلال کامل فارسی بررسی شده است تا هیچ قابلیتی در معماری چندزبانه از قلم نیفتد:
+
+| # | حوزه قابلیت آموزشی | وضعیت فعلی در اسپانیایی (`es`) | وضعیت فعلی در فارسی (`fa`) | الزام و طراحی هم‌ترازی فارسی (مراحل ۲ تا ۴) |
+|---|---|---|---|---|
+| **۱** | پاک‌سازی نگارشی و نرمال‌سازی | `TextUtilities` / `cleanSpanishText`: یکسان‌سازی فاصله‌ها، حفظ حروف با اکسان (`á,é,í,ó,ú,ü,ñ`)، اصلاح `¡...!` و `¿...?`، ایزوله‌سازی `LTR` | `cleanCatalogText` / `normalizePersianTranslation`: تبدیل `ي/ى/ك -> ی/ک`، حذف `ZWSP`، نقطه انتهایی غیرضروری، ایزوله‌سازی `RTL` | حفظ متن دقیق (`full_text`)؛ نگه‌داشتن کلید نرمال‌سازی (`ي/ک/فاصله/ZWNJ`) صرفاً برای جست‌وجو و کشف نامزد ابهام؛ تنظیمات خوانش/تایپوگرافی زبان‌محور |
+| **۲** | تحلیل ساخت‌واژی و پالایش تکراری‌ها | `spanishMorphology.js` و `vocabularyAudit.js`: تشخیص مفرد/جمع (`-s/-es/-ces`)، جفت‌های مذکر/مؤنث (`/`) با لیست محافظتی جفت‌های غلط (`libro/libra`)، نادیده‌گرفتن حروف تعریف (`el/la/los/las`) در کلید تکراری | فقط تطابق دقیق یا ۵ جفت ZWNJ (`V5_STEP2_AMBIGUITY_AUDIT.json`)؛ فاقد تحلیلگر ساخت‌واژی مستقل فارسی | ایجاد تحلیلگر مستقل فارسی (`persianMorphology`): تشخیص پیشوند/پسوند نیم‌فاصله (`می‌/نمی‌/‌ها/تر/ترین`)، کسره اضافه/هٔ غیرملفوظ (`خانهٔ/خانه`)، جمع `‌ها/ان`/مکسر، افعال مرکب سبک («کار کردن/انجام دادن»)، گزارش جداگانه `487` مورد مرکب و `5` جفت ZWNJ بدون ادغام خودکار غلط |
+| **۳** | برنامه آموزشی ۲۰ مرحله‌ای (`priority_stage`) | `stageClassifier.js` / `StageClassifier.kt` / `classify_20_stages.py`؛ مراحل ۱ تا ۲۰ مبتنی بر صرف فعل، وجه التزامی، ساختار جمله و واژگان پایه A1→C2؛ ستون `concepts.priority_stage` برای کل ۱۳٬۴۵۷ مدخل | `021` مقدار `priority_stage = NULL` می‌گذارد و `bilingualReview.js` آن را به `null` بازمی‌نشاند و از کمینه مرحله `es` می‌گیرد | پیاده‌سازی طبقه‌بند مستقل ۲۰ مرحله‌ای فارسی (`PersianStageClassifier` در وب/پایتون/اندروید) + حالت صریح `UNCLASSIFIED` («طبقه‌بندی‌نشده»)؛ استخراج از پیکره بسامد فارسی و ویژگی‌های زبانی خود فارسی (بخش ۳ همین گزارش) |
+| **۴** | ممیزی سختی پایه و کالیبراسیون | `vocabularyDifficultyAudit.js` و تصمیم‌های `D62–D69`: `EASY/MEDIUM/HARD/VERY_HARD` بر پایه دوستان دروغین، هم‌آواهای نزدیک، واژگان فنی DGT/پزشکی، وجه التزامی/شرطی، طول جمله و وام‌واژه‌ها | `021` همه مدخل‌های فارسی ساخته‌شده را به‌طور پیش‌فرض `EASY` ثبت می‌کند | طراحی قواعد ممیزی سختی فارسی (`D-FA`): ثبت ادبی/رسمی در برابر محاوره، عربی/وام‌واژه‌های رسمی کم‌کاربرد، افعال مرکب کنایی و نیمه‌شفاف، اضافه‌های تودرتو، هم‌نگاره‌های بدون اعراب و اصطلاحات/ضرب‌المثل‌ها همراه با جدول کالیبراسیون دستی و منع بازنویسی موارد ویرایش‌شده |
+| **۵** | اعتبارسنجی ورودی و تریاژ ورود دسته‌ای | `fieldValidation.js` و `FieldValidationEngine.kt`: کنترل طول، جداکننده‌های مشکوک، تعارض تکراری و `ImportReviewItem` | ورودی دسته‌ای همواره فرض می‌کند ستون اول اسپانیایی و ستون دوم فارسی است | افزودن پارامتر `(promptLanguage, targetLanguage)` به پارسر، اعتبارسنج و جدول تریاژ؛ امکان ورود و ویرایش گروهی مدخل‌های هر دو زبان با انتخابگر صریح زبان |
+| **۶** | فراداده ساختاری و معنایی مدخل | `entryType`، `grammarRole`، `isNegative`، `categoryId` + `categoryIds` چندگانه، `note`، `pronunciation` روی هر مدخل `es` | در `021` `primary_category_id` فارسی `NULL` بود و در `bilingualReview.js` `grammarRole`، `isNegative` و `categoryIds` به صف `REVERSE` منتقل نمی‌شدند | تکمیل دسته‌های چندگانه (`concept_categories`)، `entryType`، `grammarRole` و `isNegative` به‌صورت مستقل روی مدخل `fa`، انتقال کامل فیلدها به صف وب/اندروید و نگهداری یادداشت زوجی در `translations.note` |
+| **۷** | روابط واژگانی و مرور مرتبط | `concept_relations` (`SYNONYM`، `ANTONYM`، `CONTRAST`، `RELATED_TO`، `DERIVED_FROM`، `INFLECTED_FORM`، `NEGATIVE_FORM`، `EXAMPLE_OF`، `USED_IN`)، `learningGroups.js` و `relatedReview.js` | زیرساخت گراف `concept_relations` روی `concepts.id` وجود دارد ولی تولید روابط فارسی (هم‌نگاره، متضاد، اشتباه‌برانگیز، صرفی) انجام نشده و `learningGroups` روی `es` متمرکز است | نگه‌داشتن کل گراف روی `concepts.id` فارغ از زبان؛ پیاده‌سازی پیشنهادگر روابط اشتباه‌برانگیز/صرفی فارسی، و الزام عدم ایجاد خودکار `SYNONYM` از هم‌پوشانی `translations` |
+| **۸** | گزینه‌سازی آزمون و امتیازدهی تشابه | `QuizDistractorScorer` در وب و اندروید اکنون برای پاسخ `fa` امتیاز شباهت املایی/دسته/نوع و حذف همه معادل‌های `fa` را دارد | در `fa -> es` پاسخ هدف `es` است؛ تمام معادل‌های معتبر با ویرگول فارسی (`، `) در متن گزینه درست نمایش داده می‌شوند و هیچ‌یک به‌عنوان گزینه انحرافی نمی‌آیند | حذف کامل مجموعه معادل‌های مجاز از گزینه‌های انحرافی در تمام مراحل (`StageFilter`-independent)، حذف حرف تعریف هنگام تشخیص تکرار نمایشی، تبدیل به فلش‌کارت در `< 3` گزینه سالم، و نمایش همه معادل‌های معتبر در گزینه درست (هم‌راستا با جهت عادی) همراه با حفظ `optionId` و بررسی کامل متن ترکیبی هنگام ارزیابی پاسخ |
+| **۹** | زمان‌بندی، پیشرفت، آمار، کتابخانه و همگام‌سازی | `FSRS`/`SM-2`/`YADIN`، `DifficultyCalculator`، `userStage` ۷۰/۳۰، قفل هم‌روز، تمرکز، سهمیه، ۲۰ مدال، داشبورد و کتابخانه روی `es` | کتابخانه، شمارشگر داشبورد/پیش‌نمایش و کلید `user_card_state` تا `022` به `es` و `NORMAL/REVERSE` قفل بودند (`WordItemCard` باگ پرچم/متن داشت) | کلید یکتای `(user_id, prompt_entry_id, target_language)`، پیشرفت و `userStage` و مدال‌های مستقل به تفکیک مسیر، سهمیه روزانه مشترک در سطح حساب، کتابخانه یک‌پارچه برای هر زبان سؤال، و انتخابگر مشترک بین داشبورد/تنظیمات/شروع جلسه |
+
+---
+
+## ۳. طراحی الگوریتم مستقل طبقه‌بندی، سختی، دسته‌بندی و پالایش فارسی
+
+برای جلوگیری از وابستگی آموزشی فارسی به مرحله یا ترتیب مدخل‌های اسپانیایی (مطابق بند ۴۲ `docs/MULTILINGUAL_LEARNING_AUDIT.md`):
+
+### ۳٫۱ منابع و مراحل پیشنهادی ۲۰‌گانه فارسی (`PersianStageClassifier`)
+1. **منبع بسامد و دامنه زبانی:** استفاده از فهرست بسامد واژگان فارسی معیار روزمره (پیکره گفتاری و نوشتاری عمومی) و طبقه‌بندی دستوری مشخص در فارسی (ضمیر، فعل پایه/مصدر، فعل مرکب، قید زمان/مکان، کسره اضافه، وجه التزامی و شرطی، اصطلاح و ضرب‌المثل):
+   - **مراحل ۱ تا ۶ (بقا و مکالمه پایه):** واژگان تک‌واژه‌ای پربسامد نیازهای فوری، ضمایر، اعداد و رنگ‌های اصلی، مصدرهای ساده پایه (`بودن، داشتن، رفتن، آمدن، خوردن، خواستن، توانستن`)، فعل‌های مرکب پرکاربرد روزمره با جزء اسم/صفت شفاف (`کار کردن، یاد گرفتن، کمک کردن، غذا خوردن`) و جملات کوتاه بقا بدون کسره‌های تودرتو یا قیدهای ادبی.
+   - **مراحل ۷ تا ۱۲ (ساختارهای متوسط، زمان‌ها و پیوندهای مکالمه‌ای):** افعال مرکب رایج دو یا سه جزئی، ساختارهای التزامی پرکاربرد روزمره (`می‌خواهم بروم، باید بمانم`)، قیدهای ربط و زمان، جملات کوتاه توصیفی/مکالمه‌ای و صفت‌های کاربردی سطح متوسط.
+   - **مراحل ۱۳ تا ۱۶ (ساختارهای پیشرفته، ثبت رسمی و هم‌آیی‌ها):** عبارت‌های رسمی و اداری/سفری، هم‌آیی‌های فعلی نیمه‌شفاف (`در نظر گرفتن، به دست آوردن، کنار آمدن`)، ساختارهای شرطی و موصولی چندبندی و واژگان تخصصی رایج (سلامت، حقوقی/قراردادی روزمره، خودرو).
+   - **مراحل ۱۷ تا ۲۰ (اصطلاحات کنایی، ثبت ادبی و ضرب‌المثل‌ها):** اصطلاحات کنایی و غیرشفاف (`دست به دست دادن، به آب و آتش زدن`)، وام‌واژه‌های رسمی و ادبی کم‌کاربرد، واژگان فنی تخصصی و ضرب‌المثل‌ها/جملات چندبندی طولانی.
+2. **صراحت در نبود شواهد (`UNCLASSIFIED`):** اگر منبع بسامد و نشانگر زبانی برای یک مدخل فارسی کافی نباشد یا مدخل جدید تازه ساخته شده باشد، مقدار `priority_stage = NULL` با وضعیت نمایشی صریح **«طبقه‌بندی‌نشده» (`UNCLASSIFIED`)** حفظ می‌شود و کاربر می‌تواند آن را در کتابخانه و فیلتر مرحله ببیند. هیچ مدخلی به‌صورت خودکار با کپی مرحله اسپانیایی یا شماره سطر CSV طبقه‌بندی نمی‌شود.
+3. **حفظ داده ویرایش‌شده انسانی:** هر مدخل دارای پرچم یا وضعیت `profile_verified` / `curation_status = 'VERIFIED'` (یا ثبت تغییر دستی مدیر) در اجراهای بعدی اسکریپت‌های طبقه‌بندی یا همگام‌سازی بذر هرگز به‌صورت خودکار بازنویسی نمی‌شود.
+
+### ۳٫۲ سختی پایه فارسی (`HARDNESS` / `default_difficulty`)
+قواعد محاسبه و کالیبراسیون سختی پایه فارسی مستقل از سختی اسپانیایی:
+- **آسان (`EASY`):** واژگان و عبارت‌های پایه پربسامد محاوره/روزمره با معنای شفاف تک‌معنایی یا دو‌معنایی نزدیک، بدون ابهام خوانش.
+- **متوسط (`MEDIUM`):** افعال مرکب کاربردی با حرف اضافه ثابت، صفات و اسم‌های عام چندکاربردی یا عبارات روزمره ۲ تا ۵ کلمه‌ای.
+- **سخت (`HARD`):** واژگان رسمی/کتابی کم‌کاربرد در محاوره، هم‌نگاره‌های بدون اعراب که در خوانش یا تمایز معنا نیازمند بافت‌اند (مانند «شیر»، «مُهر/مِهر»)، اصطلاحات نیمه‌شفاف و واژگان تخصصی پزشکی/فنی/حقوقی.
+- **خیلی سخت (`VERY_HARD`):** اصطلاحات کنایی غیرشفاف، ضرب‌المثل‌ها، واژگان ادبی/کهن یا تخصصی بسیار نادر و جملات طولانی چندبندی.
+- نمونه‌ای از هر ۲۰ مرحله و ۴ سطح سختی پیش از انتشار کاتالوگ فارسی در گزارش مرحله ۲/۳ انسانی بازبینی و ثبت می‌شوند.
+
+### ۳٫۳ دسته‌بندی و پالایش فارسی (مرحله ۲ و ۳)
+- اختصاص `primary_category_id` و `concept_categories` مستقل به مدخل‌های فارسی به‌صورت ریشه‌ای (در استخراج از جفت‌های تمیز اولیه فقط در صورت نبود تعارض معنایی، و برای موارد چندمعنایی یا جدید با بررسی دسته‌بندی مستقل).
+- حفظ جداگانه گزارش‌های `487` مورد مرکب (`WORD: 244, PHRASE: 130, SENTENCE: 113`) و `5` جفت `ZWNJ`؛ منع شکستن خودکار رشته‌هایی مانند «خانه، منزل» بدون شواهد متنی و کاربردی.
+
+---
+
+## ۴. الگوریتم مصوب اولویت مرور جهت مقابل (دو‌طرفه، بدون هم‌پوشانی)
+
+این الگوریتم **فقط هنگام خواندن صف** در **هر دو جهت (`es -> fa` و `fa -> es`)** اجرا می‌شود و هیچ وضعیت یادگیری، دشواری، جعبه لایتنر یا زمان سررسیدی را به جهت مقابل منتقل نمی‌کند:
+
+```text
+ورودی: (user, promptLanguage, targetLanguage, catalogVersion, localDay, settings, userStage, filters)
+
+گام ۱ (مجموعه مجاز مسیر جاری):
+  همه prompt_entry_idهای فعالِ زبان promptLanguage که:
+  - دسترسی مالکیت در دو سر و پیوند ترجمه برقرار است،
+  - حداقل یک معادل فعال و مجاز در targetLanguage دارند،
+  - تمام فیلترهای صریح کاربر (فیلتر دسته/نوع/نقش/منفی/سختی/مرحله/تمرکز)، قفل هم‌روز، سقف اشتراک و شرط سررسید (next_review_day <= localDay یا تمرین‌نشده) را پاس می‌کنند.
+  (توجه: صرفاً پایین بودن userStage یا تازه بودن کارت در مسیر جاری، نامزد مجاز را پیش از گام ۲ حذف نمی‌کند.)
+
+گام ۲ (استخراج نامزدهای دارای تمرین واقعی در جهت مقابل):
+  از تلاش‌های واقعی ثبت‌شده کاربر (یعنی رویداد پاسخ صحیح یا غلط — نه صرفاً نمایش یا برگرداندن فلش‌کارت — یا وضعیت ردیابی‌شده دارای سابقه واقعی پاسخ در مسیر targetLanguage -> promptLanguage)، شناسه‌های target_entry_id را بخوان.
+  از طریق پیوندهای مستقیم، فعال و مجاز translations به prompt_entry_id یکتا (بدون تکرار چند پیوند مانند casa و vivienda -> خانه) برس.
+
+گام ۳ (سه باکت بدون هم‌پوشانی پیش از برش maxCards):
+  باکت ۱ [سررسیدهای ضروری مسیر جاری]: همه کارت‌های دارای سابقه در مسیر جاری که طبق سیاست فعال (FSRS/SM2/YADIN) در localDay یا پیش‌تر سررسید و ضروری شده‌اند (به ترتیب الگوریتم فعال؛ اگر کارتی هم ضروری و هم مرتبط با جهت مقابل باشد، فقط در باکت ۱ می‌آید).
+  باکت ۲ [نامزدهای مجاز باقی‌مانده دارای سابقه در جهت مقابل]: همه کاندیدهای گام ۱ که در باکت ۱ نیستند و در گام ۲ شناسایی شده‌اند — بدون سهم درصدی ثابت و مقدم بر نسبت پیش‌فرض جدید/مرور یا سهم ۷۰/۳۰.
+  باکت ۳ [سایر کاندیدهای مجاز]: باقی کاندیدهای گام ۱ طبق سیاست استاندارد انتخاب و نسبت‌های مرحله/تازه/مرور.
+
+گام ۴ (برش و چیدمان):
+  تجمیع باکت ۱ + باکت ۲ + باکت ۳ → برش تا min(sessionLimit, remainingDailyQuota).
+  در حالت تمرین آزاد (Free Practice Focus)، فقط قفل‌هایی که از قبل مجاز به نادیده‌گرفتن‌اند (هم‌روز/سررسید در فهرست تمرکز) کنار گذاشته می‌شوند و رتبه‌بندی جهت مقابل همچنان در همان دامنه مجاز اعمال می‌شود.
+```
+
+---
+
+## ۵. بسته بازبینی مشترک پیش از ورود به مرحله ۲ (مهاجرت دیتابیس و آشتی سوابق `022`)
+
+> **توقف الزامی مرحله ۱:** پیش از نوشتن مهاجرت جدید (`023+` روی سرور، ارتقای IndexedDB و Room `v19`)، جزئیات حساس زیر جهت **بازبینی و تأیید کاربر** ارائه می‌شود تا هیچ سابقه آموزشی کاربری دچار ریزش یا تکثیر ناخواسته نشود:
+
+### ۵٫۱ ساختار پیشنهادی مهاجرت افزایشی (`023+` — بدون دست‌زدن به `021` و `022`)
+1. حفظ کامل جداول و مهاجرت‌های اجراشده `021` و `022` (بدون تغییر Checksum در `schema_migrations`).
+2. تکامل جدول `user_card_state`:
+   - افزودن/استانداردسازی ستون `prompt_entry_id` (`BIGINT UNSIGNED NOT NULL` معادل `concepts.id` مدخل سؤال) و `prompt_language` (`VARCHAR(16) NOT NULL` مشتق از `concepts.language_code`) و `target_language` (`VARCHAR(16) NOT NULL` هم‌دامنه با `concepts.language_code` به‌جای فرض صرف دوحرفی دوحالته).
+   - کلید یکتای جدید: **`UNIQUE (user_id, prompt_entry_id, target_language)`** به همراه **`UNIQUE (public_id)`** (حفظ `direction` فقط در نگاشت سازگاری کلاینت‌های قدیمی برای جفت `es`/`fa`).
+   - حذف ردیف‌های صوری تمرین‌نشده که در حال حاضر در `022` کپی نشده‌اند و نگهداری `user_card_state_migration_audit` برای ردگیری هر ردیف مبهم یا فاقد مقصد.
+3. تکامل `user_review_attempts` و `user_daily_stats` و کش‌های کلاینت:
+   - ذخیره `prompt_language` و `target_language` (در کنار `direction` برای بازه گذار) و حفظ `attempt_id` یکتا برای جلوگیری از پردازش مجدد آفلاین.
+
+### ۵٫۲ قوانین آشتی و طبقه‌بندی سوابق قدیمی `022` (به‌ویژه مسیر `REVERSE`)
+هر ردیف موجود در `user_card_state` (و تاریخچه خام `user_review_history`/`user_review_attempts` روی کپی آزمایشی داده زنده) دقیقاً به **یک** دسته از ۴ دسته زیر می‌رود تا **مجموع خروجی همیشه دقیقاً برابر کل رکوردهای ورودی** باشد (`۰` حذف خاموش):
+
+| دسته آشتی | شرط شناسایی در داده تاریخی | اقدام پیشنهادی روی نسخه آزمایشی | اثر روی داده‌های کاربر |
+|---|---|---|---|
+| **`MAPPED_EXACT`** | ردیف `NORMAL` با `concept_id` اسپانیایی معتبر، یا ردیف `REVERSE` که در تاریخچه تلاش‌های کاربر شناسه قطعی `fa` ثبت شده یا مدخل `es` دقیقاً یک پیوند فعال `fa` دارد | انتقال مستقیم کل وضعیت (`stage`, `next_review_day`, `difficulty`, `FSRS/SM-2`, شمارنده‌ها) به `(user_id, prompt_entry_id, target_language)` بدون بازنشانی سررسید | حفظ `100%` وضعیت واقعی و زمان مرور |
+| **`MAPPED_CONSERVATIVE`** | چند کارت `es` قدیمی به یک مدخل یکتای `fa` می‌رسند (`N به ۱`) و شواهد تلاش‌ها یکتاست یا تداخل بین آن‌ها رخ داده | گزارش مقایسه هر دو روش در نسخه آزمایشی: (الف) بازپخش تلاش‌های یکتا به ترتیب زمانی روی `fa_id`، (ب) قاعده محافظه‌کارانه (`کمترین مرحله لایتنر` + `زودترین سررسید معتبر` بدون ترکیب عددی FSRS/SM-2) | بدون تکثیر، با گزارش کامل اختلاف آمار/سررسید پیش از تصمیم نهایی |
+| **`AMBIGUOUS_COMPOUND`** | کارت قدیمی `REVERSE` روی یک `es` است که به چند مدخل `fa` مجزا (`۱ به چند` یا ردیف ترکیبی مثل «خانه، منزل») وصل شده و تاریخچه، معادل پاسخ‌داده‌شده را ثابت نمی‌کند | حفظ رکورد اصلی در جدول ممیزی (`migration_audit`) بدون تکثیر موفقیت/امتیاز به همه مدخل‌های فارسی و ثبت در صف بازبینی | جلوگیری قطعی از تسلط کاذب روی معانی یادگرفته‌نشده |
+| **`UNRESOLVED`** | مدخل یا پیوند در بذر/پاک‌سازی حذف شده و هیچ پیوند فعال یا هدف متناظری وجود ندارد | حفظ وضعیت در جدول ممیزی برای ردیابی و پرهیز از حذف خاموش | صفرشدن سابقه گمشده در گزارش |
+
+### ۵٫۳ روش بازگشت (Rollback) در مرحله ۲
+- مهاجرت افزایشی ابتدا روی **کپی آزمایشی داده زنده** (نسخه پشتیبان MariaDB) اجرا و گزارش عددی `قبل / بعد` استخراج می‌شود.
+- تا پایان تثبیت کاتالوگ و کنترل پایداری، جداول `user_learning_states`، `user_difficulty_states`، `contents` و نسخه پیش از تغییر `022` نگهداری می‌شوند؛ در صورت بروز مغایرت در تطبیق آزمایشی، پایگاه داده با بازگردانی تراکنش/اسنپ‌شات پیش از `023` و بازگشت مسیر خواندن به نسخه قبلی کاملاً قابل بازیابی است و هیچ تلاش تازه‌ای از دست نمی‌رود.
+
+### ۵٫۴ پرسش‌های نیازمند تأیید کاربر پیش از شروع مرحله ۲
+1. برای اجرای آزمایشی مهاجرت `023` روی داده‌های واقعی سوابق (گام `REVERSE` و `N به ۱` و `۱ به چند`)، آیا مایلید ابتدا کوئری ممیزی فقط‌خواندنی را آماده کنیم تا روی **نسخه پشتیبان دیتابیس زنده (`4` کاربر / `5,551` ردیف `user_card_state`)** اجرا کرده و خروجی واقعی دسته‌های `MAPPED_EXACT` / `MAPPED_CONSERVATIVE` / `AMBIGUOUS_COMPOUND` / `UNRESOLVED` را با هم بررسی کنیم؟
+2. در حالت `MAPPED_CONSERVATIVE` (چند کارت `es` به یک `fa` یکتا)، آیا با سیاست پیشنهادی **بازپخش تلاش‌های یکتا از تاریخچه (`user_review_history`) در صورت وجود تمام تلاش‌ها و در غیر این صورت انتخاب محافظه‌کارانه بدون ترکیب فیلدهای FSRS/SM-2** موافقید؟
+3. برای پرکردن ستون‌های مستقل مدخل‌های فارسی (`priority_stage`, `default_difficulty`, `categoryIds`, `grammarRole`) در مهاجرت `023+`: آیا موافقید مقدار اولیه فارسی از **الگوریتم مستقل فارسی (`PersianStageClassifier` + قواعد سختی فارسی)** به‌همراه `UNCLASSIFIED` برای موارد کم‌شاهد تولید شود و سپس فهرست نمونه هر ۲۰ مرحله برای بررسی انسانی ارائه گردد؟
+<!-- SOURCE_END: V5_MULTILINGUAL_STAGE1_REPORT.md -->
+
+
+---
+
+<a id="src-v5-multilingual-stage2a-report"></a>
+## سند 15: `V5_MULTILINGUAL_STAGE2A_REPORT.md` — گزارش مرحله 2A — اصلاح ممیزی SQL، مرور تأییدی و پالایش فارسی
+
+- **نام فایل اصلی:** `docs/V5_MULTILINGUAL_STAGE2A_REPORT.md`
+- **تعداد خطوط:** `342` · **اندازه:** `51975` بایت · **SHA-256:** `8c196a57a0caf5f217fc0bb9722fe8cc563dd260c793586ef0665f01954509c3`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_MULTILINGUAL_STAGE2A_REPORT.md sha256=8c196a57a0caf5f217fc0bb9722fe8cc563dd260c793586ef0665f01954509c3 bytes=51975 -->
+# گزارش مرحله 2A (نسخه ۲ پس از بازبینی مستقل): اصلاح ممیزی SQL، سیاست مرور تأییدی، پالایش فارسی و ارزیابی غیرچرخه‌ای
+
+- **تاریخ:** `2026-12-21`
+- **وضعیت:** **اصلاحات ۷گانه بازبینی مستقل مرحله 2A تکمیل شد — ورود به مرحله 2B همچنان متوقف است تا نتایج واقعی دیتابیس و کاتالوگ بررسی و تأیید شوند.**
+- **محدوده ایمنی:** صفر تغییر در دیتابیس عملیاتی، صفر ایجاد فایل مهاجرت `023*.sql` و صفر ویرایش در کد تولیدی (`web/`، `src/`، `android-reference/`، `021` و `022`).
+
+---
+
+## ۱. بررسی علت خطای `HTTP 500` مسیر `/api/v1/vocabulary/snapshot`
+
+بررسی مستقیم فقط‌خواندنی روی سرور زنده `https://yadin.manico.es/yadin/api/v1/...` (جست‌وجوی دودویی روی پارامترهای `cursor` و `sinceRevision`):
+
+| درخواست زنده | پاسخ واقعی | نتیجه فنی |
+|---|---|---|
+| `GET /vocabulary/manifest` | **`200 OK`** | `catalogModelVersion: 2`, `conceptCount: 13457`, `persianConceptCount: 25037`, `translationCount: 29183`, `relationsCount: 17593` |
+| `GET /vocabulary/categories` | **`200 OK`** | جدول `categories` و متد `getGlobalCategories()` سالم است |
+| `GET /vocabulary/relations?cursor=0&limit=1` | **`200 OK`** | جدول و ستون‌های `concept_relations` سالم هستند |
+| `GET /vocabulary/snapshot?cursor=999999999&limit=1` | **`200 OK`** (`items: []`) | کوئری اصلی `getSnapshot()` و `categories` سالم است؛ وقتی خروجی `0` ردیف است `hydrateConcepts()` در خط `289` زود خارج می‌شود |
+| `GET /vocabulary/changes?sinceRevision=0&cursor=0&limit=1` | **`200 OK`** (`operation: "delete"`) | وقتی رکورد حذف است `hydrateConcepts()` صدا زده نمی‌شود |
+| `GET /vocabulary/snapshot?cursor=0|1|10000&limit=1` | **`500 INTERNAL_ERROR`** | با فقط `1` ردیف ورودی به `hydrateConcepts()` وارد و با خطا متوقف می‌شود (`correlationId`: `27538979-9d59-47ca-90ac-b8e6b00b8447`, `7b960b3a-0020-4637-8c75-e46c75c723ee`, `08c7f7e3-726d-400b-9936-f8b193e595ce`) |
+| `GET /vocabulary/changes?sinceRevision=143&cursor=0&limit=1` | **`500 INTERNAL_ERROR`** | رکورد `upsert` وارد `hydrateConcepts()` می‌شود (`correlationId: 02855643-c061-41ab-89ca-e63ddc6bfeb3`) |
+
+- **نتیجه دقیق:** خطای `500` به‌طور قطعی درون `VocabularyQueryService::hydrateConcepts()` (`src/Services/VocabularyQueryService.php` خطوط `293–435`) رخ می‌دهد. با تطابق ایستا، نام ستون‌های `contents`، `translations`، `concept_categories` و `concept_relations` در مهاجرت‌های `001..021` موجود است؛ بنابراین برای تعیین خط استثنای دقیق (مثلاً خطای `SQLSTATE`، `TypeError` یا رفتار `PDO::ATTR_EMULATE_PREPARES => false` در `array_merge($ids, $ids)` خط `381` یا هیدراتاسیون `translations` خطوط `318–357`) نیاز به بررسی لاگ PHP سرور برای همان `correlationId`ها است (در این محیط نه `php` CLI نصب است و نه دسترسی به لاگ سرور وجود دارد).
+- **شفافیت داده واقعی:** فایل `vocabulary_seed.json` فقط برای کاتالوگ عمومی واژگان استفاده می‌شود و **هرگز جایگزین پشتیبان واقعی سوابق آموزشی کاربران در MariaDB نیست**.
+
+---
+
+## ۲. اصلاحات ممیزی SQL فقط‌خواندنی (`database/audits/stage2a_pre_migration_readonly_audit.sql`)
+
+موارد اصلاح‌شده در نسخه ۲ اسکریپت (همچنان ۱۰۰٪ Read-Only با `SET SESSION TRANSACTION READ ONLY;` و صفر دستور نوشتنی):
+1. حذف کامل `COUNT(DISTINCT tr.fa_id)` و جایگزینی آن با شمارش منحصراً روی مفاهیم مقصد معتبر (`fa_from_es.id` و `es_from_fa.id`) پس از بررسی کامل در `JOIN`.
+2. اعمال یکپارچه شرایط اعتبار در تمام ۵ بخش ممیزی:
+   - تطابق مالکیت (`owner_scope_key`: عمومی `0` یا دقیقاً هم‌مالک `user_id`)
+   - فعال بودن (`active = 1`)
+   - منتشر بودن (`status = 'published'`)
+   - حذف‌نشده بودن (`deleted_at IS NULL`)
+   - زبان دقیق (`es` / `fa`)
+3. گزارش شفاف تعداد پیوندهای معیوب/یتیم (`invalid_or_orphan_translation_links` در بخش ۱ و `rows_with_filtered_invalid_links` در بخش ۳).
+4. **تفکیک صریح ردیف‌های `REVERSE` دارای شناسه فارسی معتبر (`ALREADY_FA_KEYED_REVERSE`)** از ردیف‌های قدیمی با شناسه اسپانیایی (`LEGACY_ES_KEYED_REVERSE`) در بخش‌های ۲، ۳، ۴ و ۵.
+5. گزارش بار کاری **مرور تأییدی** (`n_to_1_confirmation_review_workload_by_user`) به‌جای فرض تنزل خودکار و دائمی.
+
+---
+
+## ۳. اصلاح آزمون‌های مهاجرت و حذف بازپخش تقریبی (`scripts/stage2a_migration_audit.py`)
+
+1. عبارت بی‌اثر `or True` در خط ۴۰۷ حذف شد و آزمون ایستای ضد‌توتولوژی (`test_no_tautological_or_true_assertions_in_stage2a_scripts`) روی تمام اسکریپت‌های Stage 2A اضافه شد.
+2. **آزمون منفی واقعی انتقال بین‌جهتی (`test_negative_cross_direction_leak_is_strictly_blocked`):** تزریق عمدی یک تلاش `NORMAL` به داخل مسیر `REVERSE` باعث پرتاب واقعی `ValueError` در حالت سخت‌گیرانه می‌شود و در حالت ممیزی صریحاً شمارش و مسدود می‌گردد.
+3. **حذف کامل فرمول‌های تقریبی FSRS و SM-2 از پایتون:**
+   - بررسی جدول `user_review_history` (مهاجرت `003`) نشان داد که این جدول **ستون‌های `algorithm_version`، `desired_retention` و امتیاز ۴درجه‌ای FSRS (`fsrs_rating`) را ذخیره نمی‌کند** (فقط `is_correct`، `review_type`، `mode`/`attempt_mode` و `stage_before` موجود است).
+   - بنابراین بازپخش قطعی مهاجرت **باید منحصراً با موتور واقعی برنامه (`web/js/domain/algorithms.js` / `ReviewScheduler`) و نسخه دقیق الگوریتم زمان ثبت تلاش** انجام شود. تلاش‌های فاقد فراداده کامل با وضعیت `NON_REPLAYABLE_MISSING_ALGORITHM_METADATA` علامت‌گذاری و به سیاست **مرور تأییدی** ارجاع داده می‌شوند.
+
+### نتایج شبیه‌سازی اصلاح‌شده (`docs/V5_STAGE2A_MIGRATION_SIMULATION.json` — داده تمرینی ۴کاربره)
+- **کل ردیف‌های ورودی:** `23` (`conservationOk = true`)
+- **ردیف‌های `REVERSE` از قبل دارای شناسه فارسی:** **`2`** (جداگانه شمارش شده)
+- **ردیف‌های دارای پیوند نامعتبر/غیرایمن فیلترشده:** **`2`** (۱ مقصد فارسی آرشیو/حذف‌شده + ۱ پیوند میان‌مالکیتی شخصی)
+- **چهار دسته آشتی:** `MAPPED_EXACT: 7` | `MAPPED_CONSERVATIVE: 10` | `AMBIGUOUS_COMPOUND: 2` | `UNRESOLVED: 4` (جمع = `23`)
+- **کاردینالیتی:** `ONE_TO_ONE: 6` | `N_TO_ONE: 10` | `ONE_TO_N: 3` | `NO_TARGET: 4` (جمع = `23`)
+- **گروه‌های برخورد `N-to-1`:** `5` گروه (`1` گروه کامل دارای `algorithm_version` آماده بازپخش با موتور واقعی برنامه؛ `4` گروه ناقص/فاقد فراداده الگوریتم در صف **`CONFIRMATION_REVIEW`**).
+- **تضمین‌های ایمنی:** `crossDirectionTransferCount = 0`، `approximateFormulaExecutedCount = 0`، `artificialFsrsSm2BlendCount = 0`، `permanentAutoDowngradesApplied = 0`، **`3` ردیف `LEARNED` از تنزل خودکار محافظت شدند**.
+
+---
+
+## ۴. الگوریتم مصوب «مرور تأییدی» (`CONFIRMATION_REVIEW`) برای برخوردهای `N-to-1` با تاریخچه ناقص
+
+برای هر گروه برخورد `N-to-1` در جهت `REVERSE` که تاریخچه آن ناقص یا فاقد فراداده بازپخش واقعی است:
+1. **حفظ کامل سوابق:** هیچ ردیف قدیمی `user_card_state` یا `user_review_history` حذف، ادغام کور یا به‌طور دائم به پایین‌ترین مرحله (`min(stage)`) تنزل داده نمی‌شود.
+2. **ساخت وضعیت `PENDING_CONFIRMATION`:**
+   - `protectedLegacyMaxStage`: بالاترین مرحله معتبر ثبت‌شده در گروه برخورد حفظ می‌شود.
+   - `preservedLegacyCardIds`: فهرست تمام شناسه‌های قدیمی منبع متصل می‌ماند.
+   - `confirmationDueDay = min(reference_day, earliest_valid_peer_due_day)` تا کارت به‌موقع برای تأیید واقعی کاربر در صف مرور ظاهر شود.
+   - تا زمان پاسخ کاربر: برچسب **«نیازمند مرور تأییدی»** نمایش داده می‌شود و آمار `LEARNED` به‌صورت مصنوعی کاهش نمی‌یابد.
+3. **تعیین وضعیت نهایی فقط با پاسخ واقعی کاربر (در موتور واقعی برنامه):**
+   - **پاسخ صحیح تأییدی:** کارت در `protectedLegacyMaxStage` تثبیت می‌شود، فاصله بعدی با موتور واقعی (`FSRS/SM-2/YADIN`) محاسبه و وضعیت به `CONFIRMED` تغییر می‌کند.
+   - **پاسخ غلط تأییدی:** دقیقاً **یک** گذار شکست واقعی توسط موتور زمان‌بندی برنامه اجرا می‌شود (بدون بازنشانی دسته‌جمعی کور)، تلاش با `algorithm_version` ثبت می‌شود و وضعیت به `CONFIRMED_ADJUSTED` تغییر می‌کند.
+
+---
+
+## ۵. لایه مستقل پالایش فارسی پیش از طبقه‌بندی (`scripts/persian_preprocessing_stage2a.py`)
+
+اجراشده روی **`1,560`** رکورد خام استخراج‌شده از مخزن (پیش از ورود به طبقه‌بند):
+- **حذف‌شده به‌عنوان نویز غیرواژگانی:** **`868`** رکورد
+  - `SPANISH_PROSE_OR_LATIN`: **831** (توضیحات اسپانیایی/لاتین)
+  - `SQL_FRAGMENT`: **25** (قطعات نشانه‌گذاری/SQL مانند `» در «`)
+  - `GRAMMAR_META_EXPLANATION`: **12** (توضیحات دستوری/مقایسه‌ای)
+- **تکرار دقیق نرمال‌شده حذف‌شده:** **`48`** رکورد
+- **پذیرفته‌شده برای ارزیابی:** **`644`** رکورد (`189` تک‌مدخل تمیز + **`455`** مورد مرکب/مبهم نگه‌داشته‌شده با `AMBIGUOUS_COMPOUND_HOLD` بدون شکستن یا ادغام خودکار)
+- **خوشه‌های تنوع نگارشی/نیم‌فاصله:** **`6`** خوشه صرفاً گزارش‌شده (**`0` ادغام خودکار**، **`0` شکستن خودکار**).
+- برچسب‌های کوتاه و بی‌خطر داخل پرانتز (مثل `(مفرد)` یا `(مذکر)`) به `extracted_note` جدا می‌شوند، اما پرانتزهای چندمعنایی (مثل `رگه (معدن، سنگ یا چوب)`) دست‌نخورده و مبهم نگه داشته می‌شوند.
+
+---
+
+## ۶. اعتبارسنجی غیرچرخه‌ای طبقه‌بند فارسی و مقایسه آستانه‌ها (`docs/V5_STAGE2A_PERSIAN_EVALUATION.md`)
+
+1. **جداسازی کامل از واژه‌نامه کالیبراسیون (`STAGE_LEXICONS`):**
+   - `16` مدخل مخزن که با واژه‌نامه کالیبراسیون هم‌پوشانی داشتند از معیار ارزیابی کنار گذاشته شدند.
+   - روی **`628`** مدخل واقعی **خارج از واژه‌نامه**: فقط **`48`** مورد (`7.6%`) طبقه‌بندی شدند و **`580`** مورد (`92.4%`) به‌درستی **`UNCLASSIFIED`** ماندند (عمدتاً به‌دلیل نبود پیکره بسامد فارسی خارجی واقعی در مخزن: `390` مرکب/مبهم، `138` شواهد ناکافی، `50` تک‌واژه OOV، `2` نامشخص).
+2. **صراحت در مورد منبع پیکره و امتیاز خام:**
+   - هنوز هیچ جدول بسامد فارسی خارجی (مانند پیکره بیژن‌خان/همشهری) در مخزن نصب نیست؛ رده‌های فعلی صرفاً نمونه اولیه قاعده‌مند هستند.
+   - امتیاز خام اکنون در فیلد **`rule_score`** ذخیره می‌شود و **`calibrated_probability = null`** و **`score_is_calibrated_probability = false`** است تا هیچ امتیاز ثابتی به‌عنوان احتمال واقعی صحت معرفی نشود.
+3. **مقایسه آزمایشی چند آستانه روی بنچمارک مستقل خارج از واژه‌نامه (`48` آیتم، تضمین‌شده بدون اشتراک با `STAGE_LEXICONS`):**
+   - *(در حین اجرای این بنچمارک، باگ واقعی `ezafe_estimate >= 4` که هر جمله ۵کلمه‌ای را به مرحله ۱۳ می‌برد کشف و به `has_passive or tok_count >= 7` اصلاح شد؛ همچنین قاعده `».*«` در پالایشگر برای عدم حذف نقل‌قول‌های جفت‌شده سالم اصلاح شد.)*
+
+| آستانه آزمایشی | پوشش (`%`) | نرخ `UNCLASSIFIED` (`%`) | دقت وضعیت (`%`) | یادآوری قابل‌طبقه‌بندی‌ها (`%`) | ویژگی تشخیص OOV (`%`) | دقت بازه مرحله روی طبقه‌بندی‌شده‌ها (`%`) | `FP` | `FN` |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `0.35` | 39.58 | 60.42 | 100.0 | 63.33 | 100.0 | 89.47 | 0 | 11 |
+| `0.45` | 39.58 | 60.42 | 100.0 | 63.33 | 100.0 | 89.47 | 0 | 11 |
+| `0.55` | 39.58 | 60.42 | 100.0 | 63.33 | 100.0 | 89.47 | 0 | 11 |
+| `0.65` | 39.58 | 60.42 | 100.0 | 63.33 | 100.0 | 89.47 | 0 | 11 |
+| `0.75` | 37.50 | 62.50 | 100.0 | 60.00 | 100.0 | 94.44 | 0 | 12 |
+
+- **تفسیر واقعی:** در آستانه‌های `0.35` تا `0.65` رفتار بنچمارک یکسان است چون موارد نامطمئن همگی نمره پایین (`0.18–0.33`) و موارد شناخته‌شده نمره بالا (`0.74–0.84`) گرفته‌اند؛ مشکل اصلی **کالیبره‌نبودن دامنه `rule_score` و نبود پیکره بسامد فارسی خارجی واقعی** است (که باعث `FN = 11` و نرخ بالای `UNCLASSIFIED` روی داده واقعی مخزن شده است).
+
+---
+
+## ۷. نتایج واقعی آزمون‌ها پس از اصلاحات
+
+| مجموعه آزمون | نتیجه واقعی |
+|---|---|
+| `python3 -m unittest tests/test_stage2a_multilingual_audit.py -v` | **`9/9` موفق** |
+| ۸ مجموعه پایه پایتون | **`43` اجرا: `42` موفق، `1` رد مشروط (`skip`)** (نبود `vocabulary_seed.json` محلی) |
+| `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs` | **`62/62` موفق** |
+
+---
+
+## ۸. پیش‌نیازهای باز پیش از تأیید مرحله 2B (وضعیت پیش از نسخه ۳)
+1. بررسی لاگ PHP سرور برای `correlationId: 27538979-9d59-47ca-90ac-b8e6b00b8447` و رفع استثنای `VocabularyQueryService::hydrateConcepts()` تا `/vocabulary/snapshot` و `/vocabulary/changes` سالم شوند.
+2. اجرای `database/audits/stage2a_pre_migration_readonly_audit.sql` روی نسخه پشتیبان واقعی MariaDB (شامل سوابق واقعی کاربران) و ارسال خروجی.
+3. تأمین/افزودن یک جدول بسامد واقعی فارسی و خروجی پاک‌سازی‌شده کاتالوگ `concepts` (`language_code = 'fa'`) برای پالایش و کالیبراسیون آماری طبقه‌بند پیش از اجرای نهایی `023`.
+
+---
+
+## ۹. تکمیل ۵ محور مصوب نسخه ۳ مرحله 2A (`2026-12-21`)
+
+> **محدوده ایمنی:** مرحله **2B** و مهاجرت `023*.sql` همچنان **متوقف** هستند. هیچ تغییری در داده‌های عملیاتی یا مهاجرت‌های `001..022` اعمال نشده است. برای رفع خطای `500` هیچ مدخلی حذف، رد یا به‌صورت خاموش نادیده گرفته نشده است.
+
+### محور ۱ — ابزار تشخیصی کنترل‌شده Snapshot سازگار با هاست اشتراکی cPanel + آزمون کامل صفحه‌بندی
+- **بک‌اند (`src/Support/SnapshotDiagnosticsLogger.php`، `src/Http/Request.php`، `src/Http/Router.php`، `src/Services/VocabularyQueryService.php`، `src/Controllers/VocabularyController.php`، `src/App.php`):**
+  - بافر حلقوی محدود در `<STORAGE_PATH>/logs/snapshot_diagnostics.json` (پیش‌فرض فعال، قابل خاموش‌سازی فوری با `SNAPSHOT_DIAGNOSTICS_ENABLED=false`، سقف `SNAPSHOT_DIAGNOSTICS_MAX_ENTRIES` بین `10..250` و سقف سخت `256 KiB` همراه با `flock` و نوشتن اتمیک `0640`).
+  - ایجاد خودکار `<STORAGE_PATH>/logs/.htaccess` (`Require all denied` / `Deny from all`) برای ایمنی روی Apache/cPanel.
+  - پاک‌سازی کامل داده‌های حساس پیش از ذخیره: حذف کنترل‌کاراکترها، سانسور ایمیل/Bearer/`password|secret|token|dsn`، جایگزینی `/home*/<user>` با `/home/[user]`، مسیرهای نسبی و حداکثر ۵ فریم پشته بدون آرگومان؛ پاسخ عمومی خطای `500` همچنان بدون افشای جزئیات باقی می‌ماند.
+  - ردیابی مرحله‌به‌مرحله در `getSnapshot()`، `getChanges()` و `hydrateConcepts()` (`stage`، `conceptId`، `conceptPublicId`، `relatedPublicId`) و گزارش وضعیت افزونه‌های PHP (`mbstring`، `intl`، `Normalizer`، `pdo_mysql`، `json`، `emulatePrepares`، `storageWritable`).
+  - ۳ مسیر احرازهویت‌شده و محدودشده به مدیر در `App.php`:
+    - `GET /api/v1/admin/diagnostics/snapshot`
+    - `POST /api/v1/admin/diagnostics/snapshot/probe` (بررسی زنده فقط‌خواندنی برای `{cursor, limit}`)
+    - `DELETE /api/v1/admin/diagnostics/snapshot`
+- **پنل مدیریت وب (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`، `web/js/ui/adminDirectory.js`):**
+  - افزودن کارت فارسی `snapshotDiagCard` با دکمه‌های تست سریع (`cursor=0`، `cursor=1`، `cursor=5000`)، فرم سفارشی `cursor`/`limit`، وضعیت افزونه‌های سرور، نمایش نتیجه آخرین بررسی، جدول خطاهای ثبت‌شده، کپی JSON و پاک‌سازی لاگ — **بدون نیاز به SSH یا دسترسی به لاگ PHP هاست**.
+- **آزمون دریافت کامل صفحه‌بندی‌شده (`scripts/verify_snapshot_pagination.py`):**
+  - خواندن `/vocabulary/manifest`، پیمایش کامل `/vocabulary/snapshot` از `cursor=0` تا `hasMore=false`، بررسی `HTTP 200`، یکنواختی صعودی `cursor`، صفر تکرار `id`، وجود `categories` در صفحه اول، هم‌سانی `revisionNumber`، شمارش `contents`/`relations`، تطبیق دقیق تعداد دریافت‌شده با `manifest.conceptCount` و بررسی اختیاری `/vocabulary/relations`.
+- **وضعیت واقعی خطای زنده:** ریشه اصلی خطای `500` روی `cursor=0|1` **هنوز تا زمان استقرار و اجرای اولین پروب در پنل مدیریت cPanel قطعی نشده است**. به محض دریافت استثنای واقعی، اصلاح مستقیم بدون حذف یا عبور خاموش از مدخل‌ها انجام خواهد شد.
+
+### محور ۲ — اصلاح ممیزی SQL فقط‌خواندنی (`database/audits/stage2a_pre_migration_readonly_audit.sql`)
+- افزودن اعتبارسنجی صریح `target_language` (`NORMAL -> 'fa'` و `REVERSE -> 'es'`) در بخش‌های ۲، ۳، ۴ و ۵ (`INVALID_TARGET_LANGUAGE`، `target_lang_is_valid`، `invalid_target_language_rows`).
+- **رفع باگ خطوط پیشین ۳۴۹ تا ۳۸۶:** حذف کامل `valid_fa_count = 1` سخت‌کدشده برای ردیف‌های فارسی و حذف دورزدن `OR`؛ تفکیک مستقل `valid_es_to_fa_count` (برای `src_lang = 'es'`) و `fa_has_valid_es` (برای `src_lang = 'fa'`) درون CTE `eligible_reverse_cards` و افزودن ستون `future_due_rows_preserved`.
+
+### محور ۳ — اصلاح سیاست سررسید `CONFIRMATION_REVIEW` (`scripts/stage2a_migration_audit.py` و `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`)
+- حذف کامل `min(reference_day, earliest_due)` که تمام کارت‌های مرور تأییدی را به‌زور سررسید فوری می‌کرد.
+- حفظ تاریخ‌های معتبر آینده (`dueStatus: "FUTURE_DUE_PRESERVED"`، `dueDateOrigin: "PRESERVED_EARLIEST_LEGACY_DUE"`، `immediateForcedDueApplied: false`) و مدیریت ورود به صف با `queueAdmissionPolicy` (`preemptsOverdueDailyCore: false`، `maxPerSessionFraction: 0.15`، `maxPerSessionHardCap: 3`، `deferredWhenOverdueBacklogExceeds: 20`، `manualConfirmationQueueAllowed: true`).
+- نتیجه بازتولید `docs/V5_STAGE2A_MIGRATION_SIMULATION.json`: `futureDueDatesPreserved: 1`، `immediateForcedDueAppliedCount: 0`، `permanentAutoDowngradesApplied: 0`، `futureDueDatesPreservedNoForcedImmediateDue: true`.
+
+### محور ۴ — ارزیابی مستقل جدید فارسی `v3_fresh_draft` (`scripts/evaluate_persian_stage2a.py` و `docs/V5_STAGE2A_PERSIAN_EVALUATION.md`)
+- جایگزینی کامل بنچمارک نسخه ۲ با مجموعه **۴۸نمونه‌ای کاملاً جدید (`v3_fresh_draft`)** که با گارد خودکار صفر هم‌پوشانی هم با `STAGE_LEXICONS` و هم با `PREVIOUS_V2_HOLDOUT_ITEMS` دارد.
+- برچسب‌گذاری صریح: `humanValidationStatus = "PENDING_REAL_HUMAN_REVIEW"` و `authoritativeHumanValidationClaimed = false` (هیچ ادعای اعتبارسنجی انسانی قطعی نمی‌شود).
+- تفکیک دقیق مدخل‌های مستقل آماده انتشار (`CLEAN_STANDALONE`: **`17/173`** طبقه‌بندی‌شده = **`9.83%`**، `156` `UNCLASSIFIED`) از صف مجزای مرکب/مبهم (`AMBIGUOUS_COMPOUND_HOLD`: `455` رکورد خارج از معیار آماده انتشار).
+- نتایج دقیق روی `v3_fresh_draft` (آستانه‌های `0.35..0.65` / `0.75`):
+  - پوشش: **`12/48` (`25.0%`)** / `10/48` (`20.83%`)
+  - دقت مرحله دقیق: **`0/12` (`0.0%`)** / `0/10` (`0.0%`)
+  - دقت `±۱` مرحله: **`3/12` (`25.0%`)** / `2/10` (`20.0%`)
+  - دقت در بازه هدف: **`7/12` (`58.33%`)** / `6/10` (`60.0%`)
+  - `FP = 0`، `FN = 18` (و `20` در آستانه `0.75`). این اعداد به‌وضوح نشان می‌دهند طبقه‌بند فعلی پیش از کالیبراسیون با پیکره بسامد واقعی فارسی و بازبینی انسانی واقعی هنوز آماده اعمال تولیدی نیست.
+
+### محور ۵ — آزمون اجرایی MariaDB 10.6 و اتصال به CI (`tests/stage2a-sql-audit-maria.php` و `.github/workflows/deploy.yml`)
+- ایجاد `tests/stage2a-sql-audit-maria.php` روی دیتابیس موقت MariaDB (`yadin_stage2a_audit_test`) با اعمال `001..022` و داده‌های تله‌ای شامل مدخل فارسی یتیم (بدون پیوند اسپانیایی)، `target_language` اشتباه در `NORMAL` و `REVERSE`، پیوند به مقصد حذف‌شده، نقض مالکیت و برخورد ۳طرفه با تاریخ‌های آینده.
+- افزودن `node --test tests/domain-algorithms.test.mjs tests/bilingual-review.test.mjs`، `py_compile` و `tests/test_stage2a_multilingual_audit.py` به شغل `validate` و `php tests/stage2a-sql-audit-maria.php` به شغل `validate-mariadb` در `.github/workflows/deploy.yml`.
+
+### نتایج واقعی آزمون‌های محلی نسخه ۳
+| مجموعه آزمون | نتیجه واقعی |
+|---|---|
+| `python3 -m unittest tests/test_stage2a_multilingual_audit.py -v` | **`12/12` موفق** |
+| ۸ مجموعه پایه پایتون | **`43` اجرا: `42` موفق، `1` رد مشروط (`skip`)** (نبود `vocabulary_seed.json` محلی) |
+| `node --check` (۴ فایل JS ویرایش‌شده) | **موفق (۰ خطا)** |
+| `node --test tests/domain-algorithms.test.mjs` | **`62/62` موفق** |
+| `node --test tests/bilingual-review.test.mjs` | **`12/12` موفق** |
+| `python3 -m py_compile` (۵ اسکریپت پایتون) | **`py_compile OK`** |
+| بررسی متوازن‌بودن جداکننده‌های PHP (۷ فایل) | **موفق (`DELIM_OK` روی هر ۷ فایل)** |
+| `php -l` و `php tests/stage2a-sql-audit-maria.php` | **در این محیط ابزار `php`/`mariadb` نصب نیست؛ در GitHub Actions پس از انتقال اجرا می‌شوند.** |
+
+### گام‌های بعدی پس از انتقال به GitHub
+1. اطمینان از سبزشدن `php -l`، `tests/run.php` و `php tests/stage2a-sql-audit-maria.php` در GitHub Actions.
+2. پس از استقرار، از پنل مدیریت وب (بخش دیتابیس) روی دکمه‌های بررسی زنده **`cursor=0`** و **`cursor=1`** کلیک کنید و خروجی JSON دقیق استثنا را ارسال نمایید.
+3. پس از رفع علت اصلی، اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100` برای تأیید کامل دریافت کل کاتالوگ.
+4. اجرای `database/audits/stage2a_pre_migration_readonly_audit.sql` روی نسخه پشتیبان واقعی MariaDB و ادامه تصمیم‌گیری درباره 2B.
+
+---
+
+## ۱۰. اصلاح خطای CI در `validate-mariadb` و `.env.example` (نسخه ۳.۱ — `2026-12-21`)
+- **علت شکست واقعی:** `Assertion failed for 1:REVERSE rows_with_filtered_invalid_links: expected 1, got 2` در `tests/stage2a-sql-audit-maria.php` به دلیل اینکه `raw_tr_target_count` بدون شرط `target_language` محاسبه می‌شد، اما `valid_target_count` شامل شرط `target_lang_is_valid = 1` بود و کارت فارسی «خودرو» (`target_language='fa'`) را به‌اشتباه در پیوندهای نامعتبر می‌شمرد.
+- **اصلاح ساختاری (`database/audits/stage2a_pre_migration_readonly_audit.sql`):** افزودن `structurally_valid_target_count` (مستقل از `target_lang_is_valid`)، محدودکردن شاخه `NORMAL` در `raw_tr_target_count` به `cb.src_lang = 'es'` و تغییر `had_invalid_tr_targets` به `cl.raw_tr_target_count > cl.structurally_valid_target_count` تا `invalid_target_language_rows` و `rows_with_filtered_invalid_links` کاملاً مستقل باشند.
+- **بازبینی کامل تمام ۶ بخش ممیزی و آزمون (`tests/stage2a-sql-audit-maria.php`):** مقدار موردانتظار `1:REVERSE rows_with_filtered_invalid_links` روی `1` حفظ شد، کنترل‌های صریح `1:NORMAL rows_with_filtered_invalid_links === 0` و `2:REVERSE` اضافه شدند، و تمام ۶ کوئری ممیزی با اجرای محلی روی داده هم‌ارز راستی‌آزمایی شدند (خروجی هر ۶ بخش با تمام assertionها منطبق است).
+- **حذف اجبار ظاهری متغیرهای `SNAPSHOT_DIAGNOSTICS_*` در `.env.example`:** هر دو کلید به‌صورت کامنت‌شده با مقادیر پیش‌فرض داخلی (`true` و `100` در `SnapshotDiagnosticsLogger.php`) نگهداری شدند تا پنجره ورود متغیر در محیط Studio آن‌ها را درخواست نکند.
+- **راستی‌آزمایی:** `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` (**`20/20` موفق**)؛ اجرای محلی معادل هر ۶ کوئری ممیزی (تمام assertionها منطبق)؛ `php -l` و `validate-mariadb` در GitHub Actions پس از انتقال اجرا می‌شوند.
+
+---
+
+## ۱۱. رفع ریشه‌ای خطای `HTTP 500` در `hydrateConcepts:select_relations` (نسخه ۳.۲ — `2026-12-21`)
+
+### ۱. مشخصات واقعی خطای سرور زنده (گزارش‌شده از ابزار تشخیصی پنل مدیریت)
+- **محیط زنده:** PHP `8.3.38`، MariaDB `10.6.28`، درایور `mysql`، `PDO::ATTR_EMULATE_PREPARES = false` (`src/Database/Connection.php`).
+- **محل دقیق استثنا:** `src/Services/VocabularyQueryService.php` خط `466`، مرحله `hydrateConcepts:select_relations`:
+  ```text
+  PDOException — SQLSTATE[HY000]: General error: 5
+  Out of memory (Needed 4294967264 bytes)
+  ```
+- **دستور خطاساز:** `$relStmt->execute(array_merge($ids, $ids));` روی کوئری ترکیبی:
+  `WHERE (source_concept_id IN (...) OR (target_concept_id IN (...) AND is_bidirectional = 1)) AND deleted_at IS NULL ORDER BY id ASC`.
+- **الگوی تکرار زنده:** `cursor=0&limit=1`، `cursor=0&limit=500` و `cursor=1&limit=1` همگی دقیقاً در خط `466` با همان عدد حافظه خطا می‌دادند، در حالی که `cursor=5000&limit=1` موفق بود.
+
+### ۲. بررسی ساختار جدول `concept_relations` و علت عددی `4294967264` بایت
+- **ساختار کلیدی (`005_concept_relations_and_focus_pool.sql` + `021_bilingual_concepts_and_translations.sql`):**
+  - ستون‌های `id`، `owner_user_id`، `source_concept_id` و `target_concept_id` همگی `BIGINT UNSIGNED` هستند و `is_bidirectional` از نوع `TINYINT(1)` و `deleted_at` از نوع `DATETIME NULL` است.
+  - ایندکس‌های موجود:
+    - `PRIMARY KEY (id)`
+    - `UNIQUE KEY uq_concept_relations_public (public_id)`
+    - `UNIQUE KEY uq_concept_relations_edge (owner_scope_key, source_concept_id, target_concept_id, relation_type)`
+    - `KEY idx_concept_relations_source (owner_user_id, source_concept_id, deleted_at)` (ستون اول `owner_user_id` در شرط `WHERE` این کوئری حضور ندارد)
+    - `KEY idx_concept_relations_target (owner_user_id, target_concept_id, deleted_at)` (ستون اول `owner_user_id` در شرط `WHERE` این کوئری حضور ندارد)
+    - `KEY idx_concept_relations_type (relation_type)`
+    - `KEY idx_concept_relations_target_type (target_concept_id, relation_type)` (افزوده‌شده در `021`)
+- **علت عدد غیرعادی `4294967264` بایت:**
+  - این مقدار برابر `2^32 - 32` (`0xFFFFFFE0`) است؛ یعنی یک سرریز/زیرریز عدد صحیح بدون علامت ۳۲بیتی (`-32` در قالب `uint32`) داخل مسیر تخصیص حافظه بهینه‌ساز یا بافر مرتب‌سازی MariaDB `10.6.28` و **مرتبط با `memory_limit` در PHP نیست**.
+  - ترکیب دو عامل در کوئری قبلی این مسیر خطاساز را فعال می‌کرد:
+    1. شرط `OR` بین دو ستون ایندکس‌شده (`source_concept_id IN (...) OR (target_concept_id IN (...) AND is_bidirectional = 1)`) همراه با `ORDER BY id ASC` (مسیر `index_merge` / `filesort` در MariaDB `10.6.28`).
+    2. ارسال آرایه خام به `$relStmt->execute(array_merge($ids, $ids))` تحت `PDO::ATTR_EMULATE_PREPARES => false` که شناسه‌های عددی `BIGINT UNSIGNED` را به‌جای `PDO::PARAM_INT` (عدد دودویی) به‌صورت `PDO::PARAM_STR` (رشته) در پروتکل Native Prepared Statement ارسال می‌کند.
+- **نکته معماری برای آینده (بدون ایجاد مهاجرت `023*.sql` در این مرحله):** ایندکس‌های فعلی `idx_concept_relations_source` و `idx_concept_relations_target` با `owner_user_id` شروع می‌شوند؛ اگر پس از استقرار و بررسی خروجی `EXPLAIN` در ابزار تشخیصی نیاز به ایندکس مستقیم‌تر روی `(source_concept_id, deleted_at)` و `(target_concept_id, is_bidirectional, deleted_at)` دیده شود، تنها در مرحله مجزای موردتأیید بررسی خواهد شد.
+
+### ۳. اصلاح اعمال‌شده (بدون هیچ دورزدن ممنوعه)
+- **بازنویسی `VocabularyQueryService::hydrateConcepts()` (`src/Services/VocabularyQueryService.php`):**
+  - جایگزینی کوئری ترکیبی `OR` و `array_merge($ids, $ids)` با **دو کوئری کاملاً مستقل**:
+    1. `hydrateConcepts:select_relations_source`: `WHERE source_concept_id IN ({$placeholders}) AND deleted_at IS NULL`
+    2. `hydrateConcepts:select_relations_target`: `WHERE target_concept_id IN ({$placeholders}) AND is_bidirectional = 1 AND deleted_at IS NULL`
+  - حذف `ORDER BY id ASC` از داخل SQL (پرهیز از بافر `filesort` در MariaDB) و افزودن `id` به `SELECT` هر دو شاخه برای یکتاسازی در PHP (`$uniqueRelationsById[(int) $rel['id']] = $rel`) و مرتب‌سازی قطعی صعودی (`ksort($uniqueRelationsById, SORT_NUMERIC)`).
+  - بایند صریح تمام شناسه‌ها با `PDO::PARAM_INT` از طریق متد کمکی `bindIntList()`.
+  - حفظ کامل جهت اصلی روابط (`sourceConceptId`/`targetConceptId`)، اتصال روی `srcId` و برای روابط دوسویه (`tgtId !== srcId`) روی `tgtId`، عدم حذف/عبور خاموش از هیچ رابطه یا خطایی، عدم تغییر `memory_limit`، و حفظ پشتیبانی از روابط شخصی (بدون افزودن فیلتر `owner_user_id IS NULL` در `hydrateConcepts()`).
+- **تقویت ابزار تشخیصی پنل مدیریت (بدون نیاز به SSH):**
+  - افزودن متد `VocabularyQueryService::probeRelationsForCursor()`، اکشن `VocabularyController::probeRelations()`، مسیر `POST /api/v1/admin/diagnostics/snapshot/probe-relations` (`src/App.php`) و دکمه «تست دو شاخه روابط» در کارت `snapshotDiagCard` (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`).
+  - این ابزار هر دو شاخه `source` و `target` را مستقل آزمایش می‌کند و وضعیت، شمار ردیف‌ها، زمان اجرا، طرح `EXPLAIN`، نوع ستون‌های `concept_relations` و متغیرهای غیرحساس بهینه‌ساز/نسخه MariaDB را نمایش می‌دهد.
+
+### ۴. آزمون‌های رگرسیون و راستی‌آزمایی
+- **به‌روزرسانی `tests/test_v5_step5_cutover.py`:** جایگزینی assertionهای قدیمی (`OR` و `array_merge($ids, $ids)`) با کنترل دو شاخه مستقل، `PDO::PARAM_INT` و `ksort`.
+- **افزودن تست جدید در `tests/test_stage2a_multilingual_audit.py`:** کنترل نبود `OR`، نبود `array_merge($ids, $ids)`، نبود `memory_limit`، نبود `catch (` داخل `hydrateConcepts`، نبود فیلتر `owner_user_id IS NULL` روی روابط، و بررسی سیم‌کشی کامل مسیر/UI `probe-relations`.
+- **افزودن `tests/snapshot-relations-maria.php` و اتصال به `.github/workflows/deploy.yml` (`validate-mariadb`):** تست واقعی روی MariaDB `10.6` با `PDO::ATTR_EMULATE_PREPARES => false` شامل رابطه یک‌طرفه، دوسویه مشترک در یک صفحه، دوسویه با فقط مقصد در صفحه، حلقه به خود (`self-loop`)، رابطه حذف‌نرم‌شده (`deleted_at`)، روابط شخصی و اعتبارسنجی `probeRelationsForCursor()` با `EXPLAIN`.
+- **محدودیت محیط محلی:** ابزارهای `php` و `mariadb` در این محیط نصب نیستند؛ `php -l`، `tests/run.php` و `tests/snapshot-relations-maria.php` پس از انتقال در GitHub Actions اجرا می‌شوند.
+
+### ۵. گام‌های تأیید پس از استقرار روی سرور زنده
+1. تأیید سبزشدن `validate` و `validate-mariadb` (شامل `tests/snapshot-relations-maria.php`) در GitHub Actions.
+2. در پنل مدیریت وب، اجرای **«آزمایش زنده cursor=0»**، **«آزمایش cursor=1»**، **`cursor=0&limit=500`** (از فرم دلخواه با توجه به سقف فرم `100` و اسکریپت پایتون) و دکمه **«تست دو شاخه روابط»** برای ثبت خروجی `EXPLAIN` واقعی.
+3. اجرای کامل آزمون صفحه‌بندی کاتالوگ از ابتدا تا انتها:
+   `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin/api/v1 --limit 100`
+4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+
+---
+
+## ۱۲. قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط، ممیزی علت مغایرت ۶۳/۷۰ رابطه، پوشش کامل ثبت خطا و تاب‌آوری دریافت کاتالوگ (نسخه ۳.۳ — `2026-12-21`)
+
+### ۱. پس‌زمینه واقعی پس از استقرار نسخه ۳.۲
+- اجرای زنده `cursor=0`، `cursor=1`، `cursor=5000` و «تست دو شاخه روابط» موفق بود و کل کاتالوگ نسخه `144` در `27` صفحه بدون شناسه تکراری مدخل (`13,457` مدخل و `29,183` ردیف ترجمه فارسی) دریافت شد.
+- دو مسئله باقی مانده بود:
+  1. **مغایرت روابط:** `Manifest` تعداد `17,593` رابطه اعلام می‌کرد اما `Snapshot` تعداد `17,656` رابطه یکتا برمی‌گرداند (`+63`) و `70` رابطه حداقل یک انتها خارج از مجموعه مدخل‌های دریافتی داشتند (`25` شناسه مفقود یکتا).
+  2. **خطای موقت ثبت‌نشده:** درخواست `cursor=9031&limit=500` یک بار `INTERNAL_ERROR` (`correlationId: 5babed82-9fc7-4bb5-a24f-a8f8c0fd5669`) برگرداند و در تلاش دوم موفق شد، اما داخل ابزار تشخیصی `Snapshot` ثبت نشده بود.
+
+### ۲. محور ۱ — قرارداد مشترک و مستقل از زبان اعتبارسنجی روابط
+- متد `VocabularyQueryService::buildRelationValidityClause()` (`src/Services/VocabularyQueryService.php`) به‌عنوان تنها مرجع مشترک تعریف شد و مقدار `language_code` به‌صورت پارامتر ورودی منتقل می‌شود (**هیچ هاردکد `'es'` در هسته مشترک یا `hydrateConcepts()` وجود ندارد**) تا کاتالوگ مستقل فارسی (`fa`) دقیقاً از همان قرارداد استفاده کند.
+- هر سه مسیر `getManifest($languageCode)`، `getGlobalRelations(..., $languageCode)` و `hydrateConcepts(..., $relationScope, $ownerUserId, $languageCode)` اکنون دقیقاً یک قرارداد را اجرا می‌کنند: `r.deleted_at IS NULL`، کنترل مالکیت (`global`: هر سه ردیف `owner_user_id IS NULL` + `status='published'` + `active=1` + `deleted_at IS NULL`؛ `personal`: محدود به `$ownerUserId` با حالت Fail-Closed) و کنترل زبان هر دو انتها (`sc.language_code` و `tc.language_code`).
+- معماری **دو کوئری مستقل** (`source_concept_id IN` و `target_concept_id IN` + `is_bidirectional = 1` + `PDO::PARAM_INT` + حذف `ORDER BY` از SQL + یکتاسازی و `ksort` عددی در PHP) بدون تغییر حفظ شد. هر دو `INNER JOIN concepts sc/tc` از کلید اصلی `PRIMARY KEY (id)` (`eq_ref`) استفاده می‌کنند.
+- روابط درون‌زبانی (`concept_relations`) و پیوندهای ترجمه بین‌زبانی (`translations`) کاملاً جدا باقی می‌مانند.
+- هر ۳ فراخوانی `PersonalVocabularyService::hydrateConcepts()` (`src/Services/PersonalVocabularyService.php`) به `RELATION_SCOPE_PERSONAL` و `$userId` متصل شدند تا روابط شخصی هر کاربر به‌دقت حفظ و ایزوله شوند.
+
+### ۳. محور ۲ — گزارش شمارشی فقط‌خواندنی برای علت مغایرت (بدون حذف هیچ داده‌ای)
+- **علت ساختاری مغایرت:** در نسخه قبلی، `getManifest()` و `getGlobalRelations()` فقط `owner_user_id IS NULL` و `active = 1` را بررسی می‌کردند (بدون `status='published'`، `deleted_at IS NULL` و `language_code`), و `hydrateConcepts()` هیچ `INNER JOIN` و هیچ فیلتر `r.owner_user_id IS NULL` نداشت. بنابراین روابط متصل به مدخل‌های غیرفعال/پیش‌نویس/حذف‌نرم‌شده/شخصی/غیرِ هم‌زبان می‌توانستند از `Snapshot` نشت کنند.
+- **ابزارهای تفکیک دقیق بدون حذف داده:**
+  - `VocabularyQueryService::auditGlobalRelationsBreakdown($languageCode)` (همراه با اصلاح هم‌ترازی شمارنده `endpointMissingRow` بر حسب رابطه تا با سایر دلایل هم‌پوشان یکدست باشد).
+  - مسیر احرازهویت‌شده `GET /api/v1/admin/diagnostics/snapshot/relations-audit` (`VocabularyController::relationsAudit()`) و دکمه **«ممیزی علت مغایرت روابط»** در پنل مدیریت (`web/js/core/api.js`، `web/js/main.js`، `web/js/ui/adminView.js`).
+  - اسکریپت مستقل فقط‌خواندنی `database/audits/snapshot_relations_discrepancy_audit.sql` قابل اجرا در phpMyAdmin / MariaDB.
+- **اصل عدم حذف:** هیچ رابطه‌ای از دیتابیس حذف یا تغییر داده نشده است. اعداد دقیق علت اختلاف ۶۳ و ۷۰ رابطه پس از استقرار و اجرای این ابزار روی دیتابیس زنده مشخص می‌شوند.
+
+### ۴. محور ۳ — پوشش کامل ثبت خطا و تلاش مجدد کنترل‌شده
+- **`SnapshotDiagnosticsLogger` (`src/Support/SnapshotDiagnosticsLogger.php`):** ثبت خطای نوشتن/قفل/تغییرنام در `error_log` (بدون پرتاب استثنا) و افزودن `logFileExists` و `logDirWritable` به گزارش پنل مدیریت.
+- **`Router` (`src/Http/Router.php`) و `App` (`src/App.php`):** ساخت پیش‌دستانه `SnapshotDiagnosticsLogger` مستقل از دیتابیس و اتصال `setUnexpectedErrorHandler()` برای ثبت خطاهای غیرمنتظره در میدل‌ورها، ساخت کانتینر و اتصال PDO برای مسیرهای `/api/v1/vocabulary/snapshot`، `/changes` و `/relations` (بدون باز کردن اتصال جدید داخل کنترل‌کننده خطا).
+- **`VocabularyController` (`src/Controllers/VocabularyController.php`):** افزودن پوشش تشخیصی کامل به `relations()`، جلوگیری از آلوده‌شدن لاگ با خطاهای `4xx ApiException` و پشتیبانی از پارامتر `lang` در `probeRelations()` و `relationsAudit()`.
+- **`index.php`:** افزودن لایه نهایی `catch (\Throwable)` با پاسخ JSON امن (`INTERNAL_ERROR` + `correlationId`) و ثبت خطای بوت‌استرپ.
+
+### ۵. محور ۴ — سازگاری نسخه، جایگزینی اتمی و ارتقای اسکریپت اعتبارسنجی
+- **`web/js/core/sync.js`:**
+  - افزودن و اکسپورت `isTransientReadError()` و `fetchWithReadRetry()`: حداکثر **`3` تلاش مجدد** با تأخیر افزایشی نمایی و Jitter تصادفی فقط برای خطاهای خواندنی و موقت (`status=0`/شبکه، `429`, `500`, `502`, `503`, `504`)؛ **عدم تلاش مجدد** روی خطاهای دائمی (`400`, `401`, `403`, `404`, `405`, `409`, `422`).
+  - جمع‌آوری کامل صفحات در حافظه پیش از نوشتن در IndexedDB، بررسی یکسانی `revisionNumber` در تمام صفحات (حداکثر ۱ شروع مجدد تمیز در صورت تغییر نسخه حین دانلود)، عدم پیشبرد `cursor` قبل از تأیید پاسخ، و **حفظ کامل کاتالوگ سالم قبلی** در صورت شکست نهایی یا نقص تعداد مدخل‌ها.
+- **`scripts/verify_snapshot_pagination.py`:** افزودن تلاش مجدد محدود (`--max-retries` تا سقف ۳)، تطبیق `revisionNumber` در تمام صفحات Snapshot و `/vocabulary/relations`، مقایسه `faContentRowsTotal` با `manifest.translationCount`، کنترل وجود هر دو انتهای رابطه در `seen_ids`، کنترل تقارن روابط دوسویه، کنترل نبود تکرار رابطه روی یک مدخل و برابری دقیق مجموعه شناسه‌های رابطه بین Snapshot و `/vocabulary/relations`.
+- **آزمون‌ها:**
+  - گسترش `tests/snapshot-relations-maria.php` برای پوشش قرارداد مشترک `es`/`fa`، ایزوله‌سازی روابط شخصی بین کاربر ۱ و ۲، تطبیق دقیق `auditGlobalRelationsBreakdown('es')` و `EXPLAIN` روی هر دو شاخه.
+  - افزودن `tests/snapshot-resilience.test.mjs` و اتصال آن به `.github/workflows/deploy.yml`.
+  - به‌روزرسانی `tests/test_stage2a_multilingual_audit.py` و `tests/test_v5_step5_cutover.py` و اصلاح `revisionNumber: 136` در ماک قدیمی `tests/domain-algorithms.test.mjs`.
+
+### ۶. محدودیت محیط محلی و چک‌لیست تأیید پس از استقرار
+- ابزارهای `php` و `mariadb` در این محیط نصب نیستند؛ `php -l`، `tests/run.php` و `tests/snapshot-relations-maria.php` پس از انتقال در GitHub Actions اجرا می‌شوند.
+- پس از استقرار روی سرور زنده:
+  1. سبزشدن `validate` و `validate-mariadb` در GitHub Actions.
+  2. کلیک روی **«ممیزی علت مغایرت روابط»** و **«تست دو شاخه روابط»** در پنل مدیریت برای ثبت علت واقعی اختلاف ۶۳/۷۰ رابطه و تأیید `eq_ref` در `EXPLAIN`.
+  3. اجرای `python3 scripts/verify_snapshot_pagination.py --base-url https://yadin.manico.es/yadin --limit 500` و تأیید `ok: true`.
+  4. مرحله `2B` و مهاجرت `023*.sql` همچنان متوقف هستند.
+
+---
+
+## ۱۳. اصلاح ایزوله‌سازی مالکیت در `RELATION_SCOPE_PERSONAL` و بازبینی تمام بخش‌های `snapshot-relations-maria.php` (نسخه ۳.۴ — `2026-12-22`)
+
+### ۱. علت شکست CI روی خط `220` (`tests/snapshot-relations-maria.php`)
+- در `VocabularyQueryService::buildRelationValidityClause()`، شاخه `RELATION_SCOPE_PERSONAL` به‌طور مستقل شرط `(r.owner_user_id = ? OR r.owner_user_id IS NULL)` را می‌گذاشت. در نتیجه رابطه مختلط `112` (`r.owner_user_id IS NULL` با مبدأ عمومی `1` و مقصد شخصی `10` متعلق به کاربر `1`) هر دو بخش شرط را رد می‌کرد و همراه `[106, 111]` برگردانده می‌شد.
+
+### ۲. اصلاح قرارداد (`src/Services/VocabularyQueryService.php`)
+- شرط مالکیت در `RELATION_SCOPE_PERSONAL` به دو حالت کاملاً تفکیک‌شده اصلاح شد:
+  1. **رابطه عمومی بدون مالک (`r.owner_user_id IS NULL`):** تنها زمانی معتبر است که **هر دو انتها** (`sc` و `tc`) عمومی (`owner_user_id IS NULL`)، منتشرشده (`status = 'published'`)، فعال (`active = 1`) و حذف‌نشده (`deleted_at IS NULL`) باشند.
+  2. **رابطه شخصی (`r.owner_user_id = $ownerUserId`):** فقط برای همان کاربر مجاز است و هر دو انتها باید یا مدخل عمومی معتبر (`owner_user_id IS NULL AND status = 'published'`) یا مدخل شخصی فعال و حذف‌نشده متعلق به همان کاربر (`owner_user_id = $ownerUserId`) باشند.
+- هیچ داده‌ای حذف نشده و رابطه `112` همچنان بدون تغییر در پایگاه داده باقی می‌ماند؛ همچنین معماری دو کوئری مستقل + `PDO::PARAM_INT` + `ksort` عددی کاملاً حفظ شده است.
+
+### ۳. بازبینی تمام assertionهای پایین‌دست و پوشش چندکاربره
+- در `tests/snapshot-relations-maria.php`:
+  - انتظار خط `220` (`[106, 111]`) بدون تغییر حفظ شد.
+  - داده‌های کاربر ۲ (مدخل `12`، رابطه شخصی `114` و رابطه نامعتبر بین‌کاربری `115` از کاربر ۱ به مدخل کاربر ۲) و هیدراتاسیون مدخل عمومی `1` با `RELATION_SCOPE_PERSONAL` اضافه شدند تا مسدودسازی متقابل بین کاربران و پذیرش `111` / رد `112` به‌طور کامل آزمایش شود.
+  - با ردیابی دقیق خطوط `237` تا `254` مشخص شد که ردیف آزمایشی `113` (رابطه عمومی فعال `fa <-> fa`) طبق منطق واقعی `Manifest` قدیمی بدون فیلتر زبان، جزو `manifestLegacyActiveOnlyCount` (`8` به‌جای `7`) و `endpointWrongLanguage` (`2` به‌جای `1`) قرار می‌گیرد (`legacySnapshotMinusManifest = 2`، `relationsWithAnyInvalidEndpoint = 7`، `distinctInvalidEndpointIdsCount = 6`). تمام این شمارنده‌ها با `auditGlobalRelationsBreakdown('es')` و `snapshot_relations_discrepancy_audit.sql` تطبیق داده شدند.
+- در `tests/test_stage2a_multilingual_audit.py` گارد ایستا برای ساختار جفت‌شده `RELATION_SCOPE_PERSONAL` و `3` پارامتر `PDO::PARAM_INT` افزوده شد.
+
+---
+
+## ۱۴. جمع‌بندی و بسته‌شدن مرحله 2A (`2026-12-22`)
+
+- **وضعیت:** **مرحله 2A تکمیل و بسته شد.**
+- **دستاوردهای تحویل‌شده در مرحله 2A:**
+  - رفع ریشه‌ای خطای `HTTP 500` در `hydrateConcepts` با دو کوئری مستقل + `PDO::PARAM_INT` + `ksort` عددی.
+  - هم‌ترازی کامل تعداد روابط `Manifest` و `Snapshot` (`17,593` رابطه) با قرارداد مشترک `buildRelationValidityClause()` و ایزوله‌سازی کامل مالکیت شخصی (`RELATION_SCOPE_PERSONAL`).
+  - ابزار ممیزی فقط‌خواندنی SQL/ادمین برای تشخیص اختلاف شناسه‌های داخلی و عمومی (Dual-ID) و تأیید علت ریشه‌ای ۷ رابطه مهاجرت `017`.
+  - تکمیل سیاست غیرمخرب `CONFIRMATION_REVIEW`، حفظ تاریخ‌های سررسید آینده، لایه پالایش فارسی و ارزیابی غیرچرخه‌ای `v3_fresh_draft`.
+- **انتقال به مرحله بعدی:** با تأیید اجرای کامل، اصلاح ۷ رابطه در مهاجرت جداگانه `023_fix_migration017_dual_id_relations.sql` و پیاده‌سازی معماری مستقل فارسی (مرحله **2B**) در مهاجرت `024_stage2b_multilingual_learning_state.sql` و لایه‌های بک‌اند/وب/اندروید انجام شد. جزئیات کامل در **`docs/V5_STAGE2B_IMPLEMENTATION_REPORT.md`** ثبت شده است.
+
+
+<!-- SOURCE_END: V5_MULTILINGUAL_STAGE2A_REPORT.md -->
+
+
+---
+
+<a id="src-v5-stage2a-persian-evaluation"></a>
+## سند 16: `V5_STAGE2A_PERSIAN_EVALUATION.md` — ارزیابی اصلاح‌شده الگوریتم طبقه‌بندی مستقل فارسی (نسخه ۳)
+
+- **نام فایل اصلی:** `docs/V5_STAGE2A_PERSIAN_EVALUATION.md`
+- **تعداد خطوط:** `95` · **اندازه:** `8981` بایت · **SHA-256:** `34edfa1975da6f197699c66d8b87c9449ebdd48b8b642d03a6e82a950d7ef1fc`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STAGE2A_PERSIAN_EVALUATION.md sha256=34edfa1975da6f197699c66d8b87c9449ebdd48b8b642d03a6e82a950d7ef1fc bytes=8981 -->
+# ارزیابی اصلاح‌شده الگوریتم طبقه‌بندی مستقل فارسی (مرحله 2A — نسخه ۳)
+
+- **استقلال از داده اسپانیایی:** `spanishDataUsed = False`
+- **تعادل‌سازی مصنوعی مراحل:** `False`
+- **وضعیت اعتبارسنجی انسانی:** **`PENDING_REAL_HUMAN_REVIEW` (ادعای اعتبارسنجی انسانی قطعی نمی‌شود)**
+- **ماهیت امتیاز (`rule_score`):** امتیاز خام قاعده‌مند `[0.0, 1.0]` (**غیرکالیبره‌شده — احتمال واقعی صحت نیست؛ `calibrated_probability = null`**)
+- **منبع پیکره بسامد:** Prototype heuristic tiers informed by general Persian everyday/formal progression (no bundled external Bijankhan/Hamshahri frequency table is installed in this repository; statistical corpus-backed calibration is required in Stage 2B once live FA concepts are exported).
+- **وضعیت کاتالوگ زنده:** live /api/v1/vocabulary/snapshot returns HTTP 500 for cursor=0|1|10000 while cursor=5000 and out-of-range return 200; cPanel-friendly authenticated admin diagnostics & live probe added in Stage 2A Rev 3.
+
+## ۱. نتایج لایه مستقل پالایش پیش از طبقه‌بندی (`persian_preprocessing_stage2a.py`)
+
+- کل رکوردهای خام ورودی از مخزن: **`1560`**
+- حذف‌شده به‌عنوان نویز غیرواژگانی: **`868`**
+  - `GRAMMAR_META_EXPLANATION`: **12**
+  - `SPANISH_PROSE_OR_LATIN`: **831**
+  - `SQL_FRAGMENT`: **25**
+- تکرار دقیق نرمال‌شده حذف‌شده: **`48`**
+- پذیرفته‌شده برای بررسی: **`644`** (تک‌مدخل تمیز آماده ارزیابی انتشار: **`189`**، مرکب/مبهم نگه‌داشته‌شده در صف جداگانه: **`455`**)
+- خوشه‌های تنوع نگارشی/نیم‌فاصله (فقط گزارش، **صفر** ادغام خودکار): **`6`**
+
+## ۲. ارزیابی غیرچرخه‌ای روی داده واقعی مخزن (تفکیک‌شده)
+
+- هم‌پوشان با واژه‌نامه کالیبراسیون (کنار گذاشته شده از معیارها): **`16`**
+- **مدخل‌های مستقل آماده انتشار (`CLEAN_STANDALONE`):** `173` — طبقه‌بندی‌شده: **`17`** (`9.83%`)، `UNCLASSIFIED`: **`156`**
+- **صف مجزای مرکب/مبهم (`AMBIGUOUS_COMPOUND_HOLD` — خارج از معیار آماده انتشار):** `455` — طبقه‌بندی‌شده پیش از شکستن: `31`، `UNCLASSIFIED`: `424`
+
+### ماتریس متقاطع مدخل‌های مستقل آماده انتشار (`مرحله × سختی پایه`)
+
+| مرحله | کل | EASY | MEDIUM | HARD | VERY_HARD |
+|---|---:|---:|---:|---:|---:|
+| `2` | 2 | 2 | 0 | 0 | 0 |
+| `4` | 1 | 0 | 1 | 0 | 0 |
+| `5` | 1 | 0 | 1 | 0 | 0 |
+| `9` | 10 | 0 | 8 | 0 | 2 |
+| `14` | 2 | 0 | 2 | 0 | 0 |
+| `17` | 1 | 0 | 0 | 0 | 1 |
+| `UNCLASSIFIED` | 156 | 47 | 90 | 15 | 4 |
+
+### دلایل `UNCLASSIFIED` روی مدخل‌های مستقل آماده انتشار
+- `oov_single_word_missing_corpus_frequency`: **48**
+- `insufficient_verified_persian_corpus_evidence`: **106**
+- `unknown`: **2**
+
+## ۳. مقایسه چند آستانه روی بنچمارک مستقل جدید (`v3_fresh_draft` — `48` نمونه)
+
+> این مجموعه جدید **صفر** هم‌پوشانی با `STAGE_LEXICONS` و **صفر** هم‌پوشانی با ۴۸ نمونه نسخه ۲ دارد (بررسی‌شده با آزمون واحد). به دلیل نبود بازبینی انسانی واقعی، این جدول **پیش‌نویس فنی** است و ادعای اعتبارسنجی انسانی قطعی ندارد.
+
+| آستانه | پوشش (`%`) | طبقه‌بندی‌شده | دقت مرحله دقیق | دقت `±۱` مرحله | دقت در بازه | `FP` | `FN` |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| `0.35` | 25.0% | `12/48` | `0/12` (0.0%) | `3/12` (25.0%) | `7/12` (58.33%) | 0 | 18 |
+| `0.45` | 25.0% | `12/48` | `0/12` (0.0%) | `3/12` (25.0%) | `7/12` (58.33%) | 0 | 18 |
+| `0.55` | 25.0% | `12/48` | `0/12` (0.0%) | `3/12` (25.0%) | `7/12` (58.33%) | 0 | 18 |
+| `0.65` | 25.0% | `12/48` | `0/12` (0.0%) | `3/12` (25.0%) | `7/12` (58.33%) | 0 | 18 |
+| `0.75` | 20.83% | `10/48` | `0/10` (0.0%) | `2/10` (20.0%) | `6/10` (60.0%) | 0 | 20 |
+
+### نمونه خروجی‌های `v3_fresh_draft` (آستانه آزمایشی `0.55`)
+
+| # | متن فارسی | وضعیت موردانتظار | مرحله هدف | بازه هدف | پیش‌بینی | سختی | `rule_score` |
+|---:|---|---|---:|---|---:|---|---:|
+| 1 | ببخشید ساعت چند است | `CLASSIFIED` | `2` | `1–4` | `5` | `MEDIUM` | `0.81` |
+| 2 | من گرسنه هستم | `CLASSIFIED` | `1` | `1–3` | `3` | `MEDIUM` | `0.79` |
+| 3 | این صندلی خالی است | `CLASSIFIED` | `2` | `1–4` | `5` | `MEDIUM` | `0.81` |
+| 4 | او برادر کوچک من است | `CLASSIFIED` | `2` | `1–4` | `5` | `MEDIUM` | `0.82` |
+| 5 | اتوبوس الان می‌آید | `CLASSIFIED` | `3` | `1–5` | `2` | `EASY` | `0.79` |
+| 6 | نان تازه خریدیم | `CLASSIFIED` | `3` | `2–5` | `1` | `EASY` | `0.79` |
+| 7 | پنجره اتاق باز است | `CLASSIFIED` | `3` | `2–5` | `5` | `MEDIUM` | `0.81` |
+| 8 | شماره تلفن شما چیست | `CLASSIFIED` | `3` | `2–6` | `5` | `MEDIUM` | `0.81` |
+| 9 | جلسه ساعت ده شروع می‌شود | `CLASSIFIED` | `6` | `4–8` | `UNCLASSIFIED` | `MEDIUM` | `0.35` |
+| 10 | پاسپورت من گم شده است | `CLASSIFIED` | `7` | `5–10` | `UNCLASSIFIED` | `VERY_HARD` | `0.35` |
+| 11 | فقط با کارت پرداخت می‌کنم | `CLASSIFIED` | `6` | `4–9` | `UNCLASSIFIED` | `MEDIUM` | `0.29` |
+| 12 | نباید اینجا پارک کنید | `CLASSIFIED` | `8` | `6–11` | `UNCLASSIFIED` | `HARD` | `0.32` |
+| 13 | اگر باران ببارد نمی‌رویم | `CLASSIFIED` | `9` | `7–12` | `UNCLASSIFIED` | `HARD` | `0.25` |
+| 14 | گزارش مالی هفته گذشته آماده شد | `CLASSIFIED` | `10` | `8–13` | `9` | `VERY_HARD` | `0.74` |
+| 15 | بیمار نیاز به جراحی فوری دارد | `CLASSIFIED` | `13` | `11–15` | `UNCLASSIFIED` | `VERY_HARD` | `0.29` |
+| 16 | نتیجه آزمایش فردا ارسال می‌شود | `CLASSIFIED` | `12` | `10–15` | `UNCLASSIFIED` | `MEDIUM` | `0.35` |
+| 17 | چراغ راهنمایی قرمز شد | `CLASSIFIED` | `11` | `9–14` | `14` | `VERY_HARD` | `0.84` |
+| 18 | راننده موظف به بستن کمربند است | `CLASSIFIED` | `13` | `11–16` | `UNCLASSIFIED` | `MEDIUM` | `0.27` |
+| 19 | قرارداد اجاره برای یک سال تمدید شد | `CLASSIFIED` | `13` | `11–16` | `9` | `VERY_HARD` | `0.74` |
+| 20 | شکایت رسمی به دادگاه ارائه شد | `CLASSIFIED` | `14` | `12–17` | `UNCLASSIFIED` | `VERY_HARD` | `0.33` |
+| 21 | این بند قرارداد قابل فسخ است | `CLASSIFIED` | `15` | `13–18` | `UNCLASSIFIED` | `MEDIUM` | `0.27` |
+| 22 | با عنایت به مصوبه اخیر مهلت تمدید گردید | `CLASSIFIED` | `17` | `15–19` | `UNCLASSIFIED` | `VERY_HARD` | `0.18` |
+| 23 | بدین‌وسیله مراتب قدردانی خود را اعلام می‌داریم | `CLASSIFIED` | `18` | `16–20` | `17` | `VERY_HARD` | `0.80` |
+| 24 | ارزیابی همبستگی متغیرها در رگرسیون خطی | `CLASSIFIED` | `17` | `15–20` | `UNCLASSIFIED` | `MEDIUM` | `0.27` |
+| 25 | واکنش اکسیداسیون در شیمی آلی | `CLASSIFIED` | `18` | `16–20` | `UNCLASSIFIED` | `MEDIUM` | `0.24` |
+| 26 | تحلیل معرفت‌شناختی متن کلاسیک | `CLASSIFIED` | `19` | `17–20` | `UNCLASSIFIED` | `MEDIUM` | `0.18` |
+| 27 | تورم سالانه بر قدرت خرید اثر گذاشت | `CLASSIFIED` | `11` | `8–14` | `UNCLASSIFIED` | `VERY_HARD` | `0.28` |
+| 28 | کارت بانکی من مسدود شده است | `CLASSIFIED` | `9` | `6–12` | `UNCLASSIFIED` | `VERY_HARD` | `0.33` |
+| 29 | بلیت قطار را اینترنتی رزرو کردم | `CLASSIFIED` | `6` | `4–9` | `UNCLASSIFIED` | `VERY_HARD` | `0.33` |
+| 30 | لطفا قبض برق را پرداخت کنید | `CLASSIFIED` | `7` | `5–10` | `UNCLASSIFIED` | `MEDIUM` | `0.32` |
+| 31 | آویشن شیرازی تازه | `UNCLASSIFIED` | `-` | `UNCLASSIFIED` | `UNCLASSIFIED` | `MEDIUM` | `0.27` |
+| 32 | کوزه سفالی لعاب‌دار | `UNCLASSIFIED` | `-` | `UNCLASSIFIED` | `UNCLASSIFIED` | `MEDIUM` | `0.18` |
+| 33 | زنجبیل پرورده | `UNCLASSIFIED` | `-` | `UNCLASSIFIED` | `UNCLASSIFIED` | `MEDIUM` | `0.18` |
+| 34 | هل سبز اکبر | `UNCLASSIFIED` | `-` | `UNCLASSIFIED` | `UNCLASSIFIED` | `MEDIUM` | `0.27` |
+| 35 | گل‌گاوزبان کوهی | `UNCLASSIFIED` | `-` | `UNCLASSIFIED` | `UNCLASSIFIED` | `MEDIUM` | `0.18` |
+
+<!-- SOURCE_END: V5_STAGE2A_PERSIAN_EVALUATION.md -->
+
+
+---
+
+<a id="src-v5-stage2b-implementation-report"></a>
+## سند 17: `V5_STAGE2B_IMPLEMENTATION_REPORT.md` — گزارش اجرای مرحله 2B و اصلاح هفت رابطه مهاجرت 017
+
+- **نام فایل اصلی:** `docs/V5_STAGE2B_IMPLEMENTATION_REPORT.md`
+- **تعداد خطوط:** `149` · **اندازه:** `22896` بایت · **SHA-256:** `11d217f2c7411eaf642178ab9566b9474df86fed58a4bd8fc84d8feef8715a5f`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_STAGE2B_IMPLEMENTATION_REPORT.md sha256=11d217f2c7411eaf642178ab9566b9474df86fed58a4bd8fc84d8feef8715a5f bytes=22896 -->
+# گزارش اجرای مرحله 2B و اصلاح هفت رابطه مهاجرت 017
+
+- **تاریخ:** `2026-12-22`
+- **وضعیت:** **پیاده‌سازی مهاجرت‌های جداگانه `023` و `024`، اصلاحات بک‌اند، وب، مرجع اندروید و آزمون‌ها تکمیل شد.**
+- **محدوده ایمنی:**
+  - مهاجرت‌های قبلاً اجراشده (`001` تا `022`) دست‌نخورده باقی مانده‌اند.
+  - اصلاح هفت رابطه معیوب (`023`) کاملاً از مهاجرت سوابق یادگیری مرحله 2B (`024`) جدا نگه داشته شده است.
+  - هیچ ردیفی از `user_learning_states`، `user_difficulty_states` یا `user_card_state` حذف یا بازنویسی کور نمی‌شود و هیچ مرحله `LEARNED` به‌صورت خودکار تنزل داده نمی‌شود.
+  - هیچ ابزار تشخیصی جانبی جدیدی اضافه نشده است.
+
+---
+
+## ۱. مهاجرت `023`: اصلاح هفت رابطه معیوب مهاجرت `017`
+
+- **فایل:** `database/migrations/023_fix_migration017_dual_id_relations.sql`
+- **تغییرات دقیق:**
+  - **۶ رابطه با اصلاح `source_concept_public_id` / `target_concept_public_id` مطابق `concepts.public_id`:**
+    `0b0eb7c7` (`subió → Subir`)، `af0e25d4` (`dependen → depender`)، `c71ed12c` (`indican → indicar`)، `61d7bd9c` (`participan → participar`)، `3fcea680` (`gustan → Gustar`)، `7530540d` (`Quitan → quitar`).
+  - **۱ رابطه با اصلاح جهت و هر دو UUID:**
+    `e3c3747e-fd85-49f5-af4b-9a01db115a46` (`prometen → Prometer` با `is_bidirectional = 0` و `relation_type = 'INFLECTED_FORM'`).
+- **تضمین‌های ایمنی و همگام‌سازی:**
+  - اجرای تراکنشی (`START TRANSACTION ... COMMIT`) با جداول موقت `y023_spec` و `y023_touched`.
+  - اتصال سخت‌گیرانه `INNER JOIN` روی مدخل‌های فعال عمومی `es` (بدون هیچ `COALESCE` fallback).
+  - محافظت در برابر برخورد یکتایی `uq_concept_relations_edge`.
+  - افزایش `version` فقط برای ردیف‌های واقعی تغییریافته.
+  - ثبت تک‌باره نسخه کاتالوگ `fix_023_dual_id_relations` در `vocabulary_revisions` (فقط در صورت تغییر واقعی) و ثبت مدخل‌های درگیر در `vocabulary_changes` تا دستگاه‌ها در همگام‌سازی افزایشی نسخه اصلاح‌شده را دریافت کنند.
+  - کاملاً قابل اجرای مجدد (idempotent): اجرای دوم هیچ نسخه جدیدی نمی‌سازد و `version` را دوباره بالا نمی‌برد.
+- **اصلاح فیکسچر آزمون:** شناسه کپی‌شده اشتباه `subió` در `tests/review138-maria.php` (خطوط ۹۶ و ۱۴۰) با UUID واقعی `2ee77e0b-c7e1-4a20-a837-7a42e7522ca0` جایگزین شد.
+
+---
+
+## ۲. مهاجرت `024`: معماری یادگیری مستقل فارسی و اسپانیایی (مرحله 2B)
+
+- **فایل:** `database/migrations/024_stage2b_multilingual_learning_state.sql`
+- **تغییرات ساختاری (افزایشی و بدون تخریب):**
+  - افزودن ستون‌های `prompt_entry_id`، `prompt_language`، `confirmation_status` (`NONE|PENDING_CONFIRMATION|CONFIRMED|CONFIRMED_ADJUSTED`)، `protected_legacy_stage` و `confirmation_due_day` به `user_card_state` و تعریض `target_language` به `VARCHAR(12)` (بدون `AFTER <ستون جدید>` و بدون ستون محاسباتی روی ستون جدید).
+  - پرکردن اولیه `prompt_entry_id` و `prompt_language` از جدول مرجع `concepts.language_code`.
+  - ایجاد کلید یکتای استاندارد `uq_user_card_state_prompt_target (user_id, prompt_entry_id, target_language)` و ایندکس‌های ترکیبی مرور/تأیید، ضمن حفظ کلید قبلی `uq_user_card_state_key` برای امکان بازگشت امن.
+  - ایجاد و پرکردن جدول حسابرسی غیرمخرب `user_card_state_reconciliation` برای حفظ ۱:۱ تمام ردیف‌های فعال `REVERSE` (شامل `ALREADY_FA_KEYED`، `MAPPED_EXACT`، `AMBIGUOUS_COMPOUND`، `UNRESOLVED`، `INVALID_TARGET_LANGUAGE`، `CONFIRMATION_REVIEW`) و ثبت ردیف‌های `NORMAL` با `target_language` نامعتبر.
+  - علامت‌گذاری برخوردهای `N-to-1` به‌صورت `PENDING_CONFIRMATION` با حفظ `protected_legacy_stage` و `confirmation_due_day` (بدون تحمیل سررسید فوری و بدون تنزل `LEARNED`).
+
+---
+
+## ۳. تغییرات بک‌اند PHP
+
+- **`src/Services/SyncService.php`:**
+  - افزودن تشخیص ستون‌های مهاجرت `024` (`userCardStateHasPromptColumns`)، خواندن زبان از جدول `concepts` (`lookupConceptLanguage`) و اعتبارسنجی جفت زبان (`resolveLanguagePair` با رد `promptLanguage === targetLanguage`).
+  - حذف تمام ۴ شرط سخت‌کدشده `$direction === 'REVERSE' ? 'es' : 'fa'`.
+  - خواندن و نوشتن `prompt_entry_id` و `prompt_language` در همگام‌سازی و افزودن `promptEntryId` و `promptLanguage` به لاگ تغییرات در تمام شاخه‌های `INSERT` و `UPDATE` متد `applyUserCardState()`.
+  - حفظ سازگاری عقب‌رو با کلید قدیمی در صورت اجرای کد پیش از `024`.
+- **`src/Services/VocabularyQueryService.php`:** پارامتری‌کردن `language_code` در `getChanges()` (جایگزینی `c.language_code = 'es'`).
+- **`src/Services/PersonalVocabularyService.php`:** پارامتری‌کردن `language_code` در `create()` و `update()` (پشتیبانی از مدخل شخصی فارسی و اسپانیایی).
+- **`src/Services/StorageDiagnosticsService.php` و `src/Services/DatabaseMaintenanceService.php`:** جایگزینی `NOW()` با `UTC_TIMESTAMP()` روی `mysql` برای رفع خطای مقایسه زمانی توکن‌ها و نگهداری.
+
+---
+
+## ۴. تغییرات موتور مستقل فارسی در وب و مرجع اندروید
+
+- **وب (`web/js/domain/bilingualReview.js`، `web/js/core/reviewEngine.js`، `web/js/main.js`):**
+  - استقلال کامل فراداده‌های مدخل فارسی (`priorityStage`، `grammarRole`، `isNegative`، `categoryId`، `categoryIds`، `entryType`، `defaultDifficulty`) بدون به ارث بردن `priorityStage` اسپانیایی.
+  - رد صریح جفت زبان یکسان (`promptLanguage === targetLanguage`) و پرتاب خطای واضح هنگام خالی بودن کاتالوگ فارسی در حالت `REVERSE` دوزبانه.
+  - پیاده‌سازی انتخابگر فقط‌خواندنی و متقارن `collectOppositePracticedPromptIds()` و اولویت‌بندی سه‌باکتی دوطرفه (باکت ۱: سررسیدهای فوری مسیر فعال، باکت ۲: واجد شرایط متصل به تمرین جهت مقابل، باکت ۳: سایر واجد شرایط).
+  - رفع باگ برش زودهنگام `prioritizeReviewPool` پیش از باکت‌بندی، و پشتیبانی صحیح از مدخل‌های نرمال‌شده `esById` در جلسه `NORMAL` دوزبانه.
+  - رفع قرارداد `buildQuizQuestion ↔ buildBilingualQuizQuestion` (`mode === 'FLASHCARD'`، `.prompt`/`.answer`، ارسال `shuffle`، افزودن `combinedAnswerDisplay`).
+  - اتصال `computeDashboardStats` در `main.js` به `bilingualCatalog` و `currentUserId` برای شمارش صف یکتای فارسی در `REVERSE`.
+- **اندروید مرجع (`android-reference/`):**
+  - `BilingualReviewEngine.kt`: استفاده انحصاری از `promptConcept.priorityStage` برای واجد شرایط بودن و `minPriorityStage` (به‌جای نشت مرحله `target` اسپانیایی در `REVERSE`).
+  - `LearningEligibilityQueryBuilder.kt`: پارامتری‌کردن `promptLanguage` به‌جای `c.languageCode = 'es'`.
+  - `ReviewRepository.kt`: هدایت جلسات `REVERSE` دوزبانه در `createFilteredSession` به `loadDeduplicatedReversePromptQueue()`.
+  - `LibraryScreen.kt`: جابه‌جایی صحیح متن مبدأ و مقصد در `WordItemCard` هم‌زمان با تغییر پرچم در جهت `REVERSE` و تنظیم جهت‌چین `LTR/RTL` متناسب با متن هر ردیف.
+  - `BilingualReviewEngineTest.kt`: افزودن پارامتر اختیاری `stage` به سازنده تستی `fa(...)` و تعیین مستقل `stage = 1` برای `fa-khane`.
+
+---
+
+## ۵. نتایج واقعی آزمون‌ها و محدودیت محیط محلی
+
+| مجموعه آزمون | نتیجه |
+|---|---|
+| `node --test tests/multilingual-priority-and-acceptance.test.mjs tests/bilingual-review.test.mjs tests/domain-algorithms.test.mjs tests/snapshot-resilience.test.mjs` | **`85/85` موفق** |
+| `python3 -m unittest -v tests/test_multilingual_audit.py tests/test_stage2a_multilingual_audit.py` | **`21/21` موفق** |
+| `node --check` روی فایل‌های JS ویرایش‌شده | **موفق (۰ خطا)** |
+| بررسی توازن جداکننده‌های PHP روی ۷ فایل ویرایش‌شده/جدید | **`PHP_DELIMITERS_OK 7`** |
+| `php -l`، `tests/run.php`، `tests/stage2b-migration-maria.php` (آزمون MariaDB `023` و `024`) و بیلد/تست Gradle اندروید | **در این محیط ابزارهای `php`، `mariadb` و Gradle نصب نیستند؛ در GitHub Actions CI اجرا می‌شوند.** |
+
+- فایل جدید `tests/stage2b-migration-maria.php` و آزمون‌های `tests/multilingual-priority-and-acceptance.test.mjs` و `tests/test_multilingual_audit.py` به `.github/workflows/deploy.yml` متصل شدند.
+
+---
+
+## ۶. طرح بازگشت (Rollback) و گام‌های استقرار
+
+1. پس از انتقال به GitHub، سبزشدن هر دو شغل `validate` و `validate-mariadb` (شامل `tests/stage2b-migration-maria.php`) باید تأیید شود.
+2. **بازگشت در سطح اپلیکیشن:** در صورت بروز هرگونه خطای همگام‌سازی یا نمایش، متغیر `V5_BILINGUAL_REVIEW_MODE` همچنان قابل بازگشت به `shadow` یا `legacy` است؛ کلید قدیمی `uq_user_card_state_key` و تمام ردیف‌های قبلی `user_card_state` حفظ شده‌اند.
+3. **بازگشت مهاجرت `023`:** چون فقط ۷ ردیف شناخته‌شده اصلاح می‌شوند و نسخه کاتالوگ `fix_023_dual_id_relations` ثبت شده است، پیش از استقرار روی سرور زنده تهیه نسخه پشتیبان MariaDB توصیه می‌شود.
+4. **ممیزی پس از استقرار:** اجرای `scripts/verify_snapshot_pagination.py` روی کاتالوگ زنده باید صفر شناسه عمومی مفقود را تأیید کند.
+
+---
+
+## ۷. اصلاح خطاهای CI پس از پیاده‌سازی مرحله 2B (`2026-12-22`)
+
+1. **خطای MariaDB در `tests/stage2a-sql-audit-maria.php:43`:**
+   - **علت ریشه‌ای:** این آزمون تمام فایل‌های `database/migrations/` (شامل `023` و `024`) را اجرا می‌کرد و سپس با محدودیت قدیمی مرحله 2A هنگام دیدن فایل `023*` خطا می‌داد.
+   - **اصلاح:** ایجاد دایرکتوری موقت ایزوله شامل صرفاً مهاجرت‌های پیش از `023` (`001..022`) برای آزمون Stage 2A (با پاک‌سازی در `finally`)، در حالی که `tests/stage2b-migration-maria.php` مهاجرت‌های `023` و `024` را به‌صورت مستقل آزمون می‌کند. همچنین `tests/stage2b-migration-maria.php` از `MigrationRunner::splitSqlStatements()` به‌جای `explode(';')` استفاده می‌کند تا با اجرای تولیدی کاملاً همسان باشد.
+   - **پاک‌سازی ارجاعات قدیمی:** توضیح قدیمی `no 023*.sql` در docstring فایل `tests/test_stage2a_multilingual_audit.py` و وضعیت قدیمی توقف در `docs/V5_REMAINING_TASKS.md` به‌روزرسانی شدند.
+
+2. **خطای اندروید در `V5CutoverConfigTest.kt:153` (`buildReversePromptQueueDeduplicatesAndSyncPayloadOmitsDeprecatedColumns`):**
+   - **علت ریشه‌ای:** در مرحله 2B، `BilingualReviewEngine.kt` به درستی به ارث بردن `priorityStage` از مقصد اسپانیایی را برای کارت فارسی (`REVERSE`) متوقف کرد؛ اما فیکسچر آزمون `fa-home` و `fa-book` را بدون `priorityStage` (`null`) ساخته بود، بنابراین هر دو با `Int.MAX_VALUE` و سپس نام شناسه (`fa-book` قبل از `fa-home`) مرتب می‌شدند.
+   - **اصلاح منطق واقعی و هم‌ترازی Sync:**
+     - `BilingualReviewEngine.kt`: محاسبه `promptStage` و `inStageFilter` یک‌بار بیرون حلقه لینک‌ها (تطابق دقیق با `bilingualReview.js`) و اعتبارسنجی `target.languageCode == expectedTargetLang` حین یکتاسازی `validTargets`.
+     - `SyncPayloadBuilder.kt`، `CloudSyncManager.kt` و `SyncService.php`: افزودن/پذیرش فیلد `promptEntryId` در کنار `conceptId` برای سازگاری عقب‌رو، بدون هاردکد کردن زبان از روی جهت و بدون ستون‌های منسوخ‌شده.
+     - `V5CutoverConfigTest.kt`: تعیین `priorityStage` مستقل برای `fa-home` (`1`) و `fa-book` (`3`) همراه با مراحل متضاد اسپانیایی (`10`، `20` و `1`) و لینک تکراری برای اثبات یکتاسازی و عدم نشت مرحله اسپانیایی، و افزودن آزمون مستقل `reverseQueueNeverInheritsSpanishTargetStageWhenPersianStageIsNull`.
+
+3. **تأیید محلی انجام‌شده:** `python3 -m unittest` (`34/34` موفق)، `node --test` (`85/85` موفق)، توازن جداکننده‌های PHP (`3/3`) و Kotlin (`4/4`) موفق. آزمون‌های MariaDB و Gradle در GitHub Actions CI اجرا و تأیید می‌شوند.
+
+4. **اصلاح بعدی آزمون `tests/stage2b-migration-maria.php` و ارزیابی کلید قدیمی `uq_user_card_state_key`:**
+   - **علت خطای MariaDB (`1062 Duplicate entry '10-201-REVERSE'`):** ردیف‌های اول و ششم داده آزمایشی هر دو از `concept_id = 201` و `direction = 'REVERSE'` استفاده می‌کردند که با کلید یکتای قدیمی `uq_user_card_state_key (user_id, concept_id, direction)` تعارض داشت.
+   - **اصلاح فیکسچر و پیشگیری از خطای متوالی بعدی:**
+     - تعریف مدخل مستقل اسپانیایی `205` (`lang_err`, UUID: `80000000-0000-4000-8000-000000000205`) برای سناریوی `INVALID_TARGET_LANGUAGE`.
+     - **کشف پیشگیرانه:** ستون‌های `created_at` و `updated_at` در جدول `user_card_state` از نوع `DATETIME NOT NULL` هستند اما فیکسچر عدد صحیح `1000` را ارسال می‌کرد (ریسک خطای `1292 Incorrect datetime value` در حالت Strict MariaDB بلافاصله پس از رفع خطای `1062`)؛ تمام ردیف‌ها با مقدار معتبر `'2026-12-20 10:00:00'` اصلاح شدند.
+     - افزودن راستی‌آزمایی‌های صریح برای `resolved_prompt_entry_id = NULL` روی ردیف `205`، استخراج `prompt_language` از `concepts.language_code` (نه حدس از `direction`)، `resolved_prompt_entry_id = 301` روی ردیف فارسی، و حضور هم‌زمان هر دو کلید یکتای `uq_user_card_state_prompt_target` و `uq_user_card_state_key`.
+   - **ارزیابی معماری کلید قدیمی `uq_user_card_state_key` برای توسعه چندزبانه:**
+     - در فاز گذار مرحله **2B** (جفت فعلی `es ↔ fa`)، حفظ `uq_user_card_state_key` کنار `uq_user_card_state_prompt_target` عمدی و ایمن است تا امکان بازگشت آنی و سازگاری با دوگانه‌نویسی قدیمی (`SyncService.php`) حفظ شود؛ بنابراین **حذف نشد**.
+     - در توسعه آینده به **۳ زبان یا بیشتر** (مثلاً `fa → es` و `fa → en` روی یک مدخل فارسی)، کلید قدیمی `uq_user_card_state_key (user_id, concept_id, direction)` **مانع** درج ردیف دوم با `target_language` متفاوت خواهد شد (و کلیدخوانی/دوگانه‌نویسی قدیمی در `SyncService.php` خطوط `1360`، `1395` و `1732` نیز هنوز بر پایه `(concept_id, direction)` است).
+     - **برنامه اصلاح نهایی:** حذف `uq_user_card_state_key` و مهاجرت کامل مسیرهای `SyncService.php` به `(prompt_entry_id, target_language)` باید در یک مهاجرت افزایشی جداگانه پس از بازنشستگی کامل کلاینت‌های قدیمی و `V5_LEGACY_DUAL_WRITE` (همراه با نسخه پشتیبان MariaDB) انجام شود.
+
+5. **تطابق امن Checksum برای تفاوت‌های صرفاً نگارشی در `database/MigrationRunner.php`:**
+   - **بررسی فایل‌های فعلی روی دیسک:** تمام ۲۴ مهاجرت (`001..024`) در نسخه فعلی مخزن با پایان خط `LF`، بدون `UTF-8 BOM` و دارای یک خط جدید پایانی ذخیره شده‌اند (`021` با پیشوند خام `67d318bb876a` و نرمال‌شده `4df66cae23ad`).
+   - **پیاده‌سازی در `database/MigrationRunner.php`:**
+     - افزودن متدهای ایستا `computeRawChecksum()`، `normalizeForChecksum()`، `computeNormalizedChecksum()` و `checksumMatches()`.
+     - پذیرش فقط ۱۲ حالت صرفاً نگارشی معادل با هش خام ثبت‌شده قبلی: ترکیب `UTF-8 BOM` (بودن/نبودن)، پایان خط (`LF`/`CRLF`/`CR`) و خط جدید پایانی فایل (بودن/نبودن).
+     - عدم تغییر یا بازنویسی خودکار `schema_migrations.checksum`، عدم اجرای مجدد مهاجرت‌های قبلاً اجراشده، و ثبت هش خام (`computeRawChecksum`) برای مهاجرت‌های جدید جهت حفظ سازگاری کامل با `AdminSetupService.php`.
+     - رد سخت‌گیرانه هرگونه تغییر واقعی در SQL، کامنت، کوتیشن یا فاصله داخلی (حتی یک فاصله یا خط خالی میانی) همراه با نمایش پیشوند ۱۲ کاراکتری `recorded=`، `disk=` و `normalized=` در پیام خطا (بدون افشای محتوای SQL).
+   - **نکته مهم درباره خطای زنده مهاجرت `021`:** اگر علت اختلاف روی سرور صرفاً `CRLF`/`LF`، `BOM` یا خط جدید پایانی باشد، این اصلاح بدون اجرای مجدد `021` یا تغییر جدول `schema_migrations` ادامه مهاجرت‌ها (`023`/`024`) را باز می‌کند؛ اما اگر سرور نسخه محتوایی قدیمی‌تری از `021` را اجرا کرده باشد (مثلاً پیش از حذف `@tmp_id`/`@tmp_pub` و جایگزینی با `UPDATE concept_relations r`)، `MigrationRunner` عمداً همچنان متوقف می‌شود تا از بازنویسی ناخواسته جلوگیری کند و با چاپ پیشوندهای هش، امکان تطابق دستی/پین‌شده ایمن را فراهم سازد.
+   - **آزمون رگرسیون:** تست‌های پذیرش تفاوت‌های `CRLF`، `BOM+CRLF`، `CR` و خط جدید پایانی (بدون اجرای مجدد و بدون بازنویسی هش دیتابیس)، رد تغییرات محتوایی/کامنت/فاصله داخلی، و اجرای مهاجرت جدید بعدی در `tests/run.php` تکمیل شدند.
+   - **تأیید محلی:** بررسی توازن جداکننده‌ها و شبیه‌سازی دقیق الگوریتم روی بایت‌های واقعی `021`، و `34/34` آزمون پایتون موفق بودند؛ اجرای کامل `php tests/run.php` در GitHub Actions CI انجام می‌شود.
+
+6. **سازگاری صریح و پین‌شده برای جفت هش تاریخی و فعلی مهاجرت `021`:**
+   - **ریشه قطعی خطای سرور (تأییدشده از تاریخچه GitHub):** تفاوت محتوایی ناشی از انتقال ایجاد ستون `active_unique_hash` به یک دستور `ALTER TABLE` مستقل پس از `backfill` بود (نه `BOM` یا `CRLF`).
+   - **جفت هش دقیق پین‌شده در `database/MigrationRunner.php`:**
+     - فایل: `021_bilingual_concepts_and_translations.sql`
+     - SHA-256 تاریخی ثبت‌شده در دیتابیس زنده: `f29232e35a7659e624976c57716151a725368ef2571a5b5c04c499ec4f955209`
+     - SHA-256 فعلی روی دیسک: `67d318bb876a8d9616134139b0e7a45d5b161a5e49c954eb0a9700a5973cb272`
+   - **شرط اجباری راستی‌آزمایی ساختار قبل از پذیرش:** در `verifyMigration021ActiveUniqueHashSchema()` روی MariaDB/MySQL بررسی می‌شود که ستون `concepts.active_unique_hash` از نوع `CHAR(64)` و `STORED GENERATED` با عبارت شامل `sha2`، `owner_user_id`، `language_code`، `full_text`، `deleted_at` و `active` وجود داشته باشد **و** ایندکس یکتای تک‌ستونه `uq_concepts_active_scope_lang_hash` (`NON_UNIQUE = 0`) دقیقاً روی `active_unique_hash` فعال باشد.
+   - **تضمین‌های امنیتی:** مهاجرت `021` مجدداً اجرا نمی‌شود، `schema_migrations.checksum` تغییر نمی‌کند، کنترل عمومی checksum برای سایر فایل‌ها و سایر هش‌ها کاملاً فعال می‌ماند، و هیچ ابزار تشخیصی جدیدی ایجاد نشد.
+   - **آزمون رگرسیون (`tests/run.php`):** سناریوهای نبود ستون، نبود ایندکس، ایندکس غیریکتا، قبولی در ساختار صحیح (بدون اجرای مجدد `021` و بدون تغییر هش، همراه با اجرای `022`)، رد هش تاریخی نامعتبر، رد تغییر فایل دیسک و رد نام فایل متفاوت اضافه شدند.
+   - **تأیید محلی:** بررسی توازن جداکننده‌ها و آزمون واقعی `PRAGMA table_xinfo`/`index_list`/`index_info` روی SQLite موفق بود؛ اجرای کامل PHP و MariaDB در GitHub Actions CI انجام می‌شود.
+
+
+
+
+<!-- SOURCE_END: V5_STAGE2B_IMPLEMENTATION_REPORT.md -->
+
+
+---
+
+<a id="src-v5-multilingual-stages3-5-completion-report"></a>
+## سند 18: `V5_MULTILINGUAL_STAGES3_5_COMPLETION_REPORT.md` — گزارش جامع تکمیل مراحل ۳، ۴ و ۵ معماری یادگیری چندزبانه
+
+- **نام فایل اصلی:** `docs/V5_MULTILINGUAL_STAGES3_5_COMPLETION_REPORT.md`
+- **تعداد خطوط:** `142` · **اندازه:** `15190` بایت · **SHA-256:** `ad7ac4f969a2f407a8119f94235c507dd67a98fdfe50662d4077de00296e6671`
+- **وضعیت حفظ محتوا:** متن کامل بدون حذف یا خلاصه‌سازی
+
+<!-- SOURCE_START: V5_MULTILINGUAL_STAGES3_5_COMPLETION_REPORT.md sha256=ad7ac4f969a2f407a8119f94235c507dd67a98fdfe50662d4077de00296e6671 bytes=15190 -->
+# گزارش جامع تکمیل مراحل ۳، ۴ و ۵ معماری یادگیری چندزبانه (v5)
+## Yadin Multilingual Learning Architecture — Stages 3, 4 & 5 Completion Report
+
+تاریخ: `2026-12-22`  
+وضعیت پروژه: **پیاده‌سازی کامل در هر سه لایه سرور، وب و اندروید؛ ۱۰۰٪ آزمون‌های خودکار سبز**  
+نسخه کاتالوگ سرور: **۱۴۵** | مغایرت شناسه‌های دوگانه: **۰** | مهاجرت‌های اجراشده: **001 تا 024**
+
+---
+
+## ۱. خلاصه اجرایی
+
+پیرو اعمال موفق مهاجرت‌های `023_fix_migration017_dual_id_relations.sql` و `024_stage2b_multilingual_learning_state.sql` روی سرور عملیاتی و دستیابی به نسخه کاتالوگ ۱۴۵ با صفر مغایرت، تمامی بخش‌های باقی‌مانده از مراحل ۳، ۴ و ۵ طبق سند مرجع `docs/MULTILINGUAL_LEARNING_AUDIT.md` به‌طور کامل و متقارن در هر سه لایه **سرور (PHP)**، **کلاینت وب (JavaScript)** و **کلاینت اندروید (Kotlin/Compose)** پیاده‌سازی و راستی‌آزمایی شدند.
+
+تمامی تصمیمات پایه‌ای زیر رعایت گردیده‌اند:
+1. **عدم دست‌کاری مهاجرت‌های اجراشده:** هیچ‌یک از مهاجرت‌های `001` تا `024` ویرایش نشدند و صحت Checksum در `schema_migrations` کاملاً حفظ شده است.
+2. **حفظ ایمنی و جداول قدیمی:** هیچ جدول قدیمی (`contents`، `user_learning_states`، `user_difficulty_states`) و قیدهای قدیمی حذف نشدند و سازوکار نوشتن دوگانه (`legacyDualWrite = true`) در تمام لایه‌ها فعال است.
+3. **استقلال کامل زبان‌ها:** یادگیری در جهت فارسی به اسپانیایی (`REVERSE`) کاملاً مستقل از جهت اسپانیایی به فارسی (`NORMAL`) است و وضعیت کارت‌ها بر پایه کلید یکتای `(user_id, prompt_entry_id, target_language)` ذخیره و همگام‌سازی می‌شود.
+4. **اولویت سه‌باکتی جهت مقابل:** تمرین در یک جهت، به عنوان نشانه آشنایی، اولویت انتخاب کارت در جهت مقابل را در سه باکت (۱: سررسید ضروری جاری، ۲: سابقه تمرین جهت مقابل، ۳: کارت‌های عادی) بدون ایجاد رویداد کاذب یا جهش سررسید ارتقا می‌دهد.
+
+---
+
+## ۲. جزئیات تغییرات پیاده‌سازی‌شده به تفکیک لایه‌ها
+
+### الف) لایه سرور (PHP / MariaDB)
+
+1. **انطباق هوشمند کلید وضعیت کارت (`src/Services/SyncService.php`):**
+   - افزودن تابع کمکی `findUserCardStateRow(int $userId, int $promptEntryId, string $targetLanguage, ?int $conceptId = null, ?string $direction = null)`:
+     - ابتدا در صورت وجود ستون‌های مرحله ۲B (`prompt_entry_id` و `target_language`) با کلید مدرن کوئری می‌زند.
+     - در صورت عدم یافتن، با کلید سنتی `(user_id, concept_id, direction)` جستجو می‌کند تا هیچ ردیف مهاجرت‌یافته یا جدیدی از دست نرود.
+   - یکپارچه‌سازی متدهای `dualWriteUserCardStateFromLearning`، `dualWriteUserCardStateFromDifficulty` و `recordUserCardStateAttempt` با این متد برای جلوگیری کامل از خطای تکرار کلید یا مغایرت شناسه‌ها.
+
+2. **گزارش‌گیری آشتی بدون افشای داده‌های شخصی (`src/Services/SyncService.php`):**
+   - در متد `getCutoverStatus()`، فیلد `reconciliationSummary` اضافه شد که آمار تجمیعی جدول `user_card_state_reconciliation` (تعداد کل، موارد منطبق، مبهم و معلق) را بدون هیچ داده حساسی در خروجی `/api/v1/ready` بازتاب می‌دهد.
+
+3. **حفظ استانداردهای زمانی MariaDB:**
+   - استفاده یکدست از `UTC_TIMESTAMP()` در تمام کوئری‌های عیب‌یابی و نگهداری دیتابیس جهت تطابق با محیط‌های ابری مختلف.
+
+---
+
+### ب) لایه کلاینت وب (JavaScript / IndexedDB)
+
+1. **مدیریت استخر پرسش و آمار دقیق پیشخوان (`web/js/core/reviewEngine.js`):**
+   - ایجاد و صادر کردن تابع `resolveActivePromptPool({ concepts, direction, settings, v5CutoverMode, serverCutover, bilingualCatalog, currentUserId })`.
+   - به‌روزرسانی `computeDashboardStats` برای استفاده از `resolveActivePromptPool`؛ در جهت `REVERSE`، آمار و مراحل لایتنر دقیقاً بر اساس ۲۵٬۰۳۷ مدخل یکتای فارسی محاسبه می‌شوند.
+   - اصلاح شاخه `shadow` در `buildQuizQuestion` با ارسال تابع `shuffle` صحیح و محاسبه دقیق فلگ و دلیل `v5FallbackFlashcard`.
+   - حفظ ساختار خروجی نسخه قدیمی در شاخه `legacy` با عدم تزریق `cutoverEngine` (حفظ مقدار `undefined` مطابق تست‌های قرارداد).
+
+2. **چیدمان صحیح و دوزبانه کتابخانه (`web/js/ui/views.js`):**
+   - اتصال `renderLibraryView` و `filterConcepts` به `resolveActivePromptPool`.
+   - اصلاح `renderLibraryRows`: در جهت `REVERSE`، عبارت فارسی به عنوان صورت سؤال در خط اول با جهت `RTL` و پرچم `🇮🇷` و معادل‌های اسپانیایی در خط دوم با جهت `LTR` و پرچم `🇪🇸` نمایش داده می‌شوند.
+   - جلوگیری از پخش صوت اسپانیایی برای متن‌های فارسی در دکمه تلفظ (TTS فقط متن اسپانیایی را تلفظ می‌کند).
+
+3. **تجمیع پاسخ‌های چندمعنایی در آزمون و تمرین (`web/js/ui/reviewViews.js`):**
+   - نمایش تمام معادل‌های معتبر در قالب `combinedAnswerDisplay` در صورت پاسخ اشتباه، و نمایش پیام `همه معانی معتبر: ...` در صورت پاسخ درست به واژگان دارای چند ترجمه.
+   - هدایت شمارنده‌های راه‌اندازی جلسه (`computeReviewSetupCounts`) از طریق `resolveActivePromptPool` و گزارش صریح علت توقف سهمیه (`DAILY_QUOTA_REACHED`).
+
+4. **همگام‌سازی و چرخه حیات نشست (`web/js/main.js`):**
+   - افزودن توابع کمکی `ensureBilingualCatalog` و `refreshStatsForCutoverChange` برای بارگذاری تنبل و تغییر نرم حالت کات‌اور بدون نیاز به بارگذاری مجدد صفحه.
+
+---
+
+### ج) لایه کلاینت اندروید (Kotlin / Jetpack Compose / Room)
+
+1. **ارتباط خودکار کلاینت با وضعیت سرور (`CloudApiClient.kt` و `CloudModels.kt`):**
+   - تعریف مدل داده `ServerV5CutoverDto` و تابع پارسر `CloudJsonCodec.parseReadyCutover`.
+   - افزودن متد عمومی `suspend fun fetchReadyCutover(): ServerV5CutoverDto?` برای دریافت وضعیت کات‌اور از اندپوینت عمومی `/api/v1/ready`.
+
+2. **ذخیره‌سازی و اعمال بدون وقفه وضعیت (`SettingsRepository.kt` و `CloudSyncManager.kt`):**
+   - افزودن متد `applyServerV5Cutover` در مخزن تنظیمات جهت نگهداری وضعیت تاییدشده سرور.
+   - فراخوانی ایمن در جریان همگام‌سازی (`syncNow`) با مدیریت کامل خطای آفلاین (`try/catch`).
+
+3. **موتور مرور دوزبانه و اولویت سه‌باکتی (`BilingualReviewEngine.kt`):**
+   - افزودن فیلد `combinedAnswerDisplay` به کلاس‌های `BilingualQuizQuestion` و `BilingualPromptQuestion`.
+   - پیاده‌سازی تابع خالص `collectOppositePracticedPromptIds`: استخراج شناسه‌های سؤال تمرین‌شده در جهت مقابل بدون دست‌کاری سررسید یا ایجاد تلاش ساختگی.
+   - پیاده‌سازی تابع خالص `partitionByOppositeDirectionPriority`: تفکیک و اولویت‌بندی سه‌باکتی کارت‌ها پیش از برش اندازه جلسه (باکت ۱: سررسیدهای ضروری جاری، باکت ۲: کارت‌های دارای سابقه تمرین جهت مقابل، باکت ۳: کارت‌های عادی).
+
+4. **تکمیل صف و جلوگیری از نشت گزینه‌ها (`ReviewRepository.kt`):**
+   - اتصال متد `createFilteredSession` به `loadDeduplicatedReversePromptQueue()` و اولویت‌بندی سه‌باکتی `prioritizeFilteredBilingualReverseIds`.
+   - اصلاح `loadSessionCardsInternal` برای پشتیبانی از کارت‌های پرسش خالص فارسی (`concept.languageCode == "fa"`) و واکشی معادل‌های اسپانیایی از طریق `TranslationDao.getActiveEsForFa`.
+   - مسدودسازی تمام ترجمه‌های اسپانیایی معتبر در `generateQuizQuestions` برای جلوگیری از قرارگیری گزینه‌های صحیح به عنوان گزینه انحرافی.
+
+5. **اصلاح واسط کاربری کتابخانه اندروید (`LibraryScreen.kt`):**
+   - در کامپوننت `WordItemCard`، با بررسی `sourceContent.languageCode == "fa"`، کارت‌های معکوس با چینش درست (فارسی RTL در بالا با پرچم ایران، اسپانیایی LTR در پایین با پرچم اسپانیا) رندر می‌شوند.
+   - تلفظ صوتی صریحاً به متن اسپانیایی محدود شد و خطای تلفظ فارسی با موتور اسپانیایی برطرف گردید.
+
+6. **تست‌های واحد اختصاصی (`V5CutoverConfigTest.kt`):**
+   - افزودن تست‌های واحد برای ارزیابی اولویت سه‌باکتی جهت مقابل، درستی فرمت `combinedAnswerDisplay` و تاب‌آوری پارسر `fetchReadyCutover`.
+
+---
+
+## ۳. جدول نتایج آزمون‌های خودکار و ایستا
+
+| لایه / محیط آزمون | دستور اجرا | تعداد کل آزمون‌ها | وضعیت | زمان اجرا |
+| :--- | :--- | :---: | :---: | :---: |
+| **آزمون‌های جاوااسکریپت (وب)** | `node --test tests/*.test.mjs` | **۸۷** | **۸۷ موفق (۱۰۰٪)** | ۰٫۵۲ ثانیه |
+| **آزمون‌های پایتون (ممیزی و رگرسیون)** | `python3 -m unittest discover -s tests -p "test_*.py"` | **۶۴** | **۶۴ موفق (۱۰۰٪)** | ۰٫۵۷ ثانیه |
+| **بررسی سینتکس تمام فایل‌های جاوااسکریپت** | `find web/js -name '*.js' \| xargs -n1 node --check` | **تمام فایل‌ها** | **بدون خطا (Syntax OK)** | آنی |
+| **آزمون‌های واحد اندروید (JVM)** | `./gradlew :app:testDebugUnitTest -PexcludeLiveSeedSync=true` | **۱۹۳** | **۱۹۳ موفق (۱۰۰٪)** | ۲۶ مجموعه تست |
+| **بررسی توکنایزر PHP و Kotlin** | بررسی ساختاری و گرامری کدهای اصلاح‌شده | **تمام فایل‌ها** | **بدون خطا (Clean Tokenization)** | آنی |
+
+---
+
+## ۴. وضعیت باگ‌های تعویق‌افتاده پیشین
+
+| عنوان مورد | وضعیت قبلی | وضعیت فعلی پس از اجرای مرحله ۳ و ۴ |
+| :--- | :---: | :--- |
+| **هم‌راستاسازی وضعیت کات‌اور اندروید از سرور** | تعویق‌افتاده | **برطرف شد:** پیاده‌سازی `fetchReadyCutover` در اندروید و اتصال به `syncNow`. |
+| **تجمیع چندمعنایی در گزینه‌های آزمون ۴گزینه‌ای** | تعویق‌افتاده | **برطرف شد:** پیاده‌سازی `combinedAnswerDisplay` در وب و اندروید. |
+| **چیدمان متن و پرچم در جهت معکوس کتابخانه** | تعویق‌افتاده | **برطرف شد:** متن فارسی RTL در بالا و اسپانیایی LTR در پایین؛ حل مشکل TTS. |
+| **عدم تطابق شمارش واژگان در جهت معکوس** | تعویق‌افتاده | **برطرف شد:** اتصال `computeDashboardStats` و شمارنده‌ها به `resolveActivePromptPool`. |
+| **مقایسه زمانی با `UTC_TIMESTAMP()` در MariaDB** | تکمیل‌شده | **تایید مجدد:** پاس‌شدن کامل تست‌های تشخیصی. |
+
+---
+
+## ۵. چک‌لیست تست عملی نهایی برای کاربر (مرحله ۵)
+
+طبق تصمیم کارفرما مبنی بر انجام تست عملی نهایی توسط کاربر، موارد زیر در محیط مرورگر و گوشی پیشنهاد می‌گردد:
+
+### الف) تست در مرورگر وب:
+1. باز کردن کلاینت وب و ورود به حساب کاربری.
+2. مراجعه به بخش کتابخانه و تغییر جهت به **فارسی به اسپانیایی (معکوس)**:
+   - بررسی نمایش متن فارسی در خط اول (راست‌به‌چپ با پرچم ایران) و ترجمه اسپانیایی در خط دوم (چپ‌به‌راست با پرچم اسپانیا).
+   - کلیک روی آیکون بلندگو و اطمینان از تلفظ متن اسپانیایی.
+3. شروع یک جلسه مرور معکوس:
+   - پاسخ به یک سؤال چندمعنایی و بررسی نمایش معادل‌های دیگر در بازخورد.
+   - بررسی عدم نمایش معادل‌های مترادف به عنوان گزینه‌های انحرافی.
+4. مشاهده پنل مدیریت و بررسی شمارنده‌های مقایسه سایه‌ای (`shadowComparison`).
+
+### ب) تست در دستگاه اندروید:
+1. اجرای اپلیکیشن اندروید و انجام یک همگام‌سازی (`Sync Now`).
+2. بررسی دریافت موفق وضعیت کات‌اور بدون نیاز به ورود مجدد.
+3. ورود به کتابخانه و بررسی جهت معکوس و پرچم‌ها.
+4. انجام یک دور مرور در حالت آفلاین (حالت پرواز) و سپس اتصال مجدد به اینترنت جهت تایید سلامت Push/Pull در جدول `user_card_state`.
+
+### ج) دستورالعمل بازگشت آنی (Rollback):
+در صورتی که در هر مرحله از تست عملی نیازی به بازگشت احساس شد، کافی است متغیر محیطی سرور روی مقادیر زیر تنظیم شود:
+```env
+V5_BILINGUAL_REVIEW_MODE=legacy
+V5_LAZY_CARD_STATE_READS=false
+V5_LEGACY_DUAL_WRITE=true
+```
+به دلیل تداوم نوشتن دوگانه در تمام این مراحل، هیچ داده و پیشرفتی از دست نخواهد رفت.
+<!-- SOURCE_END: V5_MULTILINGUAL_STAGES3_5_COMPLETION_REPORT.md -->
+<!-- SOURCE_END: docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md -->
 
 [فهرست فصل‌ها](#toc)

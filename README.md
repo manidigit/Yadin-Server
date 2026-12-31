@@ -150,7 +150,7 @@
 - برای مشاهدهٔ روابط، جزئیات واژه را در کتابخانه باز کن. در فلش‌کارت هم رابطه‌ها و گروه‌های آموزشی موجود بعد از نمایش پاسخ دیده می‌شوند.
 - **مرور کلمات مرتبط پشت سر هم** در تنظیمات فلش‌کارت به‌طور پیش‌فرض روشن است. تا سه کارت مرتبط در همان بازهٔ اولویت می‌توانند نزدیک هم قرار بگیرند. برای خاموش کردن، کلید را در تنظیمات فلش‌کارت بزنید. انتخاب هر حساب روی همان دستگاه ذخیره می‌شود.
 - پشت کارت ابتدا کلمات اشتباه‌برانگیز، سپس مترادف‌ها و متضادها را ببینید. برای دیدن بقیه روی عنوان بخش یا «نمایش بیشتر» بزنید. لمس کلمه، جزئیات آن را بدون ثبت پاسخ باز می‌کند.
-- [گروه‌های آموزشی](docs/Yadin-Specification.md#s16) به ۳۸ گروه با ۹۵ مفهوم یکتا رسیده‌اند و پوشش هر مدخل به رابطه‌ها و عضویت‌های ثبت‌شدهٔ آن بستگی دارد. مرور خودکار فعلاً در محدودهٔ صف جاری انجام می‌شود.
+- [گروه‌های آموزشی](docs/Yadin-Specification.md#s16) به ۳۸ گروه با ۹۵ مفهوم یکتا رسیده‌اند و پوشش هر کلمه به رابطه‌ها و عضویت‌های ثبت‌شدهٔ آن بستگی دارد. مرور خودکار فعلاً در محدودهٔ صف جاری انجام می‌شود.
 
 [سند معماری شبکهٔ کلمات و قواعد مرور مرتبط](docs/Yadin-Specification.md#s16)
 
@@ -185,7 +185,9 @@
 ```bash
 composer install
 php tests/run.php
-node --test tests/domain-algorithms.test.mjs
+node --test tests/*.test.mjs
+python3 -m unittest discover -s tests -p "test_*.py"
+python3 scripts/bump_android_version.py --check-sync
 
 cd android-reference
 ./gradlew testDebugUnitTest
@@ -210,25 +212,26 @@ cd android-reference
 
 شناسهٔ برنامه `com.manidigit.yadin` است. [نام نسخهٔ اندروید](android-reference/version-name.txt)، [کد ساخت افزایشی اندروید](android-reference/version-code.txt) و [کنترل‌های گردش کار انتشار](.github/workflows/android.yml) را از منبع اصلی بررسی کنید.
 
-## مستندات پروژه
+<a id="docs-index"></a>
 
-آخرین به‌روزرسانی: **۳۱ دسامبر ۲۰۲۶** · نسخهٔ اندروید: **`7.8`** · طرح پایگاه محلی Room: **`19`** · معماری چندزبانه مستقل فارسی/اسپانیایی (نسخه ۵: مراحل ۱ تا ۴ در کد انجام شده، پایش زنده و تست دستی باقی‌مانده).
+## مستندات پروژه و راهنمای یکپارچه
 
-[نمایه و راهنمای جامع مستندات](docs/README.md) · [سند جامع یادین و فهرست فصل‌ها](docs/Yadin-Specification.md) · [گزارش ممیزی فنی](docs/YADIN_TECHNICAL_AUDIT_REPORT.md)
+آخرین به‌روزرسانی: **۳۱ دسامبر ۲۰۲۶** · نسخهٔ اندروید: **`7.8`** (کد ساخت **`1002`**) · طرح پایگاه محلی Room: **`19`** · بذر رسمی: نسخهٔ **`149`** (**۱۳٬۸۳۴** مفهوم / `g23_apply`) · معماری چندزبانه مستقل فارسی/اسپانیایی (مراحل ۱ تا ۴ در کد انجام شده، پایش زنده و تست عملی باقی‌مانده).
 
-| سند | محتوا |
-| --- | --- |
-| [نمایه و راهنمای جامع مستندات](docs/README.md) | نمایه یکپارچه، دسته‌بندی ۵ لایه اسناد، ماتریس باگ‌ها و مشکلات، و راهنمای انتخاب سند |
-| [تاریخچهٔ مشترک اندروید، وب و سرور](CHANGELOG.md) | تغییرات نسخه‌ها و جزئیات فنی انتشار |
-| [گزارش ممیزی فنی و معماری](docs/YADIN_TECHNICAL_AUDIT_REPORT.md) | ممیزی ۳۸ فصلی، تحلیل بدهی‌های فنی و پیوست‌های رفع اشکالات اخیر |
-| [راهنمای وب](docs/Yadin-Specification.md#s12) | صفحات، ذخیرهٔ محلی، مرور، امنیت و همگام‌سازی |
-| [معماری روابط کلمات](docs/Yadin-Specification.md#s16) | طبقه‌بندی روابط، گروه‌ها و قواعد صف مطالعه |
-| [API و استقرار](docs/Yadin-Specification.md#s13) | مسیرهای API، مهاجرت، ورود داده و بررسی هاست |
-| [مدل دادهٔ اندروید](docs/Yadin-Specification.md#s4) | قواعد یادگیری، داده و رفتار برنامه |
-| [ساخت، امضا و انتشار اندروید](docs/Yadin-Specification.md#s18) | آزمون، تولید بستهٔ کلمات، امضا و بررسی APK |
-| [مسیر یادگیری](docs/Yadin-Specification.md#s15) | ترتیب ۲۰ مرحله و اولویت مرور |
-| [برنامهٔ بازبینی ارتباط کلمات](docs/Yadin-Specification.md#s17) | نمونه‌های گزارش‌شده و معیارهای بررسی آینده |
-| [آرشیو یکپارچه و وضعیت کلی پروژه (انجام شده / باقی‌مانده)](docs/YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md) | نمایه جامع وضعیت باگ‌ها، معماری نسخه ۵، دستورالعمل تعویض مسیر و متن کامل ۱۸ سند ادغام‌شده (بدون حذف یا خلاصه‌سازی) |
-| [معماری کلمات اشتباه‌برانگیز](docs/CONFUSABLE_WORDS_ARCHITECTURE.md) | مرجع فعال کلمات متشابه و اشتباه‌برانگیز (متصل به `scripts/confusables.py`) |
+تمام مستندات طراحی، ممیزی فنی، گزارش‌های تاریخی و نقشه‌های اجرایی بر پایهٔ **اصل نگهداری کامل و بدون خلاصه‌سازی (`Zero-Loss`)** در **سه سند اصلی پروژه** (`README.md`، `CHANGELOG.md` و `docs/Yadin-Specification.md`) و یک **فهرست منسجم کارهای باقی‌مانده** (`docs/REMAINING_TASKS.md`) سامان‌دهی شده‌اند:
+1. **حفظ بایت‌به‌بایت تاریخچه:** هیچ سند، جدول، بند ممیزی یا سابقهٔ تاریخی حذف یا کوتاه نمی‌شود؛ متن کامل تمام اسناد ممیزی، معماری ماژولار، نقشه راه دیتابیس، عملیات G23 و آرشیو تاریخی در بخش [پیوست‌های سند جامع مشخصات](docs/Yadin-Specification.md#appendices) نگهداری می‌شود.
+2. **یک منبع زنده برای رفتار محصول:** تغییر قوانین برنامه، قراردادهای API و نمایهٔ تصمیم‌ها (`D1` تا `D130`) در [سند جامع مشخصات](docs/Yadin-Specification.md) ثبت می‌شود و گزارش هر انتشار در [تاریخچهٔ تغییرات](CHANGELOG.md) می‌آید.
+3. **حفظ فایل‌های متصل به کد و تست:** فایل‌های `.json`، `.csv`، تصاویر `screenshots/*.jpg` و [`CONFUSABLE_WORDS_ARCHITECTURE.md`](docs/CONFUSABLE_WORDS_ARCHITECTURE.md) مستقیماً توسط اسکریپت‌ها و آزمون‌های خودکار خوانده می‌شوند و در مسیر خود ثابت می‌مانند.
+4. **استاندارد یکدست کلمات:** در تمام متون جدید، راهنماها و رابط کاربری برای اشاره به واحدهای زبانی از «کلمه» و «کلمات» استفاده می‌شود.
+
+| سند / بخش | کارکرد و محتوا | پیوند |
+|---|---|---|
+| **سند جامع مشخصات یادین** | مرجع زندهٔ رفتار محصول در ۲۰ فصل، نمایهٔ کامل تصمیم‌های معماری (`D1` تا `D130`) و پیوست‌های بایت‌به‌بایت تمامی اسناد تجمیع‌شده | [`docs/Yadin-Specification.md`](docs/Yadin-Specification.md) |
+| **تاریخچهٔ تغییرات (`Changelog`)** | تغییرات تمام نسخه‌های اندروید، وب و سرور همراه با یادداشت‌های دوزبانهٔ انتشار | [`CHANGELOG.md`](CHANGELOG.md) |
+| **کارهای باقی‌مانده (`Backlog`)** | فهرست دسته‌بندی‌شده و دقیق تمام کارهای باز (تست دستگاه و دیتابیس زنده، پاک‌سازی G23 و دوگانه‌نویسی، ممیزی‌ها، کاتالوگ فارسی و ماژولارسازی باقیمانده) | [`docs/REMAINING_TASKS.md`](docs/REMAINING_TASKS.md) |
+| **راهنمای سریع فصل‌های مرجع** | [مدل دادهٔ اندروید (`#s4`)](docs/Yadin-Specification.md#s4) · [معماری وب و همگام‌سازی (`#s12`)](docs/Yadin-Specification.md#s12) · [API و مالکیت (`#s13`)](docs/Yadin-Specification.md#s13) · [اشتراک و پنل (`#s14`)](docs/Yadin-Specification.md#s14) · [مسیر یادگیری (`#s15`)](docs/Yadin-Specification.md#s15) · [روابط کلمات (`#s16`)](docs/Yadin-Specification.md#s16) · [کارهای باز و نگهداری (`#s17`)](docs/Yadin-Specification.md#s17) · [ساخت و انتشار (`#s18`)](docs/Yadin-Specification.md#s18) · [تصمیم‌های `D1..D130` (`#s20`)](docs/Yadin-Specification.md#s20) | [فهرست فصل‌ها](docs/Yadin-Specification.md#toc) |
+| **پیوست‌های یکپارچه (متن کامل اسناد)** | [نمایهٔ پیشین مستندات](docs/Yadin-Specification.md#appendix-docs-readme) · [عملیات G23](docs/Yadin-Specification.md#appendix-g23) · [نقشهٔ معماری ماژولار و وضعیت موج ۱۹](docs/Yadin-Specification.md#appendix-modular) · [نقشه راه بهینه‌سازی دیتابیس](docs/Yadin-Specification.md#appendix-db-roadmap) · [گزارش جامع ممیزی فنی ۳۸ فصلی](docs/Yadin-Specification.md#appendix-audit-report) · [گزارش ممیزی ۱۹ دسامبر](docs/Yadin-Specification.md#appendix-audit-20261219) · [ممیزی کامل خط‌به‌خط](docs/Yadin-Specification.md#appendix-audit-full) · [آرشیو تاریخی ۱۸ سند و نمایه وضعیت](docs/Yadin-Specification.md#status-overview) | [بخش پیوست‌ها](docs/Yadin-Specification.md#appendices) |
+| **معماری کلمات اشتباه‌برانگیز** | مرجع فعال کلمات متشابه و تله‌های دیداری (خوانده‌شده مستقیم توسط `scripts/confusables.py`) | [`docs/CONFUSABLE_WORDS_ARCHITECTURE.md`](docs/CONFUSABLE_WORDS_ARCHITECTURE.md) |
+| **داده‌ها و ارزیابی‌های متصل به اسکریپت/تست** | [گزارش ارزیابی فارسی 2A](docs/V5_STAGE2A_PERSIAN_EVALUATION.md) · [`V5_STEP2_AMBIGUITY_AUDIT.json`](docs/V5_STEP2_AMBIGUITY_AUDIT.json) · [`V5_STAGE2A_PERSIAN_SAMPLES.json`](docs/V5_STAGE2A_PERSIAN_SAMPLES.json) · [`V5_STAGE2A_MIGRATION_SIMULATION.json`](docs/V5_STAGE2A_MIGRATION_SIMULATION.json) · [`V5_STEP4_SHADOW_METRICS.json`](docs/V5_STEP4_SHADOW_METRICS.json) · [`corrections_018.json`](docs/corrections_018.json) · `learning-priority/*.csv` · `screenshots/*.jpg` | [پوشه `docs/`](docs/) |
 
 توسعه‌دهندهٔ یادین **ManiDigit** است.

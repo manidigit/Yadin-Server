@@ -2,6 +2,11 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## یکپارچه‌سازی و هم‌ترازی مستندات پروژه — 2026-12-31
+
+- **یکپارچه‌سازی بدون حذف و خلاصه‌سازی (`Zero-Loss`):** تجمیع بایت‌به‌بایت ۹ سند متنی پراکندهٔ `docs/` به پیوست‌های کامل [`docs/Yadin-Specification.md`](docs/Yadin-Specification.md#appendices)، انتقال راهنمای انتخاب سند و ماتریس مرجع به [`README.md`](README.md#docs-index)، و ساخت فهرست یکپارچه و دسته‌بندی‌شدهٔ کارهای باقی‌مانده در [`docs/REMAINING_TASKS.md`](docs/REMAINING_TASKS.md) (همراه با حفظ تمام فایل‌های متصل به اسکریپت‌ها، تست‌ها و تصاویر در مسیر اصلی).
+- **تصحیح شماره‌ها و نمایه تصمیم‌ها:** انتقال تصمیم‌های `D126`، `D127`، `D129` و `D130` به جایگاه رسمی فصل ۲۰ مشخصات، افزودن تصمیم جاافتادهٔ `D128` (نسخه `7.6` / کد ساخت ثابت `1000`)، به‌روزرسانی آمار بذر رسمی (`149` / `13,834` مفهوم / `g23_apply`) و هم‌ترازی پیوندهای داخلی بدون شکستن نشانگرهای خودکار انتشار.
+
 ## Android 7.8 — 2026-12-31
 
 <!-- android:7.8:fa -->
@@ -12,9 +17,10 @@
 Removed material-icons-extended in favor of 81 lightweight local vector icons, enabled R8/ProGuard shrinking on release builds, added .json.gz safety backups with streaming JsonReader recovery and SQLite WAL truncation/VACUUM compaction, and enabled gzip compression, versioned static caching, and web modulepreload.
 <!-- /android -->
 
-- جایگزینی ۸۱ آیکون گسترده با بردارهای محلی سبک و حذف `material-icons-extended` همراه با پیکربندی R8/ProGuard در بیلد انتشار
-- فشرده‌سازی خودکار پشتیبان‌های اضطراری (`.json.gz`)، بازیابی جریانی با `JsonReader` بدون اشغال RAM و بهینه‌سازی `wal_checkpoint(TRUNCATE)` / `VACUUM`
-- فعالسازی فشرده‌سازی gzip و کش هوشمند در سرور و `.htaccess` همراه با `modulepreload` موازی در پوسته وب
+- **بهینه‌سازی‌های سرعت، حجم APK، حافظه و انتقال شبکه (`D130` · `versionCode = 1002`):**
+  - **اندروید (حجم و کامپایل):** حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس)، نگه‌داشت ۲۲ آیکون پایه روی `material-icons-core` و جایگزینی دقیق ۸۱ آیکون گسترده با بردارهای محلی سبک در ۸ فایل ماژولار (`YadinVectorIconBuilder.kt` + `YadinExtendedIconsPart1..7.kt`) همراه با پیکربندی `proguard-rules.pro` و فعال‌سازی `R8` (`isMinifyEnabled` / `isShrinkResources`) در بیلد انتشار (`signingConfigs` بدون تغییر).
+  - **اندروید (ذخیره‌سازی و RAM):** فشرده‌سازی اتمیک پشتیبان‌های اضطراری به قالب `.json.gz` در `BackupFileStorage.kt` با چرخش سازگار با فایل‌های قدیمی `.json` و بازگشایی شفاف در `BackupScreen.kt`، بازنویسی بازیابی پشتیبان با پارسر جریانی `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) بدون اشغال یکجای حافظه RAM، و افزودن `YadinDatabase.compactStorage(runVacuum)` (`PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM`).
+  - **سرور PHP و وب:** فعال‌سازی `mod_deflate` و کش طولانی‌مدت فایل‌های دارایی دارای `?v=<hash>` (`YADIN_ASSET_IMMUTABLE`) در `.htaccess` با حفظ انسداد مسیرهای حساس، فشرده‌سازی شرطی `gzip` پاسخ‌های متنی بزرگ‌تر از `1KB` در `Response::send()` و پیش‌بارگذاری موازی ۹ ماژول آغازین هسته وب (`<link rel="modulepreload">`) در `web/index.html`.
 
 ## Android 7.7 — 2026-12-31
 
@@ -25,6 +31,11 @@ Removed material-icons-extended in favor of 81 lightweight local vector icons, e
 <!-- android:7.7:en -->
 Wave 19 principled modularization across 7 heavy Android files without behavior changes: extracted PersianAuditFixHelper, PersianTextNormalizationHelper, SpanishPunctuationNormalizer, LearningDaoModels, SeedConceptMigrationPlanner, Screen, MainViewModelGraph, ReviewSetupSections, and ProgressScreenCards
 <!-- /android -->
+
+- **موج نوزدهم استانداردسازی اصولی ۱۲ فایل سنگین اندروید و سرور PHP (`D129` · `versionCode = 1001` — بدون تغییر رفتار و بدون حذف فایل):**
+  - **اندروید (۷ فایل به ۹ ماژول هم‌پکیج):** تفکیک `PersianLibraryAuditHelper.kt` (`←۳۵۸`، استخراج `PersianAuditFixHelper.kt` `۷۶۴` خط)، `TextUtilities.kt` (`←۳۰۴`، استخراج `SpanishPunctuationNormalizer.kt` `۱۴۱` خط و `PersianTextNormalizationHelper.kt` `۴۷۳` خط)، `LearningDao.kt` (`←۷۵۳`، استخراج `LearningDaoModels.kt` `۳۴` خط)، `SeedImporter.kt` (`←۵۶۹`، استخراج `SeedConceptMigrationPlanner.kt` `۴۹۰` خط)، `MainViewModel.kt` (`←۷۸۷`، استخراج `Screen.kt` `۳۱` خط و `MainViewModelDependencies.kt` `۱۷۰` خط)، `ReviewSetupScreen.kt` (`←۲۸۸`، استخراج `ReviewSetupSections.kt` `۷۶۹` خط) و `ProgressScreen.kt` (`←۲۴۱`، استخراج `ProgressScreenCards.kt` `۷۳۹` خط) با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های `testTag`.
+  - **سرور PHP (۵ فایل به ۶ هلپر PSR-4):** تفکیک `SyncService.php` (`←۷۹۷`، استخراج `SyncPushBatchHelper.php` `۲۰۲` خط و `SyncUserCardStateApplierHelper.php` `۱۷۹` خط)، `SyncReviewApplierHelper.php` (`←۴۹۸`، استخراج `SyncReviewHistoryApplierHelper.php` `۵۵۴` خط)، `AppVersionService.php` (`←۳۹۵`، استخراج `AppVersionApkInspectorHelper.php` `۵۱۸` خط)، `VocabularyQueryService.php` (`←۶۱۳`، استخراج `VocabularyCatalogFeedHelper.php` `۳۵۰` خط) و `DualIdIntegrityAuditService.php` (`←۳۸۸`، استخراج `DualIdIntegrityTableHelper.php` `۵۱۷` خط — ۱۰۰٪ فقط‌خواندنی).
+  - **نسخه و راستی‌آزمایی:** هم‌ترازی نسخهٔ `7.7` (`versionCode = 1001`)، عبور `174/174` تست Node و `106/107` تست Python (مورد باقیمانده نیازمند `scripts/prepare_seed.py`)؛ اجرای بیلد Gradle و تست‌های CLI سرور در CI گیت‌هاب انجام می‌شود.
 
 ## Android 7.6 — 2026-12-30
 
