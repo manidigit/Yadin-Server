@@ -2,6 +2,7 @@ package com.manidigit.yadin.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,19 +44,15 @@ internal fun SettingsSeedUpdateCard(
     installedSeedVersion: String,
     installedSeedRevision: Int,
     seedUpdateState: SeedUpdateState,
-    onCheckSeedUpdate: () -> Unit
+    onCheckSeedUpdate: () -> Unit,
+    embedded: Boolean = false
 ) {
     val colors = LocalYadinColors.current
-    YadinCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_seed_update_card"),
-        backgroundColor = colors.surface
-    ) {
+    val bodyContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(if (embedded) 6.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             YadinSectionHeader(
@@ -237,6 +234,25 @@ internal fun SettingsSeedUpdateCard(
 
                 else -> Unit
             }
+        }
+    }
+
+    if (embedded) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_seed_update_card")
+        ) {
+            bodyContent()
+        }
+    } else {
+        YadinCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_seed_update_card"),
+            backgroundColor = colors.surface
+        ) {
+            bodyContent()
         }
     }
 }

@@ -2270,15 +2270,16 @@ endedAt جلسه هنگام ورود به این صفحه (یا خروج زود�
 
 ## 7.14 تنظیمات
 
+چیدمان فعلی تنظیمات در اندروید (`SettingsScreen.kt` + `SettingsLayoutComponents.kt`) و وب موبایل (`<= 860px`) به‌صورت **۷ بخش تاشوی تک‌باز** با خلاصهٔ زنده، منوهای بازشوی تک‌ردیفی و کلیدهای روشن/خاموش سازمان‌دهی شده است؛ در وب دسکتاپ (`>= 861px`) همین کارت‌های فشرده در یک شبکهٔ ۲ستونه نمایش داده می‌شوند (تصمیم `D131`):
+
 ```text
-ظاهر: تم (کشویی) ، حالت تاریک / روشن
-زبان: زبان رابط (فارسی | English) ، جفت زبانی فعال
-یادگیری: آستانه سختی (لغزنده 1 تا 5) ، سطح پیش‌فرض آزمون ، حالت پیش‌فرض مرور ، حداکثر کارت هر مرور
-آزمون: تاخیر انتقال خودکار (1 تا 10 ثانیه)
-تلفظ: فعال بودن ، پخش خودکار ، سرعت گفتار
-داده: [پشتیبان‌گیری و بازیابی] ، [پاک‌سازی دائمی غیرفعال‌ها] ، [بررسی ورود]
-راهنما: [آموزش برنامه]
-درباره: نام ، نسخه ، مخزن گیت‌هاب
+۱. حساب و اشتراک: حساب ابری، وضعیت همگام‌سازی و اشتراک (و دستگاه‌های متصل در وب)
+۲. مرور و آزمون: منوهای بازشو (جهت پیش‌فرض، حالت مرور، سطح آزمون، انتقال خودکار، هدف روزانه، سقف جلسه) + کلید نمایش دسته‌بندی
+۳. صدا: کلید دکمهٔ تلفظ، کلید پخش خودکار + منوی بازشو سرعت خواندن (و تست تلفظ در وب)
+۴. ظاهر و زبان: کلید حالت تاریک / روشن (یا منوی حالت نمایش و ۵ پالت در وب) + منوی زبان رابط (اندروید)
+۵. پیشرفته: منوی آستانه سختی، منوی الگوریتم مرور (با حفظ قفل/هشدار FSRS) + منوی هدف ماندگاری فقط در حالت FSRS؛ توضیحات پشت آیکون علامت سؤال
+۶. داده‌ها: پشتیبان‌گیری و بازیابی، به‌روزرسانی کلمات سرور و سطل بازیافت (اندروید) / انتخاب بخش‌ها و خروجی JSON و CSV (وب)
+۷. راهنما و درباره: راهنمای جامع و درباره یادین (+ وضعیت/دانلود APK در وب و نشان به‌روزرسانی روی هدر در اندروید)
 ```
 
 تغییر تنظیمات بلافاصله ذخیره و اعمال می‌شود (بدون دکمه ذخیره).
@@ -5979,6 +5980,7 @@ node --test tests/domain-algorithms.test.mjs
 | D128 | **رفع قطعی افت `versionCode` با منبع ثابت `1000`، گاردهای CI و یکدست‌سازی کارت خانه وب (`Android 7.6` · `versionCode = 1000`):** ۱. ایجاد `android-reference/version-code.txt` با مقدار مبنای `1000` و حذف کامل فرمول وابسته به `GITHUB_RUN_NUMBER` از `.github/workflows/android.yml` تا افت `versionCode` (مانند `504 → 303`) تکرار نشود؛ ۲. الزام خواندن از `version-code.txt` و کف `>= 1000` در `android-reference/app/build.gradle.kts`، افزودن کنترل‌های `--check-live-version-code` و `--check-git-diff` (جلوگیری از کاهش کد ساخت) در `scripts/bump_android_version.py` و `tests/test_android_version_sync.py`، و راستی‌آزمایی واقعی APK خروجی با `aapt2` و تطبیق اثر انگشت `SHA-256` امضا با `apksigner` در CI؛ ۳. اصلاح چیدمان کارت پیشرفت امروز حساب در `web/js/ui/homeView.js` (نشان دایره‌ای کهربایی، متن «هدف روزانه: X از Y مرور»، حذف تکرار بهترین رکورد مساوی با رکورد جاری) و افزودن `flex-wrap: wrap` روی `.section-head` در `web/css/app.css`. | تصمیم کارفرما / پیاده‌سازی ۷.۶ |
 | D129 | **موج نوزدهم استانداردسازی اصولی ۱۲ فایل سنگین اندروید و سرور PHP (`Android 7.7` · `versionCode = 1001` — بدون تغییر رفتار):** ۱. **اندروید:** تفکیک ۷ فایل (`PersianLibraryAuditHelper.kt` `←۳۵۸`، `TextUtilities.kt` `←۳۰۴`، `LearningDao.kt` `←۷۵۳`، `SeedImporter.kt` `←۵۶۹`، `MainViewModel.kt` `←۷۸۷`، `ReviewSetupScreen.kt` `←۲۸۸`، `ProgressScreen.kt` `←۲۴۱`) به ۹ ماژول تخصصی هم‌پکیج (`PersianAuditFixHelper.kt`، `SpanishPunctuationNormalizer.kt`، `PersianTextNormalizationHelper.kt`، `LearningDaoModels.kt`، `SeedConceptMigrationPlanner.kt`، `Screen.kt`، `MainViewModelDependencies.kt`، `ReviewSetupSections.kt`، `ProgressScreenCards.kt`) با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های `testTag`؛ ۲. **سرور PHP:** تفکیک ۵ سرویس (`SyncService.php` `←۷۹۷`، `SyncReviewApplierHelper.php` `←۴۹۸`، `AppVersionService.php` `←۳۹۵`، `VocabularyQueryService.php` `←۶۱۳`، `DualIdIntegrityAuditService.php` `←۳۸۸`) به ۶ هلپر PSR-4 (`SyncPushBatchHelper.php`، `SyncUserCardStateApplierHelper.php`، `SyncReviewHistoryApplierHelper.php`، `AppVersionApkInspectorHelper.php`، `VocabularyCatalogFeedHelper.php`، `DualIdIntegrityTableHelper.php`) با حفظ کامل قفل خواندنی‌بودن `DualIdIntegrity*` و تمام قراردادهای ممیزی (`174/174` تست Node و `106/107` تست Python). | تصمیم کارفرما / استانداردسازی کدها |
 | D130 | **بهینه‌سازی‌های سرعت، حجم APK، حافظه و انتقال شبکه (`Android 7.8` · `versionCode = 1002`):** ۱. **حجم APK و کامپایل اندروید:** حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس)، نگه‌داشت ۲۲ آیکون پایه روی `material-icons-core` و جایگزینی دقیق ۸۱ آیکون گسترده با بردارهای محلی سبک در ۸ فایل ماژولار (`ui/theme/icons/YadinVectorIconBuilder.kt` و `YadinExtendedIconsPart1..7.kt`) همراه با `proguard-rules.pro` و فعال‌سازی `R8` (`isMinifyEnabled = true` و `isShrinkResources = true`) در `buildTypes.release` (`signingConfigs` دست‌نخورده)؛ ۲. **ذخیره‌سازی، RAM و SQLite اندروید:** ذخیره اتمیک پشتیبان‌های ایمنی در قالب فشرده `safety_backup_*.json.gz` در `BackupFileStorage.kt` با چرخش سازگار با `.json` و بازگشایی خودکار در `BackupScreen.kt`، بازنویسی `SeedBackupRecovery.kt` با پارسر جریانی `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) بدون خواندن یکجا در RAM، و افزودن `YadinDatabase.compactStorage(runVacuum)` (`PRAGMA wal_checkpoint(TRUNCATE)` و `VACUUM` بیرون از تراکنش)؛ ۳. **وب و سرور PHP:** فعال‌سازی `mod_deflate` و کش طولانی‌مدت فایل‌های دارای `?v=<hash>` (`YADIN_ASSET_IMMUTABLE`) در `.htaccess` با حفظ انسداد مسیرهای حساس، فشرده‌سازی شرطی `gzip` در `Response::send()` برای پاسخ‌های بزرگ‌تر از `1KB` و پیش‌بارگذاری موازی ۹ ماژول آغازین هسته وب (`<link rel="modulepreload">`) در `web/index.html`. | تصمیم کارفرما / بهینه‌سازی سرعت و حجم |
+| D131 | **بازآرایی چیدمان تنظیمات بدون تغییر رنگ یا منطق (`Android` + `Web` — بدون تغییر نسخه):** بدون تغییر هیچ توکن رنگی یا حذف هیچ قابلیتی، تنظیمات اندروید (`SettingsLayoutComponents.kt`، `SettingsScreen.kt`، `SettingsSeedUpdateCard.kt` و رشته‌های `values` / `values-fa` / `values-en`) و وب (`settingsView.js` و `app.css`) به ۷ بخش منظم و فشرده تبدیل شدند: منوهای بازشوی تک‌ردیفی (همراه با نمایش شرطی هدف ماندگاری فقط در حالت `FSRS` و نگه‌داشت مقادیر سفارشی)، کلیدهای روشن/خاموش، انتقال توضیحات فنی پشت آیکون علامت سؤال (`?`)، آکاردئون تک‌باز در اندروید و وب موبایل (`<= 860px`) و شبکهٔ ۲ستونهٔ فشرده در وب دسکتاپ (`>= 861px`). قفل و هشدار خروج از `FSRS`، نشان به‌روزرسانی برنامه، دستگاه‌های متصل، ۵ پالت رنگی وب، انتخابگرهای پشتیبان‌گیری و بخش راهنما/درباره/APK تماماً حفظ شدند. | تصمیم کارفرما / بهبود چیدمان |
 </details>
 
 ### پیوست تجدیدنظر معماری چندزبانه (`2026-12-21`)
