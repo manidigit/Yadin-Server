@@ -4157,7 +4157,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## نمونهٔ گزارش‌شده
 
-در مرور روزانه، کارت دوم از ۳۰ کارت عبارت `el / la alguacil` را با برچسب «خیلی سخت» نشان داد. [ردیف ۲۷۰ فهرست](learning-priority/priority-matches-20-stages.csv#L270) با شناسهٔ `97584a76-8443-5ad6-8853-3ba87477e6c8`، نوع WORD و دستهٔ «کار و شغل» در مرحلهٔ ۱ قرار دارد. همین شناسه در مرحلهٔ اول [وب](../web/js/domain/priorityPilot.js#L4) و [اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/PriorityPilot.kt#L9) آمده است. بنابراین حتی انتخاب درست از مرحلهٔ اول می‌تواند این کارت را وارد جلسه کند. بدون وضعیت حساب و صف همان جلسه علت دقیق جایگاه دوم مشخص نیست.
+در مرور روزانه، کارت دوم از ۳۰ کارت عبارت `el / la alguacil` را با برچسب «خیلی سخت» نشان داد. ردیف ۲۷۰ فهرست پیشین (`priority-matches-20-stages.csv#L270`، حذف‌شده پس از ورود به دیتابیس) با شناسهٔ `97584a76-8443-5ad6-8853-3ba87477e6c8`، نوع WORD و دستهٔ «کار و شغل» در مرحلهٔ ۱ قرار دارد. همین شناسه در مرحلهٔ اول [وب](../web/js/domain/priorityPilot.js#L4) و [اندروید](../android-reference/app/src/main/java/com/manidigit/yadin/domain/algorithm/PriorityPilot.kt#L9) آمده است. بنابراین حتی انتخاب درست از مرحلهٔ اول می‌تواند این کارت را وارد جلسه کند. بدون وضعیت حساب و صف همان جلسه علت دقیق جایگاه دوم مشخص نیست.
 
 ## مسیر خطا در تولید فهرست
 
@@ -4169,7 +4169,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## دامنهٔ بررسی
 
-[خروجی CSV](learning-priority/priority-matches-20-stages.csv) شامل ۱۳٬۴۵۹ شناسهٔ یکتا بود. ترتیب تمام شناسه‌ها در هر دو فایل برنامه با CSV یکسان بود. برای تکرار شمارش، ستون spanish_text را پس از خواندن استاندارد CSV با الگوی زیر، بدون حساسیت به بزرگی حروف بررسی و بر اساس stage گروه‌بندی کنید. ستون دشواری از default_difficulty می‌آید و مستقل از سابقهٔ شخصی است.
+خروجی CSV پیشین (`priority-matches-20-stages.csv`) شامل ۱۳٬۴۵۹ شناسهٔ یکتا بود. ترتیب تمام شناسه‌ها در هر دو فایل برنامه با CSV یکسان بود. برای تکرار شمارش، ستون spanish_text را پس از خواندن استاندارد CSV با الگوی زیر، بدون حساسیت به بزرگی حروف بررسی و بر اساس stage گروه‌بندی کنید. ستون دشواری از default_difficulty می‌آید و مستقل از سابقهٔ شخصی است.
 
 ```regex
 ^(el\s*/\s*la|la\s*/\s*el|los\s*/\s*las|las\s*/\s*los|un\s*/\s*una)\s+
@@ -4202,7 +4202,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## دو ریسک مستقل در قواعد دیگر
 
-- [خواندن اولویت‌های دستی](../scripts/classify_20_stages.py#L990-L1005) برای شناسه‌های جداگانه داخل کوتیشن طراحی شده است. فایل فعلی چندین شناسه را با ویرگول در یک رشته نگه می‌دارد. تطبیق داخلی آن رشته را نمی‌پذیرد. در مقایسه بر اساس شناسه، مرحلهٔ ۱۵۷ مدخل از [۵۱۲ مورد اولیه](learning-priority/priority-matches-512.csv) متفاوت است. این اختلاف‌ها لزوماً خطا نیستند. [قاعدهٔ حفظ مرحله](../scripts/classify_20_stages.py#L823-L827) هم مشروط است. پیشنهاد می‌شود مرجع دستی مستقیماً از CSV خوانده شود و دلیل تغییر هر مرحله ثبت شود.
+- [خواندن اولویت‌های دستی](../scripts/classify_20_stages.py#L990-L1005) برای شناسه‌های جداگانه داخل کوتیشن طراحی شده است. فایل فعلی چندین شناسه را با ویرگول در یک رشته نگه می‌دارد. تطبیق داخلی آن رشته را نمی‌پذیرد. در مقایسه بر اساس شناسه، مرحلهٔ ۱۵۷ مدخل از ۵۱۲ مورد اولیه (`priority-matches-512.csv`، حذف‌شده پس از ورود به دیتابیس) متفاوت است. این اختلاف‌ها لزوماً خطا نیستند. [قاعدهٔ حفظ مرحله](../scripts/classify_20_stages.py#L823-L827) هم مشروط است. پیشنهاد می‌شود مرجع دستی مستقیماً از CSV خوانده شود و دلیل تغییر هر مرحله ثبت شود.
 - [عبارت‌های کوتاه روزمره](../scripts/classify_20_stages.py#L922-L925) ممکن است پیش از اعمال [سقف دشواری](../scripts/classify_20_stages.py#L980-L985) مستقیماً مرحلهٔ ۶ بگیرند. آزمون پیشنهادی برای عبارت ساختگی `añadir agua plutonio` با دشواری MEDIUM و مرحلهٔ فرضی ۲۰ برای plutonio باید بررسی کند که عبارت زودتر از ۲۰ معرفی نشود، مگر با استثنای صریح در [نقشهٔ راه](#s15).
 
 ## اصلاح پیشنهادی و معیار پذیرش
@@ -4310,7 +4310,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 </details>
 
-[خروجی طبقه‌بندی](learning-priority/priority-matches-20-stages.csv) · [موارد بدون تطبیق](../archive/docs/learning-priority/unmatched.csv)
+خروجی طبقه‌بندی پیشین (`priority-matches-20-stages.csv`) · [موارد بدون تطبیق](../archive/docs/learning-priority/unmatched.csv)
 
 [فهرست فصل‌ها](#toc)
 
@@ -4320,7 +4320,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## قرارداد نمایش کلمات مرتبط در نسخه ۲.۹
 
-[۱۳ دسته اشتباه رایج](CONFUSABLE_WORDS_ARCHITECTURE.md) و [ممیزی انتشار ۱۳۷](#s16) منابع داده‌اند. مفهوم‌های متفاوت را صرفاً به دلیل شباهت متن یکی نکنید. ملاک هویت، شناسه مفهوم است.
+۱۳ دسته اشتباه رایج (`CONFUSABLE_WORDS_ARCHITECTURE.md`، حذف‌شده پس از ورود به دیتابیس) و [ممیزی انتشار ۱۳۷](#s16) منابع داده‌اند. مفهوم‌های متفاوت را صرفاً به دلیل شباهت متن یکی نکنید. ملاک هویت، شناسه مفهوم است.
 
 | ترتیب | بخش | رابطه یا گروه |
 |---|---|---|
@@ -4801,7 +4801,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## شواهد و حدود نتیجه‌گیری
 
-[سند کلمات اشتباه‌برانگیز](CONFUSABLE_WORDS_ARCHITECTURE.md) فهرست آموزشی را از آمار خطای کاربران جدا می‌کند. عضویت در یک خانواده نیز به معنی لزوم اتصال همهٔ اعضا نیست. این دو اصل حفظ شوند.
+سند کلمات اشتباه‌برانگیز پیشین (`CONFUSABLE_WORDS_ARCHITECTURE.md`) فهرست آموزشی را از آمار خطای کاربران جدا می‌کند. عضویت در یک خانواده نیز به معنی لزوم اتصال همهٔ اعضا نیست. این دو اصل حفظ شوند.
 
 [ابزار ممیزی](../scripts/audit-relations.mjs) در بخش یافتن نامزدها، مدخل‌های یکتای WORD با حداقل چهار حرف را برای اختلاف یک حرف در جایگاه یکسان بررسی می‌کند. این روش به‌تنهایی جابه‌جایی حروف، اختلاف طول و مقایسهٔ اسم با صورت صرفی فعل را پوشش نمی‌دهد. جفت‌های دارای پیوند نیز ممکن است از بررسی نامزدهای جدید کنار بمانند. این ابزار به‌تنهایی منشأ روابط قدیمی را ثابت نمی‌کند.
 
@@ -4867,7 +4867,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 
 ## ۱. اسلش انتهای واژه
 
-در صفحهٔ جزئیات، عنوان `Tienda /` دیده می‌شود. در [فهرست نسخهٔ ۱۳۵](learning-priority/priority-matches-20-stages.csv) پنج واژه با اسلش انتهایی ثبت شده‌اند. عدد پنج فقط به همین خروجی مربوط است.
+در صفحهٔ جزئیات، عنوان `Tienda /` دیده می‌شود. در فهرست نسخهٔ ۱۳۵ (`priority-matches-20-stages.csv`) پنج واژه با اسلش انتهایی ثبت شده‌اند. عدد پنج فقط به همین خروجی مربوط است.
 
 | عنوان ثبت‌شده | عنوان مورد انتظار | شناسه |
 |---|---|---|
@@ -5152,7 +5152,7 @@ $$\text{Stage}_{\text{Sentence}} = \max(\text{Stage}_{\text{Grammar}}, \text{Sta
 ## فایل‌های فعال یا نگهداری‌شده برای توسعهٔ آینده (حذف‌نشده)
 
 - انتشار اصلی: `index.php`، `.htaccess`، `bootstrap/`، `database/`، `src/`، `web/`، `downloads/` و اسکریپت‌های `scripts/export_android_notes.py`، `scripts/sync_live_seed.py` و `scripts/android_startup.sh`. [گردش‌کار انتشار](../.github/workflows/deploy.yml) · [گردش‌کار اندروید](../.github/workflows/android.yml)
-- توسعه و پایش بانک کلمات: `scripts/classify_20_stages.py`، `scripts/rebuild_priority_snapshot.py`، `scripts/confusables.py`، `scripts/audit-relations.mjs`، آزمون‌های `tests/test_classification.py` و `tests/test_confusables.py`، و جدول‌های مرجع `docs/learning-priority/priority-matches-20-stages.csv` و `priority-matches-512.csv`.
+- توسعه و پایش بانک کلمات: `scripts/classify_20_stages.py`، `scripts/rebuild_priority_snapshot.py`، `scripts/confusables.py`، `scripts/audit-relations.mjs` و آزمون‌های `tests/test_classification.py` و `tests/test_confusables.py` (خروجی‌های قدیمی `priority-matches-20-stages.csv` و `priority-matches-512.csv` پس از ثبت در دیتابیس از `docs/` حذف شدند).
 - آزمون پایگاه داده MariaDB و پیوست‌های تصویر: `tests/review138-fixture.sql` و `tests/review138-maria.php` (اجراشده در کار `validate-mariadb` در `deploy.yml`) و `docs/screenshots/*` (استفاده‌شده در `README.md`).
 
 ## بازگردانی یا پاک‌سازی نهایی
@@ -5987,7 +5987,7 @@ node --test tests/domain-algorithms.test.mjs
 ### پیوست تجمیع یکپارچه مستندات و وضعیت پروژه (`2026-12-31`)
 بر پایهٔ **اصل نگهداری کامل و عدم خلاصه‌سازی (`Zero-Loss`)**، ساختار مستندات پروژه در **سه سند اصلی** (`README.md`، `CHANGELOG.md` و همین سند) و یک فهرست منسجم کارهای باقی‌مانده ([`REMAINING_TASKS.md`](REMAINING_TASKS.md)) متمرکز شده است و متن کامل ۹ سند متنی فرعی پوشه `docs/` (از جمله آرشیو ۱۸ سند پیشین با هش `SHA-256`) عیناً در [بخش ۲۱: پیوست‌های یکپارچه](#appendices) این سند نگهداری می‌شود.
 
-- **فایل‌های فعال نگهداری‌شده در مسیر اصلی (متصل به اسکریپت/تست/تصاویر):** [`CONFUSABLE_WORDS_ARCHITECTURE.md`](CONFUSABLE_WORDS_ARCHITECTURE.md) (خوانده‌شده در `scripts/confusables.py`)، [`V5_STAGE2A_PERSIAN_EVALUATION.md`](V5_STAGE2A_PERSIAN_EVALUATION.md) (خروجی `scripts/evaluate_persian_stage2a.py`)، `corrections_018.json`، `V5_STEP2_AMBIGUITY_AUDIT.json`، `V5_STEP4_SHADOW_METRICS.json`، `V5_STAGE2A_MIGRATION_SIMULATION.json`، `V5_STAGE2A_PERSIAN_SAMPLES.json`، `learning-priority/*.csv` و `screenshots/*.jpg`.
+- **فایل‌های باقی‌مانده در `docs/` (پس از پاک‌سازی ۹ فایل تکراری و قدیمی در ۲۰۲۶-۱۲-۳۱):** تنها [`Yadin-Specification.md`](Yadin-Specification.md)، [`REMAINING_TASKS.md`](REMAINING_TASKS.md) و پوشهٔ تصاویر [`screenshots/`](screenshots/) (به‌کاررفته در `README.md`) در `docs/` نگهداری می‌شوند. دادهٔ اصلاحی مهاجرت `018` فقط در منابع اجرایی (`android-reference/app/src/main/assets/corrections/018.json` و `web/js/domain/correction018Data.js`) قرار دارد.
 - **خلاصه وضعیت جاری (جزئیات کامل در [وضعیت یکپارچه](#status-overview) و [کارهای باقی‌مانده](REMAINING_TASKS.md)):**
   - **انجام شده:** `HIST-01..04`، `BUG-01..06` (از جمله تأیید کامل کش در `sync.js` و تست یکپارچه `ReviewQueueRoomIntegrationTest.kt`، هم‌ترازی نسخه `Room 19`، `Android 7.8 / 1002` و بذر `149` با `۱۳٬۸۳۴` مفهوم)، مراحل ۱ تا ۴ معماری چندزبانه V5، موج‌های ۱ تا ۱۹ ماژولارسازی وب، اندروید و سرور (`D119`–`D129` — تمام فایل‌های کد زیر سقف `900` خط)، بهینه‌سازی‌های سرعت و حجم `D130`، استانداردسازی هدر و نوار شماره‌دار مرور (`D107`)، جداسازی تست‌های واحد از هاست زنده (`D108`)، رفع صفحه سفید وب و بهینه‌سازی جلسات مرور ۵۰/۱۰۰ تایی (`D109`–`D110`)، جداسازی کامل پایپ‌لاین وب و اندروید (`D112`–`D113` و `D117`)، استانداردسازی ترتیب نمایش کلمات مرتبط (`D118`)، بنچمارک وب `BUG-07`، و اسکریپت فقط‌خواندنی `DATA-01` (`database/audits/data01_and_v5_preflight_readonly.sql`).
   - **باقی‌مانده / در حال پایش:** تمام کارهای عملیاتی، تست دستگاه و دیتابیس زنده، گام‌های ۳ تا ۶ بهینه‌سازی دیتابیس/قطع دوگانه‌نویسی، بازبینی‌های باز ممیزی‌ها، کاتالوگ مستقل فارسی و فایل‌های ۵۰۰–۱٬۱۰۰ خطی باقیمانده به‌صورت یکپارچه در [`REMAINING_TASKS.md`](REMAINING_TASKS.md) دسته‌بندی شده‌اند.

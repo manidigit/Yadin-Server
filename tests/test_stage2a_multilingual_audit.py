@@ -230,11 +230,6 @@ class Stage2ARev3MigrationPolicyAndTautologyTest(unittest.TestCase):
         self.assertGreater(totals["confirmationReviewGroups"], 0)
         self.assertGreater(totals["learnedRowsProtectedFromAutoDowngrade"], 0)
 
-        sim_json_path = REPO_ROOT / "docs" / "V5_STAGE2A_MIGRATION_SIMULATION.json"
-        self.assertTrue(sim_json_path.exists())
-        committed = json.loads(sim_json_path.read_text(encoding="utf-8"))
-        self.assertEqual(committed["summaryTotals"], report["summaryTotals"])
-
 
 class Stage2ARev3PersianPreprocessingAndValidationTest(unittest.TestCase):
     def test_preprocessing_layer_rejects_noise_and_never_auto_merges_or_splits(self) -> None:
@@ -297,9 +292,7 @@ class Stage2ARev3PersianPreprocessingAndValidationTest(unittest.TestCase):
             self.assertNotIn(mk, cal_keys, f"Lexicon leakage for: {text}")
             self.assertNotIn(mk, prev_v2_keys, f"V2 holdout overlap for: {text}")
 
-        eval_path = REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_SAMPLES.json"
-        self.assertTrue(eval_path.exists())
-        data = json.loads(eval_path.read_text(encoding="utf-8"))
+        data = ep.run_evaluation(seed_path=None)
 
         self.assertFalse(data["spanishDataUsed"])
         self.assertFalse(data["artificialBucketBalancingUsed"])

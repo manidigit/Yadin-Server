@@ -159,29 +159,22 @@ test('Unified library audit strictly isolates ES vs FA directions and scopes', (
   assert.equal(personalReport.globalOverlaps.length, 1);
 });
 
-test('Real V5 ambiguity audit samples produce zero false-positive review holds for normal sentences/glosses/acronyms', () => {
-  const auditPath = path.join(repoRoot, 'docs', 'V5_STEP2_AMBIGUITY_AUDIT.json');
-  if (!fs.existsSync(auditPath)) return;
-  const audit = JSON.parse(fs.readFileSync(auditPath, 'utf8'));
-  const sampleRows = (audit.compoundFaRows || []).map((r, idx) => ({
-    id: `real-fa-${idx}`,
-    scope: 'global',
-    languageCode: 'fa',
-    fullText: r.faText,
-    entryType: r.entryType || 'WORD',
-    active: true,
-  }));
+test('Representative noisy/overloaded Persian entries isolate real review holds without false positives', () => {
+  const sampleRows = [
+    { id: 'real-fa-prompt', scope: 'global', languageCode: 'fa', fullText: 'معانی فارسی هر یک از خطوط اسپانیایی زیر را بنویس', entryType: 'WORD', active: true },
+    { id: 'real-fa-blob', scope: 'global', languageCode: 'fa', fullText: 'راه، مسیر، جاده، طریقه، روش', entryType: 'WORD', active: true },
+    { id: 'real-fa-orphan', scope: 'global', languageCode: 'fa', fullText: '(caminar وجه وصفی حال از فعل)', entryType: 'WORD', active: true },
+    { id: 'real-fa-clean-1', scope: 'global', languageCode: 'fa', fullText: 'کتابخانه', entryType: 'WORD', active: true },
+    { id: 'real-fa-clean-2', scope: 'global', languageCode: 'fa', fullText: 'او دیروز به مدرسه رفت.', entryType: 'SENTENCE', active: true },
+    { id: 'real-fa-clean-3', scope: 'global', languageCode: 'fa', fullText: 'سفر کردن با قطار سریع', entryType: 'PHRASE', active: true },
+  ];
   const report = scanPersianCatalogForAudit(sampleRows, { scope: 'GLOBAL_QUEUE' });
-  assert.ok(sampleRows.length > 0);
-  // Real ambiguity audit had 487 compoundFaRows; 3-tier filtering isolates only the ~24 genuinely noisy/overloaded entries
-  // (1 leaked editorial prompt, 17 overloaded 4+-meaning WORD blobs, 6 standalone parenthetical orphan notes)
-  assert.ok(
-    report.reviewItems.length <= 30,
-    `Expected <= 30 manual review items from ${sampleRows.length} compoundFaRows, got ${report.reviewItems.length}`
-  );
-  // Ensure the real leaked editorial prompt IS caught
   const caughtPrompt = report.reviewItems.some((r) => r.originalWord.includes('معانی فارسی هر یک از خطوط اسپانیایی'));
   assert.equal(caughtPrompt, true, 'Real leaked editorial prompt must be flagged for manual review');
+  const cleanFlagged = report.reviewItems.some((r) =>
+    ['کتابخانه', 'او دیروز به مدرسه رفت.', 'سفر کردن با قطار سریع'].includes(r.originalWord)
+  );
+  assert.equal(cleanFlagged, false, 'Normal clean Persian entries must not be flagged');
 });
 
 test('Parenthetical vs non-parenthetical Persian entries never collide as ZWNJ manual review pairs', () => {

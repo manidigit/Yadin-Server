@@ -33,7 +33,6 @@ KOTLIN_SUPPORT = (
     / "BilingualCatalogSupport.kt"
 )
 SEED_PATH = ROOT / "android-reference" / "app" / "src" / "main" / "assets" / "seed" / "vocabulary_seed.json"
-REPORT_PATH = ROOT / "docs" / "V5_STEP2_AMBIGUITY_AUDIT.json"
 
 
 def mariadb_style_uuid_v5(seed: str) -> str:
@@ -293,21 +292,6 @@ class TestStep2BilingualCatalog(unittest.TestCase):
             self.assertLessEqual(reversed_sym, len(relations))
 
         conn.close()
-
-    def test_ambiguity_audit_report_generated(self) -> None:
-        self.assertTrue(REPORT_PATH.exists(), "docs/V5_STEP2_AMBIGUITY_AUDIT.json missing")
-        report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
-        summary = report["summary"]
-        self.assertEqual(summary["esConceptCount"], 13457)
-        self.assertEqual(summary["deduplicatedFaConceptCount"], 25037)
-        self.assertEqual(summary["activeTranslationLinks"], 29183)
-        self.assertEqual(summary["preservedTranslationNotesCount"], 75)
-        self.assertEqual(summary["zwnjPairCount"], 5)
-        self.assertEqual(summary["compoundFaRowCount"], 487)
-        self.assertEqual(summary["compoundFaByEntryType"].get("WORD"), 244)
-        self.assertEqual(summary["compoundFaByEntryType"].get("PHRASE"), 130)
-        self.assertEqual(summary["compoundFaByEntryType"].get("SENTENCE"), 113)
-        self.assertEqual(summary["reversedSymmetricRelationsToCanonicalize"], 43)
 
 
 if __name__ == "__main__":

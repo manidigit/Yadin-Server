@@ -3330,11 +3330,9 @@ test('correctionPlanner copies practiced progress idempotently and preserves pra
   assert.equal(nextPlan.difficultyWrites.length, 0);
   assert.equal(nextPlan.focusWrites.length, 0);
 
-  const docsBundle = JSON.parse(fs.readFileSync(new URL('../docs/corrections_018.json', import.meta.url), 'utf8'));
   const androidBundle = JSON.parse(
     fs.readFileSync(new URL('../android-reference/app/src/main/assets/corrections/018.json', import.meta.url), 'utf8')
   );
-  assert.deepEqual(CORRECTION_018_BUNDLE, docsBundle);
   assert.deepEqual(CORRECTION_018_BUNDLE, androidBundle);
 });
 

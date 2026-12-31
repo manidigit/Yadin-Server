@@ -489,13 +489,15 @@ def render_evaluation_markdown(report: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 2A Rev2 non-circular Persian evaluator")
     parser.add_argument("--seed", type=Path, default=None, help="Optional real vocabulary_seed.json path")
-    parser.add_argument("--out-json", type=Path, default=REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_SAMPLES.json")
-    parser.add_argument("--out-md", type=Path, default=REPO_ROOT / "docs" / "V5_STAGE2A_PERSIAN_EVALUATION.md")
+    parser.add_argument("--out-json", type=Path, default=None, help="Optional JSON output path")
+    parser.add_argument("--out-md", type=Path, default=None, help="Optional Markdown output path")
     args = parser.parse_args()
 
     report = run_evaluation(seed_path=args.seed)
-    args.out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    args.out_md.write_text(render_evaluation_markdown(report), encoding="utf-8")
+    if args.out_json is not None:
+        args.out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.out_md is not None:
+        args.out_md.write_text(render_evaluation_markdown(report), encoding="utf-8")
     ps = report["preprocessingSummary"]
     ool = report["outOfLexiconRepoEvaluation"]
     print(

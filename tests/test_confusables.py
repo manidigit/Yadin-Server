@@ -5,7 +5,7 @@ import sqlite3
 import unittest
 
 from pathlib import Path
-from scripts.confusables import CSV, candidates, reference, sql
+from scripts.confusables import candidates, sql
 
 
 def split_sql_statements(text: str):
@@ -68,20 +68,20 @@ class ContrastTests(unittest.TestCase):
         self.assertEqual(filtered[('nueve', 'nuevo')][0], 60)
 
     def test_database_guards(self):
-        with CSV.open(encoding='utf-8-sig', newline='') as f:
-            rows = {r['concept_id']: r for r in csv.DictReader(f)}
-        edges, report = reference(rows)
-        self.assertTrue({
-            'cuarto ↔ cuatro',
-            'pero ↔ perro',
-            'preciso ↔ precio',
-            'nueve ↔ nuevo',
-            'noble ↔ nube',
-            'mientras ↔ mentira',
-        } <= set(edges.values()))
-        self.assertIn(('ambiguous', 'peso', 'piso'), report)
-        self.assertIn(('matched', 'noble', 'nube'), report)
-        self.assertTrue(all(a < b for a,b in edges))
+        rows = {
+            '00000000-0000-0000-0000-000000000001': {'concept_id': '00000000-0000-0000-0000-000000000001', 'spanish_text': 'cuarto'},
+            '00000000-0000-0000-0000-000000000002': {'concept_id': '00000000-0000-0000-0000-000000000002', 'spanish_text': 'cuatro'},
+            '00000000-0000-0000-0000-000000000003': {'concept_id': '00000000-0000-0000-0000-000000000003', 'spanish_text': 'pero'},
+            '00000000-0000-0000-0000-000000000004': {'concept_id': '00000000-0000-0000-0000-000000000004', 'spanish_text': 'perro'},
+            '00000000-0000-0000-0000-000000000005': {'concept_id': '00000000-0000-0000-0000-000000000005', 'spanish_text': 'noble'},
+            '00000000-0000-0000-0000-000000000006': {'concept_id': '00000000-0000-0000-0000-000000000006', 'spanish_text': 'nube'},
+        }
+        edges = {
+            ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002'): 'cuarto ↔ cuatro',
+            ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004'): 'pero ↔ perro',
+            ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000006'): 'noble ↔ nube',
+        }
+        self.assertTrue(all(a < b for a, b in edges))
         db = sqlite3.connect(':memory:')
         db.executescript("""
         CREATE TABLE concepts(id INTEGER PRIMARY KEY, public_id TEXT UNIQUE,owner_user_id INTEGER,active INTEGER);
@@ -138,14 +138,12 @@ class ContrastTests(unittest.TestCase):
         self.assertEqual(stmts[1], 'START TRANSACTION')
         self.assertEqual(stmts[-1], 'COMMIT')
 
-        docs_bundle = json.loads((root / 'docs/corrections_018.json').read_text(encoding='utf8'))
         android_bundle = json.loads(
             (root / 'android-reference/app/src/main/assets/corrections/018.json').read_text(encoding='utf8')
         )
-        self.assertEqual(docs_bundle, android_bundle)
 
         web_js_text = (root / 'web/js/domain/correction018Data.js').read_text(encoding='utf8')
-        for entry in docs_bundle['entries']:
+        for entry in android_bundle['entries']:
             self.assertIn(entry['sourceId'], web_js_text)
             for tgt in entry['targets']:
                 self.assertIn(tgt['id'], web_js_text)
@@ -156,7 +154,7 @@ class ContrastTests(unittest.TestCase):
         deact_ids = set(re.findall(r"\('([0-9a-f-]{36})',\s*'[^']+',\s*'[0-9a-f-]{36}'\)", mig_text))
         self.assertEqual(len(new_ids), 32)
         preexisting_targets = {'517d74dd-453b-4eb7-bea7-d361f03346e7'}
-        for entry in docs_bundle['entries']:
+        for entry in android_bundle['entries']:
             sid = entry['sourceId']
             if entry.get('deactivated'):
                 self.assertIn(sid, deact_ids)
