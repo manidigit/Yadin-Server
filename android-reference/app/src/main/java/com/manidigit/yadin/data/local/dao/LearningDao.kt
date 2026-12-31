@@ -16,36 +16,6 @@ import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import kotlinx.coroutines.flow.Flow
 
-data class StageCount(
-    val stage: Stage,
-    val count: Int
-)
-
-data class DifficultyCount(
-    val current: VocabularyDifficulty,
-    val count: Int
-)
-
-data class ProgressCalculationRaw(
-    val totalScore: Double?,
-    val totalActive: Int
-)
-
-data class DayScheduledRaw(
-    val nextReviewDay: String,
-    val count: Int
-)
-
-data class CandidateMetaRaw(
-    val conceptId: String,
-    val scope: String,
-    val current: VocabularyDifficulty,
-    val priorityStage: Int? = null,
-    val nextReviewDay: String? = null,
-    val isPracticed: Int = 0,
-    val oppositeTier: Int = 3
-)
-
 @Dao
 interface LearningDao {
 
@@ -137,50 +107,27 @@ interface LearningDao {
         todayDayString: String,
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
-    ): Flow<Int> =
-        observeDueCountRaw(
-            LearningEligibilityQueryBuilder.buildDueCountSpec(
-                direction = direction,
-                reviewType = "FSRS",
-                todayDayString = todayDayString,
-                practiceFilter = "ALL",
-                promptLanguage = promptLanguage,
-                requireActiveEsLink = requireActiveEsLink
-            ).toSupportSQLiteQuery()
-        )
+    ): Flow<Int> = observeDueCountRaw(
+        LearningEligibilityQueryBuilder.buildDueCountSpec(direction, "FSRS", todayDayString, "ALL", promptLanguage = promptLanguage, requireActiveEsLink = requireActiveEsLink).toSupportSQLiteQuery()
+    )
 
     fun getPracticedDueCountFlow(
         direction: CardDirection,
         todayDayString: String,
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
-    ): Flow<Int> =
-        observeDueCountRaw(
-            LearningEligibilityQueryBuilder.buildDueCountSpec(
-                direction = direction,
-                reviewType = "FSRS",
-                todayDayString = todayDayString,
-                practiceFilter = "PRACTICED",
-                promptLanguage = promptLanguage,
-                requireActiveEsLink = requireActiveEsLink
-            ).toSupportSQLiteQuery()
-        )
+    ): Flow<Int> = observeDueCountRaw(
+        LearningEligibilityQueryBuilder.buildDueCountSpec(direction, "FSRS", todayDayString, "PRACTICED", promptLanguage = promptLanguage, requireActiveEsLink = requireActiveEsLink).toSupportSQLiteQuery()
+    )
 
     fun getRandomDueCountFlow(
         direction: CardDirection,
         todayDayString: String,
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
-    ): Flow<Int> =
-        observeDueCountRaw(
-            LearningEligibilityQueryBuilder.buildDueCountSpec(
-                direction = direction,
-                reviewType = "RANDOM",
-                todayDayString = todayDayString,
-                promptLanguage = promptLanguage,
-                requireActiveEsLink = requireActiveEsLink
-            ).toSupportSQLiteQuery()
-        )
+    ): Flow<Int> = observeDueCountRaw(
+        LearningEligibilityQueryBuilder.buildDueCountSpec(direction, "RANDOM", todayDayString, promptLanguage = promptLanguage, requireActiveEsLink = requireActiveEsLink).toSupportSQLiteQuery()
+    )
 
     @Query("""
         SELECT COUNT(*) 
@@ -229,33 +176,18 @@ interface LearningDao {
         todayDayString: String,
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
-    ): Flow<Int> =
-        observeDueCountRaw(
-            LearningEligibilityQueryBuilder.buildDueCountSpec(
-                direction = direction,
-                reviewType = stage.name,
-                todayDayString = todayDayString,
-                exactStage = stage,
-                promptLanguage = promptLanguage,
-                requireActiveEsLink = requireActiveEsLink
-            ).toSupportSQLiteQuery()
-        )
+    ): Flow<Int> = observeDueCountRaw(
+        LearningEligibilityQueryBuilder.buildDueCountSpec(direction, stage.name, todayDayString, exactStage = stage, promptLanguage = promptLanguage, requireActiveEsLink = requireActiveEsLink).toSupportSQLiteQuery()
+    )
 
     fun getLearnedAvailableCountFlow(
         direction: CardDirection,
         todayDayString: String,
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
-    ): Flow<Int> =
-        observeDueCountRaw(
-            LearningEligibilityQueryBuilder.buildDueCountSpec(
-                direction = direction,
-                reviewType = "LEARNED",
-                todayDayString = todayDayString,
-                promptLanguage = promptLanguage,
-                requireActiveEsLink = requireActiveEsLink
-            ).toSupportSQLiteQuery()
-        )
+    ): Flow<Int> = observeDueCountRaw(
+        LearningEligibilityQueryBuilder.buildDueCountSpec(direction, "LEARNED", todayDayString, promptLanguage = promptLanguage, requireActiveEsLink = requireActiveEsLink).toSupportSQLiteQuery()
+    )
 
     @Query("""
         SELECT COUNT(DISTINCT c.id)
@@ -524,25 +456,10 @@ interface LearningDao {
         allowGlobalFreshFallback: Int = 1
     ): List<String> = queryCandidateIdsRaw(
         LearningEligibilityQueryBuilder.buildFilteredCandidateIdsSpec(
-            direction = direction,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasDifficultyFilter = hasDifficultyFilter,
-            difficulties = difficulties,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            limit = limit,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives,
-            pilotBucket = pilotBucket,
-            pilotIds = pilotIds,
-            allowGlobalFreshFallback = allowGlobalFreshFallback
+            direction, reviewType, todayDayString, hasDifficultyFilter, difficulties,
+            hasCategoryFilter, categoryIds, limit, hasEntryTypeFilter, entryTypes,
+            practiceFilter, onlyFocused, freePracticeFocus, hasGrammarRoleFilter, grammarRoles,
+            onlyNegatives, pilotBucket, pilotIds, allowGlobalFreshFallback
         ).toSupportSQLiteQuery()
     )
 
@@ -570,27 +487,10 @@ interface LearningDao {
         allowGlobalFreshFallback: Int = 1
     ): List<String> = queryCandidateIdsRaw(
         LearningEligibilityQueryBuilder.buildFilteredCandidateIdsByOppositeTierSpec(
-            direction = direction,
-            oppositeDirection = oppositeDirection,
-            priorityTier = priorityTier,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasDifficultyFilter = hasDifficultyFilter,
-            difficulties = difficulties,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            limit = limit,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives,
-            pilotBucket = pilotBucket,
-            pilotIds = pilotIds,
-            allowGlobalFreshFallback = allowGlobalFreshFallback
+            direction, oppositeDirection, priorityTier, reviewType, todayDayString,
+            hasDifficultyFilter, difficulties, hasCategoryFilter, categoryIds, limit,
+            hasEntryTypeFilter, entryTypes, practiceFilter, onlyFocused, freePracticeFocus,
+            hasGrammarRoleFilter, grammarRoles, onlyNegatives, pilotBucket, pilotIds, allowGlobalFreshFallback
         ).toSupportSQLiteQuery()
     )
 
@@ -614,23 +514,10 @@ interface LearningDao {
         pilotIds: List<String> = listOf("")
     ): Int = queryFilteredCandidateCountRaw(
         LearningEligibilityQueryBuilder.buildCountFilteredCandidatesSpec(
-            direction = direction,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasDifficultyFilter = hasDifficultyFilter,
-            difficulties = difficulties,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives,
-            pilotEnabled = pilotEnabled,
-            pilotIds = pilotIds
+            direction, reviewType, todayDayString, hasDifficultyFilter, difficulties,
+            hasCategoryFilter, categoryIds, hasEntryTypeFilter, entryTypes, practiceFilter,
+            onlyFocused, freePracticeFocus, hasGrammarRoleFilter, grammarRoles, onlyNegatives,
+            pilotEnabled, pilotIds
         ).toSupportSQLiteQuery()
     )
 
@@ -652,21 +539,9 @@ interface LearningDao {
         pilotIds: List<String> = listOf("")
     ): List<DifficultyCount> = queryFilteredDifficultyBreakdownRaw(
         LearningEligibilityQueryBuilder.buildFilteredDifficultyBreakdownSpec(
-            direction = direction,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives,
-            pilotEnabled = pilotEnabled,
-            pilotIds = pilotIds
+            direction, reviewType, todayDayString, hasCategoryFilter, categoryIds,
+            hasEntryTypeFilter, entryTypes, practiceFilter, onlyFocused, freePracticeFocus,
+            hasGrammarRoleFilter, grammarRoles, onlyNegatives, pilotEnabled, pilotIds
         ).toSupportSQLiteQuery()
     )
 
@@ -686,19 +561,9 @@ interface LearningDao {
         onlyNegatives: Int = 0
     ): List<CandidateMetaRaw> = queryFilteredCandidateMetasRaw(
         LearningEligibilityQueryBuilder.buildFilteredCandidateMetasSpec(
-            direction = direction,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives
+            direction, reviewType, todayDayString, hasCategoryFilter, categoryIds,
+            hasEntryTypeFilter, entryTypes, practiceFilter, onlyFocused, freePracticeFocus,
+            hasGrammarRoleFilter, grammarRoles, onlyNegatives
         ).toSupportSQLiteQuery()
     )
 
@@ -719,20 +584,9 @@ interface LearningDao {
         onlyNegatives: Int = 0
     ): List<CandidateMetaRaw> = queryFilteredCandidateMetasRaw(
         LearningEligibilityQueryBuilder.buildFilteredCandidateMetasSpec(
-            direction = direction,
-            reviewType = reviewType,
-            todayDayString = todayDayString,
-            hasCategoryFilter = hasCategoryFilter,
-            categoryIds = categoryIds,
-            hasEntryTypeFilter = hasEntryTypeFilter,
-            entryTypes = entryTypes,
-            practiceFilter = practiceFilter,
-            onlyFocused = onlyFocused,
-            freePracticeFocus = freePracticeFocus,
-            hasGrammarRoleFilter = hasGrammarRoleFilter,
-            grammarRoles = grammarRoles,
-            onlyNegatives = onlyNegatives,
-            oppositeDirection = oppositeDirection
+            direction, reviewType, todayDayString, hasCategoryFilter, categoryIds,
+            hasEntryTypeFilter, entryTypes, practiceFilter, onlyFocused, freePracticeFocus,
+            hasGrammarRoleFilter, grammarRoles, onlyNegatives, oppositeDirection = oppositeDirection
         ).toSupportSQLiteQuery()
     )
 

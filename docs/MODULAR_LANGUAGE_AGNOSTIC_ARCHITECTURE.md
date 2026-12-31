@@ -147,3 +147,28 @@
 - **اندروید — تنظیمات (`SettingsViewModel.kt` → ۷۵۰ خط):** وضعیت‌ها و منطق به‌روزرسانی seed، احراز هویت و همگام‌سازی ابری، و به‌روزرسانی خودکار اپلیکیشن (OTA) به کنترلرهای داخلی هم‌پکیج `SettingsSeedUpdateController.kt` (۱۴۱ خط)، `SettingsCloudSyncController.kt` (۲۳۹ خط) و `SettingsAppUpdateController.kt` (۲۴۲ خط) منتقل شدند؛ تمامی `StateFlow`ها و متدهای عمومی `SettingsViewModel` بدون تغییر حفظ شدند.
 - **اندروید — منوهای کشویی (`CategoryDropdown.kt` → ۴۱۷ خط):** `ExposedMultiCategoryDropdown` به `MultiCategoryDropdown.kt` (۳۸۶ خط) و `ExposedEntryTypeDropdown`/`ExposedDifficultyDropdown` به `EntryMetadataDropdowns.kt` (۳۶۲ خط) در همان پکیج `ui/components/` منتقل شدند.
 - **اندروید — صفحه تنظیم مرور (`ReviewSetupScreen.kt` → ۹۲۸ خط):** `LeitnerSelectableStageBox` (`internal`)، `CompactHorizontalSourceBox` (`internal`) و `CompactDiffBadge` (عمومی) به `ReviewSetupComponents.kt` (۲۳۶ خط) در همان پکیج `ui/screens/` منتقل شدند.
+
+---
+
+## ۱۱. موج نوزدهم ماژولارسازی (`Android 7.7` / کد ساخت `1001` و سرور PHP · `D129`)
+
+در ادامهٔ استانداردسازی اصولی فایل‌های سنگین، **۷ فایل کاتلین اندروید** و **۵ سرویس PHP سرور** بدون تغییر رفتار زمان اجرا، بدون حذف هیچ فایل قدیمی و با حفظ ۱۰۰٪ رابط‌های عمومی، پرس‌وجوهای Room و برچسب‌های Compose (`testTag`) به ماژول‌های تخصصی هم‌پکیج تفکیک شدند:
+
+| فایل اصلی | خطوط بعد از تفکیک | ماژول‌های جدید استخراج‌شده (هم‌پکیج) |
+|---|---:|---|
+| `domain/algorithm/PersianLibraryAuditHelper.kt` | ۳۵۸ | `PersianAuditFixHelper.kt` (`۷۶۴` خط) |
+| `domain/text/TextUtilities.kt` | ۳۰۴ | `SpanishPunctuationNormalizer.kt` (`۱۴۱` خط) و `PersianTextNormalizationHelper.kt` (`۴۷۳` خط) |
+| `data/local/dao/LearningDao.kt` | ۷۵۳ | `LearningDaoModels.kt` (`۳۴` خط) + فشرده‌سازی امن پوشش‌دهنده‌های کوئری |
+| `data/repository/SeedImporter.kt` | ۵۶۹ | `SeedConceptMigrationPlanner.kt` (`۴۹۰` خط) |
+| `ui/viewmodel/MainViewModel.kt` | ۷۸۷ | `Screen.kt` (`۳۱` خط) و `MainViewModelDependencies.kt` (`۱۷۰` خط) |
+| `ui/screens/ReviewSetupScreen.kt` | ۲۸۸ | `ReviewSetupSections.kt` (`۷۶۹` خط) |
+| `ui/screens/ProgressScreen.kt` | ۲۴۱ | `ProgressScreenCards.kt` (`۷۳۹` خط) |
+| `src/Services/SyncService.php` | ۷۹۷ | `SyncPushBatchHelper.php` (`۲۰۲` خط) و `SyncUserCardStateApplierHelper.php` (`۱۷۹` خط) |
+| `src/Services/SyncReviewApplierHelper.php` | ۴۹۸ | `SyncReviewHistoryApplierHelper.php` (`۵۵۴` خط) |
+| `src/Services/AppVersionService.php` | ۳۹۵ | `AppVersionApkInspectorHelper.php` (`۵۱۸` خط) |
+| `src/Services/VocabularyQueryService.php` | ۶۱۳ | `VocabularyCatalogFeedHelper.php` (`۳۵۰` خط) |
+| `src/Services/DualIdIntegrityAuditService.php` | ۳۸۸ | `DualIdIntegrityTableHelper.php` (`۵۱۷` خط — ۱۰۰٪ فقط‌خواندنی) |
+
+- **هم‌ترازی نسخه:** نسخهٔ اندروید به **`7.7`** (`versionCode = 1001`) ارتقا و در تمام فایل‌های مرجع هم‌تراز شد.
+- **راستی‌آزمایی محلی:** `python3 scripts/bump_android_version.py --check-sync` موفق، **`174/174`** تست Node و **`106/107`** تست Python سبز (تنها مورد نیازمند اجرای `scripts/prepare_seed.py`)؛ اجرای `./gradlew testDebugUnitTest` و آزمون‌های CLI سرور PHP در CI گیت‌هاب انجام می‌شود.
+

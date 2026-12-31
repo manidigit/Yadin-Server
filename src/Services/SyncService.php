@@ -32,8 +32,6 @@ final class SyncService
     ];
 
     private const ALLOWED_DIRECTIONS = ['NORMAL', 'REVERSE'];
-    private const ALLOWED_STAGES = ['DAILY', 'WEEKLY', 'MONTHLY', 'LEARNED'];
-    private const ALLOWED_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'VERY_HARD'];
     private ?bool $hasHistoryQuotaColumns = null;
     private ?bool $hasAggregateTables = null;
     private ?bool $hasUserCardStateTable = null;
@@ -153,170 +151,22 @@ final class SyncService
         $this->conceptLangCache = [];
 
         try {
-            // Prefetch existing idempotency records in batches to eliminate per-op SELECT N+1 round-trips (ACT-03).
-            $this->prefetchedOps = SyncPayloadFormatters::prefetchOperations($this->pdo, $userId, $operations);
-
-            foreach ($operations as $idx => $rawOp) {
-                if (!is_array($rawOp)) {
-                    $results[] = [
-                        'index' => $idx,
-                        'operationId' => null,
-                        'status' => 'rejected',
-                        'code' => 'VALIDATION_ERROR',
-                        'message' => 'Operation entry must be a JSON object.',
-                    ];
-                    continue;
+            $batchResult = SyncPushBatchHelper::executeOperations(
+                $this->pdo,
+                $userId,
+                $deviceId,
+                $operations,
+                self::FORBIDDEN_GLOBAL_TYPES,
+                $now,
+                fn(int $idx, string $opIdRaw, string $entityType, string $entityId, string $operation, ?int $baseVersion, array $payload): array =>
+                    $this->dispatchOperation($userId, $deviceId, $idx, $opIdRaw, $entityType, $entityId, $operation, $baseVersion, $payload, $now),
+                $this->cachePrefetchedOp(...),
+                function (): void {
+                    $this->conceptIdCache = [];
                 }
-
-                $opIdRaw = is_string($rawOp['operationId'] ?? null) ? strtolower(trim($rawOp['operationId'])) : '';
-                if (!Uuid::isValid($opIdRaw)) {
-                    $results[] = [
-                        'index' => $idx,
-                        'operationId' => $opIdRaw !== '' ? $opIdRaw : null,
-                        'status' => 'rejected',
-                        'code' => 'VALIDATION_ERROR',
-                        'message' => 'operationId must be a valid UUID.',
-                    ];
-                    continue;
-                }
-
-                $entityType = is_string($rawOp['entityType'] ?? null) ? strtolower(trim($rawOp['entityType'])) : '';
-                $entityId = is_string($rawOp['entityId'] ?? null) ? trim($rawOp['entityId']) : '';
-                $operation = is_string($rawOp['operation'] ?? null) ? strtolower(trim($rawOp['operation'])) : 'upsert';
-                $baseVersion = array_key_exists('baseVersion', $rawOp) && $rawOp['baseVersion'] !== null
-                    ? (is_int($rawOp['baseVersion']) ? $rawOp['baseVersion'] : -1)
-                    : null;
-                $payload = is_array($rawOp['payload'] ?? null) ? $rawOp['payload'] : [];
-
-                // Idempotency check by (user_id, operation_id) from batched prefetch cache
-                if (isset($this->prefetchedOps[$opIdRaw])) {
-                    $existingOp = $this->prefetchedOps[$opIdRaw];
-                    $cached = is_string($existingOp['result_json']) && $existingOp['result_json'] !== ''
-                        ? json_decode($existingOp['result_json'], true)
-                        : null;
-                    if (!is_array($cached)) {
-                        $cached = [
-                            'entityType' => (string) $existingOp['entity_type'],
-                            'entityId' => (string) $existingOp['entity_id'],
-                        ];
-                    }
-                    $results[] = array_merge(
-                        $cached,
-                        [
-                            'index' => $idx,
-                            'operationId' => $opIdRaw,
-                            'status' => 'duplicate',
-                        ]
-                    );
-                    continue;
-                }
-
-                if (in_array($entityType, self::FORBIDDEN_GLOBAL_TYPES, true)) {
-                    $res = [
-                        'index' => $idx,
-                        'operationId' => $opIdRaw,
-                        'entityType' => $entityType,
-                        'entityId' => $entityId,
-                        'status' => 'rejected',
-                        'code' => 'FORBIDDEN_ENTITY_TYPE',
-                        'message' => 'Global vocabulary cannot be modified through personal sync.',
-                    ];
-                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
-                    $results[] = $res;
-                    continue;
-                }
-
-                if ($entityId === '' || strlen($entityId) > 64) {
-                    $safeEntityId = substr($entityId, 0, 64);
-                    $res = [
-                        'index' => $idx,
-                        'operationId' => $opIdRaw,
-                        'entityType' => $entityType,
-                        'entityId' => $entityId,
-                        'status' => 'rejected',
-                        'code' => 'VALIDATION_ERROR',
-                        'message' => 'entityId must be between 1 and 64 characters.',
-                    ];
-                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $safeEntityId, $operation, 'rejected', $res, $now);
-                    $this->cachePrefetchedOp($opIdRaw, $entityType, $safeEntityId, 'rejected', $res);
-                    $results[] = $res;
-                    continue;
-                }
-
-                if ($baseVersion !== null && $baseVersion < 0) {
-                    $res = [
-                        'index' => $idx,
-                        'operationId' => $opIdRaw,
-                        'entityType' => $entityType,
-                        'entityId' => $entityId,
-                        'status' => 'rejected',
-                        'code' => 'VALIDATION_ERROR',
-                        'message' => 'baseVersion must be a non-negative integer.',
-                    ];
-                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
-                    $results[] = $res;
-                    continue;
-                }
-
-                $this->pdo->beginTransaction();
-                try {
-                    $res = match ($entityType) {
-                        'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
-                        'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
-                        'focus_concept' => $this->applyFocusConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'user_card_state' => $this->applyUserCardState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now, $deviceId),
-                        'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
-                        'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
-                        'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
-                        default => [
-                            'index' => $idx,
-                            'operationId' => $opIdRaw,
-                            'entityType' => $entityType,
-                            'entityId' => $entityId,
-                            'status' => 'rejected',
-                            'code' => 'UNSUPPORTED_ENTITY_TYPE',
-                            'message' => "Unsupported sync entityType: {$entityType}.",
-                        ],
-                    };
-
-                    $status = (string) $res['status'];
-                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, $status, $res, $now);
-                    $this->pdo->commit();
-                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, $status, $res);
-                    if ($entityType === 'personal_concept' && $status === 'applied') {
-                        $this->conceptIdCache = [];
-                    }
-                    $results[] = $res;
-                } catch (ApiException $e) {
-                    if ($this->pdo->inTransaction()) {
-                        $this->pdo->rollBack();
-                    }
-                    $res = [
-                        'index' => $idx,
-                        'operationId' => $opIdRaw,
-                        'entityType' => $entityType,
-                        'entityId' => $entityId,
-                        'status' => 'rejected',
-                        'code' => $e->errorCode,
-                        'message' => $e->getMessage(),
-                    ];
-                    $this->recordOperation($userId, $deviceId, $opIdRaw, $entityType, $entityId, $operation, 'rejected', $res, $now);
-                    $this->cachePrefetchedOp($opIdRaw, $entityType, $entityId, 'rejected', $res);
-                    $results[] = $res;
-                } catch (\Throwable $e) {
-                    if ($this->pdo->inTransaction()) {
-                        $this->pdo->rollBack();
-                    }
-                    throw $e;
-                }
-            }
+            );
+            $this->prefetchedOps = $batchResult['prefetchedOps'];
+            $results = $batchResult['results'];
         } finally {
             $this->inPushBatch = false;
             $this->prefetchedOps = [];
@@ -342,6 +192,44 @@ final class SyncService
             'latestCursor' => (string) $latestSeq,
             'serverTime' => gmdate(DATE_ATOM),
         ];
+    }
+
+    /** @param array<string, mixed> $payload @return array<string, mixed> */
+    private function dispatchOperation(
+        int $userId,
+        ?int $deviceId,
+        int $idx,
+        string $opIdRaw,
+        string $entityType,
+        string $entityId,
+        string $operation,
+        ?int $baseVersion,
+        array $payload,
+        string $now
+    ): array {
+        return match ($entityType) {
+            'personal_category' => $this->applyPersonalCategory($userId, $idx, $opIdRaw, $entityId, $operation, $payload),
+            'personal_concept' => $this->applyPersonalConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload),
+            'focus_concept' => $this->applyFocusConcept($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'personal_relation' => $this->applyPersonalRelation($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'learning_state' => $this->applyLearningState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'difficulty_state' => $this->applyDifficultyState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'user_card_state' => $this->applyUserCardState($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now, $deviceId),
+            'review_session' => $this->applyReviewSession($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'review_session_item' => $this->applyReviewSessionItem($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            'review_history' => $this->applyReviewHistory($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now, $deviceId),
+            'achievement' => $this->applyAchievement($userId, $idx, $opIdRaw, $entityId, $operation, $payload, $now),
+            'user_setting' => $this->applyUserSetting($userId, $idx, $opIdRaw, $entityId, $operation, $baseVersion, $payload, $now),
+            default => [
+                'index' => $idx,
+                'operationId' => $opIdRaw,
+                'entityType' => $entityType,
+                'entityId' => $entityId,
+                'status' => 'rejected',
+                'code' => 'UNSUPPORTED_ENTITY_TYPE',
+                'message' => "Unsupported sync entityType: {$entityType}.",
+            ],
+        };
     }
 
     /**
@@ -598,18 +486,25 @@ final class SyncService
         if ($conceptInternalId === null) {
             return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'CONCEPT_NOT_FOUND', 'Concept not found or inaccessible.');
         }
-        $direction = strtoupper(trim((string) ($payload['direction'] ?? 'NORMAL')));
-        if (!in_array($direction, self::ALLOWED_DIRECTIONS, true)) {
-            $direction = 'NORMAL';
-        }
-        $stage = strtoupper(trim((string) ($payload['stage'] ?? 'DAILY')));
-        if (!in_array($stage, self::ALLOWED_STAGES, true)) {
-            $stage = 'DAILY';
-        }
-        $difficulty = strtoupper(trim((string) ($payload['difficulty'] ?? 'EASY')));
-        if (!in_array($difficulty, self::ALLOWED_DIFFICULTIES, true)) {
-            $difficulty = 'EASY';
-        }
+        $f = SyncUserCardStateApplierHelper::normalizeFields($payload);
+        $direction = $f['direction'];
+        $stage = $f['stage'];
+        $difficulty = $f['difficulty'];
+        $nextReviewDay = $f['nextReviewDay'];
+        $lastReviewedDay = $f['lastReviewedDay'];
+        $sm2Reps = $f['sm2Reps'];
+        $sm2Ef = $f['sm2Ef'];
+        $sm2Int = $f['sm2Int'];
+        $fsrsStab = $f['fsrsStab'];
+        $fsrsDiff = $f['fsrsDiff'];
+        $fsrsReps = $f['fsrsReps'];
+        $fsrsLapses = $f['fsrsLapses'];
+        $fsrsState = $f['fsrsState'];
+        $cc = $f['cc'];
+        $cw = $f['cw'];
+        $vh = $f['vh'];
+        $clientUpdatedAt = $f['clientUpdatedAt'];
+        $attemptAt = $f['attemptAt'];
         $rawPromptLang = is_string($payload['promptLanguage'] ?? null) ? $payload['promptLanguage'] : null;
         $rawTargetLang = is_string($payload['targetLanguage'] ?? null) ? $payload['targetLanguage'] : null;
         $pair = $this->resolveLanguagePair($direction, $rawPromptLang, $rawTargetLang, $this->lookupConceptLanguage($conceptInternalId));
@@ -618,44 +513,17 @@ final class SyncService
         if ($promptLang === $targetLang) {
             return $this->rejected($idx, $opId, 'user_card_state', $entityId, 'VALIDATION_ERROR', 'promptLanguage and targetLanguage must be distinct.');
         }
-        $nextReviewDay = is_string($payload['nextReviewDay'] ?? null) && $payload['nextReviewDay'] !== '' ? substr(trim($payload['nextReviewDay']), 0, 10) : null;
-        $lastReviewedDay = is_string($payload['lastReviewedDay'] ?? null) && $payload['lastReviewedDay'] !== '' ? substr(trim($payload['lastReviewedDay']), 0, 10) : null;
-        $sm2Reps = max(0, (int) ($payload['sm2Repetitions'] ?? 0));
-        $sm2Ef = (float) ($payload['sm2EasinessFactor'] ?? 2.5);
-        $sm2Int = max(0, (int) ($payload['sm2IntervalDays'] ?? 0));
-        $fsrsStab = (float) ($payload['fsrsStability'] ?? 0.0);
-        $fsrsDiff = (float) ($payload['fsrsDifficulty'] ?? 5.0);
-        $fsrsReps = max(0, (int) ($payload['fsrsReps'] ?? 0));
-        $fsrsLapses = max(0, (int) ($payload['fsrsLapses'] ?? 0));
-        $fsrsState = max(0, (int) ($payload['fsrsState'] ?? 0));
-        $cc = max(0, (int) ($payload['difficultyConsecutiveCorrect'] ?? 0));
-        $cw = max(0, (int) ($payload['difficultyConsecutiveWrong'] ?? 0));
-        $vh = !empty($payload['hasReachedVeryHard']) ? 1 : 0;
-        $clientUpdatedAt = max(0, (int) ($payload['clientUpdatedAt'] ?? 0));
-        $attemptAt = max(0, (int) ($payload['lastAttemptAt'] ?? $clientUpdatedAt));
         $devId = $deviceId ?? 0;
 
         $hasPromptCols = $this->userCardStateHasPromptColumns();
-        if ($hasPromptCols) {
-            $sel = $this->pdo->prepare(
-                'SELECT * FROM user_card_state WHERE user_id = :uid AND prompt_entry_id = :peid AND target_language = :tlang LIMIT 1'
-            );
-            $sel->execute(['uid' => $userId, 'peid' => $conceptInternalId, 'tlang' => $targetLang]);
-            $existing = $sel->fetch(PDO::FETCH_ASSOC);
-            if ($existing === false) {
-                $legacySel = $this->pdo->prepare(
-                    'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-                );
-                $legacySel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-                $existing = $legacySel->fetch(PDO::FETCH_ASSOC);
-            }
-        } else {
-            $sel = $this->pdo->prepare(
-                'SELECT * FROM user_card_state WHERE user_id = :uid AND concept_id = :cid AND direction = :dir LIMIT 1'
-            );
-            $sel->execute(['uid' => $userId, 'cid' => $conceptInternalId, 'dir' => $direction]);
-            $existing = $sel->fetch(PDO::FETCH_ASSOC);
-        }
+        $existing = SyncUserCardStateApplierHelper::fetchExistingRow(
+            $this->pdo,
+            $hasPromptCols,
+            $userId,
+            $conceptInternalId,
+            $direction,
+            $targetLang
+        );
 
         if ($existing !== false) {
             $effectivePubId = (string) $existing['public_id'];
@@ -668,7 +536,6 @@ final class SyncService
             $totalCorrect = (int) $existing['total_correct'];
             $lapses = (int) $existing['lapses'];
 
-            // Only advance scheduling fields if incoming attempt timestamp wins tie-breaker (or matches).
             $existingDeletedAt = $existing['deleted_at'] ?? null;
             $allowResurrect = $existingDeletedAt === null
                 || $attemptAt > $prevAt
@@ -676,26 +543,9 @@ final class SyncService
             $acceptSchedule = $allowResurrect && (($attemptAt > $prevAt) || ($attemptAt === $prevAt && $devId >= $prevDev) || $prevAt === 0);
             if ($acceptSchedule) {
                 $newRev = ((int) $existing['rev']) + 1;
-                $this->pdo->prepare(
-                    'UPDATE user_card_state
-                     SET stage = :stage, next_review_day = :next_day, last_reviewed_day = :last_day,
-                         sm2_repetitions = :sm2_reps, sm2_easiness_factor = :sm2_ef, sm2_interval_days = :sm2_int,
-                         fsrs_stability = :fsrs_stab, fsrs_difficulty = :fsrs_diff, fsrs_reps = :fsrs_reps,
-                         fsrs_lapses = :fsrs_lapses, fsrs_state = :fsrs_state,
-                         difficulty = :diff, difficulty_consecutive_correct = :cc, difficulty_consecutive_wrong = :cw,
-                         has_reached_very_hard = :vh, last_attempt_at = :lat, last_device_id = :ldev,
-                         rev = :rev, client_updated_at = :cuat, deleted_at = NULL, updated_at = :now
-                     WHERE id = :id AND user_id = :uid'
-                )->execute([
-                    'stage' => $stage, 'next_day' => $nextReviewDay, 'last_day' => $lastReviewedDay,
-                    'sm2_reps' => $sm2Reps, 'sm2_ef' => $sm2Ef, 'sm2_int' => $sm2Int,
-                    'fsrs_stab' => $fsrsStab, 'fsrs_diff' => $fsrsDiff, 'fsrs_reps' => $fsrsReps,
-                    'fsrs_lapses' => $fsrsLapses, 'fsrs_state' => $fsrsState,
-                    'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $effectiveVh,
-                    'lat' => $attemptAt, 'ldev' => $devId,
-                    'rev' => $newRev, 'cuat' => $effectiveClientUpdatedAt,
-                    'now' => $now, 'id' => (int) $existing['id'], 'uid' => $userId,
-                ]);
+                SyncUserCardStateApplierHelper::updateScheduledRow(
+                    $this->pdo, $userId, (int) $existing['id'], $f, $effectiveVh, $devId, $newRev, $effectiveClientUpdatedAt, $now
+                );
                 $record = [
                     'id' => $effectivePubId,
                     'conceptId' => $conceptPubId,
@@ -750,43 +600,11 @@ final class SyncService
                 $newRev = (int) $existing['rev'];
             }
         } else {
-            $effectivePubId = Uuid::isValid($entityId) ? strtolower($entityId) : Uuid::v4();
+            $effectivePubId = SyncUserCardStateApplierHelper::insertNewRow(
+                $this->pdo, $hasPromptCols, $userId, $conceptInternalId, $conceptPubId, $entityId,
+                $promptLang, $targetLang, $f, $devId, $now
+            );
             $newRev = 1;
-            $extraCol = $hasPromptCols ? ', prompt_entry_id, prompt_language' : '';
-            $extraVal = $hasPromptCols ? ', :peid, :plang' : '';
-            $insParams = [
-                'pub' => $effectivePubId, 'uid' => $userId, 'cid' => $conceptInternalId, 'cpub' => $conceptPubId,
-                'dir' => $direction, 'tlang' => $targetLang,
-                'stage' => $stage, 'next_day' => $nextReviewDay, 'last_day' => $lastReviewedDay,
-                'sm2_reps' => $sm2Reps, 'sm2_ef' => $sm2Ef, 'sm2_int' => $sm2Int,
-                'fsrs_stab' => $fsrsStab, 'fsrs_diff' => $fsrsDiff, 'fsrs_reps' => $fsrsReps,
-                'fsrs_lapses' => $fsrsLapses, 'fsrs_state' => $fsrsState,
-                'diff' => $difficulty, 'cc' => $cc, 'cw' => $cw, 'vh' => $vh,
-                'fsrs_lapses2' => $fsrsLapses, 'lat' => $attemptAt, 'ldev' => $devId,
-                'cuat' => $clientUpdatedAt, 'now' => $now, 'now2' => $now,
-            ];
-            if ($hasPromptCols) {
-                $insParams['peid'] = $conceptInternalId;
-                $insParams['plang'] = $promptLang;
-            }
-            $this->pdo->prepare(
-                "INSERT INTO user_card_state
-                    (public_id, user_id, concept_id, concept_public_id, direction, target_language{$extraCol},
-                     stage, next_review_day, last_reviewed_day,
-                     sm2_repetitions, sm2_easiness_factor, sm2_interval_days,
-                     fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
-                     difficulty, difficulty_consecutive_correct, difficulty_consecutive_wrong, has_reached_very_hard,
-                     total_reviews, total_correct, lapses, last_attempt_at, last_device_id,
-                     rev, client_updated_at, deleted_at, created_at, updated_at)
-                 VALUES
-                    (:pub, :uid, :cid, :cpub, :dir, :tlang{$extraVal},
-                     :stage, :next_day, :last_day,
-                     :sm2_reps, :sm2_ef, :sm2_int,
-                     :fsrs_stab, :fsrs_diff, :fsrs_reps, :fsrs_lapses, :fsrs_state,
-                     :diff, :cc, :cw, :vh,
-                     0, 0, :fsrs_lapses2, :lat, :ldev,
-                     1, :cuat, NULL, :now, :now2)"
-            )->execute($insParams);
             $record = [
                 'id' => $effectivePubId, 'conceptId' => $conceptPubId, 'promptEntryId' => $conceptPubId,
                 'promptLanguage' => $promptLang, 'direction' => $direction, 'targetLanguage' => $targetLang,

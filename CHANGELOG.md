@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.7 — 2026-12-31
+
+<!-- android:7.7:fa -->
+ماژولارکردن موج نوزدهم در فایل‌های سنگین اندروید بدون تغییر رفتار: جداسازی PersianAuditFixHelper، PersianTextNormalizationHelper، SpanishPunctuationNormalizer، LearningDaoModels، SeedConceptMigrationPlanner، Screen، MainViewModelGraph، ReviewSetupSections و ProgressScreenCards
+<!-- /android -->
+
+<!-- android:7.7:en -->
+Wave 19 principled modularization across 7 heavy Android files without behavior changes: extracted PersianAuditFixHelper, PersianTextNormalizationHelper, SpanishPunctuationNormalizer, LearningDaoModels, SeedConceptMigrationPlanner, Screen, MainViewModelGraph, ReviewSetupSections, and ProgressScreenCards
+<!-- /android -->
+
 ## Android 7.6 — 2026-12-30
 
 <!-- android:7.6:fa -->

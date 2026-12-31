@@ -10,28 +10,18 @@ import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.manidigit.yadin.data.local.dao.DayCountRaw
-import com.manidigit.yadin.data.local.database.YadinDatabase
 import com.manidigit.yadin.data.local.entity.AchievementEntity
 import com.manidigit.yadin.data.remote.CloudAccountSession
-import com.manidigit.yadin.data.remote.CloudApiClient
-import com.manidigit.yadin.data.remote.CloudAuthStore
 import com.manidigit.yadin.data.remote.CloudSyncState
 import com.manidigit.yadin.data.repository.AppUpdateState
 import com.manidigit.yadin.data.repository.BackupExportFormat
 import com.manidigit.yadin.data.repository.BackupOptions
 import com.manidigit.yadin.data.repository.BackupRepository
 import com.manidigit.yadin.data.repository.BackupType
-import com.manidigit.yadin.data.repository.RemoteAppUpdateRepository
-import com.manidigit.yadin.data.repository.RemoteSeedUpdateRepository
 import com.manidigit.yadin.data.repository.ReviewFilters
 import com.manidigit.yadin.data.repository.ReviewRepository
-import com.manidigit.yadin.data.repository.SeedImporter
 import com.manidigit.yadin.data.repository.SeedUpdateState
-import com.manidigit.yadin.data.repository.SettingsRepository
-import com.manidigit.yadin.data.repository.VocabularyCorrectionRepository
 import com.manidigit.yadin.data.repository.VocabularyRepository
-import com.manidigit.yadin.data.sync.CloudSyncManager
-import com.manidigit.yadin.data.sync.SyncOutboxRecorder
 import com.manidigit.yadin.domain.algorithm.Sm2Quality
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
@@ -57,33 +47,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * نمایشگرهای مختلف برنامه در ساختار درختی ناوبری
- */
-sealed class Screen {
-    object Splash : Screen()
-    object Home : Screen()
-    data class ReviewSetup(
-        val initialType: ReviewType = ReviewType.RANDOM,
-        val initialDifficulties: Set<VocabularyDifficulty> = emptySet(),
-        val initialOnlyFocused: Boolean = false,
-        val initialFreePracticeFocus: Boolean = false
-    ) : Screen()
-    object Flashcard : Screen()
-    object Quiz : Screen()
-    object SessionSummary : Screen()
-    object Library : Screen()
-    data class WordDetailScreen(val conceptId: String) : Screen()
-    data class EditWordScreen(val conceptId: String? = null) : Screen()
-    object ImportPreview : Screen()
-    object ImportReview : Screen()
-    object ProgressStats : Screen()
-    object Settings : Screen()
-    object Backup : Screen()
-    object Help : Screen()
-    object About : Screen()
-}
-
-/**
  * هماهنگ‌کننده اصلی و نمای بیرونی معماری (Composite Facade & Root ViewModel)
  *
  * حل مسئله ساختاری ISS-27 (شکستن God ViewModel به ماژول‌های مجزا):
@@ -106,114 +69,19 @@ sealed class Screen {
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- زیرساخت داده، همگام‌سازی ابری و مخازن ---
-    private val db = YadinDatabase.getInstance(application)
-    private val cloudAuthStore = CloudAuthStore(application)
-    private val syncOutboxRecorder = SyncOutboxRecorder(db.syncDao()) {
-        cloudAuthStore.currentSession?.user?.id.orEmpty().trim()
-    }
-    private val cloudApiClient = CloudApiClient(cloudAuthStore)
-
-    private val correctionBundleLoader: () -> List<String> = {
-        val am = application.assets
-        (am.list("corrections") ?: emptyArray()).filter { it.endsWith(".json") }.sorted().map { name ->
-            am.open("corrections/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }
-    }
-    private val vocabularyCorrections = VocabularyCorrectionRepository(
-        db, db.conceptDao(), db.learningDao(), syncOutboxRecorder, correctionBundleLoader
-    )
-
-    private val cloudSyncManager = CloudSyncManager(
-        database = db,
-        authStore = cloudAuthStore,
-        apiClient = cloudApiClient,
-        vocabularyCorrectionRepository = vocabularyCorrections
-    )
-
-    private val settingsRepo = SettingsRepository(db.settingsDao(), syncOutboxRecorder)
-    val vocabularyRepo = VocabularyRepository(
-        database = db,
-        conceptDao = db.conceptDao(),
-        learningDao = db.learningDao(),
-        reviewSessionDao = db.reviewSessionDao(),
-        syncOutboxRecorder = syncOutboxRecorder,
-        corrections = vocabularyCorrections,
-        correctionBundleLoader = correctionBundleLoader,
-        cloudApiClient = cloudApiClient
-    )
-    val reviewRepo = ReviewRepository(
-        conceptDao = db.conceptDao(),
-        learningDao = db.learningDao(),
-        reviewSessionDao = db.reviewSessionDao(),
-        achievementDao = db.achievementDao(),
-        database = db,
-        settingsDao = db.settingsDao(),
-        syncOutboxRecorder = syncOutboxRecorder
-    )
-    private val seedImporter = SeedImporter(
-        context = application,
-        database = db,
-        conceptDao = db.conceptDao(),
-        learningDao = db.learningDao(),
-        achievementDao = db.achievementDao(),
-        syncOutboxRecorder = syncOutboxRecorder,
-        vocabularyCorrectionRepository = vocabularyCorrections
-    )
-    val backupRepo = BackupRepository(
-        application,
-        db,
-        db.conceptDao(),
-        db.learningDao(),
-        db.reviewSessionDao(),
-        db.settingsDao(),
-        db.achievementDao()
-    )
-
-    private val remoteSeedUpdateRepo = RemoteSeedUpdateRepository(
-        context = application,
-        seedImporter = seedImporter,
-        backupRepository = backupRepo,
-        cloudApiClient = cloudApiClient,
-        database = db,
-        cloudSyncManager = cloudSyncManager,
-        vocabularyCorrectionRepository = vocabularyCorrections
-    )
-
-    private val remoteAppUpdateRepo = RemoteAppUpdateRepository(
-        context = application,
-        authStore = cloudAuthStore
-    )
-
-    val subscriptionCoordinator = com.manidigit.yadin.domain.subscription.SubscriptionCoordinator(
-        context = application,
-        scope = viewModelScope,
-        cloudAuthStore = cloudAuthStore,
-        cloudApiClient = cloudApiClient,
-        reviewSessionDao = db.reviewSessionDao()
-    )
+    private val graph = MainViewModelGraph(application, viewModelScope)
+    private val cloudSyncManager = graph.cloudSyncManager
+    val vocabularyRepo: VocabularyRepository = graph.vocabularyRepo
+    val reviewRepo: ReviewRepository = graph.reviewRepo
+    val backupRepo: BackupRepository = graph.backupRepo
+    private val remoteAppUpdateRepo = graph.remoteAppUpdateRepo
+    val subscriptionCoordinator = graph.subscriptionCoordinator
 
     // --- زیر-ویومدل‌های تفکیک‌شده طبق اصول SOLID (ISS-27) ---
-    val reviewVm = ReviewViewModel(
-        reviewRepo = reviewRepo,
-        externalScope = viewModelScope,
-        application = application,
-        subscriptionProvider = { subscriptionCoordinator.currentEvaluation() }
-    )
-    val libraryVm = LibraryViewModel(vocabularyRepo, viewModelScope, application)
-    val statisticsVm = StatisticsViewModel(vocabularyRepo, reviewRepo, viewModelScope)
-    val settingsVm = SettingsViewModel(
-        application = application,
-        settingsRepo = settingsRepo,
-        backupRepo = backupRepo,
-        externalScope = viewModelScope,
-        seedImporter = seedImporter,
-        remoteSeedUpdateRepo = remoteSeedUpdateRepo,
-        remoteAppUpdateRepo = remoteAppUpdateRepo,
-        cloudAuthStore = cloudAuthStore,
-        cloudApiClient = cloudApiClient,
-        cloudSyncManager = cloudSyncManager,
-        subscriptionCoordinator = subscriptionCoordinator
-    )
+    val reviewVm: ReviewViewModel = graph.reviewVm
+    val libraryVm: LibraryViewModel = graph.libraryVm
+    val statisticsVm: StatisticsViewModel = graph.statisticsVm
+    val settingsVm: SettingsViewModel = graph.settingsVm
 
     // ==========================================
     // ناوبری و وضعیت صفحات
@@ -355,41 +223,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun initializeDatabase() {
         viewModelScope.launch {
             try {
-                if (seedImporter.shouldImportSeed()) {
-                    _isSeeding.value = true
-                    seedImporter.importSeedIfNeeded { progress, msg ->
+                graph.runDatabaseInitialization(
+                    onSeedStarting = { _isSeeding.value = true },
+                    onSeedProgress = { progress, msg ->
                         _seedProgress.value = progress
                         _seedMessage.value = msg
                     }
-                }
-                seedImporter.repairBilingualCatalogIfNeeded()
-                val cutoverFixedKey = "v5CutoverReadyKeyFixed"
-                if (db.settingsDao().getSetting(cutoverFixedKey) != "true") {
-                    val existingMode = db.settingsDao().getSetting(com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE)
-                    if (existingMode.isNullOrBlank() || existingMode.equals("legacy", ignoreCase = true)) {
-                        db.settingsDao().setSetting(
-                            com.manidigit.yadin.data.local.entity.SettingEntity(
-                                com.manidigit.yadin.domain.config.V5CutoverConfig.KEY_REVIEW_MODE,
-                                com.manidigit.yadin.domain.config.BilingualReviewCutoverMode.BILINGUAL.wireValue
-                            )
-                        )
-                    }
-                    db.settingsDao().setSetting(
-                        com.manidigit.yadin.data.local.entity.SettingEntity(cutoverFixedKey, "true")
-                    )
-                }
-                reviewRepo.abandonOrphanActiveSessions()
-                cloudSyncManager.cleanUpOutboxQueue()
-                val recoveredFromBackup = seedImporter.recoverMissingHistoryFromLocalBackupsIfNeeded()
-                if (recoveredFromBackup > 0) {
-                    cloudSyncManager.cleanUpOutboxQueue()
-                }
-                try {
-                    val copied = vocabularyRepo.applyPendingVocabularyCorrections()
-                    if (copied > 0) {
-                        cloudSyncManager.cleanUpOutboxQueue()
-                    }
-                } catch (_: Exception) {}
+                )
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
