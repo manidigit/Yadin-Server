@@ -3,97 +3,97 @@ package com.manidigit.yadin.ui.theme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.AssignmentTurnedIn
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CheckCircleOutline
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CompareArrows
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FileOpen
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.Flip
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderSpecial
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.filled.WorkspacePremium
+import com.manidigit.yadin.ui.theme.icons.IconAccessTime
+import com.manidigit.yadin.ui.theme.icons.IconAssignmentTurnedIn
+import com.manidigit.yadin.ui.theme.icons.IconAutoAwesome
+import com.manidigit.yadin.ui.theme.icons.IconAutoFixHigh
+import com.manidigit.yadin.ui.theme.icons.IconBarChart
+import com.manidigit.yadin.ui.theme.icons.IconBolt
+import com.manidigit.yadin.ui.theme.icons.IconCalendarMonth
+import com.manidigit.yadin.ui.theme.icons.IconCancel
+import com.manidigit.yadin.ui.theme.icons.IconCategory
+import com.manidigit.yadin.ui.theme.icons.IconChat
+import com.manidigit.yadin.ui.theme.icons.IconCheckCircleOutline
+import com.manidigit.yadin.ui.theme.icons.IconChecklist
+import com.manidigit.yadin.ui.theme.icons.IconCloudDownload
+import com.manidigit.yadin.ui.theme.icons.IconCloudUpload
+import com.manidigit.yadin.ui.theme.icons.IconCode
+import com.manidigit.yadin.ui.theme.icons.IconCompareArrows
+import com.manidigit.yadin.ui.theme.icons.IconDarkMode
+import com.manidigit.yadin.ui.theme.icons.IconDataObject
+import com.manidigit.yadin.ui.theme.icons.IconDeleteForever
+import com.manidigit.yadin.ui.theme.icons.IconDescription
+import com.manidigit.yadin.ui.theme.icons.IconDiamond
+import com.manidigit.yadin.ui.theme.icons.IconDirectionsBus
+import com.manidigit.yadin.ui.theme.icons.IconEco
+import com.manidigit.yadin.ui.theme.icons.IconEmojiEvents
+import com.manidigit.yadin.ui.theme.icons.IconFactCheck
+import com.manidigit.yadin.ui.theme.icons.IconFileOpen
+import com.manidigit.yadin.ui.theme.icons.IconFileUpload
+import com.manidigit.yadin.ui.theme.icons.IconFilterList
+import com.manidigit.yadin.ui.theme.icons.IconFitnessCenter
+import com.manidigit.yadin.ui.theme.icons.IconFlight
+import com.manidigit.yadin.ui.theme.icons.IconFlip
+import com.manidigit.yadin.ui.theme.icons.IconFolderOpen
+import com.manidigit.yadin.ui.theme.icons.IconFolderSpecial
+import com.manidigit.yadin.ui.theme.icons.IconFormatListNumbered
+import com.manidigit.yadin.ui.theme.icons.IconGroups
+import com.manidigit.yadin.ui.theme.icons.IconHelpOutline
+import com.manidigit.yadin.ui.theme.icons.IconHistory
+import com.manidigit.yadin.ui.theme.icons.IconHourglassEmpty
+import com.manidigit.yadin.ui.theme.icons.IconLanguage
+import com.manidigit.yadin.ui.theme.icons.IconLibraryBooks
+import com.manidigit.yadin.ui.theme.icons.IconLightMode
+import com.manidigit.yadin.ui.theme.icons.IconLightbulb
+import com.manidigit.yadin.ui.theme.icons.IconLink
+import com.manidigit.yadin.ui.theme.icons.IconLocalFireDepartment
+import com.manidigit.yadin.ui.theme.icons.IconMenuBook
+import com.manidigit.yadin.ui.theme.icons.IconMilitaryTech
+import com.manidigit.yadin.ui.theme.icons.IconPalette
+import com.manidigit.yadin.ui.theme.icons.IconPsychology
+import com.manidigit.yadin.ui.theme.icons.IconRateReview
+import com.manidigit.yadin.ui.theme.icons.IconRestaurant
+import com.manidigit.yadin.ui.theme.icons.IconSave
+import com.manidigit.yadin.ui.theme.icons.IconSaveAlt
+import com.manidigit.yadin.ui.theme.icons.IconSchedule
+import com.manidigit.yadin.ui.theme.icons.IconSchool
+import com.manidigit.yadin.ui.theme.icons.IconShield
+import com.manidigit.yadin.ui.theme.icons.IconShoppingBag
+import com.manidigit.yadin.ui.theme.icons.IconShowChart
+import com.manidigit.yadin.ui.theme.icons.IconShuffle
+import com.manidigit.yadin.ui.theme.icons.IconSportsSoccer
+import com.manidigit.yadin.ui.theme.icons.IconStarBorder
+import com.manidigit.yadin.ui.theme.icons.IconStorage
+import com.manidigit.yadin.ui.theme.icons.IconStyle
+import com.manidigit.yadin.ui.theme.icons.IconSystemUpdate
+import com.manidigit.yadin.ui.theme.icons.IconTableChart
+import com.manidigit.yadin.ui.theme.icons.IconToday
+import com.manidigit.yadin.ui.theme.icons.IconTranslate
+import com.manidigit.yadin.ui.theme.icons.IconTrendingUp
+import com.manidigit.yadin.ui.theme.icons.IconTune
+import com.manidigit.yadin.ui.theme.icons.IconVerified
+import com.manidigit.yadin.ui.theme.icons.IconVolumeUp
+import com.manidigit.yadin.ui.theme.icons.IconWork
+import com.manidigit.yadin.ui.theme.icons.IconWorkspacePremium
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.manidigit.yadin.domain.model.AchievementCategory
@@ -118,19 +118,19 @@ open class YadinIconSet {
     // ۱. نوع محتوا / حالت مطالعه (ReviewMode)
     // =========================================================================
     /** آزمون ۴ گزینه‌ای: برگه آزمون با چک‌باکس و تیک */
-    open val modeQuiz: ImageVector = Icons.Default.FactCheck
+    open val modeQuiz: ImageVector = IconFactCheck
 
     /** فلش‌کارت تعاملی: دو کارت روی هم با زاویه ملایم */
-    open val modeFlashcard: ImageVector = Icons.Default.Style
+    open val modeFlashcard: ImageVector = IconStyle
 
     /** چرخش / پشت‌ورو کردن فلش‌کارت */
-    open val flipCard: ImageVector = Icons.Default.Flip
+    open val flipCard: ImageVector = IconFlip
 
     /** راهنمای هوشمند و نکته آموزشی */
-    open val hintLightbulb: ImageVector = Icons.Default.Lightbulb
+    open val hintLightbulb: ImageVector = IconLightbulb
 
     /** تلفظ صوتی (TTS) */
-    open val speakAudio: ImageVector = Icons.AutoMirrored.Filled.VolumeUp
+    open val speakAudio: ImageVector = IconVolumeUp
 
     open fun forReviewMode(mode: ReviewMode): ImageVector = when (mode) {
         ReviewMode.QUIZ -> modeQuiz
@@ -141,25 +141,25 @@ open class YadinIconSet {
     // ۲. دوره‌های زمانی لایتنر (Stage) و ۳. وضعیت یادگیری / فیلترهای تمرین (ReviewType)
     // =========================================================================
     /** نماد کلی جعبه لایتنر و سیستم مرور فاصله‌دار */
-    open val leitnerBox: ImageVector = Icons.Default.School
+    open val leitnerBox: ImageVector = IconSchool
 
     /** روزانه: تقویم تک‌برگی روزانه */
-    open val stageDaily: ImageVector = Icons.Default.Today
+    open val stageDaily: ImageVector = IconToday
 
     /** هفتگی: برگه تقویم هفتگی */
     open val stageWeekly: ImageVector = Icons.Default.DateRange
 
     /** ماهانه: تقویم شبکه‌ای کامل ماهانه */
-    open val stageMonthly: ImageVector = Icons.Default.CalendarMonth
+    open val stageMonthly: ImageVector = IconCalendarMonth
 
     /** یادگرفته: نشان/مدال ستاره‌دار تیک‌دار رسمی */
-    open val stageLearned: ImageVector = Icons.Default.Verified
+    open val stageLearned: ImageVector = IconVerified
 
     /** تصادفی (رندوم): دو فلش متقاطع شافل */
-    open val reviewRandom: ImageVector = Icons.Default.Shuffle
+    open val reviewRandom: ImageVector = IconShuffle
 
     /** تعداد کارت‌های هر جلسه */
-    open val sessionCardCount: ImageVector = Icons.Default.FormatListNumbered
+    open val sessionCardCount: ImageVector = IconFormatListNumbered
 
     open fun forStage(stage: Stage): ImageVector = when (stage) {
         Stage.DAILY -> stageDaily
@@ -182,19 +182,19 @@ open class YadinIconSet {
     // ۴. سطح دشواری محتوا (VocabularyDifficulty)
     // =========================================================================
     /** نماد کلی طیف و تنظیمات سطح دشواری */
-    open val difficultySpectrum: ImageVector = Icons.Default.Tune
+    open val difficultySpectrum: ImageVector = IconTune
 
     /** آسان: دایره سبز ساده با تیک */
     open val difficultyEasy: ImageVector = Icons.Default.CheckCircle
 
     /** متوسط: نماد سنجش نیمه‌پر / دو خط موج‌دار */
-    open val difficultyMedium: ImageVector = Icons.Default.Tune
+    open val difficultyMedium: ImageVector = IconTune
 
     /** سخت: شعله آتش کوچک */
-    open val difficultyHard: ImageVector = Icons.Default.LocalFireDepartment
+    open val difficultyHard: ImageVector = IconLocalFireDepartment
 
     /** خیلی سخت: صاعقه پرانرژی */
-    open val difficultyVeryHard: ImageVector = Icons.Default.Bolt
+    open val difficultyVeryHard: ImageVector = IconBolt
 
     open fun forDifficulty(difficulty: VocabularyDifficulty): ImageVector = when (difficulty) {
         VocabularyDifficulty.EASY -> difficultyEasy
@@ -207,13 +207,13 @@ open class YadinIconSet {
     // ۵. سطح مهارت کاربر در آزمون (Proficiency / QuizLevel)
     // =========================================================================
     /** مبتدی: جوانه گیاه دو‌برگی */
-    open val proficiencyBeginner: ImageVector = Icons.Default.Eco
+    open val proficiencyBeginner: ImageVector = IconEco
 
     /** نرمال: سپر دفاعی ساده */
-    open val proficiencyNormal: ImageVector = Icons.Default.Shield
+    open val proficiencyNormal: ImageVector = IconShield
 
     /** حرفه‌ای: تاج/نشان ویژه طلایی */
-    open val proficiencyProfessional: ImageVector = Icons.Default.WorkspacePremium
+    open val proficiencyProfessional: ImageVector = IconWorkspacePremium
 
     open fun forQuizLevel(level: QuizLevel): ImageVector = when (level) {
         QuizLevel.BEGINNER -> proficiencyBeginner
@@ -225,13 +225,13 @@ open class YadinIconSet {
     // ۶. آمار و فیلترهای کلمات (VocabStatType)
     // =========================================================================
     /** کل کلمات: کتابخانه / پشته‌ای از کتاب‌ها */
-    open val vocabTotal: ImageVector = Icons.AutoMirrored.Filled.LibraryBooks
+    open val vocabTotal: ImageVector = IconLibraryBooks
 
     /** تمرین‌شده‌ها: برگه با قلم و تیک تأیید */
-    open val vocabPracticed: ImageVector = Icons.Default.AssignmentTurnedIn
+    open val vocabPracticed: ImageVector = IconAssignmentTurnedIn
 
     /** تمرین‌نشده‌ها: ساعت شنی دست‌نخورده */
-    open val vocabUnpracticed: ImageVector = Icons.Default.HourglassEmpty
+    open val vocabUnpracticed: ImageVector = IconHourglassEmpty
 
     /** یادگرفته‌ها: یکپارچه با مرحله یادگرفته */
     open val vocabLearned: ImageVector
@@ -245,7 +245,7 @@ open class YadinIconSet {
         get() = leitnerBox
     open val navLibrary: ImageVector
         get() = vocabTotal
-    open val navProgress: ImageVector = Icons.Default.BarChart
+    open val navProgress: ImageVector = IconBarChart
     open val navSettings: ImageVector = Icons.Default.Settings
 
     open val back: ImageVector = Icons.AutoMirrored.Filled.ArrowBack
@@ -256,46 +256,46 @@ open class YadinIconSet {
     // ۸. آمار پیشرفته، نمودارها و دستاوردها (Analytics, Charts & Gamification)
     // =========================================================================
     /** زنجیره مطالعه روزانه (Streak) */
-    open val streakFire: ImageVector = Icons.Default.LocalFireDepartment
+    open val streakFire: ImageVector = IconLocalFireDepartment
 
     /** شاخص ماندگاری حافظه و تحلیل شناختی */
-    open val retentionBrain: ImageVector = Icons.Default.Psychology
+    open val retentionBrain: ImageVector = IconPsychology
 
     /** نمودار روند مرور روزانه */
-    open val chartTrend: ImageVector = Icons.Default.ShowChart
+    open val chartTrend: ImageVector = IconShowChart
 
     /** روند رو به رشد */
-    open val trendingUp: ImageVector = Icons.AutoMirrored.Filled.TrendingUp
+    open val trendingUp: ImageVector = IconTrendingUp
 
     /** پیش‌بینی مرورهای آینده */
-    open val forecastCalendar: ImageVector = Icons.Default.CalendarMonth
+    open val forecastCalendar: ImageVector = IconCalendarMonth
 
     /** کلمه سررسید در انتظار مرور */
-    open val dueSchedule: ImageVector = Icons.Default.Schedule
+    open val dueSchedule: ImageVector = IconSchedule
 
     /** وضعیت مرتب و بدون عقب‌افتادگی */
-    open val dueClear: ImageVector = Icons.Default.CheckCircleOutline
+    open val dueClear: ImageVector = IconCheckCircleOutline
 
     /** تحلیل عادات مطالعه و ساعات روز */
-    open val studyHabitsTime: ImageVector = Icons.Default.AccessTime
+    open val studyHabitsTime: ImageVector = IconAccessTime
 
     /** ساعت طلایی تمرکز */
     open val goldenHourStar: ImageVector = Icons.Default.Star
 
     /** تسلط به تفکیک موضوعات و دسته‌بندی‌ها */
-    open val categoryMastery: ImageVector = Icons.Default.FolderSpecial
+    open val categoryMastery: ImageVector = IconFolderSpecial
 
     /** جام دستاوردها و جشن پایان جلسه */
-    open val achievementTrophy: ImageVector = Icons.Default.EmojiEvents
+    open val achievementTrophy: ImageVector = IconEmojiEvents
 
     /** نشان‌های رتبه‌ای دستاوردها */
-    open val tierBronze: ImageVector = Icons.Default.WorkspacePremium
-    open val tierSilver: ImageVector = Icons.Default.MilitaryTech
-    open val tierGold: ImageVector = Icons.Default.EmojiEvents
-    open val tierPlatinum: ImageVector = Icons.Default.Diamond
+    open val tierBronze: ImageVector = IconWorkspacePremium
+    open val tierSilver: ImageVector = IconMilitaryTech
+    open val tierGold: ImageVector = IconEmojiEvents
+    open val tierPlatinum: ImageVector = IconDiamond
 
     /** نماد غلبه بر کلمات سخت */
-    open val achievementHardWords: ImageVector = Icons.Default.FitnessCenter
+    open val achievementHardWords: ImageVector = IconFitnessCenter
 
     open fun forAchievementTier(tier: AchievementTier): ImageVector = when (tier) {
         AchievementTier.BRONZE -> tierBronze
@@ -318,25 +318,25 @@ open class YadinIconSet {
     // =========================================================================
     // ۹. دسته‌بندی‌های موضوعی (Categories)
     // =========================================================================
-    open val categoryDefault: ImageVector = Icons.Default.Category
-    open val categoryBook: ImageVector = Icons.AutoMirrored.Filled.MenuBook
-    open val categoryTravel: ImageVector = Icons.Default.Flight
-    open val categoryFood: ImageVector = Icons.Default.Restaurant
-    open val categoryConversation: ImageVector = Icons.AutoMirrored.Filled.Chat
+    open val categoryDefault: ImageVector = IconCategory
+    open val categoryBook: ImageVector = IconMenuBook
+    open val categoryTravel: ImageVector = IconFlight
+    open val categoryFood: ImageVector = IconRestaurant
+    open val categoryConversation: ImageVector = IconChat
     open val categoryIdiom: ImageVector
         get() = hintLightbulb
-    open val categoryGrammar: ImageVector = Icons.Default.Description
-    open val categoryVerb: ImageVector = Icons.Default.Bolt
-    open val categoryWork: ImageVector = Icons.Default.Work
-    open val categoryNature: ImageVector = Icons.Default.Eco
+    open val categoryGrammar: ImageVector = IconDescription
+    open val categoryVerb: ImageVector = IconBolt
+    open val categoryWork: ImageVector = IconWork
+    open val categoryNature: ImageVector = IconEco
     open val categoryHome: ImageVector = Icons.Default.Home
-    open val categoryShopping: ImageVector = Icons.Default.ShoppingBag
-    open val categoryArt: ImageVector = Icons.Default.Palette
+    open val categoryShopping: ImageVector = IconShoppingBag
+    open val categoryArt: ImageVector = IconPalette
     open val categoryMedical: ImageVector = Icons.Default.Favorite
-    open val categoryTransport: ImageVector = Icons.Default.DirectionsBus
-    open val categoryFamily: ImageVector = Icons.Default.Groups
-    open val categorySports: ImageVector = Icons.Default.SportsSoccer
-    open val categoryNumbers: ImageVector = Icons.Default.CalendarMonth
+    open val categoryTransport: ImageVector = IconDirectionsBus
+    open val categoryFamily: ImageVector = IconGroups
+    open val categorySports: ImageVector = IconSportsSoccer
+    open val categoryNumbers: ImageVector = IconCalendarMonth
 
     open fun forCategoryName(categoryName: String?): ImageVector {
         if (categoryName == null) return categoryDefault
@@ -366,41 +366,41 @@ open class YadinIconSet {
     // =========================================================================
     // ۱۰. پشتیبان‌گیری، بازیابی، درون‌ریزی و فرمت فایل‌ها (Backup, Import & Formats)
     // =========================================================================
-    open val backupExport: ImageVector = Icons.Default.CloudUpload
-    open val backupRestore: ImageVector = Icons.Default.CloudDownload
-    open val databaseStorage: ImageVector = Icons.Default.Storage
-    open val backupScopeChecklist: ImageVector = Icons.Default.Checklist
-    open val processHistory: ImageVector = Icons.Default.History
-    open val formatJson: ImageVector = Icons.Default.DataObject
-    open val formatCsvExcel: ImageVector = Icons.Default.TableChart
-    open val folderOpen: ImageVector = Icons.Default.FolderOpen
-    open val fileOpen: ImageVector = Icons.Default.FileOpen
-    open val batchImport: ImageVector = Icons.Default.FileUpload
-    open val saveFile: ImageVector = Icons.Default.SaveAlt
+    open val backupExport: ImageVector = IconCloudUpload
+    open val backupRestore: ImageVector = IconCloudDownload
+    open val databaseStorage: ImageVector = IconStorage
+    open val backupScopeChecklist: ImageVector = IconChecklist
+    open val processHistory: ImageVector = IconHistory
+    open val formatJson: ImageVector = IconDataObject
+    open val formatCsvExcel: ImageVector = IconTableChart
+    open val folderOpen: ImageVector = IconFolderOpen
+    open val fileOpen: ImageVector = IconFileOpen
+    open val batchImport: ImageVector = IconFileUpload
+    open val saveFile: ImageVector = IconSaveAlt
 
     // =========================================================================
     // ۱۱. تنظیمات، زبان، برند و ممیزی هوشمند (Settings, Language & Smart Audit)
     // =========================================================================
     /** نشان برند یادین و تم هوش مصنوعی */
-    open val brandSparkle: ImageVector = Icons.Default.AutoAwesome
+    open val brandSparkle: ImageVector = IconAutoAwesome
 
     /** ممیزی و پالایش هوشمند کلمات */
-    open val smartAudit: ImageVector = Icons.Default.AutoFixHigh
+    open val smartAudit: ImageVector = IconAutoFixHigh
 
     /** بازبینی دستی موارد مشکوک */
-    open val manualReview: ImageVector = Icons.Default.RateReview
+    open val manualReview: ImageVector = IconRateReview
 
-    open val themePalette: ImageVector = Icons.Default.Palette
-    open val lightMode: ImageVector = Icons.Default.LightMode
-    open val darkMode: ImageVector = Icons.Default.DarkMode
-    open val languageDirection: ImageVector = Icons.Default.Translate
-    open val uiLanguage: ImageVector = Icons.Default.Language
-    open val purgeTrash: ImageVector = Icons.Default.DeleteForever
+    open val themePalette: ImageVector = IconPalette
+    open val lightMode: ImageVector = IconLightMode
+    open val darkMode: ImageVector = IconDarkMode
+    open val languageDirection: ImageVector = IconTranslate
+    open val uiLanguage: ImageVector = IconLanguage
+    open val purgeTrash: ImageVector = IconDeleteForever
     open val aboutInfo: ImageVector = Icons.Default.Info
-    open val systemUpdate: ImageVector = Icons.Default.SystemUpdate
-    open val helpGuide: ImageVector = Icons.AutoMirrored.Filled.HelpOutline
-    open val developerCode: ImageVector = Icons.Default.Code
-    open val contactSupport: ImageVector = Icons.AutoMirrored.Filled.Chat
+    open val systemUpdate: ImageVector = IconSystemUpdate
+    open val helpGuide: ImageVector = IconHelpOutline
+    open val developerCode: ImageVector = IconCode
+    open val contactSupport: ImageVector = IconChat
 
     // =========================================================================
     // ۱۲. عملیات عمومی و وضعیت‌ها (Common Actions & Statuses)
@@ -408,7 +408,7 @@ open class YadinIconSet {
     open val add: ImageVector = Icons.Default.Add
     open val edit: ImageVector = Icons.Default.Edit
     open val delete: ImageVector = Icons.Default.Delete
-    open val save: ImageVector = Icons.Default.Save
+    open val save: ImageVector = IconSave
     open val search: ImageVector = Icons.Default.Search
     open val clear: ImageVector = Icons.Default.Clear
     open val close: ImageVector = Icons.Default.Close
@@ -416,15 +416,15 @@ open class YadinIconSet {
     open val refresh: ImageVector = Icons.Default.Refresh
     open val share: ImageVector = Icons.Default.Share
     open val play: ImageVector = Icons.Default.PlayArrow
-    open val filter: ImageVector = Icons.Default.FilterList
-    open val noteText: ImageVector = Icons.Default.Description
+    open val filter: ImageVector = IconFilterList
+    open val noteText: ImageVector = IconDescription
     open val starFilled: ImageVector = Icons.Default.Star
-    open val starOutline: ImageVector = Icons.Default.StarBorder
-    open val linkRelation: ImageVector = Icons.Default.Link
-    open val bidirectionalArrow: ImageVector = Icons.Default.CompareArrows
+    open val starOutline: ImageVector = IconStarBorder
+    open val linkRelation: ImageVector = IconLink
+    open val bidirectionalArrow: ImageVector = IconCompareArrows
 
     open val statusSuccess: ImageVector = Icons.Default.CheckCircle
-    open val statusError: ImageVector = Icons.Default.Cancel
+    open val statusError: ImageVector = IconCancel
     open val statusWarning: ImageVector = Icons.Default.Warning
 
     companion object {

@@ -165,14 +165,54 @@ final class Response
 
     public function send(): void
     {
+        $headers = $this->headers;
+        $body = $this->body;
+
+        if (
+            $this->streamFilePath === null
+            && strlen($body) >= 1024
+            && $this->header('Content-Encoding') === null
+            && function_exists('gzencode')
+            && !ini_get('zlib.output_compression')
+            && stripos((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip') !== false
+            && self::isCompressibleContentType($this->header('Content-Type'))
+        ) {
+            $compressed = gzencode($body, 6);
+            if (is_string($compressed) && strlen($compressed) < strlen($body)) {
+                $body = $compressed;
+                $headers['Content-Encoding'] = 'gzip';
+                $headers['Content-Length'] = (string) strlen($compressed);
+                $existingVary = $this->header('Vary');
+                if ($existingVary === null || $existingVary === '') {
+                    $headers['Vary'] = 'Accept-Encoding';
+                } elseif (stripos($existingVary, 'Accept-Encoding') === false) {
+                    $headers['Vary'] = $existingVary . ', Accept-Encoding';
+                }
+            }
+        }
+
         http_response_code($this->status);
-        foreach ($this->headers as $name => $value) {
+        foreach ($headers as $name => $value) {
             header($name . ': ' . $value);
         }
         if ($this->streamFilePath !== null) {
             readfile($this->streamFilePath);
             return;
         }
-        echo $this->body;
+        echo $body;
+    }
+
+    private static function isCompressibleContentType(?string $contentType): bool
+    {
+        if ($contentType === null || $contentType === '') {
+            return false;
+        }
+        $lower = strtolower($contentType);
+        foreach (['application/json', 'text/html', 'text/plain', 'text/css', 'application/javascript', 'text/javascript'] as $prefix) {
+            if (str_contains($lower, $prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

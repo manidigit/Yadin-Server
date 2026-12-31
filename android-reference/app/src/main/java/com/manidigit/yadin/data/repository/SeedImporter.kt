@@ -544,6 +544,8 @@ class SeedImporter(
                 settingsDao.setSetting(SettingEntity(SETTING_FA_INDEPENDENT_DIFF_VERSION, TARGET_FA_INDEPENDENT_DIFF_VERSION))
             }
 
+            database.compactStorage(runVacuum = obsoleteToDelete.isNotEmpty() || activeExistingConceptIds.isNotEmpty())
+
             onProgress(1.0f, context.getString(R.string.seed_import_completed))
             Result.success(concepts.size)
         } catch (e: Exception) {

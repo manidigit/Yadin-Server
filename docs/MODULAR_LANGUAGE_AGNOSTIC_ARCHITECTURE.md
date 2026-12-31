@@ -172,3 +172,12 @@
 - **هم‌ترازی نسخه:** نسخهٔ اندروید به **`7.7`** (`versionCode = 1001`) ارتقا و در تمام فایل‌های مرجع هم‌تراز شد.
 - **راستی‌آزمایی محلی:** `python3 scripts/bump_android_version.py --check-sync` موفق، **`174/174`** تست Node و **`106/107`** تست Python سبز (تنها مورد نیازمند اجرای `scripts/prepare_seed.py`)؛ اجرای `./gradlew testDebugUnitTest` و آزمون‌های CLI سرور PHP در CI گیت‌هاب انجام می‌شود.
 
+---
+
+## ۱۲. بهینه‌سازی‌های سرعت، حجم APK و ذخیره‌سازی (`Android 7.8` / کد ساخت `1002` · `D130`)
+
+- **آیکون‌های برداری محلی و ماژولار (`ui/theme/icons/`):** جایگزینی ۸۱ آیکون گسترده در ۸ فایل زیر ۵۰۰ خط (`YadinVectorIconBuilder.kt` + `YadinExtendedIconsPart1..7.kt`) و حذف کامل وابستگی `material-icons-extended` (`۱۱٬۱۰۶` کلاس) از `libs.versions.toml` و `app/build.gradle.kts` همراه با حفظ ۲۲ آیکون پایه در `material-icons-core` و فعال‌سازی R8/ProGuard در بیلد انتشار (`app/proguard-rules.pro`).
+- **پشتیبان فشرده، بازیابی جریانی و نگهداری SQLite:** ذخیره اتمیک پشتیبان‌های اضطراری در قالب `.json.gz` در `BackupFileStorage.kt`، تفکیک و بازنویسی خوانش جریانی بازیابی در `SeedBackupRecoveryJsonParser.kt` (`JsonReader` + `GZIPInputStream`) و `SeedBackupRecovery.kt` (کاهش مصرف RAM و نگهداشت زیر ۳۰۰ خط)، و افزودن `YadinDatabase.compactStorage(runVacuum)` پس از حذف دائمی کلمات غیرفعال، بازیابی کامل پشتیبان و ارتقای بذر.
+- **بهینه‌سازی انتقال سرور و پوسته وب:** فعال‌سازی `mod_deflate` و کش فایل‌های `?v=` در `.htaccess`، فشرده‌سازی شرطی `gzip` در `src/Http/Response.php` و پیش‌بارگذاری موازی ۹ ماژول آغازین هسته وب (`<link rel="modulepreload">`) در `web/index.html`.
+
+

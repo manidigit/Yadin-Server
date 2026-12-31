@@ -366,6 +366,8 @@ internal class BackupJsonRestorer(
                 finalSettingsToInsert.forEach { settingsDao.setSetting(it) }
             }
 
+            database.compactStorage(runVacuum = isReplace)
+
             if (context != null) {
                 if (payload.incomingRelatedReviewPrefs.isNotEmpty()) {
                     val relatedPrefs = context.getSharedPreferences("related_review", Context.MODE_PRIVATE)

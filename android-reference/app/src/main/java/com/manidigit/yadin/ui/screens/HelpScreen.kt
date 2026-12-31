@@ -19,9 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import com.manidigit.yadin.ui.theme.icons.IconExpandLess
+import com.manidigit.yadin.ui.theme.icons.IconExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -253,7 +252,7 @@ fun HelpScreen(onBack: () -> Unit) {
                         modifier = Modifier.weight(1f)
                     )
                     Icon(
-                        imageVector = if (stagesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        imageVector = if (stagesExpanded) IconExpandLess else IconExpandMore,
                         contentDescription = stagesToggleLabel,
                         tint = colors.primary,
                         modifier = Modifier.size(22.dp)

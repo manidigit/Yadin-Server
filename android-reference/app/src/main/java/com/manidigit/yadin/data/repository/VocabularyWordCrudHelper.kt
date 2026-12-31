@@ -58,24 +58,30 @@ internal class VocabularyWordCrudHelper(
         }
     }
 
-    suspend fun purgeInactiveWords(): Int = database.withTransaction {
-        val inactives = conceptDao.getInactiveConcepts()
-        if (inactives.isEmpty()) return@withTransaction 0
-        val ids = inactives.map { it.id }
-        ids.chunked(300).forEach { chunk ->
-            conceptRelationDao.deleteRelationsForConcepts(chunk)
-            focusConceptDao.deleteFocusConceptsForConcepts(chunk)
-            database.translationDao().deleteTranslationsForConcepts(chunk)
-            conceptDao.deleteContentsForConcepts(chunk)
-            conceptDao.deleteConceptCategoriesForConcepts(chunk)
-            learningDao.deleteLearningStatesForConcepts(chunk)
-            learningDao.deleteDifficultyStatesForConcepts(chunk)
-            reviewSessionDao.deleteSessionItemsForConcepts(chunk)
-            reviewSessionDao.deleteHistoryForConcepts(chunk)
-            conceptDao.deleteConceptsPermanently(chunk)
+    suspend fun purgeInactiveWords(): Int {
+        val purgedCount = database.withTransaction {
+            val inactives = conceptDao.getInactiveConcepts()
+            if (inactives.isEmpty()) return@withTransaction 0
+            val ids = inactives.map { it.id }
+            ids.chunked(300).forEach { chunk ->
+                conceptRelationDao.deleteRelationsForConcepts(chunk)
+                focusConceptDao.deleteFocusConceptsForConcepts(chunk)
+                database.translationDao().deleteTranslationsForConcepts(chunk)
+                conceptDao.deleteContentsForConcepts(chunk)
+                conceptDao.deleteConceptCategoriesForConcepts(chunk)
+                learningDao.deleteLearningStatesForConcepts(chunk)
+                learningDao.deleteDifficultyStatesForConcepts(chunk)
+                reviewSessionDao.deleteSessionItemsForConcepts(chunk)
+                reviewSessionDao.deleteHistoryForConcepts(chunk)
+                conceptDao.deleteConceptsPermanently(chunk)
+            }
+            reviewSessionDao.deleteEmptySessions()
+            inactives.size
         }
-        reviewSessionDao.deleteEmptySessions()
-        inactives.size
+        if (purgedCount > 0) {
+            database.compactStorage(runVacuum = true)
+        }
+        return purgedCount
     }
 
     suspend fun addWord(

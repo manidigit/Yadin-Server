@@ -35,6 +35,9 @@ import com.manidigit.yadin.data.local.entity.SyncOutboxEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 @Database(
     entities = [
         ConceptEntity::class,
@@ -72,6 +75,26 @@ abstract class YadinDatabase : RoomDatabase() {
     abstract fun focusConceptDao(): FocusConceptDao
     abstract fun translationDao(): TranslationDao
     abstract fun userCardStateDao(): UserCardStateDao
+
+    /**
+     * تخلیه فایل WAL با `PRAGMA wal_checkpoint(TRUNCATE)` و در صورت نیاز `VACUUM`
+     * پس از پاک‌سازی یا بازیابی حجیم (همیشه بیرون از تراکنش فعال اجرا می‌شود).
+     */
+    suspend fun compactStorage(runVacuum: Boolean = false) = withContext(Dispatchers.IO) {
+        try {
+            if (inTransaction()) return@withContext
+            val db = openHelper.writableDatabase
+            if (db.inTransaction()) return@withContext
+            db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                cursor.moveToFirst()
+            }
+            if (runVacuum && !db.inTransaction()) {
+                db.execSQL("VACUUM")
+            }
+        } catch (_: Exception) {
+            // در محیط‌های تست یا زمان قفل‌بودن موقت نباید جریان اصلی برنامه متوقف شود
+        }
+    }
 
     companion object {
         @Volatile

@@ -124,32 +124,38 @@ class BackupRepositoryTest {
         }
 
         try {
-            // ایجاد ۴ فایل بکاپ اضطراری با زمان‌های مختلف
-            val files = (1..4).map { idx ->
-                File(tempDir, "safety_backup_${idx}_${System.currentTimeMillis() + idx * 1000}.json").apply {
-                    writeText("backup $idx")
-                    setLastModified(System.currentTimeMillis() + idx * 1000)
+            val baseTime = System.currentTimeMillis()
+            // ایجاد ۴ فایل بکاپ اضطراری ترکیبی (.json قدیمی و .json.gz فشرده) با زمان‌های مختلف
+            val files = listOf(
+                File(tempDir, "safety_backup_1_${baseTime + 1000}.json"),
+                File(tempDir, "safety_backup_2_${baseTime + 2000}.json.gz"),
+                File(tempDir, "safety_backup_3_${baseTime + 3000}.json.gz"),
+                File(tempDir, "safety_backup_4_${baseTime + 4000}.json.gz")
+            ).mapIndexed { idx, file ->
+                file.apply {
+                    if (name.endsWith(".gz")) {
+                        java.util.zip.GZIPOutputStream(outputStream()).bufferedWriter(Charsets.UTF_8).use {
+                            it.write("{\"backup\":$idx}")
+                        }
+                    } else {
+                        writeText("{\"backup\":$idx}", Charsets.UTF_8)
+                    }
+                    setLastModified(baseTime + (idx + 1) * 1000L)
                 }
             }
 
-            // شبیه‌سازی منطق چرخش
-            val safetyFiles = tempDir.listFiles { f ->
-                f.isFile && f.name.startsWith("safety_backup_") && f.name.endsWith(".json")
-            }?.sortedByDescending { it.lastModified() } ?: emptyList()
-
-            val maxKeep = BackupRepository.MAX_SAFETY_BACKUPS // 3
-            if (safetyFiles.size > maxKeep) {
-                safetyFiles.drop(maxKeep).forEach { it.delete() }
-            }
-
-            val remainingFiles = tempDir.listFiles { f ->
-                f.isFile && f.name.startsWith("safety_backup_") && f.name.endsWith(".json")
-            } ?: emptyArray()
+            BackupFileStorage.rotateSafetyBackups(tempDir, BackupRepository.MAX_SAFETY_BACKUPS)
+            val remainingFiles = BackupFileStorage.listSafetyBackupFiles(tempDir)
 
             assertEquals("Exactly 3 safety backups must remain", 3, remainingFiles.size)
             // قدیمی‌ترین فایل (شماره ۱) باید حذف شده باشد
             assertFalse(files[0].exists())
             assertTrue(files[3].exists())
+            // صحت‌سنجی بازکردن فایل فشرده .json.gz
+            val unpacked = java.util.zip.GZIPInputStream(files[3].inputStream()).bufferedReader(Charsets.UTF_8).use {
+                it.readText()
+            }
+            assertEquals("{\"backup\":3}", unpacked)
         } finally {
             tempDir.deleteRecursively()
         }

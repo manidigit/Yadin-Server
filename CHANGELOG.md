@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.8 — 2026-12-31
+
+<!-- android:7.8:fa -->
+حذف وابستگی سنگین آیکون‌های گسترده و جایگزینی ۸۱ آیکون برداری محلی، فعال‌سازی R8 و ProGuard، فشرده‌سازی پشتیبان‌های ایمنی با GZIP و خوانش جریانی بدون فشار روی حافظه، تخلیه دوره‌ای WAL و VACUUM در SQLite، و افزودن فشرده‌سازی gzip، کش دارایی‌های نسخه‌دار و پیش‌بارگذاری ماژول‌های وب.
+<!-- /android -->
+
+<!-- android:7.8:en -->
+Removed material-icons-extended in favor of 81 lightweight local vector icons, enabled R8/ProGuard shrinking on release builds, added .json.gz safety backups with streaming JsonReader recovery and SQLite WAL truncation/VACUUM compaction, and enabled gzip compression, versioned static caching, and web modulepreload.
+<!-- /android -->
+
+- جایگزینی ۸۱ آیکون گسترده با بردارهای محلی سبک و حذف `material-icons-extended` همراه با پیکربندی R8/ProGuard در بیلد انتشار
+- فشرده‌سازی خودکار پشتیبان‌های اضطراری (`.json.gz`)، بازیابی جریانی با `JsonReader` بدون اشغال RAM و بهینه‌سازی `wal_checkpoint(TRUNCATE)` / `VACUUM`
+- فعالسازی فشرده‌سازی gzip و کش هوشمند در سرور و `.htaccess` همراه با `modulepreload` موازی در پوسته وب
+
 ## Android 7.7 — 2026-12-31
 
 <!-- android:7.7:fa -->

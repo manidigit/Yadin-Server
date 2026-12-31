@@ -21,13 +21,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import com.manidigit.yadin.ui.theme.icons.IconCloudDone
+import com.manidigit.yadin.ui.theme.icons.IconCloudOff
+import com.manidigit.yadin.ui.theme.icons.IconCloudSync
+import com.manidigit.yadin.ui.theme.icons.IconLogin
+import com.manidigit.yadin.ui.theme.icons.IconLogout
+import com.manidigit.yadin.ui.theme.icons.IconVisibility
+import com.manidigit.yadin.ui.theme.icons.IconVisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -204,7 +204,7 @@ fun CloudSyncSection(
             YadinSectionHeader(
                 title = stringResource(R.string.settings_cloud_title),
                 subtitle = stringResource(R.string.settings_cloud_subtitle),
-                icon = if (cloudAccount != null) Icons.Default.CloudDone else Icons.Default.CloudSync,
+                icon = if (cloudAccount != null) IconCloudDone else IconCloudSync,
                 iconTint = if (cloudAccount != null) colors.success else colors.primary
             )
 
@@ -220,7 +220,7 @@ fun CloudSyncSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CloudOff,
+                        imageVector = IconCloudOff,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
@@ -295,7 +295,7 @@ fun CloudSyncSection(
                         .testTag("settings_cloud_login_btn")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Login,
+                        imageVector = IconLogin,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -441,7 +441,7 @@ fun CloudSyncSection(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Logout,
+                            imageVector = IconLogout,
                             contentDescription = stringResource(R.string.settings_cloud_logout_btn),
                             modifier = Modifier.size(18.dp)
                         )
@@ -690,7 +690,7 @@ private fun CloudLoginDialog(
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                imageVector = if (passwordVisible) IconVisibilityOff else IconVisibility,
                                 contentDescription = stringResource(R.string.settings_cloud_toggle_password)
                             )
                         }

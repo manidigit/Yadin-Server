@@ -128,8 +128,18 @@ fun BackupScreen(
         if (uri != null) {
             coroutineScope.launch(Dispatchers.IO) {
                 try {
-                    val text = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val text = context.contentResolver.openInputStream(uri)?.use { rawStream ->
+                        val buffered = java.io.BufferedInputStream(rawStream)
+                        buffered.mark(2)
+                        val b1 = buffered.read()
+                        val b2 = buffered.read()
+                        buffered.reset()
+                        val decodedStream = if (b1 == 0x1f && b2 == 0x8b) {
+                            java.util.zip.GZIPInputStream(buffered)
+                        } else {
+                            buffered
+                        }
+                        decodedStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     }
                     withContext(Dispatchers.Main) {
                         if (!text.isNullOrBlank()) {
