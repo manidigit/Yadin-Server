@@ -102,13 +102,23 @@ android {
         applicationId = "com.manidigit.yadin"
         minSdk = 26
         targetSdk = 34
+        val releaseCodeRaw = rootProject.file("version-code.txt").readText().trim()
+        val releaseCode = releaseCodeRaw.toIntOrNull()
+        require(releaseCode != null && releaseCode >= 1000) {
+            "android-reference/version-code.txt must contain an integer >= 1000 (got '$releaseCodeRaw')"
+        }
         val ciVersionCode = (project.findProperty("yadinVersionCode") as String?)?.toIntOrNull()
             ?: System.getenv("YADIN_VERSION_CODE")?.toIntOrNull()
+        if (ciVersionCode != null) {
+            require(ciVersionCode >= releaseCode) {
+                "Override versionCode ($ciVersionCode) cannot be lower than version-code.txt ($releaseCode)"
+            }
+        }
         val releaseName = rootProject.file("version-name.txt").readText().trim()
         require(Regex("[1-9][0-9]*[.][0-9]").matches(releaseName)) {
             "Use major.minor with one minor digit, e.g. 2.9 then 3.0"
         }
-        versionCode = maxOf(180, ciVersionCode ?: 180)
+        versionCode = ciVersionCode ?: releaseCode
         versionName = releaseName
 
         buildConfigField("int", "BUNDLED_SEED_REVISION", bundledSeedRevision.toString())

@@ -2,6 +2,21 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 7.6 — 2026-12-30
+
+<!-- android:7.6:fa -->
+انتقال کد ساخت اندروید به منبع ثابت و افزایشی (versionCode = 1000)، حذف وابستگی به شمارنده گردش کار گیت‌هاب، کنترل خودکار نسخه و امضای APK در CI و یکدست‌سازی چیدمان کارت پیشرفت امروز در صفحه خانه وب
+<!-- /android -->
+
+<!-- android:7.6:en -->
+Move Android versionCode to a persistent monotonic version-code.txt starting at 1000, remove GITHUB_RUN_NUMBER dependency, verify APK metadata and signing cert in CI via aapt2/apksigner, and polish the web Home daily goal card.
+<!-- /android -->
+
+- **رفع قطعی افت کد ساخت (`D128`):** ایجاد `android-reference/version-code.txt` با مقدار `1000` و حذف فرمول `180 + GITHUB_RUN_NUMBER` از `.github/workflows/android.yml` تا بازگشت `versionCode` (مثل `504 → 303` پس از تفکیک بیلد) دیگر هرگز رخ ندهد.
+- **گاردهای ساخت و CI (`build.gradle.kts`، `bump_android_version.py`، `android.yml`):** الزام `versionCode >= 1000` در Gradle و عدم پذیرش override کمتر، افزودن بررسی `--check-live-version-code` و کاهش‌نیافتن `versionCode` در `--check-git-diff`، و راستی‌آزمایی واقعی APK خروجی با `aapt2` (تطبیق بسته، `versionCode` و `versionName`) و `apksigner` (تطبیق `SHA-256` امضا با کلید اصلی).
+- **یکدست‌سازی کارت صفحه خانه وب (`web/js/ui/homeView.js` و `web/css/app.css`):** استفاده از `geminiSectionHead` با دایره پاستلی کهربایی برای کارت پیشرفت امروز حساب، تغییر متن به «هدف روزانه: X از Y مرور»، حذف نمایش تکراری بهترین رکورد وقتی برابر با رکورد فعلی نوار بالا است، و افزودن `flex-wrap: wrap` روی `.section-head` برای جلوگیری از فشرده‌شدن تیترها در موبایل.
+- **تست و راستی‌آزمایی:** گسترش `tests/test_android_version_sync.py` برای پوشش `version-code.txt`، مسدودسازی افت کد نسخه و بررسی مانیفست زنده.
+
 ## Android 7.5 — 2026-12-30
 
 <!-- android:7.5:fa -->

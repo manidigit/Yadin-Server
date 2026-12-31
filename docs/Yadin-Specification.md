@@ -1,6 +1,6 @@
 # یادین | مشخصات مشترک اندروید، وب و سرور
 
-به‌روزرسانی ۳۰ دسامبر ۲۰۲۶ (نسخه اندروید `7.5` · Room `19`) · [نمایه مستندات](README.md) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
+به‌روزرسانی ۳۰ دسامبر ۲۰۲۶ (نسخه اندروید `7.6` · Room `19`) · [نمایه مستندات](README.md) · [معرفی برنامه](../README.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [آرشیو و وضعیت یکپارچه](YADIN_CONSOLIDATED_ARCHIVE_AND_STATUS.md#status-overview)
 
 برای تغییر رفتار محصول، قاعده را در همان فصل اصلاح کنید. گزارش انتشار در CHANGELOG و موضوع حل‌نشده در فصل ۱۷ ثبت می‌شود. در اختلاف میان نسخه‌ها، ابتدا تنظیمات ساخت، مسیرهای API، مهاجرت و کد همان نسخه را بررسی کنید. گزارش‌های ممیزی و مثال‌های نسخه‌دار فقط وضعیت زمان بررسی را نشان می‌دهند.
 
@@ -5180,9 +5180,9 @@ cd android-reference
 
 ### ۲. نسخه و امضا
 
-- [نام نسخه](../android-reference/version-name.txt) با قالب دو عدد جداشده با نقطه در [Gradle](../android-reference/app/build.gradle.kts) خوانده می‌شود. [گردش کار اندروید](../.github/workflows/android.yml) مقدار `180 + GITHUB_RUN_NUMBER` را به `yadinVersionCode` می‌دهد. شمارهٔ بازبینی بانک مستقل است.
+- [نام نسخه](../android-reference/version-name.txt) با قالب دو عدد جداشده با نقطه و [کد ساخت افزایشی](../android-reference/version-code.txt) (شروع بازنشانی امن از `1000`) در [Gradle](../android-reference/app/build.gradle.kts) خوانده می‌شوند. [گردش کار اندروید](../.github/workflows/android.yml) دیگر به `GITHUB_RUN_NUMBER` وابسته نیست و پیش از بیلد، همگامی و کاهش‌نیافتن `versionCode` (نسبت به کامیت پایه و پاسخ زنده `GET /api/v1/app/version`) را کنترل می‌کند. شمارهٔ بازبینی بانک مستقل است.
 - شناسهٔ نصب `com.manidigit.yadin` و حداقل سطح API برابر ۲۶ است. برای نصب روی نسخهٔ قبلی، شناسه و گواهی امضا را با نسخهٔ منتشرشده تطبیق دهید.
-- گردش کار کلید را از راز `ANDROID_DEBUG_KEYSTORE_BASE64` بازیابی و با `keytool` بررسی می‌کند. در صورت نبود یا نامعتبر بودن کلید، انتشار را متوقف کنید. کلید یا متن Base64 آن را وارد مخزن نکنید.
+- گردش کار کلید را از راز `ANDROID_DEBUG_KEYSTORE_BASE64` بازیابی، با `keytool` اثر انگشت `SHA-256` آن را ثبت و پس از ساخت، فایل APK نهایی را با `aapt2` (تطبیق بسته، `versionCode` و `versionName`) و `apksigner` (تطبیق امضا با کلید اصلی) بررسی می‌کند. کلید یا متن Base64 آن را وارد مخزن نکنید.
 - خروجی ساخت از ریشه در `android-reference/app/build/outputs/apk/debug/app-debug.apk` است. پس از انتشار فایل `Yadin.apk`، نام نسخه، کد ساخت، حجم و SHA-256 را با پاسخ `GET /api/v1/app/version` مقایسه کنید.
 
 ### ۳. مستندات
@@ -5294,7 +5294,7 @@ Yadin distributes and updates its Android APK directly from `https://yadin.manic
   - When a local APK file exists on disk matching `apkUrl` (`public_html/Yadin.apk`, `Yadin.apk`, or `downloads/Yadin.apk`), `AppVersionService` automatically parses `AndroidManifest.xml` inside the APK (via `ZipArchive` with a pure-PHP ZIP fallback + binary AXML parser) to extract `packageId`, `versionCode`, and `versionName`, recomputes `sizeBytes` and `sha256` whenever the file size or modification timestamp changes, and caches the metadata in `<STORAGE_PATH>/app/apk_meta_cache.json`.
   - `PUT /api/v1/admin/app/version` remains available for Admins who also want to set optional Persian/English release notes or toggle `mandatory` enforcement via the Web **Admin Panel -> مدیریت انتشار نسخه اندروید (OTA)** card.
 - **Zero-Touch Release Steps:**
-  1. Download the signed `app-debug.apk` from GitHub Actions (which automatically assigns `versionCode = 180 + github.run_number`) and upload it as `public_html/Yadin.apk` (or `downloads/Yadin.apk`) via cPanel File Manager or FTPS.
+  1. Download the signed `app-debug.apk` from GitHub Actions (which reads the monotonic `versionCode` from `android-reference/version-code.txt` starting at `1000` and verifies package ID, `versionCode`, `versionName`, and signing certificate SHA-256 via `aapt2` and `apksigner`) and upload it as `public_html/Yadin.apk` (or `downloads/Yadin.apk`) via cPanel File Manager or FTPS.
   2. Done — `GET /api/v1/app/version` immediately detects the new APK's `versionCode`, `versionName`, `sizeBytes`, and `sha256` automatically without requiring manual Admin Panel entry. *(Optional: Admins can still publish custom `releaseNotesFa` or `mandatory` flags in Admin Panel.)*
 - **Android Client OTA Engine (`RemoteAppUpdateRepository`, `SettingsViewModel`, `AppUpdateComponents`):**
   - Silently checks `GET /api/v1/app/version` once database initialization finishes (`MainViewModel.initializeDatabase()`), cleaning up older cached APKs (`cleanupStaleApks`) and verifying cached files by length and SHA-256 (`getCachedApkIfValid`).

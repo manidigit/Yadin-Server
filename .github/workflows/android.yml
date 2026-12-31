@@ -256,18 +256,83 @@ jobs:
 
           echo "Verified canonical keystore fingerprint:"
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1|SHA256"
+          KEYSTORE_SHA256="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F'SHA256: ' '/SHA256:/ {gsub(/[: \r\n]/, "", $2); print tolower($2); exit}')"
+          if [ -z "${KEYSTORE_SHA256}" ]; then
+            echo "::error::Could not extract SHA256 fingerprint from canonical debug.keystore."
+            exit 1
+          fi
+          echo "KEYSTORE_SHA256=${KEYSTORE_SHA256}" >> "$GITHUB_ENV"
+
+      - name: Validate version-code.txt and version-name.txt before building APK
+        working-directory: .
+        run: |
+          VERSION_CODE="$(tr -d '\r\n ' < android-reference/version-code.txt)"
+          VERSION_NAME="$(tr -d '\r\n ' < android-reference/version-name.txt)"
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || (( VERSION_CODE < 1000 )); then
+            echo "::error::android-reference/version-code.txt must be an integer >= 1000 (got '${VERSION_CODE}')."
+            exit 1
+          fi
+          if [[ ! "$VERSION_NAME" =~ ^[1-9][0-9]*\.[0-9]$ ]]; then
+            echo "::error::android-reference/version-name.txt must match major.minor (got '${VERSION_NAME}')."
+            exit 1
+          fi
+          python3 scripts/bump_android_version.py --check-sync
+          python3 scripts/bump_android_version.py --check-live-version-code
+          echo "RELEASE_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
 
       - name: Build Debug APK
-        env:
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
-          AUTO_VERSION_CODE=$((180 + ${GITHUB_RUN_NUMBER:-0}))
-          AUTO_VERSION_NAME="$(cat version-name.txt)"
-          [[ "$AUTO_VERSION_NAME" =~ ^[1-9][0-9]*\.[0-9]$ ]] || exit 1
-          echo "Building APK with versionCode=${AUTO_VERSION_CODE}, versionName=${AUTO_VERSION_NAME}"
-          ./gradlew assembleDebug -PyadinVersionCode="${AUTO_VERSION_CODE}" --no-daemon --stacktrace
+          echo "Building APK with versionCode=${RELEASE_VERSION_CODE}, versionName=${RELEASE_VERSION_NAME}"
+          ./gradlew assembleDebug -PyadinVersionCode="${RELEASE_VERSION_CODE}" --no-daemon --stacktrace
 
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify built APK metadata and signing certificate
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::Built APK is missing or empty at ${APK_PATH}."
+            exit 1
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS_DIR="$(ls -d "${SDK_ROOT}"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "${BUILD_TOOLS_DIR}" ] || [ ! -x "${BUILD_TOOLS_DIR}/aapt2" ] || [ ! -x "${BUILD_TOOLS_DIR}/apksigner" ]; then
+            echo "::error::Android build-tools (aapt2/apksigner) not found under '${SDK_ROOT}/build-tools'."
+            exit 1
+          fi
+          BADGING="$("${BUILD_TOOLS_DIR}/aapt2" dump badging "$APK_PATH")"
+          echo "$BADGING" | head -n 1
+          PKG_NAME="$(echo "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          APK_VCODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)"
+          APK_VNAME="$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          if [ "$PKG_NAME" != "com.manidigit.yadin" ]; then
+            echo "::error::Unexpected package name '${PKG_NAME}' (expected 'com.manidigit.yadin')."
+            exit 1
+          fi
+          if [ "$APK_VCODE" != "${RELEASE_VERSION_CODE}" ]; then
+            echo "::error::APK versionCode '${APK_VCODE}' does not match version-code.txt '${RELEASE_VERSION_CODE}'."
+            exit 1
+          fi
+          if [ "$APK_VNAME" != "${RELEASE_VERSION_NAME}" ]; then
+            echo "::error::APK versionName '${APK_VNAME}' does not match version-name.txt '${RELEASE_VERSION_NAME}'."
+            exit 1
+          fi
+          CERT_OUT="$("${BUILD_TOOLS_DIR}/apksigner" verify --print-certs "$APK_PATH")"
+          echo "$CERT_OUT"
+          APK_CERT_SHA256="$(echo "$CERT_OUT" | awk -F'digest: ' '/SHA-256 digest:/ {gsub(/[: \r\n]/, "", $2); print tolower($2); exit}')"
+          if [ -z "$APK_CERT_SHA256" ] || [ "$APK_CERT_SHA256" != "${KEYSTORE_SHA256}" ]; then
+            echo "::error::APK signing cert SHA-256 (${APK_CERT_SHA256}) does not match canonical keystore (${KEYSTORE_SHA256})."
+            exit 1
+          fi
+          APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          echo "Verified APK SHA-256: ${APK_SHA256}"
+          {
+            echo "### Verified Android APK"
+            echo "- **Package:** \`${PKG_NAME}\`"
+            echo "- **versionName:** \`${APK_VNAME}\`"
+            echo "- **versionCode:** \`${APK_VCODE}\`"
+            echo "- **Signing Cert SHA-256:** \`${APK_CERT_SHA256}\`"
+            echo "- **APK SHA-256:** \`${APK_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

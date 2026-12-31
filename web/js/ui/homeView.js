@@ -98,21 +98,22 @@ export function renderHomeView(ctx) {
     );
   }
 
+  const accountCurrentStreak = Number(accountStats.streakDays ?? stats.streakDays ?? 0);
   const accountDailyGoal = Number(accountStats.dailyGoal ?? stats.dailyGoal ?? 20);
   const accountDailyGoalPct = Number(accountStats.dailyGoalPct ?? stats.dailyGoalPct ?? 0);
   const accountBestStreak = Number(accountStats.bestStreakDays ?? stats.bestStreakDays ?? 0);
-  const accountTodayBanner = el('div', { className: 'gemini-card stack', style: { gap: '8px', padding: '12px 16px' } },
-    el('div', { className: 'row-between', style: { gap: '8px', flexWrap: 'wrap' } },
-      el('div', { className: 'row', style: { gap: '8px' } },
-        svgIcon('flame', 18),
-        el('strong', { style: { fontSize: '0.88rem' } }, 'پیشرفت امروز حساب (همه جهت‌ها)'),
-        accountBestStreak > 0
-          ? el('span', { className: 'badge' }, `بهترین رکورد: ${formatFaNumber(accountBestStreak)} روز`)
-          : null
+  const accountTodaySubtitle = accountBestStreak > accountCurrentStreak
+    ? `بهترین رکورد: ${formatFaNumber(accountBestStreak)} روز`
+    : null;
+  const accountTodayBanner = el('div', { className: 'gemini-card stack', style: { gap: '10px', padding: '14px 16px' } },
+    geminiSectionHead(
+      'پیشرفت امروز حساب (همه جهت‌ها)',
+      'flame',
+      'tone-amber',
+      el('span', { className: 'status-pill tone-blue', style: { fontSize: '0.78rem', whiteSpace: 'nowrap' } },
+        `هدف روزانه: ${formatFaNumber(accountTodayReviews)} از ${formatFaNumber(accountDailyGoal)} مرور (${formatFaNumber(accountDailyGoalPct)}٪)`
       ),
-      el('span', { className: 'status-pill tone-blue', style: { fontSize: '0.78rem' } },
-        `${formatFaNumber(accountTodayReviews)} از ${formatFaNumber(accountDailyGoal)} تلاش (${formatFaNumber(accountDailyGoalPct)}٪)`
-      )
+      accountTodaySubtitle
     ),
     el('div', { className: 'progress-track' },
       el('div', { className: 'progress-fill fill-amber', style: { width: `${accountDailyGoalPct}%` } })

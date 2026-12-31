@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
 """Single-source Android version bumper and CI sync guard for Yadin.
 
-Keeps these four files strictly synchronized:
+Keeps these five files strictly synchronized:
   1. android-reference/version-name.txt
-  2. CHANGELOG.md  (heading + <!-- android:X.Y:fa --> / <!-- android:X.Y:en -->)
-  3. README.md     (نسخهٔ اندروید: **`X.Y`**)
-  4. docs/Yadin-Specification.md  (نسخه اندروید `X.Y`)
+  2. android-reference/version-code.txt (monotonic integer >= 1000)
+  3. CHANGELOG.md  (heading + <!-- android:X.Y:fa --> / <!-- android:X.Y:en -->)
+  4. README.md     (نسخهٔ اندروید: **`X.Y`**)
+  5. docs/Yadin-Specification.md  (نسخه اندروید `X.Y`)
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_RE = re.compile(r"^[1-9][0-9]*\.[0-9]$")
+VERSION_CODE_RE = re.compile(r"^[1-9][0-9]*$")
 
 VERSION_FILE = "android-reference/version-name.txt"
+VERSION_CODE_FILE = "android-reference/version-code.txt"
+MIN_VERSION_CODE = 1000
+DEFAULT_LIVE_VERSION_URL = "https://yadin.manico.es/yadin/api/v1/app/version"
 CHANGELOG_FILE = "CHANGELOG.md"
 README_FILE = "README.md"
 SPEC_FILE = "docs/Yadin-Specification.md"
@@ -57,6 +66,16 @@ def parse_version(version: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
+def parse_version_code(raw: str, min_code: int = 1) -> int:
+    value = raw.strip()
+    if not VERSION_CODE_RE.match(value):
+        raise ValueError(f"Invalid Android versionCode '{raw}'. Expected a positive integer (e.g. 1000).")
+    code = int(value)
+    if code < min_code:
+        raise ValueError(f"Android versionCode {code} is below required minimum {min_code}.")
+    return code
+
+
 def next_version(current: str) -> str:
     major, minor = parse_version(current)
     if minor >= 9:
@@ -77,12 +96,22 @@ def read_current_version(root: Path = ROOT) -> str:
     return ver
 
 
+def read_current_version_code(root: Path = ROOT, min_code: int = MIN_VERSION_CODE) -> int:
+    raw = (root / VERSION_CODE_FILE).read_text(encoding="utf-8").strip()
+    return parse_version_code(raw, min_code=min_code)
+
+
 def check_sync(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     try:
         ver = read_current_version(root)
     except Exception as exc:
         return [f"{VERSION_FILE}: {exc}"]
+
+    try:
+        read_current_version_code(root, min_code=MIN_VERSION_CODE)
+    except Exception as exc:
+        errors.append(f"{VERSION_CODE_FILE}: {exc}")
 
     changelog = (root / CHANGELOG_FILE).read_text(encoding="utf-8")
     try:
@@ -120,31 +149,110 @@ def check_sync(root: Path = ROOT) -> list[str]:
     return errors
 
 
-def check_changed_files_require_bump(changed_files: list[str], base_version: str | None, head_version: str) -> list[str]:
-    """Fail if Android app production files changed without strictly incrementing version-name.txt."""
+def check_changed_files_require_bump(
+    changed_files: list[str],
+    base_version: str | None,
+    head_version: str,
+    base_version_code: int | None = None,
+    head_version_code: int | None = None,
+) -> list[str]:
+    """Fail if Android app production files changed without incrementing version-name.txt and version-code.txt, or if versionCode ever decreases."""
+    errors: list[str] = []
+    if head_version_code is not None and head_version_code < MIN_VERSION_CODE:
+        errors.append(
+            f"{VERSION_CODE_FILE} ({head_version_code}) is below required minimum {MIN_VERSION_CODE}."
+        )
+    if base_version_code is not None and head_version_code is not None and head_version_code < base_version_code:
+        errors.append(
+            f"{VERSION_CODE_FILE} decreased from {base_version_code} to {head_version_code}. "
+            f"Android rejects downgrades; versionCode must be strictly monotonic."
+        )
+
     app_code_changed = [
         p for p in changed_files
         if p.startswith("android-reference/app/src/main/")
     ]
     if not app_code_changed:
-        return []
-    if base_version is None:
-        return []
-    try:
-        base_tuple = parse_version(base_version)
-        head_tuple = parse_version(head_version)
-    except ValueError as exc:
-        return [str(exc)]
-    if head_tuple <= base_tuple:
-        sample = ", ".join(app_code_changed[:5])
-        return [
-            f"Android app code changed ({sample}) but {VERSION_FILE} stayed at '{head_version}' (base: '{base_version}'). "
+        return errors
+
+    sample = ", ".join(app_code_changed[:5])
+    if base_version is not None:
+        try:
+            base_tuple = parse_version(base_version)
+            head_tuple = parse_version(head_version)
+        except ValueError as exc:
+            errors.append(str(exc))
+            return errors
+        if head_tuple <= base_tuple:
+            errors.append(
+                f"Android app code changed ({sample}) but {VERSION_FILE} stayed at '{head_version}' (base: '{base_version}'). "
+                f"Run: python3 scripts/bump_android_version.py --auto --fa \"...\" --en \"...\""
+            )
+
+    if base_version_code is not None and head_version_code is not None and head_version_code <= base_version_code:
+        errors.append(
+            f"Android app code changed ({sample}) but {VERSION_CODE_FILE} stayed at {head_version_code} (base: {base_version_code}). "
             f"Run: python3 scripts/bump_android_version.py --auto --fa \"...\" --en \"...\""
-        ]
-    return []
+        )
+
+    return errors
 
 
-def bump_all(target_version: str, iso_date: str, note_fa: str, note_en: str, bullets: list[str] | None = None, root: Path = ROOT) -> None:
+def check_against_live_manifest(
+    candidate_version: str,
+    candidate_code: int,
+    live_version_name: str | None,
+    live_version_code: int | None,
+) -> list[str]:
+    """Validate candidate versionName/versionCode against the published server manifest."""
+    errors: list[str] = []
+    if candidate_code < MIN_VERSION_CODE:
+        errors.append(f"Candidate versionCode {candidate_code} is below minimum {MIN_VERSION_CODE}.")
+    if live_version_code is None:
+        return errors
+    if candidate_code < live_version_code:
+        errors.append(
+            f"Candidate versionCode {candidate_code} is lower than live server versionCode {live_version_code}."
+        )
+    elif live_version_name:
+        try:
+            if parse_version(candidate_version) > parse_version(live_version_name) and candidate_code <= live_version_code:
+                errors.append(
+                    f"Candidate versionName {candidate_version} is newer than live {live_version_name}, "
+                    f"but versionCode {candidate_code} is not greater than live versionCode {live_version_code}."
+                )
+        except ValueError:
+            pass
+    return errors
+
+
+def fetch_live_manifest(url: str = DEFAULT_LIVE_VERSION_URL, timeout: float = 10.0) -> dict[str, object]:
+    sep = "&" if "?" in url else "?"
+    bust_url = f"{url}{sep}_t={int(time.time())}"
+    req = urllib.request.Request(
+        bust_url,
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "User-Agent": "Yadin-CI-VersionGuard/1.0",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Live version manifest is not a JSON object.")
+    return payload
+
+
+def bump_all(
+    target_version: str,
+    iso_date: str,
+    note_fa: str,
+    note_en: str,
+    bullets: list[str] | None = None,
+    root: Path = ROOT,
+    target_version_code: int | None = None,
+) -> int:
     current = read_current_version(root)
     cur_tuple = parse_version(current)
     tgt_tuple = parse_version(target_version)
@@ -153,10 +261,24 @@ def bump_all(target_version: str, iso_date: str, note_fa: str, note_en: str, bul
     if not note_fa.strip() or not note_en.strip():
         raise ValueError("Both --fa and --en release notes are required.")
 
+    code_path = root / VERSION_CODE_FILE
+    if code_path.exists():
+        current_code = parse_version_code(code_path.read_text(encoding="utf-8"), min_code=1)
+    else:
+        current_code = MIN_VERSION_CODE - 1
+
+    if target_version_code is None:
+        new_code = max(MIN_VERSION_CODE, current_code + 1)
+    else:
+        new_code = parse_version_code(str(target_version_code), min_code=MIN_VERSION_CODE)
+        if new_code <= current_code:
+            raise ValueError(f"Target versionCode '{new_code}' must be greater than current versionCode '{current_code}'.")
+
     persian_date = format_persian_date(iso_date)
 
-    # 1. android-reference/version-name.txt
+    # 1. android-reference/version-name.txt and version-code.txt
     (root / VERSION_FILE).write_text(f"{target_version}\n", encoding="utf-8")
+    code_path.write_text(f"{new_code}\n", encoding="utf-8")
 
     # 2. CHANGELOG.md (prepend new release block directly below intro, preserving all history)
     changelog_path = root / CHANGELOG_FILE
@@ -213,6 +335,7 @@ def bump_all(target_version: str, iso_date: str, note_fa: str, note_en: str, bul
     errors = check_sync(root)
     if errors:
         raise RuntimeError("Post-bump sync check failed: " + "; ".join(errors))
+    return new_code
 
 
 def _git_output(args: list[str], root: Path = ROOT) -> str | None:
@@ -235,12 +358,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bump or verify Yadin Android version across code and docs.")
     parser.add_argument("version", nargs="?", help="Target version (e.g. 3.7). Omit with --auto.")
     parser.add_argument("--auto", action="store_true", help="Increment current minor version by 0.1 (3.9 -> 4.0).")
+    parser.add_argument("--version-code", type=int, default=None, help="Explicit monotonic Android versionCode (>= 1000). Defaults to current + 1.")
     parser.add_argument("--date", default=dt.date.today().isoformat(), help="Release date YYYY-MM-DD.")
     parser.add_argument("--fa", default="", help="Persian release note for CHANGELOG android marker.")
     parser.add_argument("--en", default="", help="English release note for CHANGELOG android marker.")
     parser.add_argument("--bullet", action="append", default=[], help="Optional bullet line(s) for CHANGELOG section.")
-    parser.add_argument("--check-sync", action="store_true", help="Verify all 4 canonical files match version-name.txt.")
-    parser.add_argument("--check-git-diff", nargs=2, metavar=("BASE_SHA", "HEAD_SHA"), help="Verify Android app/src/main changes bumped version-name.txt.")
+    parser.add_argument("--check-sync", action="store_true", help="Verify all 5 canonical files match version-name.txt and version-code.txt.")
+    parser.add_argument("--check-git-diff", nargs=2, metavar=("BASE_SHA", "HEAD_SHA"), help="Verify Android app/src/main changes bumped version-name.txt and version-code.txt.")
+    parser.add_argument("--check-live-version-code", nargs="?", const=DEFAULT_LIVE_VERSION_URL, default=None, metavar="URL", help="Verify local versionCode against published server manifest URL.")
+    parser.add_argument("--strict-live", action="store_true", help="Fail if the live manifest URL cannot be reached during --check-live-version-code.")
     args = parser.parse_args(argv)
 
     if args.check_sync:
@@ -249,7 +375,35 @@ def main(argv: list[str] | None = None) -> int:
             for err in errors:
                 print(f"ERROR: {err}", file=sys.stderr)
             return 1
-        print(f"OK: Android version {read_current_version(ROOT)} is synced across all canonical files.")
+        print(f"OK: Android version {read_current_version(ROOT)} (versionCode {read_current_version_code(ROOT)}) is synced across all canonical files.")
+        return 0
+
+    if args.check_live_version_code:
+        try:
+            head_ver = read_current_version(ROOT)
+            head_code = read_current_version_code(ROOT, min_code=MIN_VERSION_CODE)
+        except Exception as exc:
+            print(f"ERROR: Invalid local version files: {exc}", file=sys.stderr)
+            return 1
+        try:
+            manifest = fetch_live_manifest(args.check_live_version_code)
+        except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+            msg = f"Live version manifest check could not reach {args.check_live_version_code}: {exc}"
+            if args.strict_live:
+                print(f"ERROR: {msg}", file=sys.stderr)
+                return 1
+            print(f"::warning::{msg}", file=sys.stderr)
+            return 0
+        raw_live_code = manifest.get("versionCode")
+        live_code = int(raw_live_code) if isinstance(raw_live_code, (int, str)) and str(raw_live_code).isdigit() else None
+        raw_live_name = manifest.get("versionName")
+        live_name = str(raw_live_name).strip() if isinstance(raw_live_name, str) and raw_live_name.strip() else None
+        live_errors = check_against_live_manifest(head_ver, head_code, live_name, live_code)
+        if live_errors:
+            for err in live_errors:
+                print(f"ERROR: {err}", file=sys.stderr)
+            return 1
+        print(f"OK: Candidate {head_ver} ({head_code}) passed live manifest guard (live={live_name} ({live_code})).")
         return 0
 
     if args.check_git_diff:
@@ -271,12 +425,23 @@ def main(argv: list[str] | None = None) -> int:
         base_ver_raw = _git_output(["show", f"{base_sha}:{VERSION_FILE}"])
         base_ver = base_ver_raw.strip() if base_ver_raw else None
         head_ver = read_current_version(ROOT)
-        diff_errors = check_changed_files_require_bump(changed, base_ver, head_ver)
+        base_code_raw = _git_output(["show", f"{base_sha}:{VERSION_CODE_FILE}"])
+        base_code: int | None = None
+        if base_code_raw and base_code_raw.strip().isdigit():
+            base_code = int(base_code_raw.strip())
+        head_code = read_current_version_code(ROOT, min_code=MIN_VERSION_CODE)
+        diff_errors = check_changed_files_require_bump(
+            changed,
+            base_ver,
+            head_ver,
+            base_version_code=base_code,
+            head_version_code=head_code,
+        )
         if diff_errors:
             for err in diff_errors:
                 print(f"ERROR: {err}", file=sys.stderr)
             return 1
-        print(f"OK: Android version diff check passed (base={base_ver}, head={head_ver}).")
+        print(f"OK: Android version diff check passed (base={base_ver} ({base_code}), head={head_ver} ({head_code})).")
         return 0
 
     if args.auto:
@@ -284,17 +449,18 @@ def main(argv: list[str] | None = None) -> int:
     elif args.version:
         target = args.version.strip()
     else:
-        parser.error("Provide target version, --auto, --check-sync, or --check-git-diff.")
+        parser.error("Provide target version, --auto, --check-sync, --check-git-diff, or --check-live-version-code.")
 
-    bump_all(
+    new_code = bump_all(
         target_version=target,
         iso_date=args.date,
         note_fa=args.fa,
         note_en=args.en,
         bullets=args.bullet,
         root=ROOT,
+        target_version_code=args.version_code,
     )
-    print(f"Bumped Android version to {target} and synced CHANGELOG.md, README.md, and docs/Yadin-Specification.md.")
+    print(f"Bumped Android version to {target} (versionCode {new_code}) and synced version-code.txt, CHANGELOG.md, README.md, and docs/Yadin-Specification.md.")
     return 0
 
 
