@@ -244,7 +244,7 @@ fun SettingsScreen(
         else -> stringResource(R.string.settings_account_synced_summary)
     }
     val accountSummary = listOfNotNull(
-        cloudAccount?.displayName?.takeIf { it.isNotBlank() } ?: cloudAccount?.username,
+        cloudAccount?.user?.displayName?.takeIf { it.isNotBlank() } ?: cloudAccount?.user?.username,
         accountSyncSummary,
         accountPlanSummary
     ).joinToString(" • ")
@@ -278,7 +278,7 @@ fun SettingsScreen(
     val advancedSummary = "$algoDisplay • ${stringResource(R.string.settings_threshold_summary_fmt, difficultyThreshold.formatDigits())}"
 
     val dataSummary = stringResource(R.string.settings_seed_summary_fmt, installedSeedRevision.formatDigits())
-    val helpSummary = "${stringResource(R.string.settings_help_desc)}"
+    val helpSummary = stringResource(R.string.settings_help_desc)
 
     Column(
         modifier = Modifier

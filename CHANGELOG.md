@@ -2,6 +2,18 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 8.0 — 2026-12-31
+
+<!-- android:8.0:fa -->
+رفع خطای کامپایل دسترسی به displayName و username در خلاصه حساب صفحه تنظیمات اندروید از طریق cloudAccount?.user و ساده‌سازی رشته کمکی راهنما بدون تغییر ظاهر یا رفتار.
+<!-- /android -->
+
+<!-- android:8.0:en -->
+Fixed Kotlin compile error in Android Settings account summary by accessing cloudAccount?.user?.displayName and username, and simplified a redundant string template for the help summary.
+<!-- /android -->
+
+- **رفع خطای کامپایل `SettingsScreen.kt` (`D132` · `versionCode = 1004`):** اصلاح `cloudAccount?.displayName` و `cloudAccount?.username` به `cloudAccount?.user?.displayName` و `cloudAccount?.user?.username` (مطابق ساختار `CloudAccountSession` در `CloudModels.kt:26`) و ساده‌سازی قالب اضافی رشته در `helpSummary` (خط ۲۸۱).
+
 ## Android 7.9 — 2026-12-31
 
 <!-- android:7.9:fa -->
