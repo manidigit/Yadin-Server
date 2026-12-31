@@ -101,7 +101,8 @@ fun CloudSyncSection(
     onGoogleAuthError: (String) -> Unit = {},
     onSyncNow: () -> Unit,
     onLogout: () -> Unit,
-    onDismissSyncState: () -> Unit
+    onDismissSyncState: () -> Unit,
+    embedded: Boolean = false
 ) {
     val colors = LocalYadinColors.current
     val context = LocalContext.current
@@ -189,16 +190,11 @@ fun CloudSyncSection(
         }
     }
 
-    YadinCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_cloud_account_card"),
-        backgroundColor = colors.surface
-    ) {
+    val bodyContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(if (embedded) 4.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             YadinSectionHeader(
@@ -524,6 +520,25 @@ fun CloudSyncSection(
 
                 else -> Unit
             }
+        }
+    }
+
+    if (embedded) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_cloud_account_card")
+        ) {
+            bodyContent()
+        }
+    } else {
+        YadinCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_cloud_account_card"),
+            backgroundColor = colors.surface
+        ) {
+            bodyContent()
         }
     }
 

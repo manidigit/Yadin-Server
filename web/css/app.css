@@ -3171,6 +3171,17 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
+  color: var(--text);
+}
+
+.settings-accordion-trigger {
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
   border: 0;
@@ -3179,6 +3190,13 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   text-align: start;
   cursor: pointer;
   font: inherit;
+}
+
+.settings-accordion-trigger:focus-visible,
+.settings-accordion-chevron-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  border-radius: 12px;
 }
 
 .settings-accordion-header-main {
@@ -3217,8 +3235,23 @@ html[data-theme="dark"] .fab-add { color: #061326; }
 .settings-accordion-trailing {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  padding-inline-end: 8px;
   flex-shrink: 0;
+}
+
+.settings-accordion-chevron-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 .settings-accordion-chevron {
@@ -3257,6 +3290,7 @@ html[data-theme="dark"] .fab-add { color: #061326; }
 
 .settings-row + .settings-row,
 .settings-divider {
+  border-top: 1px solid var(--outline);
   border-top: 1px solid color-mix(in srgb, var(--outline) 55%, transparent);
 }
 
@@ -3279,9 +3313,10 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: -6px -4px;
+  padding: 10px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -3307,7 +3342,7 @@ html[data-theme="dark"] .fab-add { color: #061326; }
 }
 
 .settings-select {
-  min-height: 44px;
+  min-height: 48px;
   min-width: 132px;
   max-width: 58%;
   padding: 6px 12px;
@@ -3327,6 +3362,7 @@ html[data-theme="dark"] .fab-add { color: #061326; }
 }
 
 .settings-sub-details {
+  border-top: 1px solid var(--outline);
   border-top: 1px solid color-mix(in srgb, var(--outline) 55%, transparent);
   padding-top: 8px;
 }
@@ -3394,12 +3430,21 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   }
 
   .settings-accordion-header {
+    min-height: 58px;
+  }
+
+  .settings-accordion-trigger {
     cursor: default;
     min-height: 58px;
     padding: 14px 20px 10px;
   }
 
-  .settings-accordion-chevron {
+  .settings-accordion-trailing {
+    padding-inline-end: 16px;
+  }
+
+  .settings-accordion-chevron,
+  .settings-accordion-chevron-btn {
     display: none;
   }
 

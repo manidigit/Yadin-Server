@@ -303,7 +303,7 @@ fun SettingsScreen(
             onToggle = { toggleSection(SettingsAccordionSection.ACCOUNT) },
             testTag = "settings_section_account"
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CloudSyncSection(
                     cloudAccount = cloudAccount,
                     cloudSyncState = cloudSyncState,
@@ -317,12 +317,15 @@ fun SettingsScreen(
                     onGoogleAuthError = onGoogleAuthError,
                     onSyncNow = onSyncCloudNow,
                     onLogout = onLogoutFromCloud,
-                    onDismissSyncState = onDismissCloudSyncState
+                    onDismissSyncState = onDismissCloudSyncState,
+                    embedded = true
                 )
                 if (subscriptionUiState != null) {
+                    SettingsRowDivider()
                     SubscriptionStatusCard(
                         subscriptionState = subscriptionUiState,
-                        onRefresh = onRefreshSubscription
+                        onRefresh = onRefreshSubscription,
+                        embedded = true
                     )
                 }
             }

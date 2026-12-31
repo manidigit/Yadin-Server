@@ -83,26 +83,42 @@ function buildSwitchRow({ label, checked, onToggle }) {
 
 function buildAccordionSection({ id, title, summary, icon, tone, badge, wide = false, state, actions, children }) {
   const isOpen = state.uiSettingsOpenSection === id;
-  const header = el('button', {
-    type: 'button',
-    className: 'settings-accordion-header',
-    'aria-expanded': isOpen ? 'true' : 'false',
-    onClick: () => {
-      state.uiSettingsOpenSection = state.uiSettingsOpenSection === id ? null : id;
-      actions.rerender();
+  const toggleSection = () => {
+    state.uiSettingsOpenSection = state.uiSettingsOpenSection === id ? null : id;
+    actions.rerender();
+  };
+  const header = el('div', { className: 'settings-accordion-header' },
+    el('button', {
+      type: 'button',
+      className: 'settings-accordion-trigger',
+      'aria-expanded': isOpen ? 'true' : 'false',
+      onClick: toggleSection,
     },
-  },
-    el('div', { className: 'settings-accordion-header-main' },
-      el('span', { className: `icon-badge ${tone}` }, svgIcon(icon, 20)),
-      el('div', { className: 'settings-accordion-meta' },
-        el('span', { className: 'settings-accordion-title' }, title),
-        summary ? el('span', { className: 'settings-accordion-summary' }, summary) : null
-      )
+      el('div', { className: 'settings-accordion-header-main' },
+        el('span', { className: `icon-badge ${tone}` }, svgIcon(icon, 20)),
+        el('div', { className: 'settings-accordion-meta' },
+          el('span', { className: 'settings-accordion-title' }, title),
+          summary ? el('span', { className: 'settings-accordion-summary' }, summary) : null
+        )
+      ),
+      !badge
+        ? el('span', { className: 'settings-accordion-chevron', 'aria-hidden': 'true' }, svgIcon('chevronDown', 22))
+        : null
     ),
-    el('div', { className: 'settings-accordion-trailing' },
-      badge || null,
-      el('span', { className: 'settings-accordion-chevron', 'aria-hidden': 'true' }, svgIcon('chevronDown', 22))
-    )
+    badge
+      ? el('div', { className: 'settings-accordion-trailing' },
+          badge,
+          el('button', {
+            type: 'button',
+            className: 'settings-accordion-chevron-btn',
+            'aria-expanded': isOpen ? 'true' : 'false',
+            'aria-label': isOpen ? `بستن بخش ${title}` : `باز کردن بخش ${title}`,
+            onClick: toggleSection,
+          },
+            el('span', { className: 'settings-accordion-chevron', 'aria-hidden': 'true' }, svgIcon('chevronDown', 22))
+          )
+        )
+      : null
   );
 
   return el('section', {

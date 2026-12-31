@@ -63,7 +63,8 @@ internal fun LanguageDirectionPill(
 @Composable
 fun SubscriptionStatusCard(
     subscriptionState: SubscriptionUiState,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    embedded: Boolean = false
 ) {
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
@@ -108,14 +109,11 @@ fun SubscriptionStatusCard(
     val isOfflineGraceActive = subscriptionState.isOfflineGraceActive
     val offlineGraceDays = subscriptionState.offlineGraceDaysRemaining ?: daysRemaining
 
-    YadinCard(
-        modifier = Modifier.fillMaxWidth(),
-        backgroundColor = colors.surface
-    ) {
+    val bodyContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(if (embedded) 4.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             YadinSectionHeader(
@@ -317,6 +315,19 @@ fun SubscriptionStatusCard(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+    }
+
+    if (embedded) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            bodyContent()
+        }
+    } else {
+        YadinCard(
+            modifier = Modifier.fillMaxWidth(),
+            backgroundColor = colors.surface
+        ) {
+            bodyContent()
         }
     }
 }
