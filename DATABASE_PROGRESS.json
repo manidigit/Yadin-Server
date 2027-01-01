@@ -1,8 +1,8 @@
 {
   "project": "YADIN — Comprehensive Linguistic Database Refinement",
   "protocol": "Native AI Linguistic Review Protocol (Gemini Internal Only — Zero External API)",
-  "status": "PILOT_500_COMPLETED_AWAITING_CHATGPT_QA",
-  "current_phase": "PILOT_REVIEW_500",
+  "status": "IN_PROGRESS_FULL_REFINEMENT",
+  "current_phase": "FULL_DATABASE_SEMANTIC_REFINEMENT",
   "base_source": {
     "file": "android-reference/seed/vocabulary_seed.json.gz",
     "manifest": "android-reference/seed/seed_manifest.json",
@@ -23,8 +23,8 @@
   "working_database": {
     "file": "yadin-content-refined.sqlite",
     "base_sqlite_sha256": "8b840efa791f09e8a8a7763ac2a4a9f54f22dd4f298689cbad1ae07d79b92308",
-    "refined_sqlite_sha256": "5f365134fa841d511841aa370a9220813925d0288cab5d966a4fd0ed3b780f35",
-    "size_bytes": 50712576,
+    "refined_sqlite_sha256": "2e2660dc1f40aa8e83770321f1a83586b9dd739ce5ee48dd0128e1c9bc8da5bd",
+    "size_bytes": 57569280,
     "contains_user_personal_data": false,
     "revision_marker": 150
   },
@@ -35,19 +35,19 @@
     "baseline_relations_active": 19139,
     "refined_es_active": 13833,
     "refined_es_archived": 1,
-    "refined_fa_active": 24999,
-    "refined_fa_archived": 24,
+    "refined_fa_active": 25006,
+    "refined_fa_archived": 148,
     "refined_fa_added": 18,
-    "refined_translations_active": 29540,
-    "refined_relations_active": 19110
+    "refined_translations_active": 29576,
+    "refined_relations_active": 18921
   },
   "review_progress": {
-    "auto_checked_only": 38339,
-    "auto_checked_es": 13634,
-    "auto_checked_fa": 24705,
-    "semantically_reviewed_by_gemini_total": 500,
-    "semantically_reviewed_es": 200,
-    "semantically_reviewed_fa": 300,
+    "auto_checked_only": 28698,
+    "auto_checked_es": 5254,
+    "auto_checked_fa": 23444,
+    "semantically_reviewed_by_gemini_total": 10290,
+    "semantically_reviewed_es": 8580,
+    "semantically_reviewed_fa": 1710,
     "pilot_status_breakdown": {
       "es": {
         "SEMANTICALLY_REVIEWED": 118,
@@ -61,18 +61,32 @@
       }
     },
     "remaining_unreviewed_semantically": {
-      "es": 13634,
-      "fa": 24705,
-      "total": 38339
+      "es": 5254,
+      "fa": 23444,
+      "total": 28698
     },
     "phase_percentages": {
       "structural_baseline_auto_check": 100.0,
       "pilot_500_review": 100.0,
-      "full_semantic_review_es": 1.45,
-      "full_semantic_review_fa": 1.2,
-      "full_semantic_review_total": 1.29,
+      "full_semantic_review_es": 62.02,
+      "full_semantic_review_fa": 6.8,
+      "full_semantic_review_total": 26.39,
       "full_relations_review": 0.2,
       "full_difficulty_stage_review": 0.24
+    },
+    "status_by_language": {
+      "es": {
+        "AUTO_CHECKED": 5254,
+        "CORRECTED": 3087,
+        "NEEDS_REVIEW": 5,
+        "SEMANTICALLY_REVIEWED": 5488
+      },
+      "fa": {
+        "AUTO_CHECKED": 23444,
+        "CORRECTED": 821,
+        "NEEDS_REVIEW": 13,
+        "SEMANTICALLY_REVIEWED": 876
+      }
     }
   },
   "pilot_change_metrics": {
@@ -107,9 +121,43 @@
     "PILOT_FA_04",
     "PILOT_FA_05",
     "PILOT_FA_06",
-    "PILOT_CLEANUP"
+    "PILOT_CLEANUP",
+    "PILOT_QA_FIXES",
+    "FULL_P0_REL_01",
+    "FULL_P0_REL_02",
+    "FULL_ES_S1_01",
+    "FULL_FA_P0_01",
+    "FULL_ES_S2_01",
+    "FULL_ES_S3_01",
+    "FULL_FA_P0_02",
+    "FULL_FA_P0_03",
+    "FULL_ES_S4_01",
+    "FULL_ES_S4_02",
+    "FULL_ES_S4_03",
+    "FULL_FA_P0_04",
+    "FULL_FA_P0_05",
+    "FULL_ES_S5_01",
+    "FULL_ES_S5_02",
+    "FULL_ES_S6_01",
+    "FULL_ES_S6_02",
+    "FULL_ES_S6_03",
+    "FULL_ES_S7_01",
+    "FULL_FA_P0_06",
+    "FULL_ES_S8_01",
+    "FULL_ES_S9_01",
+    "FULL_ES_S10_01",
+    "FULL_ES_S10_02",
+    "FULL_ES_S10_03",
+    "FULL_ES_S11_01",
+    "FULL_P0_REL_03",
+    "FULL_ES_S11_02",
+    "FULL_ES_S11_03",
+    "FULL_ES_S11_04",
+    "FULL_ES_S11_05",
+    "FULL_ES_S11_06",
+    "FULL_ES_S11_07"
   ],
-  "last_successful_batch_id": "PILOT_CLEANUP",
+  "last_successful_batch_id": "FULL_ES_S11_07",
   "remaining_batches": [
     "FULL_PASS_ES (pending live server export + ChatGPT QA approval)",
     "FULL_PASS_FA (pending live server export + ChatGPT QA approval)",
@@ -128,7 +176,38 @@
     "contains_user_data": false
   },
   "resume_point": {
-    "action_required": "STOPPED per Pilot Review instruction. Await independent QA by ChatGPT AND full read-only MariaDB server export before starting full-database refinement.",
-    "next_command_after_approval": "Import fresh read-only server export (concepts es+fa, contents, translations, concept_relations, categories, concept_categories, vocabulary_revisions) and resume full semantic review in batches of 50-100."
+    "action_required": "Continue full-database semantic refinement on remaining AUTO_CHECKED ES and FA batches.",
+    "last_updated_utc": "2027-01-01T18:09:26Z",
+    "provisional_ids_notice": "FA and translation UUIDs reconstructed from seed rev 149 are provisional until final 3-way merge with live MariaDB export."
+  },
+  "cumulative_change_metrics": {
+    "total_changes_logged": 7745,
+    "by_change_type": {
+      "ARCHIVE_INVALID": 2,
+      "ARCHIVE_META_TEXT": 2,
+      "ARCHIVE_MISATTACHED": 2,
+      "ARCHIVE_ORPHAN_FA": 103,
+      "CONCEPT_ADD": 149,
+      "CONCEPT_RESTORE": 1,
+      "DIFFICULTY_CALIBRATE": 2342,
+      "ENTRY_TYPE_FIX": 112,
+      "FLAG_UNCERTAIN": 19,
+      "GRAMMAR_FIX": 5,
+      "META_TEXT_CLEANUP": 492,
+      "NOTE_FIX": 843,
+      "ORDER_FIX": 378,
+      "ORTHOGRAPHY_FIX": 18,
+      "RELATION_ADD": 1326,
+      "RELATION_DEDUPLICATE": 6,
+      "RELATION_DEPRECATE": 1538,
+      "SEMANTIC_CLEANUP": 55,
+      "STAGE_CALIBRATE": 40,
+      "TRANSLATION_ADD": 171,
+      "TRANSLATION_DEPRECATE": 135,
+      "TRANSLATION_FIX": 1,
+      "TRANSLATION_RESTORE": 3,
+      "TRUNCATION_FIX": 1,
+      "TYPO_FIX": 1
+    }
   }
 }
