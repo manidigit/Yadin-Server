@@ -654,4 +654,60 @@ class ReviewQueueRoomIntegrationTest {
         assertEquals("casa، hogar", qKhane.options[qKhane.correctIndex].text)
         assertFalse(qKhane.options.any { it.conceptId == "es-hogar" })
     }
+
+    @Test
+    fun `bilingual REVERSE enforces same-day lock, exact stage matching, future due exclusion, and null-due guards`() = runBlocking {
+        val es1 = ConceptEntity(id = "es-1", scope = "global", priorityStage = 1, languageCode = "es", fullText = "uno")
+        val faFresh = ConceptEntity(id = "fa-fresh", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "تازه")
+        val faDueWeekly = ConceptEntity(id = "fa-due-weekly", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "هفتگی")
+        val faFutureMonthly = ConceptEntity(id = "fa-future-monthly", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "ماهانه")
+        val faReviewedToday = ConceptEntity(id = "fa-today", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "امروز")
+        val faPracticedNull = ConceptEntity(id = "fa-null-practiced", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "بی‌موعد")
+        val faLearnedRepsNull = ConceptEntity(id = "fa-learned-reps-null", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "آموخته")
+        val faLearnedLegacy = ConceptEntity(id = "fa-learned-legacy", scope = "global", priorityStage = 1, languageCode = "fa", fullText = "قدیمی")
+        val allFa = listOf(faFresh, faDueWeekly, faFutureMonthly, faReviewedToday, faPracticedNull, faLearnedRepsNull, faLearnedLegacy)
+
+        db.conceptDao().insertConcepts(listOf(es1) + allFa)
+        db.conceptDao().insertContents(listOf(ContentEntity("c_es1", "es-1", "es", "uno", "uno")))
+        db.translationDao().upsertTranslations(
+            allFa.mapIndexed { idx, fa ->
+                com.manidigit.yadin.data.local.entity.TranslationEntity(
+                    id = "tr_lock_$idx",
+                    esId = "es-1",
+                    faId = fa.id,
+                    esOrder = idx,
+                    faOrder = 0,
+                    scope = "global"
+                )
+            }
+        )
+        db.learningDao().insertLearningStates(
+            listOf(
+                LearningStateEntity("ls_w", faDueWeekly.id, CardDirection.REVERSE, Stage.WEEKLY, nextReviewDay = today, lastReviewedDay = yesterday, fsrsReps = 1),
+                LearningStateEntity("ls_m", faFutureMonthly.id, CardDirection.REVERSE, Stage.MONTHLY, nextReviewDay = tomorrow, lastReviewedDay = yesterday, fsrsReps = 1),
+                LearningStateEntity("ls_t", faReviewedToday.id, CardDirection.REVERSE, Stage.DAILY, nextReviewDay = yesterday, lastReviewedDay = today, fsrsReps = 1),
+                LearningStateEntity("ls_np", faPracticedNull.id, CardDirection.REVERSE, Stage.DAILY, nextReviewDay = null, lastReviewedDay = yesterday, fsrsReps = 1),
+                LearningStateEntity("ls_lr", faLearnedRepsNull.id, CardDirection.REVERSE, Stage.LEARNED, nextReviewDay = null, lastReviewedDay = yesterday, sm2Repetitions = 2),
+                LearningStateEntity("ls_ll", faLearnedLegacy.id, CardDirection.REVERSE, Stage.LEARNED, nextReviewDay = null, lastReviewedDay = yesterday, sm2Repetitions = 0, fsrsReps = 0)
+            )
+        )
+
+        val expected = mapOf(
+            ReviewType.FSRS to setOf(faFresh.id, faDueWeekly.id),
+            ReviewType.SM2 to setOf(faFresh.id, faDueWeekly.id),
+            ReviewType.DAILY to setOf(faFresh.id),
+            ReviewType.WEEKLY to setOf(faDueWeekly.id),
+            ReviewType.MONTHLY to emptySet(),
+            ReviewType.RANDOM to setOf(faFresh.id, faDueWeekly.id),
+            ReviewType.LEARNED to setOf(faLearnedLegacy.id)
+        )
+        for ((type, expectedIds) in expected) {
+            val filters = ReviewFilters(reviewType = type, mode = ReviewMode.FLASHCARD, direction = CardDirection.REVERSE, maxCards = 50)
+            val avail = repo.evaluateCandidateAvailability(filters, isFullAccess = true)
+            assertEquals("REVERSE count mismatch for $type", expectedIds.size, avail.entitledCount)
+            val session = repo.createFilteredSession(filters, isFullAccess = true)
+            val actualIds = db.reviewSessionDao().getItemsForSession(session.id).map { it.conceptId }.toSet()
+            assertEquals("REVERSE IDs mismatch for $type", expectedIds, actualIds)
+        }
+    }
 }

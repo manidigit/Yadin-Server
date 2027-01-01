@@ -337,6 +337,65 @@ export async function applyPulledChange(db, userId, ch) {
           rev: Math.max(Number(existing?.rev || 0), Number(ch.version || p.rev || 1)),
           version: ch.version || p.rev || 1,
         });
+        if (incomingWins) {
+          const existingLs = await db.getUserRecord('learningStates', userId, key);
+          const stage = p.stage || 'DAILY';
+          const sm2Reps = Number(p.sm2Repetitions || 0);
+          const sm2Interval = Number(p.sm2IntervalDays || 0);
+          const fsrsReps = Number(p.fsrsReps || 0);
+          const fsrsLapses = Number(p.fsrsLapses || 0);
+          const lastReviewedDay = p.lastReviewedDay || null;
+          const incomingPracticed = Boolean(
+            lastReviewedDay ||
+            stage !== 'DAILY' ||
+            sm2Reps > 0 ||
+            fsrsReps > 0 ||
+            fsrsLapses > 0
+          );
+          if (incomingPracticed) {
+            let safeNextDay = p.nextReviewDay || null;
+            if (!safeNextDay && stage !== 'LEARNED') {
+              safeNextDay = existingLs?.nextReviewDay || addDays(lastReviewedDay || todayDayString(), Math.max(1, sm2Interval));
+            }
+            const existingPracticed = Boolean(
+              existingLs && (
+                existingLs.lastReviewedDay ||
+                (existingLs.stage && existingLs.stage !== 'DAILY') ||
+                Number(existingLs.sm2Repetitions || 0) > 0 ||
+                Number(existingLs.fsrsReps || 0) > 0 ||
+                Number(existingLs.fsrsLapses || 0) > 0
+              )
+            );
+            const existingLsAt = Number(existingLs?.clientUpdatedAt || 0);
+            const canMirror = !existingLs
+              || !existingPracticed
+              || (incomingAt > 0 && (
+                existingLsAt < incomingAt
+                || (existingLsAt === incomingAt && (!existingLs.nextReviewDay || (safeNextDay && safeNextDay >= existingLs.nextReviewDay)))
+              ));
+            if (canMirror) {
+              await db.putUserRecord('learningStates', userId, key, {
+                ...(existingLs || {}),
+                id: existingLs?.id || p.id || ch.entityId,
+                conceptId: p.conceptId,
+                direction: p.direction,
+                stage,
+                nextReviewDay: safeNextDay,
+                lastReviewedDay,
+                sm2Repetitions: sm2Reps,
+                sm2EasinessFactor: Number(p.sm2EasinessFactor ?? existingLs?.sm2EasinessFactor ?? 2.5),
+                sm2IntervalDays: sm2Interval,
+                fsrsStability: Number(p.fsrsStability ?? existingLs?.fsrsStability ?? 0),
+                fsrsDifficulty: Number(p.fsrsDifficulty ?? existingLs?.fsrsDifficulty ?? 5),
+                fsrsReps,
+                fsrsLapses,
+                fsrsState: Number(p.fsrsState ?? existingLs?.fsrsState ?? 0),
+                clientUpdatedAt: incomingAt > 0 ? incomingAt : Number(existingLs?.clientUpdatedAt || 0),
+                version: existingLs?.version || ch.version || p.rev || 1,
+              });
+            }
+          }
+        }
       }
       break;
 

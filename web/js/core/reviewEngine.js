@@ -167,7 +167,8 @@ export function buildReviewSession({
       if (!diffSet.has(effDiff)) return false;
     }
     const ls = learningMap.get(`${c.id}:${direction}`);
-    if (!ignoreSchedulingLocks && ls?.lastReviewedDay === today) return false;
+    const lastDay = typeof ls?.lastReviewedDay === 'string' ? ls.lastReviewedDay.trim() : '';
+    if (!ignoreSchedulingLocks && lastDay === today) return false;
     if (practiceFilter === 'PRACTICED' || practiceFilter === 'UNPRACTICED') {
       const isPracticed = Boolean(
         ls && (
@@ -213,9 +214,10 @@ export function buildReviewSession({
         )
       );
       if (isPracticed) {
+        const nextDay = typeof ls?.nextReviewDay === 'string' && ls.nextReviewDay.trim() ? ls.nextReviewDay.trim() : null;
         const dueForAlgo = ignoreSchedulingLocks || (
-          (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
-          (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+          (stage !== 'LEARNED' && Boolean(nextDay) && isDue(nextDay, today)) ||
+          (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && Boolean(nextDay) && isDue(nextDay, today))
         );
         if (dueForAlgo) due.push(c);
       } else {
@@ -239,12 +241,23 @@ export function buildReviewSession({
       if (stage !== reviewType) continue;
       if (ignoreSchedulingLocks) {
         dueMatches.push(c);
-      } else if (reviewType === 'LEARNED') {
-        const eligible = (!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today);
-        if (eligible) dueMatches.push(c);
       } else {
-        const eligible = !ls?.nextReviewDay || isDue(ls.nextReviewDay, today);
-        if (eligible) dueMatches.push(c);
+        const nextDay = typeof ls?.nextReviewDay === 'string' && ls.nextReviewDay.trim() ? ls.nextReviewDay.trim() : null;
+        const isPracticed = Boolean(
+          ls && (
+            ls.lastReviewedDay ||
+            stage !== 'DAILY' ||
+            (ls.sm2Repetitions || 0) > 0 ||
+            (ls.fsrsReps || 0) > 0
+          )
+        );
+        if (reviewType === 'LEARNED') {
+          const eligible = (!nextDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || (Boolean(nextDay) && isDue(nextDay, today));
+          if (eligible) dueMatches.push(c);
+        } else {
+          const eligible = isPracticed ? (Boolean(nextDay) && isDue(nextDay, today)) : (!nextDay || isDue(nextDay, today));
+          if (eligible) dueMatches.push(c);
+        }
       }
     }
     shuffleInPlace(dueMatches);
@@ -255,7 +268,16 @@ export function buildReviewSession({
       const ls = learningMap.get(`${c.id}:${direction}`);
       const stage = ls?.stage || 'DAILY';
       if (stage === 'LEARNED') return false;
-      return !ls?.nextReviewDay || isDue(ls.nextReviewDay, today);
+      const nextDay = typeof ls?.nextReviewDay === 'string' && ls.nextReviewDay.trim() ? ls.nextReviewDay.trim() : null;
+      const isPracticed = Boolean(
+        ls && (
+          ls.lastReviewedDay ||
+          stage !== 'DAILY' ||
+          (ls.sm2Repetitions || 0) > 0 ||
+          (ls.fsrsReps || 0) > 0
+        )
+      );
+      return isPracticed ? (Boolean(nextDay) && isDue(nextDay, today)) : (!nextDay || isDue(nextDay, today));
     });
     shuffleInPlace(pool);
   }
@@ -326,7 +348,8 @@ export function buildReviewSession({
           (ls.fsrsReps || 0) > 0
         )
       );
-      const isUrgentDue = isPracticed && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today));
+      const nextDay = typeof ls?.nextReviewDay === 'string' && ls.nextReviewDay.trim() ? ls.nextReviewDay.trim() : null;
+      const isUrgentDue = isPracticed && Boolean(nextDay) && isDue(nextDay, today);
       if (isUrgentDue) {
         bucket1Due.push(c);
       } else if (oppositePracticedIds.has(c.id)) {

@@ -100,24 +100,27 @@ export function computeReviewSetupCounts(state, entitlement = null) {
     const entitled = isConceptEntitled(c, entitlement, practicedSet, pilotStage, categoryMap);
     const ls = state.learningMap.get(`${c.id}:${dir}`);
     const stage = ls?.stage || 'DAILY';
-    const reviewedToday = !ignoreSchedulingLocks && ls?.lastReviewedDay === today;
+    const lastDay = typeof ls?.lastReviewedDay === 'string' ? ls.lastReviewedDay.trim() : '';
+    const nextDay = typeof ls?.nextReviewDay === 'string' && ls.nextReviewDay.trim() ? ls.nextReviewDay.trim() : null;
+    const reviewedToday = !ignoreSchedulingLocks && lastDay === today;
     const isPracticed = Boolean(
       ls && (
-        ls.lastReviewedDay ||
+        lastDay ||
         stage !== 'DAILY' ||
         (ls.sm2Repetitions || 0) > 0 ||
         (ls.fsrsReps || 0) > 0
       )
     );
+    const nonLearnedDue = isPracticed ? (Boolean(nextDay) && isDue(nextDay, today)) : (!nextDay || isDue(nextDay, today));
     const cardIsDue = ignoreSchedulingLocks || (!reviewedToday && (isPracticed
       ? (
-        (stage !== 'LEARNED' && (!ls.nextReviewDay || isDue(ls.nextReviewDay, today))) ||
-        (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && isDue(ls.nextReviewDay, today))
+        (stage !== 'LEARNED' && Boolean(nextDay) && isDue(nextDay, today)) ||
+        (stage === 'LEARNED' && ((ls.sm2Repetitions || 0) > 0 || (ls.fsrsReps || 0) > 0) && Boolean(nextDay) && isDue(nextDay, today))
       )
       : true));
     const stageEligible = ignoreSchedulingLocks || (!reviewedToday && (stage === 'LEARNED'
-      ? ((!ls?.nextReviewDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || isDue(ls?.nextReviewDay, today))
-      : (!ls?.nextReviewDay || isDue(ls?.nextReviewDay, today))));
+      ? ((!nextDay && !(ls?.sm2Repetitions > 0) && !(ls?.fsrsReps > 0)) || (Boolean(nextDay) && isDue(nextDay, today)))
+      : nonLearnedDue));
 
     const reviewTypeReady = isAdaptive
       ? cardIsDue

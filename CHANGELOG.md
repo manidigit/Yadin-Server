@@ -2,6 +2,22 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 8.2 — 2027-01-01
+
+<!-- android:8.2:fa -->
+اصلاح خط قرمزهای زمان‌بندی مرور در اندروید و وب: افزودن قفل عدم تکرار در همان روز، فیلتر دقیق مرحله و کنترل تاریخ موعد برای جهت معکوس دوزبانه، آینه‌سازی امن وضعیت کارت همگام‌سازی‌شده به جدول وضعیت یادگیری، و بستن حفره موعد خالی روی کارت‌های تمرین‌شده.
+<!-- /android -->
+
+<!-- android:8.2:en -->
+Fixed review scheduling red-lines on Android and Web: enforced same-day lock, exact stage matching, and future due-date filtering in bilingual REVERSE mode, safely mirrored winning user_card_state sync updates into learning_states, and closed null nextReviewDay gaps on practiced cards.
+<!-- /android -->
+
+- **اصلاح خط قرمزهای زمان‌بندی مرور در اندروید و وب (`D134` · `versionCode = 1006`):**
+  - **مورد ۱ — مسیر `REVERSE` دوزبانه اندروید (`ReviewBilingualQueueHelper.kt`):** افزودن تابع `isLearningStateScheduleEligible` هم‌تراز با `LearningEligibilityQueryBuilder.kt` شامل قفل عدم تکرار در همان روز (`lastReviewedDay != today`)، فیلتر دقیق مرحله (`DAILY`/`WEEKLY`/`MONTHLY`/`LEARNED`) و حذف `LEARNED` در `RANDOM`، بررسی `nextReviewDay <= today` در همه حالت‌ها، و تقویت `isLearningStateUrgentDue` با رد کارت‌های مرور‌شده امروز.
+  - **مورد ۲ — آینه‌سازی همگام‌سازی `user_card_state` به `learning_states` (`CloudSyncChangeApplier.kt` و `web/js/core/syncPushPullHelpers.js`):** پس از پذیرش نسخه برندهٔ `user_card_state`، فیلدهای زمان‌بندی فقط برای رکورد تمرین‌شده و دارای زمان جدیدتر (یا هم‌زمان بدون عقب‌گرد `nextReviewDay`) به‌صورت امن در `learning_states` / `learningStates` آینه می‌شوند تا قفل روز و موعد مرور هرگز کهنه نمانند.
+  - **مورد ۳ — بستن حفره `nextReviewDay == null` روی کارت‌های تمرین‌شده (`LearningEligibilityQueryBuilder.kt`، `web/js/core/reviewEngine.js` و `web/js/core/reviewSetupCounts.js`):** الزام تاریخ موعد غیرخالی برای کارت‌های تمرین‌شده غیراز `LEARNED` در همه حالت‌های مرور و `isUrgentDue`، هم‌راستا کردن `exactStage == Stage.LEARNED` با شرط `sm2Repetitions = 0 AND fsrsReps = 0`، و trim کردن رشته‌های تاریخ روز در وب.
+  - **تست‌ها:** افزودن تست‌های رگرسیون در `ReviewQueueRoomIntegrationTest.kt`، به‌روزرسانی `ReviewRepositoryQueueTest.kt` و افزودن/گسترش تست‌های `tests/bilingual-review.test.mjs`. (مورد ۴ مربوط به fallback ساعت UTC در سرور PHP بنا بر دستور کارفرما دست‌نخورده ماند.)
+
 ## Android 8.1 — 2027-01-01
 
 <!-- android:8.1:fa -->

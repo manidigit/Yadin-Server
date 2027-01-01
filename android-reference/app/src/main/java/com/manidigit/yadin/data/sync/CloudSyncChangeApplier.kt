@@ -316,6 +316,59 @@ internal class CloudSyncChangeApplier(
                     )
                 }
                 ucsDao.upsert(merged)
+                if (incomingWins) {
+                    val existingLs = learningDao.getLearningState(conceptId, dir)
+                    val safeNextDay = when {
+                        merged.nextReviewDay != null -> merged.nextReviewDay
+                        merged.stage != Stage.LEARNED && (
+                            merged.sm2Repetitions > 0 ||
+                                merged.fsrsReps > 0 ||
+                                merged.fsrsLapses > 0 ||
+                                merged.lastReviewedDay != null
+                            ) -> {
+                            existingLs?.nextReviewDay
+                                ?: ClockAndDayMath.addDays(
+                                    merged.lastReviewedDay ?: ClockAndDayMath.todayDayString(),
+                                    maxOf(1, merged.sm2IntervalDays)
+                                )
+                        }
+                        merged.stage != Stage.LEARNED -> ClockAndDayMath.todayDayString()
+                        else -> null
+                    }
+                    val mirroredLs = LearningStateEntity(
+                        id = existingLs?.id ?: merged.id,
+                        conceptId = conceptId,
+                        direction = dir,
+                        stage = merged.stage,
+                        nextReviewDay = safeNextDay,
+                        lastReviewedDay = merged.lastReviewedDay,
+                        createdAt = existingLs?.createdAt ?: merged.createdAt,
+                        updatedAt = if (incomingAt > 0L) incomingAt else now,
+                        sm2Repetitions = merged.sm2Repetitions,
+                        sm2EasinessFactor = merged.sm2EasinessFactor,
+                        sm2IntervalDays = merged.sm2IntervalDays,
+                        fsrsStability = merged.fsrsStability,
+                        fsrsDifficulty = merged.fsrsDifficulty,
+                        fsrsReps = merged.fsrsReps,
+                        fsrsLapses = merged.fsrsLapses,
+                        fsrsState = merged.fsrsState
+                    )
+                    val incomingPracticed = SyncPayloadBuilder.isPracticedLearningState(mirroredLs)
+                    val canMirror = when {
+                        !incomingPracticed -> false
+                        existingLs == null -> true
+                        !SyncPayloadBuilder.isPracticedLearningState(existingLs) -> true
+                        incomingAt <= 0L -> false
+                        existingLs.updatedAt > incomingAt -> false
+                        existingLs.updatedAt == incomingAt &&
+                            existingLs.nextReviewDay != null &&
+                            (mirroredLs.nextReviewDay == null || mirroredLs.nextReviewDay < existingLs.nextReviewDay) -> false
+                        else -> true
+                    }
+                    if (canMirror) {
+                        learningDao.insertLearningState(mirroredLs)
+                    }
+                }
                 true
             }
 

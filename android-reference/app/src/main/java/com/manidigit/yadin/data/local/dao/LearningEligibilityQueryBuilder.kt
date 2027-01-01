@@ -48,10 +48,18 @@ object LearningEligibilityQueryBuilder {
         val stageExpr = if (includeUninitialized) "COALESCE(ls.stage, 'DAILY')" else "ls.stage"
         val sm2RepsExpr = if (includeUninitialized) "COALESCE(ls.sm2Repetitions, 0)" else "ls.sm2Repetitions"
         val fsrsRepsExpr = if (includeUninitialized) "COALESCE(ls.fsrsReps, 0)" else "ls.fsrsReps"
+        val practicedExpr = if (includeUninitialized) {
+            "(ls.conceptId IS NOT NULL AND (ls.lastReviewedDay IS NOT NULL OR $stageExpr != 'DAILY' OR $sm2RepsExpr > 0 OR $fsrsRepsExpr > 0))"
+        } else {
+            IS_PRACTICED_SQL
+        }
+        val nonLearnedDueSql =
+            "((NOT $practicedExpr AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) OR ($practicedExpr AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
 
         if (exactStage == Stage.LEARNED) {
             sql.append(
-                "$stageExpr = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                "$stageExpr = 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) " +
+                    "AND ((ls.nextReviewDay IS NULL AND $sm2RepsExpr = 0 AND $fsrsRepsExpr = 0) OR (ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
             )
             args.add(todayDayString)
             args.add(todayDayString)
@@ -61,9 +69,10 @@ object LearningEligibilityQueryBuilder {
         when (reviewType) {
             "DAILY", "WEEKLY", "MONTHLY" -> {
                 sql.append(
-                    "$stageExpr = ? AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                    "$stageExpr = ? AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND $nonLearnedDueSql"
                 )
                 args.add(reviewType)
+                args.add(todayDayString)
                 args.add(todayDayString)
                 args.add(todayDayString)
             }
@@ -79,8 +88,9 @@ object LearningEligibilityQueryBuilder {
 
             "RANDOM" -> {
                 sql.append(
-                    "$stageExpr != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+                    "$stageExpr != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND $nonLearnedDueSql"
                 )
+                args.add(todayDayString)
                 args.add(todayDayString)
                 args.add(todayDayString)
             }
@@ -88,10 +98,11 @@ object LearningEligibilityQueryBuilder {
             "SM2", "FSRS" -> {
                 sql.append(
                     "(ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (" +
-                        "($stageExpr != 'LEARNED' AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) OR " +
+                        "($stageExpr != 'LEARNED' AND $nonLearnedDueSql) OR " +
                         "($stageExpr = 'LEARNED' AND ($sm2RepsExpr > 0 OR $fsrsRepsExpr > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?)" +
                         ")"
                 )
+                args.add(todayDayString)
                 args.add(todayDayString)
                 args.add(todayDayString)
                 args.add(todayDayString)

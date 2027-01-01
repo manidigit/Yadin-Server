@@ -80,9 +80,59 @@ internal class ReviewBilingualQueueHelper(
         )
 
     fun isLearningStateUrgentDue(ls: LearningStateEntity?, today: String): Boolean {
-        if (ls == null) return false
-        val due = ls.nextReviewDay ?: return false
+        if (ls == null || ls.lastReviewedDay?.trim() == today) return false
+        val due = ls.nextReviewDay?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         return isLearningStatePracticed(ls) && due <= today
+    }
+
+    /**
+     * Exact parity with [LearningEligibilityQueryBuilder] plus strict practiced null-due safety:
+     * - Same-day lock: cards reviewed today are never re-queued.
+     * - Practiced cards with a null `nextReviewDay` are never treated as due (except legacy
+     *   unscheduled `LEARNED` cards with zero SM-2/FSRS reps in `ReviewType.LEARNED`).
+     * - `DAILY`/`WEEKLY`/`MONTHLY`/`LEARNED` enforce exact stage matching, and `RANDOM` excludes `LEARNED`.
+     */
+    fun isLearningStateScheduleEligible(
+        ls: LearningStateEntity?,
+        reviewType: ReviewType,
+        today: String,
+        practiceFilter: SmartPracticeFilter
+    ): Boolean {
+        val lastDay = ls?.lastReviewedDay?.trim()?.takeIf { it.isNotEmpty() }
+        if (lastDay == today) return false
+
+        val practiced = isLearningStatePracticed(ls)
+        when (practiceFilter) {
+            SmartPracticeFilter.UNPRACTICED -> if (practiced) return false
+            SmartPracticeFilter.PRACTICED -> if (!practiced) return false
+            SmartPracticeFilter.ALL -> Unit
+        }
+
+        val stage = ls?.stage ?: Stage.DAILY
+        val sm2Reps = ls?.sm2Repetitions ?: 0
+        val fsrsReps = ls?.fsrsReps ?: 0
+        val due = ls?.nextReviewDay?.trim()?.takeIf { it.isNotEmpty() }
+        val nonLearnedDueOk = if (practiced) {
+            due != null && due <= today
+        } else {
+            due == null || due <= today
+        }
+
+        return when (reviewType) {
+            ReviewType.DAILY -> stage == Stage.DAILY && nonLearnedDueOk
+            ReviewType.WEEKLY -> stage == Stage.WEEKLY && nonLearnedDueOk
+            ReviewType.MONTHLY -> stage == Stage.MONTHLY && nonLearnedDueOk
+            ReviewType.LEARNED -> stage == Stage.LEARNED && (
+                (due == null && sm2Reps == 0 && fsrsReps == 0) ||
+                    (due != null && due <= today)
+                )
+            ReviewType.RANDOM -> stage != Stage.LEARNED && nonLearnedDueOk
+            ReviewType.SM2, ReviewType.FSRS -> if (stage == Stage.LEARNED) {
+                (sm2Reps > 0 || fsrsReps > 0) && due != null && due <= today
+            } else {
+                nonLearnedDueOk
+            }
+        }
     }
 
     suspend fun evaluateBilingualReverseQueue(
@@ -181,19 +231,8 @@ internal class ReviewBilingualQueueHelper(
                 if (currentDiff !in filters.difficulties) return@filter false
             }
             if (!filters.freePracticeFocus) {
-                when (filters.practiceFilter) {
-                    SmartPracticeFilter.UNPRACTICED -> if (practiced) return@filter false
-                    SmartPracticeFilter.PRACTICED -> if (!practiced) return@filter false
-                    SmartPracticeFilter.ALL -> Unit
-                }
-                if (filters.reviewType == ReviewType.DAILY ||
-                    filters.reviewType == ReviewType.SM2 ||
-                    filters.reviewType == ReviewType.FSRS
-                ) {
-                    val due = ls?.nextReviewDay
-                    if (practiced && due != null && due > today) {
-                        return@filter false
-                    }
+                if (!isLearningStateScheduleEligible(ls, filters.reviewType, today, filters.practiceFilter)) {
+                    return@filter false
                 }
             }
             true

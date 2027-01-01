@@ -486,6 +486,13 @@ test('Step 6 YadinSyncManager reconciles user_card_state pull with tie-breaker a
   assert.equal(saved.totalCorrect, 3);
   assert.equal(saved.lapses, 2);
   assert.equal(saved.rev, 3);
+
+  // Mirrored learningStates record must reflect the winning schedule and resist stale rollback
+  const mirroredLs = store.get('learningStates:u1:fa:0:خانه:REVERSE');
+  assert.ok(mirroredLs);
+  assert.equal(mirroredLs.stage, 'WEEKLY');
+  assert.equal(mirroredLs.nextReviewDay, '2026-12-27');
+  assert.equal(mirroredLs.clientUpdatedAt, 2000);
 });
 
 test('Step 5 Stage 1 resolveEffectiveV5CutoverMode adopts server shadow mode unless locally overridden', () => {
@@ -559,4 +566,66 @@ test('Large-catalog bilingual quiz (>350) falls back to full scan when rare vali
   assert.ok(elapsedMs < 2500, `Expected 100-item bilingual QUIZ session on 5000 concepts under 2500ms, took ${elapsedMs}ms`);
 });
 
+test('Scheduling red-lines block same-day repeats and practiced cards with null nextReviewDay on Web', async () => {
+  const { computeReviewSetupCounts } = await import('../web/js/core/reviewSetupCounts.js');
+  const today = new Date();
+  const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const todayStr = fmt(today);
+  const yesterday = new Date(today.getTime());
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = fmt(yesterday);
+  const tomorrow = new Date(today.getTime());
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = fmt(tomorrow);
 
+  const concepts = [
+    makeEsConcept('c-fresh', 'uno', ['یک']),
+    makeEsConcept('c-due-today', 'dos', ['دو']),
+    makeEsConcept('c-due-tomorrow', 'tres', ['سه']),
+    makeEsConcept('c-reviewed-today', 'cuatro', ['چهار']),
+    makeEsConcept('c-practiced-null-daily', 'cinco', ['پنج']),
+    makeEsConcept('c-practiced-null-weekly', 'seis', ['شش']),
+    makeEsConcept('c-learned-reps-null', 'siete', ['هفت']),
+    makeEsConcept('c-learned-legacy-null', 'ocho', ['هشت']),
+  ];
+  const learningMap = new Map([
+    ['c-due-today:NORMAL', { conceptId: 'c-due-today', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterdayStr, nextReviewDay: todayStr, fsrsReps: 1 }],
+    ['c-due-tomorrow:NORMAL', { conceptId: 'c-due-tomorrow', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterdayStr, nextReviewDay: tomorrowStr, fsrsReps: 1 }],
+    ['c-reviewed-today:NORMAL', { conceptId: 'c-reviewed-today', direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: ` ${todayStr} `, nextReviewDay: yesterdayStr, fsrsReps: 1 }],
+    ['c-practiced-null-daily:NORMAL', { conceptId: 'c-practiced-null-daily', direction: 'NORMAL', stage: 'DAILY', lastReviewedDay: yesterdayStr, nextReviewDay: null, fsrsReps: 1 }],
+    ['c-practiced-null-weekly:NORMAL', { conceptId: 'c-practiced-null-weekly', direction: 'NORMAL', stage: 'WEEKLY', lastReviewedDay: yesterdayStr, nextReviewDay: null, sm2Repetitions: 1 }],
+    ['c-learned-reps-null:NORMAL', { conceptId: 'c-learned-reps-null', direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterdayStr, nextReviewDay: null, sm2Repetitions: 3 }],
+    ['c-learned-legacy-null:NORMAL', { conceptId: 'c-learned-legacy-null', direction: 'NORMAL', stage: 'LEARNED', lastReviewedDay: yesterdayStr, nextReviewDay: null, sm2Repetitions: 0, fsrsReps: 0 }],
+  ]);
+
+  const idsFor = (reviewType) => {
+    const sess = buildReviewSession({
+      concepts,
+      learningMap,
+      difficultyMap: new Map(),
+      reviewType,
+      direction: 'NORMAL',
+      mode: 'FLASHCARD',
+      limit: 50,
+    });
+    const counts = computeReviewSetupCounts({
+      allConcepts: concepts,
+      learningMap,
+      difficultyMap: new Map(),
+      focusMap: new Map(),
+      historyRows: [],
+      categories: [],
+      settings: DEFAULT_SETTINGS,
+      reviewSetup: { reviewType, direction: 'NORMAL', difficultyFilter: 'ALL', practiceFilter: 'ALL' },
+    });
+    assert.equal(counts.eligibleTotal, sess.items.length, `Count mismatch for ${reviewType}`);
+    return new Set(sess.items.map((it) => it.conceptId));
+  };
+
+  assert.deepEqual(idsFor('FSRS'), new Set(['c-fresh', 'c-due-today']));
+  assert.deepEqual(idsFor('SM2'), new Set(['c-fresh', 'c-due-today']));
+  assert.deepEqual(idsFor('DAILY'), new Set(['c-fresh']));
+  assert.deepEqual(idsFor('WEEKLY'), new Set(['c-due-today']));
+  assert.deepEqual(idsFor('RANDOM'), new Set(['c-fresh', 'c-due-today']));
+  assert.deepEqual(idsFor('LEARNED'), new Set(['c-learned-legacy-null']));
+});

@@ -75,15 +75,21 @@ class ReviewRepositoryQueueTest {
                     } else {
                         val notToday = ls.lastReviewedDay == null || ls.lastReviewedDay != todayDayString
                         val nextDay = ls.nextReviewDay
+                        val practiced = isPracticedState(ls)
+                        val nonLearnedDue = if (practiced) {
+                            nextDay != null && nextDay <= todayDayString
+                        } else {
+                            nextDay == null || nextDay <= todayDayString
+                        }
                         when (reviewType) {
-                            "DAILY" -> ls.stage == Stage.DAILY && notToday && (nextDay == null || nextDay <= todayDayString)
-                            "WEEKLY" -> ls.stage == Stage.WEEKLY && notToday && (nextDay == null || nextDay <= todayDayString)
-                            "MONTHLY" -> ls.stage == Stage.MONTHLY && notToday && (nextDay == null || nextDay <= todayDayString)
+                            "DAILY" -> ls.stage == Stage.DAILY && notToday && nonLearnedDue
+                            "WEEKLY" -> ls.stage == Stage.WEEKLY && notToday && nonLearnedDue
+                            "MONTHLY" -> ls.stage == Stage.MONTHLY && notToday && nonLearnedDue
                             "LEARNED" -> ls.stage == Stage.LEARNED && notToday && ((nextDay == null && ls.sm2Repetitions == 0 && ls.fsrsReps == 0) || (nextDay != null && nextDay <= todayDayString))
-                            "RANDOM" -> ls.stage != Stage.LEARNED && notToday && (nextDay == null || nextDay <= todayDayString)
+                            "RANDOM" -> ls.stage != Stage.LEARNED && notToday && nonLearnedDue
                             "SM2", "FSRS" -> {
                                 val scheduleOk = notToday && (
-                                    (ls.stage != Stage.LEARNED && (nextDay == null || nextDay <= todayDayString)) ||
+                                    (ls.stage != Stage.LEARNED && nonLearnedDue) ||
                                         (ls.stage == Stage.LEARNED && (ls.sm2Repetitions > 0 || ls.fsrsReps > 0) && nextDay != null && nextDay <= todayDayString)
                                     )
                                 val practiceOk = when (practiceFilter) {
@@ -425,7 +431,9 @@ class ReviewRepositoryQueueTest {
             oppositeDirection = CardDirection.NORMAL
         )
 
-        val expectedCore = "ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)"
+        val expectedCore = "ls.stage != 'LEARNED' AND (ls.lastReviewedDay IS NULL OR ls.lastReviewedDay != ?) AND " +
+            "((NOT (ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND (ls.nextReviewDay IS NULL OR ls.nextReviewDay <= ?)) " +
+            "OR ((ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0) AND ls.nextReviewDay IS NOT NULL AND ls.nextReviewDay <= ?))"
         assertTrue(candidateSpec.sql.contains(expectedCore))
         assertTrue(countSpec.sql.contains(expectedCore))
         assertTrue(metaSpec.sql.contains(expectedCore))
