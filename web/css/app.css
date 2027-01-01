@@ -3474,3 +3474,151 @@ html[data-theme="dark"] .fab-add { color: #061326; }
   }
 }
 
+/* ============================================================================
+ * Progress Screen Layout — Mobile 4-Tab Bar, Scope Toggle & 2-Column Badges
+ * Strictly reuses existing theme CSS variables (light + dark safe, RTL safe).
+ * ============================================================================ */
+
+.progress-tab-bar,
+.progress-scope-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-var);
+  border: 1px solid var(--outline);
+}
+
+.progress-scope-toggle {
+  background: var(--surface);
+}
+
+.progress-tab-btn,
+.progress-scope-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.progress-tab-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 800;
+  border-color: var(--outline);
+}
+
+.progress-scope-btn.active {
+  background: var(--tile-blue-bg);
+  color: var(--primary);
+  font-weight: 800;
+  border-color: var(--tile-blue-bd);
+}
+
+.progress-tab-btn:focus-visible,
+.progress-scope-btn:focus-visible,
+.progress-ach-tile:focus-visible,
+.progress-show-all-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.progress-show-all-btn {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+
+.progress-ach-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.progress-ach-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 168px;
+  padding: 14px 10px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.progress-ach-tile-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.progress-ach-tier-badge {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+}
+
+.progress-ach-tile-ratio {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.progress-ach-tile-hint {
+  font-size: 0.68rem;
+}
+
+.progress-ach-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.progress-ach-modal-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+@media (max-width: 860px) {
+  .progress-tab-panel:not(.is-active),
+  .progress-scope-panel:not(.is-active) {
+    display: none;
+  }
+}
+
+@media (min-width: 861px) {
+  .progress-tab-bar,
+  .progress-scope-toggle {
+    display: none;
+  }
+
+  .progress-tab-panel,
+  .progress-scope-panel {
+    display: flex;
+  }
+
+  .progress-ach-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+

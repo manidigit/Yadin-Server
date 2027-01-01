@@ -7,16 +7,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,11 +40,20 @@ import com.manidigit.yadin.ui.util.formatDigits
 @Composable
 fun CategoryMasteryCard(
     categoryItems: List<CategoryMasteryItem>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialVisibleCount: Int = 4
 ) {
     val colors = LocalYadinColors.current
 
     if (categoryItems.isEmpty()) return
+
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val hasMore = categoryItems.size > initialVisibleCount
+    val visibleItems = if (showAll || !hasMore) {
+        categoryItems
+    } else {
+        categoryItems.take(initialVisibleCount)
+    }
 
     YadinCard(
         modifier = modifier.fillMaxWidth(),
@@ -56,7 +72,7 @@ fun CategoryMasteryCard(
 
             // سطرهای دسته‌بندی‌ها
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                categoryItems.forEach { cat ->
+                visibleItems.forEach { cat ->
                     val color = when {
                         cat.masteryPercent >= 75 -> colors.success
                         cat.masteryPercent >= 40 -> colors.primary
@@ -100,6 +116,27 @@ fun CategoryMasteryCard(
                             trackColor = color.copy(alpha = 0.18f)
                         )
                     }
+                }
+            }
+
+            if (hasMore) {
+                TextButton(
+                    onClick = { showAll = !showAll },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("progress_category_toggle_all_btn")
+                ) {
+                    Text(
+                        text = if (showAll) {
+                            stringResource(R.string.progress_show_less)
+                        } else {
+                            stringResource(R.string.progress_show_all_fmt, categoryItems.size.formatDigits())
+                        },
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
                 }
             }
         }

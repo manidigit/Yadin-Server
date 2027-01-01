@@ -3,6 +3,8 @@ package com.manidigit.yadin.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,20 +14,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.manidigit.yadin.R
 import com.manidigit.yadin.data.local.dao.DayCountRaw
 import com.manidigit.yadin.domain.algorithm.AchievementTierEvaluator
@@ -36,7 +37,6 @@ import com.manidigit.yadin.domain.model.RetentionMetrics
 import com.manidigit.yadin.domain.model.ReviewForecastItem
 import com.manidigit.yadin.domain.model.StatisticsSummary
 import com.manidigit.yadin.domain.model.StudyHourBucket
-import com.manidigit.yadin.domain.model.TieredGroupState
 import com.manidigit.yadin.domain.time.ClockAndDayMath
 import com.manidigit.yadin.ui.components.CategoryMasteryCard
 import com.manidigit.yadin.ui.components.DailyReviewChart
@@ -68,6 +68,14 @@ fun ProgressScreen(
     val colors = LocalYadinColors.current
     val dimensions = LocalYadinDimensions.current
     val context = LocalContext.current
+
+    var selectedTabName by rememberSaveable { mutableStateOf(ProgressTab.SUMMARY.name) }
+    val selectedTab = runCatching { ProgressTab.valueOf(selectedTabName) }.getOrDefault(ProgressTab.SUMMARY)
+
+    var selectedScopeName by rememberSaveable { mutableStateOf(ProgressScope.ACCOUNT.name) }
+    val selectedScope = runCatching { ProgressScope.valueOf(selectedScopeName) }.getOrDefault(ProgressScope.ACCOUNT)
+
+    var selectedAchievementCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
 
     val isCatalogReady = !statistics.isLoaded || statistics.isCatalogReadyForDirection
     val hasDirectionHistory = statistics.hasDirectionHistory && statistics.totalReviewsCount > 0
@@ -103,139 +111,201 @@ fun ProgressScreen(
     val tieredGroups = remember(achievements) {
         AchievementTierEvaluator.getTieredGroups(achievements)
     }
+    val achievementRows = remember(tieredGroups) { tieredGroups.chunked(2) }
+    val selectedAchievementGroup = tieredGroups.firstOrNull { it.category.name == selectedAchievementCategoryName }
 
-    LazyColumn(
+    val dirText = when (activeDirection) {
+        CardDirection.NORMAL -> stringResource(R.string.settings_lang_normal)
+        CardDirection.REVERSE -> stringResource(R.string.settings_lang_reverse)
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(dimensions.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = dimensions.screenPadding)
     ) {
-        item {
-            val dirText = when (activeDirection) {
-                CardDirection.NORMAL -> stringResource(R.string.settings_lang_normal)
-                CardDirection.REVERSE -> stringResource(R.string.settings_lang_reverse)
-            }
-            YadinScreenHeader(
-                title = stringResource(R.string.progress_title),
-                subtitle = "${stringResource(R.string.progress_subtitle)} ($dirText)",
-                onBack = onBack
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
 
-        item { AccountWideStatsCard(statistics = statistics) }
-
-        item {
-            ActiveDirectionStatsCard(
-                activeDirection = activeDirection,
-                statistics = statistics,
-                isCatalogReady = isCatalogReady,
-                hasDirectionHistory = hasDirectionHistory,
-                totalAccuracy = totalAccuracy,
-                practicedCount = practicedCount,
-                totalReviewed = totalReviewed
-            )
-        }
-
-        if (retentionMetrics != null) {
-            item { RetentionGaugeCard(metrics = retentionMetrics) }
-        } else {
-            item {
-                DeepRetentionFallbackCard(
-                    isCatalogReady = isCatalogReady,
-                    hasDirectionHistory = hasDirectionHistory,
-                    totalCorrectCount = totalCorrectCount,
-                    totalReviewed = totalReviewed,
-                    totalAccuracy = totalAccuracy
-                )
-            }
-        }
-
-        item { DailyReviewChart(dailyStats = dailyStats) }
-
-        if (upcomingForecast.isNotEmpty()) {
-            item { UpcomingForecastCard(forecastItems = upcomingForecast) }
-        }
-
-        item { LeitnerStagesProgressCard(statistics = statistics) }
-
-        item { DifficultyProfileProgressCard(statistics = statistics) }
-
-        if (studyHourBuckets.isNotEmpty()) {
-            item { StudyHabitsCard(buckets = studyHourBuckets) }
-        }
-
-        if (categoryMastery.isNotEmpty()) {
-            item { CategoryMasteryCard(categoryItems = categoryMastery) }
-        }
-
-        item {
-            ReviewAccuracyCard(
-                todayCorrect = todayCorrect,
-                todayTotal = todayTotal,
-                todayPercent = todayPercent,
-                weekCorrect = weekCorrect,
-                weekTotal = weekTotal,
-                weekPercent = weekPercent,
-                monthCorrect = monthCorrect,
-                monthTotal = monthTotal,
-                monthPercent = monthPercent,
-                allTimeCorrect = totalCorrectCount,
-                allTimeTotal = totalReviewed,
-                allTimePercent = totalAccuracy
-            )
-        }
-
-        item {
-            TieredAchievementsSummaryCard(
-                unlockedCount = unlockedCount,
-                totalAchievements = totalAchievements,
-                unlockedPercent = unlockedPercent
-            )
-        }
-
-        items(
-            items = tieredGroups,
-            key = { it.category.name }
-        ) { group: TieredGroupState ->
-            TieredAchievementCard(group = group)
-        }
-
-        item {
-            Button(
-                onClick = {
-                    onRefresh()
-                    Toast.makeText(context, context.getString(R.string.progress_stats_refreshed_toast), Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
-                )
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        YadinScreenHeader(
+            title = stringResource(R.string.progress_title),
+            subtitle = "${stringResource(R.string.progress_subtitle)} ($dirText)",
+            onBack = onBack,
+            trailingContent = {
+                IconButton(
+                    onClick = {
+                        onRefresh()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.progress_stats_refreshed_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    modifier = Modifier.testTag("progress_refresh_btn")
                 ) {
                     Icon(
                         imageVector = YadinIcons.refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.progress_btn_refresh),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        contentDescription = stringResource(R.string.progress_btn_refresh),
+                        tint = colors.primary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
-        }
+        )
 
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        ProgressSegmentedTabs(
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTabName = it.name }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
+        ) {
+            when (selectedTab) {
+                ProgressTab.SUMMARY -> {
+                    item(key = "scope_toggle") {
+                        ProgressScopeToggle(
+                            selectedScope = selectedScope,
+                            onSelectScope = { selectedScopeName = it.name }
+                        )
+                    }
+
+                    if (selectedScope == ProgressScope.ACCOUNT) {
+                        item(key = "account_stats") {
+                            AccountWideStatsCard(statistics = statistics)
+                        }
+                    } else {
+                        item(key = "direction_stats") {
+                            ActiveDirectionStatsCard(
+                                activeDirection = activeDirection,
+                                statistics = statistics,
+                                isCatalogReady = isCatalogReady,
+                                hasDirectionHistory = hasDirectionHistory,
+                                totalAccuracy = totalAccuracy,
+                                practicedCount = practicedCount,
+                                totalReviewed = totalReviewed
+                            )
+                        }
+                    }
+
+                    if (upcomingForecast.isNotEmpty()) {
+                        item(key = "upcoming_forecast") {
+                            UpcomingForecastCard(forecastItems = upcomingForecast)
+                        }
+                    }
+
+                    if (retentionMetrics != null) {
+                        item(key = "retention_gauge") {
+                            RetentionGaugeCard(metrics = retentionMetrics)
+                        }
+                    } else {
+                        item(key = "retention_fallback") {
+                            DeepRetentionFallbackCard(
+                                isCatalogReady = isCatalogReady,
+                                hasDirectionHistory = hasDirectionHistory,
+                                totalCorrectCount = totalCorrectCount,
+                                totalReviewed = totalReviewed,
+                                totalAccuracy = totalAccuracy
+                            )
+                        }
+                    }
+                }
+
+                ProgressTab.ACTIVITY -> {
+                    item(key = "daily_chart") {
+                        DailyReviewChart(dailyStats = dailyStats)
+                    }
+
+                    item(key = "review_accuracy") {
+                        ReviewAccuracyCard(
+                            todayCorrect = todayCorrect,
+                            todayTotal = todayTotal,
+                            todayPercent = todayPercent,
+                            weekCorrect = weekCorrect,
+                            weekTotal = weekTotal,
+                            weekPercent = weekPercent,
+                            monthCorrect = monthCorrect,
+                            monthTotal = monthTotal,
+                            monthPercent = monthPercent,
+                            allTimeCorrect = totalCorrectCount,
+                            allTimeTotal = totalReviewed,
+                            allTimePercent = totalAccuracy
+                        )
+                    }
+
+                    if (studyHourBuckets.isNotEmpty()) {
+                        item(key = "study_habits") {
+                            StudyHabitsCard(buckets = studyHourBuckets)
+                        }
+                    }
+                }
+
+                ProgressTab.MASTERY -> {
+                    item(key = "leitner_stages") {
+                        LeitnerStagesProgressCard(statistics = statistics)
+                    }
+
+                    item(key = "difficulty_profile") {
+                        DifficultyProfileProgressCard(statistics = statistics)
+                    }
+
+                    if (categoryMastery.isNotEmpty()) {
+                        item(key = "category_mastery") {
+                            CategoryMasteryCard(
+                                categoryItems = categoryMastery,
+                                initialVisibleCount = 4
+                            )
+                        }
+                    }
+                }
+
+                ProgressTab.ACHIEVEMENTS -> {
+                    item(key = "achievements_summary") {
+                        TieredAchievementsSummaryCard(
+                            unlockedCount = unlockedCount,
+                            totalAchievements = totalAchievements,
+                            unlockedPercent = unlockedPercent
+                        )
+                    }
+
+                    items(
+                        items = achievementRows,
+                        key = { row -> row.joinToString("_") { it.category.name } }
+                    ) { rowGroups ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowGroups.forEach { group ->
+                                TieredAchievementGridTile(
+                                    group = group,
+                                    onClick = { selectedAchievementCategoryName = group.category.name },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowGroups.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
+
+    if (selectedAchievementGroup != null) {
+        TieredAchievementDetailDialog(
+            group = selectedAchievementGroup,
+            onDismiss = { selectedAchievementCategoryName = null }
+        )
+    }
 }
+

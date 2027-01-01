@@ -1067,4 +1067,13 @@ libro: book</string>
     <string name="settings_session_limit_row_label">Cards per session</string>
     <string name="settings_cards_count_fmt">%1$s cards</string>
     <string name="settings_expand_section_cd">Toggle section %1$s</string>
+    <string name="progress_tab_summary">Summary</string>
+    <string name="progress_tab_activity">Activity</string>
+    <string name="progress_tab_mastery">Mastery</string>
+    <string name="progress_tab_achievements">Badges</string>
+    <string name="progress_scope_account">Account</string>
+    <string name="progress_scope_direction">Active dir</string>
+    <string name="progress_show_all_fmt">Show all (%1$s)</string>
+    <string name="progress_show_less">Show less</string>
+    <string name="progress_tap_for_details">Tap for details</string>
 </resources>

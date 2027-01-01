@@ -1086,4 +1086,13 @@ libro: کتاب</string>
     <string name="settings_session_limit_row_label">سقف کارت در هر جلسه</string>
     <string name="settings_cards_count_fmt">%1$s کارت</string>
     <string name="settings_expand_section_cd">باز یا بسته کردن بخش %1$s</string>
+    <string name="progress_tab_summary">خلاصه</string>
+    <string name="progress_tab_activity">فعالیت</string>
+    <string name="progress_tab_mastery">تسلط</string>
+    <string name="progress_tab_achievements">دستاوردها</string>
+    <string name="progress_scope_account">کل حساب</string>
+    <string name="progress_scope_direction">جهت فعال</string>
+    <string name="progress_show_all_fmt">نمایش همه (%1$s)</string>
+    <string name="progress_show_less">نمایش کمتر</string>
+    <string name="progress_tap_for_details">لمس برای جزئیات</string>
 </resources>

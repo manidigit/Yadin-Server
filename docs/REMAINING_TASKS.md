@@ -1,6 +1,6 @@
 # یادین | فهرست منسجم و اولویت‌بندی‌شدهٔ کارهای باقی‌مانده (Backlog)
 
-آخرین به‌روزرسانی: **۳۱ دسامبر ۲۰۲۶** · هم‌راستا با **Android `7.8`** (کد ساخت **`1002`** · Room **`19`** · بذر **`149`** / **`13,834`** مفهوم)  
+آخرین به‌روزرسانی: **۱ ژانویه ۲۰۲۷** · هم‌راستا با **Android `8.1`** (کد ساخت **`1005`** · Room **`19`** · بذر **`149`** / **`13,834`** مفهوم)  
 [معرفی و نمایه مستندات](../README.md#docs-index) · [سند جامع مشخصات](Yadin-Specification.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [نمای وضعیت یکپارچه](Yadin-Specification.md#status-overview)
 
 > این سند تمام کارهای باز، در حال پایش و اختیاری استخراج‌شده از [فصل ۱۷ و ۱۸ مشخصات](Yadin-Specification.md#s17)، [نقشه راه بهینه‌سازی دیتابیس](Yadin-Specification.md#appendix-db-roadmap)، [نقشهٔ معماری ماژولار](Yadin-Specification.md#appendix-modular)، [گزارش‌های ممیزی فنی](Yadin-Specification.md#appendix-audit-report) و [نمای وضعیت نسخه ۵](Yadin-Specification.md#status-overview) را در یک مرجع واحد و عملیاتی جمع‌آوری کرده است.

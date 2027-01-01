@@ -2,6 +2,20 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 8.1 — 2027-01-01
+
+<!-- android:8.1:fa -->
+بازآرایی چیدمان صفحه پیشرفت در اندروید و نسخه موبایل وب در ۴ زبانه (خلاصه، فعالیت، تسلط، دستاوردها) با کلید دوحالته کل حساب/جهت فعال (پیش‌فرض کل حساب)، خلاصه‌سازی فهرست موضوعات با دکمه نمایش همه و شبکه ۲ستونه دستاوردها با جزئیات لمسی بدون هیچ تغییر رنگ یا حذفی.
+<!-- /android -->
+
+<!-- android:8.1:en -->
+Reorganized the Progress screen layout on Android and Web mobile into 4 tabs (Summary, Activity, Mastery, Badges) with an Account/Active direction toggle defaulting to Account, collapsible category mastery list with Show all, and a 2-column achievements grid with tap-to-open details, preserving all colors, features, and logic.
+<!-- /android -->
+
+- **بازآرایی چیدمان صفحهٔ پیشرفت بدون تغییر رنگ، منطق یا حذف (`D133` · `versionCode = 1005`):**
+  - **اندروید (`ProgressLayoutComponents.kt`، `ProgressScreen.kt`، `CategoryMasteryCard.kt` و `strings.xml` سه‌زبانه):** افزودن نوار ۴زبانهٔ `ProgressSegmentedTabs` (`خلاصه`، `فعالیت`، `تسلط`، `دستاوردها`)، انتقال دکمهٔ به‌روزرسانی به `trailingContent` سرآیند `YadinScreenHeader`، افزودن کلید دوحالتهٔ `ProgressScopeToggle` (پیش‌فرض: `کل حساب`) در زبانهٔ خلاصه، خلاصه‌سازی پیش‌فرض `CategoryMasteryCard` روی ۴ ردیف اول همراه با دکمهٔ `نمایش همه` / `نمایش کمتر` (`heightIn(min = 48.dp)`)، و شبکهٔ ۲ستونهٔ دستاوردها (`TieredAchievementGridTile`) با پنجرهٔ جزئیات کامل `TieredAchievementDetailDialog` (`AlertDialog` پایدار). تمام محاسبات، `ProgressScreenCards.kt` (از جمله `TieredAchievementCard`) و امضای `ProgressScreen` دست‌نخورده حفظ شدند.
+  - **وب موبایل واکنش‌گرا (`web/js/ui/progressView.js` و `web/css/app.css`):** حفظ چیدمان کامل دسکتاپ (`>= 861px` با شبکهٔ ۳ستونهٔ دستاوردها) و نمایش ۴ زبانه، کلید دوحالتهٔ پیش‌فرض `کل حساب`، فهرست جمع‌شوندهٔ موضوعات (۴ مورد + `نمایش همه`) و شبکهٔ ۲ستونهٔ دستاوردها همراه با پنجرهٔ جزئیات لمسی و مدیریت فوکوس/`Escape` در موبایل (`<= 860px`). اصلاح متغیر `--surface-variant` به `--surface-var` در `.progress-tab-bar` برای تطابق با توکن واقعی تم.
+
 ## Android 8.0 — 2026-12-31
 
 <!-- android:8.0:fa -->

@@ -101,6 +101,15 @@ export function renderProgressView(ctx) {
   const maxDayTotal = Math.max(1, ...chartSlice.map((d) => d.total));
   const groups = getTieredAchievementGroups(state.achievements);
 
+  const activeTab = ['summary', 'activity', 'mastery', 'achievements'].includes(state.uiProgressTab)
+    ? state.uiProgressTab
+    : 'summary';
+  const activeScope = state.uiProgressScope === 'direction' ? 'direction' : 'account';
+  const categoriesExpanded = Boolean(state.uiProgressCategoriesExpanded);
+  const selectedAchGroup = state.uiProgressSelectedAchCategory
+    ? groups.find((g) => g.category === state.uiProgressSelectedAchCategory) || null
+    : null;
+
   const accBrk = stats.accuracyBreakdown || {
     today: { total: 0, correct: 0, accuracy: 0 },
     week: { total: 0, correct: 0, accuracy: 0 },
@@ -435,51 +444,66 @@ export function renderProgressView(ctx) {
   const peakBucket = hourBuckets.find((b) => b.isPeak) || null;
   const topCategories = stats.categoryMastery || [];
 
-  const habitsAndCategoriesGrid = el('div', { className: 'grid-2' },
-    el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
-      geminiSectionHead('عادات مطالعه و ساعات طلایی (کل حساب)', 'clock', 'tone-amber'),
-      peakBucket
-        ? el('div', { className: 'status-pill tone-amber', style: { width: '100%', justifyContent: 'center', padding: '8px 12px', borderRadius: '14px' } },
-            svgIcon('sparkles', 16),
-            `بهترین زمان مطالعه شما: ${peakBucket.label}`
+  const CATEGORY_INITIAL_LIMIT = 4;
+  const hasMoreCategories = topCategories.length > CATEGORY_INITIAL_LIMIT;
+  const visibleCategories = (categoriesExpanded || !hasMoreCategories)
+    ? topCategories
+    : topCategories.slice(0, CATEGORY_INITIAL_LIMIT);
+
+  const habitsCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
+    geminiSectionHead('عادات مطالعه و ساعات طلایی (کل حساب)', 'clock', 'tone-amber'),
+    peakBucket
+      ? el('div', { className: 'status-pill tone-amber', style: { width: '100%', justifyContent: 'center', padding: '8px 12px', borderRadius: '14px' } },
+          svgIcon('sparkles', 16),
+          `بهترین زمان مطالعه شما: ${peakBucket.label}`
+        )
+      : null,
+    ...hourBuckets.map((b) =>
+      el('div', { className: 'stack', style: { gap: '5px' } },
+        el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
+          el('strong', {}, b.label),
+          el('span', { style: { fontWeight: 800, color: b.count === 0 ? 'var(--text-muted)' : (b.accuracy >= 80 ? 'var(--success)' : 'var(--warning)') } },
+            b.count > 0 ? `${formatFaNumber(b.count)} مرور • ${formatFaNumber(b.accuracy)}٪` : 'بدون سابقه'
           )
-        : null,
-      ...hourBuckets.map((b) =>
-        el('div', { className: 'stack', style: { gap: '5px' } },
-          el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
-            el('strong', {}, b.label),
-            el('span', { style: { fontWeight: 800, color: b.count === 0 ? 'var(--text-muted)' : (b.accuracy >= 80 ? 'var(--success)' : 'var(--warning)') } },
-              b.count > 0 ? `${formatFaNumber(b.count)} مرور • ${formatFaNumber(b.accuracy)}٪` : 'بدون سابقه'
-            )
-          ),
-          el('div', { className: 'progress-track' },
-            el('div', { className: `progress-fill ${b.isPeak ? 'fill-amber' : 'fill-blue'}`, style: { width: `${b.count > 0 ? b.accuracy : 0}%` } })
-          )
+        ),
+        el('div', { className: 'progress-track' },
+          el('div', { className: `progress-fill ${b.isPeak ? 'fill-amber' : 'fill-blue'}`, style: { width: `${b.count > 0 ? b.accuracy : 0}%` } })
         )
       )
-    ),
-    el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
-      geminiSectionHead('میزان تسلط به تفکیک موضوعات (جهت فعال)', 'category', 'tone-purple'),
-      topCategories.length === 0
-        ? el('p', { className: 'muted', style: { margin: 0 } }, 'هنوز دسته‌بندی واجد شرایطی ثبت نشده است.')
-        : el('div', { className: 'stack', style: { gap: '10px' } },
-            ...topCategories.map((cat) => {
-              const masteryPct = cat.learnedPct ?? 0;
-              const fillCls = masteryPct >= 75 ? 'fill-green' : masteryPct >= 40 ? 'fill-blue' : 'fill-amber';
-              return el('div', { className: 'stack', style: { gap: '4px' } },
-                el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
-                  el('strong', {}, cat.name),
-                  el('span', { className: 'muted', style: { fontWeight: 700 } },
-                    `${formatFaNumber(cat.learned)} یادگرفته از ${formatFaNumber(cat.total)} (${formatFaNumber(masteryPct)}٪)`
-                  )
-                ),
-                el('div', { className: 'progress-track' },
-                  el('div', { className: `progress-fill ${fillCls}`, style: { width: `${masteryPct}%` } })
-                )
-              );
-            })
-          )
     )
+  );
+
+  const categoryMasteryCard = el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
+    geminiSectionHead('میزان تسلط به تفکیک موضوعات (جهت فعال)', 'category', 'tone-purple'),
+    topCategories.length === 0
+      ? el('p', { className: 'muted', style: { margin: 0 } }, 'هنوز دسته‌بندی واجد شرایطی ثبت نشده است.')
+      : el('div', { className: 'stack', style: { gap: '10px' } },
+          ...visibleCategories.map((cat) => {
+            const masteryPct = cat.learnedPct ?? 0;
+            const fillCls = masteryPct >= 75 ? 'fill-green' : masteryPct >= 40 ? 'fill-blue' : 'fill-amber';
+            return el('div', { className: 'stack', style: { gap: '4px' } },
+              el('div', { className: 'row-between', style: { fontSize: '0.83rem' } },
+                el('strong', {}, cat.name),
+                el('span', { className: 'muted', style: { fontWeight: 700 } },
+                  `${formatFaNumber(cat.learned)} یادگرفته از ${formatFaNumber(cat.total)} (${formatFaNumber(masteryPct)}٪)`
+                )
+              ),
+              el('div', { className: 'progress-track' },
+                el('div', { className: `progress-fill ${fillCls}`, style: { width: `${masteryPct}%` } })
+              )
+            );
+          }),
+          hasMoreCategories
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary progress-show-all-btn',
+                onClick: () => {
+                  state.uiProgressCategoriesExpanded = !categoriesExpanded;
+                  actions.rerender();
+                },
+              }, categoriesExpanded ? 'نمایش کمتر' : `نمایش همه (${formatFaNumber(topCategories.length)})`)
+            : null
+        )
   );
 
   // 8. Accuracy Breakdown Card (دقت مرور در جهت فعال: امروز / این هفته / این ماه / مجموع کل)
@@ -530,7 +554,7 @@ export function renderProgressView(ctx) {
     )
   );
 
-  const achCardsGrid = el('div', { className: 'grid-2' },
+  const achCardsGrid = el('div', { className: 'progress-ach-grid' },
     ...groups.map((g) => {
       const pct = Math.min(100, Math.round((g.currentProgress / Math.max(1, g.targetThreshold)) * 100));
       const tierKey = g.currentTier;
@@ -538,15 +562,78 @@ export function renderProgressView(ctx) {
       const tierColor = tierMeta?.color || 'var(--text-muted)';
       const tierBadge = tierMeta
         ? el('span', {
-            className: 'status-pill',
+            className: 'status-pill progress-ach-tier-badge',
             style: { background: tierColor, color: '#FFFFFF', borderColor: tierColor },
           }, `${tierMeta.titleFa} (سطح ${formatFaNumber(TIER_LEVEL_NUM[tierKey] || 1)})`)
-        : el('span', { className: 'status-pill tone-blue' }, 'در مسیر برنز');
+        : el('span', { className: 'status-pill tone-blue progress-ach-tier-badge' }, 'در مسیر برنز');
 
       const fillCls = tierKey ? (TIER_FILL_CLS[tierKey] || 'fill-blue') : 'fill-blue';
       const catIcon = ACH_CAT_ICON[g.category] || 'trophy';
 
-      return el('div', { className: 'gemini-card stack', style: { gap: '10px' } },
+      return el('button', {
+        type: 'button',
+        className: 'gemini-card progress-ach-tile',
+        'aria-label': `${g.displayAchievement.titleFa} — لمس برای جزئیات`,
+        onClick: () => {
+          state.uiProgressSelectedAchCategory = g.category;
+          actions.rerender();
+        },
+      },
+        el('span', {
+          className: 'section-icon-circle',
+          style: {
+            background: tierKey ? `${tierColor}22` : 'var(--tile-blue-bg)',
+            borderColor: tierKey ? `${tierColor}55` : 'var(--tile-blue-bd)',
+            color: tierKey ? tierColor : 'var(--tile-blue-fg)',
+          },
+        }, svgIcon(catIcon, 20)),
+        el('strong', { className: 'progress-ach-tile-title' }, g.displayAchievement.titleFa),
+        tierBadge,
+        el('div', { className: 'progress-track', style: { width: '100%' } },
+          el('div', { className: `progress-fill ${fillCls}`, style: { width: `${pct}%` } })
+        ),
+        el('span', { className: 'progress-ach-tile-ratio' },
+          g.isMaxLevel
+            ? 'حداکثر سطح'
+            : `${formatFaNumber(g.currentProgress)} / ${formatFaNumber(g.targetThreshold)}`
+        ),
+        el('span', { className: 'muted progress-ach-tile-hint' }, 'لمس برای جزئیات')
+      );
+    })
+  );
+
+  let achDetailModal = null;
+  if (selectedAchGroup) {
+    const g = selectedAchGroup;
+    const pct = Math.min(100, Math.round((g.currentProgress / Math.max(1, g.targetThreshold)) * 100));
+    const tierKey = g.currentTier;
+    const tierMeta = tierKey ? TIER_META[tierKey] : null;
+    const tierColor = tierMeta?.color || 'var(--text-muted)';
+    const fillCls = tierKey ? (TIER_FILL_CLS[tierKey] || 'fill-blue') : 'fill-blue';
+    const catIcon = ACH_CAT_ICON[g.category] || 'trophy';
+    const closeModal = () => {
+      state.uiProgressSelectedAchCategory = null;
+      actions.rerender();
+    };
+    const primaryCloseBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary',
+      style: { width: '100%', minHeight: '48px' },
+      onClick: closeModal,
+    }, 'بستن');
+    achDetailModal = el('div', {
+      className: 'progress-ach-modal-backdrop',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': g.displayAchievement.titleFa,
+      onClick: (e) => {
+        if (e.target === e.currentTarget) closeModal();
+      },
+      onKeydown: (e) => {
+        if (e.key === 'Escape') closeModal();
+      },
+    },
+      el('div', { className: 'gemini-card stack progress-ach-modal-card', style: { gap: '12px' } },
         el('div', { className: 'row-between' },
           el('div', { className: 'section-head-main' },
             el('span', {
@@ -556,41 +643,137 @@ export function renderProgressView(ctx) {
                 borderColor: tierKey ? `${tierColor}55` : 'var(--tile-blue-bd)',
                 color: tierKey ? tierColor : 'var(--tile-blue-fg)',
               },
-            }, svgIcon(catIcon, 20)),
+            }, svgIcon(catIcon, 22)),
             el('div', {},
-              el('strong', { style: { display: 'block', fontSize: '0.94rem' } }, g.displayAchievement.titleFa),
-              el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, g.displayAchievement.descFa)
+              el('strong', { style: { display: 'block', fontSize: '1rem' } }, g.displayAchievement.titleFa),
+              tierMeta
+                ? el('span', { className: 'muted', style: { fontSize: '0.78rem', fontWeight: 700, color: tierColor } },
+                    `${tierMeta.titleFa} (سطح ${formatFaNumber(TIER_LEVEL_NUM[tierKey] || 1)})`
+                  )
+                : el('span', { className: 'muted', style: { fontSize: '0.78rem' } }, 'در مسیر برنز')
             )
           ),
-          tierBadge
+          el('button', {
+            type: 'button',
+            className: 'circle-icon-btn',
+            'aria-label': 'بستن',
+            onClick: closeModal,
+          }, svgIcon('close', 18))
         ),
+        el('p', { className: 'muted', style: { margin: 0, fontSize: '0.88rem', lineHeight: 1.65 } }, g.displayAchievement.descFa),
         el('div', { className: 'progress-track' },
           el('div', { className: `progress-fill ${fillCls}`, style: { width: `${pct}%` } })
         ),
-        el('div', { className: 'row-between muted', style: { fontSize: '0.78rem', fontWeight: 700 } },
+        el('div', { className: 'row-between muted', style: { fontSize: '0.82rem', fontWeight: 700 } },
           el('span', {}, `${formatFaNumber(g.currentProgress)} / ${formatFaNumber(g.targetThreshold)}`),
           el('span', {}, g.isMaxLevel ? 'حداکثر سطح' : `${formatFaNumber(pct)}٪`)
-        )
-      );
-    })
+        ),
+        primaryCloseBtn
+      )
+    );
+    queueMicrotask(() => {
+      if (achDetailModal.isConnected) {
+        primaryCloseBtn.focus();
+      }
+    });
+  }
+
+  const progressTabBar = el('div', { className: 'progress-tab-bar', role: 'tablist', 'aria-label': 'بخش‌های پیشرفت' },
+    ...[
+      { id: 'summary', label: 'خلاصه' },
+      { id: 'activity', label: 'فعالیت' },
+      { id: 'mastery', label: 'تسلط' },
+      { id: 'achievements', label: 'دستاوردها' },
+    ].map((t) =>
+      el('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': activeTab === t.id ? 'true' : 'false',
+        className: `progress-tab-btn ${activeTab === t.id ? 'active' : ''}`,
+        onClick: () => {
+          state.uiProgressTab = t.id;
+          actions.rerender();
+        },
+      }, t.label)
+    )
+  );
+
+  const scopeToggle = el('div', { className: 'progress-scope-toggle', role: 'tablist', 'aria-label': 'محدوده آمار' },
+    ...[
+      { id: 'account', label: 'کل حساب' },
+      { id: 'direction', label: 'جهت فعال' },
+    ].map((opt) =>
+      el('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': activeScope === opt.id ? 'true' : 'false',
+        className: `progress-scope-btn ${activeScope === opt.id ? 'active' : ''}`,
+        onClick: () => {
+          state.uiProgressScope = opt.id;
+          actions.rerender();
+        },
+      }, opt.label)
+    )
+  );
+
+  const summaryPanel = el('div', {
+    className: `stack progress-tab-panel ${activeTab === 'summary' ? 'is-active' : ''}`,
+    style: { gap: '14px' },
+  },
+    scopeToggle,
+    el('div', {
+      className: `stack progress-scope-panel ${activeScope === 'account' ? 'is-active' : ''}`,
+      style: { gap: '12px' },
+    },
+      accountSectionTitle,
+      streakStrip,
+      accountSummaryCard
+    ),
+    el('div', {
+      className: `stack progress-scope-panel ${activeScope === 'direction' ? 'is-active' : ''}`,
+      style: { gap: '12px' },
+    },
+      directionSectionTitle,
+      dirNoticeBanner,
+      topSummaryCard
+    ),
+    forecastCard,
+    retentionCard
+  );
+
+  const activityPanel = el('div', {
+    className: `stack progress-tab-panel ${activeTab === 'activity' ? 'is-active' : ''}`,
+    style: { gap: '14px' },
+  },
+    chartCard,
+    accuracyCard,
+    habitsCard
+  );
+
+  const masteryPanel = el('div', {
+    className: `stack progress-tab-panel ${activeTab === 'mastery' ? 'is-active' : ''}`,
+    style: { gap: '14px' },
+  },
+    stagesAndDiffGrid,
+    categoryMasteryCard
+  );
+
+  const achievementsPanel = el('div', {
+    className: `stack progress-tab-panel ${activeTab === 'achievements' ? 'is-active' : ''}`,
+    style: { gap: '14px' },
+  },
+    achSummaryCard,
+    achCardsGrid
   );
 
   return el('div', { className: 'stack', style: { gap: '14px' } },
     screenHeader,
-    accountSectionTitle,
-    streakStrip,
-    accountSummaryCard,
-    chartCard,
-    directionSectionTitle,
-    dirNoticeBanner,
-    topSummaryCard,
-    retentionCard,
-    forecastCard,
-    stagesAndDiffGrid,
-    accuracyCard,
-    habitsAndCategoriesGrid,
-    achSummaryCard,
-    achCardsGrid
+    progressTabBar,
+    summaryPanel,
+    activityPanel,
+    masteryPanel,
+    achievementsPanel,
+    achDetailModal
   );
 }
 
