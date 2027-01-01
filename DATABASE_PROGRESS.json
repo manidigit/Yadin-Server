@@ -1,0 +1,134 @@
+{
+  "project": "YADIN — Comprehensive Linguistic Database Refinement",
+  "protocol": "Native AI Linguistic Review Protocol (Gemini Internal Only — Zero External API)",
+  "status": "PILOT_500_COMPLETED_AWAITING_CHATGPT_QA",
+  "current_phase": "PILOT_REVIEW_500",
+  "base_source": {
+    "file": "android-reference/seed/vocabulary_seed.json.gz",
+    "manifest": "android-reference/seed/seed_manifest.json",
+    "seed_revision": 149,
+    "seed_version": "g23_apply",
+    "published_at": "2026-12-28T20:16:06Z",
+    "sha256": "29ed6061f4bdc56ee532495b37f83cb1d9975ee7048f67363e765689b38cd68b",
+    "is_complete_live_server_export": false,
+    "missing_from_seed_vs_mariadb_v5": [
+      "Real server UUIDs for standalone Persian (fa) concepts (pilot uses deterministic v5 UUIDs matching migration 021)",
+      "Real server UUIDs and fa_order for translations table (pilot assigns provisional fa_order)",
+      "Independent Persian default_difficulty, priority_stage, primary_category_uuid, grammar_role",
+      "Archived/inactive/soft-deleted concepts, translations, and concept_relations",
+      "has_card flags indicating concepts referenced by user_card_state (anonymized boolean only)",
+      "Post-revision-149 server changes (e.g., if migrations 025/026 were applied on live MariaDB)"
+    ]
+  },
+  "working_database": {
+    "file": "yadin-content-refined.sqlite",
+    "base_sqlite_sha256": "8b840efa791f09e8a8a7763ac2a4a9f54f22dd4f298689cbad1ae07d79b92308",
+    "refined_sqlite_sha256": "5f365134fa841d511841aa370a9220813925d0288cab5d966a4fd0ed3b780f35",
+    "size_bytes": 50712576,
+    "contains_user_personal_data": false,
+    "revision_marker": 150
+  },
+  "counts": {
+    "baseline_es_active": 13834,
+    "baseline_fa_active": 25005,
+    "baseline_translations_active": 29540,
+    "baseline_relations_active": 19139,
+    "refined_es_active": 13833,
+    "refined_es_archived": 1,
+    "refined_fa_active": 24999,
+    "refined_fa_archived": 24,
+    "refined_fa_added": 18,
+    "refined_translations_active": 29540,
+    "refined_relations_active": 19110
+  },
+  "review_progress": {
+    "auto_checked_only": 38339,
+    "auto_checked_es": 13634,
+    "auto_checked_fa": 24705,
+    "semantically_reviewed_by_gemini_total": 500,
+    "semantically_reviewed_es": 200,
+    "semantically_reviewed_fa": 300,
+    "pilot_status_breakdown": {
+      "es": {
+        "SEMANTICALLY_REVIEWED": 118,
+        "CORRECTED": 78,
+        "NEEDS_REVIEW": 4
+      },
+      "fa": {
+        "SEMANTICALLY_REVIEWED": 242,
+        "CORRECTED": 45,
+        "NEEDS_REVIEW": 13
+      }
+    },
+    "remaining_unreviewed_semantically": {
+      "es": 13634,
+      "fa": 24705,
+      "total": 38339
+    },
+    "phase_percentages": {
+      "structural_baseline_auto_check": 100.0,
+      "pilot_500_review": 100.0,
+      "full_semantic_review_es": 1.45,
+      "full_semantic_review_fa": 1.2,
+      "full_semantic_review_total": 1.29,
+      "full_relations_review": 0.2,
+      "full_difficulty_stage_review": 0.24
+    }
+  },
+  "pilot_change_metrics": {
+    "total_changes_logged_csv_and_db": 321,
+    "semantic_fixes": 38,
+    "wrong_translations_flagged_and_deprecated": 13,
+    "translations_added": 27,
+    "translations_deprecated": 27,
+    "orthography_fixes": 21,
+    "homographs_separated_new": 0,
+    "homographs_already_separated_in_rev149_verified": 4,
+    "homograph_and_pos_split_candidates_flagged": 9,
+    "relations_added_or_fixed": 39,
+    "difficulty_changes": 38,
+    "stage_changes": 27,
+    "entry_type_fixes": 9,
+    "orphaned_fa_archived": 19,
+    "invalid_es_archived": 1,
+    "uncertain_items_needs_review": 17,
+    "new_fa_concepts_created": 18,
+    "new_es_concepts_created": 0
+  },
+  "completed_batches": [
+    "BASELINE_AUTO",
+    "PILOT_ES_01",
+    "PILOT_ES_02",
+    "PILOT_ES_03",
+    "PILOT_ES_04",
+    "PILOT_FA_01",
+    "PILOT_FA_02",
+    "PILOT_FA_03",
+    "PILOT_FA_04",
+    "PILOT_FA_05",
+    "PILOT_FA_06",
+    "PILOT_CLEANUP"
+  ],
+  "last_successful_batch_id": "PILOT_CLEANUP",
+  "remaining_batches": [
+    "FULL_PASS_ES (pending live server export + ChatGPT QA approval)",
+    "FULL_PASS_FA (pending live server export + ChatGPT QA approval)",
+    "FULL_PASS_RELATIONS (pending live server export + ChatGPT QA approval)",
+    "FULL_PASS_DIFFICULTY_AND_STAGES (pending live server export + ChatGPT QA approval)",
+    "FINAL_DELTA_PACKAGE (after full pass)"
+  ],
+  "integrity_checks": {
+    "foreign_key_errors": 0,
+    "self_relations": 0,
+    "duplicate_symmetric_relations": 0,
+    "orphan_active_es": 0,
+    "orphan_active_fa": 0,
+    "invalid_difficulties": 0,
+    "invalid_stages": 0,
+    "contains_user_data": false
+  },
+  "resume_point": {
+    "action_required": "STOPPED per Pilot Review instruction. Await independent QA by ChatGPT AND full read-only MariaDB server export before starting full-database refinement.",
+    "next_command_after_approval": "Import fresh read-only server export (concepts es+fa, contents, translations, concept_relations, categories, concept_categories, vocabulary_revisions) and resume full semantic review in batches of 50-100."
+  }
+}
