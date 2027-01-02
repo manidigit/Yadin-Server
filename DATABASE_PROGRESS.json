@@ -21,13 +21,14 @@
     ]
   },
   "working_database": {
-    "file": "yadin-content-refined.sqlite",
+    "file": "yadin-content-refined.sqlite.gz",
+    "size_bytes": 19123165,
+    "sha256": "e74fdb4464b1e3e8401bb01d9591176565f8cbeb187eb03ee48af3fcf841eabb",
     "base_sqlite_sha256": "8b840efa791f09e8a8a7763ac2a4a9f54f22dd4f298689cbad1ae07d79b92308",
-    "refined_sqlite_sha256": "b2a1f735f6ef2300bf0e48ca22674bc4962c98982778a4100d8396d30a304409",
-    "size_bytes": 49381376,
-    "compressed_file": "yadin-content-refined.sqlite.gz",
-    "compressed_sha256": "e74fdb4464b1e3e8401bb01d9591176565f8cbeb187eb03ee48af3fcf841eabb",
-    "compressed_size_bytes": 19123165,
+    "decompressed_file": "yadin-content-refined.sqlite",
+    "decompressed_size_bytes": 49381376,
+    "decompressed_sha256": "b2a1f735f6ef2300bf0e48ca22674bc4962c98982778a4100d8396d30a304409",
+    "uncompressed_file_included_in_root": false,
     "contains_user_personal_data": false,
     "revision_marker": 150
   },
@@ -247,8 +248,103 @@
   },
   "resume_point": {
     "action_required": "All 38,794 active concepts (13,833 ES + 24,961 FA) in seed rev 149 are 100% semantically reviewed. Next step: perform 3-way merge against live MariaDB export and resolve the 24 flagged NEEDS_REVIEW candidates.",
-    "last_updated_utc": "2027-01-02T13:49:19Z",
+    "last_updated_utc": "2027-01-02T14:10:00Z",
     "provisional_ids_notice": "FA and translation UUIDs reconstructed from seed rev 149 are provisional until final 3-way merge with live MariaDB export."
+  },
+  "seed_150_comparison": {
+    "seed_manifest_file": "android-reference/seed/seed_manifest.json",
+    "seed_archive_file": "android-reference/seed/vocabulary_seed.json.gz",
+    "seed_meta_file": "android-reference/app/src/main/assets/seed/seed_meta.json",
+    "seed_revision": 150,
+    "seed_version": "offline_150",
+    "seed_published_at": "2027-01-02T12:30:00Z",
+    "seed_gz_size_bytes": 7197834,
+    "seed_gz_sha256": "a61a41b828f7b539a9c0e29b0647139345928dbb484860e795a82d182ce627eb",
+    "seed_gz_sha256_match": true,
+    "seed_decompressed_sha256": "6eb1a962b97bba59d6aa2477d54d85b1996a03ab3fcb0ec30ca448a88fa8fe7f",
+    "seed_decompressed_sha256_match": true,
+    "seed_modified_by_this_task": false,
+    "es_active_concepts": {
+      "sqlite": 13833,
+      "seed_150": 13833,
+      "id_diffs": 0,
+      "text_diffs": 0,
+      "entry_type_diffs": 0,
+      "normal_difficulty_diffs": 0,
+      "reverse_difficulty_diffs": 0,
+      "priority_stage_diffs": 0
+    },
+    "es_entry_type": {
+      "WORD": 6613,
+      "PHRASE": 5406,
+      "SENTENCE": 1814
+    },
+    "es_difficulty": {
+      "EASY": 997,
+      "MEDIUM": 9127,
+      "HARD": 3104,
+      "VERY_HARD": 605
+    },
+    "es_priority_stage": {
+      "1": 315, "2": 428, "3": 328, "4": 1043, "5": 770,
+      "6": 1246, "7": 436, "8": 362, "9": 85, "10": 1218,
+      "11": 2300, "12": 920, "13": 1002, "14": 1816, "15": 411,
+      "16": 119, "17": 281, "18": 331, "19": 68, "20": 354
+    },
+    "fa_active_concepts": {
+      "sqlite": 24961,
+      "seed_150": 24961,
+      "text_diffs": 0,
+      "sqlite_archived": 247,
+      "seed_retired_global_ids": 246
+    },
+    "fa_entry_type_diff": {
+      "sqlite": { "WORD": 16073, "PHRASE": 6575, "SENTENCE": 2313 },
+      "seed_150": { "WORD": 16108, "PHRASE": 6592, "SENTENCE": 2261 },
+      "delta_seed_minus_sqlite": { "WORD": 35, "PHRASE": 17, "SENTENCE": -52 }
+    },
+    "fa_difficulty_diff": {
+      "sqlite": { "MEDIUM": 24960, "HARD": 1 },
+      "seed_150": { "EASY": 2428, "MEDIUM": 8401, "HARD": 12679, "VERY_HARD": 1453 }
+    },
+    "translations": {
+      "sqlite_active": 29539,
+      "seed_150_active": 29539,
+      "pair_diffs": 0,
+      "es_order_diffs": 58,
+      "fa_order_diffs": 3546,
+      "sqlite_non_empty_notes": 3502,
+      "seed_150_non_empty_notes": 3505,
+      "note_diffs_count": 4,
+      "note_diffs": [
+        { "es_id": "5e613786", "fa": "قبض", "type": "added_in_seed_150" },
+        { "es_id": "95ed0250", "fa": "که", "type": "reworded_in_seed_150" },
+        { "es_id": "a7a46518", "fa": "مسکن", "type": "added_in_seed_150" },
+        { "es_id": "a7a46518", "fa": "منزل", "type": "added_in_seed_150" }
+      ]
+    },
+    "relations": {
+      "sqlite_active": 18907,
+      "seed_150_active": 19533,
+      "net_delta_seed_minus_sqlite": 626,
+      "only_in_sqlite": 1,
+      "only_in_seed_150": 627,
+      "by_type": {
+        "ANTONYM": { "sqlite": 222, "seed_150": 313, "delta": 91 },
+        "CONTRAST": { "sqlite": 1840, "seed_150": 1930, "delta": 90 },
+        "DERIVED_FROM": { "sqlite": 377, "seed_150": 611, "delta": 234 },
+        "EXAMPLE_OF": { "sqlite": 4367, "seed_150": 4367, "delta": 0, "swapped_direction": 1 },
+        "INFLECTED_FORM": { "sqlite": 1820, "seed_150": 1862, "delta": 42 },
+        "NEGATIVE_FORM": { "sqlite": 159, "seed_150": 159, "delta": 0 },
+        "RELATED_TO": { "sqlite": 1950, "seed_150": 2018, "delta": 68 },
+        "SYNONYM": { "sqlite": 1534, "seed_150": 1635, "delta": 101 },
+        "USED_IN": { "sqlite": 6638, "seed_150": 6638, "delta": 0 }
+      },
+      "swapped_example_of_detail": {
+        "sqlite": "0fc1cd44 (la estrella) -> 75d12c95 (si pudiera volar, podría alcanzar las estrellas)",
+        "seed_150": "75d12c95 (si pudiera volar, podría alcanzar las estrellas) -> 0fc1cd44 (la estrella)"
+      }
+    }
   },
   "cumulative_change_metrics": {
     "total_changes_logged": 13985,
