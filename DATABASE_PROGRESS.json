@@ -23,8 +23,11 @@
   "working_database": {
     "file": "yadin-content-refined.sqlite",
     "base_sqlite_sha256": "8b840efa791f09e8a8a7763ac2a4a9f54f22dd4f298689cbad1ae07d79b92308",
-    "refined_sqlite_sha256": "5386b1f9bc8a1a0b8079d19dbba2e8e44c314f584ca5222bd7659440b6157fc3",
-    "size_bytes": 49377280,
+    "refined_sqlite_sha256": "b2a1f735f6ef2300bf0e48ca22674bc4962c98982778a4100d8396d30a304409",
+    "size_bytes": 49381376,
+    "compressed_file": "yadin-content-refined.sqlite.gz",
+    "compressed_sha256": "e74fdb4464b1e3e8401bb01d9591176565f8cbeb187eb03ee48af3fcf841eabb",
+    "compressed_size_bytes": 19123165,
     "contains_user_personal_data": false,
     "revision_marker": 150
   },
@@ -81,9 +84,9 @@
         "SEMANTICALLY_REVIEWED": 6785
       },
       "fa": {
-        "CORRECTED": 2461,
+        "CORRECTED": 2459,
         "NEEDS_REVIEW": 15,
-        "SEMANTICALLY_REVIEWED": 22485
+        "SEMANTICALLY_REVIEWED": 22487
       }
     }
   },
@@ -244,7 +247,7 @@
   },
   "resume_point": {
     "action_required": "All 38,794 active concepts (13,833 ES + 24,961 FA) in seed rev 149 are 100% semantically reviewed. Next step: perform 3-way merge against live MariaDB export and resolve the 24 flagged NEEDS_REVIEW candidates.",
-    "last_updated_utc": "2027-01-02T12:04:50Z",
+    "last_updated_utc": "2027-01-02T13:49:19Z",
     "provisional_ids_notice": "FA and translation UUIDs reconstructed from seed rev 149 are provisional until final 3-way merge with live MariaDB export."
   },
   "cumulative_change_metrics": {

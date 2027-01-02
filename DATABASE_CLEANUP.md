@@ -21,7 +21,7 @@
 
 ### توزیع وضعیت نهایی بررسی (`linguistic_review_status`)
 - **اسپانیایی (`۱۳٬۸۳۳` فعال):** `SEMANTICALLY_REVIEWED: ۶٬۷۸۵` | `CORRECTED: ۷٬۰۳۹` | `NEEDS_REVIEW: ۹` | `AUTO_CHECKED: ۰`
-- **فارسی (`۲۴٬۹۶۱` فعال):** `SEMANTICALLY_REVIEWED: ۲۲٬۴۸۵` | `CORRECTED: ۲٬۴۶۱` | `NEEDS_REVIEW: ۱۵` | `AUTO_CHECKED: ۰`
+- **فارسی (`۲۴٬۹۶۱` فعال):** `SEMANTICALLY_REVIEWED: ۲۲٬۴۸۷` | `CORRECTED: ۲٬۴۵۹` | `NEEDS_REVIEW: ۱۵` | `AUTO_CHECKED: ۰`
 
 ---
 
@@ -31,8 +31,9 @@
 - **فایل مبنا:** `android-reference/seed/vocabulary_seed.json.gz` (نسخهٔ `149` — `g23_apply`، تاریخ انتشار `2026-12-28T20:16:06Z`)
 - **هش SHA-256 فایل بذر:** `29ed6061f4bdc56ee532495b37f83cb1d9975ee7048f67363e765689b38cd68b`
 - **هش SHA-256 پایگاه مبنای ساخته‌شده پیش از پالایش:** `8b840efa791f09e8a8a7763ac2a4a9f54f22dd4f298689cbad1ae07d79b92308`
-- **هش SHA-256 نسخهٔ نهایی پالایش‌شده (`yadin-content-refined.sqlite`):** `5386b1f9bc8a1a0b8079d19dbba2e8e44c314f584ca5222bd7659440b6157fc3`
-- **حجم فایل SQLite نهایی:** `49,377,280` بایت (زیر سقف `50,000,000` بایت)
+- **هش SHA-256 نسخهٔ نهایی پالایش‌شده (`yadin-content-refined.sqlite`):** `b2a1f735f6ef2300bf0e48ca22674bc4962c98982778a4100d8396d30a304409`
+- **حجم فایل SQLite نهایی:** `49,381,376` بایت (بازسازی‌شده بدون اتلاف از `DATABASE_CHANGES.csv` و بذر مبنا پس از صفر بایت شدن فایل غیرفشرده در سینک؛ زیر سقف `50,000,000` بایت)
+- **نسخهٔ فشردهٔ ایمن برای گیت‌هاب/سینک (`yadin-content-refined.sqlite.gz`):** `19,123,165` بایت (`sha256`: `e74fdb4464b1e3e8401bb01d9591176565f8cbeb187eb03ee48af3fcf841eabb`)
 - **دادهٔ شخصی کاربران:** هیچ (`0` رکورد کاربر)
 
 ### نکتهٔ حیاتی دربارهٔ شناسه‌های موقت (Provisional UUIDs)
@@ -132,9 +133,10 @@
 
 ---
 
-## ۷. چهار فایل خروجی قابل انتقال در ریشهٔ پروژه
+## ۷. فایل‌های خروجی قابل انتقال در ریشهٔ پروژه
 
-1. `yadin-content-refined.sqlite` (`49,377,280` بایت)
-2. `DATABASE_PROGRESS.json`
-3. `DATABASE_CHANGES.csv`
-4. `DATABASE_CLEANUP.md`
+1. `yadin-content-refined.sqlite.gz` (`19,123,165` بایت — **پیشنهادی برای انتقال روی گیت‌هاب/سینک تا صفر بایت نشود**)
+2. `yadin-content-refined.sqlite` (`49,381,376` بایت — نسخهٔ غیرفشردهٔ بازسازی‌شده و تأییدشده)
+3. `DATABASE_PROGRESS.json`
+4. `DATABASE_CHANGES.csv`
+5. `DATABASE_CLEANUP.md`
