@@ -12,5 +12,6 @@
   "sizeBytes": 7197834,
   "compressed": true,
   "changelogFa": "پالایش آفلاین واژه‌ها و روابط دو زبان",
-  "changelogEn": "Offline bilingual catalogue"
+  "changelogEn": "Offline bilingual catalogue",
+  "downloadUrl": "https://yadin.manico.es/yadin/api/v1/vocabulary/snapshot"
 }

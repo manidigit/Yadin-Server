@@ -197,7 +197,7 @@ class VocabularyAuditServiceTest {
 
     private fun parseWorkingListFromRawJson(raw: String): List<VocabularyAuditService.ConceptWorkingData> {
         val contentBlockRegex = Regex(
-            """\{\s*"id":\s*"([^"]+)",\s*"conceptId":\s*"([^"]+)",\s*"languageCode":\s*"([^"]+)",\s*"text":\s*"((?:[^"\\]|\\.)*)",\s*"canonicalKey":\s*"((?:[^"\\]|\\.)*)",\s*"note":\s*(null|"(?:[^"\\]|\\.)*"),\s*"translationIndex":\s*(\d+)\s*\}"""
+            """\{\s*"id":\s*"([^"]+)",\s*"conceptId":\s*"([^"]+)",\s*"languageCode":\s*"([^"]+)",\s*"text":\s*"((?:[^"\\]|\\.)*)",\s*"canonicalKey":\s*"((?:[^"\\]|\\.)*)",\s*"note":\s*(null|"(?:[^"\\]|\\.)*"),\s*"translationIndex":\s*(\d+)\s*(?=,|\})"""
         )
         val contentsByConcept = mutableMapOf<String, MutableList<com.manidigit.yadin.data.local.entity.ContentEntity>>()
         for (m in contentBlockRegex.findAll(raw)) {
@@ -221,6 +221,10 @@ class VocabularyAuditServiceTest {
                 )
             )
         }
+        // Extended bilingual rows carry fields after translationIndex. Require full coverage.
+        val expected = Regex(""""languageCode":\\s*"(?:es|fa)"""").findAll(raw).count()
+        assertEquals("All seed texts must be parsed", expected, contentsByConcept.values.sumOf { it.size })
+        assertTrue(contentsByConcept.values.all { group -> group.any { it.languageCode == "fa" } })
         return contentsByConcept.map { (cid, cts) ->
             val source = cts.firstOrNull { it.languageCode == "es" } ?: cts.firstOrNull()
             val targets = cts.filter { it.id != source?.id }.sortedBy { it.translationIndex }
