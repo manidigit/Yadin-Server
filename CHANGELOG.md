@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 8.3 — 2027-01-02
+
+<!-- android:8.3:fa -->
+بستهٔ آفلاین ۱۵۰ با ترجمه‌های دوطرفه، مرحله و سطح مستقل فارسی و روابط هر دو زبان
+<!-- /android -->
+
+<!-- android:8.3:en -->
+Bundle offline revision 150 with independent Persian ordering, stages, difficulty and bilingual relations.
+<!-- /android -->
+
 ## Android 8.2 — 2027-01-01
 
 <!-- android:8.2:fa -->

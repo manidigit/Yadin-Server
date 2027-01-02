@@ -43,7 +43,8 @@ internal object SeedConceptMigrationPlanner {
         contents: MutableList<ContentEntity>,
         seedDifficultyStates: MutableList<DifficultyStateEntity>,
         seedConceptCategories: MutableList<ConceptCategoryEntity>,
-        obsoleteSeedConceptIds: Set<String>
+        obsoleteSeedConceptIds: Set<String>,
+        stableCatalog: Boolean = false
     ): SeedMigrationPlan {
         val existingConceptIds = existingConceptsMap.keys
         val existingContentsByConceptAll = allExistingContents.groupBy { it.conceptId }
@@ -73,7 +74,7 @@ internal object SeedConceptMigrationPlanner {
 
         val duplicateToTargetSeedMap = mutableMapOf<String, String?>()
         for (existingId in existingConceptIds) {
-            if (existingId in seedConceptIds) continue
+            if (stableCatalog || existingId in seedConceptIds) continue
             val existingEsText = existingContentsByConceptAll[existingId]
                 ?.firstOrNull { it.languageCode != "fa" }
                 ?.text

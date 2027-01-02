@@ -270,6 +270,13 @@ class TestStep2BilingualCatalog(unittest.TestCase):
             self.assertEqual(fa_count_1, 25005)
             self.assertEqual(tr_count_1, 29540)
             self.assertEqual(note_count_1, 2409)
+        elif seed_rev == 150:
+            self.assertEqual((es_count_1, fa_count_1, tr_count_1, note_count_1), (13833, 24961, 29539, 3505))
+            self.assertEqual(len(relations), 19533)
+            links = [r for r in contents if r["languageCode"] == "fa"]
+            self.assertEqual(len({r["faId"] for r in links}), 24961)
+            self.assertEqual(len({r["translationId"] for r in links}), 29539)
+            self.assertTrue(all(1 <= r["faStage"] <= 20 for r in links))
         else:
             self.assertGreaterEqual(es_count_1, 13457)
             self.assertGreaterEqual(fa_count_1, 25000)

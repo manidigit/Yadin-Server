@@ -25,7 +25,8 @@ internal class SeedBilingualCatalogSyncer(
         mergedSeedContents: List<ContentEntity>,
         activeExistingConceptIds: Set<String>,
         localMergeRedirects: Map<String, String>,
-        now: Long
+        now: Long,
+        linkInfo: Map<String, SeedPersianLink> = emptyMap()
     ): SeedBilingualCatalogSyncResult {
         // Dual-maintain deduplicated global FA concepts and translation edges (Step 2)
         val existingGlobalFaList = translationDao.getFaConceptsByScope("global")
@@ -50,7 +51,8 @@ internal class SeedBilingualCatalogSyncer(
             val esCreatedAt = seedConceptCreatedById[ct.conceptId] ?: now
             val cleanNote = ct.note?.trim()?.takeIf { it.isNotEmpty() }
 
-            var candidateDeterministicId = BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
+            val info = linkInfo[ct.id]
+            var candidateDeterministicId = info?.faId ?: BilingualCatalogSupport.deterministicFaConceptId("global", cleanedFa)
             val redirectedFaId = VocabularyAuditService.resolveMergeRedirect(candidateDeterministicId, localMergeRedirects)
             val isRedirected = redirectedFaId != candidateDeterministicId
             val redirectedFaConcept = if (isRedirected) {
@@ -61,9 +63,15 @@ internal class SeedBilingualCatalogSyncer(
             if (isRedirected && redirectedFaConcept == null) {
                 continue
             }
-            val existingFa = redirectedFaConcept ?: existingGlobalFaByText[cleanedFa]
+            val existingFa = redirectedFaConcept ?: if (info != null) {
+                faConceptsToInsert[info.faId] ?: faConceptsToReactivate[info.faId] ?: existingGlobalFaById[info.faId]
+            } else existingGlobalFaByText[cleanedFa]
             val faId = if (existingFa != null) {
-                if (esActive && !existingFa.active && !faConceptsToReactivate.containsKey(existingFa.id)) {
+                if (info != null && !isRedirected && existingFa.id in existingGlobalFaById) {
+                    val updated = existingFa.copy(fullText = cleanedFa, active = esActive,
+                        entryType = info.type, priorityStage = info.stage)
+                    if (updated != existingFa) faConceptsToReactivate[existingFa.id] = updated.copy(updatedAt = now)
+                } else if (esActive && !existingFa.active && !faConceptsToReactivate.containsKey(existingFa.id)) {
                     val updatedFa = existingFa.copy(active = true, updatedAt = now)
                     faConceptsToReactivate[existingFa.id] = updatedFa
                     existingGlobalFaByText[cleanedFa] = updatedFa
@@ -81,7 +89,7 @@ internal class SeedBilingualCatalogSyncer(
                     .getOrDefault(EntryType.WORD)
                 val newFa = ConceptEntity(
                     id = candidateDeterministicId,
-                    entryType = faType,
+                    entryType = info?.type ?: faType,
                     categoryId = null,
                     active = esActive,
                     createdAt = esCreatedAt,
@@ -89,7 +97,7 @@ internal class SeedBilingualCatalogSyncer(
                     grammarRole = null,
                     isNegative = false,
                     scope = "global",
-                    priorityStage = classified.priorityStage,
+                    priorityStage = info?.stage ?: classified.priorityStage,
                     languageCode = "fa",
                     fullText = cleanedFa
                 )
@@ -106,9 +114,9 @@ internal class SeedBilingualCatalogSyncer(
                     esId = ct.conceptId,
                     faId = faId,
                     esOrder = ct.translationIndex,
-                    faOrder = 0,
+                    faOrder = info?.order ?: 0,
                     note = cleanNote,
-                    example = null,
+                    example = info?.example,
                     source = "SEED",
                     scope = "global",
                     createdAt = esCreatedAt,
@@ -154,7 +162,7 @@ internal class SeedBilingualCatalogSyncer(
         }
 
         return SeedBilingualCatalogSyncResult(
-            existingGlobalFaById = existingGlobalFaById,
+            existingGlobalFaById = existingGlobalFaById + faConceptsToReactivate,
             faConceptsToInsert = faConceptsToInsert
         )
     }

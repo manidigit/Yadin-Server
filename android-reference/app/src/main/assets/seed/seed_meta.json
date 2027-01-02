@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
-  "seedRevision": 149,
-  "seedVersion": "g23_apply",
-  "conceptCount": 13834,
-  "relationCount": 19139,
-  "updatedAt": "2026-12-28",
-  "sha256": "ed0ef0d5980ca40193389d68dcec8bfe15a193ac7a35177bf186a85c139e1a6d"
+  "seedRevision": 150,
+  "seedVersion": "offline_150",
+  "conceptCount": 13833,
+  "relationCount": 19533,
+  "publishedAt": "2027-01-02T12:30:00Z",
+  "updatedAt": "2027-01-02",
+  "sha256": "6eb1a962b97bba59d6aa2477d54d85b1996a03ab3fcb0ec30ca448a88fa8fe7f",
+  "persianCount": 24961,
+  "translationCount": 29539
 }

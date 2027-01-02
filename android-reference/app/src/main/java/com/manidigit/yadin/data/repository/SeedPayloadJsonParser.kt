@@ -17,7 +17,14 @@ import com.manidigit.yadin.domain.text.TextUtilities
 import java.io.InputStream
 import java.io.InputStreamReader
 
+internal data class SeedPersianLink(
+    val faId: String, val translationId: String, val order: Int, val stage: Int,
+    val type: EntryType, val difficulty: VocabularyDifficulty, val example: String?
+)
+
 internal data class ParsedSeedPayload(
+    val persianLinks: MutableMap<String, SeedPersianLink> = mutableMapOf(),
+    val retiredGlobalIds: MutableSet<String> = mutableSetOf(),
     val categories: MutableList<CategoryEntity> = mutableListOf(),
     val concepts: MutableList<ConceptEntity> = mutableListOf(),
     val contents: MutableList<ContentEntity> = mutableListOf(),
@@ -62,7 +69,8 @@ internal object SeedPayloadJsonParser {
             when (reader.nextName()) {
                 "categories" -> parseCategories(reader, target.categories)
                 "concepts" -> parseConcepts(reader, target.concepts)
-                "contents" -> parseContents(reader, target.contents)
+                "contents" -> parseContents(reader, target.contents, target.persianLinks)
+                "retiredGlobalIds" -> parseObsoleteConceptIds(reader, target.retiredGlobalIds)
                 "difficultyStates" -> parseDifficultyStates(reader, target.seedDifficultyStates)
                 "conceptCategories" -> parseConceptCategories(reader, target.seedConceptCategories)
                 "obsoleteConceptIds" -> parseObsoleteConceptIds(reader, target.obsoleteSeedConceptIds)
@@ -158,7 +166,7 @@ internal object SeedPayloadJsonParser {
         reader.endArray()
     }
 
-    private fun parseContents(reader: JsonReader, out: MutableList<ContentEntity>) {
+    private fun parseContents(reader: JsonReader, out: MutableList<ContentEntity>, links: MutableMap<String, SeedPersianLink>) {
         reader.beginArray()
         while (reader.hasNext()) {
             reader.beginObject()
@@ -169,6 +177,13 @@ internal object SeedPayloadJsonParser {
             var canonical = ""
             var notes: String? = null
             var transIdx = 0
+            var faId = ""
+            var linkId = ""
+            var order = 0
+            var stage = 0
+            var type = ""
+            var difficulty = ""
+            var example = ""
             while (reader.hasNext()) {
                 when (reader.nextName()) {
                     "id" -> id = reader.nextString()
@@ -183,6 +198,13 @@ internal object SeedPayloadJsonParser {
                             notes = reader.nextString()
                         }
                     }
+                    "faId" -> faId = reader.nextString()
+                    "translationId" -> linkId = reader.nextString()
+                    "faOrder" -> order = reader.nextInt()
+                    "faStage" -> stage = reader.nextInt()
+                    "faType" -> type = reader.nextString()
+                    "faDifficulty" -> difficulty = reader.nextString()
+                    "example" -> if (reader.peek() == JsonToken.NULL) reader.nextNull() else example = reader.nextString()
                     "translationIndex" -> transIdx = reader.nextInt()
                     else -> reader.skipValue()
                 }
@@ -191,6 +213,11 @@ internal object SeedPayloadJsonParser {
             if (id.isNotEmpty() && conceptId.isNotEmpty()) {
                 if (canonical.isEmpty()) {
                     canonical = TextUtilities.toCanonicalKey(text)
+                }
+                if (faId.isNotBlank()) {
+                    require(lang == "fa" && stage in 1..20 && order >= 0 && linkId.isNotBlank())
+                    links[id] = SeedPersianLink(faId, linkId, order, stage, EntryType.valueOf(type),
+                        VocabularyDifficulty.valueOf(difficulty), example.takeIf { it.isNotBlank() })
                 }
                 out.add(ContentEntity(id, conceptId, lang, text, canonical, notes, transIdx))
             }

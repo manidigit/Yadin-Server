@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "seedRevision": 149,
-  "seedVersion": "g23_apply",
-  "conceptCount": 13834,
-  "updatedAt": "2026-12-28",
-  "sizeBytes": 5311738,
-  "sha256": "29ed6061f4bdc56ee532495b37f83cb1d9975ee7048f67363e765689b38cd68b",
+  "seedRevision": 150,
+  "seedVersion": "offline_150",
+  "conceptCount": 13833,
+  "relationCount": 19533,
+  "publishedAt": "2027-01-02T12:30:00Z",
+  "updatedAt": "2027-01-02",
+  "sha256": "a61a41b828f7b539a9c0e29b0647139345928dbb484860e795a82d182ce627eb",
+  "persianCount": 24961,
+  "translationCount": 29539,
+  "sizeBytes": 7197834,
   "compressed": true,
-  "downloadUrl": "https://yadin.manico.es/yadin/api/v1/vocabulary/snapshot",
-  "changelogFa": "اصلاح واژه‌ها و ترجمه‌های G23",
-  "changelogEn": "g23_apply",
-  "relationCount": 19139
+  "changelogFa": "پالایش آفلاین واژه‌ها و روابط دو زبان",
+  "changelogEn": "Offline bilingual catalogue"
 }

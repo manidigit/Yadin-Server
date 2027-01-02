@@ -218,6 +218,11 @@ class SeedImporter(
             }
 
             val parsedPayload = SeedPayloadJsonParser.parse(inputStream)
+            val linkedSeed = parsedPayload.persianLinks.isNotEmpty()
+            val faDefaults = parsedPayload.persianLinks.values.associate { it.faId to it.difficulty }
+            if (linkedSeed) {
+                require(parsedPayload.contents.count { it.languageCode == "fa" } == parsedPayload.persianLinks.size)
+            }
             val categories = parsedPayload.categories
             val concepts = parsedPayload.concepts
             val contents = parsedPayload.contents
@@ -272,7 +277,8 @@ class SeedImporter(
                 contents = contents,
                 seedDifficultyStates = seedDifficultyStates,
                 seedConceptCategories = seedConceptCategories,
-                obsoleteSeedConceptIds = obsoleteSeedConceptIds
+                obsoleteSeedConceptIds = obsoleteSeedConceptIds,
+                stableCatalog = linkedSeed
             )
             val localMergeRedirects = migrationPlan.localMergeRedirects
             val duplicateToTargetSeedMap = migrationPlan.duplicateToTargetSeedMap
@@ -358,7 +364,15 @@ class SeedImporter(
                 }
 
                 val translationDao = database.translationDao()
+                // Retire only explicit global IDs. Never delete their history or match personal words by spelling.
+                val retired = parsedPayload.retiredGlobalIds.mapNotNull { existingConceptsMap[it] }
+                    .filter { it.scope == "global" && it.active }
+                retired.map { it.copy(active = false, updatedAt = now) }.chunked(400).forEach {
+                    conceptDao.updateConcepts(it)
+                }
+                retired.filter { it.languageCode == "es" }.forEach { translationDao.softDeleteByEsId(it.id, now) }
                 val faSyncResult = bilingualCatalogSyncer.syncGlobalFaCatalogAndTranslations(
+                    linkInfo = parsedPayload.persianLinks,
                     concepts = concepts,
                     mergedSeedContents = mergedSeedContents,
                     activeExistingConceptIds = activeExistingConceptIds,
@@ -433,7 +447,13 @@ class SeedImporter(
                             )
                         }
                         val existingDiff = migratedDiffStates[key] ?: currentDiffMap[key]
-                        val seedDiff = if (faConcept != null) null else seedDiffMap[key]
+                        val faDefault = faDefaults[cid]
+                        val seedDiff = if (faConcept == null) seedDiffMap[key] else faDefault?.let {
+                            DifficultyStateEntity(id = existingDiff?.id ?: UUID.randomUUID().toString(),
+                                conceptId = cid, direction = dir, current = it,
+                                hasReachedVeryHard = it == VocabularyDifficulty.VERY_HARD)
+                        }
+                        if (linkedSeed && existingDiff != null && key in practicedLearningKeys) continue
                         if (existingDiff == null) {
                             val defaultFaDiff = faConcept?.let {
                                 com.manidigit.yadin.domain.algorithm.PersianDifficultyClassifier.classify(
