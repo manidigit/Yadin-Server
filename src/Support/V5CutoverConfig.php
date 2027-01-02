@@ -4,12 +4,12 @@ declare(strict_types=1);
 namespace Yadin\Support;
 
 /**
- * Architecture v5 Step 5: reversible cutover configuration.
+ * Shared Data Contract v2 / Architecture v5 reversible cutover configuration.
  *
- * Defaults are strictly rollback-safe:
- * - V5_BILINGUAL_REVIEW_MODE=legacy (switch to shadow -> bilingual after MariaDB pre-flight passes)
- * - V5_LAZY_CARD_STATE_READS=false (read merged user_card_state only after cutover flag is enabled)
- * - V5_LEGACY_DUAL_WRITE=true (keeps legacy tables synchronized throughout the monitoring window)
+ * Phase B canonical defaults:
+ * - V5_BILINGUAL_REVIEW_MODE=bilingual (unified ES+FA catalog & direction-aware cards)
+ * - V5_LAZY_CARD_STATE_READS=true (canonical reads from user_card_state with lazy defaults)
+ * - V5_LEGACY_DUAL_WRITE=false (single canonical write to user_card_state; legacy tables frozen for Phase C)
  * - V5_N_TO_ONE_RULE=conservative (lowest stage + earliest due date, never blending FSRS parameters)
  * - V5_MONITORING_WINDOW_DAYS=30 (minimum 14 days before any legacy cleanup is permitted)
  */
@@ -28,22 +28,22 @@ final class V5CutoverConfig
      */
     public static function reviewMode(): string
     {
-        $raw = strtolower(trim((string) Env::get('V5_BILINGUAL_REVIEW_MODE', self::MODE_LEGACY)));
+        $raw = strtolower(trim((string) Env::get('V5_BILINGUAL_REVIEW_MODE', self::MODE_BILINGUAL)));
         return match ($raw) {
+            self::MODE_LEGACY => self::MODE_LEGACY,
             self::MODE_SHADOW => self::MODE_SHADOW,
-            self::MODE_BILINGUAL => self::MODE_BILINGUAL,
-            default => self::MODE_LEGACY,
+            default => self::MODE_BILINGUAL,
         };
     }
 
     public static function isLazyCardStateReadsEnabled(): bool
     {
-        return Env::bool('V5_LAZY_CARD_STATE_READS', false);
+        return Env::bool('V5_LAZY_CARD_STATE_READS', true);
     }
 
     public static function isLegacyDualWriteEnabled(): bool
     {
-        return Env::bool('V5_LEGACY_DUAL_WRITE', true);
+        return Env::bool('V5_LEGACY_DUAL_WRITE', false);
     }
 
     public static function nToOneRule(): string

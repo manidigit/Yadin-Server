@@ -5,7 +5,7 @@
  */
 
 const DB_NAME = 'yadin_web_v1';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 const USER_SCOPED_STORES = [
   'personalCategories',
@@ -22,6 +22,130 @@ const USER_SCOPED_STORES = [
   'settings',
   'pendingOps',
 ];
+
+function isPracticedLearningRow(row) {
+  if (!row) return false;
+  return Boolean(
+    row.lastReviewedDay
+    || (row.stage && row.stage !== 'DAILY')
+    || Number(row.sm2Repetitions || 0) > 0
+    || Number(row.fsrsReps || 0) > 0
+    || Number(row.fsrsLapses || 0) > 0
+  );
+}
+
+function isModifiedDifficultyRow(row) {
+  if (!row) return false;
+  const diff = String(row.currentDifficulty || row.current || 'EASY').toUpperCase();
+  return Boolean(
+    diff !== 'EASY'
+    || Number(row.consecutiveCorrect || 0) > 0
+    || Number(row.consecutiveWrong || 0) > 0
+    || Boolean(row.hasReachedVeryHard)
+  );
+}
+
+function migrateLegacyStatesToUserCardStates(tx) {
+  const names = tx.objectStoreNames;
+  if (!names.contains('userCardStates')) return;
+  const ucsStore = tx.objectStore('userCardStates');
+  const hasLs = names.contains('learningStates');
+  const hasDs = names.contains('difficultyStates');
+  if (!hasLs && !hasDs) return;
+
+  const lsRows = [];
+  const dsRows = [];
+  const ucsMap = new Map();
+
+  const runMerge = () => {
+    const lsByKey = new Map();
+    for (const r of lsRows) {
+      if (r && r.scopedKey && isPracticedLearningRow(r)) {
+        lsByKey.set(r.scopedKey, r);
+      }
+    }
+    const dsByKey = new Map();
+    for (const r of dsRows) {
+      if (r && r.scopedKey && isModifiedDifficultyRow(r)) {
+        dsByKey.set(r.scopedKey, r);
+      }
+    }
+    const keys = new Set([...lsByKey.keys(), ...dsByKey.keys()]);
+    for (const scopedKey of keys) {
+      if (ucsMap.has(scopedKey)) continue;
+      const ls = lsByKey.get(scopedKey) || null;
+      const ds = dsByKey.get(scopedKey) || null;
+      const base = ls || ds;
+      if (!base || !base.userId || !base.conceptId || !base.direction) continue;
+      const dir = String(base.direction).toUpperCase() === 'REVERSE' ? 'REVERSE' : 'NORMAL';
+      const diff = String(ds?.currentDifficulty || ds?.current || 'EASY').toUpperCase();
+      ucsStore.put({
+        id: ls?.id || ds?.id || `${base.conceptId}:${dir}`,
+        scopedKey,
+        userId: base.userId,
+        conceptId: base.conceptId,
+        direction: dir,
+        promptLanguage: dir === 'REVERSE' ? 'fa' : 'es',
+        targetLanguage: dir === 'REVERSE' ? 'es' : 'fa',
+        stage: ls?.stage || 'DAILY',
+        nextReviewDay: ls?.nextReviewDay || null,
+        lastReviewedDay: ls?.lastReviewedDay || null,
+        sm2Repetitions: Number(ls?.sm2Repetitions || 0),
+        sm2EasinessFactor: Number(ls?.sm2EasinessFactor ?? 2.5),
+        sm2IntervalDays: Number(ls?.sm2IntervalDays || 0),
+        fsrsStability: Number(ls?.fsrsStability || 0),
+        fsrsDifficulty: Number(ls?.fsrsDifficulty ?? 5),
+        fsrsReps: Number(ls?.fsrsReps || 0),
+        fsrsLapses: Number(ls?.fsrsLapses || 0),
+        fsrsState: Number(ls?.fsrsState || 0),
+        difficulty: diff,
+        difficultyConsecutiveCorrect: Number(ds?.consecutiveCorrect || 0),
+        difficultyConsecutiveWrong: Number(ds?.consecutiveWrong || 0),
+        hasReachedVeryHard: Boolean(ds?.hasReachedVeryHard) || diff === 'VERY_HARD',
+        totalReviews: Number(ls?.fsrsReps || ls?.sm2Repetitions || 0),
+        totalCorrect: 0,
+        lapses: Number(ls?.fsrsLapses || 0),
+        lastAttemptAt: Number(ls?.clientUpdatedAt || ds?.clientUpdatedAt || 0),
+        rev: Number(ls?.version || ds?.version || 1),
+        version: Number(ls?.version || ds?.version || 1),
+        clientUpdatedAt: Number(ls?.clientUpdatedAt || ds?.clientUpdatedAt || 0),
+        deletedAt: null,
+      });
+    }
+  };
+
+  let pending = 1 + (hasLs ? 1 : 0) + (hasDs ? 1 : 0);
+  const done = () => {
+    pending -= 1;
+    if (pending === 0) runMerge();
+  };
+
+  const ucsReq = ucsStore.getAll();
+  ucsReq.onsuccess = () => {
+    for (const r of (ucsReq.result || [])) {
+      if (r?.scopedKey) ucsMap.set(r.scopedKey, r);
+    }
+    done();
+  };
+  ucsReq.onerror = done;
+
+  if (hasLs) {
+    const lsReq = tx.objectStore('learningStates').getAll();
+    lsReq.onsuccess = () => {
+      lsRows.push(...(lsReq.result || []));
+      done();
+    };
+    lsReq.onerror = done;
+  }
+  if (hasDs) {
+    const dsReq = tx.objectStore('difficultyStates').getAll();
+    dsReq.onsuccess = () => {
+      dsRows.push(...(dsReq.result || []));
+      done();
+    };
+    dsReq.onerror = done;
+  }
+}
 
 export class YadinLocalDb {
   constructor() {
@@ -56,6 +180,7 @@ export class YadinLocalDb {
       }
       req.onupgradeneeded = (ev) => {
         const db = ev.target.result;
+        const tx = ev.target.transaction;
         if (!db.objectStoreNames.contains('meta')) {
           db.createObjectStore('meta', { keyPath: 'key' });
         }
@@ -65,11 +190,20 @@ export class YadinLocalDb {
         if (!db.objectStoreNames.contains('globalConcepts')) {
           db.createObjectStore('globalConcepts', { keyPath: 'id' });
         }
+        if (!db.objectStoreNames.contains('globalTranslations')) {
+          db.createObjectStore('globalTranslations', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('catalogIdAliases')) {
+          db.createObjectStore('catalogIdAliases', { keyPath: 'legacyId' });
+        }
         for (const name of USER_SCOPED_STORES) {
           if (!db.objectStoreNames.contains(name)) {
             const store = db.createObjectStore(name, { keyPath: 'scopedKey' });
             store.createIndex('byUser', 'userId', { unique: false });
           }
+        }
+        if ((ev.oldVersion || 0) < 5 && tx) {
+          migrateLegacyStatesToUserCardStates(tx);
         }
       };
       req.onblocked = () => {
@@ -159,6 +293,42 @@ export class YadinLocalDb {
     });
   }
 
+  async getAllGlobalTranslations() {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('globalTranslations', 'readonly').objectStore('globalTranslations').getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async putGlobalTranslationsBatch(translations) {
+    await this._tx(['globalTranslations'], 'readwrite', (tx) => {
+      const store = tx.objectStore('globalTranslations');
+      for (const t of translations) {
+        if (t?.id) store.put(t);
+      }
+    });
+  }
+
+  async getAllCatalogIdAliases() {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('catalogIdAliases', 'readonly').objectStore('catalogIdAliases').getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async putCatalogIdAliasesBatch(aliases) {
+    await this._tx(['catalogIdAliases'], 'readwrite', (tx) => {
+      const store = tx.objectStore('catalogIdAliases');
+      for (const a of aliases) {
+        if (a?.legacyId && a?.canonicalId) store.put(a);
+      }
+    });
+  }
+
   async deleteGlobalConcept(id) {
     await this._tx(['globalConcepts'], 'readwrite', (tx) => {
       tx.objectStore('globalConcepts').delete(id);
@@ -166,9 +336,11 @@ export class YadinLocalDb {
   }
 
   async clearGlobalConcepts() {
-    await this._tx(['globalConcepts', 'globalCategories'], 'readwrite', (tx) => {
+    await this._tx(['globalConcepts', 'globalCategories', 'globalTranslations', 'catalogIdAliases'], 'readwrite', (tx) => {
       tx.objectStore('globalConcepts').clear();
       tx.objectStore('globalCategories').clear();
+      tx.objectStore('globalTranslations').clear();
+      tx.objectStore('catalogIdAliases').clear();
     });
   }
 

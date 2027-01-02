@@ -368,6 +368,16 @@ interface ReviewSessionDao {
     @Query("""
         SELECT DISTINCT conceptId FROM review_history
         UNION
+        SELECT DISTINCT conceptId FROM user_card_state
+        WHERE deletedAt IS NULL
+          AND (
+              lastReviewedDay IS NOT NULL
+              OR stage != 'DAILY'
+              OR sm2Repetitions > 0
+              OR fsrsReps > 0
+              OR totalReviews > 0
+          )
+        UNION
         SELECT DISTINCT conceptId FROM learning_states
         WHERE lastReviewedDay IS NOT NULL
            OR stage != 'DAILY'

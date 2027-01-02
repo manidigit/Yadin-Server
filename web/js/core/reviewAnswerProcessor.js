@@ -258,42 +258,38 @@ export async function recordReviewAnswer({
   };
 
   const cutoverMode = resolveReviewCutoverMode(settings);
-  const keepLegacyDualWrite = settings?.v5LegacyDualWrite !== false;
-  let userCardState = null;
-  if (cutoverMode !== 'legacy') {
-    userCardState = {
-      id: lsPublicId,
-      conceptId: concept.id,
-      direction: session.direction,
-      targetLanguage: session.direction === 'REVERSE' ? 'es' : 'fa',
-      stage: nextStage,
-      nextReviewDay,
-      lastReviewedDay: today,
-      sm2Repetitions: sm2Reps,
-      sm2EasinessFactor: sm2Ef,
-      sm2IntervalDays: sm2Interval,
-      fsrsStability,
-      fsrsDifficulty,
-      fsrsReps,
-      fsrsLapses,
-      fsrsState,
-      difficulty: diffResult.newDifficulty,
-      difficultyConsecutiveCorrect: diffResult.consecutiveCorrect,
-      difficultyConsecutiveWrong: diffResult.consecutiveWrong,
-      hasReachedVeryHard: diffResult.hasReachedVeryHard,
-      lastAttemptAt: ts,
-      rev: (lsBaseVersion || 0) + 1,
-      clientUpdatedAt: ts,
-    };
-  }
+  const keepLegacyDualWrite = settings?.v5LegacyDualWrite === true;
+  const userCardState = {
+    id: lsPublicId,
+    conceptId: concept.id,
+    direction: session.direction,
+    promptLanguage: session.direction === 'REVERSE' ? 'fa' : 'es',
+    targetLanguage: session.direction === 'REVERSE' ? 'es' : 'fa',
+    stage: nextStage,
+    nextReviewDay,
+    lastReviewedDay: today,
+    sm2Repetitions: sm2Reps,
+    sm2EasinessFactor: sm2Ef,
+    sm2IntervalDays: sm2Interval,
+    fsrsStability,
+    fsrsDifficulty,
+    fsrsReps,
+    fsrsLapses,
+    fsrsState,
+    difficulty: diffResult.newDifficulty,
+    difficultyConsecutiveCorrect: diffResult.consecutiveCorrect,
+    difficultyConsecutiveWrong: diffResult.consecutiveWrong,
+    hasReachedVeryHard: diffResult.hasReachedVeryHard,
+    lastAttemptAt: ts,
+    rev: (lsBaseVersion || 0) + 1,
+    clientUpdatedAt: ts,
+  };
 
-  // Persist locally to IndexedDB (legacy tables stay dual-written throughout monitoring window for instant rollback)
+  // Persist locally to IndexedDB (userCardStates is canonical single-write; legacy dual-write only when explicitly enabled)
+  await db.putUserRecord('userCardStates', userId, `${concept.id}:${session.direction}`, userCardState);
   if (keepLegacyDualWrite) {
     await db.putUserRecord('learningStates', userId, `${concept.id}:${session.direction}`, updatedLearning);
     await db.putUserRecord('difficultyStates', userId, `${concept.id}:${session.direction}`, updatedDifficulty);
-  }
-  if (userCardState) {
-    await db.putUserRecord('userCardStates', userId, `${concept.id}:${session.direction}`, userCardState);
   }
   await db.putUserRecord('reviewSessions', userId, session.id, sessionRecord);
   if (isFinished) {
@@ -314,6 +310,14 @@ export async function recordReviewAnswer({
     baseVersion: sessionBaseVersion,
     payload: sessionRecord,
   });
+  await db.enqueueSyncOp(userId, {
+    operationId: uuidV4(),
+    entityType: 'user_card_state',
+    entityId: userCardState.id,
+    operation: 'upsert',
+    baseVersion: lsBaseVersion,
+    payload: userCardState,
+  });
   if (keepLegacyDualWrite) {
     await db.enqueueSyncOp(userId, {
       operationId: uuidV4(),
@@ -332,16 +336,6 @@ export async function recordReviewAnswer({
       payload: updatedDifficulty,
     });
   }
-  if (userCardState && settings?.v5EnqueueUserCardStateSync === true) {
-    await db.enqueueSyncOp(userId, {
-      operationId: uuidV4(),
-      entityType: 'user_card_state',
-      entityId: userCardState.id,
-      operation: 'upsert',
-      baseVersion: lsBaseVersion,
-      payload: userCardState,
-    });
-  }
   await db.enqueueSyncOp(userId, {
     operationId: uuidV4(),
     entityType: 'review_history',
@@ -350,5 +344,5 @@ export async function recordReviewAnswer({
     payload: historyRecord,
   });
 
-  return { updatedLearning, updatedDifficulty, historyRecord, isFinished, isCorrect, ...(userCardState ? { userCardState } : {}) };
+  return { updatedLearning, updatedDifficulty, historyRecord, isFinished, isCorrect, userCardState, cutoverMode };
 }

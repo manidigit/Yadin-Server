@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.InputStream
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 
 class SeedImporter(
     private val context: Context,
@@ -69,8 +70,10 @@ class SeedImporter(
         const val SETTING_SEED_IMPORTED = "seedImported"
         const val SETTING_SEED_VERSION = "seedVersion"
         const val SETTING_SEED_REVISION = "seedRevision"
+        const val SETTING_SCHEMA_VERSION = "catalogSchemaVersion"
         const val SETTING_FA_INDEPENDENT_DIFF_VERSION = "fa_independent_difficulty_v1"
         internal const val TARGET_FA_INDEPENDENT_DIFF_VERSION = "v1"
+        internal const val TARGET_SCHEMA_VERSION = 2
 
         /**
          * تعیین نیاز به همگام‌سازی مجدد بذر داخلی:
@@ -125,15 +128,10 @@ class SeedImporter(
         }
         val alreadyImported = settingsDao.getSetting(SETTING_SEED_IMPORTED) == "true"
         if (alreadyImported) {
-            // هم‌ترازسازی یک‌باره کلید seedRevision برای نسخه‌های قدیمی‌تر بدون اجرای مجدد همگام‌سازی
             if (settingsDao.getSetting(SETTING_SEED_REVISION) == null) {
                 settingsDao.setSetting(SettingEntity(SETTING_SEED_REVISION, installedRevision.toString()))
             }
-            val learningCount = learningDao.getLearningStateCount()
-            val difficultyCount = learningDao.getDifficultyStateCount()
-            if (learningCount < totalCount * 2 || difficultyCount < totalCount * 2) {
-                catalogRepairer.repairMissingStatesQuickly()
-            }
+            // Shared Data Contract v2: lazy card state initialization — never pre-seed empty rows.
             return@withContext false
         }
         totalCount == 0
@@ -172,7 +170,12 @@ class SeedImporter(
     suspend fun importSeedIfNeeded(onProgress: (Float, String) -> Unit) = withContext(Dispatchers.IO) {
         val (targetVersion, targetRevision) = readBundledSeedMeta()
         val result = try {
-            context.assets.open("seed/vocabulary_seed.json").use { assetStream ->
+            val gzStream = try {
+                GZIPInputStream(context.assets.open("seed/vocabulary_seed.json.gz"))
+            } catch (_: Exception) {
+                context.assets.open("seed/vocabulary_seed.json")
+            }
+            gzStream.use { assetStream ->
                 importSeedFromStream(
                     inputStream = assetStream,
                     targetSeedVersion = targetVersion,
@@ -207,10 +210,18 @@ class SeedImporter(
         try {
             val existingConceptsMap = conceptDao.getAllConcepts().associateBy { it.id }
             val existingConceptIds = existingConceptsMap.keys
+            val (_, installedRevision) = getInstalledSeedInfo()
+            val installedSchemaVersion = settingsDao.getSetting(SETTING_SCHEMA_VERSION)?.toIntOrNull() ?: 1
 
-            // در صورتی که دیتابیس از قبل دارای کلمات بوده اما به دلیل خطای CASCADE در نسخه قبلی
-            // رکوردهای learning_states آسیب دیده باشند، ابتدا از آخرین فایل پشتیبان داخلی (در صورت وجود) بازیابی شود
-            if (existingConceptIds.isNotEmpty()) {
+            // Reject catalog downgrades on populated databases.
+            if (existingConceptIds.isNotEmpty() && targetSeedRevision > 0 && targetSeedRevision < installedRevision) {
+                return@withContext Result.failure(
+                    IllegalStateException("Refusing catalog downgrade from rev $installedRevision to rev $targetSeedRevision")
+                )
+            }
+
+            // Legacy recovery only for pre-v2 databases where learning_states were pre-seeded.
+            if (existingConceptIds.isNotEmpty() && installedSchemaVersion < TARGET_SCHEMA_VERSION) {
                 val currentLearningCount = learningDao.getLearningStateCount()
                 if (currentLearningCount < existingConceptIds.size * 2) {
                     backupRecovery.recoverProgressFromLocalBackupsIfAvailable(existingConceptsMap)
@@ -218,6 +229,15 @@ class SeedImporter(
             }
 
             val parsedPayload = SeedPayloadJsonParser.parse(inputStream)
+            if (parsedPayload.schemaVersion >= TARGET_SCHEMA_VERSION) {
+                return@withContext importUnifiedV2Catalog(
+                    parsedPayload = parsedPayload,
+                    targetSeedVersion = targetSeedVersion,
+                    targetSeedRevision = targetSeedRevision,
+                    onProgress = onProgress
+                )
+            }
+
             val linkedSeed = parsedPayload.persianLinks.isNotEmpty()
             val faDefaults = parsedPayload.persianLinks.values.associate { it.faId to it.difficulty }
             if (linkedSeed) {
@@ -581,6 +601,221 @@ class SeedImporter(
      */
     suspend fun recoverMissingHistoryFromLocalBackupsIfNeeded(): Int =
         backupRecovery.recoverMissingHistoryFromLocalBackupsIfNeeded()
+
+    /**
+     * Imports a Shared Data Contract v2 catalog (`schemaVersion >= 2`) cleanly without
+     * pre-seeding empty `learning_states`, `difficulty_states`, or `user_card_state` rows.
+     * Preserves personal concepts, review history, and remaps legacy FA IDs via `catalog_id_aliases`.
+     */
+    private suspend fun importUnifiedV2Catalog(
+        parsedPayload: ParsedSeedPayload,
+        targetSeedVersion: String,
+        targetSeedRevision: Int,
+        onProgress: (Float, String) -> Unit
+    ): Result<Int> {
+        val concepts = parsedPayload.concepts
+        val translations = parsedPayload.translations
+        if (concepts.isEmpty() || translations.isEmpty()) {
+            throw IllegalStateException("Unified v2 catalog payload contains no concepts or translations")
+        }
+
+        val now = System.currentTimeMillis()
+        val categories = parsedPayload.categories
+        val idAliases = parsedPayload.idAliases
+        val aliasMap = idAliases.associate { it.legacyId to it.canonicalId }
+        val seedConceptCategories = parsedPayload.seedConceptCategories
+        val seedRelations = parsedPayload.seedRelations
+        val retiredSet = parsedPayload.retiredGlobalIds.toSet()
+
+        val primaryConceptCategories = concepts.mapNotNull { concept ->
+            concept.categoryId?.let { catId -> ConceptCategoryEntity(concept.id, catId) }
+        }
+        val allConceptCategories = (primaryConceptCategories + seedConceptCategories).distinct()
+
+        val existingEs = conceptDao.getConceptsByLanguage("es")
+        val existingFa = conceptDao.getConceptsByLanguage("fa")
+        val existingById = (existingEs + existingFa).associateBy { it.id }
+
+        val toInsert = mutableListOf<com.manidigit.yadin.data.local.entity.ConceptEntity>()
+        val toUpdate = mutableListOf<com.manidigit.yadin.data.local.entity.ConceptEntity>()
+        val globalConceptIds = HashSet<String>(concepts.size)
+        for (c in concepts) {
+            globalConceptIds.add(c.id)
+            val existing = existingById[c.id]
+            val normalized = c.copy(
+                scope = "global",
+                active = if (c.id in retiredSet) false else c.active,
+                updatedAt = now
+            )
+            if (existing == null) {
+                toInsert.add(normalized)
+            } else if (existing.scope == "global") {
+                toUpdate.add(
+                    normalized.copy(
+                        createdAt = existing.createdAt,
+                        note = normalized.note ?: existing.note
+                    )
+                )
+            }
+        }
+
+        val retiredToUpdate = existingById.values
+            .filter { it.scope == "global" && it.active && it.id in retiredSet && it.id !in globalConceptIds }
+            .map { it.copy(active = false, updatedAt = now) }
+
+        val personalConceptIds = existingById.values.filter { it.scope != "global" }.map { it.id }.toSet()
+        val validConceptIdSet = HashSet<String>(globalConceptIds.size + personalConceptIds.size).apply {
+            addAll(globalConceptIds)
+            addAll(personalConceptIds)
+        }
+
+        val reviewSessionDao = database.reviewSessionDao()
+        val conceptRelationDao = database.conceptRelationDao()
+        val focusConceptDao = database.focusConceptDao()
+        val translationDao = database.translationDao()
+        val ucsDao = database.userCardStateDao()
+        val aliasDao = database.catalogIdAliasDao()
+
+        onProgress(0.45f, context.getString(R.string.seed_categorizing_topics))
+
+        database.withTransaction {
+            if (categories.isNotEmpty()) {
+                conceptDao.insertCategories(categories)
+            }
+
+            if (toInsert.isNotEmpty()) {
+                toInsert.chunked(500).forEach { conceptDao.insertConceptsIgnore(it) }
+            }
+            if (toUpdate.isNotEmpty()) {
+                toUpdate.chunked(500).forEach { conceptDao.updateConcepts(it) }
+            }
+            if (retiredToUpdate.isNotEmpty()) {
+                retiredToUpdate.chunked(400).forEach { conceptDao.updateConcepts(it) }
+                retiredToUpdate.filter { it.languageCode == "es" }.forEach {
+                    translationDao.softDeleteByEsId(it.id, now)
+                }
+            }
+
+            if (idAliases.isNotEmpty()) {
+                idAliases.chunked(500).forEach { aliasDao.upsertAll(it) }
+                for ((legacyId, canonicalId) in aliasMap) {
+                    if (legacyId == canonicalId || canonicalId !in validConceptIdSet) continue
+                    // Safely remap review history, session items, focus, and relations.
+                    reviewSessionDao.repointReviewHistory(listOf(legacyId), canonicalId)
+                    reviewSessionDao.repointReviewSessionItems(listOf(legacyId), canonicalId)
+                    conceptRelationDao.repointSourceConcept(listOf(legacyId), canonicalId)
+                    conceptRelationDao.repointTargetConcept(listOf(legacyId), canonicalId)
+
+                    val legacyFocus = focusConceptDao.getFocusConcept(legacyId)
+                    if (legacyFocus != null) {
+                        val existingFocus = focusConceptDao.getFocusConcept(canonicalId)
+                        if (existingFocus == null) {
+                            focusConceptDao.upsertFocusConcept(legacyFocus.copy(conceptId = canonicalId))
+                        }
+                        focusConceptDao.deleteFocusConcept(legacyId)
+                    }
+
+                    // Remap user_card_state rows only when canonical row is absent or older.
+                    for (dir in listOf(CardDirection.NORMAL, CardDirection.REVERSE)) {
+                        val legacyUcs = ucsDao.getState(legacyId, dir) ?: continue
+                        val canonicalUcs = ucsDao.getState(canonicalId, dir)
+                        if (canonicalUcs == null) {
+                            ucsDao.deleteById(legacyUcs.id)
+                            ucsDao.upsert(legacyUcs.copy(conceptId = canonicalId, rev = legacyUcs.rev + 1L, updatedAt = now))
+                        } else if (legacyUcs.updatedAt > canonicalUcs.updatedAt) {
+                            ucsDao.deleteById(legacyUcs.id)
+                            ucsDao.upsert(
+                                legacyUcs.copy(
+                                    id = canonicalUcs.id,
+                                    conceptId = canonicalId,
+                                    totalReviews = maxOf(legacyUcs.totalReviews, canonicalUcs.totalReviews),
+                                    totalCorrect = maxOf(legacyUcs.totalCorrect, canonicalUcs.totalCorrect),
+                                    lapses = maxOf(legacyUcs.lapses, canonicalUcs.lapses),
+                                    rev = maxOf(legacyUcs.rev, canonicalUcs.rev) + 1L,
+                                    updatedAt = now
+                                )
+                            )
+                        } else {
+                            ucsDao.deleteById(legacyUcs.id)
+                        }
+                    }
+
+                    // Remap legacy learning/difficulty rows if present without deleting canonical data.
+                    val legacyLsList = learningDao.getLearningStatesForConcept(legacyId)
+                    for (ls in legacyLsList) {
+                        val canonicalLs = learningDao.getLearningState(canonicalId, ls.direction)
+                        if (canonicalLs == null) {
+                            learningDao.insertLearningState(ls.copy(conceptId = canonicalId))
+                        }
+                    }
+                    if (legacyLsList.isNotEmpty()) {
+                        learningDao.deleteLearningStatesForConcepts(listOf(legacyId))
+                    }
+                    val legacyDsList = learningDao.getDifficultyStatesForConcept(legacyId)
+                    for (ds in legacyDsList) {
+                        val canonicalDs = learningDao.getDifficultyState(canonicalId, ds.direction)
+                        if (canonicalDs == null) {
+                            learningDao.insertDifficultyState(ds.copy(conceptId = canonicalId))
+                        }
+                    }
+                    if (legacyDsList.isNotEmpty()) {
+                        learningDao.deleteDifficultyStatesForConcepts(listOf(legacyId))
+                    }
+                }
+            }
+
+            onProgress(0.70f, context.getString(R.string.seed_categorizing_topics))
+
+            if (globalConceptIds.isNotEmpty()) {
+                globalConceptIds.toList().chunked(500).forEach { chunkIds ->
+                    conceptDao.deleteConceptCategoriesForConcepts(chunkIds)
+                }
+            }
+            if (allConceptCategories.isNotEmpty()) {
+                allConceptCategories.chunked(1000).forEach { conceptDao.insertConceptCategories(it) }
+            }
+
+            val validTranslations = translations.filter { it.esId in validConceptIdSet && it.faId in validConceptIdSet }
+            validTranslations.chunked(1000).forEach { translationDao.upsertTranslations(it) }
+
+            onProgress(0.88f, context.getString(R.string.seed_categorizing_topics))
+
+            if (seedRelations.isNotEmpty()) {
+                conceptRelationDao.deleteRelationsBySources(listOf("SEED"))
+                val existingNonSeedKeys = conceptRelationDao.getAllRelations()
+                    .map { BilingualCatalogSupport.canonicalizeRelation(it) }
+                    .map { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                    .toHashSet()
+                val validSeedRelations = seedRelations
+                    .map { rel ->
+                        val remappedSrc = aliasMap[rel.sourceConceptId] ?: rel.sourceConceptId
+                        val remappedTgt = aliasMap[rel.targetConceptId] ?: rel.targetConceptId
+                        BilingualCatalogSupport.canonicalizeRelation(
+                            rel.copy(sourceConceptId = remappedSrc, targetConceptId = remappedTgt)
+                        )
+                    }
+                    .filter { rel ->
+                        rel.sourceConceptId in validConceptIdSet &&
+                            rel.targetConceptId in validConceptIdSet &&
+                            rel.sourceConceptId != rel.targetConceptId
+                    }
+                    .distinctBy { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) }
+                    .filter { Triple(it.sourceConceptId, it.targetConceptId, it.relationType) !in existingNonSeedKeys }
+                validSeedRelations.chunked(1000).forEach { conceptRelationDao.upsertRelations(it) }
+            }
+
+            ensureDefaultAchievements()
+            settingsDao.setSetting(SettingEntity(SETTING_SEED_IMPORTED, "true"))
+            settingsDao.setSetting(SettingEntity(SETTING_SEED_VERSION, targetSeedVersion))
+            settingsDao.setSetting(SettingEntity(SETTING_SEED_REVISION, targetSeedRevision.toString()))
+            settingsDao.setSetting(SettingEntity(SETTING_SCHEMA_VERSION, parsedPayload.schemaVersion.toString()))
+            settingsDao.setSetting(SettingEntity(SETTING_FA_INDEPENDENT_DIFF_VERSION, TARGET_FA_INDEPENDENT_DIFF_VERSION))
+        }
+
+        database.compactStorage(runVacuum = retiredToUpdate.isNotEmpty())
+        onProgress(1.0f, context.getString(R.string.seed_import_completed))
+        return Result.success(concepts.size)
+    }
 
     private suspend fun ensureDefaultAchievements() {
         val initialAchievements = AchievementId.values().map {

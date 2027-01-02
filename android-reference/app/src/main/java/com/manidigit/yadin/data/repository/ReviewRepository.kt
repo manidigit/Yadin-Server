@@ -125,8 +125,8 @@ class ReviewRepository(
     }
 
     /**
-     * Architecture v5 Step 5: reads the active reversible cutover configuration from settingsDao.
-     * Defaults to LEGACY with legacyDualWrite = true if unset or unavailable.
+     * Shared Data Contract v2 / Architecture v5: reads the active reversible cutover configuration.
+     * Defaults to BILINGUAL, lazyCardStateReads = true, legacyDualWrite = false.
      */
     suspend fun resolveV5CutoverConfig(): V5CutoverConfig {
         val dao = settingsDao ?: return V5CutoverConfig()

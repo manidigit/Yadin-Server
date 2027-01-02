@@ -59,26 +59,28 @@ export const DEFAULT_SETTINGS = {
   ttsAutoPlay: true,
   ttsSpeechRate: 1.0,
   quizAutoAdvanceSeconds: 5,
-  // Architecture v5 Step 5 reversible cutover settings (rollback-safe defaults)
-  v5BilingualReviewMode: 'legacy',
-  v5LazyCardStateReads: false,
-  v5LegacyDualWrite: true,
+  // Unified v2 cutover settings (canonical userCardStates single-write & bilingual mode)
+  v5BilingualReviewMode: 'bilingual',
+  v5LazyCardStateReads: true,
+  v5LegacyDualWrite: false,
   v5NToOneRule: 'conservative',
   v5MonitoringWindowDays: 30,
 };
 
 export function resolveReviewCutoverMode(settings) {
-  const raw = String(settings?.v5BilingualReviewMode || 'legacy').trim().toLowerCase();
-  if (raw === 'shadow' || raw === 'bilingual') return raw;
-  return 'legacy';
+  const raw = String(settings?.v5BilingualReviewMode || 'bilingual').trim().toLowerCase();
+  if (raw === 'legacy' || raw === 'shadow' || raw === 'bilingual') return raw;
+  return 'bilingual';
 }
 
 export function resolveEffectiveV5CutoverMode(settings, serverCutover = null) {
-  const localMode = resolveReviewCutoverMode(settings);
-  if (localMode !== 'legacy') return localMode;
+  const hasExplicitLocal = settings?.v5BilingualReviewMode !== undefined && settings?.v5BilingualReviewMode !== null && String(settings.v5BilingualReviewMode).trim() !== '';
+  if (hasExplicitLocal) {
+    return resolveReviewCutoverMode(settings);
+  }
   const serverRaw = String(serverCutover?.reviewMode || '').trim().toLowerCase();
-  if (serverRaw === 'shadow' || serverRaw === 'bilingual') return serverRaw;
-  return 'legacy';
+  if (serverRaw === 'legacy' || serverRaw === 'shadow' || serverRaw === 'bilingual') return serverRaw;
+  return 'bilingual';
 }
 
 /**
@@ -268,7 +270,7 @@ export function mergeSettings(dbRows) {
   merged.v5LazyCardStateReads = parseBoolSetting(raw.v5LazyCardStateReads, DEFAULT_SETTINGS.v5LazyCardStateReads);
   merged.v5LegacyDualWrite = raw.v5LegacyDualWrite === undefined
     ? DEFAULT_SETTINGS.v5LegacyDualWrite
-    : parseBoolSetting(raw.v5LegacyDualWrite, true);
+    : parseBoolSetting(raw.v5LegacyDualWrite, false);
   merged.v5NToOneRule = String(raw.v5NToOneRule || DEFAULT_SETTINGS.v5NToOneRule).trim().toLowerCase() || 'conservative';
   const monDays = Number(raw.v5MonitoringWindowDays ?? DEFAULT_SETTINGS.v5MonitoringWindowDays);
   merged.v5MonitoringWindowDays = Number.isFinite(monDays)

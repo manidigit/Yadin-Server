@@ -6,16 +6,20 @@ on:
     paths:
       - "android-reference/**"
       - "scripts/prepare_seed.py"
+      - "scripts/build_catalog_v2.py"
       - "scripts/sync_live_seed.py"
       - "scripts/android_startup.sh"
+      - "tests/fixtures/shared-data-contract.v2.json"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [ "main", "master" ]
     paths:
       - "android-reference/**"
       - "scripts/prepare_seed.py"
+      - "scripts/build_catalog_v2.py"
       - "scripts/sync_live_seed.py"
       - "scripts/android_startup.sh"
+      - "tests/fixtures/shared-data-contract.v2.json"
       - ".github/workflows/android.yml"
   workflow_call:
     inputs:
@@ -26,6 +30,11 @@ on:
         type: boolean
       refresh_live_seed:
         description: "Fetch fresh vocabulary seed from live server once in prepare-apk-seed for APK packaging"
+        required: false
+        default: false
+        type: boolean
+      check_live_version_code:
+        description: "Query live server versionCode during APK validation (disabled by default for offline builds)"
         required: false
         default: false
         type: boolean
@@ -43,6 +52,11 @@ on:
     inputs:
       refresh_live_seed:
         description: "Fetch fresh vocabulary seed from live server once in prepare-apk-seed for APK packaging"
+        required: false
+        default: false
+        type: boolean
+      check_live_version_code:
+        description: "Query live server versionCode during APK validation (disabled by default for offline builds)"
         required: false
         default: false
         type: boolean
@@ -74,7 +88,7 @@ jobs:
           BASE_SHA: ${{ inputs.base_sha || github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ inputs.head_sha || github.sha }}
         run: |
-          python3 -m unittest tests/test_android_version_sync.py tests/test_prepare_seed.py tests/test_sync_live_seed.py -v
+          python3 -m unittest tests/test_android_version_sync.py tests/test_prepare_seed.py tests/test_sync_live_seed.py tests/test_shared_contract_v2.py -v
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
             python3 scripts/bump_android_version.py --check-sync
           else
@@ -265,6 +279,8 @@ jobs:
 
       - name: Validate version-code.txt and version-name.txt before building APK
         working-directory: .
+        env:
+          CHECK_LIVE_VERSION_CODE: ${{ inputs.check_live_version_code == true }}
         run: |
           VERSION_CODE="$(tr -d '\r\n ' < android-reference/version-code.txt)"
           VERSION_NAME="$(tr -d '\r\n ' < android-reference/version-name.txt)"
@@ -277,7 +293,12 @@ jobs:
             exit 1
           fi
           python3 scripts/bump_android_version.py --check-sync
-          python3 scripts/bump_android_version.py --check-live-version-code
+          if [ "$CHECK_LIVE_VERSION_CODE" = "true" ]; then
+            echo "Explicit check_live_version_code=true; verifying versionCode against live server..."
+            python3 scripts/bump_android_version.py --check-live-version-code
+          else
+            echo "Offline APK validation mode: skipping live server versionCode check."
+          fi
           echo "RELEASE_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
           echo "RELEASE_VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
 

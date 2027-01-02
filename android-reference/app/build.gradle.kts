@@ -38,6 +38,7 @@ val userHomeKeystore = File(System.getProperty("user.home"), ".android/debug.key
 ensureKeystoreExists(userHomeKeystore)
 
 val seedAssetFile = file("src/main/assets/seed/vocabulary_seed.json")
+val seedAssetGzFile = file("src/main/assets/seed/vocabulary_seed.json.gz")
 val seedMetaFile = file("src/main/assets/seed/seed_meta.json")
 val seedPkgFile = rootProject.file("seed/vocabulary_seed.json.gz")
 val seedManifestFile = rootProject.file("seed/seed_manifest.json")
@@ -74,8 +75,11 @@ run {
     }
 }
 
+val hasBundledSeedAsset = (seedAssetGzFile.exists() && seedAssetGzFile.length() > 0L) ||
+    (seedAssetFile.exists() && seedAssetFile.length() > 0L)
+
 if (!seedMetaFile.exists() || seedMetaFile.length() == 0L ||
-    !seedAssetFile.exists() || seedAssetFile.length() == 0L ||
+    !hasBundledSeedAsset ||
     !seedPkgFile.exists() || seedPkgFile.length() == 0L ||
     !seedManifestFile.exists() || seedManifestFile.length() == 0L
 ) {

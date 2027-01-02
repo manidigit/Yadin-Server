@@ -106,7 +106,12 @@ class PrepareSeedTests(unittest.TestCase):
 
             res1 = prepare_seed.verify_and_materialize_seed(tmp_root, verify_only=False)
             self.assertEqual(res1["status"], "materialized")
-            self.assertTrue((dst_asset / "vocabulary_seed.json").is_file())
+            manifest = json.loads((dst_seed / "seed_manifest.json").read_text(encoding="utf-8"))
+            if int(manifest.get("schemaVersion") or 1) >= 2:
+                self.assertTrue((dst_asset / "vocabulary_seed.json.gz").is_file())
+                self.assertFalse((dst_asset / "vocabulary_seed.json").exists())
+            else:
+                self.assertTrue((dst_asset / "vocabulary_seed.json").is_file())
 
             res2 = prepare_seed.verify_and_materialize_seed(tmp_root, verify_only=True)
             self.assertEqual(res2["status"], "verified")

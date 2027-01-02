@@ -593,8 +593,8 @@ object CloudJsonCodec {
                 bilingualReviewMode = cutover.str("reviewMode")
                     ?: cutover.str("bilingualReviewMode")
                     ?: "bilingual",
-                lazyCardStateReads = cutover.boolVal("lazyCardStateReads", false),
-                legacyDualWrite = cutover.boolVal("legacyDualWrite", true),
+                lazyCardStateReads = cutover.boolVal("lazyCardStateReads", true),
+                legacyDualWrite = cutover.boolVal("legacyDualWrite", false),
                 nToOneRule = cutover.str("nToOneRule") ?: "conservative",
                 monitoringWindowDays = cutover.intVal("monitoringWindowDays", 30),
                 userCardStateTableReady = cutover.boolVal("userCardStateTableReady", false)

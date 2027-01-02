@@ -11,6 +11,7 @@ import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
 import com.manidigit.yadin.data.local.entity.LearningStateEntity
 import com.manidigit.yadin.data.local.entity.TranslationEntity
+import com.manidigit.yadin.data.local.entity.UserCardStateEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Stage
 import com.manidigit.yadin.domain.model.VocabularyDifficulty
@@ -87,7 +88,7 @@ interface LearningDao {
 
     // Due cards for review:
     // Respects same-day lock (lastReviewedDay != today), Leitner scheduling, and mature SM-2/FSRS scheduled cards
-    @RawQuery(observedEntities = [LearningStateEntity::class, ConceptEntity::class, TranslationEntity::class])
+    @RawQuery(observedEntities = [UserCardStateEntity::class, LearningStateEntity::class, ConceptEntity::class, TranslationEntity::class])
     fun observeDueCountRaw(query: SupportSQLiteQuery): Flow<Int>
 
     @RawQuery
@@ -131,42 +132,42 @@ interface LearningDao {
 
     @Query("""
         SELECT COUNT(*) 
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction AND ls.stage = :stage
+        FROM concepts c
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es' AND COALESCE(ls.stage, 'DAILY') = :stage
     """)
     fun getCountByStageFlow(direction: CardDirection, stage: Stage): Flow<Int>
 
     @Query("""
         SELECT COUNT(*) 
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction AND ls.stage = :stage
+        FROM concepts c
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es' AND COALESCE(ls.stage, 'DAILY') = :stage
     """)
     suspend fun getCountByStage(direction: CardDirection, stage: Stage): Int
 
     @Query("""
         SELECT COUNT(*) 
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction AND ls.lastReviewedDay IS NULL
+        FROM concepts c
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.lastReviewedDay IS NULL
     """)
     fun getUnstartedCountFlow(direction: CardDirection): Flow<Int>
 
     @Query("""
         SELECT COUNT(DISTINCT c.id) 
         FROM concepts c
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
-        WHERE c.active = 1 AND c.languageCode = 'es' AND COALESCE(ds.current, 'EASY') = :difficulty
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es' AND COALESCE(ls.difficulty, c.defaultDifficulty) = :difficulty
     """)
     fun getCountByDifficultyFlow(direction: CardDirection, difficulty: VocabularyDifficulty): Flow<Int>
 
     @Query("""
-        SELECT ls.stage AS stage, COUNT(*) AS count
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
-        GROUP BY ls.stage
+        SELECT COALESCE(ls.stage, 'DAILY') AS stage, COUNT(*) AS count
+        FROM concepts c
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es'
+        GROUP BY COALESCE(ls.stage, 'DAILY')
     """)
     suspend fun getStageBreakdown(direction: CardDirection): List<StageCount>
 
@@ -192,7 +193,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -215,7 +216,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -238,7 +239,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -258,9 +259,9 @@ interface LearningDao {
     ): Flow<Int>
 
     @Query("""
-        SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count
+        SELECT COALESCE(ls.difficulty, c.defaultDifficulty) AS current, COUNT(DISTINCT c.id) AS count
         FROM concepts c
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -271,7 +272,7 @@ interface LearningDao {
                 AND ec_req.active = 1
                 AND ec_req.languageCode = 'es'
           ))
-        GROUP BY COALESCE(ds.current, 'EASY')
+        GROUP BY COALESCE(ls.difficulty, c.defaultDifficulty)
     """)
     fun getDifficultyBreakdownForPromptFlow(
         direction: CardDirection,
@@ -293,7 +294,7 @@ interface LearningDao {
             ) AS totalScore,
             COUNT(DISTINCT c.id) AS totalActive
         FROM concepts c
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -314,7 +315,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        INNER JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -336,7 +337,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        INNER JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -360,7 +361,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        INNER JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        INNER JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -371,8 +372,8 @@ interface LearningDao {
                 AND ec_req.active = 1
                 AND ec_req.languageCode = 'es'
           ))
-          AND ds.hasReachedVeryHard = 1
-          AND (ds.current = 'EASY' OR ds.current = 'MEDIUM')
+          AND ls.hasReachedVeryHard = 1
+          AND (ls.difficulty = 'EASY' OR ls.difficulty = 'MEDIUM')
     """)
     suspend fun getMasteredHardWordsCountForPrompt(
         direction: CardDirection,
@@ -383,7 +384,7 @@ interface LearningDao {
     @Query("""
         SELECT ls.nextReviewDay, COUNT(DISTINCT c.id) AS count
         FROM concepts c
-        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        INNER JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -410,7 +411,7 @@ interface LearningDao {
     @Query("""
         SELECT COUNT(DISTINCT c.id)
         FROM concepts c
-        INNER JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        INNER JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1
           AND c.languageCode = :promptLanguage
           AND (:requireEsLink = 0 OR EXISTS (
@@ -591,20 +592,20 @@ interface LearningDao {
     )
 
     @Query("""
-        SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count
+        SELECT COALESCE(ls.difficulty, c.defaultDifficulty) AS current, COUNT(DISTINCT c.id) AS count
         FROM concepts c
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1 AND c.languageCode = 'es'
-        GROUP BY COALESCE(ds.current, 'EASY')
+        GROUP BY COALESCE(ls.difficulty, c.defaultDifficulty)
     """)
     fun getDifficultyBreakdownFlow(direction: CardDirection): Flow<List<DifficultyCount>>
 
     @Query("""
-        SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT c.id) AS count
+        SELECT COALESCE(ls.difficulty, c.defaultDifficulty) AS current, COUNT(DISTINCT c.id) AS count
         FROM concepts c
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.active = 1 AND c.languageCode = 'es'
-        GROUP BY COALESCE(ds.current, 'EASY')
+        GROUP BY COALESCE(ls.difficulty, c.defaultDifficulty)
     """)
     suspend fun getDifficultyBreakdown(direction: CardDirection): List<DifficultyCount>
 
@@ -622,88 +623,89 @@ interface LearningDao {
             ) AS totalScore,
             COUNT(DISTINCT c.id) AS totalActive
         FROM concepts c
-        INNER JOIN learning_states ls ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
+        WHERE c.active = 1 AND c.languageCode = 'es'
     """)
     fun getProgressScoreFlow(direction: CardDirection): Flow<ProgressCalculationRaw>
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
-        AND ls.lastReviewedDay IS NOT NULL
+        AND ls.deletedAt IS NULL AND ls.lastReviewedDay IS NOT NULL
     """)
     fun getPracticedWordsCountFlow(direction: CardDirection): Flow<Int>
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
-        AND ls.lastReviewedDay IS NOT NULL
+        AND ls.deletedAt IS NULL AND ls.lastReviewedDay IS NOT NULL
     """)
     suspend fun getTotalPracticedWordsCount(direction: CardDirection): Int
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.lastReviewedDay IS NOT NULL
+        WHERE c.active = 1 AND c.languageCode = 'es'
+        AND ls.deletedAt IS NULL AND ls.lastReviewedDay IS NOT NULL
     """)
     suspend fun getTotalPracticedWordsCount(): Int
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
-        AND ls.stage = 'LEARNED'
+        AND ls.deletedAt IS NULL AND ls.stage = 'LEARNED'
     """)
     suspend fun getTotalLearnedWordsCount(direction: CardDirection): Int
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.stage = 'LEARNED'
+        WHERE c.active = 1 AND c.languageCode = 'es'
+        AND ls.deletedAt IS NULL AND ls.stage = 'LEARNED'
     """)
     suspend fun getTotalLearnedWordsCount(): Int
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction AND ls.stage = :stage
-        AND ls.lastReviewedDay IS NOT NULL
+        AND ls.deletedAt IS NULL AND ls.lastReviewedDay IS NOT NULL
     """)
     suspend fun getPracticedCountByStage(direction: CardDirection, stage: Stage): Int
 
     @Query("""
-        SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
-        INNER JOIN concepts c ON ls.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
+        SELECT COUNT(DISTINCT c.id)
+        FROM concepts c
+        WHERE c.active = 1 AND c.languageCode = 'es'
     """)
     suspend fun getActiveConceptCountForDirection(direction: CardDirection): Int
 
     @Query("""
-        SELECT COUNT(DISTINCT ds.conceptId)
-        FROM difficulty_states ds
-        INNER JOIN concepts c ON ds.conceptId = c.id
-        WHERE c.active = 1 AND c.languageCode = 'es' AND ds.direction = :direction
-          AND ds.hasReachedVeryHard = 1
-          AND (ds.current = 'EASY' OR ds.current = 'MEDIUM')
+        SELECT COUNT(DISTINCT ls.conceptId)
+        FROM user_card_state ls
+        INNER JOIN concepts c ON ls.conceptId = c.id
+        WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
+          AND ls.deletedAt IS NULL AND ls.hasReachedVeryHard = 1
+          AND (ls.difficulty = 'EASY' OR ls.difficulty = 'MEDIUM')
     """)
     suspend fun getMasteredHardWordsCount(direction: CardDirection): Int
 
     @Query("""
-        SELECT COUNT(DISTINCT ds.conceptId)
-        FROM difficulty_states ds
-        INNER JOIN concepts c ON ds.conceptId = c.id
+        SELECT COUNT(DISTINCT ls.conceptId)
+        FROM user_card_state ls
+        INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es'
-          AND ds.hasReachedVeryHard = 1
-          AND (ds.current = 'EASY' OR ds.current = 'MEDIUM')
+          AND ls.deletedAt IS NULL AND ls.hasReachedVeryHard = 1
+          AND (ls.difficulty = 'EASY' OR ls.difficulty = 'MEDIUM')
     """)
     suspend fun getMasteredHardWordsCount(): Int
 
@@ -721,9 +723,10 @@ interface LearningDao {
 
     @Query("""
         SELECT ls.nextReviewDay, COUNT(*) AS count
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
+          AND ls.deletedAt IS NULL
           AND ls.nextReviewDay IS NOT NULL
           AND (ls.stage != 'LEARNED' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)
           AND ls.nextReviewDay >= :startDay AND ls.nextReviewDay <= :endDay
@@ -737,9 +740,10 @@ interface LearningDao {
 
     @Query("""
         SELECT COUNT(DISTINCT ls.conceptId)
-        FROM learning_states ls
+        FROM user_card_state ls
         INNER JOIN concepts c ON ls.conceptId = c.id
         WHERE c.active = 1 AND c.languageCode = 'es' AND ls.direction = :direction
+          AND ls.deletedAt IS NULL
           AND ls.lastReviewedDay IS NOT NULL
           AND ls.lastReviewedDay != :todayDayString
           AND ls.nextReviewDay IS NOT NULL

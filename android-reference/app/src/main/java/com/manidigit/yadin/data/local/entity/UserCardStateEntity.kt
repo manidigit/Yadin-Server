@@ -60,5 +60,6 @@ data class UserCardStateEntity(
     val clientUpdatedAt: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val promptLanguage: String? = null
 )

@@ -26,9 +26,9 @@ enum class BilingualReviewCutoverMode(val wireValue: String) {
 }
 
 data class V5CutoverConfig(
-    val mode: BilingualReviewCutoverMode = BilingualReviewCutoverMode.LEGACY,
-    val lazyCardStateReads: Boolean = false,
-    val legacyDualWrite: Boolean = true,
+    val mode: BilingualReviewCutoverMode = BilingualReviewCutoverMode.BILINGUAL,
+    val lazyCardStateReads: Boolean = true,
+    val legacyDualWrite: Boolean = false,
     val nToOneRule: String = N_TO_ONE_CONSERVATIVE,
     val monitoringWindowDays: Int = DEFAULT_MONITORING_WINDOW_DAYS
 ) {
@@ -62,11 +62,15 @@ data class V5CutoverConfig(
             nToOneRuleRaw: String? = null,
             monitoringWindowDaysRaw: String? = null
         ): V5CutoverConfig {
-            val mode = BilingualReviewCutoverMode.fromWireValue(modeRaw)
-            val lazyReads = lazyCardStateReadsRaw?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: false
+            val mode = if (modeRaw.isNullOrBlank()) {
+                BilingualReviewCutoverMode.BILINGUAL
+            } else {
+                BilingualReviewCutoverMode.fromWireValue(modeRaw)
+            }
+            val lazyReads = lazyCardStateReadsRaw?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: true
             val dualWrite = when (legacyDualWriteRaw?.trim()?.lowercase()) {
-                "false", "0" -> false
-                else -> true
+                "true", "1" -> true
+                else -> false
             }
             val rule = nToOneRuleRaw?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: N_TO_ONE_CONSERVATIVE
             val windowDays = monitoringWindowDaysRaw?.trim()?.toIntOrNull()

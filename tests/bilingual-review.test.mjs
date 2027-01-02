@@ -207,24 +207,26 @@ test('Legacy reviewEngine.buildQuizQuestion blocks secondary answerList & extraV
 
 test('Step 5 cutover settings default safely and clamp monitoring window', () => {
   const defaults = mergeSettings([]);
-  assert.equal(defaults.v5BilingualReviewMode, 'legacy');
-  assert.equal(defaults.v5LazyCardStateReads, false);
-  assert.equal(defaults.v5LegacyDualWrite, true);
+  assert.equal(defaults.v5BilingualReviewMode, 'bilingual');
+  assert.equal(defaults.v5LazyCardStateReads, true);
+  assert.equal(defaults.v5LegacyDualWrite, false);
   assert.equal(defaults.v5NToOneRule, 'conservative');
   assert.equal(defaults.v5MonitoringWindowDays, 30);
-  assert.equal(resolveReviewCutoverMode({ v5BilingualReviewMode: 'invalid' }), 'legacy');
+  assert.equal(resolveReviewCutoverMode({ v5BilingualReviewMode: 'invalid' }), 'bilingual');
+  assert.equal(resolveReviewCutoverMode({ v5BilingualReviewMode: 'LEGACY' }), 'legacy');
   assert.equal(resolveReviewCutoverMode({ v5BilingualReviewMode: 'SHADOW' }), 'shadow');
 
   const updated = mergeSettings([
-    { key: 'v5BilingualReviewMode', value: 'bilingual' },
-    { key: 'v5LazyCardStateReads', value: 'true' },
+    { key: 'v5BilingualReviewMode', value: 'shadow' },
+    { key: 'v5LazyCardStateReads', value: 'false' },
+    { key: 'v5LegacyDualWrite', value: 'true' },
     { key: 'v5MonitoringWindowDays', value: '5' },
   ]);
-  assert.equal(updated.v5BilingualReviewMode, 'bilingual');
-  assert.equal(updated.v5LazyCardStateReads, true);
+  assert.equal(updated.v5BilingualReviewMode, 'shadow');
+  assert.equal(updated.v5LazyCardStateReads, false);
   assert.equal(updated.v5LegacyDualWrite, true);
   assert.equal(updated.v5MonitoringWindowDays, 14);
-  assert.equal(DEFAULT_SETTINGS.v5BilingualReviewMode, 'legacy');
+  assert.equal(DEFAULT_SETTINGS.v5BilingualReviewMode, 'bilingual');
 });
 
 test('Step 5 buildQuizQuestion routes legacy, shadow, and bilingual modes reversibly', () => {
@@ -310,18 +312,19 @@ test('Step 5 recordReviewAnswer preserves legacy dual-write and emits lazy userC
     rating: 'GOOD',
     existingLearning: null,
     existingDifficulty: null,
-    settings: { v5BilingualReviewMode: 'bilingual', v5LegacyDualWrite: true, reviewAlgorithm: 'YADIN' },
+    settings: { v5BilingualReviewMode: 'bilingual', v5LegacyDualWrite: false, reviewAlgorithm: 'YADIN' },
   });
 
   assert.ok(res.userCardState);
   assert.equal(res.userCardState.conceptId, 'es-casa');
+  assert.equal(res.userCardState.promptLanguage, 'es');
   assert.equal(res.userCardState.targetLanguage, 'fa');
-  assert.equal(puts.some((p) => p.store === 'learningStates'), true);
-  assert.equal(puts.some((p) => p.store === 'difficultyStates'), true);
-  assert.equal(ops.some((o) => o.op.entityType === 'learning_state'), true);
-  assert.equal(ops.some((o) => o.op.entityType === 'difficulty_state'), true);
-  // Default keeps user_card_state sync op disabled until backend migration 022 is live
-  assert.equal(ops.some((o) => o.op.entityType === 'user_card_state'), false);
+  assert.equal(puts.some((p) => p.store === 'userCardStates'), true);
+  assert.equal(puts.some((p) => p.store === 'learningStates'), false);
+  assert.equal(puts.some((p) => p.store === 'difficultyStates'), false);
+  assert.equal(ops.some((o) => o.op.entityType === 'user_card_state'), true);
+  assert.equal(ops.some((o) => o.op.entityType === 'learning_state'), false);
+  assert.equal(ops.some((o) => o.op.entityType === 'difficulty_state'), false);
 });
 
 test('Step 5 buildReviewSession resolves REVERSE promptId via bilingualCatalog and blocks equivalents', () => {
@@ -495,19 +498,20 @@ test('Step 6 YadinSyncManager reconciles user_card_state pull with tie-breaker a
   assert.equal(mirroredLs.clientUpdatedAt, 2000);
 });
 
-test('Step 5 Stage 1 resolveEffectiveV5CutoverMode adopts server shadow mode unless locally overridden', () => {
-  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'shadow' }), 'shadow');
-  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'bilingual' }), 'bilingual');
-  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'legacy' }), 'legacy');
-  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'invalid' }), 'legacy');
+test('Step 5 Stage 1 resolveEffectiveV5CutoverMode adopts server mode when unset and honors explicit local override', () => {
+  assert.equal(resolveEffectiveV5CutoverMode({}, { reviewMode: 'shadow' }), 'shadow');
+  assert.equal(resolveEffectiveV5CutoverMode({}, { reviewMode: 'bilingual' }), 'bilingual');
+  assert.equal(resolveEffectiveV5CutoverMode({}, { reviewMode: 'legacy' }), 'legacy');
+  assert.equal(resolveEffectiveV5CutoverMode({}, { reviewMode: 'invalid' }), 'bilingual');
   assert.equal(
     resolveEffectiveV5CutoverMode({ v5BilingualReviewMode: 'bilingual' }, { reviewMode: 'shadow' }),
     'bilingual'
   );
   assert.equal(
     resolveEffectiveV5CutoverMode({ v5BilingualReviewMode: 'legacy' }, { reviewMode: 'shadow' }),
-    'shadow'
+    'legacy'
   );
+  assert.equal(resolveEffectiveV5CutoverMode(DEFAULT_SETTINGS, { reviewMode: 'shadow' }), 'bilingual');
 });
 
 test('Large-catalog bilingual quiz (>350) falls back to full scan when rare valid distractors exist and builds 100-question sessions quickly', () => {

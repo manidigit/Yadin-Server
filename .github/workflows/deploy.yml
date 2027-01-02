@@ -55,10 +55,10 @@ jobs:
           node --test "$@"
       - name: Validate Stage 2A, 2B, seed preparation, deploy FTPS, and DB optimization Python scripts and unit tests
         run: |
-          python3 -m py_compile scripts/deploy_ftps.py scripts/prepare_seed.py scripts/sync_live_seed.py scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py
+          python3 -m py_compile scripts/deploy_ftps.py scripts/prepare_seed.py scripts/build_catalog_v2.py scripts/sync_live_seed.py scripts/verify_snapshot_pagination.py scripts/stage2a_migration_audit.py scripts/evaluate_persian_stage2a.py scripts/persian_preprocessing_stage2a.py scripts/persian_classifier_stage2a.py scripts/db_optimization_audit.py scripts/bump_android_version.py
           python3 scripts/prepare_seed.py
           python3 scripts/prepare_seed.py --verify-only
-          python3 -m unittest tests/test_deploy_ftps.py tests/test_prepare_seed.py tests/test_sync_live_seed.py tests/test_v5_step2_catalog.py tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py tests/test_db_optimization_audit.py -v
+          python3 -m unittest tests/test_deploy_ftps.py tests/test_prepare_seed.py tests/test_sync_live_seed.py tests/test_v5_step2_catalog.py tests/test_v5_step5_cutover.py tests/test_shared_contract_v2.py tests/test_stage2a_multilingual_audit.py tests/test_multilingual_audit.py tests/test_db_optimization_audit.py -v
       - name: Check Android version sync
         run: python3 -m unittest tests/test_android_version_sync.py -v && python3 scripts/bump_android_version.py --check-sync
 
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     if: >-
-      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
       !contains(github.event.head_commit.message, '[hold deploy]')
     steps:
       - uses: actions/checkout@v4
@@ -190,7 +190,7 @@ jobs:
               value="$(printf '%s' "$GOOGLE_ALLOWED_CLIENT_IDS" | base64 -w 0)"
               printf 'GOOGLE_ALLOWED_CLIENT_IDS=base64:%s\n' "$value" >> .env
             fi
-            printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=true\n' >> .env
+            printf 'STORAGE_PATH=storage\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_TIMEZONE=UTC\nV5_BILINGUAL_REVIEW_MODE=bilingual\nV5_LAZY_CARD_STATE_READS=true\nV5_LEGACY_DUAL_WRITE=false\n' >> .env
           )
       - name: Bound TCP segment size for FTPS and HTTPS destinations on this ephemeral runner
         env:

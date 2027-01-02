@@ -135,14 +135,16 @@ interface ConceptDao {
                  ORDER BY cat2.sortOrder ASC, cat2.name ASC
                  LIMIT 1)
             ) AS categoryName,
-            (SELECT cnt.text FROM contents cnt
-             WHERE cnt.conceptId = c.id AND cnt.languageCode = 'es'
-             ORDER BY cnt.translationIndex ASC
-             LIMIT 1) AS spanishText,
-            ds.current AS defaultDifficulty
+            COALESCE(
+                NULLIF(c.fullText, ''),
+                (SELECT cnt.text FROM contents cnt
+                 WHERE cnt.conceptId = c.id AND cnt.languageCode = 'es'
+                 ORDER BY cnt.translationIndex ASC
+                 LIMIT 1)
+            ) AS spanishText,
+            c.defaultDifficulty AS defaultDifficulty
         FROM concepts c
         LEFT JOIN categories cat ON cat.id = c.categoryId
-        LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = 'NORMAL')
         WHERE c.id IN (:conceptIds)
     """)
     suspend fun getClassificationMetaByIds(conceptIds: List<String>): List<ConceptClassificationMeta>
@@ -264,8 +266,7 @@ interface ConceptDao {
     @Query("""
         SELECT DISTINCT c.* FROM concepts c
         LEFT JOIN contents cnt ON c.id = cnt.conceptId
-        LEFT JOIN learning_states ls ON (c.id = ls.conceptId AND ls.direction = :direction)
-        LEFT JOIN difficulty_states ds ON (c.id = ds.conceptId AND ds.direction = :direction)
+        LEFT JOIN user_card_state ls ON (c.id = ls.conceptId AND ls.direction = :direction AND ls.deletedAt IS NULL)
         WHERE c.languageCode = :promptLanguage
         AND ((:onlyInactive = 0 AND c.active = 1) OR (:onlyInactive = 1 AND c.active = 0))
         AND (:requireEsLink = 0 OR EXISTS (
@@ -278,6 +279,7 @@ interface ConceptDao {
         ))
         AND (:query = '' 
              OR c.fullText LIKE '%' || :query || '%'
+             OR c.note LIKE '%' || :query || '%'
              OR cnt.text LIKE '%' || :query || '%' 
              OR cnt.canonicalKey LIKE '%' || :query || '%' 
              OR cnt.note LIKE '%' || :query || '%'
@@ -342,7 +344,7 @@ interface ConceptDao {
         )
         AND (:categoryId IS NULL OR c.categoryId = :categoryId OR EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = :categoryId))
         AND (:stage IS NULL OR COALESCE(ls.stage, 'DAILY') = :stage)
-        AND (:difficulty IS NULL OR COALESCE(ds.current, 'EASY') = :difficulty)
+        AND (:difficulty IS NULL OR COALESCE(ls.difficulty, c.defaultDifficulty) = :difficulty)
         AND (:onlyFocused = 0 OR EXISTS (SELECT 1 FROM focus_concepts fc WHERE fc.conceptId = c.id AND fc.isFocused = 1))
         AND (:hasGrammarRoleFilter = 0 OR c.grammarRole IN (:grammarRoles))
         AND (:onlyNegatives = 0 OR c.isNegative = 1)
@@ -372,14 +374,17 @@ interface ConceptDao {
         LEFT JOIN contents cnt ON c.id = cnt.conceptId
         WHERE c.active = 1 AND c.languageCode = 'es'
         AND (:query = '' 
+             OR c.fullText LIKE '%' || :query || '%'
+             OR c.note LIKE '%' || :query || '%'
              OR cnt.text LIKE '%' || :query || '%' 
              OR cnt.canonicalKey LIKE '%' || :query || '%' 
              OR cnt.note LIKE '%' || :query || '%'
              OR (:searchKey != '' AND (
-                 cnt.canonicalKey LIKE '%' || :searchKey || '%'
+                 c.fullText LIKE '%' || :searchKey || '%'
+                 OR cnt.canonicalKey LIKE '%' || :searchKey || '%'
                  OR cnt.text LIKE '%' || :searchKey || '%'
                  OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
-                    LOWER(cnt.canonicalKey),
+                    LOWER(COALESCE(NULLIF(cnt.canonicalKey, ''), c.fullText, '')),
                     'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u'), 'ü', 'u'), 'ñ', 'n'),
                     'ي', 'ی'), 'ك', 'ک'), 'آ', 'ا'), 'أ', 'ا'), 'إ', 'ا'), '${'\u200C'}', '')
                     LIKE '%' || :searchKey || '%'
@@ -479,7 +484,7 @@ interface ConceptDao {
                 EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = cat.id)
             )
         )
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         GROUP BY cat.id
         HAVING totalWords > 0
         ORDER BY totalWords DESC
@@ -508,7 +513,7 @@ interface ConceptDao {
                 EXISTS (SELECT 1 FROM concept_categories cc WHERE cc.conceptId = c.id AND cc.categoryId = cat.id)
             )
         )
-        LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = :direction)
+        LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = :direction AND ls.deletedAt IS NULL)
         GROUP BY cat.id
         HAVING totalWords > 0
         ORDER BY totalWords DESC

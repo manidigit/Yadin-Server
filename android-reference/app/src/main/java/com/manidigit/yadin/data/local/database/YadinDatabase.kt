@@ -14,9 +14,11 @@ import com.manidigit.yadin.data.local.dao.ReviewSessionDao
 import com.manidigit.yadin.data.local.dao.SettingsDao
 import com.manidigit.yadin.data.local.dao.SyncDao
 import com.manidigit.yadin.data.local.dao.TranslationDao
+import com.manidigit.yadin.data.local.dao.CatalogIdAliasDao
 import com.manidigit.yadin.data.local.dao.UserCardStateDao
 import com.manidigit.yadin.data.local.database.migrations.YadinDatabaseMigrations
 import com.manidigit.yadin.data.local.entity.AchievementEntity
+import com.manidigit.yadin.data.local.entity.CatalogIdAliasEntity
 import com.manidigit.yadin.data.local.entity.CatalogMigrationAuditEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
@@ -57,9 +59,10 @@ import kotlinx.coroutines.withContext
         FocusConceptEntity::class,
         TranslationEntity::class,
         CatalogMigrationAuditEntity::class,
-        UserCardStateEntity::class
+        UserCardStateEntity::class,
+        CatalogIdAliasEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -75,6 +78,7 @@ abstract class YadinDatabase : RoomDatabase() {
     abstract fun focusConceptDao(): FocusConceptDao
     abstract fun translationDao(): TranslationDao
     abstract fun userCardStateDao(): UserCardStateDao
+    abstract fun catalogIdAliasDao(): CatalogIdAliasDao
 
     /**
      * تخلیه فایل WAL با `PRAGMA wal_checkpoint(TRUNCATE)` و در صورت نیاز `VACUUM`
@@ -123,6 +127,7 @@ abstract class YadinDatabase : RoomDatabase() {
         val MIGRATION_16_17 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_16_17
         val MIGRATION_17_18 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_17_18
         val MIGRATION_18_19 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_18_19
+        val MIGRATION_19_20 = com.manidigit.yadin.data.local.database.migrations.MIGRATION_19_20
 
         fun getInstance(context: Context): YadinDatabase {
             return INSTANCE ?: synchronized(this) {

@@ -1326,7 +1326,9 @@ test('resolveEffectiveAlgorithm & recordReviewAnswer respect Leitner stage vs FS
   assert.equal(res.updatedLearning.stage, 'WEEKLY');
   assert.equal(res.updatedLearning.fsrsReps, 0);
   assert.equal(res.updatedLearning.sm2Repetitions, 0);
-  assert.equal(outbox.length, 4);
+  assert.equal(outbox.length, 3);
+  assert.equal(outbox.some((op) => op.entityType === 'user_card_state'), true);
+  assert.equal(outbox.some((op) => op.entityType === 'learning_state'), false);
   assert.equal(outbox.some((op) => op.entityType === 'review_session_item'), false);
 });
 
@@ -1440,7 +1442,7 @@ test('computeDashboardStats scopes difficultyCounts, forecast & categories by di
     learningMap,
     difficultyMap,
     historyRows: [],
-    settings: { defaultDirection: 'REVERSE' },
+    settings: { defaultDirection: 'REVERSE', v5BilingualReviewMode: 'legacy' },
   });
   assert.equal(statsReverse.difficultyCounts.VERY_HARD, 1);
   assert.equal(statsReverse.difficultyCounts.EASY, 1);

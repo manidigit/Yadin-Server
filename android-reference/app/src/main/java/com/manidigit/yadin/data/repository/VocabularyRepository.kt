@@ -98,6 +98,7 @@ class VocabularyRepository(
             learningDao = learningDao,
             focusConceptDao = focusConceptDao,
             translationDao = translationDao,
+            userCardStateDao = database.userCardStateDao(),
             getRelationsForConcept = ::getRelationsForConcept
         )
     }

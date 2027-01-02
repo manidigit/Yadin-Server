@@ -179,6 +179,43 @@ internal class ReviewBilingualQueueHelper(
                 difficultyReverseById[ds.conceptId] = ds
             }
         }
+        // Shared Data Contract v2: canonical user_card_state overlays legacy rows.
+        for (ucs in database.userCardStateDao().getAllActiveStates()) {
+            val mappedLs = LearningStateEntity(
+                id = ucs.id,
+                conceptId = ucs.conceptId,
+                direction = ucs.direction,
+                stage = ucs.stage,
+                nextReviewDay = ucs.nextReviewDay,
+                lastReviewedDay = ucs.lastReviewedDay,
+                createdAt = ucs.createdAt,
+                updatedAt = ucs.updatedAt,
+                sm2Repetitions = ucs.sm2Repetitions,
+                sm2EasinessFactor = ucs.sm2EasinessFactor,
+                sm2IntervalDays = ucs.sm2IntervalDays,
+                fsrsStability = ucs.fsrsStability,
+                fsrsDifficulty = ucs.fsrsDifficulty,
+                fsrsReps = ucs.fsrsReps,
+                fsrsLapses = ucs.fsrsLapses,
+                fsrsState = ucs.fsrsState
+            )
+            when (ucs.direction) {
+                CardDirection.REVERSE -> {
+                    learningReverseById[ucs.conceptId] = mappedLs
+                    difficultyReverseById[ucs.conceptId] = DifficultyStateEntity(
+                        id = ucs.id,
+                        conceptId = ucs.conceptId,
+                        direction = ucs.direction,
+                        current = ucs.difficulty,
+                        consecutiveCorrect = ucs.difficultyConsecutiveCorrect,
+                        consecutiveWrong = ucs.difficultyConsecutiveWrong,
+                        hasReachedVeryHard = ucs.hasReachedVeryHard,
+                        updatedAt = ucs.updatedAt
+                    )
+                }
+                CardDirection.NORMAL -> learningNormalById[ucs.conceptId] = mappedLs
+            }
+        }
 
         val focusedIds = if (filters.onlyFocused || filters.freePracticeFocus) {
             database.focusConceptDao().getFocusedConceptIds().toHashSet()
@@ -222,12 +259,7 @@ internal class ReviewBilingualQueueHelper(
                 }
             }
             if (hasDiffFilter) {
-                val currentDiff = ds?.current ?: PersianDifficultyClassifier.classify(
-                    text = fa.fullText,
-                    entryType = fa.entryType,
-                    grammarRole = fa.grammarRole,
-                    isNegative = fa.isNegative
-                ).defaultDifficulty
+                val currentDiff = ds?.current ?: fa.defaultDifficulty
                 if (currentDiff !in filters.difficulties) return@filter false
             }
             if (!filters.freePracticeFocus) {
@@ -278,6 +310,7 @@ internal class ReviewBilingualQueueHelper(
         for (q in ordered) {
             val fa = conceptsById[q.promptId]
             diffByPrompt[q.promptId] = difficultyReverseById[q.promptId]?.current
+                ?: fa?.defaultDifficulty
                 ?: PersianDifficultyClassifier.classify(
                     text = fa?.fullText,
                     entryType = fa?.entryType,

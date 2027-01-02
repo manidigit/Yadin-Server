@@ -1,7 +1,9 @@
 # یادین | فهرست منسجم و اولویت‌بندی‌شدهٔ کارهای باقی‌مانده (Backlog)
 
-آخرین به‌روزرسانی: **۱ ژانویه ۲۰۲۷** · هم‌راستا با **Android `8.2`** (کد ساخت **`1006`** · Room **`19`** · بذر **`149`** / **`13,834`** مفهوم)  
-[معرفی و نمایه مستندات](../README.md#docs-index) · [سند جامع مشخصات](Yadin-Specification.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [نمای وضعیت یکپارچه](Yadin-Specification.md#status-overview)
+آخرین به‌روزرسانی: **۲ ژانویه ۲۰۲۷** · هم‌راستا با **Android `8.4`** (کد ساخت **`1008`** · Room **`20`** · کاتالوگ v2 بذر **`151`** / **`unified_v2_151`** · IndexedDB **`v5`** · `V5_LEGACY_DUAL_WRITE=false`)  
+[معرفی و نمایه مستندات](../README.md#docs-index) · [نقشهٔ راه دیتابیس v2](DATABASE_OPTIMIZATION_ROADMAP.md) · [سند جامع مشخصات](Yadin-Specification.md) · [تاریخچهٔ انتشار](../CHANGELOG.md) · [نمای وضعیت یکپارچه](Yadin-Specification.md#status-overview)
+
+> **وضعیت فاز B معماری یکپارچه دیتابیس v2:** تکمیل شد (قرارداد مشترک v2، کاتالوگ `.json.gz`-only نسخه `151`، Room `19 → 20`، MariaDB `027`، IndexedDB `v4 → v5`، تک‌نویسی `user_card_state`، بیلد آفلاین اندروید و دیپلوی دستی سرور). جزئیات و فهرست فاز C (حذف فیزیکی جداول قدیمی پس از تست عملی) در [DATABASE_OPTIMIZATION_ROADMAP.md](DATABASE_OPTIMIZATION_ROADMAP.md) ثبت است.
 
 > این سند تمام کارهای باز، در حال پایش و اختیاری استخراج‌شده از [فصل ۱۷ و ۱۸ مشخصات](Yadin-Specification.md#s17)، [نقشه راه بهینه‌سازی دیتابیس](Yadin-Specification.md#appendix-db-roadmap)، [نقشهٔ معماری ماژولار](Yadin-Specification.md#appendix-modular)، [گزارش‌های ممیزی فنی](Yadin-Specification.md#appendix-audit-report) و [نمای وضعیت نسخه ۵](Yadin-Specification.md#status-overview) را در یک مرجع واحد و عملیاتی جمع‌آوری کرده است.
 > موارد انجام‌شده در موج‌های ۱ تا ۱۹ ماژولارسازی (`D119`–`D129`) و بهینه‌سازی‌های سرعت/حجم (`D130`) اینجا تکرار نشده‌اند و صرفاً کارهای واقعاً باقی‌مانده فهرست شده‌اند.

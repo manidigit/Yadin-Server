@@ -113,6 +113,108 @@ def verify_and_materialize_seed(repo_root: Path, verify_only: bool = False) -> d
         )
 
     expected_json_sha = _require_sha256(meta, "seed_meta.json")
+    schema_version = int(manifest.get("schemaVersion") or meta.get("schemaVersion") or 1)
+
+    if schema_version >= 2:
+        asset_gz_path = asset_json_path.parent / "vocabulary_seed.json.gz"
+        expected_total_count = int(meta.get("totalConceptCount") or manifest.get("totalConceptCount") or 0)
+        if verify_only:
+            if not asset_gz_path.is_file() or asset_gz_path.stat().st_size == 0:
+                raise RuntimeError(
+                    f"Expected gzipped v2 seed asset to exist in --verify-only mode: {asset_gz_path}"
+                )
+            if asset_json_path.exists():
+                raise RuntimeError(
+                    f"Uncompressed duplicate seed asset must not exist alongside v2 gzip asset: {asset_json_path}"
+                )
+            if sha256_file(asset_gz_path) != expected_gz_sha:
+                raise RuntimeError(f"Gzipped seed asset SHA-256 mismatch for {asset_gz_path}")
+            try:
+                with gzip.open(gz_path, "rb") as gz:
+                    decompressed_bytes = gz.read()
+            except OSError as exc:
+                raise RuntimeError(f"Failed to decompress {gz_path}: {exc}") from exc
+            if sha256_bytes(decompressed_bytes) != expected_json_sha:
+                raise RuntimeError(
+                    f"Decompressed v2 archive SHA-256 does not match seed_meta.json ({expected_json_sha})"
+                )
+            return {
+                "status": "verified",
+                "seedRevision": meta_rev,
+                "seedVersion": meta_ver,
+                "conceptCount": meta_count,
+                "gzSha256": actual_gz_sha,
+                "jsonSha256": expected_json_sha,
+            }
+
+        # Fast path when gzipped asset matches and no duplicate raw JSON remains
+        if (
+            asset_gz_path.is_file()
+            and asset_gz_path.stat().st_size == expected_gz_size
+            and sha256_file(asset_gz_path) == expected_gz_sha
+            and not asset_json_path.exists()
+        ):
+            return {
+                "status": "up-to-date",
+                "seedRevision": meta_rev,
+                "seedVersion": meta_ver,
+                "conceptCount": meta_count,
+                "gzSha256": actual_gz_sha,
+                "jsonSha256": expected_json_sha,
+            }
+
+        try:
+            with gzip.open(gz_path, "rb") as gz:
+                decompressed_bytes = gz.read()
+        except OSError as exc:
+            raise RuntimeError(f"Failed to decompress {gz_path}: {exc}") from exc
+
+        actual_json_sha = sha256_bytes(decompressed_bytes)
+        if actual_json_sha != expected_json_sha:
+            raise RuntimeError(
+                f"Decompressed v2 seed SHA-256 mismatch: expected {expected_json_sha}, got {actual_json_sha}"
+            )
+        try:
+            parsed_seed = json.loads(decompressed_bytes.decode("utf-8"))
+            data_obj = parsed_seed.get("data", {})
+            concepts = data_obj.get("concepts", [])
+            if "contents" in data_obj or "difficultyStates" in data_obj:
+                raise RuntimeError("Schema v2 catalog must not contain legacy contents or difficultyStates.")
+            if not isinstance(concepts, list):
+                raise RuntimeError("Decompressed v2 seed concepts is not a list.")
+            if expected_total_count > 0 and len(concepts) != expected_total_count:
+                raise RuntimeError(
+                    f"Decompressed v2 totalConceptCount mismatch: expected {expected_total_count}, got {len(concepts)}"
+                )
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Decompressed v2 seed is not valid UTF-8 JSON: {exc}") from exc
+
+        asset_gz_path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=".vocabulary_seed_gz_",
+            suffix=".tmp",
+            dir=str(asset_gz_path.parent),
+        )
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as out_fh:
+                out_fh.write(gz_path.read_bytes())
+            if sha256_file(tmp_path) != expected_gz_sha:
+                raise RuntimeError("Staging gzipped seed SHA-256 verification failed before atomic swap")
+            os.replace(tmp_path, asset_gz_path)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+        if asset_json_path.exists():
+            asset_json_path.unlink(missing_ok=True)
+        return {
+            "status": "materialized",
+            "seedRevision": meta_rev,
+            "seedVersion": meta_ver,
+            "conceptCount": meta_count,
+            "gzSha256": actual_gz_sha,
+            "jsonSha256": actual_json_sha,
+        }
 
     if verify_only:
         if not asset_json_path.is_file() or asset_json_path.stat().st_size == 0:

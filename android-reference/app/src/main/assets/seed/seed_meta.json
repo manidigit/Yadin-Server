@@ -1,12 +1,20 @@
 {
-  "schemaVersion": 1,
-  "seedRevision": 150,
-  "seedVersion": "offline_150",
+  "schemaVersion": 2,
+  "catalogSchemaVersion": 2,
+  "syncProtocolVersion": 2,
+  "seedRevision": 151,
+  "seedVersion": "unified_v2_151",
   "conceptCount": 13833,
-  "relationCount": 19533,
-  "publishedAt": "2027-01-02T12:30:00Z",
-  "updatedAt": "2027-01-02",
-  "sha256": "6eb1a962b97bba59d6aa2477d54d85b1996a03ab3fcb0ec30ca448a88fa8fe7f",
+  "esConceptCount": 13833,
+  "faConceptCount": 24961,
+  "totalConceptCount": 38794,
   "persianCount": 24961,
-  "translationCount": 29539
+  "translationCount": 29539,
+  "relationCount": 19533,
+  "publishedAt": "2027-01-02T15:40:00Z",
+  "updatedAt": "2027-01-02",
+  "compressed": true,
+  "gzSha256": "2a9105fc97ac95108343a39bb10deac22a69081272f7f40ea893069714a2eb6c",
+  "gzSizeBytes": 5090692,
+  "sha256": "f3374841d8a6d16dd23b16a8c2a1aa6472a5d28a13a1b822a6fd1a5474b77dbd"
 }

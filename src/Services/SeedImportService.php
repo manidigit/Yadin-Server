@@ -91,6 +91,9 @@ final class SeedImportService
         $decoded = json_decode($jsonText, true, 64, JSON_THROW_ON_ERROR);
         unset($jsonText);
 
+        $metadata = is_array($decoded['metadata'] ?? null) ? $decoded['metadata'] : [];
+        $schemaVersion = (int) ($metadata['schemaVersion'] ?? $metadata['catalogSchemaVersion'] ?? $manifest['schemaVersion'] ?? $manifest['catalogSchemaVersion'] ?? 1);
+
         $data = $decoded['data'] ?? $decoded['payloads']['VOCABULARY'] ?? null;
         unset($decoded);
 
@@ -104,6 +107,19 @@ final class SeedImportService
                 throw new RuntimeException('Seed payload contains no relations.');
             }
             return $this->addExistingVocabularyRelations($relations, $seedRevision, $expectedSha);
+        }
+
+        if ($schemaVersion >= 2) {
+            return $this->importUnifiedV2Data(
+                $data,
+                $seedRevision,
+                $seedVersion,
+                $expectedSha,
+                $sizeBytes,
+                $changelogFa,
+                $changelogEn,
+                $actorUserId
+            );
         }
 
         return $this->importParsedData(
@@ -738,6 +754,436 @@ final class SeedImportService
                 'conceptCategoriesImported' => $linkCount,
                 'relationsImported' => $relationsCount,
                 'obsoleteIdsRecorded' => $obsCount,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Imports a Shared Data Contract v2 unified catalog (`schemaVersion >= 2`):
+     * - Independent ES and FA rows in `concepts` (with `default_difficulty`, `priority_stage`, `note`).
+     * - Normalized bidirectional `translations` (`es_order`, `fa_order`, `note`, `example`).
+     * - Legacy-to-canonical mapping in `catalog_id_aliases`.
+     * - Rejects downgrades and same-revision SHA-256 conflicts.
+     * - Never touches user-owned private concepts (`owner_user_id IS NOT NULL`).
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function importUnifiedV2Data(
+        array $data,
+        int $seedRevision,
+        string $seedVersion,
+        string $sha256,
+        int $sizeBytes,
+        ?string $changelogFa = null,
+        ?string $changelogEn = null,
+        ?int $actorUserId = null
+    ): array {
+        $categories = is_array($data['categories'] ?? null) ? $data['categories'] : [];
+        $concepts = is_array($data['concepts'] ?? null) ? $data['concepts'] : [];
+        $translations = is_array($data['translations'] ?? null) ? $data['translations'] : [];
+        $conceptCategories = is_array($data['conceptCategories'] ?? null) ? $data['conceptCategories'] : [];
+        $relations = is_array($data['relations'] ?? null) ? $data['relations'] : [];
+        $idAliases = is_array($data['idAliases'] ?? null) ? $data['idAliases'] : [];
+        $retiredGlobalIds = is_array($data['retiredGlobalIds'] ?? null) ? $data['retiredGlobalIds'] : [];
+
+        if ($concepts === [] || $translations === []) {
+            throw new RuntimeException('Unified v2 catalog payload contains no concepts or translations.');
+        }
+
+        // Downgrade guard
+        $maxRevStmt = $this->pdo->query('SELECT MAX(revision_number) FROM vocabulary_revisions');
+        $maxExistingRev = (int) ($maxRevStmt ? $maxRevStmt->fetchColumn() : 0);
+        if ($maxExistingRev > 0 && $seedRevision < $maxExistingRev) {
+            throw new RuntimeException("Refusing catalog downgrade from rev {$maxExistingRev} to rev {$seedRevision}.");
+        }
+
+        // Idempotency & conflict guard
+        $revStmt = $this->pdo->prepare('SELECT id, concept_count, snapshot_sha256 FROM vocabulary_revisions WHERE revision_number = :rev LIMIT 1');
+        $revStmt->execute(['rev' => $seedRevision]);
+        $existingRev = $revStmt->fetch(PDO::FETCH_ASSOC);
+        if ($existingRev !== false) {
+            $existingSha = strtolower(trim((string) ($existingRev['snapshot_sha256'] ?? '')));
+            if ($existingSha !== '' && $existingSha !== strtolower($sha256)) {
+                throw new RuntimeException("Catalog revision {$seedRevision} conflict: SHA-256 mismatch.");
+            }
+            $globalCount = (int) $this->pdo->query("SELECT COUNT(*) FROM concepts WHERE owner_user_id IS NULL AND status = 'published'")->fetchColumn();
+            if ($globalCount > 0 && $existingSha === strtolower($sha256)) {
+                return [
+                    'alreadyImported' => true,
+                    'schemaVersion' => 2,
+                    'seedRevision' => $seedRevision,
+                    'seedVersion' => $seedVersion,
+                    'sha256' => $sha256,
+                    'categoriesImported' => count($categories),
+                    'conceptsImported' => count($concepts),
+                    'translationsImported' => count($translations),
+                    'conceptCategoriesImported' => count($conceptCategories),
+                    'relationsImported' => count($relations),
+                    'idAliasesImported' => count($idAliases),
+                    'retiredIdsRecorded' => count($retiredGlobalIds),
+                ];
+            }
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $retiredSet = [];
+        foreach ($retiredGlobalIds as $rid) {
+            $clean = strtolower(trim((string) $rid));
+            if (Uuid::isValid($clean)) {
+                $retiredSet[$clean] = true;
+            }
+        }
+        $aliasMap = [];
+        foreach ($idAliases as $al) {
+            if (!is_array($al)) {
+                continue;
+            }
+            $leg = strtolower(trim((string) ($al['legacyId'] ?? '')));
+            $can = strtolower(trim((string) ($al['canonicalId'] ?? '')));
+            if (Uuid::isValid($leg) && Uuid::isValid($can) && $leg !== $can) {
+                $aliasMap[$leg] = $can;
+            }
+        }
+
+        $hasConceptsNote = false;
+        try {
+            $this->pdo->query('SELECT note FROM concepts LIMIT 0');
+            $hasConceptsNote = true;
+        } catch (\Throwable) {
+            $hasConceptsNote = false;
+        }
+
+        $hasAliasTable = false;
+        try {
+            $this->pdo->query('SELECT 1 FROM catalog_id_aliases LIMIT 0');
+            $hasAliasTable = true;
+        } catch (\Throwable) {
+            $hasAliasTable = false;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            // 1. Upsert categories
+            $catPublicToInternal = [];
+            foreach ($this->pdo->query('SELECT id, public_id FROM categories WHERE owner_user_id IS NULL')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $catPublicToInternal[strtolower((string) $row['public_id'])] = (int) $row['id'];
+            }
+            $insCat = $this->pdo->prepare(
+                'INSERT INTO categories (public_id, owner_user_id, slug, name, sort_order, is_default, created_at, updated_at)
+                 VALUES (:public_id, NULL, :slug, :name, :sort_order, :is_default, :created_at, :updated_at)'
+            );
+            $updCat = $this->pdo->prepare(
+                'UPDATE categories SET name = :name, sort_order = :sort_order, is_default = :is_default, updated_at = :updated_at
+                 WHERE id = :id AND owner_user_id IS NULL'
+            );
+            $catCount = 0;
+            foreach ($categories as $idx => $cat) {
+                if (!is_array($cat)) {
+                    continue;
+                }
+                $catPub = strtolower(trim((string) ($cat['id'] ?? '')));
+                $catName = trim((string) ($cat['name'] ?? ''));
+                if (!Uuid::isValid($catPub) || $catName === '') {
+                    continue;
+                }
+                $sortOrder = isset($cat['sortOrder']) ? (int) $cat['sortOrder'] : (int) $idx;
+                $isDefault = !empty($cat['isDefault']) ? 1 : 0;
+                if (isset($catPublicToInternal[$catPub])) {
+                    $updCat->execute(['name' => $catName, 'sort_order' => $sortOrder, 'is_default' => $isDefault, 'updated_at' => $now, 'id' => $catPublicToInternal[$catPub]]);
+                } else {
+                    $insCat->execute(['public_id' => $catPub, 'slug' => $catPub, 'name' => $catName, 'sort_order' => $sortOrder, 'is_default' => $isDefault, 'created_at' => $now, 'updated_at' => $now]);
+                    $catPublicToInternal[$catPub] = (int) $this->pdo->lastInsertId();
+                }
+                $catCount++;
+            }
+
+            // 2. Load existing concepts (protecting user-owned rows)
+            $conceptPublicToInternal = [];
+            foreach ($this->pdo->query('SELECT id, public_id, owner_user_id FROM concepts')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $conceptPublicToInternal[strtolower((string) $row['public_id'])] = [
+                    'id' => (int) $row['id'],
+                    'owner' => $row['owner_user_id'],
+                ];
+            }
+
+            $insConcept = $hasConceptsNote
+                ? $this->pdo->prepare(
+                    'INSERT INTO concepts (public_id, owner_user_id, language_code, full_text, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, note, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                     VALUES (:public_id, NULL, :lang, :full_text, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :priority_stage, :note, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
+                )
+                : $this->pdo->prepare(
+                    'INSERT INTO concepts (public_id, owner_user_id, language_code, full_text, entry_type, grammar_role, is_negative, primary_category_id, default_difficulty, priority_stage, status, active, version, client_created_at, client_updated_at, deleted_at, created_at, updated_at)
+                     VALUES (:public_id, NULL, :lang, :full_text, :entry_type, :grammar_role, :is_negative, :primary_category_id, :default_difficulty, :priority_stage, :status, :active, 1, :client_created_at, :client_updated_at, :deleted_at, :created_at, :updated_at)'
+                );
+            $updConcept = $hasConceptsNote
+                ? $this->pdo->prepare(
+                    'UPDATE concepts SET language_code = :lang, full_text = COALESCE(:full_text, full_text), entry_type = :entry_type, grammar_role = :grammar_role, is_negative = :is_negative, primary_category_id = :primary_category_id, default_difficulty = :default_difficulty, priority_stage = :priority_stage, note = COALESCE(:note, note), status = :status, active = :active, version = version + 1, client_updated_at = :client_updated_at, deleted_at = :deleted_at, updated_at = :updated_at WHERE id = :id AND owner_user_id IS NULL'
+                )
+                : $this->pdo->prepare(
+                    'UPDATE concepts SET language_code = :lang, full_text = COALESCE(:full_text, full_text), entry_type = :entry_type, grammar_role = :grammar_role, is_negative = :is_negative, primary_category_id = :primary_category_id, default_difficulty = :default_difficulty, priority_stage = :priority_stage, status = :status, active = :active, version = version + 1, client_updated_at = :client_updated_at, deleted_at = :deleted_at, updated_at = :updated_at WHERE id = :id AND owner_user_id IS NULL'
+                );
+
+            $importedConceptPublicIds = [];
+            $conceptCount = 0;
+            foreach ($concepts as $c) {
+                if (!is_array($c)) {
+                    continue;
+                }
+                $pubId = strtolower(trim((string) ($c['id'] ?? '')));
+                if (!Uuid::isValid($pubId)) {
+                    continue;
+                }
+                if (isset($conceptPublicToInternal[$pubId]) && $conceptPublicToInternal[$pubId]['owner'] !== null) {
+                    continue;
+                }
+                $lang = strtolower(trim((string) ($c['languageCode'] ?? 'es')));
+                if ($lang === '') {
+                    $lang = 'es';
+                }
+                $text = TextNormalizer::cleanText((string) ($c['text'] ?? $c['fullText'] ?? ''));
+                $fullText = $text !== '' ? mb_substr($text, 0, 1024, 'UTF-8') : null;
+                $entryType = strtoupper(trim((string) ($c['entryType'] ?? 'WORD')));
+                if (!in_array($entryType, self::ALLOWED_ENTRY_TYPES, true)) {
+                    $entryType = 'WORD';
+                }
+                $rawRole = isset($c['grammarRole']) && is_string($c['grammarRole']) ? strtoupper(trim($c['grammarRole'])) : null;
+                $grammarRole = ($rawRole !== null && in_array($rawRole, self::ALLOWED_GRAMMAR_ROLES, true)) ? $rawRole : null;
+                $isNegative = !empty($c['isNegative']) ? 1 : 0;
+                $catPub = isset($c['categoryId']) && is_string($c['categoryId']) ? strtolower(trim($c['categoryId'])) : null;
+                $primaryCatId = ($catPub !== null && isset($catPublicToInternal[$catPub])) ? $catPublicToInternal[$catPub] : null;
+                $defDiff = strtoupper(trim((string) ($c['defaultDifficulty'] ?? 'MEDIUM')));
+                if (!in_array($defDiff, self::ALLOWED_DIFFICULTIES, true)) {
+                    $defDiff = 'MEDIUM';
+                }
+                $rawStage = $c['priorityStage'] ?? null;
+                $priorityStage = (is_numeric($rawStage) && (int) $rawStage >= 1 && (int) $rawStage <= 20) ? (int) $rawStage : null;
+                $active = isset($retiredSet[$pubId]) ? 0 : (array_key_exists('active', $c) ? (!empty($c['active']) ? 1 : 0) : 1);
+                $status = $active === 1 ? 'published' : 'archived';
+                $deletedAt = $active === 1 ? null : $now;
+                $note = isset($c['note']) && is_string($c['note']) && trim($c['note']) !== '' ? trim($c['note']) : null;
+                $cCreatedAt = isset($c['createdAt']) ? (int) $c['createdAt'] : null;
+                $cUpdatedAt = isset($c['updatedAt']) ? (int) $c['updatedAt'] : null;
+
+                $params = [
+                    'lang' => $lang,
+                    'full_text' => $fullText,
+                    'entry_type' => $entryType,
+                    'grammar_role' => $grammarRole,
+                    'is_negative' => $isNegative,
+                    'primary_category_id' => $primaryCatId,
+                    'default_difficulty' => $defDiff,
+                    'priority_stage' => $priorityStage,
+                    'status' => $status,
+                    'active' => $active,
+                    'client_updated_at' => $cUpdatedAt,
+                    'deleted_at' => $deletedAt,
+                    'updated_at' => $now,
+                ];
+                if ($hasConceptsNote) {
+                    $params['note'] = $note;
+                }
+                if (isset($conceptPublicToInternal[$pubId])) {
+                    $internalId = $conceptPublicToInternal[$pubId]['id'];
+                    $params['id'] = $internalId;
+                    $updConcept->execute($params);
+                } else {
+                    $params['public_id'] = $pubId;
+                    $params['client_created_at'] = $cCreatedAt;
+                    $params['created_at'] = $now;
+                    $insConcept->execute($params);
+                    $internalId = (int) $this->pdo->lastInsertId();
+                    $conceptPublicToInternal[$pubId] = ['id' => $internalId, 'owner' => null];
+                }
+                $importedConceptPublicIds[$pubId] = $internalId;
+                $conceptCount++;
+            }
+
+            // 3. Upsert catalog_id_aliases if table exists
+            $aliasCount = 0;
+            if ($hasAliasTable && $idAliases !== []) {
+                $insAlias = $this->pdo->prepare(
+                    'INSERT INTO catalog_id_aliases (legacy_id, canonical_id, language_code, reason, created_at)
+                     VALUES (:legacy, :canonical, :lang, :reason, :created_at)
+                     ON DUPLICATE KEY UPDATE canonical_id = VALUES(canonical_id), reason = VALUES(reason)'
+                );
+                foreach ($idAliases as $al) {
+                    if (!is_array($al)) {
+                        continue;
+                    }
+                    $leg = strtolower(trim((string) ($al['legacyId'] ?? '')));
+                    $can = strtolower(trim((string) ($al['canonicalId'] ?? '')));
+                    if (!Uuid::isValid($leg) || !Uuid::isValid($can) || $leg === $can) {
+                        continue;
+                    }
+                    $insAlias->execute([
+                        'legacy' => $leg,
+                        'canonical' => $can,
+                        'lang' => strtolower(trim((string) ($al['languageCode'] ?? 'fa'))),
+                        'reason' => mb_substr((string) ($al['reason'] ?? 'seed150_faId_to_serverFaId'), 0, 128, 'UTF-8'),
+                        'created_at' => $now,
+                    ]);
+                    $aliasCount++;
+                }
+            }
+
+            // 4. Upsert normalized translations
+            $insTr = $this->pdo->prepare(
+                'INSERT INTO translations (public_id, owner_user_id, es_concept_id, fa_concept_id, es_order, fa_order, note, example, source, deleted_at, created_at, updated_at)
+                 VALUES (:pub, NULL, :es_id, :fa_id, :es_order, :fa_order, :note, :example, :src, NULL, :created_at, :updated_at)
+                 ON DUPLICATE KEY UPDATE es_order = VALUES(es_order), fa_order = VALUES(fa_order), note = VALUES(note), example = VALUES(example), deleted_at = NULL, updated_at = VALUES(updated_at)'
+            );
+            $translationCount = 0;
+            foreach ($translations as $tr) {
+                if (!is_array($tr)) {
+                    continue;
+                }
+                $trPub = strtolower(trim((string) ($tr['id'] ?? '')));
+                $esPub = strtolower(trim((string) ($tr['esId'] ?? '')));
+                $faPub = strtolower(trim((string) ($tr['faId'] ?? '')));
+                if (!Uuid::isValid($trPub) || !isset($importedConceptPublicIds[$esPub], $importedConceptPublicIds[$faPub])) {
+                    continue;
+                }
+                $note = isset($tr['note']) && is_string($tr['note']) && trim($tr['note']) !== '' ? trim($tr['note']) : null;
+                $example = isset($tr['example']) && is_string($tr['example']) && trim($tr['example']) !== '' ? trim($tr['example']) : null;
+                $insTr->execute([
+                    'pub' => $trPub,
+                    'es_id' => $importedConceptPublicIds[$esPub],
+                    'fa_id' => $importedConceptPublicIds[$faPub],
+                    'es_order' => (int) ($tr['esOrder'] ?? 0),
+                    'fa_order' => (int) ($tr['faOrder'] ?? 0),
+                    'note' => $note,
+                    'example' => $example,
+                    'src' => 'SEED',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $translationCount++;
+            }
+
+            // 5. Replace concept_categories for imported global concepts
+            $delLinks = $this->pdo->prepare('DELETE FROM concept_categories WHERE concept_id = :cid');
+            foreach ($importedConceptPublicIds as $cid) {
+                $delLinks->execute(['cid' => $cid]);
+            }
+            $insLink = $this->pdo->prepare('INSERT INTO concept_categories (concept_id, category_id) VALUES (:concept_id, :category_id)');
+            $seenLinks = [];
+            $linkCount = 0;
+            foreach ($conceptCategories as $cc) {
+                if (!is_array($cc)) {
+                    continue;
+                }
+                $cPub = strtolower(trim((string) ($cc['conceptId'] ?? '')));
+                $catPub = strtolower(trim((string) ($cc['categoryId'] ?? '')));
+                if (!isset($importedConceptPublicIds[$cPub], $catPublicToInternal[$catPub])) {
+                    continue;
+                }
+                $cid = $importedConceptPublicIds[$cPub];
+                $catId = $catPublicToInternal[$catPub];
+                $key = $cid . ':' . $catId;
+                if (isset($seenLinks[$key])) {
+                    continue;
+                }
+                $seenLinks[$key] = true;
+                $insLink->execute(['concept_id' => $cid, 'category_id' => $catId]);
+                $linkCount++;
+            }
+
+            // 6. Replace global SEED relations (remapping legacy faId via aliasMap, preserving ADMIN/USER)
+            $relationsCount = 0;
+            if ($relations !== []) {
+                $this->pdo->exec("DELETE FROM concept_relations WHERE owner_user_id IS NULL AND source = 'SEED'");
+                $existingNonSeedEdges = [];
+                foreach ($this->pdo->query("SELECT source_concept_id, target_concept_id, relation_type FROM concept_relations WHERE owner_user_id IS NULL AND source <> 'SEED'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $er) {
+                    $existingNonSeedEdges[$er['source_concept_id'] . ':' . $er['target_concept_id'] . ':' . $er['relation_type']] = true;
+                }
+                $insRel = $this->pdo->prepare(
+                    'INSERT INTO concept_relations (public_id, owner_user_id, source_concept_id, source_concept_public_id, target_concept_id, target_concept_public_id, relation_type, is_bidirectional, confidence, source, note, version, created_at, updated_at)
+                     VALUES (:pub, NULL, :sid, :spub, :tid, :tpub, :rtype, :bi, :conf, :src, :note, 1, :created_at, :updated_at)'
+                );
+                $seenRelKeys = [];
+                foreach ($relations as $rel) {
+                    if (!is_array($rel)) {
+                        continue;
+                    }
+                    $relPub = strtolower(trim((string) ($rel['id'] ?? '')));
+                    $rawSrc = strtolower(trim((string) ($rel['sourceConceptId'] ?? '')));
+                    $rawTgt = strtolower(trim((string) ($rel['targetConceptId'] ?? '')));
+                    $srcPub = $aliasMap[$rawSrc] ?? $rawSrc;
+                    $tgtPub = $aliasMap[$rawTgt] ?? $rawTgt;
+                    $rtype = strtoupper(trim((string) ($rel['relationType'] ?? '')));
+                    if (!Uuid::isValid($relPub) || !isset($importedConceptPublicIds[$srcPub], $importedConceptPublicIds[$tgtPub]) || $srcPub === $tgtPub || !in_array($rtype, self::ALLOWED_RELATION_TYPES, true)) {
+                        continue;
+                    }
+                    $canon = BilingualCatalogHelper::canonicalizeRelationEndpoints(
+                        (int) $importedConceptPublicIds[$srcPub],
+                        $srcPub,
+                        (int) $importedConceptPublicIds[$tgtPub],
+                        $tgtPub,
+                        $rtype,
+                        !empty($rel['isBidirectional']) ? 1 : 0
+                    );
+                    $edgeKey = $canon['sourceId'] . ':' . $canon['targetId'] . ':' . $rtype;
+                    $revKey = $canon['targetId'] . ':' . $canon['sourceId'] . ':' . $rtype;
+                    if (isset($seenRelKeys[$edgeKey]) || isset($existingNonSeedEdges[$edgeKey]) || (BilingualCatalogHelper::isSymmetricRelationType($rtype) && isset($existingNonSeedEdges[$revKey]))) {
+                        continue;
+                    }
+                    $seenRelKeys[$edgeKey] = true;
+                    $insRel->execute([
+                        'pub' => $relPub,
+                        'sid' => $canon['sourceId'],
+                        'spub' => $canon['sourcePubId'],
+                        'tid' => $canon['targetId'],
+                        'tpub' => $canon['targetPubId'],
+                        'rtype' => $rtype,
+                        'bi' => $canon['isBidirectional'],
+                        'conf' => isset($rel['confidence']) ? max(0.0, min(1.0, (float) $rel['confidence'])) : 1.0,
+                        'src' => 'SEED',
+                        'note' => isset($rel['note']) && is_string($rel['note']) && $rel['note'] !== '' ? mb_substr($rel['note'], 0, 250, 'UTF-8') : null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    $relationsCount++;
+                }
+            }
+
+            // 7. Record revision
+            if ($existingRev === false) {
+                $this->pdo->prepare(
+                    'INSERT INTO vocabulary_revisions (revision_number, seed_version, concept_count, snapshot_sha256, snapshot_size_bytes, changelog_fa, changelog_en, published_at, created_by)
+                     VALUES (:rev, :ver, :cnt, :sha, :size, :cfa, :cen, :pub_at, :by)'
+                )->execute([
+                    'rev' => $seedRevision,
+                    'ver' => $seedVersion,
+                    'cnt' => $conceptCount,
+                    'sha' => $sha256,
+                    'size' => $sizeBytes,
+                    'cfa' => $changelogFa,
+                    'cen' => $changelogEn,
+                    'pub_at' => $now,
+                    'by' => $actorUserId,
+                ]);
+            }
+
+            $this->pdo->commit();
+            return [
+                'alreadyImported' => false,
+                'schemaVersion' => 2,
+                'seedRevision' => $seedRevision,
+                'seedVersion' => $seedVersion,
+                'sha256' => $sha256,
+                'categoriesImported' => $catCount,
+                'conceptsImported' => $conceptCount,
+                'translationsImported' => $translationCount,
+                'conceptCategoriesImported' => $linkCount,
+                'relationsImported' => $relationsCount,
+                'idAliasesImported' => $aliasCount,
+                'retiredIdsRecorded' => count($retiredSet),
             ];
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {

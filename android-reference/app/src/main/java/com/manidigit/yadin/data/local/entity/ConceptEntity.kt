@@ -5,6 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
+import com.manidigit.yadin.domain.model.VocabularyDifficulty
 
 @Entity(
     tableName = "concepts",
@@ -17,7 +18,8 @@ import com.manidigit.yadin.domain.model.GrammarRole
         Index("priorityStage"),
         Index("languageCode"),
         Index(value = ["languageCode", "active", "scope"]),
-        Index(value = ["scope", "languageCode", "fullText"])
+        Index(value = ["scope", "languageCode", "fullText"]),
+        Index(value = ["languageCode", "active", "defaultDifficulty"])
     ]
 )
 data class ConceptEntity(
@@ -32,5 +34,7 @@ data class ConceptEntity(
     val scope: String = "personal",
     val priorityStage: Int? = null,
     val languageCode: String = "es",
-    val fullText: String? = null
+    val fullText: String? = null,
+    val defaultDifficulty: VocabularyDifficulty = VocabularyDifficulty.MEDIUM,
+    val note: String? = null
 )

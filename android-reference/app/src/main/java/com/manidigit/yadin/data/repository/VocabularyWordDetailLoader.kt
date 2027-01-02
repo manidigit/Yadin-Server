@@ -4,6 +4,7 @@ import com.manidigit.yadin.data.local.dao.ConceptDao
 import com.manidigit.yadin.data.local.dao.FocusConceptDao
 import com.manidigit.yadin.data.local.dao.LearningDao
 import com.manidigit.yadin.data.local.dao.TranslationDao
+import com.manidigit.yadin.data.local.dao.UserCardStateDao
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.Category
@@ -12,6 +13,7 @@ import com.manidigit.yadin.domain.model.Content
 import com.manidigit.yadin.domain.model.DifficultyState
 import com.manidigit.yadin.domain.model.LanguageConstants
 import com.manidigit.yadin.domain.model.LearningState
+import com.manidigit.yadin.domain.model.VocabularyDifficulty
 import com.manidigit.yadin.domain.model.VocabularyRelationEntry
 import com.manidigit.yadin.domain.model.WordDetail
 import com.manidigit.yadin.domain.text.TextUtilities
@@ -21,6 +23,7 @@ internal class VocabularyWordDetailLoader(
     private val learningDao: LearningDao,
     private val focusConceptDao: FocusConceptDao,
     private val translationDao: TranslationDao,
+    private val userCardStateDao: UserCardStateDao? = null,
     private val getRelationsForConcept: suspend (String) -> List<VocabularyRelationEntry>
 ) {
     suspend fun getWordDetail(conceptId: String): WordDetail? {
@@ -61,36 +64,37 @@ internal class VocabularyWordDetailLoader(
                 )
             }
         } else {
-            val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return null
-            val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+            val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull()
+            val legacyTargets = if (sourceContentEntity != null) {
+                contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+            } else {
+                emptyList()
+            }
             val trLinks = translationDao.getActiveFaForEs(conceptId)
-            sourceContent = Content(
-                id = sourceContentEntity.id,
-                conceptId = sourceContentEntity.conceptId,
-                languageCode = sourceContentEntity.languageCode,
-                text = sourceContentEntity.text,
-                canonicalKey = sourceContentEntity.canonicalKey,
-                note = sourceContentEntity.note,
-                translationIndex = sourceContentEntity.translationIndex
-            )
+            sourceContent = if (sourceContentEntity != null) {
+                Content(
+                    id = sourceContentEntity.id,
+                    conceptId = sourceContentEntity.conceptId,
+                    languageCode = sourceContentEntity.languageCode,
+                    text = sourceContentEntity.text.ifBlank { conceptEntity.fullText.orEmpty() },
+                    canonicalKey = sourceContentEntity.canonicalKey,
+                    note = sourceContentEntity.note ?: conceptEntity.note,
+                    translationIndex = sourceContentEntity.translationIndex
+                )
+            } else {
+                val esText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                Content(
+                    id = "es_prompt_${conceptEntity.id}",
+                    conceptId = conceptEntity.id,
+                    languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
+                    text = esText,
+                    canonicalKey = TextUtilities.toCanonicalKey(esText),
+                    note = conceptEntity.note,
+                    translationIndex = 0
+                )
+            }
             val seenFa = HashSet<String>()
             val merged = mutableListOf<Content>()
-            for (item in legacyTargets) {
-                val clean = item.text.trim()
-                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                    merged.add(
-                        Content(
-                            id = item.id,
-                            conceptId = item.conceptId,
-                            languageCode = item.languageCode,
-                            text = clean,
-                            canonicalKey = item.canonicalKey,
-                            note = item.note,
-                            translationIndex = item.translationIndex
-                        )
-                    )
-                }
-            }
             for (tr in trLinks) {
                 val clean = tr.linkedText.trim()
                 if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
@@ -107,71 +111,107 @@ internal class VocabularyWordDetailLoader(
                     )
                 }
             }
+            for (item in legacyTargets) {
+                val clean = item.text.trim()
+                if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                    merged.add(
+                        Content(
+                            id = item.id,
+                            conceptId = item.conceptId,
+                            languageCode = item.languageCode,
+                            text = clean,
+                            canonicalKey = item.canonicalKey,
+                            note = item.note,
+                            translationIndex = merged.size
+                        )
+                    )
+                }
+            }
             targetContentsList = merged
         }
 
-        val normalLearning = learningDao.getLearningState(conceptId, CardDirection.NORMAL)?.let {
+        val normalUcs = userCardStateDao?.getState(conceptId, CardDirection.NORMAL)
+        val reverseUcs = userCardStateDao?.getState(conceptId, CardDirection.REVERSE)
+        val normalLearning = normalUcs?.let {
             LearningState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                stage = it.stage,
-                nextReviewDay = it.nextReviewDay,
-                lastReviewedDay = it.lastReviewedDay,
-                createdAt = it.createdAt,
-                updatedAt = it.updatedAt,
-                sm2Repetitions = it.sm2Repetitions,
-                sm2EasinessFactor = it.sm2EasinessFactor,
-                sm2IntervalDays = it.sm2IntervalDays,
-                fsrsStability = it.fsrsStability,
-                fsrsDifficulty = it.fsrsDifficulty,
-                fsrsReps = it.fsrsReps,
-                fsrsLapses = it.fsrsLapses,
-                fsrsState = it.fsrsState
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                createdAt = it.createdAt, updatedAt = it.updatedAt,
+                sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
             )
-        }
-        val reverseLearning = learningDao.getLearningState(conceptId, CardDirection.REVERSE)?.let {
+        } ?: learningDao.getLearningState(conceptId, CardDirection.NORMAL)?.let {
             LearningState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                stage = it.stage,
-                nextReviewDay = it.nextReviewDay,
-                lastReviewedDay = it.lastReviewedDay,
-                createdAt = it.createdAt,
-                updatedAt = it.updatedAt,
-                sm2Repetitions = it.sm2Repetitions,
-                sm2EasinessFactor = it.sm2EasinessFactor,
-                sm2IntervalDays = it.sm2IntervalDays,
-                fsrsStability = it.fsrsStability,
-                fsrsDifficulty = it.fsrsDifficulty,
-                fsrsReps = it.fsrsReps,
-                fsrsLapses = it.fsrsLapses,
-                fsrsState = it.fsrsState
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                createdAt = it.createdAt, updatedAt = it.updatedAt,
+                sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
             )
         }
-        val normalDiff = learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)?.let {
+        val reverseLearning = reverseUcs?.let {
+            LearningState(
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                createdAt = it.createdAt, updatedAt = it.updatedAt,
+                sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
+            )
+        } ?: learningDao.getLearningState(conceptId, CardDirection.REVERSE)?.let {
+            LearningState(
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                createdAt = it.createdAt, updatedAt = it.updatedAt,
+                sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
+            )
+        }
+        val normalDiff = normalUcs?.let {
             DifficultyState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                current = it.current,
-                consecutiveCorrect = it.consecutiveCorrect,
-                consecutiveWrong = it.consecutiveWrong,
-                hasReachedVeryHard = it.hasReachedVeryHard
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                current = it.difficulty, consecutiveCorrect = it.difficultyConsecutiveCorrect,
+                consecutiveWrong = it.difficultyConsecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
             )
-        }
-        val reverseDiff = learningDao.getDifficultyState(conceptId, CardDirection.REVERSE)?.let {
+        } ?: learningDao.getDifficultyState(conceptId, CardDirection.NORMAL)?.let {
             DifficultyState(
-                id = it.id,
-                conceptId = it.conceptId,
-                direction = it.direction,
-                current = it.current,
-                consecutiveCorrect = it.consecutiveCorrect,
-                consecutiveWrong = it.consecutiveWrong,
-                hasReachedVeryHard = it.hasReachedVeryHard
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                current = it.current, consecutiveCorrect = it.consecutiveCorrect,
+                consecutiveWrong = it.consecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
             )
-        }
+        } ?: DifficultyState(
+            id = "default_normal_${conceptEntity.id}",
+            conceptId = conceptEntity.id,
+            direction = CardDirection.NORMAL,
+            current = conceptEntity.defaultDifficulty,
+            hasReachedVeryHard = conceptEntity.defaultDifficulty == VocabularyDifficulty.VERY_HARD
+        )
+        val reverseDiff = reverseUcs?.let {
+            DifficultyState(
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                current = it.difficulty, consecutiveCorrect = it.difficultyConsecutiveCorrect,
+                consecutiveWrong = it.difficultyConsecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
+            )
+        } ?: learningDao.getDifficultyState(conceptId, CardDirection.REVERSE)?.let {
+            DifficultyState(
+                id = it.id, conceptId = it.conceptId, direction = it.direction,
+                current = it.current, consecutiveCorrect = it.consecutiveCorrect,
+                consecutiveWrong = it.consecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
+            )
+        } ?: DifficultyState(
+            id = "default_reverse_${conceptEntity.id}",
+            conceptId = conceptEntity.id,
+            direction = CardDirection.REVERSE,
+            current = conceptEntity.defaultDifficulty,
+            hasReachedVeryHard = conceptEntity.defaultDifficulty == VocabularyDifficulty.VERY_HARD
+        )
 
         val conceptCategories = conceptDao.getCategoriesForConcept(conceptId)
         val categoriesList = if (conceptCategories.isNotEmpty()) {
@@ -236,8 +276,15 @@ internal class VocabularyWordDetailLoader(
         } else {
             emptyMap()
         }
-        val learningStatesMap = learningDao.getLearningStatesForConcepts(conceptIds).groupBy { it.conceptId }
-        val difficultyStatesMap = learningDao.getAllDifficultyStatesForConcepts(conceptIds).groupBy { it.conceptId }
+        val learningStatesMap = learningDao.getLearningStatesForConcepts(conceptIds).groupBy { it.conceptId }.toMutableMap()
+        val difficultyStatesMap = learningDao.getAllDifficultyStatesForConcepts(conceptIds).groupBy { it.conceptId }.toMutableMap()
+        val ucsByConcept = if (userCardStateDao != null) {
+            val normal = conceptIds.chunked(300).flatMap { userCardStateDao.getStatesForConcepts(it, CardDirection.NORMAL) }
+            val reverse = conceptIds.chunked(300).flatMap { userCardStateDao.getStatesForConcepts(it, CardDirection.REVERSE) }
+            (normal + reverse).groupBy { it.conceptId }
+        } else {
+            emptyMap()
+        }
         val categoriesJoinMap = conceptDao.getCategoriesForConcepts(conceptIds).groupBy { it.conceptId }
         val focusedIdsSet = focusConceptDao.getFocusedConceptIds().toHashSet()
 
@@ -277,36 +324,37 @@ internal class VocabularyWordDetailLoader(
                     )
                 }
             } else {
-                val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull() ?: return@mapNotNull null
-                val legacyTargets = contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+                val sourceContentEntity = contents.firstOrNull { it.languageCode != "fa" } ?: contents.firstOrNull()
+                val legacyTargets = if (sourceContentEntity != null) {
+                    contents.filter { it.languageCode == "fa" || it.id != sourceContentEntity.id }
+                } else {
+                    emptyList()
+                }
                 val trLinks = faLinksByEsId[conceptEntity.id].orEmpty()
-                sourceContent = Content(
-                    id = sourceContentEntity.id,
-                    conceptId = sourceContentEntity.conceptId,
-                    languageCode = sourceContentEntity.languageCode,
-                    text = sourceContentEntity.text,
-                    canonicalKey = sourceContentEntity.canonicalKey,
-                    note = sourceContentEntity.note,
-                    translationIndex = sourceContentEntity.translationIndex
-                )
+                if (sourceContentEntity != null) {
+                    sourceContent = Content(
+                        id = sourceContentEntity.id,
+                        conceptId = sourceContentEntity.conceptId,
+                        languageCode = sourceContentEntity.languageCode,
+                        text = sourceContentEntity.text.ifBlank { conceptEntity.fullText.orEmpty() },
+                        canonicalKey = sourceContentEntity.canonicalKey,
+                        note = sourceContentEntity.note ?: conceptEntity.note,
+                        translationIndex = sourceContentEntity.translationIndex
+                    )
+                } else {
+                    val esText = conceptEntity.fullText?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    sourceContent = Content(
+                        id = "es_prompt_${conceptEntity.id}",
+                        conceptId = conceptEntity.id,
+                        languageCode = LanguageConstants.DEFAULT_SOURCE_LANGUAGE,
+                        text = esText,
+                        canonicalKey = TextUtilities.toCanonicalKey(esText),
+                        note = conceptEntity.note,
+                        translationIndex = 0
+                    )
+                }
                 val seenFa = HashSet<String>()
                 val merged = mutableListOf<Content>()
-                for (item in legacyTargets) {
-                    val clean = item.text.trim()
-                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
-                        merged.add(
-                            Content(
-                                id = item.id,
-                                conceptId = item.conceptId,
-                                languageCode = item.languageCode,
-                                text = clean,
-                                canonicalKey = item.canonicalKey,
-                                note = item.note,
-                                translationIndex = item.translationIndex
-                            )
-                        )
-                    }
-                }
                 for (tr in trLinks) {
                     val clean = tr.linkedText.trim()
                     if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
@@ -323,74 +371,111 @@ internal class VocabularyWordDetailLoader(
                         )
                     }
                 }
+                for (item in legacyTargets) {
+                    val clean = item.text.trim()
+                    if (clean.isNotEmpty() && seenFa.add(clean.lowercase())) {
+                        merged.add(
+                            Content(
+                                id = item.id,
+                                conceptId = item.conceptId,
+                                languageCode = item.languageCode,
+                                text = clean,
+                                canonicalKey = item.canonicalKey,
+                                note = item.note,
+                                translationIndex = merged.size
+                            )
+                        )
+                    }
+                }
                 targetContentsList = merged
             }
 
+            val uStates = ucsByConcept[conceptEntity.id].orEmpty()
+            val normalUcs = uStates.firstOrNull { it.direction == CardDirection.NORMAL }
+            val reverseUcs = uStates.firstOrNull { it.direction == CardDirection.REVERSE }
             val lStates = learningStatesMap[conceptEntity.id] ?: emptyList()
-            val normalLearning = lStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
+            val normalLearning = normalUcs?.let {
                 LearningState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    stage = it.stage,
-                    nextReviewDay = it.nextReviewDay,
-                    lastReviewedDay = it.lastReviewedDay,
-                    createdAt = it.createdAt,
-                    updatedAt = it.updatedAt,
-                    sm2Repetitions = it.sm2Repetitions,
-                    sm2EasinessFactor = it.sm2EasinessFactor,
-                    sm2IntervalDays = it.sm2IntervalDays,
-                    fsrsStability = it.fsrsStability,
-                    fsrsDifficulty = it.fsrsDifficulty,
-                    fsrsReps = it.fsrsReps,
-                    fsrsLapses = it.fsrsLapses,
-                    fsrsState = it.fsrsState
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                    createdAt = it.createdAt, updatedAt = it.updatedAt,
+                    sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                    sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                    fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                    fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
+                )
+            } ?: lStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
+                LearningState(
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                    createdAt = it.createdAt, updatedAt = it.updatedAt,
+                    sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                    sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                    fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                    fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
                 )
             }
-            val reverseLearning = lStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
+            val reverseLearning = reverseUcs?.let {
                 LearningState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    stage = it.stage,
-                    nextReviewDay = it.nextReviewDay,
-                    lastReviewedDay = it.lastReviewedDay,
-                    createdAt = it.createdAt,
-                    updatedAt = it.updatedAt,
-                    sm2Repetitions = it.sm2Repetitions,
-                    sm2EasinessFactor = it.sm2EasinessFactor,
-                    sm2IntervalDays = it.sm2IntervalDays,
-                    fsrsStability = it.fsrsStability,
-                    fsrsDifficulty = it.fsrsDifficulty,
-                    fsrsReps = it.fsrsReps,
-                    fsrsLapses = it.fsrsLapses,
-                    fsrsState = it.fsrsState
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                    createdAt = it.createdAt, updatedAt = it.updatedAt,
+                    sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                    sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                    fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                    fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
+                )
+            } ?: lStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
+                LearningState(
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    stage = it.stage, nextReviewDay = it.nextReviewDay, lastReviewedDay = it.lastReviewedDay,
+                    createdAt = it.createdAt, updatedAt = it.updatedAt,
+                    sm2Repetitions = it.sm2Repetitions, sm2EasinessFactor = it.sm2EasinessFactor,
+                    sm2IntervalDays = it.sm2IntervalDays, fsrsStability = it.fsrsStability,
+                    fsrsDifficulty = it.fsrsDifficulty, fsrsReps = it.fsrsReps,
+                    fsrsLapses = it.fsrsLapses, fsrsState = it.fsrsState
                 )
             }
 
             val dStates = difficultyStatesMap[conceptEntity.id] ?: emptyList()
-            val normalDiff = dStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
+            val normalDiff = normalUcs?.let {
                 DifficultyState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    current = it.current,
-                    consecutiveCorrect = it.consecutiveCorrect,
-                    consecutiveWrong = it.consecutiveWrong,
-                    hasReachedVeryHard = it.hasReachedVeryHard
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    current = it.difficulty, consecutiveCorrect = it.difficultyConsecutiveCorrect,
+                    consecutiveWrong = it.difficultyConsecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
                 )
-            }
-            val reverseDiff = dStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
+            } ?: dStates.firstOrNull { it.direction == CardDirection.NORMAL }?.let {
                 DifficultyState(
-                    id = it.id,
-                    conceptId = it.conceptId,
-                    direction = it.direction,
-                    current = it.current,
-                    consecutiveCorrect = it.consecutiveCorrect,
-                    consecutiveWrong = it.consecutiveWrong,
-                    hasReachedVeryHard = it.hasReachedVeryHard
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    current = it.current, consecutiveCorrect = it.consecutiveCorrect,
+                    consecutiveWrong = it.consecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
                 )
-            }
+            } ?: DifficultyState(
+                id = "default_normal_${conceptEntity.id}",
+                conceptId = conceptEntity.id,
+                direction = CardDirection.NORMAL,
+                current = conceptEntity.defaultDifficulty,
+                hasReachedVeryHard = conceptEntity.defaultDifficulty == com.manidigit.yadin.domain.model.VocabularyDifficulty.VERY_HARD
+            )
+            val reverseDiff = reverseUcs?.let {
+                DifficultyState(
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    current = it.difficulty, consecutiveCorrect = it.difficultyConsecutiveCorrect,
+                    consecutiveWrong = it.difficultyConsecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
+                )
+            } ?: dStates.firstOrNull { it.direction == CardDirection.REVERSE }?.let {
+                DifficultyState(
+                    id = it.id, conceptId = it.conceptId, direction = it.direction,
+                    current = it.current, consecutiveCorrect = it.consecutiveCorrect,
+                    consecutiveWrong = it.consecutiveWrong, hasReachedVeryHard = it.hasReachedVeryHard
+                )
+            } ?: DifficultyState(
+                id = "default_reverse_${conceptEntity.id}",
+                conceptId = conceptEntity.id,
+                direction = CardDirection.REVERSE,
+                current = conceptEntity.defaultDifficulty,
+                hasReachedVeryHard = conceptEntity.defaultDifficulty == com.manidigit.yadin.domain.model.VocabularyDifficulty.VERY_HARD
+            )
 
             val categoriesList = categoriesJoinMap[conceptEntity.id]?.map {
                 Category(id = it.id, name = it.name, sortOrder = it.sortOrder, isDefault = it.isDefault)

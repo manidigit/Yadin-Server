@@ -185,9 +185,9 @@ class DbOptimizationAuditTest(unittest.TestCase):
         report = audit.scan_repository(ROOT)
         self.assertTrue(report["readOnly"])
         self.assertFalse(report["legacyCleanupPermitted"])
-        self.assertEqual(report["migrationTableCount"], 36)
+        self.assertEqual(report["migrationTableCount"], 37)
         self.assertEqual(report["runtimeTableCount"], 1)
-        self.assertEqual(report["totalTableCount"], 37)
+        self.assertEqual(report["totalTableCount"], 38)
         self.assertIn("g23_restore", report["runtimeTables"])
 
         php_deps = report["phpDependencies"]
@@ -410,7 +410,7 @@ class DbOptimizationAuditTest(unittest.TestCase):
             text=True,
         )
         data = json.loads(proc.stdout)
-        self.assertEqual(data["totalTableCount"], 37)
+        self.assertEqual(data["totalTableCount"], 38)
 
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "ro.sqlite"

@@ -61,7 +61,7 @@ function getCachedCandidateMeta(cand, direction) {
  * Generates 4 multiple-choice options using Android's exact QuizDistractorScorer (returns null if < 3 valid distractors per D44).
  */
 export function buildQuizQuestion(targetConcept, allConcepts, direction, quizLevel = 'BEGINNER', usedDistractorCounts = null, buildOptions = null) {
-  const cutoverMode = resolveReviewCutoverMode({ v5BilingualReviewMode: buildOptions?.v5CutoverMode || 'legacy' });
+  const cutoverMode = resolveReviewCutoverMode({ v5BilingualReviewMode: buildOptions?.v5CutoverMode || 'bilingual' });
   const bilingualCatalog = buildOptions?.bilingualCatalog || null;
   const resolvePromptId = () => {
     const rawId = buildOptions?.promptId || targetConcept?.id || null;

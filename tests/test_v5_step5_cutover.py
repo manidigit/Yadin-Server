@@ -15,15 +15,15 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("N_TO_ONE_CONSERVATIVE = 'conservative'", cfg)
         self.assertIn("MIN_MONITORING_WINDOW_DAYS = 14", cfg)
         self.assertIn("DEFAULT_MONITORING_WINDOW_DAYS = 30", cfg)
-        self.assertIn("Env::bool('V5_LAZY_CARD_STATE_READS', false)", cfg)
-        self.assertIn("Env::bool('V5_LEGACY_DUAL_WRITE', true)", cfg)
+        self.assertIn("Env::bool('V5_LAZY_CARD_STATE_READS', true)", cfg)
+        self.assertIn("Env::bool('V5_LEGACY_DUAL_WRITE', false)", cfg)
         self.assertIn("'legacyCleanupPermitted' => false", cfg)
 
     def test_env_example_documents_safe_cutover_flags(self):
         env_ex = (ROOT / ".env.example").read_text(encoding="utf-8")
-        self.assertIn("V5_BILINGUAL_REVIEW_MODE=legacy", env_ex)
-        self.assertIn("V5_LAZY_CARD_STATE_READS=false", env_ex)
-        self.assertIn("V5_LEGACY_DUAL_WRITE=true", env_ex)
+        self.assertIn("V5_BILINGUAL_REVIEW_MODE=bilingual", env_ex)
+        self.assertIn("V5_LAZY_CARD_STATE_READS=true", env_ex)
+        self.assertIn("V5_LEGACY_DUAL_WRITE=false", env_ex)
         self.assertIn("V5_N_TO_ONE_RULE=conservative", env_ex)
         self.assertIn("V5_MONITORING_WINDOW_DAYS=30", env_ex)
 
@@ -39,8 +39,9 @@ class TestV5Step5Cutover(unittest.TestCase):
 
     def test_android_cutover_config_and_settings_wired_safely(self):
         cfg_kt = (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/domain/config/V5CutoverConfig.kt").read_text(encoding="utf-8")
-        self.assertIn("BilingualReviewCutoverMode.LEGACY", cfg_kt)
-        self.assertIn("val legacyDualWrite: Boolean = true", cfg_kt)
+        self.assertIn("BilingualReviewCutoverMode.BILINGUAL", cfg_kt)
+        self.assertIn("val lazyCardStateReads: Boolean = true", cfg_kt)
+        self.assertIn("val legacyDualWrite: Boolean = false", cfg_kt)
         self.assertIn("N_TO_ONE_CONSERVATIVE = \"conservative\"", cfg_kt)
         self.assertIn("MIN_MONITORING_WINDOW_DAYS = 14", cfg_kt)
         self.assertIn("DEFAULT_MONITORING_WINDOW_DAYS = 30", cfg_kt)
@@ -53,14 +54,18 @@ class TestV5Step5Cutover(unittest.TestCase):
         self.assertIn("fun resolveQuizWithCutover(", engine_kt)
 
     def test_legacy_tables_never_dropped_in_migrations_021_022(self):
-        for mig_name in ("021_bilingual_concepts_and_translations.sql", "022_user_card_state_v5.sql"):
+        for mig_name in (
+            "021_bilingual_concepts_and_translations.sql",
+            "022_user_card_state_v5.sql",
+            "027_unified_v2_schema_and_retention.sql",
+        ):
             sql_raw = (ROOT / "database/migrations" / mig_name).read_text(encoding="utf-8")
             sql_no_comments = "\n".join(
                 line for line in sql_raw.splitlines() if not line.lstrip().startswith("--")
             )
             self.assertIsNone(
                 re.search(r"\bDROP\s+TABLE\b", sql_no_comments, flags=re.IGNORECASE),
-                f"{mig_name} must not DROP any table during Step 5 cutover",
+                f"{mig_name} must not DROP any table during Phase B",
             )
 
     def test_web_and_android_ui_session_layers_wire_cutover_flags(self):
@@ -76,13 +81,14 @@ class TestV5Step5Cutover(unittest.TestCase):
             + "\n"
             + (ROOT / "web/js/ui/reviewSessionViews.js").read_text(encoding="utf-8")
         )
-        self.assertIn("actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy'", views_js)
+        self.assertIn("actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'bilingual'", views_js)
         self.assertIn("bilingualCatalog: state.bilingualCatalog || null", views_js)
 
         deploy_yml = (ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("github.event_name == 'workflow_dispatch'", deploy_yml)
         self.assertIn("V5_BILINGUAL_REVIEW_MODE=bilingual", deploy_yml)
         self.assertIn("V5_LAZY_CARD_STATE_READS=true", deploy_yml)
-        self.assertIn("V5_LEGACY_DUAL_WRITE=true", deploy_yml)
+        self.assertIn("V5_LEGACY_DUAL_WRITE=false", deploy_yml)
 
         repo_kt = (
             (ROOT / "android-reference/app/src/main/java/com/manidigit/yadin/data/repository/ReviewRepository.kt").read_text(encoding="utf-8")
@@ -97,8 +103,10 @@ class TestV5Step5Cutover(unittest.TestCase):
 
     def test_bidirectional_user_card_state_sync_and_reverse_fa_queue_wired(self):
         db_js = (ROOT / "web/js/core/db.js").read_text(encoding="utf-8")
-        self.assertIn("const DB_VERSION = 4;", db_js)
+        self.assertIn("const DB_VERSION = 5;", db_js)
         self.assertIn("'userCardStates',", db_js)
+        self.assertIn("'globalTranslations'", db_js)
+        self.assertIn("'catalogIdAliases'", db_js)
 
         sync_js = (ROOT / "web/js/core/sync.js").read_text(encoding="utf-8")
         sync_pp_js = (ROOT / "web/js/core/syncPushPullHelpers.js").read_text(encoding="utf-8")

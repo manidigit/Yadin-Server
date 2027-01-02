@@ -352,7 +352,7 @@ export function renderQuizBody(ctx, header, session, item, concept) {
           session.quizLevel || 'BEGINNER',
           session.usedDistractorCounts,
           {
-            v5CutoverMode: actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy',
+            v5CutoverMode: actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'bilingual',
             bilingualCatalog: state.bilingualCatalog || null,
             promptId: concept.id,
             currentUserId: state.user?.id ?? null,

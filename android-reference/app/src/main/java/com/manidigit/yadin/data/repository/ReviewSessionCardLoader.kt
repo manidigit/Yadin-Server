@@ -54,6 +54,7 @@ internal class ReviewSessionCardLoader(
 
         val learningMap = HashMap<Pair<String, CardDirection>, LearningStateEntity>(items.size)
         val difficultyMap = HashMap<Pair<String, CardDirection>, DifficultyStateEntity>(items.size)
+        val ucsDaoForCards = database?.userCardStateDao()
 
         items.groupBy { it.direction }.forEach { (dir, dirItems) ->
             dirItems.map { it.conceptId }.distinct().chunked(300).forEach { chunk ->
@@ -62,6 +63,37 @@ internal class ReviewSessionCardLoader(
                 }
                 learningDao.getDifficultyStatesForConcepts(chunk, dir).forEach { ds ->
                     difficultyMap[ds.conceptId to dir] = ds
+                }
+                // Shared Data Contract v2: user_card_state is the canonical source.
+                ucsDaoForCards?.getStatesForConcepts(chunk, dir)?.forEach { ucs ->
+                    learningMap[ucs.conceptId to dir] = LearningStateEntity(
+                        id = ucs.id,
+                        conceptId = ucs.conceptId,
+                        direction = ucs.direction,
+                        stage = ucs.stage,
+                        nextReviewDay = ucs.nextReviewDay,
+                        lastReviewedDay = ucs.lastReviewedDay,
+                        createdAt = ucs.createdAt,
+                        updatedAt = ucs.updatedAt,
+                        sm2Repetitions = ucs.sm2Repetitions,
+                        sm2EasinessFactor = ucs.sm2EasinessFactor,
+                        sm2IntervalDays = ucs.sm2IntervalDays,
+                        fsrsStability = ucs.fsrsStability,
+                        fsrsDifficulty = ucs.fsrsDifficulty,
+                        fsrsReps = ucs.fsrsReps,
+                        fsrsLapses = ucs.fsrsLapses,
+                        fsrsState = ucs.fsrsState
+                    )
+                    difficultyMap[ucs.conceptId to dir] = DifficultyStateEntity(
+                        id = ucs.id,
+                        conceptId = ucs.conceptId,
+                        direction = ucs.direction,
+                        current = ucs.difficulty,
+                        consecutiveCorrect = ucs.difficultyConsecutiveCorrect,
+                        consecutiveWrong = ucs.difficultyConsecutiveWrong,
+                        hasReachedVeryHard = ucs.hasReachedVeryHard,
+                        updatedAt = ucs.updatedAt
+                    )
                 }
             }
         }
@@ -114,6 +146,7 @@ internal class ReviewSessionCardLoader(
                 val otherSourceText = otherContents
                     .firstOrNull { it.languageCode != LanguageConstants.DEFAULT_TARGET_LANGUAGE }?.text
                     ?: otherContents.firstOrNull()?.text
+                    ?: otherConcept.fullText?.trim()?.takeIf { it.isNotEmpty() }
                     ?: continue
                 if (otherSourceText.isBlank()) continue
                 val otherTransPreview = otherContents
@@ -174,6 +207,25 @@ internal class ReviewSessionCardLoader(
         } else {
             emptyMap()
         }
+        val esPromptIdsForBatch = if (trDaoForCards != null) {
+            items.mapNotNull { item ->
+                val concept = conceptsMap[item.conceptId]
+                if (concept != null && !concept.languageCode.equals(baseTargetLang, ignoreCase = true)) {
+                    concept.id
+                } else {
+                    null
+                }
+            }.distinct()
+        } else {
+            emptyList()
+        }
+        val activeFaForEsByPromptId = if (trDaoForCards != null && esPromptIdsForBatch.isNotEmpty()) {
+            esPromptIdsForBatch.chunked(900)
+                .flatMap { chunk -> trDaoForCards.getActiveFaForEsBatch(chunk) }
+                .groupBy { it.promptId }
+        } else {
+            emptyMap()
+        }
 
         for (item in items) {
             val concept = conceptsMap[item.conceptId]
@@ -215,20 +267,23 @@ internal class ReviewSessionCardLoader(
             } else {
                 val sourceContents = contents.filter { it.languageCode != baseTargetLang }
                 val targetContents = contents.filter { it.languageCode == baseTargetLang }
-
-                val primarySource = sourceContents.firstOrNull()
-                val targetTranslations = targetContents.map { it.text.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-                if (primarySource == null || targetTranslations.isEmpty()) {
-                    orphanItemIds.add(item.id)
-                    continue
-                }
+                val linkedFa = activeFaForEsByPromptId[concept.id].orEmpty()
 
                 val sourceVariants = sourceContents.map { it.text.trim() }
                     .filter { it.isNotEmpty() }
                     .distinct()
-                    .ifEmpty { listOf(primarySource.text.trim()) }
+                    .ifEmpty {
+                        listOfNotNull(concept.fullText?.trim()?.takeIf { it.isNotEmpty() })
+                    }
+                val targetTranslations = if (linkedFa.isNotEmpty()) {
+                    linkedFa.map { it.linkedText.trim() }.filter { it.isNotEmpty() }.distinct()
+                } else {
+                    targetContents.map { it.text.trim() }.filter { it.isNotEmpty() }.distinct()
+                }
+                if (sourceVariants.isEmpty() || targetTranslations.isEmpty()) {
+                    orphanItemIds.add(item.id)
+                    continue
+                }
 
                 prompt = if (item.direction == CardDirection.NORMAL) {
                     sourceVariants.joinToString(" / ")
@@ -240,27 +295,40 @@ internal class ReviewSessionCardLoader(
                 } else {
                     sourceVariants
                 }
-                val primaryNote = primarySource.note?.trim()?.takeIf { it.isNotEmpty() }
+                val primaryNote = concept.note?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: sourceContents.firstOrNull()?.note?.trim()?.takeIf { it.isNotEmpty() }
                 if (item.direction == CardDirection.NORMAL) {
-                    for (tc in targetContents) {
-                        val key = tc.text.trim()
-                        val tcNote = tc.note?.trim()?.takeIf { it.isNotEmpty() }
-                        if (key.isNotEmpty() && tcNote != null && tcNote != primaryNote && !targetNotesMap.containsKey(key)) {
-                            targetNotesMap[key] = tcNote
+                    for (tr in linkedFa) {
+                        val key = tr.linkedText.trim()
+                        val trNote = tr.note?.trim()?.takeIf { it.isNotEmpty() }
+                        if (key.isNotEmpty() && trNote != null && trNote != primaryNote && !targetNotesMap.containsKey(key)) {
+                            targetNotesMap[key] = trNote
+                        }
+                    }
+                    if (targetNotesMap.isEmpty()) {
+                        for (tc in targetContents) {
+                            val key = tc.text.trim()
+                            val tcNote = tc.note?.trim()?.takeIf { it.isNotEmpty() }
+                            if (key.isNotEmpty() && tcNote != null && tcNote != primaryNote && !targetNotesMap.containsKey(key)) {
+                                targetNotesMap[key] = tcNote
+                            }
                         }
                     }
                     cardNote = primaryNote ?: if (targetNotesMap.isEmpty()) {
-                        targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                        linkedFa.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                            ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
                     } else null
                 } else {
-                    cardNote = primaryNote ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                    cardNote = primaryNote
+                        ?: linkedFa.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
+                        ?: targetContents.firstOrNull { !it.note.isNullOrBlank() }?.note?.trim()
                 }
             }
 
             val learning = learningMap[item.conceptId to item.direction]
             val stage = learning?.stage ?: Stage.DAILY
             val diffState = difficultyMap[item.conceptId to item.direction]
-            val diff = diffState?.current ?: VocabularyDifficulty.EASY
+            val diff = diffState?.current ?: concept.defaultDifficulty
             val category = concept.categoryId?.let { categoryNameMap[it] }
 
             val cardRelations = relationsByConcept[item.conceptId].orEmpty()

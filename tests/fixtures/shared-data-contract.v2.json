@@ -1,0 +1,295 @@
+{
+  "contractName": "YADIN Shared Data Contract",
+  "schemaVersion": 2,
+  "catalogSchemaVersion": 2,
+  "catalogRevision": 151,
+  "syncProtocolVersion": 2,
+  "updatedAt": "2027-01-02T15:40:00Z",
+  "languages": ["es", "fa"],
+  "defaultLanguagePair": {
+    "source": "es",
+    "target": "fa"
+  },
+  "cardDirections": ["NORMAL", "REVERSE"],
+  "entryTypes": ["WORD", "PHRASE", "SENTENCE", "IDIOM", "COLLOCATION", "STRUCTURE"],
+  "grammarRoles": ["VERB", "NOUN", "ADJECTIVE", "ADVERB", "EXPRESSION", "OTHER"],
+  "difficulties": ["EASY", "MEDIUM", "HARD", "VERY_HARD"],
+  "difficultyOrder": {
+    "EASY": 0,
+    "MEDIUM": 1,
+    "HARD": 2,
+    "VERY_HARD": 3
+  },
+  "stages": ["DAILY", "WEEKLY", "MONTHLY", "LEARNED"],
+  "priorityStages": {
+    "min": 1,
+    "max": 20
+  },
+  "relationTypes": [
+    "USED_IN",
+    "INFLECTED_FORM",
+    "SYNONYM",
+    "ANTONYM",
+    "CONTRAST",
+    "EXAMPLE_OF",
+    "RELATED_TO",
+    "DERIVED_FROM",
+    "NEGATIVE_FORM"
+  ],
+  "symmetricRelationTypes": ["SYNONYM", "ANTONYM", "CONTRAST", "RELATED_TO"],
+  "versioningRules": {
+    "independentDimensions": [
+      "appVersion",
+      "appVersionCode",
+      "roomSchemaVersion",
+      "indexedDbVersion",
+      "schemaVersion",
+      "catalogRevision",
+      "syncProtocolVersion"
+    ],
+    "rejectOlderCatalogImport": true,
+    "skipIdenticalRevisionAndSha": true,
+    "conflictOnSameRevisionDifferentSha": true
+  },
+  "identityRules": {
+    "stablePublicIdFormat": "UUID",
+    "neverRegenerateUuidOnTextEdit": true,
+    "allowNumericInternalIdsOnServer": true,
+    "preserveHomographsAndPolysemy": true,
+    "aliasMapping": {
+      "field": "idAliases",
+      "purpose": "Map legacy local/seed150 IDs (e.g. faId) to canonical server UUID (serverFaId) without losing user_card_state or review_history."
+    }
+  },
+  "lazyStateRules": {
+    "canonicalTable": "user_card_state",
+    "preSeedUntouchedCards": false,
+    "absentRowSemantics": {
+      "stage": "DAILY",
+      "nextReviewDay": null,
+      "lastReviewedDay": null,
+      "sm2Repetitions": 0,
+      "sm2EasinessFactor": 2.5,
+      "sm2IntervalDays": 0,
+      "fsrsStability": 0.0,
+      "fsrsDifficulty": 5.0,
+      "fsrsReps": 0,
+      "fsrsLapses": 0,
+      "fsrsState": 0,
+      "difficulty": "FROM_CONCEPT_DEFAULT_DIFFICULTY",
+      "difficultyConsecutiveCorrect": 0,
+      "difficultyConsecutiveWrong": 0,
+      "hasReachedVeryHard": "DEFAULT_DIFFICULTY_IS_VERY_HARD",
+      "totalReviews": 0,
+      "totalCorrect": 0,
+      "lapses": 0
+    },
+    "createRowOnlyOn": [
+      "first_review_answer",
+      "manual_difficulty_change",
+      "manual_learned_status_change",
+      "explicit_user_card_override"
+    ]
+  },
+  "entities": {
+    "Concept": {
+      "required": ["id", "languageCode", "text", "entryType", "defaultDifficulty", "active"],
+      "optional": ["grammarRole", "isNegative", "priorityStage", "categoryId", "note", "createdAt", "updatedAt", "ownerScope"]
+    },
+    "Translation": {
+      "required": ["id", "esId", "faId", "esOrder", "faOrder"],
+      "optional": ["note", "example", "deletedAt"]
+    },
+    "ConceptRelation": {
+      "required": ["id", "sourceConceptId", "targetConceptId", "relationType", "isBidirectional"],
+      "optional": ["confidence", "source", "note", "deletedAt"]
+    },
+    "Category": {
+      "required": ["id", "name", "sortOrder", "isDefault"]
+    },
+    "ConceptCategory": {
+      "required": ["conceptId", "categoryId"]
+    },
+    "UserCardState": {
+      "required": ["id", "conceptId", "direction", "targetLanguage", "stage", "difficulty", "rev"],
+      "optional": [
+        "promptLanguage",
+        "nextReviewDay",
+        "lastReviewedDay",
+        "sm2Repetitions",
+        "sm2EasinessFactor",
+        "sm2IntervalDays",
+        "fsrsStability",
+        "fsrsDifficulty",
+        "fsrsReps",
+        "fsrsLapses",
+        "fsrsState",
+        "difficultyConsecutiveCorrect",
+        "difficultyConsecutiveWrong",
+        "hasReachedVeryHard",
+        "totalReviews",
+        "totalCorrect",
+        "lapses",
+        "lastAttemptAt",
+        "lastDeviceId",
+        "clientUpdatedAt",
+        "deletedAt"
+      ]
+    },
+    "ReviewHistory": {
+      "required": ["id", "conceptId", "direction", "reviewedAt", "reviewedDay", "isCorrect", "stageBefore", "stageAfter"]
+    },
+    "PersonalVocabulary": {
+      "ownerScope": "personal",
+      "isolatedFromGlobalCatalogUpdates": true
+    },
+    "UserSettings": {
+      "keyValueStore": true,
+      "syncedKeys": ["dailyGoal", "defaultSessionLimit", "difficultyChangeThreshold", "themeMode", "uiLanguage"]
+    },
+    "Achievement": {
+      "required": ["id", "unlockedAt"]
+    },
+    "SyncOperation": {
+      "required": ["operationId", "entityType", "entityId", "operation", "payload", "clientUpdatedAt"],
+      "entityTypes": [
+        "user_card_state",
+        "review_history",
+        "review_session",
+        "review_session_item",
+        "focus_concept",
+        "personal_category",
+        "personal_concept",
+        "personal_relation",
+        "setting",
+        "achievement"
+      ],
+      "retiredEntityTypes": ["learning_state", "difficulty_state"],
+      "cursorExpiredBehavior": "preserve_unsynced_outbox_then_full_resync"
+    }
+  },
+  "retentionPolicy": {
+    "sync_operations_days": 2,
+    "sync_change_log_days": 30,
+    "audit_logs_days": 90,
+    "vocabulary_changes_payload_days": 30,
+    "access_tokens_expired_hours": 24,
+    "refresh_tokens_expired_days": 7,
+    "rate_limits_days": 2,
+    "completed_review_session_items_days": 7,
+    "user_review_history_permanent": true,
+    "user_daily_stats_permanent": true
+  },
+  "parityVectors": [
+    {
+      "id": "untouched_es_normal",
+      "concept": { "id": "es-1", "languageCode": "es", "text": "hola", "defaultDifficulty": "EASY", "priorityStage": 1, "active": true },
+      "direction": "NORMAL",
+      "cardState": null,
+      "expected": {
+        "isPracticed": false,
+        "stage": "DAILY",
+        "effectiveDifficulty": "EASY",
+        "hasReachedVeryHard": false,
+        "shouldCreateCardStateOnSeed": false
+      }
+    },
+    {
+      "id": "untouched_fa_reverse_very_hard",
+      "concept": { "id": "fa-1", "languageCode": "fa", "text": "پیچیدگی", "defaultDifficulty": "VERY_HARD", "priorityStage": 14, "active": true },
+      "direction": "REVERSE",
+      "cardState": null,
+      "expected": {
+        "isPracticed": false,
+        "stage": "DAILY",
+        "effectiveDifficulty": "VERY_HARD",
+        "hasReachedVeryHard": true,
+        "shouldCreateCardStateOnSeed": false
+      }
+    },
+    {
+      "id": "practiced_normal_independent_of_reverse",
+      "concept": { "id": "es-2", "languageCode": "es", "text": "casa", "defaultDifficulty": "MEDIUM", "priorityStage": 2, "active": true },
+      "normalState": { "stage": "WEEKLY", "lastReviewedDay": "2026-12-20", "nextReviewDay": "2026-12-27", "difficulty": "EASY", "totalReviews": 4, "totalCorrect": 4 },
+      "reverseState": null,
+      "expected": {
+        "normalStage": "WEEKLY",
+        "reverseStage": "DAILY",
+        "reverseEffectiveDifficulty": "MEDIUM",
+        "reverseIsPracticed": false
+      }
+    },
+    {
+      "id": "homograph_preservation_persian",
+      "concepts": [
+        { "id": "fa-milk", "languageCode": "fa", "text": "شیر", "note": "نوشیدنی" },
+        { "id": "fa-lion", "languageCode": "fa", "text": "شیر", "note": "حیوان" }
+      ],
+      "expected": {
+        "mustRemainDistinct": true,
+        "distinctIds": 2
+      }
+    },
+    {
+      "id": "persian_diacritics_and_zwnj",
+      "texts": ["مَرد", "مُرد", "می‌روم", "گُل", "گِل"],
+      "expected": {
+        "preserveOriginalDisplayText": true,
+        "distinctConcepts": true
+      }
+    },
+    {
+      "id": "multi_equivalent_reverse_acceptance",
+      "promptFa": "خانه",
+      "acceptedEsIds": ["es-casa", "es-hogar"],
+      "selectedEsText": "el hogar",
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "cursor_expired_preserves_outbox",
+      "serverError": "cursor_expired",
+      "unsyncedOutboxCount": 12,
+      "expected": {
+        "outboxRetainedCount": 12,
+        "triggerFullResync": true,
+        "resurrectDeleted": false
+      }
+    },
+    {
+      "id": "archived_concept_preserves_history",
+      "concept": { "id": "es-old", "active": false },
+      "existingHistoryCount": 5,
+      "expected": {
+        "shownInActiveStudy": false,
+        "historyCountPreserved": 5
+      }
+    },
+    {
+      "id": "catalog_downgrade_rejected",
+      "installedRevision": 151,
+      "incomingRevision": 150,
+      "expected": {
+        "importAllowed": false,
+        "reason": "older_revision"
+      }
+    }
+  ],
+  "baselineRev150Metrics": {
+    "seedVersion": "offline_150",
+    "seedRevision": 150,
+    "gzSha256": "a61a41b828f7b539a9c0e29b0647139345928dbb484860e795a82d182ce627eb",
+    "gzBytes": 7197834,
+    "rawJsonBytes": 32523523,
+    "esConcepts": 13833,
+    "faConcepts": 24961,
+    "translations": 29539,
+    "relations": 19533,
+    "contentsRows": 43372,
+    "contentsRawJsonBytes": 17968895,
+    "difficultyStatesRows": 27666,
+    "difficultyStatesRawJsonBytes": 6141701,
+    "freshInstallPreseededStateRows": 105254
+  }
+}

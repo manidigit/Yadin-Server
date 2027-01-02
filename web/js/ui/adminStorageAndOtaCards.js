@@ -225,7 +225,7 @@ export function renderAdminStorageCard(ctx) {
   );
 
   const serverCutover = state.serverCutover || null;
-  const effectiveCutoverMode = actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'legacy';
+  const effectiveCutoverMode = actions.getEffectiveV5CutoverMode?.() || state.settings?.v5BilingualReviewMode || 'bilingual';
   const shadowStats = state.shadowStats || { questionsChecked: 0, v5AvailableCount: 0, v5FallbackCount: 0, multiEquivalentCount: 0 };
 
   return el('div', { className: 'card stack' },

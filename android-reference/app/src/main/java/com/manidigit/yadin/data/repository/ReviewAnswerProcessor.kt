@@ -81,44 +81,50 @@ internal class ReviewAnswerProcessor(
             )
 
         val submitResult = runInTransaction {
+            val cutoverConfig = resolveV5CutoverConfig()
+            val promptConcept = database?.conceptDao()?.getConceptById(conceptId)
+            val ucsDao = database?.userCardStateDao()
+            val existingUcs = ucsDao?.getState(conceptId, direction)
+            val currentLearning = learningDao.getLearningState(conceptId, direction)
+
             // Atomic idempotency guard inside transaction: If this exact attempt was already recorded, return latest state with counters
             val existingAttempt = reviewSessionDao.getHistoryByAttemptId(reviewAttemptId)
             if (existingAttempt != null) {
-                val curLearning = learningDao.getLearningState(conceptId, direction)
-                val curDiff = learningDao.getDifficultyState(conceptId, direction)
+                val curDiff = if (existingUcs == null) learningDao.getDifficultyState(conceptId, direction) else null
+                val defaultDiff = promptConcept?.defaultDifficulty ?: VocabularyDifficulty.MEDIUM
                 return@runInTransaction SubmitResult(
-                    newStage = curLearning?.stage ?: Stage.DAILY,
-                    nextReviewDay = curLearning?.nextReviewDay,
-                    newDifficulty = curDiff?.current ?: VocabularyDifficulty.EASY,
+                    newStage = existingUcs?.stage ?: currentLearning?.stage ?: Stage.DAILY,
+                    nextReviewDay = existingUcs?.nextReviewDay ?: currentLearning?.nextReviewDay,
+                    newDifficulty = existingUcs?.difficulty ?: curDiff?.current ?: defaultDiff,
                     isCorrect = existingAttempt.isCorrect,
-                    consecutiveCorrect = curDiff?.consecutiveCorrect ?: 0,
-                    consecutiveWrong = curDiff?.consecutiveWrong ?: 0,
-                    lastReviewedDay = curLearning?.lastReviewedDay,
-                    sm2Repetitions = curLearning?.sm2Repetitions ?: 0,
-                    sm2EasinessFactor = curLearning?.sm2EasinessFactor ?: Sm2Algorithm.DEFAULT_EASINESS_FACTOR,
-                    sm2IntervalDays = curLearning?.sm2IntervalDays ?: 0,
-                    fsrsStability = curLearning?.fsrsStability ?: 0.0,
-                    fsrsDifficulty = curLearning?.fsrsDifficulty ?: FsrsAlgorithm.DEFAULT_INITIAL_DIFFICULTY,
-                    fsrsReps = curLearning?.fsrsReps ?: 0,
-                    fsrsLapses = curLearning?.fsrsLapses ?: 0,
-                    fsrsState = curLearning?.fsrsState ?: 0
+                    consecutiveCorrect = existingUcs?.difficultyConsecutiveCorrect ?: curDiff?.consecutiveCorrect ?: 0,
+                    consecutiveWrong = existingUcs?.difficultyConsecutiveWrong ?: curDiff?.consecutiveWrong ?: 0,
+                    lastReviewedDay = existingUcs?.lastReviewedDay ?: currentLearning?.lastReviewedDay,
+                    sm2Repetitions = existingUcs?.sm2Repetitions ?: currentLearning?.sm2Repetitions ?: 0,
+                    sm2EasinessFactor = existingUcs?.sm2EasinessFactor ?: currentLearning?.sm2EasinessFactor ?: Sm2Algorithm.DEFAULT_EASINESS_FACTOR,
+                    sm2IntervalDays = existingUcs?.sm2IntervalDays ?: currentLearning?.sm2IntervalDays ?: 0,
+                    fsrsStability = existingUcs?.fsrsStability ?: currentLearning?.fsrsStability ?: 0.0,
+                    fsrsDifficulty = existingUcs?.fsrsDifficulty ?: currentLearning?.fsrsDifficulty ?: FsrsAlgorithm.DEFAULT_INITIAL_DIFFICULTY,
+                    fsrsReps = existingUcs?.fsrsReps ?: currentLearning?.fsrsReps ?: 0,
+                    fsrsLapses = existingUcs?.fsrsLapses ?: currentLearning?.fsrsLapses ?: 0,
+                    fsrsState = existingUcs?.fsrsState ?: currentLearning?.fsrsState ?: 0
                 )
             }
 
-            val currentLearning = learningDao.getLearningState(conceptId, direction)
-            val currentStage = currentLearning?.stage ?: Stage.DAILY
+            val currentStage = existingUcs?.stage ?: currentLearning?.stage ?: Stage.DAILY
+            val currentLastReviewedDay = existingUcs?.lastReviewedDay ?: currentLearning?.lastReviewedDay
 
             val finalStage: Stage
             val finalNextReviewDay: String?
             val finalLastReviewedDay: String
-            var finalSm2Reps: Int = currentLearning?.sm2Repetitions ?: 0
-            var finalSm2Ef: Double = currentLearning?.sm2EasinessFactor ?: Sm2Algorithm.DEFAULT_EASINESS_FACTOR
-            var finalSm2Interval: Int = currentLearning?.sm2IntervalDays ?: 0
-            var finalFsrsStability: Double = currentLearning?.fsrsStability ?: 0.0
-            var finalFsrsDifficulty: Double = currentLearning?.fsrsDifficulty ?: FsrsAlgorithm.DEFAULT_INITIAL_DIFFICULTY
-            var finalFsrsReps: Int = currentLearning?.fsrsReps ?: 0
-            var finalFsrsLapses: Int = currentLearning?.fsrsLapses ?: 0
-            var finalFsrsState: Int = currentLearning?.fsrsState ?: 0
+            var finalSm2Reps: Int = existingUcs?.sm2Repetitions ?: currentLearning?.sm2Repetitions ?: 0
+            var finalSm2Ef: Double = existingUcs?.sm2EasinessFactor ?: currentLearning?.sm2EasinessFactor ?: Sm2Algorithm.DEFAULT_EASINESS_FACTOR
+            var finalSm2Interval: Int = existingUcs?.sm2IntervalDays ?: currentLearning?.sm2IntervalDays ?: 0
+            var finalFsrsStability: Double = existingUcs?.fsrsStability ?: currentLearning?.fsrsStability ?: 0.0
+            var finalFsrsDifficulty: Double = existingUcs?.fsrsDifficulty ?: currentLearning?.fsrsDifficulty ?: FsrsAlgorithm.DEFAULT_INITIAL_DIFFICULTY
+            var finalFsrsReps: Int = existingUcs?.fsrsReps ?: currentLearning?.fsrsReps ?: 0
+            var finalFsrsLapses: Int = existingUcs?.fsrsLapses ?: currentLearning?.fsrsLapses ?: 0
+            var finalFsrsState: Int = existingUcs?.fsrsState ?: currentLearning?.fsrsState ?: 0
 
             if (useFsrs) {
                 val curFsrs = FsrsAlgorithm.resolveEffectiveState(
@@ -130,7 +136,7 @@ internal class ReviewAnswerProcessor(
                         state = finalFsrsState
                     ),
                     stage = currentStage,
-                    lastReviewedDay = currentLearning?.lastReviewedDay,
+                    lastReviewedDay = currentLastReviewedDay,
                     sm2IntervalDays = finalSm2Interval,
                     sm2Repetitions = finalSm2Reps
                 )
@@ -139,7 +145,7 @@ internal class ReviewAnswerProcessor(
                 val fsrsRes = FsrsAlgorithm.calculateNextReview(
                     currentState = curFsrs,
                     rating = effectiveRating,
-                    lastReviewedDay = currentLearning?.lastReviewedDay,
+                    lastReviewedDay = currentLastReviewedDay,
                     todayDayString = today,
                     desiredRetention = fsrsDesiredRetention
                 )
@@ -159,7 +165,7 @@ internal class ReviewAnswerProcessor(
                         intervalDays = finalSm2Interval
                     ),
                     stage = currentStage,
-                    lastReviewedDay = currentLearning?.lastReviewedDay,
+                    lastReviewedDay = currentLastReviewedDay,
                     fsrsStability = finalFsrsStability
                 )
                 val effectiveQuality = sm2Quality ?: Sm2Quality.fromBoolean(isCorrect)
@@ -186,7 +192,7 @@ internal class ReviewAnswerProcessor(
             }
 
             val updatedLearning = (currentLearning ?: LearningStateEntity(
-                id = UUID.randomUUID().toString(),
+                id = existingUcs?.id ?: UUID.randomUUID().toString(),
                 conceptId = conceptId,
                 direction = direction
             )).copy(
@@ -203,14 +209,19 @@ internal class ReviewAnswerProcessor(
                 fsrsLapses = finalFsrsLapses,
                 fsrsState = finalFsrsState
             )
-            learningDao.insertLearningState(updatedLearning)
-            syncOutboxRecorder?.recordLearningState(updatedLearning)
+            if (cutoverConfig.legacyDualWrite) {
+                learningDao.insertLearningState(updatedLearning)
+                syncOutboxRecorder?.recordLearningState(updatedLearning)
+            }
 
-            val currentDiff = learningDao.getDifficultyState(conceptId, direction)
-            val curDifficultyEnum = currentDiff?.current ?: VocabularyDifficulty.EASY
-            val consecutiveCorrect = currentDiff?.consecutiveCorrect ?: 0
-            val consecutiveWrong = currentDiff?.consecutiveWrong ?: 0
-            val hasReachedVeryHard = currentDiff?.hasReachedVeryHard ?: false
+            val currentDiff = if (cutoverConfig.legacyDualWrite) learningDao.getDifficultyState(conceptId, direction) else null
+            val defaultDiff = promptConcept?.defaultDifficulty ?: VocabularyDifficulty.MEDIUM
+            val curDifficultyEnum = existingUcs?.difficulty ?: currentDiff?.current ?: defaultDiff
+            val consecutiveCorrect = existingUcs?.difficultyConsecutiveCorrect ?: currentDiff?.consecutiveCorrect ?: 0
+            val consecutiveWrong = existingUcs?.difficultyConsecutiveWrong ?: currentDiff?.consecutiveWrong ?: 0
+            val hasReachedVeryHard = existingUcs?.hasReachedVeryHard
+                ?: currentDiff?.hasReachedVeryHard
+                ?: (defaultDiff == VocabularyDifficulty.VERY_HARD)
 
             val diffResult = if (sm2Quality == Sm2Quality.HARD) {
                 DifficultyCalculator.updateDifficultyForHardRating(
@@ -247,21 +258,26 @@ internal class ReviewAnswerProcessor(
                 hasReachedVeryHard = diffResult.hasReachedVeryHard,
                 updatedAt = now
             )
-            learningDao.insertDifficultyState(updatedDiff)
-            syncOutboxRecorder?.recordDifficultyState(updatedDiff)
+            if (cutoverConfig.legacyDualWrite) {
+                learningDao.insertDifficultyState(updatedDiff)
+                syncOutboxRecorder?.recordDifficultyState(updatedDiff)
+            }
 
-            // Architecture v5 Step 3: lazy dual-write merged user_card_state (no pre-seeded rows for untouched cards).
-            database?.userCardStateDao()?.let { ucsDao ->
-                val existingUcs = ucsDao.getState(conceptId, direction)
+            // Shared Data Contract v2: canonical lazy single-write to user_card_state.
+            ucsDao?.let { dao ->
                 val mergedUcs = (existingUcs ?: UserCardStateEntity(
                     id = updatedLearning.id,
                     conceptId = conceptId,
                     direction = direction,
                     targetLanguage = if (direction == CardDirection.REVERSE) "es" else "fa",
+                    promptLanguage = promptConcept?.languageCode ?: if (direction == CardDirection.REVERSE) "fa" else "es",
                     createdAt = now,
                     updatedAt = now,
                     rev = 0L
                 )).copy(
+                    promptLanguage = existingUcs?.promptLanguage
+                        ?: promptConcept?.languageCode
+                        ?: if (direction == CardDirection.REVERSE) "fa" else "es",
                     stage = updatedLearning.stage,
                     nextReviewDay = updatedLearning.nextReviewDay,
                     lastReviewedDay = updatedLearning.lastReviewedDay,
@@ -286,13 +302,8 @@ internal class ReviewAnswerProcessor(
                     updatedAt = now,
                     deletedAt = null
                 )
-                ucsDao.upsert(mergedUcs)
-                val cutoverForSync = resolveV5CutoverConfig()
-                if (cutoverForSync.mode == BilingualReviewCutoverMode.BILINGUAL &&
-                    cutoverForSync.lazyCardStateReads
-                ) {
-                    syncOutboxRecorder?.recordUserCardState(mergedUcs)
-                }
+                dao.upsert(mergedUcs)
+                syncOutboxRecorder?.recordUserCardState(mergedUcs)
             }
 
             // Record history

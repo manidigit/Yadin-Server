@@ -2,12 +2,14 @@ package com.manidigit.yadin.data.repository
 
 import android.util.JsonReader
 import android.util.JsonToken
+import com.manidigit.yadin.data.local.entity.CatalogIdAliasEntity
 import com.manidigit.yadin.data.local.entity.CategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptCategoryEntity
 import com.manidigit.yadin.data.local.entity.ConceptEntity
 import com.manidigit.yadin.data.local.entity.ConceptRelationEntity
 import com.manidigit.yadin.data.local.entity.ContentEntity
 import com.manidigit.yadin.data.local.entity.DifficultyStateEntity
+import com.manidigit.yadin.data.local.entity.TranslationEntity
 import com.manidigit.yadin.domain.model.CardDirection
 import com.manidigit.yadin.domain.model.EntryType
 import com.manidigit.yadin.domain.model.GrammarRole
@@ -23,11 +25,14 @@ internal data class SeedPersianLink(
 )
 
 internal data class ParsedSeedPayload(
+    var schemaVersion: Int = 1,
     val persianLinks: MutableMap<String, SeedPersianLink> = mutableMapOf(),
     val retiredGlobalIds: MutableSet<String> = mutableSetOf(),
     val categories: MutableList<CategoryEntity> = mutableListOf(),
     val concepts: MutableList<ConceptEntity> = mutableListOf(),
     val contents: MutableList<ContentEntity> = mutableListOf(),
+    val translations: MutableList<TranslationEntity> = mutableListOf(),
+    val idAliases: MutableList<CatalogIdAliasEntity> = mutableListOf(),
     val seedDifficultyStates: MutableList<DifficultyStateEntity> = mutableListOf(),
     val seedConceptCategories: MutableList<ConceptCategoryEntity> = mutableListOf(),
     val seedRelations: MutableList<ConceptRelationEntity> = mutableListOf(),
@@ -42,6 +47,7 @@ internal object SeedPayloadJsonParser {
             it.beginObject()
             while (it.hasNext()) {
                 when (it.nextName()) {
+                    "metadata" -> parseMetadata(it, result)
                     "data" -> parseVocabularyObject(it, result)
                     "payloads" -> {
                         it.beginObject()
@@ -63,6 +69,20 @@ internal object SeedPayloadJsonParser {
         return result
     }
 
+    private fun parseMetadata(reader: JsonReader, target: ParsedSeedPayload) {
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "schemaVersion", "catalogSchemaVersion" -> {
+                    val v = reader.nextInt()
+                    if (v > target.schemaVersion) target.schemaVersion = v
+                }
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+    }
+
     private fun parseVocabularyObject(reader: JsonReader, target: ParsedSeedPayload) {
         reader.beginObject()
         while (reader.hasNext()) {
@@ -70,6 +90,8 @@ internal object SeedPayloadJsonParser {
                 "categories" -> parseCategories(reader, target.categories)
                 "concepts" -> parseConcepts(reader, target.concepts)
                 "contents" -> parseContents(reader, target.contents, target.persianLinks)
+                "translations" -> parseTranslations(reader, target.translations)
+                "idAliases" -> parseIdAliases(reader, target.idAliases)
                 "retiredGlobalIds" -> parseObsoleteConceptIds(reader, target.retiredGlobalIds)
                 "difficultyStates" -> parseDifficultyStates(reader, target.seedDifficultyStates)
                 "conceptCategories" -> parseConceptCategories(reader, target.seedConceptCategories)
@@ -79,6 +101,79 @@ internal object SeedPayloadJsonParser {
             }
         }
         reader.endObject()
+    }
+
+    private fun parseTranslations(reader: JsonReader, out: MutableList<TranslationEntity>) {
+        reader.beginArray()
+        val now = System.currentTimeMillis()
+        while (reader.hasNext()) {
+            reader.beginObject()
+            var id = ""
+            var esId = ""
+            var faId = ""
+            var esOrder = 0
+            var faOrder = 0
+            var note: String? = null
+            var example: String? = null
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "id" -> id = reader.nextString()
+                    "esId" -> esId = reader.nextString()
+                    "faId" -> faId = reader.nextString()
+                    "esOrder" -> esOrder = reader.nextInt()
+                    "faOrder" -> faOrder = reader.nextInt()
+                    "note" -> note = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); null } else reader.nextString()
+                    "example" -> example = if (reader.peek() == JsonToken.NULL) { reader.nextNull(); null } else reader.nextString()
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+            if (id.isNotEmpty() && esId.isNotEmpty() && faId.isNotEmpty()) {
+                out.add(
+                    TranslationEntity(
+                        id = id,
+                        esId = esId,
+                        faId = faId,
+                        esOrder = esOrder,
+                        faOrder = faOrder,
+                        note = note?.trim()?.takeIf { it.isNotEmpty() },
+                        example = example?.trim()?.takeIf { it.isNotEmpty() },
+                        source = "SEED",
+                        scope = "global",
+                        createdAt = now,
+                        updatedAt = now,
+                        deletedAt = null
+                    )
+                )
+            }
+        }
+        reader.endArray()
+    }
+
+    private fun parseIdAliases(reader: JsonReader, out: MutableList<CatalogIdAliasEntity>) {
+        reader.beginArray()
+        val now = System.currentTimeMillis()
+        while (reader.hasNext()) {
+            reader.beginObject()
+            var legacyId = ""
+            var canonicalId = ""
+            var lang = "fa"
+            var reason = "seed150_faId_to_serverFaId"
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "legacyId" -> legacyId = reader.nextString()
+                    "canonicalId" -> canonicalId = reader.nextString()
+                    "languageCode" -> lang = reader.nextString()
+                    "reason" -> reason = reader.nextString()
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+            if (legacyId.isNotEmpty() && canonicalId.isNotEmpty() && legacyId != canonicalId) {
+                out.add(CatalogIdAliasEntity(legacyId, canonicalId, lang, reason, now))
+            }
+        }
+        reader.endArray()
     }
 
     private fun parseCategories(reader: JsonReader, out: MutableList<CategoryEntity>) {
@@ -117,6 +212,10 @@ internal object SeedPayloadJsonParser {
             var grammarRoleStr: String? = null
             var isNeg = false
             var priorityStage: Int? = null
+            var languageCode = "es"
+            var fullText: String? = null
+            var defaultDifficultyStr = "MEDIUM"
+            var note: String? = null
             while (reader.hasNext()) {
                 when (reader.nextName()) {
                     "id" -> id = reader.nextString()
@@ -153,6 +252,18 @@ internal object SeedPayloadJsonParser {
                             if (parsed in 1..20) priorityStage = parsed
                         }
                     }
+                    "languageCode" -> {
+                        if (reader.peek() == JsonToken.NULL) reader.nextNull() else languageCode = reader.nextString()
+                    }
+                    "text", "fullText" -> {
+                        if (reader.peek() == JsonToken.NULL) reader.nextNull() else fullText = reader.nextString()
+                    }
+                    "defaultDifficulty" -> {
+                        if (reader.peek() == JsonToken.NULL) reader.nextNull() else defaultDifficultyStr = reader.nextString()
+                    }
+                    "note" -> {
+                        if (reader.peek() == JsonToken.NULL) reader.nextNull() else note = reader.nextString()
+                    }
                     else -> reader.skipValue()
                 }
             }
@@ -160,7 +271,25 @@ internal object SeedPayloadJsonParser {
             if (id.isNotEmpty()) {
                 val eType = try { EntryType.valueOf(entryTypeStr) } catch (_: Exception) { EntryType.WORD }
                 val gRole = GrammarRole.fromString(grammarRoleStr)
-                out.add(ConceptEntity(id, eType, categoryId, act, cAt, uAt, gRole, isNeg, scope = "global", priorityStage = priorityStage))
+                val defDiff = try { VocabularyDifficulty.valueOf(defaultDifficultyStr) } catch (_: Exception) { VocabularyDifficulty.MEDIUM }
+                out.add(
+                    ConceptEntity(
+                        id = id,
+                        entryType = eType,
+                        categoryId = categoryId,
+                        active = act,
+                        createdAt = cAt,
+                        updatedAt = uAt,
+                        grammarRole = gRole,
+                        isNegative = isNeg,
+                        scope = "global",
+                        priorityStage = priorityStage,
+                        languageCode = languageCode.lowercase(),
+                        fullText = fullText,
+                        defaultDifficulty = defDiff,
+                        note = note?.trim()?.takeIf { it.isNotEmpty() }
+                    )
+                )
             }
         }
         reader.endArray()

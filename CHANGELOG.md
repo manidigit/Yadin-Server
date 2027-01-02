@@ -2,6 +2,16 @@
 
 مرجع مشترک تغییرات اندروید، وب و سرور. نام مسیرها در گزارش‌های قدیمی مربوط به زمان همان انتشار است.
 
+## Android 8.4 — 2027-01-02
+
+<!-- android:8.4:fa -->
+معماری یکپارچه دیتابیس v2 (فاز B): کاتالوگ فشرده rev 151 (فقط .json.gz)، Room 20 با مهاجرت غیرمخرب 19->20، تک‌نویسی روی user_card_state و خواندن تنبل، و استقلال کامل بیلد اندروید از سرور.
+<!-- /android -->
+
+<!-- android:8.4:en -->
+Unified Database v2 (Phase B): compact gzip-only catalog rev 151, Room 20 non-destructive migration 19->20, canonical single-write user_card_state with lazy reads, and offline-first Android CI.
+<!-- /android -->
+
 ## Android 8.3 — 2027-01-02
 
 <!-- android:8.3:fa -->

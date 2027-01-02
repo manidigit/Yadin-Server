@@ -57,6 +57,12 @@ interface UserCardStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(states: List<UserCardStateEntity>)
 
+    @Query("SELECT * FROM user_card_state WHERE direction = :direction AND deletedAt IS NULL")
+    suspend fun getStatesByDirection(direction: CardDirection): List<UserCardStateEntity>
+
+    @Query("DELETE FROM user_card_state WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("UPDATE user_card_state SET deletedAt = :deletedAt, updatedAt = :deletedAt, rev = rev + 1 WHERE conceptId = :conceptId")
     suspend fun softDeleteForConcept(conceptId: String, deletedAt: Long = System.currentTimeMillis())
 

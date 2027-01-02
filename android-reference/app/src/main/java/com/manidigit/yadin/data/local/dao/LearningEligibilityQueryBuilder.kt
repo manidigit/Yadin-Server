@@ -20,7 +20,7 @@ data class SqlQuerySpec(
 object LearningEligibilityQueryBuilder {
 
     private const val IS_PRACTICED_SQL =
-        "(ls.lastReviewedDay IS NOT NULL OR ls.stage != 'DAILY' OR ls.sm2Repetitions > 0 OR ls.fsrsReps > 0)"
+        "(ls.conceptId IS NOT NULL AND (ls.lastReviewedDay IS NOT NULL OR COALESCE(ls.stage, 'DAILY') != 'DAILY' OR COALESCE(ls.sm2Repetitions, 0) > 0 OR COALESCE(ls.fsrsReps, 0) > 0))"
 
     private fun appendPlaceholders(sql: StringBuilder, values: List<String>, args: MutableList<Any>) {
         values.forEachIndexed { index, value ->
@@ -146,15 +146,9 @@ object LearningEligibilityQueryBuilder {
         promptLanguage: String = "es",
         requireActiveEsLink: Boolean = false
     ) {
-        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
-        if (includeUninitialized) {
-            sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND (")
-            args.add(promptLanguage)
-        } else {
-            sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND ls.direction = ? AND (")
-            args.add(promptLanguage)
-            args.add(direction.name)
-        }
+        val includeUninitialized = true
+        sql.append(" WHERE c.active = 1 AND c.languageCode = ? AND (")
+        args.add(promptLanguage)
         appendDuePredicate(
             sql = sql,
             args = args,
@@ -199,7 +193,7 @@ object LearningEligibilityQueryBuilder {
             if (difficulties.isEmpty()) {
                 sql.append(" AND 1 = 0")
             } else {
-                sql.append(" AND COALESCE(ds.current, 'EASY') IN (")
+                sql.append(" AND COALESCE(ls.difficulty, c.defaultDifficulty) IN (")
                 appendPlaceholders(sql, difficulties, args)
                 sql.append(")")
             }
@@ -242,7 +236,7 @@ object LearningEligibilityQueryBuilder {
                 if (pilotIds.isEmpty()) {
                     sql.append(" AND 1 = 0")
                 } else {
-                    sql.append(" AND ").append(IS_PRACTICED_SQL).append(" AND ls.conceptId IN (")
+                    sql.append(" AND ").append(IS_PRACTICED_SQL).append(" AND c.id IN (")
                     appendPlaceholders(sql, pilotIds, args)
                     sql.append(")")
                 }
@@ -252,7 +246,7 @@ object LearningEligibilityQueryBuilder {
                 if (pilotIds.isEmpty()) {
                     sql.append(" AND 1 = 0")
                 } else {
-                    sql.append(" AND NOT ").append(IS_PRACTICED_SQL).append(" AND ls.conceptId IN (")
+                    sql.append(" AND NOT ").append(IS_PRACTICED_SQL).append(" AND c.id IN (")
                     appendPlaceholders(sql, pilotIds, args)
                     sql.append(")")
                 }
@@ -268,7 +262,7 @@ object LearningEligibilityQueryBuilder {
                 if (pilotIds.isEmpty()) {
                     sql.append(" AND 1 = 0")
                 } else {
-                    sql.append(" AND ls.conceptId IN (")
+                    sql.append(" AND c.id IN (")
                     appendPlaceholders(sql, pilotIds, args)
                     sql.append(")")
                 }
@@ -281,7 +275,7 @@ object LearningEligibilityQueryBuilder {
             if (pilotIds.isEmpty()) {
                 sql.append(" AND 1 = 0")
             } else {
-                sql.append(" AND ls.conceptId IN (")
+                sql.append(" AND c.id IN (")
                 appendPlaceholders(sql, pilotIds, args)
                 sql.append(")")
             }
@@ -298,19 +292,11 @@ object LearningEligibilityQueryBuilder {
         requireActiveEsLink: Boolean = false
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
-        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
-        val sql = if (includeUninitialized) {
-            args.add(direction.name)
-            StringBuilder(
-                "SELECT COUNT(DISTINCT c.id) FROM concepts c " +
-                    "LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = ?)"
-            )
-        } else {
-            StringBuilder(
-                "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
-                    "INNER JOIN concepts c ON ls.conceptId = c.id"
-            )
-        }
+        args.add(direction.name)
+        val sql = StringBuilder(
+            "SELECT COUNT(DISTINCT c.id) FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL)"
+        )
         appendEligibilityWhere(
             sql = sql,
             args = args,
@@ -348,10 +334,10 @@ object LearningEligibilityQueryBuilder {
         promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
+        args.add(direction.name)
         val sql = StringBuilder(
-            "SELECT ls.conceptId FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+            "SELECT c.id FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL)"
         )
         appendEligibilityWhere(
             sql = sql,
@@ -406,13 +392,13 @@ object LearningEligibilityQueryBuilder {
         promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
-        val sql = StringBuilder(
-            "SELECT ls.conceptId FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction) " +
-                "LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = ls.conceptId AND ls_opp.direction = ?)"
-        )
+        args.add(direction.name)
         args.add(oppositeDirection.name)
+        val sql = StringBuilder(
+            "SELECT c.id FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL) " +
+                "LEFT JOIN user_card_state ls_opp ON (ls_opp.conceptId = c.id AND ls_opp.direction = ? AND ls_opp.deletedAt IS NULL)"
+        )
         appendEligibilityWhere(
             sql = sql,
             args = args,
@@ -463,10 +449,10 @@ object LearningEligibilityQueryBuilder {
         promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
+        args.add(direction.name)
         val sql = StringBuilder(
-            "SELECT COUNT(DISTINCT ls.conceptId) FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+            "SELECT COUNT(DISTINCT c.id) FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL)"
         )
         appendEligibilityWhere(
             sql = sql,
@@ -512,11 +498,11 @@ object LearningEligibilityQueryBuilder {
         promptLanguage: String = "es"
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
+        args.add(direction.name)
         val sql = StringBuilder(
-            "SELECT COALESCE(ds.current, 'EASY') AS current, COUNT(DISTINCT ls.conceptId) AS count " +
-                "FROM learning_states ls " +
-                "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
+            "SELECT COALESCE(ls.difficulty, c.defaultDifficulty) AS current, COUNT(DISTINCT c.id) AS count " +
+                "FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL)"
         )
         appendEligibilityWhere(
             sql = sql,
@@ -538,7 +524,7 @@ object LearningEligibilityQueryBuilder {
             pilotEnabled = pilotEnabled,
             promptLanguage = promptLanguage
         )
-        sql.append(" GROUP BY COALESCE(ds.current, 'EASY')")
+        sql.append(" GROUP BY COALESCE(ls.difficulty, c.defaultDifficulty)")
         return SqlQuerySpec(sql.toString(), args)
     }
 
@@ -561,7 +547,6 @@ object LearningEligibilityQueryBuilder {
         requireActiveEsLink: Boolean = false
     ): SqlQuerySpec {
         val args = mutableListOf<Any>()
-        val includeUninitialized = promptLanguage != "es" || requireActiveEsLink
         val oppTierSelect = if (oppositeDirection != null) {
             "CASE " +
                 "WHEN ls_opp.stage = 'LEARNED' THEN 1 " +
@@ -570,44 +555,23 @@ object LearningEligibilityQueryBuilder {
         } else {
             "3"
         }
-        val practicedExpr = if (includeUninitialized) {
+        val practicedExpr =
             "CASE WHEN ls.conceptId IS NOT NULL AND (ls.lastReviewedDay IS NOT NULL OR COALESCE(ls.stage, 'DAILY') != 'DAILY' OR COALESCE(ls.sm2Repetitions, 0) > 0 OR COALESCE(ls.fsrsReps, 0) > 0) THEN 1 ELSE 0 END"
-        } else {
-            "CASE WHEN $IS_PRACTICED_SQL THEN 1 ELSE 0 END"
-        }
-        val sql = if (includeUninitialized) {
-            args.add(direction.name)
-            args.add(direction.name)
-            StringBuilder(
-                "SELECT c.id AS conceptId, " +
-                    "c.scope AS scope, " +
-                    "COALESCE(ls.stage, 'DAILY') AS stage, " +
-                    "COALESCE(ds.current, 'EASY') AS current, " +
-                    "c.priorityStage AS priorityStage, " +
-                    "ls.nextReviewDay AS nextReviewDay, " +
-                    "$practicedExpr AS isPracticed, " +
-                    "$oppTierSelect AS oppositeTier " +
-                    "FROM concepts c " +
-                    "LEFT JOIN learning_states ls ON (ls.conceptId = c.id AND ls.direction = ?) " +
-                    "LEFT JOIN difficulty_states ds ON (ds.conceptId = c.id AND ds.direction = ?)"
-            )
-        } else {
-            StringBuilder(
-                "SELECT ls.conceptId AS conceptId, " +
-                    "c.scope AS scope, " +
-                    "COALESCE(ds.current, 'EASY') AS current, " +
-                    "c.priorityStage AS priorityStage, " +
-                    "ls.nextReviewDay AS nextReviewDay, " +
-                    "$practicedExpr AS isPracticed, " +
-                    "$oppTierSelect AS oppositeTier " +
-                    "FROM learning_states ls " +
-                    "INNER JOIN concepts c ON ls.conceptId = c.id " +
-                    "LEFT JOIN difficulty_states ds ON (ds.conceptId = ls.conceptId AND ds.direction = ls.direction)"
-            )
-        }
+        args.add(direction.name)
+        val sql = StringBuilder(
+            "SELECT c.id AS conceptId, " +
+                "c.scope AS scope, " +
+                "COALESCE(ls.stage, 'DAILY') AS stage, " +
+                "COALESCE(ls.difficulty, c.defaultDifficulty) AS current, " +
+                "c.priorityStage AS priorityStage, " +
+                "ls.nextReviewDay AS nextReviewDay, " +
+                "$practicedExpr AS isPracticed, " +
+                "$oppTierSelect AS oppositeTier " +
+                "FROM concepts c " +
+                "LEFT JOIN user_card_state ls ON (ls.conceptId = c.id AND ls.direction = ? AND ls.deletedAt IS NULL)"
+        )
         if (oppositeDirection != null) {
-            val idCol = if (includeUninitialized) "c.id" else "ls.conceptId"
-            sql.append(" LEFT JOIN learning_states ls_opp ON (ls_opp.conceptId = $idCol AND ls_opp.direction = ?)")
+            sql.append(" LEFT JOIN user_card_state ls_opp ON (ls_opp.conceptId = c.id AND ls_opp.direction = ? AND ls_opp.deletedAt IS NULL)")
             args.add(oppositeDirection.name)
         }
         appendEligibilityWhere(

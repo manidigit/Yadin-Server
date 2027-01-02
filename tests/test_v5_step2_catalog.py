@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -33,6 +34,7 @@ KOTLIN_SUPPORT = (
     / "BilingualCatalogSupport.kt"
 )
 SEED_PATH = ROOT / "android-reference" / "app" / "src" / "main" / "assets" / "seed" / "vocabulary_seed.json"
+SEED_GZ_PATH = ROOT / "android-reference" / "app" / "src" / "main" / "assets" / "seed" / "vocabulary_seed.json.gz"
 
 
 def mariadb_style_uuid_v5(seed: str) -> str:
@@ -113,15 +115,40 @@ class TestStep2BilingualCatalog(unittest.TestCase):
             self.assertNotIn(forbidden_alter, sql)
 
     def test_live_seed_rev144_sqlite_backfill_and_idempotency(self) -> None:
-        self.assertTrue(
-            SEED_PATH.exists(),
-            f"Materialized seed JSON missing at {SEED_PATH}; run scripts/prepare_seed.py first.",
-        )
-        raw = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+        if SEED_GZ_PATH.exists():
+            with gzip.open(SEED_GZ_PATH, "rt", encoding="utf-8") as fh:
+                raw = json.load(fh)
+        elif SEED_PATH.exists():
+            raw = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+        else:
+            self.fail(f"Seed missing at {SEED_GZ_PATH} and {SEED_PATH}; run scripts/prepare_seed.py first.")
+        meta = raw.get("metadata") or {}
         payload = raw.get("data") or raw.get("payloads", {}).get("VOCABULARY") or raw
+        schema_version = int(meta.get("schemaVersion") or 1)
         concepts = payload["concepts"]
-        contents = payload["contents"]
+        contents = payload.get("contents") or []
+        translations_v2 = payload.get("translations") or []
         relations = payload["relations"]
+
+        if schema_version >= 2:
+            es_concepts = [c for c in concepts if (c.get("languageCode") or "").lower() == "es"]
+            fa_concepts = [c for c in concepts if (c.get("languageCode") or "").lower() == "fa"]
+            self.assertEqual(len(contents), 0, "v2 catalog must not ship redundant contents array")
+            self.assertEqual(len(payload.get("difficultyStates") or []), 0, "v2 catalog must not ship difficultyStates")
+            self.assertEqual(len(es_concepts), 13833)
+            self.assertEqual(len(fa_concepts), 24961)
+            self.assertEqual(len(translations_v2), 29539)
+            self.assertEqual(len(relations), 19533)
+            self.assertEqual(sum(1 for t in translations_v2 if (t.get("note") or "").strip()), 3505)
+            self.assertEqual(sum(1 for c in es_concepts if (c.get("note") or "").strip()), 3226)
+            self.assertTrue(all(1 <= c["priorityStage"] <= 20 for c in fa_concepts if c.get("priorityStage") is not None))
+            es_ids = {c["id"] for c in es_concepts}
+            fa_ids = {c["id"] for c in fa_concepts}
+            all_ids = es_ids | fa_ids
+            self.assertTrue(all(t["esId"] in es_ids and t["faId"] in fa_ids for t in translations_v2))
+            self.assertTrue(all(r["sourceConceptId"] in all_ids and r["targetConceptId"] in all_ids for r in relations))
+            self.assertEqual(len(payload.get("idAliases") or []), 1336)
+            return
 
         conn = sqlite3.connect(":memory:")
         conn.execute("PRAGMA foreign_keys = ON")

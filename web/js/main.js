@@ -213,8 +213,42 @@ async function hydrateFromLocalDb(reuseLibrary = false) {
 
   const ucsMap = new Map();
   for (const r of (userCardStateRows || [])) {
-    if (r && r.conceptId && r.direction) {
-      ucsMap.set(`${r.conceptId}:${r.direction}`, r);
+    if (r && r.conceptId && r.direction && !r.deletedAt) {
+      const k = `${r.conceptId}:${r.direction}`;
+      ucsMap.set(k, r);
+      const prevL = lMap.get(k);
+      lMap.set(k, {
+        ...(prevL || {}),
+        id: r.id || prevL?.id,
+        conceptId: r.conceptId,
+        direction: r.direction,
+        stage: r.stage || prevL?.stage || 'DAILY',
+        nextReviewDay: r.nextReviewDay ?? prevL?.nextReviewDay ?? null,
+        lastReviewedDay: r.lastReviewedDay ?? prevL?.lastReviewedDay ?? null,
+        sm2Repetitions: Number(r.sm2Repetitions ?? prevL?.sm2Repetitions ?? 0),
+        sm2EasinessFactor: Number(r.sm2EasinessFactor ?? prevL?.sm2EasinessFactor ?? 2.5),
+        sm2IntervalDays: Number(r.sm2IntervalDays ?? prevL?.sm2IntervalDays ?? 0),
+        fsrsStability: Number(r.fsrsStability ?? prevL?.fsrsStability ?? 0),
+        fsrsDifficulty: Number(r.fsrsDifficulty ?? prevL?.fsrsDifficulty ?? 5),
+        fsrsReps: Number(r.fsrsReps ?? prevL?.fsrsReps ?? 0),
+        fsrsLapses: Number(r.fsrsLapses ?? prevL?.fsrsLapses ?? 0),
+        fsrsState: Number(r.fsrsState ?? prevL?.fsrsState ?? 0),
+        version: Number(r.rev ?? r.version ?? prevL?.version ?? 0),
+        clientUpdatedAt: Number(r.lastAttemptAt ?? r.clientUpdatedAt ?? prevL?.clientUpdatedAt ?? 0),
+      });
+      const prevD = dMap.get(k);
+      dMap.set(k, {
+        ...(prevD || {}),
+        id: prevD?.id || r.id,
+        conceptId: r.conceptId,
+        direction: r.direction,
+        currentDifficulty: r.difficulty || prevD?.currentDifficulty || 'EASY',
+        consecutiveCorrect: Number(r.difficultyConsecutiveCorrect ?? prevD?.consecutiveCorrect ?? 0),
+        consecutiveWrong: Number(r.difficultyConsecutiveWrong ?? prevD?.consecutiveWrong ?? 0),
+        hasReachedVeryHard: Boolean(r.hasReachedVeryHard || prevD?.hasReachedVeryHard || r.difficulty === 'VERY_HARD'),
+        version: Number(r.rev ?? r.version ?? prevD?.version ?? 0),
+        clientUpdatedAt: Number(r.lastAttemptAt ?? r.clientUpdatedAt ?? prevD?.clientUpdatedAt ?? 0),
+      });
     }
   }
   state.userCardStateMap = ucsMap;
