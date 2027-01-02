@@ -222,7 +222,7 @@ class VocabularyAuditServiceTest {
             )
         }
         // Extended bilingual rows carry fields after translationIndex. Require full coverage.
-        val expected = Regex(""""languageCode":\\s*"(?:es|fa)"""").findAll(raw).count()
+        val expected = Regex(""""languageCode":\s*"(?:es|fa)"\s*,""").findAll(raw).count()
         assertEquals("All seed texts must be parsed", expected, contentsByConcept.values.sumOf { it.size })
         assertTrue(contentsByConcept.values.all { group -> group.any { it.languageCode == "fa" } })
         return contentsByConcept.map { (cid, cts) ->
